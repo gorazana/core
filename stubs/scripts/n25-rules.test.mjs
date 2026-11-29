@@ -1,4 +1,8 @@
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import test from 'node:test'
 import { Linter } from 'eslint'
 import tseslint from 'typescript-eslint'
@@ -63,4 +67,46 @@ test("canonical breakpoints compile to ordinary media and container queries",asy
  assert.throws(()=>resolveBreakpointParams("(max-width: breakpoint(unknown))"),/Unknown breakpoint token/)
  assert.ok(cssFindings("@media (max-width: breakpoint(unknown)) {}", "sample.css").some(x=>x.rule==="css-breakpoint-token"))
  await assert.rejects(async()=>postcss([mediaTokens()]).process("@media (max-width: breakpoint(unknown)) {}",{from:undefined}),/Unknown breakpoint token/)
+})
+
+test('installed N25 gates inspect linked module pages and CSS at their logical paths', (t) => {
+  const temp = mkdtempSync(join(tmpdir(), 'gorazana-linked-audit-'))
+  t.after(() => rmSync(temp, { recursive: true, force: true }))
+  const app = join(temp, 'app')
+  const group = join(app, 'modules/records')
+  const pkg = join(temp, 'sample')
+  const pages = join(pkg, 'resources/js/pages')
+  mkdirSync(join(app, 'scripts'), { recursive: true })
+  mkdirSync(group, { recursive: true })
+  mkdirSync(pages, { recursive: true })
+  for (const name of ['n25-page-audit.mjs', 'n25-css.mjs', 'n25-rules.mjs', 'media-tokens.mjs', 'module-discovery.mjs', 'module-names.json']) {
+    cpSync(new URL(name, import.meta.url), join(app, 'scripts', name))
+  }
+  cpSync(new URL('../eslint.config.js', import.meta.url), join(app, 'eslint.config.js'))
+  writeFileSync(join(app, 'package.json'), '{"type":"module"}')
+  symlinkSync(new URL('../node_modules', import.meta.url), join(app, 'node_modules'), 'dir')
+  writeFileSync(join(pkg, 'module.go'), 'package sample\n')
+  writeFileSync(join(pkg, 'go.mod'), 'module example.test/sample\n')
+  writeFileSync(join(pkg, 'module.json'), '{"key":"sample","defaultGroup":"records"}')
+  symlinkSync(pkg, join(group, 'sample'), 'dir')
+  symlinkSync(pkg, join(pages, 'cycle'), 'dir')
+  const page = join(pages, 'Index.tsx')
+  const css = join(pkg, 'resources/page.css')
+  writeFileSync(page, '/* eslint-disable starter/shared-field */\nexport default () => <table/>\n')
+  writeFileSync(css, '.sample { padding: 18px }\n')
+  const args = ['scripts/n25-page-audit.mjs', '--lint']
+  const options = { cwd: app, encoding: 'utf8', stdio: 'pipe' }
+  assert.throws(() => execFileSync(process.execPath, args, options), err => {
+    const output = err.stdout + err.stderr
+    assert.equal(err.status, 1, output)
+    assert.match(output, /modules\/records\/sample\/resources\/js\/pages\/Index\.tsx/)
+    assert.match(output, /starter\/shared-table/)
+    assert.match(output, /n25\/review-disable/)
+    assert.match(output, /modules\/records\/sample\/resources\/page\.css:1:\d+.*n25\/css-token-size/)
+    assert.doesNotMatch(output, /pages\/cycle/)
+    return true
+  })
+  writeFileSync(page, "import { PageHeader } from '@core/components/PageHeader'\nexport default () => <PageHeader title=\"Sample\"/>\n")
+  writeFileSync(css, '.sample { padding: var(--ui-space-4) }\n')
+  assert.match(execFileSync(process.execPath, args, options), /N25 CSS: 0 finding/)
 })

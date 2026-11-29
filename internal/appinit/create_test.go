@@ -1,0 +1,120 @@
+package appinit
+
+import (
+	"errors"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"reflect"
+	"slices"
+	"strings"
+	"testing"
+)
+
+// fakeTools only materializes the clone. Every later check exercises the
+// initializer's real file handling without running Git, Go, or npm.
+func fakeTools(t *testing.T, app string, calls *[]string, failAt string) func(*exec.Cmd) error {
+	t.Helper()
+	return func(cmd *exec.Cmd) error {
+		args := cmd.Args
+		label := strings.Join(args, " ")
+		if args[0] == "git" && args[1] == "clone" {
+			if !slices.Equal(args[:len(args)-1], []string{"git", "clone", "--quiet", "--depth", "1", "--branch", "v1.18.0", "https://github.com/goravel/goravel.git"}) {
+				t.Fatalf("unexpected clone: %q", args)
+			}
+			clone := args[len(args)-1]
+			if err := os.MkdirAll(filepath.Join(clone, ".git"), 0755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(clone, ".env.example"), []byte("APP_KEY=\n"), 0644); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(clone, ".gitignore"), []byte("# keep skeleton rules\n/.env"), 0644); err != nil {
+				t.Fatal(err)
+			}
+			label = "clone"
+		} else {
+			if _, err := os.Stat(filepath.Join(app, ".git")); !os.IsNotExist(err) {
+				t.Fatalf("inherited skeleton Git history at %s", label)
+			}
+			if strings.Contains(label, "artisan key:generate") {
+				if cmd.Stdout != io.Discard || cmd.Stderr != io.Discard {
+					t.Error("key output is visible")
+				}
+				b, err := os.ReadFile(filepath.Join(app, ".env"))
+				if err != nil || string(b) != "APP_KEY=\n" {
+					t.Fatalf(".env: %q, %v", b, err)
+				}
+			}
+		}
+		*calls = append(*calls, label)
+		if label == failAt {
+			return errors.New("simulated subprocess error")
+		}
+		return nil
+	}
+}
+
+func TestCreatePinnedApp(t *testing.T) {
+	for _, skip := range []bool{false, true} {
+		t.Run(map[bool]string{false: "frontend", true: "backend"}[skip], func(t *testing.T) {
+			app := filepath.Join(t.TempDir(), "nested", "demo")
+			core := t.TempDir()
+			if err := os.MkdirAll(filepath.Join(core, "cmd", "gorazana"), 0755); err != nil {
+				t.Fatal(err)
+			}
+			var calls []string
+			err := create(Options{Dir: app, Core: core, SkipFrontend: skip}, fakeTools(t, app, &calls, ""))
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := []string{"clone", "go run ./cmd/gorazana install --dir " + app + " --replace " + core, "go run . artisan key:generate", "go run . artisan migrate"}
+			if !skip {
+				want = append(want, "npm ci --no-audit --no-fund", "npm run types", "npm run glyphs", "npm run build")
+			}
+			if !reflect.DeepEqual(calls, want) {
+				t.Fatalf("steps: %q, want %q", calls, want)
+			}
+			ignores, err := os.ReadFile(filepath.Join(app, ".gitignore"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if want := "# keep skeleton rules\n/.env\nnode_modules/\nstorage/\npublic/build/\n"; string(ignores) != want {
+				t.Fatalf("generated .gitignore = %q, want %q", ignores, want)
+			}
+			if _, err := os.Lstat(filepath.Join(app, TestbenchMarker)); !os.IsNotExist(err) {
+				t.Fatal("marked ordinary app as a testbench")
+			}
+		})
+	}
+}
+
+func TestCreateFailureAndNoClobber(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "app")
+	var calls []string
+	err := create(Options{Dir: dir, Version: "main", Testbench: true}, fakeTools(t, dir, &calls, "go run . artisan migrate"))
+	if err == nil || !strings.Contains(err.Error(), "simulated subprocess error") {
+		t.Fatalf("lost cause: %v", err)
+	}
+	if calls[len(calls)-1] != "go run . artisan migrate" || !slices.Contains(calls, "go run github.com/gorazana/core/cmd/gorazana@main install --version main") {
+		t.Fatalf("unexpected calls: %q", calls)
+	}
+	ignore, err := os.ReadFile(filepath.Join(dir, ".gitignore"))
+	if err != nil || !strings.Contains(string(ignore), "\n"+TestbenchMarker+"\n") {
+		t.Fatalf("bench marker missing from .gitignore: %q, %v", ignore, err)
+	}
+	marker, err := os.ReadFile(filepath.Join(dir, TestbenchMarker))
+	if err != nil || string(marker) != TestbenchMarkerValue {
+		t.Fatal("failed bench cannot be reset")
+	}
+	if err = os.WriteFile(filepath.Join(dir, "existing"), []byte("mine"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err = create(Options{Dir: dir}, func(*exec.Cmd) error { t.Fatal("tools ran for existing directory"); return nil }); err == nil {
+		t.Fatal("accepted existing directory")
+	}
+	if b, err := os.ReadFile(filepath.Join(dir, "existing")); err != nil || string(b) != "mine" {
+		t.Fatal("clobbered existing directory")
+	}
+}

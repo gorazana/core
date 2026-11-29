@@ -65,7 +65,7 @@ func newPackage(args []string) error {
 }
 `, key, key, *group, importPath))
 	files[".github/workflows/ci.yml"] = []byte(ciWorkflow)
-	files[".gitignore"] = []byte("node_modules/\n")
+	files[".gitignore"] = []byte("node_modules/\n.testbench/\n")
 	names := make([]string, 0, len(files))
 	for name := range files {
 		names = append(names, name)
@@ -80,26 +80,45 @@ func newPackage(args []string) error {
 			return err
 		}
 	}
-	fmt.Printf("Wrote %d files to %s (%s).\nNext: git init, then on the test bench:\n  ./testbench add <tenancy checkout> %s && ./testbench test %s\n", len(names), target, importPath, target, target)
+	fmt.Printf("Wrote %d files to %s (%s).\nNext: git init, then use the core testbench:\n  gorazana testbench init --version main\n  gorazana testbench add <defender checkout> <tenancy checkout> %s\n  gorazana testbench test %s\n", len(names), target, importPath, target, target)
 	return nil
 }
 
 const ciWorkflow = `name: ci
 on: [push, pull_request]
+permissions:
+  contents: read
 jobs:
   testbench:
     runs-on: ubuntu-latest
+    env:
+      GOPRIVATE: github.com/gorazana/*
+      GH_TOKEN: ${{ secrets.GORAZANA_TOKEN || github.token }}
     steps:
       - uses: actions/checkout@v4
-        with: { path: package }
+        with:
+          path: package
       - uses: actions/checkout@v4
-        with: { repository: gorazana/testbench, path: testbench }
+        with:
+          repository: gorazana/defender
+          path: defender
+          token: ${{ secrets.GORAZANA_TOKEN || github.token }}
+      - uses: actions/checkout@v4
+        with:
+          repository: gorazana/tenancy
+          path: tenancy
+          token: ${{ secrets.GORAZANA_TOKEN || github.token }}
       - uses: actions/setup-go@v5
-        with: { go-version: '1.26.11' }
+        with:
+          go-version: '1.26.11'
+          cache-dependency-path: package/go.mod
       - uses: actions/setup-node@v4
         with: { node-version: '22' }
+      - run: gh auth setup-git
       - run: go install github.com/gzuidhof/tygo@latest
-      - run: ./testbench/testbench init
-      - run: ./testbench/testbench add package
-      - run: ./testbench/testbench test package
+      - run: go run github.com/gorazana/core/cmd/gorazana@main testbench init --version main
+      - run: go run github.com/gorazana/core/cmd/gorazana@main testbench add defender tenancy package
+      - run: go run github.com/gorazana/core/cmd/gorazana@main testbench test package
+      - run: npm run lint && npm run build
+        working-directory: .testbench/app
 `

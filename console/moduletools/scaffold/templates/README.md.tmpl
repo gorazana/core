@@ -15,7 +15,21 @@ an explicit permission grant.
 
 ## Quick start
 
-Generation already added the module to `bootstrap/modules.go`, exported its
+{{if eq .Package .ModulePath}}From this package checkout, use the Gorazana CLI and sibling checkouts of
+`gorazana/defender` and `gorazana/tenancy` to run the package on the test bench:
+
+```bash
+gorazana testbench init --version main
+gorazana testbench add ../defender ../tenancy .
+gorazana testbench test .
+```
+
+Defender provides identity and permissions under the module key `access`.
+Tenancy provides tenant hosts, migrations and scope. The last command runs
+the package tests against the composed application. Run the Artisan and npm
+commands below from that app's directory (`.testbench/app` by default).
+
+{{else}}Generation already added the module to `bootstrap/modules.go`, exported its
 live `module.json` and recorded it as a local module in `modules.lock.json`.
 Then:
 
@@ -25,7 +39,7 @@ go run . artisan tenant:migrate --all # create {{.Name}}_items and install the p
 go run . artisan tenant:permissions --all --grant-owner # optional: grant them to each tenant's owner role
 ```
 
-Sign in on a tenant host and open `/{{.Name}}`. The platform host returns 404.
+{{end}}Sign in on a tenant host and open `/{{.Name}}`. The platform host returns 404.
 
 ## Concepts
 
@@ -97,7 +111,13 @@ descriptor in `bootstrap/modules.go`.
 
 ## Testing
 
-Run the Go tests from this module's directory and the page tests from the
+{{if eq .Package .ModulePath}}From this checkout, run `gorazana testbench test .` after adding the package.
+Its `_testbench/feature` test boots the composed app with temporary SQLite
+databases and sessions. It checks both tenants' pages before and after the
+permission grant. The React tests cover the page's heading, empty state and
+record rows.
+
+{{else}}Run the Go tests from this module's directory and the page tests from the
 repository root:
 
 ```bash
@@ -108,13 +128,14 @@ npm test -- {{.Name}}/resources/js         # page rendering and axe (run from th
 The feature test boots the app on temporary SQLite files and sessions and
 checks that two tenants never see each other's items.
 
-## Limitations
+{{end}}## Limitations
 
 - The page is read-only.
 - axe runs in jsdom without layout. Full browser light, dark, mobile and
   locale checks remain a release check.
 
-## See also
+{{if ne .Package .ModulePath}}## See also
 
 - `docs/module-recipe.md`: how to grow this module.
 - `docs/readme-style.md`: how to keep this README in shape.
+{{end -}}

@@ -6,7 +6,7 @@ import (
 	"regexp"
 )
 
-//go:generate go run ./internal/exportnames -out ../../scripts/module-names.json
+//go:generate go run ./internal/exportnames -out ../stubs/scripts/module-names.json
 
 // NamePattern is shared by module keys and group directory names.
 const NamePattern = `^[a-z][a-z0-9_]{0,31}$`

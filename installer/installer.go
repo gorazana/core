@@ -13,12 +13,20 @@ import (
 	"os/exec"
 	"path"
 	"path/filepath"
+	"runtime/debug"
 	"strings"
 	"time"
 
 	"golang.org/x/mod/modfile"
+	"golang.org/x/mod/semver"
 
 	core "github.com/gorazana/core"
+)
+
+const (
+	goravelModulePath     = "github.com/goravel/framework"
+	supportedGoravelMinor = "1.18"
+	localCoreVersion      = "v0.1.0" // Release version for builds without a module version.
 )
 
 // Options select the target application and how the core is required.
@@ -34,7 +42,7 @@ type Options struct {
 // Replaced are the Goravel skeleton paths the core composition replaces.
 // They are moved to .gorazana-backup/<time>/ rather than deleted.
 var Replaced = []string{"main.go", "bootstrap", "config", "app", "routes", "database", "resources", "tests",
-	"package.json", "package-lock.json", "tsconfig.json", "vite.config.ts", "vitest.config.ts", "eslint.config.js",
+	"package.json", "package-lock.json", "tsconfig.json", "vite.config.ts", "vitest.config.ts", "vitest.setup.ts", "eslint.config.js",
 	"playwright.config.ts", "tygo.yaml", "scripts", "core/resources"}
 
 // Install runs the installation in opts.Dir.
@@ -53,12 +61,19 @@ func Install(opts Options) error {
 	if err != nil {
 		return fmt.Errorf("no go.mod in %s: run this in a Goravel application root: %w", root, err)
 	}
-	app := modfile.ModulePath(raw)
-	if app == "" {
+	appModule, err := modfile.Parse("go.mod", raw, nil)
+	if err != nil {
+		return fmt.Errorf("parse go.mod in %s: %w", root, err)
+	}
+	if appModule.Module == nil || appModule.Module.Mod.Path == "" {
 		return fmt.Errorf("go.mod in %s has no module directive", root)
 	}
+	app := appModule.Module.Mod.Path
 	if app == core.ModulePath {
 		return fmt.Errorf("refusing to install the core into itself")
+	}
+	if err := checkGoravelVersion(appModule); err != nil {
+		return err
 	}
 	backup := filepath.Join(".gorazana-backup", time.Now().UTC().Format("20060102T150405Z"))
 	fmt.Fprintf(opts.Out, "Gorazana core install into %s (module %s)\n", root, app)
@@ -141,6 +156,84 @@ func Install(opts Options) error {
   npm ci && npm run types && npm run glyphs && npm run build
   go run . artisan module:list --available   # then install packages, e.g. gorazana/defender`)
 	return nil
+}
+
+func checkGoravelVersion(appModule *modfile.File) error {
+	hasGoravel := false
+	for _, requirement := range appModule.Require {
+		if requirement.Mod.Path != goravelModulePath {
+			continue
+		}
+		hasGoravel = true
+		version := requirement.Mod.Version
+		if !supportsGoravelVersion(version) {
+			return goravelCompatibilityError(version)
+		}
+		replacement := goravelReplacement(appModule, version)
+		if replacement == nil {
+			continue
+		}
+		target := replacement.New
+		switch {
+		case target.Version == "":
+			return goravelCompatibilityError(fmt.Sprintf("%s (replacement for %s)", target.Path, version))
+		case target.Path != goravelModulePath:
+			return goravelCompatibilityError(fmt.Sprintf("%s %s (replacement for %s)", target.Path, target.Version, version))
+		case !supportsGoravelVersion(target.Version):
+			return goravelCompatibilityError(fmt.Sprintf("%s (replacement for %s)", target.Version, version))
+		}
+	}
+	if !hasGoravel {
+		return goravelCompatibilityError("no " + goravelModulePath + " requirement")
+	}
+	return nil
+}
+
+func supportsGoravelVersion(version string) bool {
+	return semver.MajorMinor(version) == "v"+supportedGoravelMinor && semver.Prerelease(version) == ""
+}
+
+func goravelReplacement(appModule *modfile.File, version string) *modfile.Replace {
+	var allVersions *modfile.Replace
+	for _, replacement := range appModule.Replace {
+		if replacement.Old.Path != goravelModulePath {
+			continue
+		}
+		if replacement.Old.Version == version {
+			return replacement
+		}
+		if replacement.Old.Version == "" {
+			allVersions = replacement
+		}
+	}
+	return allVersions
+}
+
+func goravelCompatibilityError(used string) error {
+	return fmt.Errorf("Gorazana core %s supports Goravel %s; this app uses %s", coreVersion(), supportedGoravelMinor, used)
+}
+
+func coreVersion() string {
+	build, ok := debug.ReadBuildInfo()
+	if !ok {
+		return localCoreVersion
+	}
+	if build.Main.Path == core.ModulePath && semver.IsValid(build.Main.Version) {
+		return build.Main.Version
+	}
+	for _, dependency := range build.Deps {
+		if dependency.Path != core.ModulePath {
+			continue
+		}
+		if dependency.Replace != nil {
+			dependency = dependency.Replace
+		}
+		if semver.IsValid(dependency.Version) {
+			return dependency.Version
+		}
+		break
+	}
+	return localCoreVersion
 }
 
 func writeTree(fsys fs.FS, base, target string, transform func(string, []byte) (string, []byte)) error {

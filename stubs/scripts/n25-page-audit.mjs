@@ -1,6 +1,6 @@
 // N25 phase 1: deterministic source inventory and independent CSS gate.
 // Uses the same ESLint rule objects for catalogue and installed sources.
-import { readFileSync, readdirSync, existsSync, writeFileSync } from 'node:fs'
+import { readFileSync, readdirSync, existsSync, writeFileSync, lstatSync } from 'node:fs'
 import { dirname, resolve, relative, join, extname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { Linter, ESLint } from 'eslint'
@@ -8,6 +8,7 @@ import tseslint from 'typescript-eslint'
 import ts from 'typescript'
 import { n25Rules, n25Severity, n25Suppression } from './n25-rules.mjs'
 import { cssFindings } from './n25-css.mjs'
+import { moduleDirectories } from './module-discovery.mjs'
 
 const root = fileURLToPath(new URL('../',import.meta.url))
 const rel = path => relative(root,path).replaceAll('\\','/')
@@ -24,9 +25,16 @@ function walk(dir) {
     return entry.isDirectory()?walk(path):entry.isFile()?[rel(path)]:[]
   })
 }
+// Bench packages are linked at their installed module paths. Enter only
+// those roots. walk() continues to skip symlinks anywhere inside them.
+const linkedFiles = Object.values(moduleDirectories(root))
+  .map(dir => join(root, dir))
+  .filter(dir => lstatSync(dir).isSymbolicLink())
+  .flatMap(walk)
+
 function files(includeCatalogue) {
   return ['core/resources/js/pages','modules',...(includeCatalogue?['catalogue']:[])].flatMap(path=>walk(join(root,path)))
-    .filter(file=>!isTest.test(file)).sort()
+    .concat(linkedFiles).filter(file=>!isTest.test(file)).sort()
 }
 const cssFiles = all=>all.filter(file=>file.endsWith('.css') && (file.startsWith('core/resources/js/pages/') || /^(?:modules|catalogue)\/.+\/resources\//.test(file)))
 const ownerRoot=file=>file.split('/resources/')[0]
@@ -200,8 +208,10 @@ if(command==='--write'||command==='--verify') {
   console.log(`N25 inventory: ${result.pages} page/helper files, ${result.findings} findings`)
 } else if(command==='--check-css') process.exitCode=checkCSS()?1:0
 else if(command==='--lint') {
-  const eslint=new ESLint({cwd:root})
-  const results=await eslint.lintFiles(['.'])
+  // ESLint's ordinary directory walk also skips linked roots. Explicit files
+  // use the installed path and the same ignores, owner boundaries and rules.
+  const eslint=new ESLint({cwd:root, warnIgnored:false})
+  const results=await eslint.lintFiles(['.', ...linkedFiles.filter(file=>source.test(file))])
   console.log((await eslint.loadFormatter('stylish')).format(results))
   const css=checkCSS()
   const suppression=checkSuppressions()

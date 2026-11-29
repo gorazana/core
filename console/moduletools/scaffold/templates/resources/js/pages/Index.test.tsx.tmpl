@@ -1,8 +1,26 @@
-import { render, screen } from '@testing-library/react'
-import { describe, it, expect } from 'vitest'
+import { render, screen, within } from '@testing-library/react'
 import axe from 'axe-core'
+import { describe, expect, it } from 'vitest'
 import Index from './Index'
-describe('{{.Title}} page',()=>{
- it('shows the empty state and accessible heading',async()=>{const {container}=render(<Index items={[]} />);expect(screen.getByRole('heading',{name:'{{.Title}}'})).toBeInTheDocument();expect(screen.getByText('No items yet')).toBeInTheDocument();expect((await axe.run(container,{rules:{'color-contrast':{enabled:false}}})).violations).toEqual([])})
- it('shows records without interpreting HTML',()=>{render(<Index items={[{id:'one',name:'<script>synthetic</script>'}]} />);expect(screen.getByText('<script>synthetic</script>')).toBeInTheDocument()})
+
+describe('{{.Title}} page', () => {
+  it('shows the empty state and accessible heading', async () => {
+    const { container } = render(<Index items={[]} />)
+
+    expect(screen.getByRole('heading', { level: 1, name: '{{.Title}}' })).toBeInTheDocument()
+    expect(screen.getByText('No items yet')).toBeInTheDocument()
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+    const results = await axe.run(container, { rules: { 'color-contrast': { enabled: false } } })
+    expect(results.violations).toEqual([])
+  })
+
+  it('shows item names as text in the table', () => {
+    const name = '<script>synthetic</script>'
+    render(<Index items={[{ id: 'one', name }]} />)
+
+    const table = screen.getByRole('table')
+    expect(within(table).getByRole('columnheader', { name: 'Name' })).toBeInTheDocument()
+    expect(within(table).getByRole('rowheader', { name })).toBeInTheDocument()
+    expect(screen.queryByText('No items yet')).not.toBeInTheDocument()
+  })
 })

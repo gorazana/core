@@ -1,18 +1,12 @@
 package console
 
 import (
-	"os"
-	"path/filepath"
-	"regexp"
-	"sort"
 	"strings"
 	"testing"
 
 	frameworkconsole "github.com/goravel/framework/console"
 	contractsconsole "github.com/goravel/framework/contracts/console"
 	"github.com/goravel/framework/contracts/console/command"
-
-	"github.com/gorazana/core/module"
 )
 
 type namedCommand string
@@ -42,56 +36,17 @@ var destructive = []string{
 	"make:migration", "make:module", "starter:init", "env:encrypt",
 }
 
-var signaturePattern = regexp.MustCompile(`Signature\(\) string\s*\{\s*return "([a-z][a-z0-9_-]*:[a-z0-9_:-]+)"`)
-
-// moduleCommandSignatures reads every Artisan signature the modules declare
-// in their console packages, so a new module command is checked as well.
+// Core ships no business modules. These representative command signatures
+// exercise the same module namespace policy without depending on checkouts
+// outside this repository.
 func moduleCommandSignatures(t *testing.T) []string {
 	t.Helper()
-	dirs, err := module.Directories("../..")
-	if err != nil {
-		t.Fatal(err)
-	}
-	var files []string
-	for _, dir := range dirs {
-		matched, err := filepath.Glob(filepath.Join(dir, "console", "*.go"))
-		if err != nil {
-			t.Fatal(err)
-		}
-		files = append(files, matched...)
-	}
-	sort.Strings(files)
-	var found []string
-	for _, file := range files {
-		if strings.HasSuffix(file, "_test.go") {
-			continue
-		}
-		content, err := os.ReadFile(file)
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, m := range signaturePattern.FindAllStringSubmatch(string(content), -1) {
-			found = append(found, m[1])
-		}
-	}
-	if len(found) == 0 {
-		t.Fatal("no module command signatures found")
-	}
-	return found
+	return []string{"audit:prune", "jobs:work", "inventory:reindex", "inventory:permissions"}
 }
 
 func moduleNames(t *testing.T) []string {
 	t.Helper()
-	dirs, err := module.Directories("../..")
-	if err != nil {
-		t.Fatal(err)
-	}
-	var names []string
-	for key := range dirs {
-		names = append(names, key)
-	}
-	sort.Strings(names)
-	return names
+	return []string{"audit", "jobs", "inventory"}
 }
 
 func kept(filter []string, signatures []string) map[string]bool {

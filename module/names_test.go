@@ -9,16 +9,16 @@ import (
 )
 
 func TestNameRulesMatchNodeExport(t *testing.T) {
-	data, err := os.ReadFile(filepath.Join("..", "..", "scripts", "module-names.json"))
+	data, err := os.ReadFile(filepath.Join("..", "stubs", "scripts", "module-names.json"))
 	if err != nil {
-		t.Fatalf("run go generate ./core/module: %v", err)
+		t.Fatalf("run go generate ./module: %v", err)
 	}
 	var node NamingRules
 	if err := json.Unmarshal(data, &node); err != nil {
 		t.Fatal(err)
 	}
 	if !reflect.DeepEqual(node, NameRules()) {
-		t.Fatal("Go and Node naming rules differ; run go generate ./core/module")
+		t.Fatal("Go and Node naming rules differ; run go generate ./module")
 	}
 }
 

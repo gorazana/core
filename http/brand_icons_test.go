@@ -92,3 +92,60 @@ func TestBrandIconsRejectCollisionsAndUnsafeAssets(t *testing.T) {
 		})
 	}
 }
+
+func TestBrandIconsLinkedPackageRoot(t *testing.T) {
+	for _, kind := range []string{"package", "missing-module-go", "linked-resources", "linked-icon"} {
+		t.Run(kind, func(t *testing.T) {
+			root, checkout := t.TempDir(), t.TempDir()
+			group := filepath.Join(root, "modules", "records")
+			if err := os.MkdirAll(group, 0755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink(checkout, filepath.Join(group, "inventory")); err != nil {
+				t.Fatal(err)
+			}
+			if kind != "missing-module-go" {
+				iconFixture(t, checkout, "module.go", "package inventory\n")
+			}
+			const icon = "resources/brand/icons/owned.svg"
+			switch kind {
+			case "linked-resources":
+				outside := t.TempDir()
+				iconFixture(t, outside, icon, "<svg/>")
+				if err := os.Symlink(filepath.Join(outside, "resources"), filepath.Join(checkout, "resources")); err != nil {
+					t.Fatal(err)
+				}
+			case "linked-icon":
+				outside := t.TempDir()
+				iconFixture(t, outside, "owned.svg", "<svg/>")
+				if err := os.MkdirAll(filepath.Join(checkout, filepath.Dir(icon)), 0755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.Symlink(filepath.Join(outside, "owned.svg"), filepath.Join(checkout, icon)); err != nil {
+					t.Fatal(err)
+				}
+			default:
+				iconFixture(t, checkout, icon, "<svg>owned</svg>")
+			}
+
+			icons, err := BrandIconFS(root, []string{"inventory"})
+			if kind != "package" {
+				if err == nil {
+					t.Fatal("accepted an unrecognized module link or a linked asset")
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			file, err := icons.Open("/owned.svg")
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer file.Close()
+			if data, err := io.ReadAll(file); err != nil || string(data) != "<svg>owned</svg>" {
+				t.Fatalf("owned.svg = %q, %v", data, err)
+			}
+		})
+	}
+}

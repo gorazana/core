@@ -19,6 +19,7 @@ import (
 	"testing"
 
 	"github.com/gorazana/core/console/moduletools/catalogue"
+	"github.com/gorazana/core/module"
 )
 
 func TestRenderGolden(t *testing.T) {
@@ -163,7 +164,20 @@ func TestCompositionAddsOnlyDescriptorAndImport(t *testing.T) {
 }
 
 func TestGeneratedModuleBuildsAndRunsTwoTenantFeature(t *testing.T) {
-	root, err := filepath.Abs("../../../..")
+	// The extracted core has no bootable app of its own. Run this test on
+	// a disposable copy of an installed app containing Defender and Tenancy.
+	sourceApp := os.Getenv("GORAZANA_SCAFFOLD_TEST_APP")
+	if sourceApp == "" {
+		t.Skip("set GORAZANA_SCAFFOLD_TEST_APP to an app with Defender and Tenancy")
+	}
+	root, err := filepath.Abs(sourceApp)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(root, "bootstrap/modules.go")); err != nil {
+		t.Fatalf("expected an installed Gorazana app: %v", err)
+	}
+	moduleDirs, err := module.Directories(root)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -180,7 +194,7 @@ func TestGeneratedModuleBuildsAndRunsTwoTenantFeature(t *testing.T) {
 			return nil
 		}
 		first := strings.Split(rel, string(filepath.Separator))[0]
-		if first == "node_modules" || first == "storage" || first == ".git" || first == ".agents" || first == "docs" || first == "test-results" || first == "playwright-report" {
+		if first == "node_modules" || first == "storage" || first == ".git" || first == ".gorazana-backup" || first == ".testbench" || first == ".agents" || first == "docs" || first == "test-results" || first == "playwright-report" {
 			if entry.IsDir() {
 				return filepath.SkipDir
 			}
@@ -189,10 +203,17 @@ func TestGeneratedModuleBuildsAndRunsTwoTenantFeature(t *testing.T) {
 		if strings.HasPrefix(entry.Name(), ".env") && entry.Name() != ".env.example" {
 			return nil
 		}
+		target := filepath.Join(destination, rel)
 		if entry.Type()&os.ModeSymlink != 0 {
+			if moduleDirs[entry.Name()] == path {
+				checkout, err := filepath.EvalSymlinks(path)
+				if err != nil {
+					return err
+				}
+				return os.Symlink(checkout, target)
+			}
 			return nil
 		}
-		target := filepath.Join(destination, rel)
 		if entry.IsDir() {
 			return os.MkdirAll(target, 0755)
 		}

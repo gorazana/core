@@ -9,9 +9,24 @@ import (
 	"os"
 
 	"github.com/gorazana/core/installer"
+	"github.com/gorazana/core/testbench"
 )
 
 func main() {
+	if len(os.Args) >= 2 && os.Args[1] == "new" {
+		if err := newApp(os.Args[2:]); err != nil {
+			fmt.Fprintln(os.Stderr, "gorazana new:", err)
+			os.Exit(1)
+		}
+		return
+	}
+	if len(os.Args) >= 2 && os.Args[1] == "testbench" {
+		if err := testbench.Run(os.Args[2:]); err != nil {
+			fmt.Fprintln(os.Stderr, "gorazana testbench:", err)
+			os.Exit(1)
+		}
+		return
+	}
 	if len(os.Args) >= 2 && os.Args[1] == "new-package" {
 		if err := newPackage(os.Args[2:]); err != nil {
 			fmt.Fprintln(os.Stderr, "gorazana new-package:", err)
@@ -20,7 +35,7 @@ func main() {
 		return
 	}
 	if len(os.Args) < 2 || os.Args[1] != "install" {
-		fmt.Fprintln(os.Stderr, "usage:\n  gorazana install [--dir .] [--dry-run] [--version latest] [--replace <core checkout>]\n  gorazana new-package <key> --group <group> [--org gorazana]")
+		fmt.Fprintln(os.Stderr, "usage:\n  "+newUsage+"\n  gorazana install [--dir .] [--dry-run] [--version latest] [--replace <core checkout>]\n  gorazana new-package <key> --group <group> [--org gorazana]\n  gorazana testbench <init|add|test|serve|reset> [--dir <app>]")
 		os.Exit(2)
 	}
 	fs := flag.NewFlagSet("install", flag.ExitOnError)

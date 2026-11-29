@@ -28,9 +28,11 @@ type brandIcons map[string]brandIcon
 func BrandIconFS(root string, activeModuleKeys []string) (nethttp.FileSystem, error) {
 	icons := brandIcons{}
 	owners := map[string]string{}
-	add := func(relative string) error {
+	var sourceModules map[string]string
+	add := func(owner, key string) error {
 		directory := root
-		for _, part := range strings.Split(filepath.ToSlash(relative), "/") {
+		ownerRoot := filepath.Join(root, owner)
+		for _, part := range strings.Split(filepath.ToSlash(filepath.Join(owner, "resources", "brand", "icons")), "/") {
 			directory = filepath.Join(directory, part)
 			info, err := os.Lstat(directory)
 			if errors.Is(err, fs.ErrNotExist) {
@@ -39,7 +41,25 @@ func BrandIconFS(root string, activeModuleKeys []string) (nethttp.FileSystem, er
 			if err != nil {
 				return err
 			}
-			if !info.IsDir() || info.Mode()&fs.ModeSymlink != 0 {
+			if info.Mode()&fs.ModeSymlink != 0 && key != "" && directory == ownerRoot {
+				// A testbench links the package checkout itself. Only source
+				// discovery can authorize that boundary; validate every asset
+				// directory below the resolved checkout as usual.
+				if sourceModules == nil {
+					sourceModules, err = module.Directories(root)
+					if err != nil {
+						return err
+					}
+				}
+				if sourceModules[key] == ownerRoot {
+					directory, err = filepath.EvalSymlinks(ownerRoot)
+					if err != nil {
+						return err
+					}
+					continue
+				}
+			}
+			if !info.IsDir() {
 				return fmt.Errorf("brand icon directory must be a real directory: %s", directory)
 			}
 		}
@@ -71,7 +91,7 @@ func BrandIconFS(root string, activeModuleKeys []string) (nethttp.FileSystem, er
 		}
 		return nil
 	}
-	if err := add("core/resources/brand/icons"); err != nil {
+	if err := add("core", ""); err != nil {
 		return nil, err
 	}
 	active := map[string]bool{}
@@ -95,7 +115,7 @@ func BrandIconFS(root string, activeModuleKeys []string) (nethttp.FileSystem, er
 			return fmt.Errorf("duplicate active module %s in %s and %s", key, previous, relative)
 		}
 		seen[key] = relative
-		return add(filepath.ToSlash(filepath.Join(relative, "resources/brand/icons")))
+		return add(relative, key)
 	}
 	// Runtime images contain resources only. Scan the supported flat/grouped
 	// layouts by active key without depending on source-only module.go markers.

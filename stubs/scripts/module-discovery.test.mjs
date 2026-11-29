@@ -1,8 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, renameSync, rmSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, renameSync, rmSync, symlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { iconNames } from './glyphs.mjs'
 import { discoverModules, moduleAliases, moduleDirectories, syncModules } from './module-discovery.mjs'
 
 // fixture writes modules/<path>/module.go for each path (a module is a
@@ -143,3 +144,40 @@ test('catalogue exceptions, maximum length and underscores are accepted',()=>wit
   constructor:'modules/records/constructor', [maximum]:`modules/records/${maximum}`,
  })
 }))
+
+test('linked packages use checkout imports and application-relative asset paths',()=>withRoot(root=>withRoot(checkout=>{
+ fixture(root,'records/alpha')
+ fixture(checkout,'checkout','hidden/another')
+ const external=join(checkout,'modules/checkout')
+ const linked=join(root,'modules/records/billing')
+ symlinkSync(external,linked,'dir')
+ symlinkSync(join(checkout,'modules/hidden'),join(root,'modules/hidden'),'dir')
+ writeFileSync(join(root,'go.mod'),'module example.test/app\n')
+ writeFileSync(join(external,'go.mod'),'module example.org/acme/ledger\n')
+ writeFileSync(join(root,'tsconfig.json'),'{}')
+ for (const dir of ['http/props','tests/loadtest']) {
+  mkdirSync(join(external,dir),{recursive:true})
+  writeFileSync(join(external,dir,'types.go'),'package generated\n')
+ }
+ mkdirSync(join(root,'tools/loadtest'),{recursive:true})
+ writeFileSync(join(root,'tools/loadtest/main.go'),'package main\n')
+ assert.deepEqual(moduleDirectories(root),{alpha:'modules/records/alpha',billing:'modules/records/billing'})
+ syncModules(root)
+ const yaml=readFileSync(join(root,'tygo.yaml'),'utf8')
+ assert.ok(yaml.includes('path: "example.org/acme/ledger/http/props"'))
+ assert.ok(yaml.includes('output_path: "modules/records/billing/resources/js/types/generated.ts"'))
+ assert.ok(readFileSync(join(root,'tools/loadtest/catalogue/modules.generated.go'),'utf8').includes('"example.org/acme/ledger/tests/loadtest"'))
+ assert.equal(moduleAliases(root)['@billing'],join(linked,'resources/js'))
+ assert.deepEqual(syncModules(root),[])
+ const icons=join(external,'resources/brand/icons')
+ mkdirSync(icons,{recursive:true})
+ writeFileSync(join(icons,'ledger.svg'),'<svg/>')
+ assert.deepEqual([...iconNames(root)],['ledger'])
+ renameSync(icons,join(external,'art'))
+ symlinkSync(join(external,'art'),icons,'dir')
+ assert.throws(()=>iconNames(root),/must be a real directory/)
+ writeFileSync(join(external,'go.mod'),'go 1.26\n')
+ assert.throws(()=>syncModules(root),/go.mod/)
+ rmSync(external,{recursive:true,force:true})
+ assert.deepEqual(moduleDirectories(root),{alpha:'modules/records/alpha'})
+})))

@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { moduleAliases } from './scripts/module-discovery.mjs'
 import { defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
@@ -22,5 +24,7 @@ export default defineConfig({
   },
   resolve: {
     alias: moduleAliases(),
+    // Keep linked tests next to this application's React and test runtime.
+    preserveSymlinks: existsSync(resolve(__dirname, '.gorazana-testbench')),
   },
 })

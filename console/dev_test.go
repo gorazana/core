@@ -112,7 +112,7 @@ func TestDevIsADevelopmentCommand(t *testing.T) {
 	// npm run dev:all and dev:server go through the launcher, which shows
 	// the build (dev/main.go). scripts/dev-launch.mjs builds and runs it,
 	// because `go run` exits 1 after any Ctrl+C (LEFT-03).
-	data, err := os.ReadFile("../../package.json")
+	data, err := os.ReadFile("../stubs/package.json")
 	if err != nil {
 		t.Fatal(err)
 	}

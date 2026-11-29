@@ -1,13 +1,47 @@
 // @vitest-environment node
-import { posix } from 'node:path'
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, posix } from 'node:path'
 import { ESLint } from 'eslint'
-import { describe, expect, it } from 'vitest'
-import { moduleDirectories } from '../../../scripts/module-discovery.mjs'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { moduleDirectories, projectRoot } from '../../../scripts/module-discovery.mjs'
 
-// Module key -> repository-relative directory (flat or grouped).
-const dirs = moduleDirectories()
+// Two distinct owners are needed to exercise cross-module imports. Use the
+// installed app whenever possible. A bare or single-module app tests the
+// same ESLint config and discovery code in a disposable two-owner project.
+function lintProject() {
+  const installed = moduleDirectories()
+  if (Object.keys(installed).length >= 2) return { root: projectRoot, dirs: installed }
 
-const eslint = new ESLint({ cwd: process.cwd() })
+  const root = mkdtempSync(join(tmpdir(), 'gorazana-architecture-'))
+  afterAll(() => rmSync(root, { recursive: true, force: true }))
+  mkdirSync(join(root, 'scripts'))
+  for (const file of ['eslint.config.js', 'package.json', 'scripts/module-discovery.mjs', 'scripts/module-names.json', 'scripts/n25-rules.mjs']) {
+    copyFileSync(join(projectRoot, file), join(root, file))
+  }
+  symlinkSync(join(projectRoot, 'node_modules'), join(root, 'node_modules'), 'dir')
+  const directories = Object.values(installed)
+  for (let i = 1; directories.length < 2; i++) {
+    const key = `probe_${i}`
+    if (!directories.some(dir => dir.split('/').includes(key))) directories.push(`modules/${key}`)
+  }
+  for (const dir of directories) {
+    mkdirSync(join(root, dir), { recursive: true })
+    writeFileSync(join(root, dir, 'module.go'), 'package probe\n')
+  }
+  return { root, dirs: moduleDirectories(root) }
+}
+
+const { root, dirs } = lintProject()
+const owners = Object.entries(dirs)
+const [owner, ownerDir] = owners[0]!
+const [peer, peerDir] = owners[1]!
+const eslint = new ESLint({ cwd: root })
+// Config/plugin loading belongs to setup, independently of the first owner.
+beforeAll(async () => {
+  await eslint.calculateConfigForFile('core/resources/js/boundary-probe.tsx')
+}, 30_000)
+
 async function boundaryErrors(filePath: string, imported: string) {
   const [result] = await eslint.lintText(`import '${imported}'\n`, { filePath })
   expect(result?.fatalErrorCount).toBe(0)
@@ -21,7 +55,7 @@ describe('actual ESLint module boundaries', () => {
         const path = `${dirs[owner]}/resources/js/boundary-probe.tsx`
         expect(await boundaryErrors(path, `@${other}/pages/index`)).toHaveLength(1)
         expect(await boundaryErrors(path, `@${other}`)).toHaveLength(1)
-      }, owner === 'access' && other === 'api' ? 30_000 : undefined)
+      })
     }
     it(`core cannot import ${owner}`, async () => {
       expect(await boundaryErrors('core/resources/js/boundary-probe.tsx', `@${owner}/pages/index`)).toHaveLength(1)
@@ -72,38 +106,38 @@ describe('generated route ownership (UXF-13)', () => {
     "export const load = () => import('@core/routes.generated.js')\n",
     "export const load = () => import(`@core/routes.generated`)\n",
   ])('rejects foreign generated routes through every ESM import form (%s)', async (source) => {
-    expect(await routeErrors(`${dirs.access}/resources/js/pages/route-probe.tsx`, source)).toHaveLength(1)
+    expect(await routeErrors(`${ownerDir}/resources/js/pages/route-probe.tsx`, source)).toHaveLength(1)
   })
   it('rejects relative generated-route imports between modules', async () => {
-    const page = `${dirs.access}/resources/js/pages/route-probe.tsx`
-    const other = posix.relative(posix.dirname(page), `${dirs.settings}/resources/js/routes.generated`)
+    const page = `${ownerDir}/resources/js/pages/route-probe.tsx`
+    const other = posix.relative(posix.dirname(page), `${peerDir}/resources/js/routes.generated`)
     expect(await routeErrors(page, `import { routes } from '${other}'\n`)).toHaveLength(1)
   })
   it('rejects generated-route aliases between modules', async () => {
-    expect(await routeErrors(`${dirs.access}/resources/js/pages/route-probe.tsx`, "export * from '@settings/routes.generated'\n")).toHaveLength(1)
+    expect(await routeErrors(`${ownerDir}/resources/js/pages/route-probe.tsx`, `export * from '@${peer}/routes.generated'\n`)).toHaveLength(1)
   })
   it('preserves route ownership in module tests', async () => {
-    expect(await routeErrors(`${dirs.access}/resources/js/pages/route-probe.test.tsx`, "import { routes } from '@core/routes.generated'\n")).toHaveLength(1)
+    expect(await routeErrors(`${ownerDir}/resources/js/pages/route-probe.test.tsx`, "import { routes } from '@core/routes.generated'\n")).toHaveLength(1)
   })
   it.each(['@core/./routes.generated', '@core/lib/../routes.generated'])('rejects normalized foreign route alias %s', async (imported) => {
-    expect(await routeErrors(`${dirs.access}/resources/js/pages/route-probe.tsx`, `import routes from '${imported}'\n`)).toHaveLength(1)
+    expect(await routeErrors(`${ownerDir}/resources/js/pages/route-probe.tsx`, `import routes from '${imported}'\n`)).toHaveLength(1)
     expect(await routeErrors('core/resources/js/pages/route-probe.tsx', `import routes from '${imported}'\n`)).toHaveLength(0)
   })
   it('allows normalized own-module route aliases', async () => {
-    expect(await routeErrors(`${dirs.access}/resources/js/pages/route-probe.tsx`, "import routes from '@access/lib/../routes.generated'\n")).toHaveLength(0)
+    expect(await routeErrors(`${ownerDir}/resources/js/pages/route-probe.tsx`, `import routes from '@${owner}/lib/../routes.generated'\n`)).toHaveLength(0)
   })
   it.each(['js', 'jsx'])('enforces route and module ownership in %s sources', async (extension) => {
-    const modulePage = `${dirs.files}/resources/js/designer/route-probe.${extension}`
+    const modulePage = `${ownerDir}/resources/js/designer/route-probe.${extension}`
     const corePage = `core/resources/js/pages/route-probe.${extension}`
     expect(await routeErrors(modulePage, "import routes from '../routes.generated'\n")).toHaveLength(0)
-    expect(await routeErrors(modulePage, "import routes from '@files/routes.generated'\n")).toHaveLength(0)
+    expect(await routeErrors(modulePage, `import routes from '@${owner}/routes.generated'\n`)).toHaveLength(0)
     expect(await routeErrors(modulePage, "import routes from '@core/routes.generated'\n")).toHaveLength(1)
     expect(await routeErrors(modulePage, "export const load = () => import('@core/routes.generated')\n")).toHaveLength(1)
-    expect(await routeErrors(corePage, "import routes from '@files/routes.generated'\n")).toHaveLength(1)
+    expect(await routeErrors(corePage, `import routes from '@${owner}/routes.generated'\n`)).toHaveLength(1)
     expect(await routeErrors(corePage, "import routes from '@core/routes.generated'\n")).toHaveLength(0)
-    expect(await boundaryErrors(modulePage, '@settings/routes.generated')).toHaveLength(1)
-    expect(await boundaryErrors(corePage, '@files/pages/templates/Designer')).toHaveLength(1)
-    expect(await boundaryErrors(modulePage, '@files/designer/engine')).toHaveLength(0)
+    expect(await boundaryErrors(modulePage, `@${peer}/routes.generated`)).toHaveLength(1)
+    expect(await boundaryErrors(corePage, `@${owner}/pages/templates/Designer`)).toHaveLength(1)
+    expect(await boundaryErrors(modulePage, `@${owner}/designer/engine`)).toHaveLength(0)
     expect(await boundaryErrors(modulePage, '@core/components')).toHaveLength(0)
   })
 })
@@ -116,8 +150,8 @@ describe('literal internal paths (UXF-13)', () => {
   }
   it.each([
     ['core/resources/js/pages/root-probe.tsx', 'export const link = <a href="/">Home</a>\n'],
-    [`${dirs.access}/resources/js/pages/root-probe.tsx`, "export const destination = '/'\n"],
-    [`${dirs.files}/resources/js/pages/root-probe.jsx`, 'export const link = <a href="/">Home</a>\n'],
+    [`${ownerDir}/resources/js/pages/root-probe.tsx`, "export const destination = '/'\n"],
+    [`${ownerDir}/resources/js/pages/root-probe.jsx`, 'export const link = <a href="/">Home</a>\n'],
   ])('rejects root URL literals in %s', async (page, source) => {
     expect(await literalSeverities(page, source)).toEqual([2])
   })
@@ -139,7 +173,7 @@ describe('literal internal paths (UXF-13)', () => {
     expect(await literalSeverities(page, "export const destination = id => '/' + id\n")).toEqual([2])
   })
   it('distinguishes parameter-segment templates from complete root URLs', async () => {
-    const page = `${dirs.settings}/resources/js/pages/route-probe.tsx`
+    const page = `${peerDir}/resources/js/pages/route-probe.tsx`
     expect(await literalSeverities(page, 'export const segment = id => `/${encodeURIComponent(id)}`\n')).toEqual([])
     expect(await literalSeverities(page, 'export const root = `/`\n')).toEqual([2])
     expect(await literalSeverities(page, 'export const path = id => `/reference/${id}`\n')).toEqual([2])
@@ -147,8 +181,8 @@ describe('literal internal paths (UXF-13)', () => {
   it.each([
     ['core', 'core', 'js'],
     ['core', 'core', 'jsx'],
-    ['files', dirs.files, 'js'],
-    ['files', dirs.files, 'jsx'],
+    [owner, ownerDir, 'js'],
+    [owner, ownerDir, 'jsx'],
   ])('enforces literal routes in %s %s %s sources', async (_owner, directory, extension) => {
     const page = `${directory}/resources/js/pages/literal-probe.${extension}`
     expect(await literalSeverities(page, "export const url = '/somewhere'\n")).toEqual([2])
@@ -157,7 +191,7 @@ describe('literal internal paths (UXF-13)', () => {
     expect(await literalSeverities(`${directory}/resources/js/pages/literal-probe.test.${extension}`, "export const url = '/somewhere'\n")).toEqual([])
   })
   it('parses JSX route attributes with the shared ESLint configuration', async () => {
-    const page = `${dirs.files}/resources/js/pages/literal-probe.jsx`
+    const page = `${ownerDir}/resources/js/pages/literal-probe.jsx`
     expect(await literalSeverities(page, 'export const link = <a href="/somewhere">Open</a>\n')).toEqual([2])
   })
   for (const [owner, directory] of Object.entries({ core: 'core', ...dirs })) {
@@ -185,7 +219,7 @@ describe('one search control (PERF-F10b)', () => {
     expect(result?.fatalErrorCount).toBe(0)
     return result?.messages.filter((message) => message.ruleId === 'starter/one-search-control').map((message) => message.message) ?? []
   }
-  const modulePage = `${dirs.access}/resources/js/pages/search-probe.tsx`
+  const modulePage = `${ownerDir}/resources/js/pages/search-probe.tsx`
   const corePage = 'core/resources/js/pages/search-probe.tsx'
   const rejected: [string, string][] = [
     ['input type=search', 'export const a = <input type="search" />\n'],
@@ -223,7 +257,7 @@ describe('one search control (PERF-F10b)', () => {
     for (const source of sources) {
       expect(await searchErrors('core/resources/js/components/SearchField/SearchField.tsx', source)).toEqual([])
       expect(await searchErrors('core/resources/js/components/SearchPicker/SearchPicker.tsx', source)).toEqual([])
-      expect(await searchErrors(`${dirs.access}/resources/js/pages/search-probe.test.tsx`, source)).toEqual([])
+      expect(await searchErrors(`${ownerDir}/resources/js/pages/search-probe.test.tsx`, source)).toEqual([])
       expect(await searchErrors('core/resources/js/components/SearchFieldExtra/x.tsx', source)).toHaveLength(1)
       expect(await searchErrors('core/resources/js/components/DataToolbar/DataToolbar.tsx', source)).toHaveLength(1)
     }

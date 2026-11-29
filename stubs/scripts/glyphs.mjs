@@ -41,6 +41,9 @@ function iconDirectory(root, owner) {
     directory = join(directory, segment)
     const entry = lstatSync(directory, { throwIfNoEntry: false })
     if (!entry) return undefined
+    // Discovery accepts a checkout link at the package root only. Keep
+    // requiring real directories for its group and every icon path below it.
+    if (owner !== 'core' && directory === join(root, owner) && entry.isSymbolicLink()) continue
     if (!entry.isDirectory()) throw new Error(`Icon directory must be a real directory: ${relative(root, directory)}`)
   }
   return directory

@@ -1,0 +1,269 @@
+package testbench
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"go/parser"
+	"go/token"
+	"os"
+	"path/filepath"
+
+	"strings"
+
+	catalogue "github.com/gorazana/core/module"
+	"golang.org/x/mod/modfile"
+	"golang.org/x/mod/module"
+)
+
+type localPackage struct {
+	Key            string `json:"key"`
+	Group          string `json:"defaultGroup"`
+	dir, mod, name string
+}
+
+func modulePath(dir string) (string, error) {
+	name := filepath.Join(dir, "go.mod")
+	data, err := os.ReadFile(name)
+	if err != nil {
+		return "", err
+	}
+	f, err := modfile.ParseLax(name, data, nil)
+	if err != nil {
+		return "", err
+	}
+	if f.Module == nil {
+		return "", fmt.Errorf("%s: missing module directive", name)
+	}
+	return f.Module.Mod.Path, nil
+}
+
+func readPackage(dir string) (localPackage, error) {
+	var p localPackage
+	abs, err := filepath.Abs(dir)
+	if err != nil {
+		return p, err
+	}
+	p.dir, err = filepath.EvalSymlinks(abs)
+	if err != nil {
+		return p, err
+	}
+	raw, err := os.ReadFile(filepath.Join(p.dir, "module.json"))
+	if err != nil {
+		return p, err
+	}
+	if err = json.Unmarshal(raw, &p); err != nil {
+		return p, fmt.Errorf("%s/module.json: %w", p.dir, err)
+	}
+	if err = catalogue.ValidateKey(p.Key); err != nil {
+		return p, fmt.Errorf("%s/module.json: %w", p.dir, err)
+	}
+	if err = catalogue.ValidateGroup(p.Group); err != nil {
+		return p, fmt.Errorf("%s/module.json: %w", p.dir, err)
+	}
+	p.mod, err = modulePath(p.dir)
+	if err != nil {
+		return p, err
+	}
+	if err = module.CheckPath(p.mod); err != nil {
+		return p, err
+	}
+	f, err := parser.ParseFile(token.NewFileSet(), filepath.Join(p.dir, "module.go"), nil, parser.PackageClauseOnly)
+	if err != nil {
+		return p, err
+	}
+	p.name = f.Name.Name
+	return p, nil
+}
+
+// The bench owns these directories. Never traverse a symlink into a checkout
+// when creating module links or replacing copied tests.
+func appDirectory(app string, parts ...string) (string, error) {
+	dir := app
+	for _, part := range parts {
+		dir = filepath.Join(dir, part)
+		info, err := os.Lstat(dir)
+		if os.IsNotExist(err) {
+			if err = os.Mkdir(dir, 0755); err != nil {
+				return "", err
+			}
+			continue
+		}
+		if err != nil {
+			return "", err
+		}
+		if !info.IsDir() {
+			return "", fmt.Errorf("%s must be a directory", dir)
+		}
+	}
+	return dir, nil
+}
+
+func linkPackage(app string, p localPackage) error {
+	dirs, err := catalogue.Directories(app)
+	if err != nil {
+		return err
+	}
+	groupDir := filepath.Join(app, "modules", p.Group)
+	if prev, ok := dirs[p.Key]; ok && prev != filepath.Join(groupDir, p.Key) {
+		return fmt.Errorf("module key %q already belongs to %s", p.Key, prev)
+	}
+	if _, found := dirs[p.Group]; found || p.Group == p.Key {
+		return fmt.Errorf("group %q conflicts with a module key", p.Group)
+	}
+	for _, path := range dirs {
+		if filepath.Dir(path) == filepath.Join(app, "modules", p.Key) {
+			return fmt.Errorf("module key %q conflicts with a group", p.Key)
+		}
+	}
+	group, err := appDirectory(app, "modules", p.Group)
+	if err != nil {
+		return err
+	}
+	dest := filepath.Join(group, p.Key)
+	target, err := os.Readlink(dest)
+	if os.IsNotExist(err) {
+		return os.Symlink(p.dir, dest)
+	}
+	if err != nil {
+		return fmt.Errorf("module path %s already exists and is not a link: %w", dest, err)
+	}
+	if !filepath.IsAbs(target) {
+		target = filepath.Join(group, target)
+	}
+	if target == p.dir {
+		return nil
+	}
+	// Relinking a checkout of the same module is allowed. Keep an unrelated
+	// package with the same manifest key intact.
+	old, err := modulePath(target)
+	if err != nil && !os.IsNotExist(err) {
+		return err
+	}
+	if err == nil && old != p.mod {
+		return fmt.Errorf("%s already links a different module (%s)", dest, old)
+	}
+	stage, err := os.MkdirTemp(group, ".relink-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(stage)
+	next := filepath.Join(stage, "link")
+	if err = os.Symlink(p.dir, next); err != nil {
+		return err
+	}
+	return os.Rename(next, dest)
+}
+
+func addPackages(app string, dirs []string) error {
+	modules := filepath.Join(app, "bootstrap", "modules.go")
+	for _, dir := range dirs {
+		p, err := readPackage(dir)
+		if err != nil {
+			return err
+		}
+		src, err := os.ReadFile(modules)
+		if err != nil {
+			return err
+		}
+		updated, err := register(src, p.mod, p.Key, p.name)
+		if err != nil {
+			return err
+		}
+		if err = linkPackage(app, p); err != nil {
+			return err
+		}
+		version := "v0.0.0"
+		if _, major, ok := module.SplitPathVersion(p.mod); ok && major != "" {
+			version = strings.TrimLeft(major, "./") + ".0.0"
+		}
+		if err = run(app, "go", "mod", "edit", "-require="+p.mod+"@"+version, "-replace="+p.mod+"="+p.dir); err != nil {
+			return err
+		}
+		if !bytes.Equal(src, updated) {
+			if err = writeModules(modules, updated); err != nil {
+				return err
+			}
+		}
+		fmt.Printf("Linked %s as modules/%s/%s\n", p.mod, p.Group, p.Key)
+	}
+	for _, args := range [][]string{
+		{"go", "mod", "tidy"}, {"npm", "run", "types"}, {"npm", "run", "glyphs"},
+		{"go", "build", "-o", os.DevNull, "."}, {"go", "run", ".", "artisan", "migrate"},
+	} {
+		if err := run(app, args[0], args[1:]...); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func writeModules(name string, data []byte) error {
+	info, err := os.Lstat(name)
+	if err != nil {
+		return err
+	}
+	if !info.Mode().IsRegular() {
+		return fmt.Errorf("%s must be a regular file", name)
+	}
+	f, err := os.CreateTemp(filepath.Dir(name), ".modules-")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(f.Name())
+	if err = f.Chmod(info.Mode().Perm()); err == nil {
+		_, err = f.Write(data)
+	}
+	closeErr := f.Close()
+	if err != nil {
+		return err
+	}
+	if closeErr != nil {
+		return closeErr
+	}
+	return os.Rename(f.Name(), name)
+}
+
+func testPackage(app, dir string) error {
+	p, err := readPackage(dir)
+	if err != nil {
+		return err
+	}
+	linked := filepath.Join("modules", p.Group, p.Key)
+	checkout, err := filepath.EvalSymlinks(filepath.Join(app, linked))
+	if err != nil {
+		return fmt.Errorf("run testbench add for this checkout first: %w", err)
+	}
+	if checkout != p.dir {
+		return fmt.Errorf("%s is linked to %s, run testbench add for %s first", linked, checkout, p.dir)
+	}
+	if err = run(app, "go", "vet", p.mod+"/..."); err != nil {
+		return err
+	}
+	if err = run(app, "go", "test", "-count=1", p.mod+"/..."); err != nil {
+		return err
+	}
+	src := filepath.Join(p.dir, "_testbench")
+	if info, err := os.Lstat(src); err == nil {
+		if !info.IsDir() {
+			return fmt.Errorf("%s must be a directory", src)
+		}
+		packages, err := appDirectory(app, "tests", "packages")
+		if err != nil {
+			return err
+		}
+		appModule, err := modulePath(app)
+		if err != nil {
+			return err
+		}
+		if err = copyFeatures(src, filepath.Join(packages, p.Key), appModule); err != nil {
+			return err
+		}
+		if err = run(app, "go", "test", "-count=1", "./tests/packages/"+p.Key+"/..."); err != nil {
+			return err
+		}
+	} else if !os.IsNotExist(err) {
+		return err
+	}
+	return run(app, "npx", "vitest", "run", filepath.ToSlash(linked))
+}

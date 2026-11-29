@@ -130,3 +130,25 @@ func TestDirectoriesAllowCatalogueExceptionsAndBoundaries(t *testing.T) {
 		t.Fatalf("got %v, want %v", got, want)
 	}
 }
+
+func TestDirectoriesFollowsLinkedPackagesButNotLinkedGroups(t *testing.T) {
+	root := layout(t, "records/alpha")
+	external := layout(t, "billing", "hidden/another")
+	peer := filepath.Join(root, "modules", "records", "billing")
+	if err := os.Symlink(filepath.Join(external, "modules", "billing"), peer); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(external, "modules", "hidden"), filepath.Join(root, "modules", "backdoor")); err != nil {
+		t.Fatal(err)
+	}
+	dirs, err := Directories(root)
+	if err != nil || len(dirs) != 2 || dirs["billing"] != peer {
+		t.Fatalf("%v, %v", dirs, err)
+	}
+	if err := os.RemoveAll(external); err != nil {
+		t.Fatal(err)
+	}
+	if dirs, err := Directories(root); err != nil || len(dirs) != 1 || dirs["alpha"] == "" {
+		t.Fatalf("dangling link affected discovery: %v, %v", dirs, err)
+	}
+}

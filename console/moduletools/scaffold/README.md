@@ -160,7 +160,11 @@ composition file; refresh them with `UPDATE_GOLDEN=1` and review the diff.
 ## Testing
 
 ```bash
-go test ./core/console/moduletools/scaffold/...
+go test ./console/moduletools/scaffold/...
+
+# Also exercise the live make:module command, its manifest and the two-tenant HTTP test.
+# Point this at a Gorazana app with Defender and Tenancy installed.
+GORAZANA_SCAFFOLD_TEST_APP=/absolute/path/to/.testbench/app go test -count=1 ./console/moduletools/scaffold/...
 ```
 
 The tests cover:
@@ -177,7 +181,7 @@ The tests cover:
 - Rollback after sync, child and manifest failures, including removal of a
   newly created group only.
 - AST duplicate protection in `bootstrap/modules.go`.
-- Real CLI generation in a temporary copy of the project, followed by
+- Real CLI generation in a temporary copy of the configured app, followed by
   strict checks of the live manifest and local lock record, `go build ./...`
   and the generated two-tenant feature suite. No production database, session
   or storage is used.
@@ -186,7 +190,7 @@ After a template change, refresh the golden data and review it together with
 the template diff:
 
 ```bash
-cd core/console/moduletools/scaffold && UPDATE_GOLDEN=1 go test -run TestRenderGolden .
+cd console/moduletools/scaffold && UPDATE_GOLDEN=1 go test -run TestRenderGolden .
 ```
 
 Never regenerate golden data just to make an unexplained failure pass.

@@ -13,6 +13,10 @@ import (
 func TestGuardArtisanRefusesFilteredCommandsInProduction(t *testing.T) {
 	production := CommandsFilter("production", moduleNames(t))
 	local := CommandsFilter("local", moduleNames(t))
+	// Module namespaces are admitted only when that module is installed.
+	if err := GuardArtisan([]string{"app", "artisan", "jobs:work"}, CommandsFilter("production", nil)); err == nil {
+		t.Fatal("production admitted an uninstalled module's command")
+	}
 	for _, args := range [][]string{
 		{"./main", "artisan", "migrate:fresh"},
 		{"./main", "artisan", "--no-ansi", "db:wipe", "--force"},

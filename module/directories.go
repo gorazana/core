@@ -71,10 +71,26 @@ func directories(root string, examples bool) (map[string]string, error) {
 			return nil, err
 		}
 		for _, child := range children {
-			if !child.IsDir() || skipDirectory(child.Name()) {
+			if skipDirectory(child.Name()) {
 				continue
 			}
-			if moduleDir := filepath.Join(dir, child.Name()); isModule(moduleDir) {
+			moduleDir := filepath.Join(dir, child.Name())
+			directory := child.IsDir()
+			// Testbench packages occupy a single leaf beneath a real group.
+			// Follow that leaf only; never traverse a linked group.
+			if child.Type()&os.ModeSymlink != 0 {
+				info, err := os.Stat(moduleDir)
+				// A checkout can move. Ignore its old, missing target so add
+				// can repair that link; report all other filesystem errors.
+				if errors.Is(err, fs.ErrNotExist) {
+					continue
+				}
+				if err != nil {
+					return nil, err
+				}
+				directory = info.IsDir()
+			}
+			if directory && isModule(moduleDir) {
 				if name != ExamplesGroup {
 					if err := ValidateGroup(name); err != nil {
 						return nil, fmt.Errorf("%w (%s)", err, dir)

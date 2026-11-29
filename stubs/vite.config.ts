@@ -4,7 +4,7 @@ import { brandAwareLogger } from './scripts/build-logger.mjs'
 import { defineConfig, type PluginOption, type ViteDevServer } from 'vite'
 import react from '@vitejs/plugin-react'
 import { resolve } from 'path'
-import { writeFileSync, rmSync } from 'fs'
+import { existsSync, writeFileSync, rmSync } from 'fs'
 
 // goravelHot writes public/hot with the dev-server URL while `vite` runs (and
 // removes it on exit), Laravel-style. The Go backend reads that file and loads
@@ -88,5 +88,7 @@ export default defineConfig(({ command }) => ({
   server: devServer(),
   resolve: {
     alias: moduleAliases(),
+    // Linked testbench packages use the application's frontend dependencies.
+    preserveSymlinks: existsSync(resolve(__dirname, '.gorazana-testbench')),
   },
 }))

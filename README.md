@@ -2,53 +2,190 @@
 
 The enterprise core for [Goravel](https://www.goravel.dev/) 1.18: composition
 root, module registry and lifecycle, tenant-aware persistence foundations,
-HTTP and Inertia response handling, shared contracts, permission
-infrastructure, module tooling and the shared React UI kit with design
-tokens. **It contains no module.** Identity, tenancy, settings, licensing and
-every business capability are separate packages under `github.com/gorazana/*`
-(`defender`, `tenancy`, `settings`, `licensing`, `features`, ...).
+HTTP and Inertia response handling, shared contracts, permissions, module
+tooling and the shared React UI kit with design tokens. **It contains no
+module.** Identity, tenancy, settings, licensing and business capabilities
+are separate packages under `github.com/gorazana/*`.
 
-## Turn a Goravel app into a Gorazana app
+## Create a Gorazana application
+
+Use Go **1.26.11 or newer**, Git, Node **22 or newer** and npm. Keep the
+`tygo` executable on `PATH` for frontend type generation.
+
+```bash
+go run github.com/gorazana/core/cmd/gorazana@latest new myapp
+```
+
+The published `v0.1.0` tag predates `new` and `testbench`. Use the
+current `main` branch until a newer release is published.
+
+```bash
+go run github.com/gorazana/core/cmd/gorazana@main new myapp
+```
+
+For local development, run these commands from the core checkout.
+
+```bash
+go install github.com/gzuidhof/tygo@latest
+go run ./cmd/gorazana new ../myapp --core .
+```
+
+`new` creates the target directory from the Goravel **v1.18.0** skeleton,
+installs core, creates `.env`, generates the application key and runs
+migrations. It then runs `npm ci`, generates frontend types and glyphs and
+builds the frontend. Use `--skip-frontend` to skip the npm steps. Use
+`--core <checkout>` to link a local core checkout through a Go replacement.
+Run `go run .` from the generated application directory to start it after
+the full setup.
+
+## CLI commands
+
+| Command | Purpose |
+| --- | --- |
+| `gorazana new` | Create and initialize a Gorazana application |
+| `gorazana install` | Turn an existing Goravel 1.18 application into a Gorazana application |
+| `gorazana new-package` | Generate a standalone module package |
+| `gorazana testbench` | Create a real application, link local packages and run their tests |
+
+Install the current tool with `go install github.com/gorazana/core/cmd/gorazana@main`
+and keep Go's bin directory on `PATH`. You can also replace `gorazana` in the
+examples with `go run github.com/gorazana/core/cmd/gorazana@main`. When using
+a release, use its tag for both the tool and `--version` where applicable.
+
+For private Gorazana repositories, authenticate Git and set
+`GOPRIVATE=github.com/gorazana/*` before downloading them. For example, an
+authenticated GitHub CLI session can configure Git with `gh auth setup-git`.
+
+## Install core in an application
 
 ```bash
 # in a fresh Goravel 1.18 application
-go run github.com/gorazana/core/cmd/gorazana@latest install --dry-run
-go run github.com/gorazana/core/cmd/gorazana@latest install
+gorazana install --dry-run --version main
+gorazana install --version main
 cp .env.example .env && go run . artisan key:generate
 go run . artisan migrate
 npm ci && npm run types && npm run glyphs && npm run build
 ```
 
-The installer moves the files it replaces (`main.go`, `bootstrap/`, `config/`,
-`app/`, `routes/`, `database/`, `resources/`, `tests/` and the frontend
-tooling) to `.gorazana-backup/<time>/`, writes the core composition root with an
-empty module list, publishes the UI kit to `core/resources` and requires this
-module. The bare app boots, migrates and serves; `/login` appears once an
-identity package (gorazana/defender) is installed.
+The installer reads the application's `go.mod` and requires a stable
+`github.com/goravel/framework v1.18.x`. An unsupported version is refused
+before files are changed, with a message such as:
 
-## Make a package
-
-```bash
-go run github.com/gorazana/core/cmd/gorazana@latest new-package <key> --group <group>
+```text
+Gorazana core v0.1.0 supports Goravel 1.18; this app uses v1.19.0
 ```
 
-writes a standalone package in the module format (`module.go`, `module.json`,
-providers, contracts, domain, use cases, ORM entities/mappers/repositories,
-tenant migrations, HTTP, routes, React page, tests) with CI that runs it on
-[gorazana/testbench](https://github.com/gorazana/testbench).
+Core and newly generated packages remain pinned to **Goravel v1.18.0**.
+
+The installer moves the files it replaces (`main.go`, `bootstrap/`,
+`config/`, `app/`, `routes/`, `database/`, `resources/`, `tests/` and
+frontend tooling) to `.gorazana-backup/<time>/`. It writes an empty module
+list, publishes the UI kit to `core/resources` and requires core. The bare
+app boots, migrates and serves. `/login` appears once defender is linked.
+
+Existing options remain available:
+
+```bash
+gorazana install --dir /path/to/app --version main
+gorazana install --dir /path/to/app --replace /path/to/core
+```
+
+## Generate a package
+
+```bash
+gorazana new-package inventory --group records
+# Optional: --org <GitHub owner> --dir <target directory>
+```
+
+This writes a standalone Go module with a descriptor and manifest,
+providers, contracts, domain and use cases, tenant persistence and
+migrations, HTTP routes, a React page, tests, a README and CI. Its read-only
+Items example uses the shared PageHeader, DataTable and EmptyState components.
+Both `new-package` and the application command `make:module` use the same
+N25-conforming templates.
+
+A generated package requires tenancy, which requires defender's `access`
+module. Clone those packages alongside the generated checkout and use the
+testbench workflow below. Feature tests live in `_testbench/` because they
+need an application to boot; standalone Go package tests do not run them.
+
+Generated GitHub Actions CI checks out the package, defender and tenancy,
+then calls `go run github.com/gorazana/core/cmd/gorazana@main testbench` for
+`init`, `add` and `test`, followed by lint and build. When dependencies
+are private, set the repository secret `GORAZANA_TOKEN` to a token with
+read access to core, defender and tenancy. Public repositories can use
+the workflow's default token.
+
+## Test packages in a real application
+
+Run all commands from one working directory. The default application is
+**`./.testbench/app`**. Use `--dir <app directory>` to select another location
+for any testbench subcommand.
+
+```bash
+git clone https://github.com/gorazana/defender.git ../defender
+git clone https://github.com/gorazana/tenancy.git ../tenancy
+
+gorazana testbench init --version main
+gorazana testbench add ../defender ../tenancy ./inventory
+gorazana testbench test ./inventory
+gorazana testbench serve
+# When finished:
+gorazana testbench reset
+```
+
+`init` shares application setup with `new`. It clones the Goravel skeleton
+at **v1.18.0**, installs core, creates `.env`, generates an application key,
+runs migrations and prepares the frontend. It refuses to overwrite an
+existing app.
+
+`add` takes one or more package checkouts, in dependency order. It adds
+Go `require` and local `replace` directives, links each checkout at
+`modules/<defaultGroup>/<key>`, and registers its descriptor in
+`bootstrap/modules.go`. It then tidies Go dependencies, generates
+types/routes and glyphs, builds the app and migrates. Re-adding the same
+package does not duplicate its descriptor. Defender's repository name is
+`defender`; its module key is still `access`.
+
+`test` runs `go vet` and uncached `go test` for the selected package.
+It copies `_testbench/` to `tests/packages/<key>/`, rewrites Go imports
+from the placeholder `app/...` to the application's module path, runs those
+feature tests, and runs Vitest for the linked package. Test failures return
+a nonzero exit status.
+
+`serve` builds the frontend and starts the app on `127.0.0.1:3000`
+(`APP_PORT` can select another port). `reset` removes the marked testbench
+application. Initialize it again to return to the bare core. Linked package
+checkouts stay in their original directories.
+
+### Develop core locally
+
+From the core checkout:
+
+```bash
+go run ./cmd/gorazana new-package inventory --group records --dir .testbench/inventory
+go run ./cmd/gorazana testbench init --core .
+go run ./cmd/gorazana testbench add ../defender ../tenancy .testbench/inventory
+go run ./cmd/gorazana testbench test .testbench/inventory
+```
+
+`--core` selects a local core checkout for installation and a local Go
+replacement. Reinitialize the disposable app after changing embedded
+resources or application stubs so they are republished. Package source
+changes are visible through the package links.
 
 ## Layout
 
 | Path | What |
 | --- | --- |
-| `module/` | Module descriptors, registry, phases, lifecycle collection |
+| `module/` | Module descriptors, registry, phases and lifecycle |
 | `contracts/`, `blocks/` | Framework-free ports and shared types |
 | `facades/`, `database/`, `http/`, `session/`, `authz/` | Goravel adapters and foundations |
 | `workspace/` | Launcher, preferences and workspace pages |
-| `console/` | Core commands and module tooling (`make:module`, `module:*`) |
-| `resources/` | UI kit, design tokens, language files, brand placeholders |
-| `installer/`, `cmd/gorazana` | Installer and package generator |
-| `stubs/` | Application files the installer writes |
+| `console/` | Application commands and module tooling |
+| `resources/` | Shared UI kit, design tokens, translations and brand assets |
+| `installer/`, `cmd/gorazana/` | Installer and CLI |
+| `testbench/` | Native Go package-development testbench |
+| `stubs/` | Application files published by the installer |
 
-Status: v0.1 extracted from elcomware/enterprise-starter at
-`d1e7d9d1`. The UI kit is published as-is; a redesigned UI comes later.
+Core was extracted from `elcomware/enterprise-starter` at `d1e7d9d1`.
