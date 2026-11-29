@@ -137,6 +137,9 @@ func Install(opts Options) error {
 	if err := writeTree(core.Resources, "resources", filepath.Join(root, "core", "resources"), skipGo); err != nil {
 		return err
 	}
+	if err := EnsureWebManifest(root); err != nil {
+		return fmt.Errorf("publish browser manifest: %w", err)
+	}
 	if opts.SkipGoTidy {
 		return nil
 	}
