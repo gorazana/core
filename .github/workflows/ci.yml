@@ -57,3 +57,14 @@ jobs:
           print('GO_TEST_SUMMARY=' + json.dumps(dict(counts), sort_keys=True))
           PY
           exit "$result"
+      - name: Archive the verified source and Go results
+        if: always()
+        run: git archive --format=tar.gz --output=candidate-source.tar.gz HEAD
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: core-source-and-go-results
+          path: |
+            candidate-source.tar.gz
+            go-tests.jsonl
+          retention-days: 7

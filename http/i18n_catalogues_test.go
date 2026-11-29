@@ -164,24 +164,27 @@ func TestCatalogueFallbackMatchesExplicitAndWeightedBrowserLocales(t *testing.T)
 
 func TestCatalogueFallbackUsesExactThenLanguageThenBaseCatalogue(t *testing.T) {
 	catalogueTestApp(t, nil, nil)
-	module.Catalogues("late", "regional", catalogueTestFiles(
+	module.Catalogues("late", "late", catalogueTestFiles(
 		"en.json", `{"exact":"Hello {name}","language_missing":"English missing","language_empty":"English empty","base_missing":"Base missing","base_empty":"Base empty"}`,
 		"fr.json", `{"exact":"Bonjour {name}","language_missing":"Français missing","language_empty":"Français empty","base_empty":""}`,
 		"fr-CA.json", `{"exact":"Allô {name}","language_empty":"","base_empty":""}`,
 	))
+	if _, err := readCatalogueMessages(); err != nil {
+		t.Fatalf("invalid regional catalogue fixture: %v", err)
+	}
 	want := map[string]string{
-		"regional.exact":            "Allô {name}",
-		"regional.language_missing": "Français missing",
-		"regional.language_empty":   "Français empty",
-		"regional.base_missing":     "Base missing",
-		"regional.base_empty":       "Base empty",
+		"late.exact":            "Allô {name}",
+		"late.language_missing": "Français missing",
+		"late.language_empty":   "Français empty",
+		"late.base_missing":     "Base missing",
+		"late.base_empty":       "Base empty",
 	}
 	for _, test := range []struct{ chosen, accepted string }{
 		{"fr-CA", "en"},
 		{"", "en;q=0.2,fr-CA;q=0.9"},
 	} {
 		ctx := catalogueTestRequest(t, test.chosen, test.accepted)
-		page := pageI18n(ctx, "regional/Welcome", nil)
+		page := pageI18n(ctx, "late/Welcome", nil)
 		if page == nil || page.Locale != "fr-CA" {
 			t.Fatalf("chosen=%q accepted=%q: exact regional page = %#v", test.chosen, test.accepted, page)
 		}
@@ -193,7 +196,7 @@ func TestCatalogueFallbackUsesExactThenLanguageThenBaseCatalogue(t *testing.T) {
 				t.Errorf("server message %q = %q, %v; want %q, true", key, got, ok, template)
 			}
 		}
-		if got := Text(ctx, "regional.exact", map[string]any{"name": "Ada"}); got != "Allô Ada" {
+		if got := Text(ctx, "late.exact", map[string]any{"name": "Ada"}); got != "Allô Ada" {
 			t.Fatalf("exact locale interpolation = %q", got)
 		}
 	}
