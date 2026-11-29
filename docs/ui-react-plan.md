@@ -73,6 +73,23 @@ From the N25 audit (257 page files): most pages are standard.
 | 5 | Convert packages: `defender`, `tenancy` first (standard pages → descriptions, special → real pages on the kit), then each package as it moves to Gorazana | Each package: 0 N25 findings, its tests pass, crawl clean | 1–3 days per package |
 | 6 | Verification gate per milestone: build, Vitest, Go tests, browser crawl (desktop-light, phone-dark), performance budgets | Lead gate green | per milestone |
 
+## Runtime cost (owner question: will pages wait to be generated?)
+
+No page is generated while a user works.
+- Renderers are ordinary React components compiled at build time into
+  cached, code-split bundles; a described page runs the same kind of compiled
+  code as a hand-written page.
+- Descriptions are built once at server start, held in memory, and cached by
+  the browser per module version (ETag); a request carries data only.
+- High data volume is handled in the data path: server paging, keyset paging
+  for the largest lists, visible columns only, indexes on every filter/sort,
+  row virtualisation on screen, streamed exports, partial reloads, per-request
+  and per-organisation caches.
+- Fallback if ever needed: compile descriptions to page modules at build time.
+- **Phase 0 must prove it:** the same 1,000,000-row list page, described and
+  hand-written, measured for server time, payload and time to interactive;
+  the described page must meet the same budgets before any package converts.
+
 ## Performance budgets
 
 - Page description cached per module version (ETag); repeat visits send data only.
