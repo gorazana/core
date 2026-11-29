@@ -33,6 +33,12 @@ func fakeTools(t *testing.T, app string, calls *[]string, failAt string) func(*e
 			if err := os.WriteFile(filepath.Join(clone, ".gitignore"), []byte("# keep skeleton rules\n/.env"), 0644); err != nil {
 				t.Fatal(err)
 			}
+			if err := os.WriteFile(filepath.Join(clone, "go.mod"), []byte("module goravel\n\ngo 1.26.11\n\nrequire github.com/goravel/framework v1.18.0\n"), 0644); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(clone, "observer.go"), []byte("package main\nimport observer \"goravel/contracts\" // keep \"goravel/comment\"\nconst fixture = \"goravel/contracts\"\n"), 0644); err != nil {
+				t.Fatal(err)
+			}
 			label = "clone"
 		} else {
 			if _, err := os.Stat(filepath.Join(app, ".git")); !os.IsNotExist(err) {
@@ -116,5 +122,38 @@ func TestCreateFailureAndNoClobber(t *testing.T) {
 	}
 	if b, err := os.ReadFile(filepath.Join(dir, "existing")); err != nil || string(b) != "mine" {
 		t.Fatal("clobbered existing directory")
+	}
+}
+
+func TestCreateNamesModuleBeforeInstallingCore(t *testing.T) {
+	app := filepath.Join(t.TempDir(), "nested", "myapp")
+	var calls []string
+	fake := fakeTools(t, app, &calls, "")
+	checked := false
+	err := create(Options{Dir: app, Version: "main", SkipFrontend: true}, func(cmd *exec.Cmd) error {
+		if strings.Contains(strings.Join(cmd.Args, " "), " install ") {
+			checked = true
+			mod, err := os.ReadFile(filepath.Join(app, "go.mod"))
+			if err != nil || !strings.HasPrefix(string(mod), "module myapp\n") {
+				t.Fatalf("module was not named before install: %q, %v", mod, err)
+			}
+			if !strings.Contains(string(mod), "github.com/goravel/framework v1.18.0") {
+				t.Fatal("changed the pinned framework requirement")
+			}
+			source, err := os.ReadFile(filepath.Join(app, "observer.go"))
+			if err != nil || !strings.Contains(string(source), "observer \"myapp/contracts\"") {
+				t.Fatalf("skeleton Go import was not renamed: %q, %v", source, err)
+			}
+			if !strings.Contains(string(source), "// keep \"goravel/comment\"") || !strings.Contains(string(source), "const fixture = \"goravel/contracts\"") {
+				t.Fatalf("changed non-import source content: %s", source)
+			}
+		}
+		return fake(cmd)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !checked {
+		t.Fatal("core was not installed")
 	}
 }

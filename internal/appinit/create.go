@@ -100,6 +100,9 @@ func create(o Options, execute func(*exec.Cmd) error) error {
 	if err = os.RemoveAll(clone); err != nil {
 		return err
 	}
+	if err = nameApplication(app); err != nil {
+		return fmt.Errorf("name application: %w", err)
+	}
 	if o.Core != "" {
 		err = run(o.Core, "go", "run", "./cmd/gorazana", "install", "--dir", app, "--replace", o.Core)
 	} else {
