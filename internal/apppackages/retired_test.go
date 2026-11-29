@@ -6,7 +6,9 @@ import (
 	"go/parser"
 	"go/token"
 	"reflect"
+	"slices"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/gorazana/core/console/moduletools/catalogue"
@@ -28,7 +30,7 @@ func retirementManifest() catalogue.Manifest {
 		Permissions: []string{"inventory.items.view"},
 		Settings:    []string{"inventory.page_size"},
 		Launcher:    []string{"inventory"},
-		Registries:  catalogue.Registries{JobTypes: []string{"inventory.refresh"}},
+		Registries:  catalogue.Registries{JobTypes: []string{"inventory.refresh", "old.inventory_digest"}},
 	}
 }
 func TestRetireKeepsDataAndEarlierLeftoversWithoutMutatingCaller(t *testing.T) {
@@ -156,5 +158,61 @@ func TestReactivateStopsMarkingRestoredTablesAsPurged(t *testing.T) {
 	after, _ := json.Marshal(lock)
 	if !bytes.Equal(before, after) {
 		t.Fatal("reactivation mutated purged history")
+	}
+}
+
+func TestRetireRequiresConcreteLegacyOwnership(t *testing.T) {
+	t.Run("unused foreign exception", func(t *testing.T) {
+		lock := retirementLock()
+		manifest := retirementManifest()
+		manifest.LegacyNames = append(manifest.LegacyNames, "access.roles.view")
+		before, _ := json.Marshal(lock)
+		got, source, err := Retire(lock, []catalogue.Manifest{manifest}, "2026-11-29")
+		if err == nil || !strings.Contains(err.Error(), "legacy name") || !strings.Contains(err.Error(), "access.roles.view") {
+			t.Fatalf("an unused foreign exception became purge authority: %v", err)
+		}
+		if source != nil {
+			t.Fatal("ambiguous retirement generated source")
+		}
+		after, _ := json.Marshal(lock)
+		returned, _ := json.Marshal(got)
+		if !bytes.Equal(before, after) || !bytes.Equal(before, returned) {
+			t.Fatal("refusal changed lifecycle records")
+		}
+	})
+	t.Run("declared legacy registration", func(t *testing.T) {
+		got, _, err := Retire(retirementLock(), []catalogue.Manifest{retirementManifest()}, "2026-11-29")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Contains(got.Retired["inventory"].Names, "old.inventory_digest") {
+			t.Fatal("concretely declared legacy job was lost")
+		}
+	})
+	t.Run("environment exception is not a registry claim", func(t *testing.T) {
+		manifest := retirementManifest()
+		manifest.LegacyNames = append(manifest.LegacyNames, "OLD_INVENTORY_LIMIT")
+		manifest.Env = []catalogue.EnvVar{{Name: "OLD_INVENTORY_LIMIT"}}
+		if _, _, err := Retire(retirementLock(), []catalogue.Manifest{manifest}, "2026-11-29"); err == nil {
+			t.Fatal("an environment-name exception became a registry purge name")
+		}
+	})
+}
+
+func TestReactivateProtectsPotentiallyActiveLegacyNames(t *testing.T) {
+	lock := retirementLock()
+	lock.Retired["inventory"] = catalogue.RetiredModule{
+		RemovedAt: "2026-11-28", Tables: catalogue.ScopedNames{Landlord: []string{}, Tenant: []string{}},
+		Migrations: catalogue.ScopedNames{Landlord: []string{}, Tenant: []string{}},
+		Names:      []string{"legacy.help", "inventory.unused"},
+	}
+	manifest := retirementManifest()
+	manifest.LegacyNames = append(manifest.LegacyNames, "legacy.help")
+	got, _, err := Reactivate(lock, manifest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(got.Retired["inventory"].Names, []string{"inventory.unused"}) {
+		t.Fatalf("a potentially active legacy name remained purgeable: %#v", got.Retired["inventory"])
 	}
 }

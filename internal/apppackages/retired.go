@@ -38,6 +38,16 @@ func Retire(lock catalogue.Lock, manifests []catalogue.Manifest, date string) (c
 		if _, ok := next.Modules[m.Key]; !ok {
 			return lock, nil, fmt.Errorf("module %q is not installed", m.Key)
 		}
+		// LegacyNames grants namespace exceptions; it is not proof that each
+		// exception was registered. Retired names later authorize data purges.
+		// Refuse ambiguous history instead of recording an unowned name or
+		// silently forgetting an actual legacy registration we cannot inspect.
+		declared := concreteManifestNames(m)
+		for _, legacy := range m.LegacyNames {
+			if legacy == "" || !slices.Contains(declared, legacy) {
+				return lock, nil, fmt.Errorf("module %s has legacy name %q without a concrete declared registry name; automatic removal cannot prove its ownership", m.Key, legacy)
+			}
+		}
 		record := catalogue.RetiredModule{
 			RemovedAt: date, Tables: cloneScoped(m.Tables), Migrations: cloneScoped(m.Migrations), Names: manifestNames(m),
 		}
@@ -95,13 +105,20 @@ func Reactivate(lock catalogue.Lock, manifest catalogue.Manifest) (catalogue.Loc
 }
 
 func manifestNames(m catalogue.Manifest) []string {
-	names := []string{m.Catalogue}
-	for _, values := range [][]string{m.Settings, m.Permissions, m.Launcher, m.LegacyNames, m.Registries.JobTypes, m.Registries.AuditTypes, m.Registries.Features, m.Registries.ScheduledTasks, m.Registries.Sequences} {
-		names = append(names, values...)
-	}
+	// Reactivation conservatively protects even an unmatched legacy exception
+	// from a future leftover purge, matching the existing module lifecycle.
+	names := append(concreteManifestNames(m), m.LegacyNames...)
 	names = slices.DeleteFunc(names, func(s string) bool { return s == "" })
 	slices.Sort(names)
 	return slices.Compact(names)
+}
+
+func concreteManifestNames(m catalogue.Manifest) []string {
+	names := []string{m.Catalogue}
+	for _, values := range [][]string{m.Settings, m.Permissions, m.Launcher, m.Registries.JobTypes, m.Registries.AuditTypes, m.Registries.Features, m.Registries.ScheduledTasks, m.Registries.Sequences} {
+		names = append(names, values...)
+	}
+	return names
 }
 func cloneScoped(names catalogue.ScopedNames) catalogue.ScopedNames {
 	return catalogue.ScopedNames{Landlord: append([]string{}, names.Landlord...), Tenant: append([]string{}, names.Tenant...)}
