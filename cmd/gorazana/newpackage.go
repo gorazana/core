@@ -53,17 +53,10 @@ func newPackage(args []string) error {
 		}
 	}
 	files["go.mod"] = []byte(fmt.Sprintf("module %s\n\ngo 1.26.11\n\nrequire (\n\tgithub.com/goravel/framework v1.18.0\n\tgithub.com/gorazana/core v0.1.0\n)\n", importPath))
-	files["module.json"] = []byte(fmt.Sprintf(`{
-  "schema": 1,
-  "key": %q,
-  "version": "0.1.0",
-  "title": %q,
-  "summary": "",
-  "defaultGroup": %q,
-  "requires": {"modules": ["tenancy"]},
-  "package": %q
-}
-`, key, key, *group, importPath))
+	files["module.json"], err = packageManifest(key, *group, files)
+	if err != nil {
+		return err
+	}
 	files[".github/workflows/ci.yml"] = []byte(ciWorkflow)
 	files[".gitignore"] = []byte("node_modules/\n.testbench/\n")
 	names := make([]string, 0, len(files))
