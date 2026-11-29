@@ -1,0 +1,419 @@
+package setup
+
+import (
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	modulecatalogue "github.com/gorazana/core/console/moduletools/catalogue"
+)
+
+// menuCatalogue is a synthetic catalogue: neutral modules and a profile.
+func menuCatalogue() ModuleCatalogue {
+	return ModuleCatalogue{
+		Base: []string{"access", "files", "jobs", "notifications", "settings"},
+		Offers: []ModuleOffer{
+			{Key: "health", Installed: true, Title: "Health", Area: "platform", Group: "platform", DefaultGroup: "platform", Requires: []string{"jobs"}},
+			{Key: "messages", Installed: true, Title: "Messages", Area: "collaboration", Group: "collaboration", DefaultGroup: "collaboration", Requires: []string{"files", "jobs", "notifications", "settings"}},
+			{Key: "directory", Installed: true, Title: "Directory", Area: "records", Group: "records", DefaultGroup: "records", Requires: []string{"access"}},
+			{Key: "reports", Installed: true, Title: "Reports", Area: "records", Group: "records", DefaultGroup: "records", Requires: []string{"directory"}},
+			{Key: "tasks", Installed: true, Title: "Tasks", Area: "work", Group: "collaboration", DefaultGroup: "collaboration", Requires: []string{}},
+			{Key: "cms", Installed: true, Title: "Pages", Area: "content", Group: "content", DefaultGroup: "content", Demo: []string{"CmsDemoSeeder"}},
+		},
+		Profiles: []modulecatalogue.Profile{{Schema: 1, Key: "sample", Title: "Sample", Summary: "Synthetic.", DefaultVariant: "small",
+			Variants: []modulecatalogue.ProfileVariant{
+				{Key: "small", Title: "Small", TenantLabel: modulecatalogue.TenantLabel{One: "Team", Other: "Teams"}},
+				{Key: "large", Title: "Large", TenantLabel: modulecatalogue.TenantLabel{One: "Division", Other: "Divisions"}}},
+			Modules: []modulecatalogue.ProfileModule{
+				{Key: "reports", Mark: "required", Reason: "Dashboards."},
+				{Key: "messages", Mark: "recommended", Reason: "Talk."},
+				{Key: "tasks", Mark: "optional", Reason: "Follow-ups.", Variants: map[string]string{"large": "required"}},
+				{Key: "rosters", Mark: "required", Reason: "Shifts.", Area: "hr"}},
+			Labels: map[string]map[string]modulecatalogue.LabelValue{"reports.labels.report": {"*": {En: "Summary"}}},
+			Packs:  []modulecatalogue.ProfilePack{{Key: "sample.codes", UsedBy: []string{"reports"}}, {Key: "sample.demo", UsedBy: []string{}, Demo: true}}}},
+	}
+}
+
+func TestSelectionTicksClosureAndRefusesUnticks(t *testing.T) {
+	s := NewSelection(menuCatalogue(), false)
+	if got := strings.Join(s.Keys(), ","); got != "health" {
+		t.Fatalf("default = %s", got)
+	}
+	notes, err := s.Tick("messages")
+	if err != nil || len(notes) != 1 || notes[0] != "messages needs files, jobs, notifications, settings" {
+		t.Fatalf("notes = %q, %v", notes, err)
+	}
+	notes, _ = s.Tick("reports")
+	if !strings.Contains(strings.Join(notes, "|"), "reports needs directory (ticked: directory)") {
+		t.Fatalf("closure notes = %q", notes)
+	}
+	if err := s.Untick("directory"); err == nil || !strings.Contains(err.Error(), "reports need it") {
+		t.Fatalf("untick needed = %v", err)
+	}
+	if err := s.Untick("access"); err == nil || !strings.Contains(err.Error(), "base module") {
+		t.Fatalf("untick base = %v", err)
+	}
+	// Unticking a dependent and its requirement together succeeds.
+	_, refused := s.SetTicked([]string{"health", "messages"})
+	if len(refused) != 0 || strings.Join(s.Keys(), ",") != "health,messages" {
+		t.Fatalf("keys = %v refused = %v", s.Keys(), refused)
+	}
+	// Unticking only the requirement is refused and it stays ticked.
+	s.Tick("reports")
+	_, refused = s.SetTicked([]string{"health", "messages", "reports"})
+	if len(refused) != 1 || !s.Ticked["directory"] {
+		t.Fatalf("refused = %v keys = %v", refused, s.Keys())
+	}
+	if _, err := s.Tick("payroll"); err == nil || !strings.Contains(err.Error(), "unknown module") {
+		t.Fatalf("unknown = %v", err)
+	}
+}
+
+func TestSelectionProfilePreselectsLocksAndPlans(t *testing.T) {
+	s := NewSelection(menuCatalogue(), false)
+	_, unavailable, err := s.UseProfile("sample", "large")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(s.Keys(), ","); got != "directory,health,messages,reports,tasks" {
+		t.Fatalf("profile keys = %s", got)
+	}
+	if strings.Join(unavailable, ",") != "rosters" {
+		t.Fatalf("unavailable = %v", unavailable)
+	}
+	if err := s.Untick("reports"); err == nil || !strings.Contains(err.Error(), "required by the Sample profile") {
+		t.Fatalf("locked untick = %v", err)
+	}
+	if err := s.Untick("messages"); err != nil {
+		t.Fatalf("recommended untick = %v", err)
+	}
+	if _, err := s.Tick("rosters"); err == nil || !strings.Contains(err.Error(), "not in the catalogue yet") {
+		t.Fatalf("unavailable tick = %v", err)
+	}
+	if label, ok := s.TenantLabel(); !ok || label.One != "Division" {
+		t.Fatalf("label = %+v", label)
+	}
+	if err := s.SetGroup("tasks", "work"); err != nil {
+		t.Fatal(err)
+	}
+	for _, bad := range []string{"reports", "tasks", "Work", "access"} {
+		if err := s.SetGroup("tasks", bad); err == nil {
+			t.Errorf("group %q accepted", bad)
+		}
+	}
+	s.Demo = true
+	plan := s.Plan()
+	if strings.Join(plan.Remove, ",") != "cms,messages" || plan.Moves["tasks"] != "work" || len(plan.Demo) != 0 {
+		t.Fatalf("plan = %+v", plan)
+	}
+	if plan.Profile.Key != "sample" || plan.Profile.Variant != "large" || plan.Profile.Labels["reports.labels.report"].En != "Summary" ||
+		strings.Join(plan.Profile.Packs, ",") != "sample.codes,sample.demo" {
+		t.Fatalf("profile record = %+v", plan.Profile)
+	}
+	if _, _, err := s.UseProfile("other", ""); err == nil || !strings.Contains(err.Error(), "choose one of: sample") {
+		t.Fatalf("unknown profile = %v", err)
+	}
+}
+
+func TestSelectModulesFromFlags(t *testing.T) {
+	plan, notes, err := SelectModules(menuCatalogue(), ModulePreset{Modules: "+tasks,messages,-health,cms", Groups: []string{"tasks=work"}, Demo: true}, false, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(plan.Keep, ",") != "cms,messages,tasks" || plan.Moves["tasks"] != "work" || strings.Join(plan.Demo, ",") != "CmsDemoSeeder" {
+		t.Fatalf("plan = %+v notes = %v", plan, notes)
+	}
+	for spec, want := range map[string]string{
+		"-access":            "base module",
+		"payroll":            "unknown module",
+		"reports,-directory": "reports need it",
+		"Bad-Key":            "--modules",
+	} {
+		if _, _, err := SelectModules(menuCatalogue(), ModulePreset{Modules: spec}, false, nil); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: err = %v, want %q", spec, err, want)
+		}
+	}
+	for _, preset := range []ModulePreset{
+		{Groups: []string{"tasks"}}, {Groups: []string{"cms=content2"}}, {Variant: "large"}, {Profile: "sample", Variant: "huge"},
+		{Profile: "sample", Modules: "-reports"},
+	} {
+		if _, _, err := SelectModules(menuCatalogue(), preset, false, nil); err == nil {
+			t.Errorf("preset %+v accepted", preset)
+		}
+	}
+	// Removing a dependent and its requirement in one flag works.
+	if plan, _, err := SelectModules(menuCatalogue(), ModulePreset{Modules: "reports,-directory,-reports"}, false, nil); err != nil || strings.Join(plan.Keep, ",") != "health" {
+		t.Fatalf("plan = %+v, %v", plan, err)
+	}
+	// A rerun keeps every installed module unless told otherwise.
+	if plan, _, _ := SelectModules(menuCatalogue(), ModulePreset{}, true, nil); len(plan.Remove) != 0 {
+		t.Fatalf("rerun removes %v", plan.Remove)
+	}
+}
+
+func TestWizardModulesStep(t *testing.T) {
+	host := newHost()
+	host.modules = menuCatalogue()
+	script := happy()
+	script[text("mod.profile")] = []string{"sample"}
+	script[text("mod.variant", "sample")] = []string{"small"}
+	script[text("mod.label", "Team", "Teams")] = []string{"yes"}
+	// Untick messages (recommended) and directory (needed by reports: refused).
+	script[text("mod.pick")] = []string{"health,reports,tasks"}
+	script[text("mod.regroup")] = []string{"yes"}
+	script[text("mod.group", "tasks")] = []string{"work"}
+	w, c, err := run(t, script, host, false)
+	if err != nil {
+		t.Fatal(err, c.out.String())
+	}
+	out := c.out.String()
+	for _, want := range []string{"Step 3 of 8 — Modules", "Always installed (base): access, files",
+		"Modules the profile suggests that are not available yet: 1.", "module:check passed", "Step 8 of 8 — Done"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("transcript lacks %q", want)
+		}
+	}
+	// One tidy summary after the picker: what is chosen, then only what was
+	// added because another module needs it. No per-module "needs" lines,
+	// no list of the unavailable suggestions.
+	picker := strings.Index(out, "? "+text("mod.pick"))
+	summary := strings.Index(out, "✓ 4 modules chosen: directory, health, reports, tasks.\n  added directory — needed by reports\n")
+	if picker < 0 || summary < picker || strings.Contains(out[max(picker, 0):], " needs ") || strings.Contains(out, "rosters") {
+		t.Errorf("module summary:\n%s", out)
+	}
+	if id := w.Answers().Identity; id.TenantLabel != "Team" || id.TenantLabelPlural != "Teams" {
+		t.Fatalf("identity = %+v", id)
+	}
+	if len(host.applied) != 1 {
+		t.Fatalf("applied = %v\n%s", host.applied, out)
+	}
+	plan := host.applied[0]
+	if strings.Join(plan.Keep, ",") != "directory,health,reports,tasks" || strings.Join(plan.Remove, ",") != "cms,messages" || plan.Moves["tasks"] != "work" || plan.Profile.Key != "sample" {
+		t.Fatalf("plan = %+v", plan)
+	}
+	if got := strings.Join(host.calls, "|"); !strings.HasPrefix(got, "record|rename|modules|cleanup|env|npm ci") {
+		t.Fatalf("calls = %s", got)
+	}
+}
+
+func TestWizardReviewBlocksARefusedSelection(t *testing.T) {
+	host := newHost()
+	host.modules = menuCatalogue()
+	host.problems = []string{"manifest.collision tasks: route /x is claimed twice"}
+	script := happy()
+	script[text("rev.question")] = []string{"cancel"}
+	_, c, err := run(t, script, host, false)
+	if err != ErrCancelled {
+		t.Fatalf("err = %v", err)
+	}
+	if !strings.Contains(c.out.String(), "module:check refuses this selection") || strings.Contains(strings.Join(host.calls, "|"), "modules") {
+		t.Fatalf("transcript:\n%s\ncalls %v", c.out.String(), host.calls)
+	}
+}
+
+func TestPlanRebuildsAfterTheModuleStep(t *testing.T) {
+	a := Answers{Tenant: true, TenantDomain: "demo.example.test", Identity: Options{Module: "example.test/x", TenantLabel: "Team"}, Modules: ModulePlan{Remove: []string{"cms"}, Demo: []string{"CmsDemoSeeder"}}}
+	plan := BuildPlan(a, Facts{Module: "starter", StarterFiles: true})
+	if plan[1].Kind != ActionModules || plan[1].Skip != "" {
+		t.Fatalf("second action = %+v", plan[1])
+	}
+	last := plan[len(plan)-1]
+	if last.Rerun != "go run . artisan demo:seed --organisation=demo.example.test --size=small" || !last.Command.Rebuild {
+		t.Fatalf("demo action = %+v", last)
+	}
+	plan = BuildPlan(Answers{Identity: a.Identity}, Facts{Module: "starter"})
+	if plan[1].Skip == "" || plan[len(plan)-1].Command.Rebuild {
+		t.Fatalf("unchanged selection must skip and not rebuild: %+v", plan[1])
+	}
+	_ = context.Background
+}
+
+// Finding 5: a profile change drops group moves of the modules it unticks.
+func TestProfileChangeDropsStaleGroupMoves(t *testing.T) {
+	s := NewSelection(menuCatalogue(), false)
+	s.Tick("cms")
+	if err := s.SetGroup("cms", "work"); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := s.UseProfile("sample", ""); err != nil {
+		t.Fatal(err)
+	}
+	if plan := s.Plan(); len(plan.Moves) != 0 {
+		t.Fatalf("stale moves: %v", plan.Moves)
+	}
+	// Plan never moves an unticked module, whatever is left in Groups.
+	s.Groups["cms"] = "work"
+	if plan := s.Plan(); len(plan.Moves) != 0 {
+		t.Fatalf("unticked module moved: %v", plan.Moves)
+	}
+}
+
+// Findings 1, 2 and 4: a rerun on a renamed tree completes a recorded plan
+// instead of keeping every module.
+func TestSelectModulesCompletesARecordedPlan(t *testing.T) {
+	recorded := &ModulePlan{Keep: []string{"health", "tasks"}, Moves: map[string]string{"tasks": "work"},
+		Profile: modulecatalogue.LockProfile{Key: "sample", Variant: "small", Labels: map[string]modulecatalogue.LabelValue{}, Packs: []string{}}}
+	plan, notes, err := SelectModules(menuCatalogue(), ModulePreset{Modules: "cms"}, true, recorded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(plan.Keep, ",") != "health,tasks" || plan.Moves["tasks"] != "work" || plan.Profile.Key != "sample" ||
+		strings.Join(plan.Remove, ",") != "cms,directory,messages,reports" {
+		t.Fatalf("plan = %+v", plan)
+	}
+	if len(notes) != 2 || !strings.Contains(notes[1], "ignored") {
+		t.Fatalf("notes = %v", notes)
+	}
+	// Without a record, a renamed tree keeps what it has.
+	if plan, _, _ := SelectModules(menuCatalogue(), ModulePreset{}, true, nil); plan.Changes() {
+		t.Fatalf("keep-all plan changes the tree: %+v", plan)
+	}
+}
+
+func TestResolveDatabaseFollowsTheApplication(t *testing.T) {
+	root := t.TempDir()
+	for _, key := range []string{"DB_CONNECTION", "DB_HOST", "DB_DATABASE", "DB_SCHEMA", "DB_PORT", "DB_USERNAME", "DB_PASSWORD", "DB_SSLMODE"} {
+		if v, ok := os.LookupEnv(key); ok {
+			t.Cleanup(func() { os.Setenv(key, v) })
+			os.Unsetenv(key)
+		}
+	}
+	// No .env, no environment: the configuration default.
+	db, err := ResolveDatabase(root, nil)
+	if err != nil || db.Driver != "sqlite" || db.Path != "storage/database.sqlite" {
+		t.Fatalf("default = %+v, %v", db, err)
+	}
+	os.WriteFile(filepath.Join(root, ".env"), []byte("DB_CONNECTION=sqlite\nDB_DATABASE=storage/other.sqlite\n"), 0o600)
+	if db, _ := ResolveDatabase(root, nil); db.Path != "storage/other.sqlite" {
+		t.Fatalf(".env = %+v", db)
+	}
+	// The process environment wins over .env and over the wizard's answers.
+	t.Setenv("DB_CONNECTION", "postgres")
+	t.Setenv("DB_HOST", "db.example.test")
+	t.Setenv("DB_DATABASE", "product")
+	t.Setenv("DB_SCHEMA", "landlord")
+	db, err = ResolveDatabase(root, map[string]string{"DB_CONNECTION": "sqlite"})
+	if err != nil || db.Driver != "postgres" || db.Host != "db.example.test" || db.Schema != "landlord" {
+		t.Fatalf("environment = %+v, %v", db, err)
+	}
+	t.Setenv("DB_CONNECTION", "mysql")
+	if _, err := ResolveDatabase(root, nil); err == nil || !strings.Contains(err.Error(), "cannot tell") {
+		t.Fatalf("unknown driver = %v", err)
+	}
+}
+
+func TestCheckModuleDatabaseRefusesAMigratedSQLiteFile(t *testing.T) {
+	root := t.TempDir()
+	for _, key := range []string{"DB_CONNECTION", "DB_DATABASE"} {
+		if v, ok := os.LookupEnv(key); ok {
+			t.Cleanup(func() { os.Setenv(key, v) })
+			os.Unsetenv(key)
+		}
+	}
+	host := System{Root: root}
+	plan := ModulePlan{Remove: []string{"cms"}}
+	if err := host.CheckModuleDatabase(context.Background(), plan); err != nil {
+		t.Fatalf("fresh install refused: %v", err)
+	}
+	os.MkdirAll(filepath.Join(root, "storage"), 0o755)
+	os.WriteFile(filepath.Join(root, "storage", "database.sqlite"), []byte("SQLite format 3"), 0o644)
+	if err := host.CheckModuleDatabase(context.Background(), plan); err == nil || !strings.Contains(err.Error(), "already holds tables") {
+		t.Fatalf("migrated database accepted: %v", err)
+	}
+	if err := host.CheckModuleDatabase(context.Background(), ModulePlan{}); err != nil {
+		t.Fatalf("a plan that removes nothing needs no check: %v", err)
+	}
+}
+
+func TestWizardReviewRefusesAMigratedDatabaseBeforeRenaming(t *testing.T) {
+	host := newHost()
+	host.modules = menuCatalogue()
+	host.dbErr = errors.New("the database already holds tables (SQLite storage/database.sqlite)")
+	script := happy()
+	script[text("rev.question")] = []string{"cancel"}
+	_, c, err := run(t, script, host, false)
+	if err != ErrCancelled || !strings.Contains(c.out.String(), "already holds tables") {
+		t.Fatalf("err = %v\n%s", err, c.out.String())
+	}
+	if len(host.calls) != 0 {
+		t.Fatalf("calls = %v", host.calls)
+	}
+}
+
+func TestWizardUndoesTheRenameWhenTheModuleStepFails(t *testing.T) {
+	host := newHost()
+	host.modules = menuCatalogue()
+	host.fail["modules"] = errors.New("verification failed; the module step was rolled back: go build failed")
+	_, c, err := run(t, happy(), host, false)
+	var failed *ApplyError
+	if !errors.As(err, &failed) || failed.Rerun != text("app.cmd.wizard") {
+		t.Fatalf("err = %v", err)
+	}
+	if got := strings.Join(host.calls, "|"); got != "record|rename|modules|restore" {
+		t.Fatalf("calls = %s", got)
+	}
+	if !strings.Contains(c.out.String(), "were undone") || host.intent != nil {
+		t.Fatalf("transcript:\n%s", c.out.String())
+	}
+}
+
+func TestWizardCompletesARecordedPlanOnARenamedTree(t *testing.T) {
+	host := newHost()
+	host.modules = menuCatalogue()
+	host.facts.Module = "github.com/acme/hotel"
+	host.facts.GitClean = false
+	host.intent = &ModulePlan{Keep: []string{"health"}}
+	_, c, err := run(t, happy(), host, false)
+	if err != nil {
+		t.Fatal(err, c.out.String())
+	}
+	if len(host.applied) != 1 || strings.Join(host.applied[0].Remove, ",") != "cms,directory,messages,reports,tasks" {
+		t.Fatalf("applied = %+v\n%s", host.applied, c.out.String())
+	}
+	if !strings.Contains(c.out.String(), text("mod.intent")) {
+		t.Fatal("no notice about completing the recorded selection")
+	}
+}
+
+func TestSelectionAddsTickedCatalogueModulesAndRemovesUntickedInstalledOnes(t *testing.T) {
+	c := menuCatalogue()
+	for i := range c.Offers {
+		// After the catalogue move: health, directory and reports are in
+		// catalogue/; the rest stay installed.
+		switch c.Offers[i].Key {
+		case "health", "directory", "reports":
+			c.Offers[i].Installed = false
+		}
+	}
+	s := NewSelection(c, true)
+	if strings.Join(s.Keys(), ",") != "cms,messages,tasks" {
+		t.Fatalf("a rerun keeps what is installed, nothing more: %v", s.Keys())
+	}
+	s = NewSelection(c, false)
+	if _, err := s.Tick("reports"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetGroup("reports", "insight"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetGroup("tasks", "work"); err == nil {
+		t.Fatal("an unticked module was placed")
+	}
+	if _, err := s.Tick("tasks"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetGroup("tasks", "work"); err != nil {
+		t.Fatal(err)
+	}
+	plan := s.Plan()
+	if strings.Join(plan.Add, ",") != "directory,health,reports" || strings.Join(plan.Remove, ",") != "cms,messages" || !plan.Changes() {
+		t.Fatalf("plan = %+v", plan)
+	}
+	added, moved := addedMoves(plan)
+	if added["reports"] != "insight" || len(added) != 1 || moved["tasks"] != "work" || len(moved) != 1 {
+		t.Fatalf("added %v, moved %v", added, moved)
+	}
+}

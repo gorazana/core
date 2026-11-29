@@ -1,0 +1,54 @@
+/* Optional scoped baseline. Add class="ui-foundation" to your app root.
+   Import tokens.css first. This file does not reset viewport or print behaviour. */
+.ui-foundation {
+  color: var(--ui-ink);
+  background: var(--ui-canvas);
+  font-family: var(--ui-font-body);
+  font-size: var(--ui-text-body);
+  line-height: var(--ui-leading-normal);
+  -webkit-font-smoothing: antialiased;
+}
+.ui-foundation, .ui-foundation *, .ui-foundation *::before, .ui-foundation *::after { box-sizing: border-box; }
+.ui-foundation :where(button, input, select, textarea) { font: inherit; }
+.ui-foundation :where(button, [role="button"], summary, select) { cursor: pointer; }
+.ui-foundation :where(button:disabled, input:disabled, select:disabled, textarea:disabled) { cursor: not-allowed; }
+.ui-foundation :focus-visible { outline: var(--ui-focus-width) solid var(--ui-focus); outline-offset: var(--ui-focus-offset); }
+.ui-foundation :where(input[type="checkbox"], input[type="radio"]) { accent-color: var(--ui-accent); }
+.ui-foundation ::selection { background: var(--ui-selection); color: var(--ui-selection-foreground); }
+.ui-foundation :where(a) { color: var(--ui-link); text-underline-offset: .2em; }
+.ui-foundation :where(a:hover) { color: var(--ui-link-hover); }
+.ui-foundation, .ui-foundation * { scrollbar-width: thin; scrollbar-color: var(--ui-scrollbar-thumb) var(--ui-scrollbar-track); }
+.ui-foundation::-webkit-scrollbar, .ui-foundation *::-webkit-scrollbar { width: var(--ui-scrollbar-size); height: var(--ui-scrollbar-size); }
+.ui-foundation::-webkit-scrollbar-track, .ui-foundation *::-webkit-scrollbar-track { background: var(--ui-scrollbar-track); }
+.ui-foundation::-webkit-scrollbar-thumb, .ui-foundation *::-webkit-scrollbar-thumb { background: var(--ui-scrollbar-thumb); border-radius: var(--ui-radius-xs); }
+.ui-foundation::-webkit-scrollbar-thumb:hover, .ui-foundation *::-webkit-scrollbar-thumb:hover { background: var(--ui-scrollbar-hover); }
+.ui-foundation::-webkit-scrollbar-thumb:active, .ui-foundation *::-webkit-scrollbar-thumb:active { background: var(--ui-scrollbar-active); }
+@media (forced-colors: active) {
+  .ui-foundation, .ui-foundation * { scrollbar-color: auto; }
+  .ui-foundation :focus-visible { outline-color: Highlight; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ui-foundation { scroll-behavior: auto; }
+}
+
+/* Display preferences. Device contrast and reduced motion remain authoritative. */
+:root[data-ui-text-size="90"] { font-size: 90%; }
+:root[data-ui-text-size="100"] { font-size: 100%; }
+:root[data-ui-text-size="110"] { font-size: 110%; }
+:root[data-ui-text-size="120"] { font-size: 120%; }
+:root[data-ui-text-size="130"] { font-size: 130%; }
+.ui-foundation[data-ui-contrast="true"] {
+  --ui-muted: var(--ui-ink);
+  --ui-faint: var(--ui-ink);
+  --ui-line: var(--ui-ink);
+  --ui-placeholder: var(--ui-ink);
+}
+@media (prefers-contrast: more) {
+  .ui-foundation { --ui-muted: var(--ui-ink); --ui-faint: var(--ui-ink); --ui-line: var(--ui-ink); --ui-placeholder: var(--ui-ink); }
+}
+.ui-foundation[data-ui-focus-outline="true"] :focus { outline: var(--ui-focus-width) solid var(--ui-focus); outline-offset: var(--ui-focus-offset); }
+.ui-foundation[data-ui-underline-links="true"] a[href] { text-decoration: underline; text-underline-offset: .2em; }
+@media (max-width: 44rem), (pointer: coarse) {
+  .ui-foundation :is(.ui-button, .ui-toolbar-button, .ui-field, .ui-pager-link, .ui-menu-item) { min-height: var(--ui-layout-touch-target); }
+  .ui-foundation :is(.ui-toolbar-icon, .ui-pager-link) { min-width: var(--ui-layout-touch-target); }
+}

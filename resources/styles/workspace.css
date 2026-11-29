@@ -1,0 +1,646 @@
+/*
+ * Workspace shell: chrome around a content canvas, a tile
+ * launcher, a floating dock and a summary rail. Loaded after core.css by
+ * core/http.WorkspacePage. Colours derive from brand tokens.
+ */
+/* Light highlights that dark themes tone down (data.css and the app preview use them). */
+:root { --ui-highlight-rgb: 255 255 255; }
+:root[data-ui-theme="dark"] { --ui-highlight-rgb: 255 255 255; --ui-highlight-5: .04; --ui-highlight-7: .05; --ui-highlight-75: .06; --ui-highlight-8: .06; --ui-highlight-85: .08; --ui-highlight-9: .08; }
+@media (prefers-color-scheme: dark) {
+  :root[data-ui-theme="system"] { --ui-highlight-5: .04; --ui-highlight-7: .05; --ui-highlight-75: .06; --ui-highlight-8: .06; --ui-highlight-85: .08; --ui-highlight-9: .08; }
+}
+
+.ui-ws {
+  /* Layout and chrome come from tokens (brand/styles/source/tokens.source.json). */
+  --ws-topbar: var(--ui-layout-topbar-height);
+  --ws-sidebar: var(--ui-layout-sidebar-width);
+  --ws-sidebar-rail: var(--ui-layout-sidebar-rail);
+  --ws-rail: var(--ui-layout-home-rail);
+  --ws-chrome: var(--ui-chrome-bg);
+  --ws-chrome-deep: var(--ui-chrome-bg-deep);
+  --ws-chrome-ink: var(--ui-chrome-ink);
+  --ws-chrome-muted: var(--ui-chrome-muted);
+  --ws-chrome-hover: var(--ui-chrome-hover);
+  --ws-chrome-active: var(--ui-chrome-active);
+  --ws-chrome-line: var(--ui-chrome-line);
+  --ws-accent: var(--ui-chrome-accent);
+  margin: 0;
+  display: grid;
+  grid-template-columns: var(--ws-sidebar) minmax(0, 1fr);
+  grid-template-rows: var(--ws-topbar) minmax(0, 1fr);
+  min-height: 100vh;
+  transition: grid-template-columns var(--ui-duration-panel) var(--ui-ease-standard);
+  /* Paint the sidebar column full height, even on pages taller than the viewport. */
+  background: linear-gradient(90deg, var(--ws-chrome) var(--ws-sidebar), var(--ui-canvas) var(--ws-sidebar));
+  color: var(--ui-ink);
+  font-size: var(--ui-text-body-lg);
+}
+:where(.ui-ws) :where(h1, h2, h3, p) { margin-block-start: 0; }
+/* React mounts the shell inside #app; let its children join the body grid. */
+.ui-ws > #app { display: contents; }
+
+.ui-ws-skip { position: absolute; z-index: var(--ui-z-tooltip); inset: var(--ui-space-3) auto auto var(--ui-space-3); padding: var(--ui-space-3) var(--ui-space-4); border-radius: var(--ui-radius-control); background: var(--ui-surface); color: var(--ui-accent); font-weight: var(--ui-weight-semibold); transform: translateY(-300%); }
+.ui-ws-skip:focus { transform: none; }
+
+/* Tone tints shared by tiles, pin art and dock apps. */
+/* --tone is the accent colour; --tile-bg/--tile-ink are the pastel tile pair
+   (tile-<tone>-bg/-ink tokens; primary follows the palette as accent on soft,
+   a checked pair in every mode and palette; secondary is teal). */
+[data-tone] { --tone: var(--ui-stroke); --tile-bg: var(--ui-tile-stone-bg); --tile-ink: var(--ui-tile-stone-ink); }
+[data-tone="primary"] { --tone: var(--ui-brand); --tile-bg: var(--ui-soft); --tile-ink: var(--ui-accent); }
+[data-tone="secondary"] { --tone: var(--ui-secondary); --tile-bg: var(--ui-tile-teal-bg); --tile-ink: var(--ui-tile-teal-ink); }
+[data-tone="green"] { --tone: var(--ui-success); --tile-bg: var(--ui-tile-green-bg); --tile-ink: var(--ui-tile-green-ink); }
+[data-tone="blue"] { --tone: var(--ui-info); --tile-bg: var(--ui-tile-blue-bg); --tile-ink: var(--ui-tile-blue-ink); }
+[data-tone="purple"] { --tone: color-mix(in oklab, var(--ui-brand) 55%, var(--ui-info)); --tile-bg: var(--ui-tile-purple-bg); --tile-ink: var(--ui-tile-purple-ink); }
+[data-tone="rose"] { --tone: var(--ui-danger); --tile-bg: var(--ui-tile-rose-bg); --tile-ink: var(--ui-tile-rose-ink); }
+[data-tone="stone"] { --tone: var(--ui-stroke); --tile-bg: var(--ui-tile-stone-bg); --tile-ink: var(--ui-tile-stone-ink); }
+[data-tone="amber"] { --tone: var(--ui-tile-amber-ink); --tile-bg: var(--ui-tile-amber-bg); --tile-ink: var(--ui-tile-amber-ink); }
+[data-tone="teal"] { --tone: var(--ui-tile-teal-ink); --tile-bg: var(--ui-tile-teal-bg); --tile-ink: var(--ui-tile-teal-ink); }
+
+/* ---------- Chrome controls ---------- */
+.ui-ws-icon-button { position: relative; display: inline-grid; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: var(--ui-radius-control); color: var(--ws-chrome-ink); text-decoration: none; transition: background var(--ui-duration-fast) var(--ui-ease-standard); }
+.ui-ws-icon-button:hover, .ui-ws-icon-button[aria-current] { background: var(--ws-chrome-hover); }
+.ui-ws-icon-button:focus-visible, .ui-ws-nav-link:focus-visible, .ui-menu > summary:focus-visible { outline: 2px solid var(--ws-accent); outline-offset: 2px; }
+.ui-ws-icon-button .ui-glyph { width: 1.35rem; height: 1.35rem; }
+
+/* ---------- Top bar ---------- */
+.ui-ws-topbar { grid-column: 1 / -1; position: sticky; top: 0; z-index: var(--ui-z-menu); display: flex; align-items: center; gap: var(--ui-space-2); padding-inline: var(--ui-space-4); background: var(--ws-chrome-deep); color: var(--ws-chrome-ink); border-block-end: 1px solid var(--ws-chrome-line); }
+.ui-ws-brand { display: flex; align-items: center; min-width: 0; padding: var(--ui-space-1) var(--ui-space-2); border-radius: var(--ui-radius-control); }
+.ui-ws-brand > img { display: block; width: 1.75rem; height: 1.75rem; flex: none; }
+.ui-ws-brand > .ui-avatar { flex: none; }
+.ui-ws-brand > .ui-avatar > img { object-fit: contain; }
+.ui-ws-brand-name { margin-inline-start: var(--ui-space-2); color: var(--ws-chrome-ink); font-weight: var(--ui-weight-semibold, 600); white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ui-ws-brand:focus-visible { outline: 2px solid var(--ws-accent); }
+.ui-ws-topbar-divider { width: 1px; height: 1.5rem; margin-inline: var(--ui-space-2); background: var(--ws-chrome-line); }
+.ui-ws-topbar-spacer { flex: 1; }
+.ui-ws-menu { display: none; }
+
+
+
+/* Disclosure menus */
+.ui-menu { position: relative; }
+.ui-menu > summary { list-style: none; cursor: pointer; }
+.ui-menu > summary::-webkit-details-marker { display: none; }
+.ui-menu-panel { position: absolute; inset-block-start: calc(100% + .5rem); inset-inline-start: 0; z-index: var(--ui-z-menu); display: grid; gap: var(--ui-space-0-5); min-width: 17rem; padding: var(--ui-space-2); border: 1px solid var(--ui-line); border-radius: var(--ui-radius-panel); background: var(--ui-surface); color: var(--ui-ink); box-shadow: var(--ui-shadow-popover); }
+.ui-menu-panel-end { inset-inline: auto 0; }
+.ui-menu-panel form { margin: 0; }
+.ui-menu-heading { margin: var(--ui-space-1) var(--ui-space-2) var(--ui-space-1); color: var(--ui-muted); font-size: var(--ui-text-small); font-weight: var(--ui-weight-semibold); text-transform: uppercase; letter-spacing: var(--ui-tracking-label); }
+.ui-menu-item { display: flex; align-items: center; gap: var(--ui-space-3); width: 100%; padding: var(--ui-space-2) var(--ui-space-3); border: 0; border-radius: var(--ui-radius-control); background: transparent; color: var(--ui-ink); font: inherit; text-align: start; text-decoration: none; cursor: pointer; }
+.ui-menu-item:hover, .ui-menu-item:focus-visible { background: var(--ui-chrome); color: var(--ui-accent); outline: none; }
+.ui-menu-item[aria-current] { font-weight: var(--ui-weight-semibold); }
+.ui-menu-item .ui-glyph { color: var(--ui-muted); }
+.ui-menu-check { margin-inline-start: auto; color: var(--ui-success); }
+.ui-ws-user-card { display: flex; gap: var(--ui-space-3); align-items: center; margin-block-end: var(--ui-space-1); padding: var(--ui-space-3); border-block-end: 1px solid var(--ui-line); }
+.ui-ws-user-card p { margin: 0; overflow-wrap: anywhere; }
+.ui-ws-user-card-name { font-weight: var(--ui-weight-semibold); }
+.ui-ws-user-card-email, .ui-ws-user-card-roles, .ui-ws-user-card-product { color: var(--ui-muted); font-size: var(--ui-text-small); }
+.ui-ws-user-card-roles { color: var(--ui-secondary); }
+
+/* ---------- Sidebar ---------- */
+/* The sticky sidebar is its own stacking layer; lift it over page content so
+   its pop-out workspace switcher is never covered. Dialogs and drawers stay above. */
+.ui-ws-sidebar { grid-row: 2; position: sticky; z-index: var(--ui-z-sticky); top: var(--ws-topbar); display: flex; flex-direction: column; gap: var(--ui-space-3); height: calc(100vh - var(--ws-topbar)); padding: var(--ui-space-2) var(--ui-space-2-5) var(--ui-space-3); overflow-y: auto; background: var(--ws-chrome); color: var(--ws-chrome-ink); scrollbar-color: var(--ui-chrome-scrollbar) transparent; }
+.ui-ws-sidebar-close { display: none; }
+.ui-ws-nav { display: grid; gap: var(--ui-space-1); margin: 0; padding: 0; list-style: none; }
+.ui-ws-nav-link { position: relative; display: flex; align-items: center; gap: var(--ui-space-3); min-height: 2.375rem; padding: var(--ui-space-1-5) var(--ui-space-3); border-radius: var(--ui-radius-control); color: var(--ws-chrome-ink); font-size: var(--ui-text-body-lg); font-weight: var(--ui-weight-medium); text-decoration: none; transition: background var(--ui-duration-fast) var(--ui-ease-standard); }
+.ui-ws-nav-link:hover { background: var(--ws-chrome-hover); }
+.ui-ws-nav-link[aria-current] { background: var(--ws-chrome-active); }
+.ui-ws-nav-link[aria-current]::before { content: ""; position: absolute; inset-block: var(--ui-space-2); inset-inline-start: 0; width: 3px; border-radius: var(--ui-radius-pill); background: var(--ws-accent); }
+.ui-ws-nav-link .ui-glyph { width: 1.35rem; height: 1.35rem; color: var(--ws-chrome-muted); }
+.ui-ws-nav-link[aria-current] .ui-glyph { color: var(--ws-accent); }
+.ui-ws-nav-heading { margin: 0 var(--ui-space-3) var(--ui-space-1-5); color: var(--ws-chrome-muted); font-size: .625rem; font-weight: var(--ui-weight-semibold); letter-spacing: var(--ui-tracking-label); text-transform: uppercase; }
+.ui-ws-pin { position: relative; }
+.ui-ws-pin .ui-ws-nav-link { padding-inline-end: var(--ui-space-10); font-size: var(--ui-text-body-lg); }
+.ui-ws-pin .ui-pin-form { position: absolute; inset-block: 0; inset-inline-end: var(--ui-space-1); display: grid; place-items: center; }
+.ui-ws-pin .ui-pin-button { color: var(--ws-chrome-muted); }
+.ui-ws-pin .ui-pin-button:hover { background: var(--ws-chrome-hover); color: var(--ws-chrome-ink); }
+.ui-ws-sidebar-footer { display: grid; gap: var(--ui-space-1); margin-block-start: auto; padding-block-start: var(--ui-space-3); border-block-start: 1px solid var(--ws-chrome-line); }
+.ui-ws-sidebar-action { width: 100%; border: 0; background: transparent; font: inherit; text-align: start; cursor: pointer; }
+
+/* Open app identity (group and name, no art) and its sections */
+.ui-ws-space { display: flex; align-items: center; gap: var(--ui-space-2-5); padding: var(--ui-space-1-5) var(--ui-space-2) var(--ui-space-2-5); border-block-end: 1px solid var(--ws-chrome-line); }
+.ui-ws-space-text { display: grid; min-width: 0; }
+.ui-ws-space-kicker { overflow-wrap: anywhere; color: var(--ws-accent); font-size: .625rem; font-weight: var(--ui-weight-semibold); letter-spacing: .06em; text-transform: uppercase; }
+/* A long app name wraps (W4-FOLLOWUPS) like the section labels below it. */
+.ui-ws-space-name { color: var(--ws-chrome-ink); font-size: var(--ui-text-section); font-weight: var(--ui-weight-semibold); overflow-wrap: anywhere; }
+
+/* Bottom of the sidebar: the app switcher and Help, under a rule. */
+/* Sidebar collapse handle on the edge between the sidebar and the page. It is
+   fixed so the sidebar's scroll area never clips it. */
+.ui-ws-edge { margin: 0; }
+.ui-ws-edge-toggle { position: fixed; z-index: 1; inset-block-start: calc(var(--ws-topbar) + var(--ui-space-3)); inset-inline-start: calc(var(--ws-sidebar) - .8rem); display: grid; place-items: center; width: 1.6rem; height: 1.6rem; padding: 0; border: 1px solid var(--ui-line); border-radius: var(--ui-radius-pill); background: var(--ui-surface); color: var(--ui-muted); box-shadow: 0 2px 6px rgb(var(--ui-shadow-rgb) / .18); cursor: pointer; opacity: .7; transition: opacity var(--ui-duration-fast) var(--ui-ease-standard), inset-inline-start var(--ui-duration-panel) var(--ui-ease-standard), color var(--ui-duration-fast) var(--ui-ease-standard); }
+.ui-ws-edge-toggle .ui-glyph { width: .95rem; height: .95rem; }
+.ui-ws-sidebar:hover .ui-ws-edge-toggle, .ui-ws-edge-toggle:hover, .ui-ws-edge-toggle:focus-visible, .ui-ws[data-sidebar="collapsed"] .ui-ws-edge-toggle { opacity: 1; }
+.ui-ws-edge-toggle:hover { border-color: var(--ui-brand); color: var(--ui-accent); }
+.ui-ws-edge-toggle:focus-visible { outline: var(--ui-focus-width) solid var(--ws-accent); outline-offset: 2px; }
+.ui-ws-brand { gap: 1px; line-height: 1.1; text-decoration: none; }
+
+button.ui-ws-icon-button { padding: 0; border: 0; background: transparent; font: inherit; cursor: pointer; }
+
+/* Breadcrumb trail in the top bar */
+.ui-ws-trail { flex: 0 1 auto; min-width: 0; overflow: hidden; }
+.ui-ws-trail .ui-crumbs { margin: 0; }
+.ui-ws-trail .ui-crumbs ol { flex-wrap: nowrap; gap: var(--ui-space-0-5); }
+.ui-ws-trail .ui-crumbs li { flex: 0 1 auto; min-width: 0; }
+.ui-ws-trail .ui-crumbs li:first-child, .ui-ws-trail .ui-crumbs li:last-child { flex: none; }
+.ui-ws-trail .ui-crumbs li + li::before { background: rgb(255 255 255 / .32); }
+.ui-ws-trail .ui-crumb { max-width: 16rem; padding: var(--ui-space-1) var(--ui-space-2); color: var(--ws-chrome-muted); }
+.ui-ws-trail a.ui-crumb:hover { background: var(--ws-chrome-hover); color: var(--ws-chrome-ink); }
+.ui-ws-trail a.ui-crumb:focus-visible { outline-color: var(--ws-accent); }
+.ui-ws-trail .ui-crumb[aria-current] { color: var(--ws-chrome-ink); }
+.ui-ws-trail li:first-child .ui-crumb .ui-glyph { color: var(--ws-accent); }
+.ui-ws-trail[data-realm="platform"] li:first-child .ui-crumb { padding-inline: var(--ui-space-2-5); border: 1px solid color-mix(in oklab, var(--ws-accent) 45%, transparent); border-radius: var(--ui-radius-pill); background: color-mix(in oklab, var(--ws-accent) 14%, transparent); color: var(--ws-accent); }
+.ui-ws-trail[data-realm="platform"] li:first-child a.ui-crumb:hover { background: color-mix(in oklab, var(--ws-accent) 22%, transparent); color: var(--ui-palette-secondary-100); }
+.ui-ws-topbar [data-tip]::after { background: var(--ui-palette-neutral-100); color: var(--ui-ink); }
+
+/* Theme quick switch in the account menu */
+.ui-theme-switch { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--ui-space-0-5); margin: var(--ui-space-1) var(--ui-space-2) var(--ui-space-2); padding: var(--ui-space-0-5); border: 1px solid var(--ui-line); border-radius: var(--ui-radius-control); background: var(--ui-chrome); }
+.ui-theme-switch form { margin: 0; }
+.ui-theme-switch button { display: flex; flex-direction: column; align-items: center; gap: .15rem; width: 100%; padding: var(--ui-space-1-5) var(--ui-space-1); border: 0; border-radius: var(--ui-radius-sm); background: transparent; color: var(--ui-muted); font: inherit; font-size: var(--ui-text-caption); font-weight: var(--ui-weight-medium); cursor: pointer; }
+.ui-theme-switch button .ui-glyph { width: 1.05rem; height: 1.05rem; }
+.ui-theme-switch button:hover { color: var(--ui-ink); }
+.ui-theme-switch button[aria-pressed="true"] { background: var(--ui-surface); color: var(--ui-accent); box-shadow: var(--ui-shadow-control); }
+.ui-theme-switch button:focus-visible { outline: var(--ui-focus-width) solid var(--ui-focus); outline-offset: 1px; }
+
+/* Theme cards in Workspace settings */
+.ui-theme-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--ui-space-3); }
+.ui-theme-card { position: relative; display: grid; gap: var(--ui-space-2); padding: var(--ui-space-2); border: 1px solid var(--ui-line); border-radius: var(--ui-radius-panel); background: var(--ui-surface); cursor: pointer; }
+.ui-theme-card input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.ui-theme-card:has(input:checked) { border-color: var(--ui-brand); box-shadow: 0 0 0 2px color-mix(in oklab, var(--ui-brand) 25%, transparent); }
+.ui-theme-card:has(input:focus-visible) { outline: var(--ui-focus-width) solid var(--ui-focus); outline-offset: 2px; }
+.ui-theme-swatch { display: grid; grid-template-columns: 1fr 2fr; grid-template-rows: 1fr 1fr; height: 3.25rem; overflow: hidden; border-radius: var(--ui-radius-control); border: 1px solid var(--ui-stroke); }
+.ui-theme-swatch i:first-child { grid-row: span 2; background: var(--ui-palette-primary-900); }
+.ui-theme-card[data-theme-preview="light"] .ui-theme-swatch i:nth-child(2) { background: var(--ui-palette-neutral-100); }
+.ui-theme-card[data-theme-preview="light"] .ui-theme-swatch i:nth-child(3) { background: var(--ui-palette-neutral-50); }
+.ui-theme-card[data-theme-preview="dark"] .ui-theme-swatch i:nth-child(2) { background: var(--ui-palette-neutral-800); }
+.ui-theme-card[data-theme-preview="dark"] .ui-theme-swatch i:nth-child(3) { background: var(--ui-palette-neutral-900); }
+.ui-theme-card[data-theme-preview="system"] .ui-theme-swatch i:nth-child(2) { background: linear-gradient(90deg, var(--ui-palette-neutral-100) 50%, var(--ui-palette-neutral-800) 50%); }
+.ui-theme-card[data-theme-preview="system"] .ui-theme-swatch i:nth-child(3) { background: linear-gradient(90deg, var(--ui-palette-neutral-50) 50%, var(--ui-palette-neutral-900) 50%); }
+.ui-theme-name { display: flex; align-items: center; gap: var(--ui-space-1-5); font-weight: var(--ui-weight-medium); }
+.ui-theme-name .ui-glyph { width: 1rem; height: 1rem; color: var(--ui-muted); }
+
+.ui-ws[data-ws-realm="platform"] .ui-ws-topbar { box-shadow: inset 0 -2px 0 color-mix(in oklab, var(--ws-accent) 55%, transparent); }
+
+/* Collapsed sidebar: an icon rail with tooltips from title attributes */
+@media (min-width: 64.0625rem) {
+  .ui-ws[data-sidebar="collapsed"] { --ws-sidebar: var(--ws-sidebar-rail); }
+  .ui-ws[data-sidebar="collapsed"] .ui-ws-sidebar { padding-inline: var(--ui-space-2); }
+  .ui-ws[data-sidebar="collapsed"] .ui-ws-nav-link { justify-content: center; padding-inline: 0; }
+  .ui-ws[data-sidebar="collapsed"] .ui-ws-nav-label,
+  .ui-ws[data-sidebar="collapsed"] .ui-ws-space-text,
+  .ui-ws[data-sidebar="collapsed"] .ui-ws-nav-heading,
+  .ui-ws[data-sidebar="collapsed"] .ui-ws-pin-empty { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .ui-ws[data-sidebar="collapsed"] .ui-ws-pin .ui-pin-form { display: none; }
+  .ui-ws[data-sidebar="collapsed"] .ui-ws-pin .ui-ws-nav-link { padding-inline-end: 0; }
+  .ui-ws[data-sidebar="collapsed"] .ui-ws-space { justify-content: center; padding-inline: 0; }
+  .ui-ws[data-sidebar="collapsed"] .ui-ws-pinned { padding-block-start: var(--ui-space-3); }
+  .ui-ws[data-sidebar="collapsed"] .ui-ws-sidebar-footer { align-items: center; }
+  .ui-ws[data-sidebar="collapsed"] .ui-ws-sidebar-action { justify-content: center; padding-inline: 0; }
+  /* The count becomes a dot on the icon in the rail; its text stays for assistive technology. */
+  .ui-ws[data-sidebar="collapsed"] .ui-ws-count { position: absolute; inset-block-start: var(--ui-space-1); inset-inline-end: var(--ui-space-2); min-inline-size: 0; inline-size: var(--ui-space-2); block-size: var(--ui-space-2); padding: 0; overflow: hidden; color: transparent; }
+  .ui-ws[data-sidebar="collapsed"] .ui-ws-nav-link[aria-current]::before { inset-inline-start: -.5rem; }
+}
+
+/* Pin toggle (sidebar, launcher and preview pages) */
+.ui-pin-form { margin: 0; }
+.ui-pin-button { display: inline-flex; align-items: center; gap: var(--ui-space-2); padding: var(--ui-space-1-5); border: 0; border-radius: var(--ui-radius-control); background: transparent; color: var(--ui-muted); font: inherit; font-weight: var(--ui-weight-medium); cursor: pointer; }
+.ui-pin-button .ui-glyph { width: 1.05rem; height: 1.05rem; }
+.ui-pin-button:hover { background: var(--ui-chrome); color: var(--ui-accent); }
+.ui-pin-button[aria-pressed="true"] { color: var(--ui-secondary); }
+.ui-pin-button:focus-visible { outline: var(--ui-focus-width) solid var(--ui-focus); outline-offset: 2px; }
+
+/* ---------- Main canvas ---------- */
+.ui-ws-main { grid-row: 2; grid-column: 2; min-width: 0; padding: var(--ui-layout-page-padding) var(--ui-layout-gutter) calc(var(--ui-layout-dock-height) + var(--ui-space-8)); outline: none; background: radial-gradient(70rem 32rem at 100% -10%, color-mix(in oklab, var(--ui-home-wash-1) 70%, transparent), transparent 70%), radial-gradient(50rem 30rem at -10% 0%, color-mix(in oklab, var(--ui-home-wash-2) 55%, transparent), transparent 70%), var(--ui-canvas); }
+.ui-ws-main[data-ui-busy="true"] { cursor: progress; }
+/* PERF-F10c: a slow full visit dims the old page's content, not the canvas. */
+.ui-ws-main[data-ui-busy="true"] > .ui-ws-content { opacity: var(--ui-opacity-busy); transition: opacity var(--ui-duration-control) var(--ui-ease-standard); }
+.ui-ws-content { position: relative; min-width: 0; }
+.ui-ws-main[data-ui-loading="true"] > .ui-ws-content { opacity: 1; transition: none; }
+.ui-ws-main[data-ui-loading="true"] .ui-ws-content-body { visibility: hidden; }
+.ui-ws-loading-host { position: absolute; inset: 0; pointer-events: none; }
+.ui-ws-main[data-ui-loading="true"] > .ui-ws-content { min-block-size: calc(100dvh - var(--ws-topbar) - var(--ui-layout-dock-height) - var(--ui-space-8)); }
+.ui-ws-loading { position: sticky; inset-block-start: var(--ws-topbar); display: grid; place-content: center; justify-items: center; gap: var(--ui-space-3); inline-size: 100%; min-block-size: calc(100dvh - var(--ws-topbar) - var(--ui-layout-dock-height) - var(--ui-space-8)); color: var(--ui-muted); }
+.ui-ws-loading .ui-spinner { inline-size: var(--ui-space-8); block-size: var(--ui-space-8); color: var(--ui-accent); }
+@media (prefers-reduced-motion: reduce) { .ui-ws-loading .ui-spinner { animation: none; } }
+[data-motion="reduced"] .ui-ws-loading .ui-spinner { animation: none; }
+@media (forced-colors: active), (prefers-contrast: more) {
+  .ui-ws-main[data-ui-busy="true"] > .ui-ws-content { opacity: 1; }
+}
+.ui-ws-page { width: min(var(--ui-layout-content-max), 100%); margin-inline: auto; }
+.ui-ws-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); gap: 0 var(--ui-space-5); align-items: start; }
+.ui-ws-columns-wide { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
+.ui-admin-head .ui-page-header { margin-block-end: var(--ui-space-4); }
+/* Sticky form actions ride above the floating dock, or at the edge when it is tucked away. */
+.ui-ws .ui-form-actions-sticky { bottom: calc(var(--ui-space-20) + var(--ui-space-3)); }
+.ui-ws:has([data-ws-dock][data-collapsed]) .ui-form-actions-sticky { bottom: var(--ui-space-6); }
+
+/* ---------- Home launcher ---------- */
+.ui-ws-main:has(.ui-ws-content-body > .ui-ws-home) { padding: 0; }
+/* Support session banner (M-SUPPORT): sticky under the top bar, never dismissable. */
+.ui-ws-support { position: sticky; top: var(--ws-topbar); z-index: var(--ui-z-sticky); display: flex; flex-wrap: wrap; align-items: center; gap: var(--ui-space-3); margin: 0 0 var(--ui-space-4); padding: var(--ui-space-2) var(--ui-space-4); border: 1px solid var(--ui-warning); border-radius: var(--ui-radius-panel); background: var(--ui-warning-soft); color: var(--ui-warning); box-shadow: var(--ui-shadow-control); }
+.ui-ws-support p { display: flex; flex: 1; flex-wrap: wrap; gap: var(--ui-space-1) var(--ui-space-3); margin: 0; }
+.ui-ws-support-time { font-variant-numeric: tabular-nums; }
+.ui-ws-support form { margin: 0; }
+.ui-ws-main:has(.ui-ws-content-body > .ui-ws-home) > .ui-ws-support { margin: var(--ui-space-4) var(--ui-space-8) 0; }
+.ui-ws-main:has(.ui-ws-content-body > .ui-ws-home) .ui-ws-content-body > .ui-flash { margin: var(--ui-space-4) var(--ui-space-8) 0; }
+.ui-ws-home { display: grid; grid-template-columns: minmax(0, 1fr) var(--ws-rail); min-height: calc(100vh - var(--ws-topbar)); }
+.ui-ws-home[data-rail="off"] { grid-template-columns: minmax(0, 1fr); }
+.ui-ws-launcher, .ui-ws-rail { min-width: 0; }
+/* The canvas: the home wash and the hills art, toned down by a mode token. */
+.ui-ws-launcher { position: relative; isolation: isolate; padding: var(--ui-space-8) var(--ui-space-8) calc(var(--ui-layout-dock-height) + var(--ui-space-12)); background: radial-gradient(60rem 30rem at 85% 0%, var(--ui-home-wash-1), transparent 70%), radial-gradient(40rem 26rem at 0% 30%, var(--ui-home-wash-2), transparent 70%), var(--ui-home-bg); }
+.ui-ws-launcher::before { content: ""; position: absolute; inset: 0; z-index: -1; background: url("images/workspace-hills.svg") bottom / 100% 55% no-repeat; opacity: var(--ui-home-hills-opacity); pointer-events: none; }
+.ui-ws-launcher > .ui-flash { max-inline-size: var(--ws-grid-max); }
+
+/* Header: the tenant (or product) mark, name, subtitle and actions. */
+.ui-ws { --ws-grid-gap: var(--ui-space-4); --ws-grid-max: calc(6 * var(--ui-layout-tile-min) + 5 * var(--ws-grid-gap)); }
+.ui-ws-home-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ui-space-3) var(--ui-space-4); max-inline-size: var(--ws-grid-max); margin-block-end: var(--ui-space-8); }
+.ui-ws-home-mark { display: grid; place-items: center; flex: none; inline-size: var(--ui-layout-home-mark); block-size: var(--ui-layout-home-mark); border: 1px solid var(--ui-card-line); border-radius: var(--ui-radius-feature); background: var(--ui-card); color: var(--ui-brand); box-shadow: var(--ui-shadow-card); }
+.ui-ws-home-mark .ui-glyph, .ui-ws-home-mark img { inline-size: 50%; block-size: 50%; }
+.ui-ws-home-title { flex: 1 1 auto; min-width: 0; }
+.ui-ws-home-title h1 { margin: 0; overflow-wrap: anywhere; color: var(--ui-ink); font: var(--ui-weight-semibold) var(--ui-text-display)/var(--ui-leading-tight) var(--ui-font-display); letter-spacing: var(--ui-tracking-tight); }
+.ui-ws-home-title p { margin: var(--ui-space-1) 0 0; color: var(--ui-muted); font-size: var(--ui-text-body); }
+.ui-ws-home-actions { display: flex; flex-wrap: wrap; gap: var(--ui-space-2); margin-inline-start: auto; }
+
+/* Launcher grid: "fit" shows six pastel tiles per row on wide screens. */
+.ui-ws-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--ui-layout-tile-min), 1fr)); gap: var(--ui-layout-launcher-gap) var(--ws-grid-gap); max-inline-size: var(--ws-grid-max); margin: 0; padding: 0; list-style: none; }
+.ui-ws-grid > li { display: grid; }
+.ui-tile { display: flex; flex-direction: column; align-items: center; gap: var(--ui-space-2); padding: var(--ui-space-1); border-radius: var(--ui-radius-feature); color: var(--ui-ink); text-decoration: none; }
+.ui-tile-art { display: grid; place-items: center; inline-size: calc(var(--ui-layout-tile-art) * var(--ws-tile-scale, 1)); aspect-ratio: 1; border-radius: var(--ui-radius-tile); background: var(--tile-bg); color: var(--tile-ink); box-shadow: var(--ui-shadow-card); transition: transform var(--ui-duration-panel) var(--ui-ease-standard); }
+.ui-tile-art .ui-glyph { inline-size: calc(var(--ui-layout-tile-icon) * var(--ws-tile-scale, 1)); block-size: calc(var(--ui-layout-tile-icon) * var(--ws-tile-scale, 1)); }
+.ui-tile-label { color: var(--ui-ink); font-size: var(--ui-text-small); font-weight: var(--ui-weight-medium); line-height: var(--ui-leading-tight); text-align: center; }
+/* The home launcher's full-size tiles carry body-size labels, as in the mock;
+   compact tiles, the catalogue and phones keep the small size. */
+.ui-ws-grid:not(.ui-ws-grid-catalogue, [data-tile-size="compact"]) .ui-tile-label { font-size: var(--ui-text-body); }
+.ui-tile:hover .ui-tile-art { transform: translateY(-2px); }
+.ui-tile:hover .ui-tile-label { color: var(--ui-accent); }
+.ui-tile:active .ui-tile-art { transform: translateY(0) scale(.98); }
+.ui-tile:focus-visible { outline: none; }
+.ui-tile:focus-visible .ui-tile-art { outline: var(--ui-focus-width) solid var(--ui-focus); outline-offset: var(--ui-space-1); }
+
+/* Catalogue page: tiles with status and pin toggles */
+.ui-ws-grid-catalogue { max-inline-size: none; }
+.ui-ws-grid-item { position: relative; justify-items: center; }
+.ui-ws-grid-item .ui-pin-form { position: absolute; inset-block-start: 0; inset-inline-end: calc(50% - var(--ui-layout-tile-art) / 2 - var(--ui-space-2)); }
+.ui-ws-grid-item .ui-pin-button { padding: var(--ui-space-1); background: var(--ui-surface); border: 1px solid var(--ui-line); box-shadow: var(--ui-shadow-control); opacity: .0; transition: opacity var(--ui-duration-fast) var(--ui-ease-standard); }
+.ui-ws-grid-item:hover .ui-pin-button, .ui-ws-grid-item .ui-pin-button:focus-visible, .ui-ws-grid-item .ui-pin-button[aria-pressed="true"] { opacity: 1; }
+.ui-tile-status { margin-block-start: calc(-1 * var(--ui-space-2)); color: var(--ui-secondary); font-size: var(--ui-text-caption); font-weight: var(--ui-weight-semibold); letter-spacing: var(--ui-tracking-label); text-transform: uppercase; }
+.ui-ws-group:first-of-type .ui-section-title { margin-block-start: 0; }
+
+/* Launcher preferences: tile size, columns, labels */
+.ui-ws-grid[data-tile-size="compact"] { --ws-tile-scale: .76; grid-template-columns: repeat(auto-fill, minmax(calc(var(--ui-layout-tile-min) * .76), 1fr)); gap: var(--ui-space-4) var(--ui-space-3); }
+.ui-ws-grid[data-tile-size="large"] { --ws-tile-scale: 1.2; grid-template-columns: repeat(auto-fill, minmax(calc(var(--ui-layout-tile-min) * 1.2), 1fr)); max-inline-size: none; }
+.ui-ws-grid[data-columns] { max-inline-size: none; }
+.ui-ws-grid[data-columns="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ui-ws-grid[data-columns="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.ui-ws-grid[data-columns="5"] { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.ui-ws-grid[data-columns="6"] { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.ui-ws-grid[data-columns="7"] { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.ui-ws-grid[data-columns="8"] { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+.ui-ws-grid[data-labels="off"] .ui-tile-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* Without the rail, "fit" may use eight tiles per row. */
+.ui-ws-home[data-rail="off"] { --ws-grid-max: calc(8 * var(--ui-layout-tile-min) + 7 * var(--ws-grid-gap)); }
+
+/* Arranging the launcher */
+.ui-ws-arrange-hint { max-inline-size: var(--ws-grid-max); margin: calc(-1 * var(--ui-space-3)) 0 var(--ui-space-5); padding: var(--ui-space-3) var(--ui-space-4); border: 1px dashed color-mix(in oklab, var(--ui-secondary) 45%, var(--ui-line)); border-radius: var(--ui-radius-panel); background: color-mix(in oklab, var(--ui-secondary-soft) 70%, var(--ui-surface)); color: var(--ui-ink); }
+.ui-ws-arrange-item { position: relative; justify-items: center; padding: var(--ui-space-1); border: 1px dashed transparent; border-radius: var(--ui-radius-tile, 1.125rem); cursor: grab; }
+.ui-ws-arrange-item:hover { border-color: var(--ui-line); background: color-mix(in oklab, var(--ui-surface) 60%, transparent); }
+.ui-ws-arrange-item[data-overflow] { opacity: .55; }
+.ui-ws-arrange-item[data-dragging] { opacity: .35; }
+.ui-ws-arrange-item[data-drop-target] { border-color: var(--ui-brand); background: var(--ui-soft); }
+.ui-ws-grid[data-arrange] .ui-tile { pointer-events: none; }
+.ui-ws-grid[data-arrange] .ui-tile-art { animation: ui-tile-wiggle var(--ui-duration-wiggle) var(--ui-ease-standard) infinite; }
+.ui-ws-arrange-moves { display: flex; gap: var(--ui-space-1); margin-block-start: var(--ui-space-1); }
+.ui-ws-arrange-moves form { margin: 0; }
+.ui-ws-arrange-moves button { display: grid; place-items: center; width: 1.9rem; height: 1.9rem; border: 1px solid var(--ui-line); border-radius: var(--ui-radius-control); background: var(--ui-surface); color: var(--ui-ink); cursor: pointer; }
+.ui-ws-arrange-moves button:hover { border-color: var(--ui-brand); color: var(--ui-accent); }
+.ui-ws-arrange-moves .ui-glyph { width: 1rem; height: 1rem; }
+@keyframes ui-tile-wiggle { 0%, 100% { transform: rotate(-.6deg); } 50% { transform: rotate(.6deg); } }
+
+/* Workspace settings */
+.ui-settings-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap: var(--ui-space-5); align-items: start; }
+.ui-settings-grid .ui-panel { margin: 0; }
+.ui-settings-field { margin: 0 0 var(--ui-space-4); padding: 0; border: 0; min-width: 0; }
+.ui-settings-field legend { margin-block-end: var(--ui-space-2); padding: 0; font-weight: var(--ui-weight-medium); }
+.ui-settings-inline { margin-block: var(--ui-space-2) var(--ui-space-3); }
+.ui-settings-inline .ui-field { max-width: 8rem; }
+.ui-settings .ui-form-grid input[type="number"] { max-width: 8rem; }
+.ui-settings-actions { display: flex; flex-wrap: wrap; gap: var(--ui-space-2); margin-block-start: var(--ui-space-4); }
+.ui-settings-footer { margin-block-start: var(--ui-space-5); }
+.ui-segmented { display: inline-flex; flex-wrap: wrap; padding: var(--ui-space-0-5); border: 1px solid var(--ui-line); border-radius: var(--ui-radius-control); background: var(--ui-chrome); }
+.ui-segmented label { position: relative; }
+.ui-segmented input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.ui-segmented span { display: block; padding: var(--ui-space-1-5) var(--ui-space-3); border-radius: var(--ui-radius-sm); color: var(--ui-muted); font-weight: var(--ui-weight-medium); }
+.ui-segmented input:checked + span { background: var(--ui-surface); color: var(--ui-ink); box-shadow: var(--ui-shadow-control); }
+.ui-segmented input:focus-visible + span { outline: var(--ui-focus-width) solid var(--ui-focus); outline-offset: 1px; }
+.ui-switch-row { display: flex; align-items: center; justify-content: space-between; gap: var(--ui-space-4); padding-block: var(--ui-space-3); border-block-start: 1px solid var(--ui-line); cursor: pointer; }
+.ui-switch-text { display: grid; gap: var(--ui-space-0-5); }
+.ui-switch-label { font-weight: var(--ui-weight-medium); }
+.ui-switch-hint { color: var(--ui-muted); font-size: var(--ui-text-small); }
+.ui-switch { appearance: none; position: relative; flex: none; width: 2.5rem; height: 1.4rem; margin: 0; border-radius: var(--ui-radius-pill); background: var(--ui-stroke); cursor: pointer; transition: background var(--ui-duration-fast) var(--ui-ease-standard); }
+.ui-switch::after { content: ""; position: absolute; inset-block-start: .2rem; inset-inline-start: .2rem; width: 1rem; height: 1rem; border-radius: var(--ui-radius-pill); background: var(--ui-surface); box-shadow: 0 1px 2px rgb(var(--ui-shadow-rgb) / .2); transition: transform var(--ui-duration-fast) var(--ui-ease-standard); }
+.ui-switch:checked { background: var(--ui-brand); }
+.ui-switch:checked::after { transform: translateX(1.1rem); }
+.ui-switch:focus-visible { outline: var(--ui-focus-width) solid var(--ui-focus); outline-offset: 2px; }
+
+/* Preferences applied to the whole shell */
+.ui-ws[data-dock="off"] .ui-ws-main { padding-block-end: var(--ui-space-10); }
+.ui-ws[data-dock="off"] .ui-form-actions-sticky { bottom: var(--ui-space-4); }
+/* The account's "Reduce motion" setting (data-motion="reduced") zeroes the
+   motion tokens and stops loops; see motion.css. Hover lifts stay put too. */
+.ui-ws[data-motion="reduced"] .ui-tile:hover .ui-tile-art, .ui-ws[data-motion="reduced"] .ui-ws-dock-app:hover { transform: none; }
+.ui-ws[data-motion="reduced"] .ui-ws-grid[data-arrange] .ui-tile-art { animation: none; }
+
+/* ---------- Summary rail: stacked cards ---------- */
+.ui-ws-rail { display: flex; flex-direction: column; gap: var(--ui-space-4); padding: var(--ui-space-5) var(--ui-space-4) calc(var(--ui-layout-dock-height) + var(--ui-space-8)); border-inline-start: 1px solid var(--ui-card-line); background: var(--ui-rail-bg); }
+.ui-ws-card { min-width: 0; margin: 0; padding: var(--ui-panel-padding); border: 1px solid var(--ui-card-line); border-radius: var(--ui-radius-card); background: var(--ui-card); color: var(--ui-ink); box-shadow: var(--ui-shadow-card); }
+.ui-ws-card:focus { outline: none; }
+.ui-ws-card:focus-visible { outline: var(--ui-focus-width) solid var(--ui-focus); outline-offset: 2px; }
+.ui-ws-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--ui-space-3); margin-block-end: var(--ui-space-3); }
+.ui-ws-card-head > div { min-width: 0; }
+.ui-ws-card-head h2 { display: flex; align-items: center; gap: var(--ui-space-2); margin: 0; font: var(--ui-weight-semibold) var(--ui-text-heading)/var(--ui-leading-tight) var(--ui-font-display); }
+.ui-ws-card-head h2 .ui-glyph { color: var(--ui-secondary); }
+.ui-ws-card-head p { margin: var(--ui-space-0-5) 0 0; color: var(--ui-muted); font-size: var(--ui-text-small); }
+.ui-ws-card-link { flex: none; color: var(--ui-accent); font-size: var(--ui-text-small); font-weight: var(--ui-weight-semibold); text-decoration: none; }
+.ui-ws-card-link:hover { text-decoration: underline; }
+.ui-ws-card-list { display: grid; gap: var(--ui-space-1); margin: 0; padding: 0; list-style: none; }
+.ui-ws-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--ui-space-3); padding: var(--ui-space-2); border-radius: var(--ui-radius-control); color: var(--ui-ink); text-decoration: none; }
+a.ui-ws-row:hover { background: var(--ui-rail-bg); }
+a.ui-ws-row:hover .ui-ws-row-title { color: var(--ui-accent); }
+a.ui-ws-row:focus-visible { outline: var(--ui-focus-width) solid var(--ui-focus); outline-offset: 1px; }
+.ui-ws-row-art { display: grid; place-items: center; inline-size: var(--ui-layout-pin-art); block-size: var(--ui-layout-pin-art); border-radius: var(--ui-radius-control); background: var(--tile-bg, var(--ui-tile-stone-bg)); color: var(--tile-ink, var(--ui-tile-stone-ink)); }
+.ui-ws-row-text { display: grid; min-width: 0; }
+.ui-ws-row-title, .ui-ws-row-meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ui-ws-row-title { font-size: var(--ui-text-body); font-weight: var(--ui-weight-medium); }
+.ui-ws-row-meta { color: var(--ui-muted); font-size: var(--ui-text-caption); }
+.ui-ws-metric-value { font: var(--ui-weight-semibold) var(--ui-text-title)/1 var(--ui-font-display); font-variant-numeric: tabular-nums; }
+/* S7: a figure with its source's real comparison. The triangle shape and
+   the hidden sentence carry the direction without colour. The colour is
+   neutral unless the source says which direction is better: then core marks
+   the change good or bad (data-tone), so a fall in overdue items or costs
+   reads as good news, never as bad. */
+/* The change sits inline after the value, in its own column on the
+   baseline, so every row keeps one height. */
+.ui-ws-metric-figure { display: flex; flex-wrap: nowrap; align-items: baseline; justify-content: flex-end; gap: var(--ui-space-2); white-space: nowrap; }
+.ui-ws-metric .ui-ws-row { padding-block: var(--ui-space-1-5); }
+/* As in the mock: a triangle and the change ("▲ +2") at a readable size,
+   right of the value on the same line. */
+.ui-ws-trend { display: inline-flex; align-items: center; gap: var(--ui-space-0-5); font-size: var(--ui-text-body); font-weight: var(--ui-weight-medium); font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--ui-trend-neutral); }
+.ui-ws-trend[data-tone="good"] { color: var(--ui-trend-good); }
+.ui-ws-trend[data-tone="bad"] { color: var(--ui-trend-bad); }
+/* The triangle fills half its 24-unit box, so the glyph box is larger than the text. */
+.ui-ws-trend .ui-glyph { width: 1.25em; height: 1.25em; }
+/* The product's comparison period select ("This term"), top right of the card. */
+.ui-ws-period { flex: none; margin: 0; }
+.ui-ws-period .ui-select { inline-size: auto; min-block-size: 0; padding-block: var(--ui-space-1); font-size: var(--ui-text-small); }
+.ui-ws-card-note { margin: var(--ui-space-3) 0 0; color: var(--ui-muted); font-size: var(--ui-text-caption); }
+/* Unread inbox items: a soft tint and a dot (a shape, not only a colour). */
+.ui-ws-update[data-unread] > .ui-ws-row { background: var(--ui-secondary-soft); }
+.ui-ws-dot { inline-size: var(--ui-space-2); block-size: var(--ui-space-2); border-radius: var(--ui-radius-pill); background: var(--ui-secondary); }
+
+/* ---------- Placeholder workspace ---------- */
+.ui-ws-preview { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ui-space-8); margin-block-end: var(--ui-space-6); padding: var(--ui-space-8); border: 1px solid var(--ui-line); border-radius: var(--ui-radius-tile, 1.125rem); position: relative; isolation: isolate; background: linear-gradient(135deg, var(--ui-surface), color-mix(in oklab, var(--tone) 10%, var(--ui-surface))); box-shadow: 0 18px 40px -28px rgb(var(--ui-shadow-rgb) / .45); }
+/* W4-DARK: the pale hills art is toned down by the same mode token as Home. */
+.ui-ws-preview::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: url("images/workspace-hills.svg") bottom / 100% 60% no-repeat; opacity: var(--ui-home-hills-opacity); pointer-events: none; }
+.ui-ws-preview-art { display: grid; place-items: center; width: 9.5rem; aspect-ratio: 1; border-radius: var(--ui-radius-tile, 1.125rem); background: linear-gradient(165deg, var(--ui-surface), color-mix(in oklab, var(--tone) 18%, var(--ui-surface))); border: 1px solid rgb(var(--ui-highlight-rgb) / var(--ui-highlight-9, .9)); box-shadow: 0 16px 30px -16px color-mix(in oklab, var(--tone) 70%, rgb(var(--ui-shadow-rgb))); }
+.ui-ws-preview-body { flex: 1 1 22rem; }
+.ui-ws-preview h1 { margin: var(--ui-space-1) 0 var(--ui-space-2); font: var(--ui-weight-semibold) var(--ui-text-display)/var(--ui-leading-tight) var(--ui-font-display); letter-spacing: var(--ui-tracking-tight); }
+.ui-ws-preview-lead { max-width: var(--ui-container-reading); margin: 0; color: var(--ui-muted); font-size: var(--ui-text-title); }
+.ui-ws-preview-actions { display: flex; flex-wrap: wrap; gap: var(--ui-space-2); margin-block-start: var(--ui-space-5); }
+.ui-ws-preview-actions .ui-pin-button { min-height: var(--ui-control-height); padding-inline: var(--ui-space-4); border: 1px solid var(--ui-line); background: var(--ui-surface); color: var(--ui-ink); }
+.ui-ws-preview-actions .ui-pin-button[aria-pressed="true"] { border-color: var(--ui-secondary); background: var(--ui-secondary-soft); color: var(--ui-secondary); }
+
+/* Home summaries use a compact editorial rhythm without shrinking shared
+   record cards or sidebar pins. Real comparisons keep their existing labels. */
+.ui-ws-rail { gap: var(--ui-space-3); padding: var(--ui-space-4) var(--ui-space-3) calc(var(--ui-layout-dock-height) + var(--ui-space-8)); }
+.ui-ws-rail .ui-ws-card { padding: var(--ui-space-3); box-shadow: var(--ui-shadow-control); }
+.ui-ws-rail .ui-ws-card-head { align-items: center; padding-block-end: var(--ui-space-2); margin-block-end: var(--ui-space-2); border-block-end: var(--ui-border-width) solid var(--ui-card-line); }
+.ui-ws-rail .ui-ws-card-head h2 { font-size: var(--ui-text-title); }
+.ui-ws-rail .ui-ws-row { gap: var(--ui-space-2); padding: var(--ui-space-1-5); }
+.ui-ws-rail .ui-ws-row-art { inline-size: var(--ui-layout-home-row-art); block-size: var(--ui-layout-home-row-art); }
+.ui-ws-rail .ui-ws-row-title { font-size: var(--ui-text-small); }
+.ui-ws-rail .ui-ws-metric-value { font-size: var(--ui-text-body); }
+
+/* ---------- Dock ---------- */
+/* Centred on the canvas by default; once moved (data-placed) it sits at
+   --ui-dock-x/--ui-dock-y, set through CSSOM by shell/useDockPosition. */
+.ui-ws { --ws-dock-start: var(--ws-sidebar); --ws-rail-offset: 0px; }
+.ui-ws:has(.ui-ws-rail) { --ws-rail-offset: var(--ws-rail); }
+.ui-ws-dock-region { position: fixed; z-index: var(--ui-z-dock); left: calc(var(--ws-dock-start) + (100vw - var(--ws-dock-start) - var(--ws-rail-offset)) / 2); bottom: var(--ui-layout-dock-offset); translate: -50% 0; display: flex; flex-direction: column; align-items: center; inline-size: max-content; max-inline-size: calc(100vw - var(--ws-dock-start) - var(--ws-rail-offset) - var(--ui-space-4)); }
+.ui-ws-dock-region[data-placed] { inset: 0 auto auto 0; translate: var(--ui-dock-x) var(--ui-dock-y); }
+.ui-ws-dock-region[data-dragging], .ui-ws-dock-region[data-dragging] * { transition: none; user-select: none; }
+.ui-ws-dock-surface { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; overflow: visible; pointer-events: none; filter: var(--ui-shadow-dock-surface); }
+.ui-ws-dock-surface path { fill: var(--ui-dock-bg); stroke: var(--ui-dock-line); stroke-width: var(--ui-border-width); }
+.ui-ws-dock-grip { position: relative; display: grid; place-items: center; inline-size: var(--ui-layout-dock-grip); block-size: var(--ui-layout-dock-rise); padding: 0; border: 0; background: transparent; color: var(--ui-muted); cursor: grab; touch-action: none; }
+.ui-ws-dock-grip .ui-glyph { position: relative; z-index: 1; width: var(--ui-icon-dock-grip-width); height: var(--ui-icon-dock-grip-height); }
+.ui-ws-dock-region[data-dragging] .ui-ws-dock-grip { cursor: grabbing; }
+.ui-ws-dock-region[data-collapsed] .ui-ws-dock-surface { display: none; }
+.ui-ws-dock-region[data-collapsed] .ui-ws-dock-grip { block-size: var(--ui-space-8); border: var(--ui-border-width) solid var(--ui-dock-line); border-radius: var(--ui-radius-pill); background: var(--ui-dock-bg); box-shadow: var(--ui-shadow-dock); }
+.ui-ws-dock-grip:focus-visible { outline: var(--ui-focus-width) solid var(--ui-focus); outline-offset: var(--ui-focus-offset-tight); }
+.ui-ws-dock { position: relative; min-inline-size: 0; max-inline-size: 100%; display: flex; align-items: center; gap: var(--ui-space-2); padding: var(--ui-space-2); border: var(--ui-border-width) solid transparent; border-radius: var(--ui-radius-dock); transition: opacity var(--ui-duration-dock) var(--ui-ease-enter), scale var(--ui-duration-dock) var(--ui-ease-enter), display var(--ui-duration-dock) allow-discrete; }
+@starting-style { .ui-ws-dock { opacity: 0; scale: var(--ui-motion-scale-in); } }
+/* Folding away eases out; unfolding (above) eases in. */
+.ui-ws-dock[hidden] { display: none; opacity: 0; scale: var(--ui-motion-scale-in); transition-timing-function: var(--ui-ease-exit); }
+.ui-ws-dock-button, .ui-ws-dock-app { flex-shrink: 0; display: grid; place-items: center; width: var(--ui-layout-dock-control); height: var(--ui-layout-dock-control); padding: 0; border: 0; border-radius: var(--ui-radius-control); color: var(--ui-ink); font: inherit; text-decoration: none; cursor: pointer; transition: background var(--ui-duration-fast) var(--ui-ease-standard), transform var(--ui-duration-fast) var(--ui-ease-standard); }
+.ui-ws-dock .ui-ws-dock-find { flex: 1 1 var(--ui-layout-dock-search); min-inline-size: var(--ui-layout-dock-search-min); display: flex; justify-content: flex-start; gap: var(--ui-space-2); inline-size: var(--ui-layout-dock-search); padding-inline: var(--ui-space-3); background: var(--ui-surface); color: var(--ui-ink); border: var(--ui-border-width) solid var(--ui-line); }
+.ui-ws-dock-search-label { flex: 1 1 auto; overflow: hidden; text-align: start; text-overflow: ellipsis; white-space: nowrap; }
+.ui-ws-dock-find kbd { padding: var(--ui-space-1) var(--ui-space-2); border: var(--ui-border-width) solid var(--ui-line); border-radius: var(--ui-radius-sm); color: var(--ui-muted); font: var(--ui-weight-medium) var(--ui-text-small) var(--ui-font-body); white-space: nowrap; }
+.ui-ws-dock-button { background: color-mix(in oklab, var(--ui-chrome) 80%, transparent); }
+.ui-ws-dock-button .ui-glyph { width: var(--ui-icon-dock-control); height: var(--ui-icon-dock-control); color: var(--ui-accent); }
+.ui-ws-dock-button:hover, .ui-ws-dock-button[aria-current] { background: var(--ui-soft); }
+.ui-ws-dock-app { background: var(--tile-bg); color: var(--tile-ink); }
+.ui-ws-dock-app .ui-glyph { width: var(--ui-icon-dock-app); height: var(--ui-icon-dock-app); }
+.ui-ws-dock-app:hover { transform: translateY(calc(-1 * var(--ui-motion-dock-lift))); }
+.ui-ws-dock-app[aria-current] { box-shadow: inset 0 0 0 var(--ui-focus-width) var(--ui-secondary); }
+.ui-ws-dock-button:focus-visible, .ui-ws-dock-app:focus-visible { outline: var(--ui-focus-width) solid var(--ui-focus); outline-offset: var(--ui-focus-offset-tight); }
+.ui-ws-dock-apps { display: flex; flex: 0 1 auto; min-inline-size: 0; gap: var(--ui-space-2); margin: 0; padding: var(--ui-space-1); overflow-x: auto; scrollbar-width: thin; list-style: none; }
+.ui-ws-dock-apps[hidden] { display: none; }
+.ui-ws-dock-divider { flex-shrink: 0; width: var(--ui-border-width); height: var(--ui-layout-dock-divider-height); margin-inline: var(--ui-space-1); background: var(--ui-line); }
+
+/* ---------- Search palette ---------- */
+.ui-ws-palette { width: min(40rem, calc(100% - 2rem)); max-height: min(36rem, 80vh); margin-block-start: 12vh; padding: 0; border: 1px solid var(--ui-line); border-radius: var(--ui-radius-feature); background: var(--ui-surface); color: var(--ui-ink); box-shadow: var(--ui-shadow-dialog); overflow: hidden; }
+.ui-ws-palette[open] { display: flex; flex-direction: column; }
+.ui-ws-palette::backdrop { background: var(--ui-overlay); backdrop-filter: blur(3px); }
+.ui-ws-palette-search { display: flex; align-items: center; gap: var(--ui-space-3); padding: var(--ui-space-4) var(--ui-space-5); border-block-end: 1px solid var(--ui-line); }
+.ui-ws-palette-search .ui-glyph { color: var(--ui-accent); }
+.ui-ws-palette-search input { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--ui-ink); font: inherit; font-size: var(--ui-text-title); outline: none; }
+.ui-ws-palette-field .ui-search-field-control { gap: var(--ui-space-3); }
+.ui-ws-palette-field .ui-search-field-glyph { position: static; flex: none; }
+.ui-ws-palette-results { flex: 1; margin: 0; padding: var(--ui-space-2); overflow-y: auto; list-style: none; }
+.ui-ws-palette-results a { display: flex; align-items: center; gap: var(--ui-space-3); padding: var(--ui-space-2) var(--ui-space-3); border-radius: var(--ui-radius-control); color: var(--ui-ink); text-decoration: none; }
+.ui-ws-palette-results a:hover, .ui-ws-palette-results [aria-selected="true"] a { background: var(--ui-soft); color: var(--ui-accent); }
+.ui-ws-palette-name { flex: 1; font-weight: var(--ui-weight-medium); }
+.ui-ws-palette-group { color: var(--ui-muted); font-size: var(--ui-text-small); }
+.ui-ws-palette-empty { margin: 0; padding: var(--ui-space-6); color: var(--ui-muted); text-align: center; }
+.ui-ws-palette-hint { margin: 0; padding: var(--ui-space-2-5) var(--ui-space-5); border-block-start: 1px solid var(--ui-line); background: var(--ui-chrome); color: var(--ui-muted); font-size: var(--ui-text-small); }
+
+/* ---------- Responsive ---------- */
+/* Laptops: the rail drops under the grid, its cards side by side. */
+@media (max-width: 80rem) {
+  .ui-ws-context { display: none; }
+  .ui-ws:has(.ui-ws-rail) { --ws-rail-offset: 0px; }
+  .ui-ws-home { grid-template-columns: minmax(0, 1fr); }
+  .ui-ws-launcher { padding-block-end: var(--ui-space-8); }
+  .ui-ws-rail { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--ui-layout-rail-card)), 1fr)); align-items: start; padding: var(--ui-space-5) var(--ui-space-8) calc(var(--ui-layout-dock-height) + var(--ui-space-8)); border-inline-start: 0; border-block-start: 1px solid var(--ui-card-line); }
+  .ui-ws-columns-wide { grid-template-columns: 1fr; }
+}
+@media (max-width: 64rem) {
+  .ui-ws { grid-template-columns: minmax(0, 1fr); background: var(--ui-canvas); }
+  .ui-ws-menu { display: inline-grid; }
+  .ui-ws-main { grid-column: 1; padding: var(--ui-layout-page-padding) var(--ui-layout-gutter) calc(var(--ui-layout-dock-height) + var(--ui-space-8)); }
+  .ui-ws-sidebar { position: fixed; z-index: var(--ui-z-dialog); inset: 0 auto 0 0; width: min(var(--ui-layout-sidebar-phone), var(--ui-layout-sidebar-phone-max)); height: 100vh; padding-block-start: var(--ui-space-4); box-shadow: var(--ui-shadow-dialog); transform: translateX(-105%); visibility: hidden; transition: transform var(--ui-duration-panel) var(--ui-ease-standard), visibility var(--ui-duration-panel); }
+  .ui-ws-sidebar:target, .ui-ws[data-nav-open] .ui-ws-sidebar { transform: none; visibility: visible; }
+  .ui-ws-sidebar-close { display: inline-grid; align-self: flex-end; }
+  .ui-ws-edge { display: none; }
+  .ui-ws-trail .ui-crumbs li:not(:nth-last-child(-n+2)) { display: none; }
+  .ui-ws-trail .ui-crumbs li:nth-last-child(2)::before { display: none; }
+  .ui-ws-trail .ui-crumbs li { flex: none; }
+  .ui-ws-trail .ui-crumb { max-width: 10rem; }
+  .ui-ws[data-nav-open]::after { content: ""; position: fixed; inset: 0; z-index: calc(var(--ui-z-dialog) - 1); background: var(--ui-overlay); }
+  .ui-ws, .ui-ws:has(.ui-ws-rail) { --ws-dock-start: 0px; --ws-rail-offset: 0px; }
+  .ui-ws-launcher { padding: var(--ui-space-6) var(--ui-space-5) var(--ui-space-8); }
+  .ui-ws-rail { padding-inline: var(--ui-space-5); }
+}
+@media (max-width: 44rem) {
+  .ui-ws-topbar-divider { display: none; }
+  .ui-ws-topbar { gap: 0; padding-inline: var(--ui-space-2); }
+  /* SHELL-PHONE-01: the bar never exceeds the viewport. The tenant chip and
+     the product name shrink with an ellipsis (the badge too, on the
+     narrowest phones); the
+     menu, bell and avatar never shrink, so every account control stays on screen. */
+  .ui-ws-topbar > * { flex-shrink: 0; }
+  .ui-ws-topbar > .ui-ws-brand { flex: 0 4 auto; min-width: 0; }
+  .ui-ws-brand-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .ui-ws-brand > img { flex: none; }
+  .ui-ws-topbar > .ui-ws-tenant, .ui-ws-topbar > .ui-ws-tenant-chip { flex: 0 8 auto; min-width: 0; }
+  .ui-ws-topbar > .ui-ws-realm-badge { display: block; flex: none; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* Phones: three tiles per row and a smaller header. */
+  .ui-ws-grid, .ui-ws-grid[data-columns], .ui-ws-grid[data-tile-size] { --ws-tile-scale: .76; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--ui-space-4) var(--ui-space-2); }
+  .ui-ws-grid:not(.ui-ws-grid-catalogue, [data-tile-size="compact"]) .ui-tile-label { font-size: var(--ui-text-small); }
+  .ui-ws-home-head { margin-block-end: var(--ui-space-6); }
+  .ui-ws-home-mark { inline-size: calc(var(--ui-layout-home-mark) * .75); block-size: calc(var(--ui-layout-home-mark) * .75); }
+  .ui-ws-home-title h1 { font-size: var(--ui-text-display-sm); }
+  .ui-ws-launcher, .ui-ws-rail { padding-inline: var(--ui-layout-gutter-phone); }
+  /* Help keeps its one entry, the top bar's (?), on phones too (UX-DEDUPE-01). */
+  .ui-ws-topbar .ui-ws-icon-button[href^="/dashboard"] { display: none; }
+  .ui-ws-preview { padding: var(--ui-space-6); gap: var(--ui-space-5); }
+  .ui-ws-preview-art { width: 6.5rem; border-radius: var(--ui-radius-tile, 1.125rem); }
+  .ui-ws-preview-art img { width: 4.5rem; height: 4.5rem; }
+  .ui-ws-preview h1 { font-size: var(--ui-text-display-sm); }
+  .ui-ws-grid-item .ui-pin-form { inset-inline-end: 0; }
+  .ui-ws-grid-item .ui-pin-button { opacity: 1; }
+  .ui-table-actions .ui-button[data-emphasis="ghost"] { display: none; }
+}
+/* Phones: top-bar menus become full-width sheets under the bar. */
+@media (max-width: 44rem) {
+  .ui-ws-trail { display: none; }
+  .ui-ws-topbar .ui-menu-panel { position: fixed; inset-block-start: calc(var(--ws-topbar) + var(--ui-space-1)); inset-inline: var(--ui-space-2); min-width: 0; max-height: calc(100vh - var(--ws-topbar) - 1rem); overflow-y: auto; }
+  .ui-ws-home-actions { margin-inline-start: 0; }
+}
+/* Small phones (SHELL-PHONE-01): the realm badge stays visible but compact
+   (no tracking, tighter padding); beside a tenant switcher the mark stands
+   for the product, whose name is visually hidden but still names the home link. */
+@media (max-width: 30rem) {
+  .ui-ws-topbar > .ui-ws-realm-badge { padding-inline: var(--ui-space-1-5); letter-spacing: normal; }
+  .ui-ws-topbar:has(.ui-ws-realm-badge):has(.ui-ws-tenant) .ui-ws-brand-name { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+/* Extra-small phones: keep only essentials in the top bar. */
+@media (max-width: 25rem) {
+  /* Icon-only chip: the name is visually hidden, never removed, so the
+     switcher keeps its full accessible name (SHELL-PHONE-01). */
+  .ui-ws-tenant > summary > span:not(.ui-glyph, .ui-sr-only), .ui-ws-tenant-chip > span:not(.ui-glyph) { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .ui-ws-topbar .ui-ws-tenant > summary, .ui-ws-topbar .ui-ws-tenant-chip { margin-inline-start: 0; padding-inline: var(--ui-space-2); }
+  .ui-ws-topbar > .ui-ws-realm-badge { flex: 0 1 auto; }
+  .ui-ws-main { padding-inline: var(--ui-layout-gutter-phone); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ui-tile:hover .ui-tile-art, .ui-ws-dock-app:hover { transform: none; }
+  .ui-ws-grid[data-arrange] .ui-tile-art { animation: none; }
+}
+@media (forced-colors: active) {
+  .ui-ws-dock-surface { filter: none; backdrop-filter: none; }
+  .ui-ws-dock-surface path { fill: Canvas; stroke: CanvasText; }
+  .ui-ws-topbar, .ui-ws-sidebar { border: 1px solid CanvasText; }
+  .ui-ws-nav-link[aria-current] { outline: 2px solid Highlight; }
+  .ui-tile-art, .ui-ws-dock, .ui-ws-dock-grip, .ui-ws-dock-app, .ui-ws-card, .ui-ws-home-mark { border: 1px solid CanvasText; backdrop-filter: none; }
+  .ui-ws-dot { background: CanvasText; }
+  .ui-ws-update[data-unread] > .ui-ws-row { outline: 1px solid CanvasText; }
+}
+@media print {
+  .ui-ws { display: block; }
+  .ui-ws-topbar, .ui-ws-sidebar, .ui-ws-dock-region, .ui-ws-rail, .ui-pin-form { display: none !important; }
+  .ui-ws-main { padding: 0; background: none; }
+  .ui-ws-loading { display: none; }
+  .ui-ws-main[data-ui-loading="true"] .ui-ws-content-body { visibility: visible; }
+}
+
+/* ---------- Shell chrome (UX-W1-04, UX-SHELL-01) ---------- */
+/* Top bar: the platform badge (landlord only) after a divider, then the tenant
+   chip (static) or switcher, the bell with its dot, help and the avatar menu. */
+.ui-ws-realm-badge { display: inline-flex; align-items: center; padding: var(--ui-space-1) var(--ui-space-2-5); border: 1px solid color-mix(in oklab, var(--ui-chrome-accent) 55%, transparent); border-radius: var(--ui-radius-pill); color: var(--ui-chrome-accent); font-size: var(--ui-text-caption); font-weight: var(--ui-weight-semibold); letter-spacing: var(--ui-tracking-label); text-transform: uppercase; }
+.ui-ws-tenant > summary, .ui-ws-tenant-chip { display: inline-flex; align-items: center; gap: var(--ui-space-2); min-width: 0; max-width: 22rem; margin-inline-start: var(--ui-space-2); padding: var(--ui-space-1-5) var(--ui-space-3); border-radius: var(--ui-radius-control); background: var(--ui-chrome-field); color: var(--ws-chrome-ink); font-weight: var(--ui-weight-medium); }
+.ui-ws-tenant > summary:hover, .ui-ws-tenant[open] > summary { background: var(--ui-chrome-field-hover); }
+.ui-ws-tenant > summary span, .ui-ws-tenant-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ui-ws-tenant .ui-glyph, .ui-ws-tenant-chip .ui-glyph { flex: none; width: 1.1rem; height: 1.1rem; color: var(--ws-chrome-muted); }
+.ui-ws-tenant > summary > .ui-glyph:first-child, .ui-ws-tenant-chip > .ui-glyph { color: var(--ws-chrome-ink); }
+.ui-ws-tenant .ui-menu-item .ui-menu-check { width: 1rem; height: 1rem; color: var(--ui-success); }
+.ui-ws-bell-dot { position: absolute; inset-block-start: var(--ui-space-2); inset-inline-end: var(--ui-space-2); width: var(--ui-space-2); height: var(--ui-space-2); border: 2px solid var(--ws-chrome-deep); border-radius: var(--ui-radius-pill); background: var(--ui-chrome-alert); box-sizing: content-box; }
+.ui-ws-user > summary { display: inline-grid; place-items: center; padding: var(--ui-space-1); border-radius: var(--ui-radius-pill); }
+.ui-ws-user > summary:hover, .ui-ws-user[open] > summary { background: var(--ws-chrome-hover); }
+.ui-ws-user > summary .ui-avatar { background: var(--ui-secondary); color: var(--ui-on-secondary); }
+
+/* Sidebar entries: a label that may wrap, then an optional count pill. */
+.ui-ws-nav-label { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.ui-ws-count { flex: none; min-inline-size: 1.5rem; padding: 0 var(--ui-space-1-5); border-radius: var(--ui-radius-pill); background: var(--ui-chrome-badge); color: var(--ui-on-chrome-badge); font-size: var(--ui-text-small); font-weight: var(--ui-weight-semibold); font-variant-numeric: tabular-nums; line-height: 1.5rem; text-align: center; }
+.ui-ws-nav-heading { margin: 0 var(--ui-space-3) var(--ui-space-1-5); font-size: var(--ui-text-caption); }
+
+/* Spaces are intentionally not a second navigation surface; pinned apps are
+   the sidebar's only grouping. */
+
+/* Pinned apps: a tone tile (the app's glyph in the tile ink), the name, the unpin button. */
+.ui-ws-pinned { padding-block-start: var(--ui-space-4); border-block-start: 1px solid var(--ws-chrome-line); }
+.ui-ws-pin-empty { margin: 0 var(--ui-space-3); color: var(--ws-chrome-muted); font-size: var(--ui-text-body); line-height: var(--ui-leading-relaxed); }
+.ui-ws-pin-art { display: inline-grid; place-items: center; flex: none; width: var(--ui-layout-pin-art); height: var(--ui-layout-pin-art); border-radius: var(--ui-radius-control); background: var(--tile-bg); color: var(--tile-ink); }
+.ui-ws-pin-art img { width: 1.5rem; height: 1.5rem; }
+.ui-ws-nav-link .ui-ws-pin-art .ui-glyph, .ui-ws-nav-link[aria-current] .ui-ws-pin-art .ui-glyph { width: 1.25rem; height: 1.25rem; color: var(--tile-ink); }
+@media (forced-colors: active) {
+  .ui-ws-count, .ui-ws-bell-dot, .ui-ws-pin-art { border: 1px solid CanvasText; }
+}
+/* Bell dropdown */
+.ui-ws-bell > summary { list-style: none; }
+.ui-ws-bell > summary::-webkit-details-marker { display: none; }
+.ui-ws-bell-panel { width: min(22rem, calc(100vw - 2rem)); }
+.ui-ws-bell-list { display: grid; gap: var(--ui-space-0-5); margin: 0; padding: 0; list-style: none; }
+.ui-ws-bell-list li[data-unread] .ui-ws-bell-title { font-weight: var(--ui-weight-semibold); }
+.ui-ws-bell-list li[data-unread] .ui-menu-item::before { content: ""; flex: none; width: .5rem; height: .5rem; border-radius: var(--ui-radius-pill); background: var(--ui-brand); }
+.ui-ws-bell-text { display: grid; min-width: 0; }
+.ui-ws-bell-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ui-ws-bell-meta { color: var(--ui-muted); font-size: var(--ui-text-small); }
+.ui-ws-bell-note { margin: 0; padding: var(--ui-space-2) var(--ui-space-3); color: var(--ui-muted); }
+/* Phones: the dock is a compact bar fixed to the bottom. It folds but does
+   not move (no CSSOM position), and the page is padded so it never covers content. */
+@media (max-width: 44rem) {
+  .ui-ws-dock-region, .ui-ws-dock-region[data-placed] { inset: auto auto calc(var(--ui-space-2) + env(safe-area-inset-bottom)) 50%; translate: -50% 0; }
+  .ui-ws-dock-grip { cursor: pointer; }
+  .ui-ws-dock { gap: var(--ui-space-1-5); padding: var(--ui-space-1-5); }
+  .ui-ws-dock-grip { inline-size: var(--ui-layout-dock-grip-phone); }
+  .ui-ws-dock .ui-ws-dock-find { flex: 0 0 var(--ui-layout-dock-control); min-inline-size: var(--ui-layout-dock-control); inline-size: var(--ui-layout-dock-control); padding-inline: 0; }
+  .ui-ws-dock-apps { padding: 0; }
+  .ui-ws-dock-search-label, .ui-ws-dock-find kbd { display: none; }
+  .ui-ws-dock-divider { margin-inline: 0; }
+  .ui-ws-main { padding-block-end: calc(var(--ui-layout-dock-bar) + env(safe-area-inset-bottom)); }
+  .ui-ws-tenant > summary, .ui-ws-tenant-chip { max-width: min(9rem, 100%); }
+}
+
+/* Initial HTML remains useful while the first lazy page chunk resolves.
+   React replaces only this boot placeholder, not an already mounted shell. */
+.ui-boot-loading { min-block-size: 100dvh; background: var(--ui-canvas); }
+.ui-boot-loading-bar { block-size: var(--ui-layout-topbar-height); padding: var(--ui-space-4) var(--ui-layout-gutter); border-block-end: var(--ui-border-width) solid var(--ui-line); background: var(--ui-surface); }
+.ui-boot-loading-bar .ui-skeleton { inline-size: var(--ui-layout-skeleton-title); }
+.ui-boot-loading-content { display: grid; gap: var(--ui-space-6); max-inline-size: var(--ui-layout-content-max); padding: var(--ui-space-8) var(--ui-layout-gutter); margin-inline: auto; }
+.ui-boot-loading-workbench { display: grid; grid-template-columns: var(--ui-layout-side-panel) minmax(0, 1fr); gap: var(--ui-space-8); min-block-size: calc(var(--ui-space-24) * 4); padding: var(--ui-space-6); background: var(--ui-surface-subtle); border: var(--ui-border-width) solid var(--ui-line); border-radius: var(--ui-radius-panel); }
+.ui-boot-loading-workbench > .ui-skeleton-stack { align-content: start; gap: var(--ui-space-6); }
+.ui-boot-loading-paper { display: grid; align-content: start; gap: var(--ui-space-8); padding: var(--ui-space-8); inline-size: min(100%, calc(var(--ui-space-24) * 4)); justify-self: center; background: var(--ui-surface); box-shadow: var(--ui-shadow-card); }
+@media (max-width: 44rem) {
+  .ui-boot-loading-workbench { grid-template-columns: minmax(0, 1fr); padding: var(--ui-space-3); }
+  .ui-boot-loading-workbench > .ui-skeleton-stack { display: none; }
+}

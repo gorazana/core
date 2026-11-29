@@ -1,0 +1,82 @@
+package bootstrap
+
+import (
+	"example.test/starter/core/module"
+	calendarmodule "example.test/starter/modules/collaboration/calendar"
+	commentsmodule "example.test/starter/modules/collaboration/comments"
+	messagesmodule "example.test/starter/modules/collaboration/messages"
+	notificationsmodule "example.test/starter/modules/collaboration/notifications"
+	schedulingmodule "example.test/starter/modules/collaboration/scheduling"
+	tasksmodule "example.test/starter/modules/collaboration/tasks"
+	workflowmodule "example.test/starter/modules/collaboration/workflow"
+	auditmodule "example.test/starter/modules/compliance/audit"
+	policiesmodule "example.test/starter/modules/compliance/policies"
+	privacymodule "example.test/starter/modules/compliance/privacy"
+	cmsmodule "example.test/starter/modules/content/cms"
+	documentationmodule "example.test/starter/modules/content/documentation"
+	filesmodule "example.test/starter/modules/content/files"
+	helpmodule "example.test/starter/modules/content/help"
+	accessmodule "example.test/starter/modules/identity/access"
+	apimodule "example.test/starter/modules/identity/api"
+	ssomodule "example.test/starter/modules/identity/sso"
+	backupmodule "example.test/starter/modules/platform/backup"
+	billingmodule "example.test/starter/modules/platform/billing"
+	healthmodule "example.test/starter/modules/platform/health"
+	jobsmodule "example.test/starter/modules/platform/jobs"
+	licensingmodule "example.test/starter/modules/platform/licensing"
+	localisationmodule "example.test/starter/modules/platform/localisation"
+	settingsmodule "example.test/starter/modules/platform/settings"
+	supportmodule "example.test/starter/modules/platform/support"
+	tenancymodule "example.test/starter/modules/platform/tenancy"
+	datamodule "example.test/starter/modules/records/data"
+	directorymodule "example.test/starter/modules/records/directory"
+	numberingmodule "example.test/starter/modules/records/numbering"
+	referencemodule "example.test/starter/modules/records/reference"
+	reportsmodule "example.test/starter/modules/records/reports"
+	searchmodule "example.test/starter/modules/records/search"
+)
+
+// Modules is the only application module list. Each descriptor owns its providers.
+//
+// The order is the registry owner order: provider registration, migrations and
+// seeders within a phase, and every owner-ordered registry list (settings,
+// permissions, notification types, search providers, …) follow it. Access and
+// Tenancy come first, and every hard dependency precedes its consumer (checked
+// by TestModuleOrder). Preserve the relative order of unrelated modules and
+// keep one descriptor per line. Regrouping by module group changes these orders.
+func Modules() []module.Module {
+	return []module.Module{
+		accessmodule.Module(),
+		tenancymodule.Module(),
+		localisationmodule.Module(),
+		auditmodule.Module(),
+		jobsmodule.Module(),
+		settingsmodule.Module(),
+		filesmodule.Module(),
+		documentationmodule.Module(),
+		notificationsmodule.Module(),
+		directorymodule.Module(),
+		datamodule.Module(),
+		searchmodule.Module(),
+		reportsmodule.Module(),
+		workflowmodule.Module(),
+		messagesmodule.Module(),
+		calendarmodule.Module(),
+		billingmodule.Module(),
+		cmsmodule.Module(),
+		healthmodule.Module(),
+		licensingmodule.Module(),
+		privacymodule.Module(),
+		supportmodule.Module(),
+		commentsmodule.Module(),
+		referencemodule.Module(),
+		policiesmodule.Module(),
+		apimodule.Module(),
+		backupmodule.Module(),
+		ssomodule.Module(),
+		helpmodule.Module(),
+		schedulingmodule.Module(),
+		tasksmodule.Module(),
+		numberingmodule.Module(),
+	}
+}

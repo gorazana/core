@@ -1,0 +1,90 @@
+// Command modules provides file-only catalogue diagnostics without importing
+// bootstrap or installed modules. Use it when the application does not build:
+// go run ./tools/modules module:check --all --stage=1
+//
+// go run ./tools/modules catalogue:index [--check] writes (or checks) the
+// catalogue index catalogue/catalogue.json from the catalogue manifests.
+//
+// go run ./tools/modules lock:base [--check] records (or checks) the base
+// modules' current source hashes in modules.lock.json. Starter repository
+// only: a product's base hashes are the starter code it was created from.
+package main
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"os/signal"
+	"path/filepath"
+
+	"github.com/gorazana/core/console/moduletools/catalogue"
+	"github.com/gorazana/core/console/moduletools/moduleops"
+)
+
+func main() {
+	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer cancel()
+	root, err := os.Getwd()
+	if err == nil && len(os.Args) >= 2 && os.Args[1] == "module:recover" && (len(os.Args) == 2 || len(os.Args) == 3 && os.Args[2] == "--force") {
+		// Works when an interrupted command left a tree that does not build.
+		var notes []string
+		notes, err = moduleops.Recover(root, len(os.Args) == 3)
+		for _, note := range notes {
+			fmt.Println(note)
+		}
+		if err == nil && len(notes) == 0 {
+			fmt.Println("No interrupted module command was found.")
+		}
+	} else if err == nil && len(os.Args) >= 2 && os.Args[1] == "catalogue:index" {
+		// Regenerates catalogue/catalogue.json from the catalogue manifests;
+		// --check only compares (the catalogue check script runs it).
+		err = catalogueIndex(root, len(os.Args) == 3 && os.Args[2] == "--check")
+	} else if err == nil && len(os.Args) >= 2 && os.Args[1] == "lock:base" {
+		err = lockBase(root, len(os.Args) == 3 && os.Args[2] == "--check")
+	} else if err == nil {
+		err = catalogue.Run(ctx, root, os.Args[1:], os.Stdout)
+	}
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+}
+
+func catalogueIndex(root string, check bool) error {
+	if check {
+		return catalogue.CheckIndex(root)
+	}
+	index, err := catalogue.BuildIndex(root)
+	if err != nil {
+		return err
+	}
+	encoded, err := catalogue.EncodeIndex(index)
+	if err != nil {
+		return err
+	}
+	if err := os.WriteFile(filepath.Join(root, filepath.FromSlash(catalogue.IndexFile)), encoded, 0o644); err != nil {
+		return err
+	}
+	fmt.Printf("Wrote %s: %d module(s).\n", catalogue.IndexFile, len(index.Modules))
+	return nil
+}
+
+func lockBase(root string, check bool) error {
+	if check {
+		stale, err := catalogue.StaleBaseModules(root)
+		if err != nil {
+			return err
+		}
+		if len(stale) > 0 {
+			return fmt.Errorf("modules.lock.json records out-of-date hashes for base modules %v: run go run ./tools/modules lock:base", stale)
+		}
+		fmt.Println("Base module hashes are current.")
+		return nil
+	}
+	changed, err := catalogue.RefreshBaseHashes(root)
+	if err != nil {
+		return err
+	}
+	fmt.Printf("Recorded the current hashes of %d base module(s) %v.\n", len(changed), changed)
+	return nil
+}

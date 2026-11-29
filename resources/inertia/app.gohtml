@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="{{ with .page.Props.i18n }}{{ .Locale }}{{ else }}en{{ end }}">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title data-inertia>{{ .page.Props.title }}</title>
+    <meta name="application-name" content="{{ with .page.Props.product }}{{ .Name }}{{ end }}">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
+    <meta name="color-scheme" content="light dark">
+    <meta name="theme-color" content="#f8fafc">
+    <link rel="icon" href="/brand/identity/favicon.ico" sizes="16x16 24x24 32x32 48x48 64x64 128x128 256x256">
+    <link rel="icon" href="/brand/identity/favicon-32.png" type="image/png" sizes="32x32">
+    <link rel="icon" href="/brand/identity/favicon.svg" type="image/svg+xml" sizes="any">
+    <link rel="apple-touch-icon" href="/brand/identity/apple-180.png" sizes="180x180">
+    <link rel="manifest" href="/public/site.webmanifest">
+    {{ if .ssr }}{{ raw .ssr.Head }}{{ end }}
+    {{ vite "core/resources/js/app.tsx" }}
+    {{ with .page.Props.brand }}{{ with .Stylesheet }}<link rel="stylesheet" href="{{ . }}">{{ end }}{{ end }}
+</head>
+<body class="ui-foundation ui-ws">
+    {{ frontendNotice }}
+    {{ if .ssr }}{{ raw .ssr.Body }}{{ else }}<script data-page="app" type="application/json">{{ marshal .page }}</script><div id="app">{{ if .page.Props.shell }}
+      <div class="ui-boot-loading" aria-busy="true" aria-label="{{ .page.Props.title }}">
+        <div class="ui-boot-loading-bar"><span class="ui-skeleton"></span></div>
+        <div class="ui-boot-loading-content">
+          <div class="ui-skeleton-stack"><span class="ui-skeleton" data-width="short"></span><span class="ui-skeleton" data-width="medium"></span></div>
+          <div class="ui-boot-loading-workbench">
+            <div class="ui-skeleton-stack"><span class="ui-skeleton"></span><span class="ui-skeleton"></span><span class="ui-skeleton"></span></div>
+            <div class="ui-boot-loading-paper"><span class="ui-skeleton" data-width="medium"></span><span class="ui-skeleton"></span><span class="ui-skeleton" data-width="short"></span></div>
+          </div>
+        </div>
+      </div>
+    {{ end }}</div>{{ end }}
+</body>
+</html>

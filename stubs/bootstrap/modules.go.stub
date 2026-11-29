@@ -1,0 +1,13 @@
+package bootstrap
+
+import (
+	"github.com/gorazana/core/module"
+)
+
+// Modules is the only application module list. Each descriptor owns its
+// providers. The bare core has none: install packages (for example
+// gorazana/defender, gorazana/tenancy) and add their descriptors here, in
+// dependency order (identity and tenancy first).
+func Modules() []module.Module {
+	return []module.Module{}
+}

@@ -1,0 +1,31 @@
+package config
+
+import (
+	"github.com/gorazana/core/facades"
+)
+
+func init() {
+	config := facades.Config()
+	config.Add("queue", map[string]any{
+		// Default Queue Connection Name
+		//
+		// Durable background work belongs to modules/platform/jobs (leased executions,
+		// recovery, per-tenant concurrency, schedules and the outbox). The
+		// Goravel queue stays registered only as a dependency of the Event and
+		// Mail providers and runs synchronously: no Goravel jobs are
+		// dispatched, so there is no database connection, no jobs/failed_jobs
+		// table and no goravel:queue runner (it only starts for a non-sync
+		// default). If Mail().Queue() is ever needed, dispatch through the
+		// Jobs module instead (docs digest 3.1).
+		"default": "sync",
+
+		// Queue Connections
+		//
+		// Drivers: "sync", "database", "custom"
+		"connections": map[string]any{
+			"sync": map[string]any{
+				"driver": "sync",
+			},
+		},
+	})
+}

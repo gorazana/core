@@ -1,0 +1,105 @@
+package main
+
+import (
+	"bytes"
+	"flag"
+	"fmt"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+
+	"github.com/gorazana/core/console/moduletools/scaffold"
+)
+
+// newPackage writes a standalone Gorazana module package: the same layout
+// make:module creates inside an application, as its own Go module with a
+// manifest, README and CI that runs it on the test bench.
+func newPackage(args []string) error {
+	fs := flag.NewFlagSet("new-package", flag.ExitOnError)
+	group := fs.String("group", "", "module group (identity, platform, records, ...)")
+	org := fs.String("org", "gorazana", "GitHub owner of the package repository")
+	dir := fs.String("dir", "", "target directory (default ./<key>)")
+	key := ""
+	if len(args) > 0 && len(args[0]) > 0 && args[0][0] != '-' {
+		key, args = args[0], args[1:]
+	}
+	_ = fs.Parse(args)
+	if key == "" && fs.NArg() == 1 {
+		key = fs.Arg(0)
+	}
+	if key == "" || *group == "" {
+		return fmt.Errorf("usage: gorazana new-package <key> --group <group> [--org gorazana] [--dir ./<key>]")
+	}
+	target := *dir
+	if target == "" {
+		target = key
+	}
+	if _, err := os.Stat(target); err == nil {
+		return fmt.Errorf("%s already exists", target)
+	}
+	importPath := "github.com/" + *org + "/" + key
+	files, err := scaffold.RenderPackage(key, *group, importPath)
+	if err != nil {
+		return err
+	}
+	// Feature tests boot an application, so they run inside the test bench
+	// app: they live under _testbench/ (ignored by the Go tool here) and
+	// import the app through the placeholder module path "app".
+	for name, data := range files {
+		if strings.HasPrefix(name, "tests/feature/") {
+			delete(files, name)
+			files["_testbench/"+strings.TrimPrefix(name, "tests/")] = bytes.ReplaceAll(data, []byte(`"`+importPath+`/bootstrap"`), []byte(`"app/bootstrap"`))
+		}
+	}
+	files["go.mod"] = []byte(fmt.Sprintf("module %s\n\ngo 1.26.11\n\nrequire (\n\tgithub.com/goravel/framework v1.18.0\n\tgithub.com/gorazana/core v0.1.0\n)\n", importPath))
+	files["module.json"] = []byte(fmt.Sprintf(`{
+  "schema": 1,
+  "key": %q,
+  "version": "0.1.0",
+  "title": %q,
+  "summary": "",
+  "defaultGroup": %q,
+  "requires": {"modules": ["tenancy"]},
+  "package": %q
+}
+`, key, key, *group, importPath))
+	files[".github/workflows/ci.yml"] = []byte(ciWorkflow)
+	files[".gitignore"] = []byte("node_modules/\n")
+	names := make([]string, 0, len(files))
+	for name := range files {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	for _, name := range names {
+		path := filepath.Join(target, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			return err
+		}
+		if err := os.WriteFile(path, files[name], 0o644); err != nil {
+			return err
+		}
+	}
+	fmt.Printf("Wrote %d files to %s (%s).\nNext: git init, then on the test bench:\n  ./testbench add <tenancy checkout> %s && ./testbench test %s\n", len(names), target, importPath, target, target)
+	return nil
+}
+
+const ciWorkflow = `name: ci
+on: [push, pull_request]
+jobs:
+  testbench:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: package }
+      - uses: actions/checkout@v4
+        with: { repository: gorazana/testbench, path: testbench }
+      - uses: actions/setup-go@v5
+        with: { go-version: '1.26.11' }
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - run: go install github.com/gzuidhof/tygo@latest
+      - run: ./testbench/testbench init
+      - run: ./testbench/testbench add package
+      - run: ./testbench/testbench test package
+`

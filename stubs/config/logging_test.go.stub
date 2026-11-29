@@ -1,0 +1,52 @@
+package config_test
+
+import (
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+)
+
+var contextKey = regexp.MustCompile(`"starter/([a-z0-9_/]+)\.([A-Za-z_][A-Za-z0-9_]*)"`)
+
+// The logging context exclusions name private request keys by Go package
+// path. A moved package (a module regrouped under modules/<group>/) would
+// silently stop excluding its key, so every entry must name an existing
+// package that still declares that identifier. The test reads the source
+// instead of importing config, whose init needs the booted application.
+func TestLoggingContextExclusionsNameExistingKeys(t *testing.T) {
+	source, err := os.ReadFile("logging.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	matches := contextKey.FindAllStringSubmatch(string(source), -1)
+	if len(matches) == 0 {
+		t.Fatal("no starter/... context keys found in logging.go")
+	}
+	for _, m := range matches {
+		dir, identifier := filepath.Join("..", filepath.FromSlash(m[1])), m[2]
+		files, err := filepath.Glob(filepath.Join(dir, "*.go"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		declared := regexp.MustCompile(`\b` + regexp.QuoteMeta(identifier) + `\b`)
+		found := false
+		for _, file := range files {
+			if strings.HasSuffix(file, "_test.go") {
+				continue
+			}
+			content, err := os.ReadFile(file)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if declared.Match(content) {
+				found = true
+				break
+			}
+		}
+		if !found {
+			t.Errorf("%s: package starter/%s does not exist or does not declare %s", m[0], m[1], identifier)
+		}
+	}
+}

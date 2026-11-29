@@ -1,0 +1,7 @@
+package usecases
+import ("context";"{{.Package}}/contracts";"{{.Package}}/domain")
+type Actor struct {UserID uint; Allows func(string)bool}
+func(a Actor)Can(ability string)bool{return a.UserID!=0&&a.Allows!=nil&&a.Allows(ability)}
+type Items struct {Repository contracts.Repository}
+func(s Items)List(ctx context.Context,a Actor)([]domain.Item,error){if !a.Can("{{.Name}}.items.view"){return nil,domain.ErrForbidden};return s.Repository.List(ctx)}
+func(s Items)Save(ctx context.Context,a Actor,item domain.Item)error{if !a.Can("{{.Name}}.items.edit"){return domain.ErrForbidden};if err:=item.Validate();err!=nil{return err};return s.Repository.Save(ctx,item)}

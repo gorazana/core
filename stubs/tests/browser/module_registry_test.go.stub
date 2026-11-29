@@ -1,0 +1,190 @@
+package browser_test
+
+import (
+	"context"
+	"github.com/goravel/framework/contracts/foundation"
+	"net/http"
+	"net/http/httptest"
+	"reflect"
+	"strings"
+	"testing"
+
+	coredatabase "github.com/gorazana/core/database"
+	"github.com/gorazana/core/http/featuretest"
+	"github.com/gorazana/core/module"
+)
+
+func checkModuleRegistryBootAndMigrationLifecycle(t *testing.T, app foundation.Application) {
+	registered, err := module.Current().MigrationList()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(registered) < 3 || !strings.Contains(registered[0].Signature(), "sessions") || !strings.Contains(registered[1].Signature(), "sqlite_wal") {
+		t.Fatal("infrastructure not first")
+	}
+	seen := map[string]bool{}
+	userAt, workspaceAt := -1, -1
+	for i, m := range registered {
+		if seen[m.Signature()] {
+			t.Fatal("duplicate migration")
+		}
+		seen[m.Signature()] = true
+		if strings.Contains(m.Signature(), "create_access_users") {
+			userAt = i
+		}
+		if strings.Contains(m.Signature(), "workspace_preferences") {
+			workspaceAt = i
+		}
+	}
+	if userAt < 0 || workspaceAt <= userAt {
+		t.Fatal("workspace before identity")
+	}
+	seeders, err := module.Current().SeederList()
+	if err != nil {
+		t.Fatal(err)
+	}
+	names := []string{}
+	for _, s := range seeders {
+		names = append(names, s.Signature())
+	}
+	if len(names) < 3 || names[0] != "AccessPermissionSeeder" || names[1] != "TenancyPermissionSeeder" {
+		t.Fatal(names)
+	}
+	actual := app.MakeSeeder().GetSeeders()
+	if len(actual) != len(seeders) {
+		t.Fatalf("registered seeders %d != %d", len(actual), len(seeders))
+	}
+	for _, path := range []string{"/login", "/admin/tenants", "/__missing_module_route__"} {
+		res, err := app.MakeRoute().Test(httptest.NewRequest(http.MethodGet, "http://127.0.0.1"+path, nil))
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		if path == "/__missing_module_route__" {
+			if res.StatusCode != 404 {
+				t.Fatal(res.StatusCode)
+			}
+		} else if res.StatusCode == 404 {
+			t.Errorf("missing module route %s", path)
+		}
+	}
+	routeCount := map[string]int{}
+	for _, route := range app.MakeRoute().GetRoutes() {
+		for _, method := range strings.Split(route.Method, "|") {
+			routeCount[method+" /"+strings.TrimPrefix(route.Path, "/")]++
+		}
+	}
+	routeKeys := []string{"GET /login", "GET /admin/tenants", "GET /dashboard"}
+	if featuretest.ModuleInstalled("documentation") {
+		routeKeys = append(routeKeys, "GET /documentation/templates")
+	}
+	for _, key := range routeKeys {
+		if routeCount[key] != 1 {
+			t.Errorf("route %s registered %d times", key, routeCount[key])
+		}
+	}
+	// SQLite runs in write-ahead logging mode after migrate (PERF-014).
+	if pool, err := app.MakeOrm().DB(); err != nil {
+		t.Fatal(err)
+	} else {
+		var mode string
+		if err := pool.QueryRow("PRAGMA journal_mode").Scan(&mode); err != nil || mode != "wal" {
+			t.Fatalf("journal_mode = %q %v", mode, err)
+		}
+		var foreignKeys int
+		if err := pool.QueryRow("PRAGMA foreign_keys").Scan(&foreignKeys); err != nil || foreignKeys != 1 {
+			t.Fatalf("foreign_keys = %d %v", foreignKeys, err)
+		}
+	}
+	// Every registered Up is idempotent (MAINT-006): rerunning each one over
+	// the migrated schema changes nothing and returns no error.
+	for _, m := range registered {
+		if err := m.Up(); err != nil {
+			t.Fatalf("repeat Up %s: %v", m.Signature(), err)
+		}
+	}
+	if err := app.MakeArtisan().Call("migrate:status"); err != nil {
+		t.Fatal(err)
+	}
+	if err := app.MakeArtisan().Call("migrate:rollback"); err != nil {
+		t.Fatal(err)
+	}
+	// Artisan logs some migration errors without returning them: inspect state too.
+	if app.MakeSchema().HasTable("users") || app.MakeSchema().HasTable("workspace_pins") {
+		t.Fatal("rollback left dependent tables")
+	}
+	if err := app.MakeArtisan().Call("migrate"); err != nil {
+		t.Fatal(err)
+	}
+	if !app.MakeSchema().HasTable("workspace_pins") {
+		t.Fatal("remigrate missing workspace")
+	}
+	requireIndexes(t, app, map[string][]string{
+		"role_user": {"user_id"}, "permission_user": {"user_id"}, "permission_role": {"role_id"},
+		"tenant_domains": {"tenant_id"}, "tenant_landlord_access": {"user_id"},
+	})
+	if err := app.MakeArtisan().Call("migrate:fresh"); err != nil {
+		t.Fatal(err)
+	}
+	if !app.MakeSchema().HasTable("users") {
+		t.Fatal("fresh missing identity")
+	}
+}
+
+func checkTenantRegistryForeignKeyOrder(t *testing.T, app foundation.Application) {
+	migrations, err := module.Current().TenantMigrationList()
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := map[string]bool{}
+	foreignKeys := 0
+	for _, m := range migrations {
+		if err := m.Up(context.Background(), app.MakeSchema()); err != nil {
+			t.Fatalf("%s: %v", m.Signature, err)
+		}
+		// Metadata order within a migration must also put referenced tables first.
+		for _, table := range m.Tables {
+			keys, err := app.MakeSchema().GetForeignKeys(table.Name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, key := range keys {
+				foreignKeys++
+				if key.ForeignTable != table.Name && !seen[key.ForeignTable] {
+					t.Errorf("%s references %s before registry parent", table.Name, key.ForeignTable)
+				}
+				if len(key.Columns) == 0 || key.Columns[0] != "tenant_id" || len(key.ForeignColumns) == 0 || key.ForeignColumns[0] != "tenant_id" {
+					t.Errorf("unscoped relation: %#v", key)
+				}
+			}
+			seen[table.Name] = true
+		}
+		if err := m.Up(context.Background(), app.MakeSchema()); err != nil {
+			t.Fatalf("non-idempotent %s: %v", m.Signature, err)
+		}
+	}
+	if foreignKeys == 0 {
+		t.Fatal("no foreign key metadata inspected")
+	}
+	requireIndexes(t, app, map[string][]string{
+		"member_role_user": {"tenant_id", "user_id"}, "member_permission_user": {"tenant_id", "user_id"}, "member_permission_role": {"tenant_id", "role_id"},
+	})
+	copied, err := module.Current().TenantMigrationList()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(copied) != len(migrations) || !reflect.DeepEqual(copied[0].Tables, migrations[0].Tables) {
+		t.Fatal("registry changed")
+	}
+}
+
+// requireIndexes asserts the secondary indexes added for PERF-010 exist.
+func requireIndexes(t *testing.T, app foundation.Application, indexes map[string][]string) {
+	t.Helper()
+	for table, columns := range indexes {
+		exists, err := coredatabase.IndexExists(app.MakeSchema(), table, coredatabase.IndexName(app.MakeSchema(), table, columns...))
+		if err != nil || !exists {
+			t.Errorf("index on %s%v missing: %v", table, columns, err)
+		}
+	}
+}

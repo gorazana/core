@@ -1,0 +1,7 @@
+package domain
+import ("errors";"regexp";"strings")
+var ErrForbidden=errors.New("permission required")
+var ErrInvalid=errors.New("valid item identifier and name required")
+var identifier=regexp.MustCompile(`^[a-zA-Z0-9_-]{1,64}$`)
+type Item struct {ID string; Name string}
+func (i Item) Validate()error{if !identifier.MatchString(i.ID)||strings.TrimSpace(i.Name)==""||len(i.Name)>200{return ErrInvalid};return nil}

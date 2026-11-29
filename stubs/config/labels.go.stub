@@ -1,0 +1,29 @@
+package config
+
+import (
+	_ "embed"
+
+	"github.com/gorazana/core/facades"
+)
+
+// productLabels is the product's own words for generic nouns
+// (core/blocks/labels.Product). starter:init and module:add write it from
+// the chosen industry profile; the product's developers edit it and commit
+// it. It is compiled in, so every server of a release shows the same words.
+//
+//go:embed labels.json
+var productLabels string
+
+func init() {
+	config := facades.Config()
+	config.Add("labels", map[string]any{
+		// The product label file, read by Localisation's label resolver
+		// (organisation word, then this file, then the module catalogue).
+		"product": productLabels,
+		// Whether an organisation's own administrators may change the words
+		// on their settings pages. By default only the platform operator
+		// sets an organisation's words (settings:labels or the platform
+		// pages); the product's words apply everywhere else.
+		"organisation_editable": config.Env("LABELS_ORGANISATION_EDITABLE", false),
+	})
+}

@@ -1,0 +1,69 @@
+package bootstrap
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+
+	"github.com/goravel/framework/contracts/database/driver"
+
+	coredatabase "github.com/gorazana/core/database"
+	"github.com/gorazana/core/facades"
+)
+
+// PrepareModuleDescription isolates the explicitly requested fresh-source
+// metadata child. It must run before Boot, because configuration initialized
+// during imports already contains ordinary session, log and disk paths.
+// The owning parent creates and later removes this empty private directory.
+func PrepareModuleDescription(args []string) error {
+	directory := os.Getenv("STARTER_MODULE_METADATA_DIRECTORY")
+	if directory == "" {
+		return nil
+	}
+	if len(args) != 4 || !slices.Equal(args[1:], []string{"artisan", "module:describe", "--json"}) {
+		return fmt.Errorf("private metadata storage is only valid for artisan module:describe --json")
+	}
+	if !filepath.IsAbs(directory) {
+		return fmt.Errorf("metadata storage must be an absolute private directory")
+	}
+	info, err := os.Lstat(directory)
+	if err != nil || !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
+		return fmt.Errorf("metadata storage must be an existing private directory without a symbolic link")
+	}
+	entries, err := os.ReadDir(directory)
+	if err != nil || len(entries) != 0 {
+		return fmt.Errorf("metadata storage must be empty before description boot")
+	}
+	// Register a fresh profile through the same locked boundary as other
+	// connection setup. Never repoint even the child's existing SQLite profile.
+	const connection = "starter_module_metadata"
+	config := facades.Config()
+	if !coredatabase.AddConnection(config, connection, map[string]any{
+		"diagnostic_driver": "sqlite", "database": filepath.Join(directory, "metadata.sqlite"),
+		"prefix": "", "singular": false,
+		"via": func() (driver.Driver, error) { return coredatabase.Sqlite(connection) },
+	}) {
+		return fmt.Errorf("metadata connection is already configured")
+	}
+	for name, value := range map[string]string{
+		"TENANT_SHARED_CONNECTION": connection, "TENANT_DATABASE_SERVERS": "",
+		"TENANT_LOCK_DIRECTORY": filepath.Join(directory, "locks"), "TENANT_DATABASE_DIRECTORY": filepath.Join(directory, "tenants"),
+	} {
+		if err := os.Setenv(name, value); err != nil {
+			return fmt.Errorf("prepare metadata input %s: %w", name, err)
+		}
+	}
+	for name, value := range map[string]any{
+		"app.env": "testing", "app.key": "0123456789abcdef0123456789abcdef", "app.debug": false,
+		"cache.default": "memory", "database.default": connection,
+		"database.query_audit": false, "database.query_audit_file": filepath.Join(directory, "query-audit.jsonl"),
+		"session.default": "file", "session.files": filepath.Join(directory, "sessions"), "session.gc_interval": -1,
+		"filesystems.default": "local", "filesystems.disks.local.root": filepath.Join(directory, "disk"),
+		"filesystems.disks.public.root": filepath.Join(directory, "public"),
+		"logging.default":               "single", "logging.channels.single.path": filepath.Join(directory, "logs", "description.log"),
+	} {
+		config.Add(name, value)
+	}
+	return nil
+}

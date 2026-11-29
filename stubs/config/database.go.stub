@@ -1,0 +1,98 @@
+package config
+
+import (
+	"crypto/tls"
+	"github.com/goravel/framework/contracts/database/driver"
+	"github.com/goravel/framework/support/path"
+
+	coredatabase "github.com/gorazana/core/database"
+	"github.com/gorazana/core/facades"
+)
+
+func init() {
+	config := facades.Config()
+	// Runtime connection settings (PERF-F2), read once at boot: the wait for
+	// a pooled connection in web requests (DB_CONN_WAIT_TIMEOUT, 1-5 s,
+	// default 4) and the PostgreSQL connect_timeout (DB_PG_CONNECT_TIMEOUT,
+	// 5 s), idle_in_transaction_session_timeout
+	// (DB_PG_IDLE_IN_TRANSACTION_TIMEOUT, 10000 ms) and
+	// client_connection_check_interval (DB_PG_CLIENT_CHECK_INTERVAL, off)
+	// added to every PostgreSQL connection the core/database driver wrappers
+	// build. 0 omits a PostgreSQL parameter.
+	coredatabase.SetRuntime(coredatabase.RuntimeFrom(func(key string, def any) any { return config.Env(key, def) }))
+	var redisTLS *tls.Config
+	if config.EnvBool("REDIS_TLS", false) {
+		redisTLS = &tls.Config{MinVersion: tls.VersionTLS12}
+	}
+	config.Add("database", map[string]any{
+		// Default database connection name
+		"default": config.Env("DB_CONNECTION", "sqlite"),
+		// Database connections
+		"redis": map[string]any{
+			"default": map[string]any{
+				"host":     config.Env("REDIS_HOST", "127.0.0.1"),
+				"port":     config.Env("REDIS_PORT", 6379),
+				"username": config.Env("REDIS_USERNAME", ""),
+				"password": config.Env("REDIS_PASSWORD", ""),
+				"database": config.Env("REDIS_DB", 0),
+				"tls":      redisTLS,
+			},
+		},
+		"connections": map[string]any{
+			"postgres": map[string]any{
+				// Identifies the pure driver metadata constructor used by doctor.
+				// Runtime connection creation continues to use via below.
+				"diagnostic_driver": "postgres",
+				"host":              config.Env("DB_HOST"),
+				"port":              config.Env("DB_PORT"),
+				"database":          config.Env("DB_DATABASE"),
+				"username":          config.Env("DB_USERNAME"),
+				"password":          config.Env("DB_PASSWORD"),
+				"sslmode":           config.Env("DB_SSLMODE", "disable"),
+				"singular":          false,
+				"prefix":            "",
+				"schema":            config.Env("DB_SCHEMA", "public"),
+				"via": func() (driver.Driver, error) {
+					return coredatabase.Postgres("postgres")
+				},
+			},
+			"sqlite": map[string]any{
+				"diagnostic_driver": "sqlite",
+				"database":          config.Env("DB_DATABASE", path.Base("storage/database.sqlite")),
+				"prefix":            "",
+				"singular":          false,
+				"via": func() (driver.Driver, error) {
+					return coredatabase.Sqlite("sqlite")
+				},
+			},
+		},
+		// Pool configuration (PERF-F1). Goravel applies it to every connection
+		// it builds, per process: the landlord/default connection, which also
+		// serves shared-store tenants and the session store, and any other
+		// shared connection. The tenancy module narrows every other tenant
+		// connection with tenancy.pool. DB_MAX_OPEN_CONNS (default 20),
+		// DB_MAX_IDLE_CONNS (5), DB_CONN_MAX_IDLE_TIME (3600 s) and
+		// DB_CONN_MAX_LIFETIME (1800 s, PERF-F2) override it; invalid values fall back to the defaults
+		// and max_open_conns can never become unlimited
+		// (core/database.LandlordPool). For sizing against PostgreSQL
+		// max_connections, see the tenancy README "Connection budget" section.
+		"pool": coredatabase.LandlordPool(func(key string, def any) any { return config.Env(key, def) }),
+		// Sets the threshold for slow queries in milliseconds, the slow query will be logged.
+		// Unit: Millisecond
+		"slow_threshold": 200,
+		// Development-only statement counter (PERF-A1): counts the SQL
+		// statements of every request, with duplicates and statements run in
+		// loops, and appends one JSON line per request to query_audit_file.
+		// Ignored when APP_ENV is production.
+		"query_audit":      config.Env("DB_QUERY_AUDIT", false),
+		"query_audit_file": config.Env("DB_QUERY_AUDIT_FILE", "storage/logs/query-audit.jsonl"),
+		// Migration Repository Table
+		//
+		// This table keeps track of all the migrations that have already run for
+		// your application. Using this information, we can determine which of
+		// the migrations on disk haven't actually been run in the database.
+		"migrations": map[string]any{
+			"table": "migrations",
+		},
+	})
+}

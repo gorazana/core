@@ -1,0 +1,142 @@
+package browser_test
+
+import (
+	"context"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/goravel/framework/contracts/foundation"
+	"github.com/goravel/framework/contracts/schedule"
+	frameworkscheduler "github.com/goravel/framework/schedule"
+	"starter/bootstrap"
+	corecontracts "github.com/gorazana/core/contracts"
+	"github.com/gorazana/core/facades"
+	"github.com/gorazana/core/module"
+)
+
+type scheduledFixtureProvider struct{}
+
+func (scheduledFixtureProvider) Register(foundation.Application) {}
+func (scheduledFixtureProvider) Boot(app foundation.Application) {
+	app.MakeSchedule().Register([]schedule.Event{app.MakeSchedule().Call(func() {}).EveryMinute().Name("fixture.tick")})
+}
+
+type observedRunner struct {
+	checked *bool
+	app     foundation.Application
+}
+
+func (observedRunner) Signature() string { return "fixture:runner" }
+func (r observedRunner) ShouldRun() bool {
+	*r.checked = true
+	return frameworkscheduler.NewScheduleRunner(r.app.MakeConfig(), r.app.MakeSchedule()).ShouldRun()
+}
+func (observedRunner) Run() error      { return nil }
+func (observedRunner) Shutdown() error { return nil }
+func TestRegistryRunnerSelection(t *testing.T) {
+	for _, mode := range []string{"enabled", "disabled"} {
+		t.Run(mode, func(t *testing.T) {
+			exe, err := os.Executable()
+			if err != nil {
+				t.Fatal(err)
+			}
+			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+			defer cancel()
+			cmd := exec.CommandContext(ctx, exe, "-test.run=^TestRegistryRunnerProcess$")
+			cmd.Env = append(os.Environ(), "STARTER_TEST_RUNNER_MODE="+mode)
+			if out, err := cmd.CombinedOutput(); err != nil {
+				t.Fatalf("runner process: %v\n%s", err, out)
+			}
+		})
+	}
+}
+func TestRegistryRunnerProcess(t *testing.T) {
+	mode := os.Getenv("STARTER_TEST_RUNNER_MODE")
+	if mode == "" {
+		t.Skip("isolated child process only")
+	}
+	if mode == "disabled" {
+		facades.Config().Add("app.disabled_runners", []string{"fixture:*", "goravel:schedule"})
+	}
+	checked := false
+	app := fixture(t, func(builder foundation.ApplicationBuilder) foundation.ApplicationBuilder {
+		return builder.WithProviders(func() []foundation.ServiceProvider { return append(bootstrap.Providers(), scheduledFixtureProvider{}) }).WithRunners(func() []foundation.Runner {
+			return []foundation.Runner{observedRunner{checked: &checked, app: facades.App()}}
+		})
+	})
+	if len(app.MakeSchedule().Events()) != 1 {
+		t.Fatal("schedule missing before runner configuration")
+	}
+	if checked != (mode == "enabled") {
+		t.Fatal("process disabled_runners not respected")
+	}
+}
+
+func TestDocumentationRemoval(t *testing.T) {
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, exe, "-test.run=^TestDocumentationRemovalProcess$")
+	cmd.Env = append(os.Environ(), "STARTER_TEST_REMOVE_DOCUMENTATION=1")
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("removal process: %v\n%s", err, out)
+	}
+}
+func TestDocumentationRemovalProcess(t *testing.T) {
+	if os.Getenv("STARTER_TEST_REMOVE_DOCUMENTATION") != "1" {
+		t.Skip("isolated child process only")
+	}
+	removed := map[reflect.Type]bool{}
+	for _, descriptor := range bootstrap.Modules() {
+		if descriptor.Name() == "documentation" {
+			for _, p := range descriptor.Providers() {
+				removed[reflect.TypeOf(p)] = true
+			}
+		}
+	}
+	// In the lean starter Documentation is a catalogue module and is not
+	// activated: the application as it is must then pass the same checks.
+	directories, err := module.Directories(filepath.Join("..", ".."))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, discovered := directories["documentation"]; len(removed) == 0 && discovered {
+		t.Fatal("missing documentation descriptor")
+	}
+	app := fixture(t, func(builder foundation.ApplicationBuilder) foundation.ApplicationBuilder {
+		return builder.WithProviders(func() []foundation.ServiceProvider {
+			var providers []foundation.ServiceProvider
+			for _, p := range bootstrap.Providers() {
+				if !removed[reflect.TypeOf(p)] {
+					providers = append(providers, p)
+				}
+			}
+			return module.EnabledProviders(providers)
+		})
+	})
+	if _, err := facades.Resolve[corecontracts.TenantPermissionInstaller](corecontracts.TenantPermissionsBinding); err != nil {
+		t.Fatalf("tenant permission capability disappeared with optional Documentation: %v", err)
+	}
+	for _, route := range app.MakeRoute().GetRoutes() {
+		if strings.Contains(route.Path, "documentation") {
+			t.Fatalf("removed module route: %s", route.Path)
+		}
+	}
+	migrations, err := module.Current().TenantMigrationList()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, migration := range migrations {
+		if strings.Contains(migration.Signature, "documentation") {
+			t.Fatal("removed module migration")
+		}
+	}
+}

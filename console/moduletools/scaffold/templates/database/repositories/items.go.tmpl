@@ -1,0 +1,55 @@
+// Package repositories keeps the module's data in each tenant's store
+// through Goravel's ORM (core TenantDB): entities in database/entities,
+// mapped to the domain by database/mappers, every query constrained to the
+// tenant in the context. Nothing scoped is kept between calls.
+package repositories
+
+import (
+	"context"
+
+	coredatabase "{{.CorePath}}/database"
+	"{{.CorePath}}/facades"
+	modulecontracts "{{.Package}}/contracts"
+	"{{.Package}}/database/entities"
+	"{{.Package}}/database/mappers"
+	"{{.Package}}/domain"
+)
+
+type Items struct{}
+
+var _ modulecontracts.Repository = Items{}
+
+func (r Items) List(ctx context.Context) ([]domain.Item, error) {
+	t, err := facades.TenantDB(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var rows []entities.{{.Title}}Item
+	if err := t.Model(&entities.{{.Title}}Item{}).Order("id").Find(&rows); err != nil {
+		return nil, err
+	}
+	items := make([]domain.Item, 0, len(rows))
+	for _, row := range rows {
+		items = append(items, mappers.ItemToDomain(row))
+	}
+	return items, nil
+}
+
+// Save creates the item or renames it.
+func (r Items) Save(ctx context.Context, item domain.Item) error {
+	if err := item.Validate(); err != nil {
+		return err
+	}
+	t, err := facades.TenantDB(ctx)
+	if err != nil {
+		return err
+	}
+	return t.Transaction(func(tx coredatabase.TenantDB) error {
+		res, err := tx.Model(&entities.{{.Title}}Item{}).Where("id = ?", item.ID).Update("name", item.Name)
+		if err != nil || res.RowsAffected > 0 {
+			return err
+		}
+		row := mappers.ItemToEntity(tx.TenantID, item)
+		return tx.Create(&row)
+	})
+}

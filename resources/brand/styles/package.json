@@ -1,0 +1,14 @@
+{
+  "name": "@starter/design-tokens",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Design tokens and opt-in CSS foundation",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "check:generated": "node scripts/build.mjs --check",
+    "test": "node --test tests/foundation.test.mjs",
+    "check": "npm run check:generated && npm test"
+  }
+}

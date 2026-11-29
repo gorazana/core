@@ -1,0 +1,7 @@
+package console
+import("context";"errors";corecontracts "{{.CorePath}}/contracts";"{{.CorePath}}/facades";"github.com/goravel/framework/contracts/console";"github.com/goravel/framework/contracts/console/command")
+type InstallPermissions struct{Definitions []corecontracts.PermissionDefinition}
+func(*InstallPermissions)Signature()string{return "{{.Name}}:permissions"}
+func(*InstallPermissions)Description()string{return "Install {{.Name}} permissions for one tenant; grant its owner only when requested"}
+func(*InstallPermissions)Extend()command.Extend{return command.Extend{Category:"{{.Name}}",Flags:[]command.Flag{&command.IntFlag{Name:"tenant",Usage:"Tenant ID"},&command.BoolFlag{Name:"grant-owner",Usage:"Explicitly grant the initial owner role"}}}}
+func(c *InstallPermissions)Handle(ctx console.Context)error{id:=ctx.OptionInt("tenant");if id<=0{return errors.New("a positive --tenant ID is required")};operations,err:=facades.Resolve[corecontracts.TenantOperations](corecontracts.TenantOperationsBinding);if err!=nil{return err};installer,err:=facades.Resolve[corecontracts.TenantPermissionInstaller](corecontracts.TenantPermissionsBinding);if err!=nil{return err};scoped,release,err:=operations.EnterTenant(context.Background(),uint(id));if err!=nil{return err};defer release();_,err=installer.Install(scoped,c.Definitions,ctx.OptionBool("grant-owner"));return err}

@@ -1,0 +1,77 @@
+package config
+
+import (
+	"github.com/gorazana/core/facades"
+)
+
+func init() {
+	config := facades.Config()
+	config.Add("logging", map[string]any{
+		// Default Log Channel
+		//
+		// This option defines the default log channel that gets used when writing
+		// messages to the logs. The name specified in this option should match
+		// one of the channels defined in the "channels" configuration array.
+		"default": config.Env("LOG_CHANNEL", "stack"),
+
+		// Log Channels
+		//
+		// Here you may configure the log channels for your application.
+		// Available Drivers: "single", "daily", "custom", "stack". The "otel"
+		// driver needs the telemetry provider, which is not registered
+		// (docs/framework-surface.md § Removed).
+		// Available Level: "debug", "info", "warning", "error", "fatal", "panic"
+		// Available Formatter: "text", "json"
+		// Context
+		//
+		// Log().WithContext writes every context value. Request logging goes
+		// through core/http.Log(ctx), which keeps only the correlation and
+		// tenant IDs; this list is defence in depth for any direct use. It
+		// names the private request keys that hold credential stamps, 2FA
+		// enrolment secrets, flashed old input, tenant records, locale
+		// override maps and permission memos.
+		"context": map[string]any{
+			"exclude": logContextExclusions(nil),
+		},
+
+		"channels": map[string]any{
+			"stack": map[string]any{
+				"driver":   "stack",
+				"channels": []string{"daily"},
+			},
+			"single": map[string]any{
+				"driver":    "single",
+				"path":      "storage/logs/goravel.log",
+				"level":     config.Env("LOG_LEVEL", "debug"),
+				"print":     false,
+				"formatter": "text",
+			},
+			"daily": map[string]any{
+				"driver":    "daily",
+				"path":      "storage/logs/goravel.log",
+				"level":     config.Env("LOG_LEVEL", "debug"),
+				"days":      7,
+				"print":     false,
+				"formatter": "text",
+			},
+		},
+	})
+}
+
+// ConfigureLogContext runs before providers create their log handlers. Rebuild
+// the list on every application refresh so removed modules leave no stale keys.
+func ConfigureLogContext(moduleKeys []string) {
+	facades.Config().Add("logging.context.exclude", logContextExclusions(moduleKeys))
+}
+
+func logContextExclusions(moduleKeys []string) []any {
+	keys := []any{
+		"github.com/gorazana/core/http.formKey",
+		"github.com/gorazana/core/authz/permissionset.contextKey",
+		"github.com/gorazana/core/database.failuresKey",
+	}
+	for _, key := range moduleKeys {
+		keys = append(keys, key)
+	}
+	return keys
+}

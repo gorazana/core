@@ -1,0 +1,8 @@
+import { render, screen } from '@testing-library/react'
+import { describe, it, expect } from 'vitest'
+import axe from 'axe-core'
+import Index from './Index'
+describe('{{.Title}} page',()=>{
+ it('shows the empty state and accessible heading',async()=>{const {container}=render(<Index items={[]} />);expect(screen.getByRole('heading',{name:'{{.Title}}'})).toBeInTheDocument();expect(screen.getByText('No items yet')).toBeInTheDocument();expect((await axe.run(container,{rules:{'color-contrast':{enabled:false}}})).violations).toEqual([])})
+ it('shows records without interpreting HTML',()=>{render(<Index items={[{id:'one',name:'<script>synthetic</script>'}]} />);expect(screen.getByText('<script>synthetic</script>')).toBeInTheDocument()})
+})

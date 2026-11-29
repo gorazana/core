@@ -1,0 +1,6 @@
+package {{.Name}}module
+import "{{.CorePath}}/contracts"
+func Permissions() []contracts.PermissionDefinition {return []contracts.PermissionDefinition{
+ {Name:"{{.Name}}.items.view",Module:"{{.Name}}",Description:"View {{.Name}} items"},
+ {Name:"{{.Name}}.items.edit",Module:"{{.Name}}",Description:"Edit {{.Name}} items"},
+}}

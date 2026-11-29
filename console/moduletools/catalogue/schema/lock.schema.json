@@ -1,0 +1,144 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Enterprise Starter module source lock",
+  "$comment": "Provenance, not activation. Go validation also checks reserved names, groups against installed keys, source path final keys, real calendar dates, and disjoint installed/retired keys. Current source hashes may differ after a product edits copied code.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "source", "modulePath", "modules", "retired"],
+  "properties": {
+    "schema": { "const": 1 },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["url", "ref"],
+      "properties": {
+        "url": { "$ref": "#/$defs/text", "description": "Starter Git repository URL; HTTPS and SSH forms are accepted." },
+        "ref": { "$ref": "#/$defs/text", "description": "Source release tag or immutable commit. Untagged snapshots record the actual pushed commit." }
+      }
+    },
+    "modulePath": { "$ref": "#/$defs/text", "description": "Current product Go module path." },
+    "modules": {
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/name" },
+      "additionalProperties": { "$ref": "#/$defs/module" }
+    },
+    "retired": {
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/name" },
+      "additionalProperties": { "$ref": "#/$defs/retired" }
+    },
+    "profile": {
+      "type": "object",
+      "description": "The industry profile starter:init applied: key, variant, the label values it wrote and its content packs.",
+      "additionalProperties": false,
+      "required": ["key", "variant", "labels", "packs"],
+      "properties": {
+        "key": { "$ref": "#/$defs/name" },
+        "variant": { "$ref": "#/$defs/name" },
+        "labels": {
+          "type": "object",
+          "propertyNames": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,31}\\.labels\\.[a-z][a-z0-9_]{0,31}$" },
+          "additionalProperties": { "$ref": "#/$defs/label" }
+        },
+        "packs": { "type": "array", "items": { "$ref": "#/$defs/text" } }
+      }
+    },
+    "purged": {
+      "type": "object",
+      "description": "Tenant tables module:purge removed. Archives that still list them stay restorable; restore skips them.",
+      "propertyNames": { "$ref": "#/$defs/name" },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["purgedAt", "tables"],
+        "properties": {
+          "purgedAt": { "$ref": "#/$defs/date" },
+          "tables": { "$ref": "#/$defs/names" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "label": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["en"],
+      "properties": { "en": { "$ref": "#/$defs/text" }, "fr": { "$ref": "#/$defs/text" } }
+    },
+    "text": { "type": "string", "minLength": 1, "pattern": "\\S" },
+    "name": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,31}$" },
+    "version": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-((0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(\\.(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*))?(\\+[0-9A-Za-z-]+(\\.[0-9A-Za-z-]+)*)?$"
+    },
+    "date": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", "format": "date" },
+    "relativePath": {
+      "type": "string",
+      "pattern": "^(?!\\.{1,2}(?:/|$))(?!.*\/\\.{1,2}(?:/|$))[^/\\\\:\\u0000-\\u001f\\u007f-\\u009f]+(?:/[^/\\\\:\\u0000-\\u001f\\u007f-\\u009f]+)*$"
+    },
+    "module": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["origin"],
+      "properties": {
+        "origin": { "enum": ["base", "catalogue", "local"] },
+        "version": { "$ref": "#/$defs/version" },
+        "group": { "type": "string", "pattern": "^(?:|[a-z][a-z0-9_]{0,31})$", "description": "Installed group. Omitted or empty means a flat modules/<key> placement." },
+        "from": { "$ref": "#/$defs/relativePath", "description": "Path in the source revision, ending in the module key; its group need not equal the installed group." },
+        "installedAt": { "$ref": "#/$defs/date" },
+        "files": {
+          "type": "object",
+          "description": "Module-relative baseline hashes. Omission means no recorded baseline; an empty object is a known empty baseline.",
+          "propertyNames": {
+            "allOf": [
+              { "$ref": "#/$defs/relativePath" },
+              { "not": { "pattern": "\\.generated\\.ts$" } }
+            ]
+          },
+          "additionalProperties": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" }
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "origin": { "enum": ["base", "catalogue"] } }, "required": ["origin"] },
+          "then": { "required": ["version", "from"] }
+        }
+      ]
+    },
+    "names": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/text" } },
+    "retired": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["removedAt", "tables", "migrations"],
+      "properties": {
+        "removedAt": { "$ref": "#/$defs/date" },
+        "tables": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["landlord", "tenant"],
+          "properties": {
+            "landlord": { "$ref": "#/$defs/names" },
+            "tenant": { "$ref": "#/$defs/names" }
+          }
+        },
+        "migrations": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["landlord", "tenant"],
+          "properties": {
+            "landlord": { "$ref": "#/$defs/names" },
+            "tenant": { "$ref": "#/$defs/names" }
+          }
+        },
+        "leftover": {
+          "type": "boolean",
+          "description": "True for what an earlier version of the installed module with this key left behind; the only retired record allowed beside an installed key."
+        },
+        "names": {
+          "$ref": "#/$defs/names",
+          "description": "Every registry name the module had registered at removal, whatever its namespace (permissions, settings keys, notification and job types, catalogue namespaces, help keys and so on), sorted. module:purge removes rows stored under them."
+        }
+      }
+    }
+  }
+}

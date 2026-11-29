@@ -1,0 +1,46 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"os/signal"
+
+	"starter/bootstrap"
+	"github.com/gorazana/core/console/moduletools/catalogue"
+
+	// Lets starter:init start before .env and APP_KEY exist (see package doc).
+	_ "starter/bootstrap/appkey"
+)
+
+func main() {
+	if catalogue.DatabaseDoctorRequested(os.Args) {
+		ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt)
+		defer cancel()
+		if err := bootstrap.RunDatabaseDoctor(ctx, os.Stdin, os.Stdout); err != nil {
+			fmt.Fprintln(os.Stderr, "database diagnostic response could not be written")
+			os.Exit(1)
+		}
+		return
+	}
+	if args := catalogue.ReadOnlyArguments(os.Args); args != nil {
+		ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt)
+		defer cancel()
+		root, err := os.Getwd()
+		if err == nil {
+			err = catalogue.Run(ctx, root, args, os.Stdout)
+		}
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
+	if err := bootstrap.PrepareModuleDescription(os.Args); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	app := bootstrap.Boot()
+
+	app.Start()
+}

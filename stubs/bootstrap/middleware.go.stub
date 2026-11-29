@@ -1,0 +1,34 @@
+package bootstrap
+
+import (
+	"github.com/goravel/framework/contracts/foundation/configuration"
+
+	corehttp "github.com/gorazana/core/http"
+	"github.com/gorazana/core/http/pipeline"
+	"github.com/gorazana/core/module"
+)
+
+// Middleware installs the application-wide HTTP pipeline (core/http/pipeline)
+// with the contributions of the registered modules.
+func Middleware(stack configuration.Middleware) {
+	// Development-only statement counter, first so it sees every statement
+	// (DB_QUERY_AUDIT; never installed in production).
+	if corehttp.QueryAuditRequested() {
+		stack.Append(corehttp.QueryAudit())
+	}
+	pipeline.Install(stack, mustCollect())
+}
+
+// mustCollect gathers the module contributions once per call; a duplicate
+// body limit, static prefix, signed prefix or probe path stops the boot.
+func mustCollect() module.Contributions {
+	coreStatic := make([]string, 0, len(corehttp.CoreStaticAssets))
+	for prefix := range corehttp.CoreStaticAssets {
+		coreStatic = append(coreStatic, prefix)
+	}
+	c, err := module.Collect(Modules(), coreStatic)
+	if err != nil {
+		panic(err)
+	}
+	return c
+}

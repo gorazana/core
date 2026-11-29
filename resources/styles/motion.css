@@ -1,0 +1,51 @@
+/* Motion: shared enter keyframes and the reduced-motion safety net.
+   Every transition and animation in core and module stylesheets names its
+   duration with a --ui-duration-* token and its curve with a --ui-ease-*
+   token (core/resources/js/tests/motion.test.ts enforces it). The generated
+   tokens zero every duration and motion distance under
+   prefers-reduced-motion and under the account's "Reduce motion" setting
+   (data-motion="reduced" on <body>), so tokenised motion stops by itself.
+
+   Catalogue
+   - Drawer: slides in by motion-shift-panel over duration-panel, ease-enter;
+     its backdrop fades over the same duration.
+   - Popovers and menus: rise or drop by motion-shift-sm from motion-scale-in
+     over duration-fast, ease-enter (ui-pop-in below a trigger, ui-rise-in
+     above one). They close without an exit animation.
+   - Dock fold: fades and scales over duration-panel, ease-enter on the way
+     in and ease-exit on the way out.
+   - Toasts: duration-toast with ease-emphasized; the no-script fallback
+     fades after delay-toast-expire.
+   - Coach marks: the shade fades in and the step popover pops in like a
+     menu; scrolling to a target is instant under reduced motion.
+   - Page transitions: the page canvas rises by motion-shift-sm over
+     duration-panel when the page component changes (WorkspaceLayout). */
+
+@keyframes ui-pop-in { from { transform: translateY(calc(-1 * var(--ui-motion-shift-sm))) scale(var(--ui-motion-scale-in)); } }
+@keyframes ui-rise-in { from { transform: translateY(var(--ui-motion-shift-sm)) scale(var(--ui-motion-scale-in)); } }
+@keyframes ui-page-in-a { from { transform: translateY(var(--ui-motion-shift-sm)); } }
+@keyframes ui-page-in-b { from { transform: translateY(var(--ui-motion-shift-sm)); } }
+@keyframes ui-fade-in { from { opacity: 0; } }
+
+/* Popovers that open below their trigger. */
+details[open] > .ui-menu-panel:not([data-placement="up"]),
+.ui-menu-panel[data-floating],
+details[open] > .ui-helptip-panel,
+.ui-help-popover[data-ui-layout="floating"],
+.ui-confirm[open],
+.ui-ws-palette[open] { animation: ui-pop-in var(--ui-duration-fast) var(--ui-ease-enter); transform-origin: 50% 0; }
+.ui-help-coach[data-ui-layout="floating"] .ui-help-shade { animation: ui-fade-in var(--ui-duration-fast) var(--ui-ease-enter); }
+.ui-confirm[open]::backdrop, .ui-ws-palette[open]::backdrop { animation: ui-fade-in var(--ui-duration-fast) var(--ui-ease-enter); }
+
+/* Page transitions: WorkspaceLayout flips data-ui-page between a and b when
+   the page component changes, which restarts the animation without
+   remounting the canvas. */
+.ui-ws-main[data-ui-page="a"] { animation: ui-page-in-a var(--ui-duration-panel) var(--ui-ease-enter); }
+.ui-ws-main[data-ui-page="b"] { animation: ui-page-in-b var(--ui-duration-panel) var(--ui-ease-enter); }
+
+/* Safety net for motion the tokens cannot reach: the Inertia progress bar's
+   script-set transitions, loops and smooth scrolling. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0ms !important; animation-iteration-count: 1 !important; transition-duration: 0ms !important; scroll-behavior: auto !important; }
+}
+[data-motion="reduced"], [data-motion="reduced"] *, [data-motion="reduced"] *::before, [data-motion="reduced"] *::after { animation-duration: 0ms !important; animation-iteration-count: 1 !important; transition-duration: 0ms !important; scroll-behavior: auto !important; }

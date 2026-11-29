@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 400" width="480" height="400" fill="#000">
+  <!-- Placeholder brand artwork: abstract, monochrome, used as a CSS mask.
+       Opacity sets depth; the colour comes from the brand-panel tokens. -->
+  <g fill-opacity=".14">
+    <circle cx="372" cy="96" r="84"/>
+    <circle cx="92" cy="316" r="60"/>
+  </g>
+  <g fill-opacity=".22">
+    <circle cx="24" cy="24" r="3"/><circle cx="48" cy="24" r="3"/><circle cx="72" cy="24" r="3"/><circle cx="96" cy="24" r="3"/>
+    <circle cx="24" cy="48" r="3"/><circle cx="48" cy="48" r="3"/><circle cx="72" cy="48" r="3"/><circle cx="96" cy="48" r="3"/>
+    <circle cx="24" cy="72" r="3"/><circle cx="48" cy="72" r="3"/><circle cx="72" cy="72" r="3"/><circle cx="96" cy="72" r="3"/>
+    <circle cx="384" cy="328" r="3"/><circle cx="408" cy="328" r="3"/><circle cx="432" cy="328" r="3"/><circle cx="456" cy="328" r="3"/>
+    <circle cx="384" cy="352" r="3"/><circle cx="408" cy="352" r="3"/><circle cx="432" cy="352" r="3"/><circle cx="456" cy="352" r="3"/>
+  </g>
+  <rect x="64" y="108" width="248" height="196" rx="18" fill-opacity=".28"/>
+  <rect x="64" y="108" width="248" height="40" rx="18" fill-opacity=".2"/>
+  <g fill-opacity=".55">
+    <rect x="88" y="172" width="120" height="10" rx="5"/>
+    <rect x="88" y="196" width="184" height="8" rx="4" fill-opacity=".6"/>
+    <rect x="88" y="214" width="152" height="8" rx="4" fill-opacity=".6"/>
+    <rect x="88" y="252" width="80" height="28" rx="8"/>
+  </g>
+  <rect x="216" y="168" width="208" height="164" rx="18" fill-opacity=".5"/>
+  <g fill-opacity=".9">
+    <circle cx="256" cy="208" r="18"/>
+    <rect x="284" y="196" width="104" height="10" rx="5"/>
+    <rect x="284" y="214" width="72" height="8" rx="4" fill-opacity=".7"/>
+    <rect x="240" y="252" width="160" height="8" rx="4" fill-opacity=".7"/>
+    <rect x="240" y="270" width="132" height="8" rx="4" fill-opacity=".7"/>
+    <rect x="240" y="292" width="56" height="20" rx="10"/>
+  </g>
+  <path d="M120 360c60-28 124-28 184 0s124 28 160 6" fill="none" stroke="#000" stroke-opacity=".35" stroke-width="4" stroke-linecap="round"/>
+</svg>

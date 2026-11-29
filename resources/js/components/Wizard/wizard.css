@@ -1,0 +1,4 @@
+.ui-wizard { display: grid; gap: var(--ui-space-5); }
+.ui-wizard-actions { display: flex; flex-wrap: wrap; gap: var(--ui-space-2); justify-content: flex-end; }
+.ui-wizard-panel > :first-child { margin-top: 0; }
+.ui-wizard-actions { position: sticky; bottom: 0; background: var(--ui-surface); padding-block: var(--ui-space-3); }

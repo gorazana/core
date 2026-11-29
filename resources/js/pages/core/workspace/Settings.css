@@ -1,0 +1,46 @@
+.ui-settings-tabs {
+  display: flex;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  overflow-x: auto;
+  gap: var(--ui-space-1);
+  margin-block-end: var(--ui-space-5);
+  border-block-end: var(--ui-border-width) solid var(--ui-line);
+}
+
+.ui-settings-tab {
+  flex-shrink: 0;
+  border: 0;
+  border-block-end: var(--ui-border-width) solid var(--ui-line);
+  padding: var(--ui-space-3) var(--ui-space-4);
+  background: var(--ui-surface);
+  color: var(--ui-muted);
+  font: inherit;
+  font-weight: var(--ui-weight-medium);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.ui-settings-tab[aria-selected="true"] {
+  border-block-end-color: var(--ui-accent);
+  color: var(--ui-accent);
+}
+
+.ui-settings-tab:focus-visible,
+.ui-settings h2:focus {
+  outline: var(--ui-focus-width) solid var(--ui-focus);
+  outline-offset: calc(-1 * var(--ui-focus-width));
+  border-radius: var(--ui-radius-sm);
+}
+
+.ui-settings-panels > .ui-panel {
+  margin: 0;
+}
+
+.ui-settings-panels > [hidden] {
+  display: none;
+}
+
+.ui-settings h2 {
+  scroll-margin-block-start: var(--ui-layout-topbar-height);
+}

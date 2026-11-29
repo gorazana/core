@@ -1,0 +1,533 @@
+{
+  "schema": 1,
+  "exceptions": [
+    {
+      "module": "access",
+      "language": "fr",
+      "key": "ask_for_a_new_invitation",
+      "rule": "industry.guest",
+      "sha256": "f054bb1d44a57f6e10fd027f901752b26ec698d3da27e63a65b2e87198bc7fb1",
+      "reason": "Invité is the ordinary participle describing a person who sent an account invitation."
+    },
+    {
+      "module": "access",
+      "language": "fr",
+      "key": "event_user_invited",
+      "rule": "industry.guest",
+      "sha256": "e480fe312a34fc2c8238571c364c65f73e967fca252cace7b073ef8a9dd0338e",
+      "reason": "Invité describes an account invitation event, not an industry-specific guest role."
+    },
+    {
+      "module": "access",
+      "language": "fr",
+      "key": "mail_invite_body",
+      "rule": "industry.guest",
+      "sha256": "0640fb37678c7c76314d037a919f883df0bc0b652b9af5ba1dd57d1a0b037d1f",
+      "reason": "Invité is the ordinary participle in an account invitation email; {name} remains the supplied record/product name."
+    },
+    {
+      "module": "access",
+      "language": "fr",
+      "key": "mail_invite_subject",
+      "rule": "industry.guest",
+      "sha256": "c47f06857fc1853f624764a4261d9b6cde28817887e40db9a1b258adf36320ec",
+      "reason": "Invité is the ordinary participle in an account invitation email subject; {name} remains the supplied record/product name."
+    },
+    {
+      "module": "calendar",
+      "language": "en",
+      "key": "audience_organisation",
+      "rule": "tenantLabel",
+      "sha256": "350be3643ce78043f7c268bdcee1df0bd01bc04f4eb83a62beb66e76c6e776a7",
+      "reason": "Labels a Directory Organisation audience kind alongside Site and Team choices; not the product tenant."
+    },
+    {
+      "module": "calendar",
+      "language": "en",
+      "key": "audiences_help",
+      "rule": "industry.guest",
+      "sha256": "c1e99b5654b957269909112dcf0b4a25d0f97949c9ba33fd5e02dd9c74803eb6",
+      "reason": "Describes Directory entity audiences and actual people invited to an event; guest is an event attendee, not industry vocabulary for a product tenant."
+    },
+    {
+      "module": "calendar",
+      "language": "en",
+      "key": "audiences_help",
+      "rule": "tenantLabelPlural",
+      "sha256": "c1e99b5654b957269909112dcf0b4a25d0f97949c9ba33fd5e02dd9c74803eb6",
+      "reason": "Describes Directory entity audiences and actual people invited to an event; guest is an event attendee, not industry vocabulary for a product tenant."
+    },
+    {
+      "module": "calendar",
+      "language": "en",
+      "key": "error_directory",
+      "rule": "industry.guest",
+      "sha256": "bff179e70664b6d92c4b63644bb29334d22103b6dcc5495b5d10254e89033bb1",
+      "reason": "Refers to actual calendar event invitees and their audience selectors backed by the people directory."
+    },
+    {
+      "module": "calendar",
+      "language": "en",
+      "key": "error_guests",
+      "rule": "industry.guest",
+      "sha256": "9ce925b9e71418caa0d012fe3cb9fc2acd7925026ba8aa600437a74719773486",
+      "reason": "Validates actual calendar event invitees selected from the people directory."
+    },
+    {
+      "module": "calendar",
+      "language": "en",
+      "key": "error_too_many",
+      "rule": "industry.guest",
+      "sha256": "148aad9139d28f86292bf682c4f7f65f802ddd7c38a6be1b91008ab27ae35feb",
+      "reason": "Limits the number of people invited to a calendar event."
+    },
+    {
+      "module": "calendar",
+      "language": "en",
+      "key": "guests",
+      "rule": "industry.guest",
+      "sha256": "3c8e0fde6fcc71e03103f055350e7243ca6f76448aa18b944a5a1e775c5ebbcd",
+      "reason": "Labels actual people selected by PersonPicker or displayed in an event attendee list."
+    },
+    {
+      "module": "calendar",
+      "language": "en",
+      "key": "series_editor_guest_restore",
+      "rule": "industry.guest",
+      "sha256": "daaa5d6bb03ed621dec9c0024038e9ce62fa8597f9c2c0a2c136862a7d93c5ff",
+      "reason": "Describes restoring selections of people invited to a recurring calendar event."
+    },
+    {
+      "module": "calendar",
+      "language": "en",
+      "key": "visibility_help",
+      "rule": "industry.guest",
+      "sha256": "4ce22744f072f2927b23f832d5b4a1fe7e7fbe07af595030241ef6c3a6938cc8",
+      "reason": "Explains visibility for people invited to the calendar event."
+    },
+    {
+      "module": "calendar",
+      "language": "fr",
+      "key": "audience_organisation",
+      "rule": "tenantLabel",
+      "sha256": "350be3643ce78043f7c268bdcee1df0bd01bc04f4eb83a62beb66e76c6e776a7",
+      "reason": "Labels a Directory Organisation audience kind alongside Site and Team choices; not the product tenant."
+    },
+    {
+      "module": "calendar",
+      "language": "fr",
+      "key": "audiences_help",
+      "rule": "industry.guest",
+      "sha256": "a153e56c3937d956bb53f083fa1310edcac45967842db2b4c84e7a62d0d1cbbe",
+      "reason": "Describes Directory entity audiences and actual people invited to an event; guest is an event attendee, not industry vocabulary for a product tenant."
+    },
+    {
+      "module": "calendar",
+      "language": "fr",
+      "key": "audiences_help",
+      "rule": "tenantLabelPlural",
+      "sha256": "a153e56c3937d956bb53f083fa1310edcac45967842db2b4c84e7a62d0d1cbbe",
+      "reason": "Describes Directory entity audiences and actual people invited to an event; guest is an event attendee, not industry vocabulary for a product tenant."
+    },
+    {
+      "module": "calendar",
+      "language": "fr",
+      "key": "error_directory",
+      "rule": "industry.guest",
+      "sha256": "591fccfd74bc10a8295d958332cae8a9b29aefef006a3e4a3e95dc442f34151b",
+      "reason": "Refers to actual calendar event invitees and their audience selectors backed by the people directory."
+    },
+    {
+      "module": "calendar",
+      "language": "fr",
+      "key": "error_guests",
+      "rule": "industry.guest",
+      "sha256": "2f8b44464d4ffbda97af4d51a999f40221f1b8f1679e7e108258e72873384797",
+      "reason": "Validates actual calendar event invitees selected from the people directory."
+    },
+    {
+      "module": "calendar",
+      "language": "fr",
+      "key": "error_no_account",
+      "rule": "industry.guest",
+      "sha256": "ba5c7ca28eb4bfed6ac8aab2d8b893aac1be259d8fa517ccafcb440946093c38",
+      "reason": "Invitée is the ordinary participle for inviting a person to a calendar event, not a hospitality role."
+    },
+    {
+      "module": "calendar",
+      "language": "fr",
+      "key": "error_too_many",
+      "rule": "industry.guest",
+      "sha256": "d44422d0df52e2653ef95d67b5333aaee604d5a20db3db8bc9b297a56e6396ce",
+      "reason": "Limits the number of people invited to a calendar event."
+    },
+    {
+      "module": "calendar",
+      "language": "fr",
+      "key": "guests",
+      "rule": "industry.guest",
+      "sha256": "ea68f511d4431af098795ed759333b4d120a4b499a365f8476f48bd1724d4ab5",
+      "reason": "Labels actual people selected by PersonPicker or displayed in an event attendee list."
+    },
+    {
+      "module": "calendar",
+      "language": "fr",
+      "key": "notice_invited_body",
+      "rule": "industry.guest",
+      "sha256": "4d24e771746dccd399f1a925dee5397745fcdb2755921a0f25876bae772748ef",
+      "reason": "Invité is the ordinary participle in an event invitation notice."
+    },
+    {
+      "module": "calendar",
+      "language": "fr",
+      "key": "notice_series_invited_body",
+      "rule": "industry.guest",
+      "sha256": "dd37ba19ea826520193e8c0bebd55a0f6377d141f2bfc126beb133cb31846d9c",
+      "reason": "Invité is the ordinary participle in a recurring-event invitation notice."
+    },
+    {
+      "module": "calendar",
+      "language": "fr",
+      "key": "series_editor_guest_restore",
+      "rule": "industry.guest",
+      "sha256": "9a7604db5cb43cc78f509406eaa548fcb3c13634d0b4af6311f3c050689b5909",
+      "reason": "Describes restoring selections of people invited to a recurring calendar event."
+    },
+    {
+      "module": "calendar",
+      "language": "fr",
+      "key": "visibility_help",
+      "rule": "industry.guest",
+      "sha256": "d0a165e9081535dff580610ace63ca3a9a56a9f4f042c26840a48d47f13f81b8",
+      "reason": "Explains visibility for people invited to the calendar event."
+    },
+    {
+      "module": "cms",
+      "language": "en",
+      "key": "event_site_starter_created",
+      "rule": "productName",
+      "sha256": "563dffe20a0f382dd9a22d62cd1667e44ce2241a77964e066abfe1737a2910b0",
+      "reason": "Starter names the predefined website template used for this site-creation event, not the product name."
+    },
+    {
+      "module": "cms",
+      "language": "en",
+      "key": "start_empty_help",
+      "rule": "productName",
+      "sha256": "8d212838dd06d332bb1ffce10022a56c4fdf044c966a5b9c8fbea0efca935b2f",
+      "reason": "Starter pack means a predefined five-page website template pack, not the configured product name."
+    },
+    {
+      "module": "cms",
+      "language": "en",
+      "key": "starter_failed",
+      "rule": "productName",
+      "sha256": "115eabe2f73b7057025b2a678111d40388e00ed1da0cec2100927f5381692366",
+      "reason": "The exact starter-articles collection key is an existing technical identifier in CMS ApplyStarter. In English, starter site also describes the predefined website template pack, not the product name."
+    },
+    {
+      "module": "cms",
+      "language": "en",
+      "key": "starter_pack",
+      "rule": "productName",
+      "sha256": "a56c1e5433c147334e8e4b052893eb672cfb695ea56fe5132fb291a3e334ed73",
+      "reason": "Starter describes a predefined five-page website template pack, not the configured product name."
+    },
+    {
+      "module": "cms",
+      "language": "fr",
+      "key": "starter_failed",
+      "rule": "productName",
+      "sha256": "e9c4eb5cc57410f5902cc9b5c90a6c44d857a2db1134075a7cf326b74fb02841",
+      "reason": "The exact starter-articles collection key is an existing technical identifier in CMS ApplyStarter. In English, starter site also describes the predefined website template pack, not the product name."
+    },
+    {
+      "module": "directory",
+      "language": "en",
+      "key": "add_organisation",
+      "rule": "tenantLabel",
+      "sha256": "7f67a8eec662bc656e7442c7a6267024dbeab1a16516b68a845c24b438ed81f9",
+      "reason": "Creates a distinct Directory Organisation record, not a product tenant."
+    },
+    {
+      "module": "directory",
+      "language": "en",
+      "key": "error_entity_mismatch",
+      "rule": "tenantLabel",
+      "sha256": "3001d5d10c063996b628fe472c640868c71f94ede18533af59b8c202762ffa8e",
+      "reason": "Validates that a selected Directory Site belongs to the selected Organisation entity."
+    },
+    {
+      "module": "directory",
+      "language": "en",
+      "key": "organisation",
+      "rule": "tenantLabel",
+      "sha256": "350be3643ce78043f7c268bdcee1df0bd01bc04f4eb83a62beb66e76c6e776a7",
+      "reason": "Names the distinct Directory Organisation entity; its entity vocabulary has its own settings."
+    },
+    {
+      "module": "directory",
+      "language": "en",
+      "key": "organisation_chart",
+      "rule": "tenantLabel",
+      "sha256": "80ee79dcbbb48277215637efaf16b1028865d88b95553f7f21fc7d1a08b3fa3d",
+      "reason": "Names the separate Directory entity hierarchy (organisations, sites and departments), not the configured product tenant."
+    },
+    {
+      "module": "directory",
+      "language": "en",
+      "key": "organisation_id",
+      "rule": "tenantLabel",
+      "sha256": "350be3643ce78043f7c268bdcee1df0bd01bc04f4eb83a62beb66e76c6e776a7",
+      "reason": "Labels the Organisation parent selector on a Directory Site record."
+    },
+    {
+      "module": "directory",
+      "language": "en",
+      "key": "organisations",
+      "rule": "tenantLabelPlural",
+      "sha256": "7bd34abba2aec0c6f00b4b111402581d36f7cfaeb310164f06ce85792ac34b64",
+      "reason": "Names the distinct Directory Organisation entities; their entity vocabulary has its own settings."
+    },
+    {
+      "module": "directory",
+      "language": "en",
+      "key": "setting_vocabulary_en_organisation_plural",
+      "rule": "tenantLabel",
+      "sha256": "55b6a9851bf16eeee6c2a5729487184f37ee0fad4a33e6c1dbfcc9356370305e",
+      "reason": "Labels the English plural vocabulary setting for the separate Directory Organisation entity."
+    },
+    {
+      "module": "directory",
+      "language": "en",
+      "key": "setting_vocabulary_en_organisation_singular",
+      "rule": "tenantLabel",
+      "sha256": "dc76c5b5de7062e11d67ac4d10dbabfd2da8485a97e0947f4ef998cdc05d5ca2",
+      "reason": "Labels the English singular vocabulary setting for the separate Directory Organisation entity."
+    },
+    {
+      "module": "directory",
+      "language": "en",
+      "key": "setting_vocabulary_fr_organisation_plural",
+      "rule": "tenantLabel",
+      "sha256": "eb61fa1334825149e1c3e72f25a73112acd3fe311aacab95d4f51aa3218f1564",
+      "reason": "Labels the French plural vocabulary setting for the separate Directory Organisation entity."
+    },
+    {
+      "module": "directory",
+      "language": "en",
+      "key": "setting_vocabulary_fr_organisation_singular",
+      "rule": "tenantLabel",
+      "sha256": "f2e217c48e8fdb2633ff711e533d9d899c39246a9a1412f7d41d94dd52eaa14b",
+      "reason": "Labels the French singular vocabulary setting for the separate Directory Organisation entity."
+    },
+    {
+      "module": "directory",
+      "language": "fr",
+      "key": "add_organisation",
+      "rule": "tenantLabel",
+      "sha256": "ad6d5b4c72a290eb511b26904aa1fb53479a79fb5cca1301157a7fa1ddbe4d1f",
+      "reason": "Creates a distinct Directory Organisation record, not a product tenant."
+    },
+    {
+      "module": "directory",
+      "language": "fr",
+      "key": "error_entity_mismatch",
+      "rule": "tenantLabel",
+      "sha256": "7817ac8ded908419b7e55bdb75233afb9b1cc08e73949f3d48d4c33e033e3701",
+      "reason": "Validates that a selected Directory Site belongs to the selected Organisation entity."
+    },
+    {
+      "module": "directory",
+      "language": "fr",
+      "key": "organisation",
+      "rule": "tenantLabel",
+      "sha256": "350be3643ce78043f7c268bdcee1df0bd01bc04f4eb83a62beb66e76c6e776a7",
+      "reason": "Names the distinct Directory Organisation entity; its entity vocabulary has its own settings."
+    },
+    {
+      "module": "directory",
+      "language": "fr",
+      "key": "organisation_id",
+      "rule": "tenantLabel",
+      "sha256": "350be3643ce78043f7c268bdcee1df0bd01bc04f4eb83a62beb66e76c6e776a7",
+      "reason": "Labels the Organisation parent selector on a Directory Site record."
+    },
+    {
+      "module": "directory",
+      "language": "fr",
+      "key": "organisations",
+      "rule": "tenantLabelPlural",
+      "sha256": "7bd34abba2aec0c6f00b4b111402581d36f7cfaeb310164f06ce85792ac34b64",
+      "reason": "Names the distinct Directory Organisation entities; their entity vocabulary has its own settings."
+    },
+    {
+      "module": "directory",
+      "language": "fr",
+      "key": "setting_vocabulary_en_organisation_plural",
+      "rule": "tenantLabel",
+      "sha256": "a30434c18a453c2e7165db40cc078b746d50a6bd0a61814d63f323017cfd19f1",
+      "reason": "Labels the English plural vocabulary setting for the separate Directory Organisation entity."
+    },
+    {
+      "module": "directory",
+      "language": "fr",
+      "key": "setting_vocabulary_en_organisation_singular",
+      "rule": "tenantLabel",
+      "sha256": "fbb6d0af967fa3bd1130edf53726c3ad1304b76cae2c3fc92a351f2a0b3b5b7c",
+      "reason": "Labels the English singular vocabulary setting for the separate Directory Organisation entity."
+    },
+    {
+      "module": "directory",
+      "language": "fr",
+      "key": "setting_vocabulary_fr_organisation_plural",
+      "rule": "tenantLabel",
+      "sha256": "226d9dda4d4cef01e34cc74c7ade329a0eef026dffb64ef4568621cb3a89a8fb",
+      "reason": "Labels the French plural vocabulary setting for the separate Directory Organisation entity."
+    },
+    {
+      "module": "directory",
+      "language": "fr",
+      "key": "setting_vocabulary_fr_organisation_singular",
+      "rule": "tenantLabel",
+      "sha256": "94d32812f42b0f60b0a9aeaa2f8152a1e034ea4a99b6ba499723b78694597d8a",
+      "reason": "Labels the French singular vocabulary setting for the separate Directory Organisation entity."
+    },
+    {
+      "module": "messages",
+      "language": "en",
+      "key": "kind_organisation",
+      "rule": "tenantLabel",
+      "sha256": "350be3643ce78043f7c268bdcee1df0bd01bc04f4eb83a62beb66e76c6e776a7",
+      "reason": "Labels the distinct Directory Organisation recipient kind, whose membership resolves message recipients."
+    },
+    {
+      "module": "messages",
+      "language": "en",
+      "key": "recipients_help_units",
+      "rule": "tenantLabel",
+      "sha256": "a6399e547ba0ba570bb7487768efc56ea6b6821e7616d413d443c6cedcffad20",
+      "reason": "Names Directory Organisation, Site and Team membership groups that resolve message recipients."
+    },
+    {
+      "module": "messages",
+      "language": "fr",
+      "key": "kind_organisation",
+      "rule": "tenantLabel",
+      "sha256": "350be3643ce78043f7c268bdcee1df0bd01bc04f4eb83a62beb66e76c6e776a7",
+      "reason": "Labels the distinct Directory Organisation recipient kind, whose membership resolves message recipients."
+    },
+    {
+      "module": "messages",
+      "language": "fr",
+      "key": "recipients_help_units",
+      "rule": "tenantLabel",
+      "sha256": "843e924f71521a561d433cb5162aa05e3febdac11caa2c33f46f79d6be003278",
+      "reason": "Names Directory Organisation, Site and Team membership groups that resolve message recipients."
+    },
+    {
+      "module": "policies",
+      "language": "en",
+      "key": "audience_scopes",
+      "rule": "tenantLabelPlural",
+      "sha256": "57728c16bf40a2d3082c649831b8eae609c2d4408d164aaafafd8d96ed9f193e",
+      "reason": "Labels Directory Organisation, Site, Department and Team audience entities for policy assignments."
+    },
+    {
+      "module": "policies",
+      "language": "en",
+      "key": "scope_organisation",
+      "rule": "tenantLabel",
+      "sha256": "350be3643ce78043f7c268bdcee1df0bd01bc04f4eb83a62beb66e76c6e776a7",
+      "reason": "Labels the Directory Organisation scope kind returned by DirectoryScopeChoices, not the product tenant."
+    },
+    {
+      "module": "policies",
+      "language": "en",
+      "key": "scopes",
+      "rule": "tenantLabelPlural",
+      "sha256": "0f61c522b2c0142235f78f01805460ab5c7e1f9cdca3f83a7b3c810bac0d7880",
+      "reason": "Labels Directory Organisation, Site, Department and Team audience entities for policy assignments."
+    },
+    {
+      "module": "policies",
+      "language": "fr",
+      "key": "audience_scopes",
+      "rule": "tenantLabelPlural",
+      "sha256": "33e71876c86ec3f88d9a7e30021434ad84dce8535d808f96216c1255143ec61a",
+      "reason": "Labels Directory Organisation, Site, Department and Team audience entities for policy assignments."
+    },
+    {
+      "module": "policies",
+      "language": "fr",
+      "key": "scope_organisation",
+      "rule": "tenantLabel",
+      "sha256": "350be3643ce78043f7c268bdcee1df0bd01bc04f4eb83a62beb66e76c6e776a7",
+      "reason": "Labels the Directory Organisation scope kind returned by DirectoryScopeChoices, not the product tenant."
+    },
+    {
+      "module": "policies",
+      "language": "fr",
+      "key": "scopes",
+      "rule": "tenantLabelPlural",
+      "sha256": "a5bba744892c3bd60fd99f88601cb75dd8fdb4417adc79d2740c6c60efda338c",
+      "reason": "Labels Directory Organisation, Site, Department and Team audience entities for policy assignments."
+    },
+    {
+      "module": "tenancy",
+      "language": "en",
+      "key": "artisan_tenant_migrate",
+      "rule": "developer.tenant",
+      "sha256": "8b2df91492a4bc0dffa92c175342abeeeb15fc72195c678ab9fdcdf47eb3cfe5",
+      "reason": "Exact developer command identifier artisan tenant:migrate; renaming it would make the documented command incorrect."
+    },
+    {
+      "module": "tenancy",
+      "language": "en",
+      "key": "permissions_not_installed",
+      "rule": "developer.tenant",
+      "sha256": "13418c02eebc9939bd200750d53128887857eee058e224d7a8319405a2a3fb80",
+      "reason": "The message describes retrying owner permissions setup and retains the exact executable developer command tenant:permissions. The surrounding user-facing organisation reference uses {tenantLabel}."
+    },
+    {
+      "module": "tenancy",
+      "language": "fr",
+      "key": "artisan_tenant_migrate",
+      "rule": "developer.tenant",
+      "sha256": "8b2df91492a4bc0dffa92c175342abeeeb15fc72195c678ab9fdcdf47eb3cfe5",
+      "reason": "Exact developer command identifier artisan tenant:migrate; renaming it would make the documented command incorrect."
+    },
+    {
+      "module": "tenancy",
+      "language": "fr",
+      "key": "owner_invited",
+      "rule": "industry.guest",
+      "sha256": "3140df2289bd2a15326dba54b1f212ae7b8f7b47e5c767fe9ffbd6ce3031b240",
+      "reason": "Invité labels the owner account invitation status mapped from status invited, not an industry-specific guest role."
+    },
+    {
+      "module": "tenancy",
+      "language": "fr",
+      "key": "permissions_not_installed",
+      "rule": "developer.tenant",
+      "sha256": "c6a9dbd29523d441a4cf874ecef34922d76fc4a6323674c72929d0f1e76f3e4c",
+      "reason": "The message describes retrying owner permissions setup and retains the exact executable developer command tenant:permissions. The surrounding user-facing organisation reference uses {tenantLabel}."
+    },
+    {
+      "module": "workflow",
+      "language": "en",
+      "key": "assign_organisation",
+      "rule": "tenantLabel",
+      "sha256": "1e676402fd711b95385d95b41c950d6faf6d9c0c7dcbde43b0d0f307d77f5eca",
+      "reason": "Selects members of a Directory Organisation entity as workflow approvers, alongside Site and Team membership."
+    },
+    {
+      "module": "workflow",
+      "language": "fr",
+      "key": "assign_organisation",
+      "rule": "tenantLabel",
+      "sha256": "fc1dfa7fbad2d24e4d1ed526c3f67dcbd37093cf04724e4fbf374945e2f28fe2",
+      "reason": "Selects members of a Directory Organisation entity as workflow approvers, alongside Site and Team membership."
+    }
+  ]
+}

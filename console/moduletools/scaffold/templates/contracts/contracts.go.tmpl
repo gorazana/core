@@ -1,0 +1,3 @@
+package contracts
+import ("context";"{{.Package}}/domain")
+type Repository interface {List(context.Context)([]domain.Item,error);Save(context.Context,domain.Item)error}

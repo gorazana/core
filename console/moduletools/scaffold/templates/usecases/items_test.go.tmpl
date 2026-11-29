@@ -1,0 +1,6 @@
+package usecases
+import ("context";"errors";"testing";"{{.Package}}/domain")
+type memory struct{items []domain.Item}
+func(m *memory)List(context.Context)([]domain.Item,error){return m.items,nil}
+func(m *memory)Save(_ context.Context,i domain.Item)error{m.items=append(m.items,i);return nil}
+func TestAuthorizationAndValidation(t *testing.T){repo:=&memory{};s:=Items{Repository:repo};ctx:=context.Background();if _,err:=s.List(ctx,Actor{});!errors.Is(err,domain.ErrForbidden){t.Fatal(err)};if err:=s.Save(ctx,Actor{},domain.Item{ID:"one",Name:"One"});!errors.Is(err,domain.ErrForbidden){t.Fatal(err)};a:=Actor{UserID:1,Allows:func(string)bool{return true}};if err:=s.Save(ctx,a,domain.Item{});!errors.Is(err,domain.ErrInvalid){t.Fatal(err)};if len(repo.items)!=0{t.Fatal("denied or invalid write reached repository")};if err:=s.Save(ctx,a,domain.Item{ID:"one",Name:"One"});err!=nil{t.Fatal(err)};items,err:=s.List(ctx,a);if err!=nil||len(items)!=1{t.Fatal(items,err)}}

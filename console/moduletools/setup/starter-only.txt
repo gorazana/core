@@ -1,0 +1,17 @@
+# Starter-only paths. starter:init removes them from a new product unless
+# --keep-starter-files is given (core/console/moduletools/setup/cleanup.go).
+#
+# One entry per line: a path relative to the repository root (a trailing
+# slash marks a directory), then the reason. Paths must stay inside the
+# repository; a missing path is not an error, so the cleanup is idempotent.
+# Kept documents mark starter-only prose with <!-- starter-only --> …
+# <!-- /starter-only --> lines; the cleanup removes those blocks too.
+
+docs/starter/                       The starter's plan history: phases, lanes, board, handover scripts, research and decision log.
+modules/examples/                   The reserved folder for unwired examples (the starter ships none since 2026-11-20); a product adds its own.
+tools/loadtest/                     The starter's load-test data generator and HTTP bench for measuring the starter itself.
+docs/security/remediation-plan.md   The starter's audit remediation plan and its board-approval gate (the ledgers it fed stay).
+modules/fixtures/a06fixture/        A discovery fixture that npm run modules:verify leaves behind only if it crashed.
+test-results/                       Local Playwright output from the starter's own runs (ignored by Git).
+playwright-report/                  Local Playwright report from the starter's own runs (ignored by Git).
+catalogue/                          The module catalogue (catalogue modules, catalogue.json, profiles); starter:init adds the chosen modules first, and module:add fetches later ones from the starter release.

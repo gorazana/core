@@ -1,0 +1,61 @@
+{
+  "name": "starter",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "npm run dev:all",
+    "dev:all": "node scripts/dev-launch.mjs",
+    "dev:server": "node scripts/dev-launch.mjs --no-vite --no-worker",
+    "dev:vite": "vite",
+    "dev:worker": "go run . artisan jobs:work",
+    "build": "node scripts/glyphs.mjs --check && tsc --noEmit && vite build",
+    "glyphs": "node scripts/glyphs.mjs",
+    "typecheck": "tsc --noEmit",
+    "lint": "node scripts/n25-page-audit.mjs --lint",
+    "test": "vitest run",
+    "e2e": "playwright test",
+    "types": "npm run modules:sync && tygo generate && npm run routes",
+    "routes": "go run . artisan routes:generate",
+    "modules:sync": "node scripts/modules-sync.mjs",
+    "modules:test": "node --test scripts/module-discovery.test.mjs",
+    "devserver:test": "node --test scripts/dev-server.test.mjs scripts/dev-launch.test.mjs",
+    "buildlogger:test": "node --test scripts/build-logger.test.mjs",
+    "audit:test": "node --test scripts/audit-triage.test.mjs",
+    "audit:triage": "node scripts/audit-triage.mjs",
+    "modules:verify": "sh scripts/test-module-discovery.sh",
+    "n25:audit": "node scripts/n25-page-audit.mjs --write",
+    "n25:test": "node --test scripts/n25-rules.test.mjs"
+  },
+  "dependencies": {
+    "@inertiajs/react": "^3.3.1",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.0",
+    "@playwright/test": "^1.55.0",
+    "@testing-library/jest-dom": "^6.6.0",
+    "@testing-library/react": "^16.3.0",
+    "@testing-library/user-event": "^14.6.0",
+    "@types/node": "^22.19.19",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react": "^5.0.0",
+    "axe-core": "^4.14.0",
+    "eslint": "^10.14.0",
+    "eslint-plugin-jsx-a11y": "^6.10.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "jsdom": "^31.0.1",
+    "postcss": "^8.5.32",
+    "typescript": "^5.8.3",
+    "typescript-eslint": "^8.72.2",
+    "vite": "^6.4.6",
+    "vitest": "^3.2.0"
+  },
+  "overrides": {
+    "eslint-plugin-jsx-a11y": {
+      "eslint": "$eslint"
+    },
+    "minimatch@^10": "^11.0.1"
+  }
+}

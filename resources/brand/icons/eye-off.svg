@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-labelledby="ui-eye-off-title">
+  <title id="ui-eye-off-title">eye-off</title>
+  <g fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M16 128s40-64 112-64 112 64 112 64-40 64-112 64S16 128 16 128Z" />
+    <circle cx="128" cy="128" r="28" />
+    <path d="m40 40 176 176" />
+  </g>
+</svg>

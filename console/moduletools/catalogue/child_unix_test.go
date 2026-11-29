@@ -1,0 +1,158 @@
+//go:build unix
+
+package catalogue
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"syscall"
+	"testing"
+	"time"
+
+	corecontracts "github.com/gorazana/core/contracts"
+)
+
+// These local shell processes model go run waiting for its compiled child.
+// The descendant retains stdout, so killing only the wrapper cannot finish
+// Cmd.Run until the descendant also exits or the pipe wait is bounded.
+func TestCatalogueChildrenStopDescendantsOnCancellation(t *testing.T) {
+	for _, test := range []struct {
+		name string
+		run  func(context.Context, string) error
+	}{
+		{"describe", func(ctx context.Context, root string) error { _, err := DescribeLive(ctx, root); return err }},
+		{"doctor", func(ctx context.Context, root string) error {
+			_, err := inspectDoctorDatabase(ctx, root, corecontracts.RetainedTableRequest{Tenant: []string{"archive_items"}})
+			return err
+		}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			pidFile := syntheticCatalogueGo(t, "wait \"$child\"\n")
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			root := t.TempDir()
+			done := make(chan error, 1)
+			go func() { done <- test.run(ctx, root) }()
+			_, descendant := awaitCatalogueChildPIDs(t, pidFile)
+			cancel()
+			select {
+			case err := <-done:
+				if !errors.Is(err, context.Canceled) {
+					t.Errorf("cancellation was lost: %v", err)
+				}
+			case <-time.After(4 * time.Second):
+				t.Error("cancellation left the caller blocked by a descendant's output pipe")
+				stopSyntheticCatalogueChild(pidFile)
+				select {
+				case <-done:
+				case <-time.After(time.Second):
+					t.Fatal("synthetic process did not stop after test cleanup")
+				}
+			}
+			assertCatalogueDescendantStopped(t, descendant)
+		})
+	}
+}
+
+func TestCatalogueChildBoundsPipeWaitAfterWrapperExit(t *testing.T) {
+	pidFile := syntheticCatalogueGo(t, "printf '%s\\n' '"+doctorWireFixture+"'\nexit 0\n")
+	type outcome struct {
+		results []corecontracts.RetainedTableResult
+		err     error
+	}
+	done := make(chan outcome, 1)
+	root := t.TempDir()
+	go func() {
+		results, err := inspectDoctorDatabase(t.Context(), root, corecontracts.RetainedTableRequest{Tenant: []string{"old_items"}})
+		done <- outcome{results, err}
+	}()
+	_, descendant := awaitCatalogueChildPIDs(t, pidFile)
+	select {
+	case result := <-done:
+		if result.err == nil || len(result.results) != 1 || len(result.results[0].Present) != 1 || result.results[0].Present[0] != "old_items" {
+			t.Fatalf("incomplete child must fail while retaining valid partial output: %#v; %v", result.results, result.err)
+		}
+	case <-time.After(4 * time.Second):
+		t.Error("exited wrapper left the caller waiting indefinitely for an inherited pipe")
+		stopSyntheticCatalogueChild(pidFile)
+		select {
+		case <-done:
+		case <-time.After(time.Second):
+			t.Fatal("synthetic process did not stop after test cleanup")
+		}
+	}
+	assertCatalogueDescendantStopped(t, descendant)
+}
+
+func syntheticCatalogueGo(t *testing.T, ending string) string {
+	t.Helper()
+	bin := t.TempDir()
+	pidFile := filepath.Join(bin, "pids")
+	script := "#!/bin/sh\nsleep 60 &\nchild=$!\nprintf '%s %s\\n' \"$$\" \"$child\" > \"$CATALOGUE_TEST_CHILD_PIDS\"\n" + ending
+	if err := os.WriteFile(filepath.Join(bin, "go"), []byte(script), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	t.Setenv("CATALOGUE_TEST_CHILD_PIDS", pidFile)
+	t.Cleanup(func() { stopSyntheticCatalogueChild(pidFile) })
+	return pidFile
+}
+
+func awaitCatalogueChildPIDs(t *testing.T, filename string) (int, int) {
+	t.Helper()
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) {
+		if parent, child := catalogueChildPIDs(filename); parent > 1 && child > 1 {
+			return parent, child
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatal("synthetic child did not report its process identifiers")
+	return 0, 0
+}
+
+func catalogueChildPIDs(filename string) (int, int) {
+	raw, _ := os.ReadFile(filename)
+	var parent, child int
+	_, _ = fmt.Sscanf(string(raw), "%d %d", &parent, &child)
+	return parent, child
+}
+
+func stopSyntheticCatalogueChild(filename string) {
+	parent, child := catalogueChildPIDs(filename)
+	for _, pid := range []int{child, parent} {
+		if pid > 1 {
+			_ = syscall.Kill(pid, syscall.SIGKILL)
+		}
+	}
+}
+
+func assertCatalogueDescendantStopped(t *testing.T, pid int) {
+	t.Helper()
+	deadline := time.Now().Add(time.Second)
+	for catalogueProcessRunning(pid) && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if catalogueProcessRunning(pid) {
+		t.Error("diagnostic returned while its descendant was still running")
+	}
+}
+
+func catalogueProcessRunning(pid int) bool {
+	if syscall.Kill(pid, 0) != nil {
+		return false
+	}
+	// Linux containers may not immediately reap adopted children. A zombie
+	// has stopped running and cannot retain the diagnostic output pipe.
+	stat, err := os.ReadFile(fmt.Sprintf("/proc/%d/stat", pid))
+	if err != nil {
+		return true
+	}
+	fields := strings.Fields(string(stat[bytes.LastIndexByte(stat, ')')+1:]))
+	return len(fields) == 0 || fields[0] != "Z"
+}

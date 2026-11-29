@@ -1,0 +1,3 @@
+package domain
+import "testing"
+func TestItemValidation(t *testing.T){for _,i:=range []Item{ {},{ID:"../bad",Name:"Name"},{ID:"valid",Name:" "}}{if i.Validate()==nil{t.Fatal("invalid item accepted")}};if (Item{ID:"one",Name:"One"}).Validate()!=nil{t.Fatal("valid item rejected")}}

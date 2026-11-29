@@ -1,0 +1,86 @@
+package config
+
+import (
+	"github.com/goravel/framework/contracts/filesystem"
+	"github.com/goravel/framework/support/path"
+
+	"github.com/gorazana/core/facades"
+	corefilesystem "github.com/gorazana/core/filesystem"
+)
+
+func init() {
+	config := facades.Config()
+	config.Add("filesystems", map[string]any{
+		// Default Filesystem Disk
+		//
+		// Here you may specify the default filesystem disk that should be used
+		// by the framework. The "local" disk, as well as a variety of cloud
+		// based disks are available to your application. Just store away!
+		//
+		// "local" unless FILESYSTEM_DISK names another disk below. The health
+		// probe and, unless FILES_DISK is set, the Files module follow it.
+		"default": config.Env("FILESYSTEM_DISK", "local"),
+
+		// Filesystem Disks
+		//
+		// Here you may configure as many filesystem "disks" as you wish, and you
+		// may even configure multiple disks of the same driver. Defaults have
+		// been set up for each driver as an example of the required values.
+		//
+		// Supported Drivers: "local", "custom"
+		//
+		// "s3" (Amazon S3) and "r2" (Cloudflare R2, S3-compatible) use the
+		// installed goravel/s3 driver, built by core/filesystem.ObjectDisk
+		// behind a thin decorator that confirms deletes, encodes copy
+		// sources and refuses DeleteDirectory. Both are empty until their variables
+		// are set, and a disk is built only when something first names it
+		// (FILES_DISK, TENANT_LOGO_DISK, DATA_EXCHANGE_DISKS, FILESYSTEM_DISK),
+		// so no credential is needed while they are unused. Building a disk
+		// makes no request. The driver refuses a disk without key, secret,
+		// region, bucket and url; "r2" is also refused without its endpoint.
+		// See docs/object-storage.md.
+		"disks": map[string]any{
+			"local": map[string]any{
+				"driver": "local",
+				"root":   path.Storage("app"),
+			},
+			"public": map[string]any{
+				"driver": "local",
+				"root":   path.Storage("app/public"),
+				"url":    config.Env("APP_URL", "").(string) + "/storage",
+			},
+			"s3": map[string]any{
+				"driver": "custom",
+				"key":    config.Env("AWS_ACCESS_KEY_ID", ""),
+				"secret": config.Env("AWS_ACCESS_KEY_SECRET", ""),
+				"region": config.Env("AWS_REGION", ""),
+				"bucket": config.Env("AWS_BUCKET", ""),
+				"url":    config.Env("AWS_URL", ""),
+				// Optional: temporary session token, another S3-compatible
+				// endpoint, a CDN address for Url() and a canned object ACL.
+				"token":             config.Env("AWS_SESSION_TOKEN", ""),
+				"endpoint":          config.Env("AWS_ENDPOINT", ""),
+				"cdn":               config.Env("AWS_CDN", ""),
+				"object_canned_acl": config.Env("AWS_OBJECT_CANNED_ACL", ""),
+				"via": func() (filesystem.Driver, error) {
+					return corefilesystem.ObjectDisk("s3", false)
+				},
+			},
+			"r2": map[string]any{
+				"driver": "custom",
+				"key":    config.Env("R2_ACCESS_KEY_ID", ""),
+				"secret": config.Env("R2_ACCESS_KEY_SECRET", ""),
+				// R2 signs every request with the region "auto".
+				"region": config.Env("R2_REGION", "auto"),
+				"bucket": config.Env("R2_BUCKET", ""),
+				"url":    config.Env("R2_URL", ""),
+				// https://<account id>.r2.cloudflarestorage.com
+				"endpoint": config.Env("R2_ENDPOINT", ""),
+				"cdn":      config.Env("R2_CDN", ""),
+				"via": func() (filesystem.Driver, error) {
+					return corefilesystem.ObjectDisk("r2", true)
+				},
+			},
+		},
+	})
+}

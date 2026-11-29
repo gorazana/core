@@ -1,0 +1,236 @@
+package catalogue
+
+import (
+	"crypto/sha256"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+)
+
+func TestVocabularyChecksConfiguredAndDeveloperWordsInValuesOnly(t *testing.T) {
+	root, manifests := commandFixture(t)
+	entry := InventoryEntry{Key: "payroll", Group: "hr", Path: "modules/hr/payroll", Manifest: &manifests[0]}
+	t.Setenv("APP_NAME", "Synthetic Hidden Brand")
+	t.Setenv("APP_TENANT_LABEL", "SyntheticUnit")
+	t.Setenv("APP_TENANT_LABEL_PLURAL", "SyntheticUnits")
+	writeVocabularyLanguage(t, root, entry.Path, "en", map[string]string{
+		"app_name": "Payroll", "tenant.key": "{tenantLabel} {tenantLabelPlural} {productName} {tenant}",
+		"brand": "Welcome to Synthetic Hidden Brand", "configured": "Choose a SyntheticUnit", "default": "Your organisation",
+		"developer": "Switch tenants", "industry": "Pay the student", "boundary": "Restart the startermotor; patience is helpful.",
+	})
+	diagnostics, coverage := CheckVocabulary(root, []InventoryEntry{entry})
+	for _, key := range []string{"brand", "configured", "default", "developer", "industry"} {
+		if !slices.ContainsFunc(diagnostics, func(d Diagnostic) bool { return strings.Contains(d.Message, "message "+key+" ") }) {
+			t.Fatalf("missing vocabulary finding for %s: %v", key, diagnostics)
+		}
+	}
+	for _, d := range diagnostics {
+		if strings.Contains(d.Message, "message tenant.key ") || strings.Contains(d.Message, "message boundary ") {
+			t.Fatalf("matched identifier/placeholder/partial word: %v", d)
+		}
+	}
+	encoded, _ := json.Marshal(diagnostics)
+	if strings.Contains(string(encoded), "Synthetic Hidden Brand") || strings.Contains(string(encoded), "SyntheticUnit") || len(coverage) == 0 {
+		t.Fatalf("configuration values leaked or coverage omitted: %s", encoded)
+	}
+}
+
+func TestVocabularyExceptionIsExactReviewedAndInvalidatedByTextChanges(t *testing.T) {
+	root, manifests := commandFixture(t)
+	entry := InventoryEntry{Key: "payroll", Group: "hr", Path: "modules/hr/payroll", Manifest: &manifests[0]}
+	text := "Partner organisations"
+	writeVocabularyLanguage(t, root, entry.Path, "en", map[string]string{"app_name": "Payroll", "partners": text})
+	policy := map[string]any{"schema": 1, "exceptions": []map[string]any{{
+		"module": "payroll", "language": "en", "key": "partners", "rule": "tenantLabelPlural",
+		"sha256": fmt.Sprintf("%x", sha256.Sum256([]byte(text))), "reason": "This synthetic field refers to separate partner directory records, not the organisation being managed.",
+	}}}
+	raw, _ := json.Marshal(policy)
+	file := filepath.Join(root, "core/console/moduletools/catalogue/vocabulary-policy.json")
+	if err := os.WriteFile(file, raw, 0644); err != nil {
+		t.Fatal(err)
+	}
+	if diagnostics, _ := CheckVocabulary(root, []InventoryEntry{entry}); len(diagnostics) != 0 {
+		t.Fatal(diagnostics)
+	}
+	writeVocabularyLanguage(t, root, entry.Path, "en", map[string]string{"app_name": "Payroll", "partners": "Your organisations"})
+	diagnostics, _ := CheckVocabulary(root, []InventoryEntry{entry})
+	if !slices.ContainsFunc(diagnostics, func(d Diagnostic) bool { return d.Code == "vocabulary.exception_stale" }) || !slices.ContainsFunc(diagnostics, func(d Diagnostic) bool { return d.Code == "vocabulary.tenantLabelPlural" }) {
+		t.Fatalf("changed copy retained an exception: %v", diagnostics)
+	}
+}
+
+func TestVocabularyChecksFrenchAndDoesNotExemptDeveloperWordsByIndustry(t *testing.T) {
+	root, manifests := commandFixture(t)
+	entry := InventoryEntry{Key: "payroll", Group: "hr", Path: "modules/hr/payroll", Manifest: &manifests[0]}
+	writeVocabularyLanguage(t, root, entry.Path, "fr", map[string]string{"app_name": "Paie", "example": "Les élèves et les étudiants", "technical": "Les locataires"})
+	diagnostics, _ := CheckVocabulary(root, []InventoryEntry{entry})
+	if !slices.ContainsFunc(diagnostics, func(d Diagnostic) bool { return d.Code == "vocabulary.industry.student" }) {
+		t.Fatalf("accented French word not checked: %v", diagnostics)
+	}
+	manifests[0].Vocabulary = "industry:education"
+	diagnostics, _ = CheckVocabulary(root, []InventoryEntry{entry})
+	if slices.ContainsFunc(diagnostics, func(d Diagnostic) bool { return strings.HasPrefix(d.Code, "vocabulary.industry.") }) || !slices.ContainsFunc(diagnostics, func(d Diagnostic) bool { return d.Code == "vocabulary.developer.tenant" }) {
+		t.Fatalf("industry exemption changed ordinary-user developer vocabulary policy: %v", diagnostics)
+	}
+}
+
+func writeVocabularyLanguage(t *testing.T, root, directory, language string, values map[string]string) {
+	t.Helper()
+	raw, err := json.Marshal(values)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, directory, "resources/lang", language+".json"), raw, 0644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// Help article Markdown has no label interpolation, so its prose is checked
+// like catalogue values; link targets, URLs and code stay technical.
+func TestVocabularyChecksHelpArticleProseButNotLinksOrCode(t *testing.T) {
+	root, manifests := commandFixture(t)
+	entry := InventoryEntry{Key: "payroll", Group: "hr", Path: "modules/hr/payroll", Manifest: &manifests[0]}
+	articles := map[string]string{
+		"branding/en.md":  "# Review the name\n\nReview the saved name and logo on your tenant profile.\n",
+		"technical/en.md": "# Safe\n\nUse `tenant_id` only in code.\n\n```\ntenant:migrate\n```\n\nSee <https://example.test/tenants> and https://example.test/tenant.\n\n[Open the managed spaces](/admin/tenants \"tenants\")\n",
+		"technical/fr.md": "# Sûr\n\nEnvoyez maintenant. [Ouvrir](/admin/tenants)\n",
+		"local/fr.md":     "# Locataires\n\nLes locataires gèrent leur espace.\n",
+	}
+	for name, content := range articles {
+		file := filepath.Join(root, entry.Path, "providers/help_articles", name)
+		if err := os.MkdirAll(filepath.Dir(file), 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(file, []byte(content), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	diagnostics, coverage := CheckVocabulary(root, []InventoryEntry{entry})
+	found := map[string]bool{}
+	for _, d := range diagnostics {
+		if d.Code == "vocabulary.developer.tenant" {
+			found[d.Path] = true
+		}
+	}
+	base := entry.Path + "/providers/help_articles/"
+	if !found[base+"branding/en.md"] || !found[base+"local/fr.md"] || len(found) != 2 {
+		t.Fatalf("help article prose findings = %v (all: %v)", found, diagnostics)
+	}
+	if !strings.Contains(strings.Join(coverage, " "), " 4 help article files") {
+		t.Fatalf("coverage omits help articles: %v", coverage)
+	}
+	// A reviewed exception binds the exact article source.
+	raw := articles["branding/en.md"]
+	policy := map[string]any{"schema": 1, "exceptions": []map[string]any{{
+		"module": "payroll", "language": "en", "key": "help_article:branding", "rule": "developer.tenant",
+		"sha256": fmt.Sprintf("%x", sha256.Sum256([]byte(raw))), "reason": "Synthetic reviewed exception for a fixture article.",
+	}}}
+	encoded, _ := json.Marshal(policy)
+	if err := os.WriteFile(filepath.Join(root, "core/console/moduletools/catalogue/vocabulary-policy.json"), encoded, 0644); err != nil {
+		t.Fatal(err)
+	}
+	diagnostics, _ = CheckVocabulary(root, []InventoryEntry{entry})
+	if slices.ContainsFunc(diagnostics, func(d Diagnostic) bool { return d.Path == base+"branding/en.md" }) {
+		t.Fatalf("exact reviewed article exception was not applied: %v", diagnostics)
+	}
+	// Editing or removing the article invalidates the exception, reported
+	// against the article rather than the language catalogue.
+	stale := func(want string) {
+		t.Helper()
+		diagnostics, _ := CheckVocabulary(root, []InventoryEntry{entry})
+		if !slices.ContainsFunc(diagnostics, func(d Diagnostic) bool {
+			return d.Code == "vocabulary.exception_stale" && d.Path == base+"branding/en.md" && strings.Contains(d.Message, "help article branding ")
+		}) || !slices.ContainsFunc(diagnostics, func(d Diagnostic) bool { return d.Code == want }) {
+			t.Fatalf("stale article exception misreported: %v", diagnostics)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(root, base, "branding/en.md"), []byte(raw+"\nUpdated.\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	stale("vocabulary.developer.tenant")
+	if err := os.Remove(filepath.Join(root, base, "branding/en.md")); err != nil {
+		t.Fatal(err)
+	}
+	stale("vocabulary.exception_stale")
+}
+
+// The repository's own help articles must pass the same check: they are
+// ordinary-user copy, including staff administration pages.
+func TestRepositoryHelpArticlesUseEverydayVocabulary(t *testing.T) {
+	root, err := filepath.Abs("../../../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	inventory, err := ReadInventory(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Source defaults only: a developer's .env or shell labels must not
+	// change the result (the artisan check still reviews those).
+	diagnostics, _ := checkVocabulary(root, inventory.Installed, false)
+	for _, d := range diagnostics {
+		if strings.Contains(d.Path, "/help_articles/") {
+			t.Errorf("%s %s: %s", d.Code, d.Path, d.Message)
+		}
+	}
+}
+
+// The source-only variant ignores .env and process labels; the artisan check
+// still reports a deployer's configured label.
+func TestVocabularySourceOnlyIgnoresDeploymentLabels(t *testing.T) {
+	root, manifests := commandFixture(t)
+	entry := InventoryEntry{Key: "payroll", Group: "hr", Path: "modules/hr/payroll", Manifest: &manifests[0]}
+	t.Setenv("APP_TENANT_LABEL", "Space")
+	if err := os.WriteFile(filepath.Join(root, ".env"), []byte("APP_NAME=Workspace\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(root, entry.Path, "providers/help_articles/domain/en.md")
+	if err := os.MkdirAll(filepath.Dir(file), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file, []byte("# Domain\n\nOpen the managed space in your workspace.\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	deployed, _ := CheckVocabulary(root, []InventoryEntry{entry})
+	for _, code := range []string{"vocabulary.tenantLabel", "vocabulary.productName"} {
+		if !slices.ContainsFunc(deployed, func(d Diagnostic) bool { return d.Code == code }) {
+			t.Fatalf("deployment check lost %s: %v", code, deployed)
+		}
+	}
+	source, _ := checkVocabulary(root, []InventoryEntry{entry}, false)
+	if slices.ContainsFunc(source, func(d Diagnostic) bool {
+		return d.Code == "vocabulary.tenantLabel" || d.Code == "vocabulary.productName"
+	}) {
+		t.Fatalf("source-only check used deployment labels: %v", source)
+	}
+}
+
+// A reviewed exception for a configured label is not needed once a product
+// names its organisations differently (starter:init, then module:add): it is
+// not reported as unused. Fixed rules still report unused exceptions.
+func TestVocabularyLabelExceptionMayGoUnusedUnderAnotherLabel(t *testing.T) {
+	root, manifests := commandFixture(t)
+	entry := InventoryEntry{Key: "payroll", Group: "hr", Path: "modules/hr/payroll", Manifest: &manifests[0]}
+	text := "Partner teams"
+	writeVocabularyLanguage(t, root, entry.Path, "en", map[string]string{"app_name": "Payroll", "partners": text})
+	digest := fmt.Sprintf("%x", sha256.Sum256([]byte(text)))
+	for rule, wantUnused := range map[string]bool{"tenantLabelPlural": false, "developer.tenant": true} {
+		policy := map[string]any{"schema": 1, "exceptions": []map[string]any{{
+			"module": "payroll", "language": "en", "key": "partners", "rule": rule, "sha256": digest,
+			"reason": "This synthetic field refers to separate partner directory records, not the organisation being managed.",
+		}}}
+		raw, _ := json.Marshal(policy)
+		if err := os.WriteFile(filepath.Join(root, "core/console/moduletools/catalogue/vocabulary-policy.json"), raw, 0644); err != nil {
+			t.Fatal(err)
+		}
+		diagnostics, _ := CheckVocabulary(root, []InventoryEntry{entry})
+		unused := slices.ContainsFunc(diagnostics, func(d Diagnostic) bool { return d.Code == "vocabulary.exception_unused" })
+		if unused != wantUnused {
+			t.Fatalf("%s: unused reported %v, want %v: %v", rule, unused, wantUnused, diagnostics)
+		}
+	}
+}

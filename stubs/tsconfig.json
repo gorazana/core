@@ -1,0 +1,72 @@
+{
+  "compilerOptions": {
+    "target": "ES2020",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "jsx": "react-jsx",
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "esModuleInterop": true,
+    "lib": [
+      "ES2020",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "types": [
+      "node",
+      "vite/client",
+      "@testing-library/jest-dom"
+    ],
+    "skipLibCheck": true,
+    "noEmit": true,
+    "baseUrl": ".",
+    "paths": {
+      "@core/*": [
+        "core/resources/js/*"
+      ],
+      "@tests/e2e/fixtures": [
+        "tests/e2e/fixtures.ts"
+      ],
+      "@access/*": [
+        "modules/identity/access/resources/js/*"
+      ],
+      "@audit/*": [
+        "modules/compliance/audit/resources/js/*"
+      ],
+      "@files/*": [
+        "modules/content/files/resources/js/*"
+      ],
+      "@jobs/*": [
+        "modules/platform/jobs/resources/js/*"
+      ],
+      "@localisation/*": [
+        "modules/platform/localisation/resources/js/*"
+      ],
+      "@notifications/*": [
+        "modules/collaboration/notifications/resources/js/*"
+      ],
+      "@settings/*": [
+        "modules/platform/settings/resources/js/*"
+      ],
+      "@tenancy/*": [
+        "modules/platform/tenancy/resources/js/*"
+      ]
+    }
+  },
+  "include": [
+    "core/resources/js/**/*",
+    "modules/**/resources/js/**/*",
+    "modules/**/tests/e2e/**/*.ts",
+    "vite.config.ts",
+    "playwright.config.ts",
+    "tests/e2e/**/*"
+  ],
+  "exclude": [
+    "node_modules",
+    "public/build",
+    "modules/examples/**",
+    "catalogue/**"
+  ]
+}

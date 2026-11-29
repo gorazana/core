@@ -1,0 +1,48 @@
+// Package appkey lets starter:init and the file-only catalogue commands start
+// on a fresh clone before .env and APP_KEY exist. File-only commands are
+// dispatched before application boot; starter:init can create its environment.
+//
+// Goravel verifies APP_KEY when the configuration is first resolved, which
+// happens in the package initialisers of starter/config, and only exempts its
+// own whitelist (key:generate, list, about, …). Go initialises the packages
+// that are ready in import-path order; this package depends only on Goravel's
+// support package and sorts before starter/config, so its init runs first.
+// main imports it for that side effect.
+package appkey
+
+import (
+	"os"
+
+	"github.com/goravel/framework/support"
+)
+
+// Command is the installation command started without an application key.
+const Command = "starter:init"
+
+func init() {
+	if Requested(os.Args) {
+		support.DontVerifyAppKey = true
+	}
+}
+
+// Requested reports whether args run installation or one of the four exact
+// file-only catalogue commands. Never exempt a module:* namespace or mutation.
+func Requested(args []string) bool {
+	artisan := false
+	for _, arg := range args[min(1, len(args)):] {
+		switch {
+		case arg == "artisan":
+			artisan = true
+		case artisan && len(arg) > 0 && arg[0] == '-':
+			continue
+		case artisan:
+			switch arg {
+			case Command, "module:list", "module:show", "module:check", "module:doctor":
+				return true
+			default:
+				return false
+			}
+		}
+	}
+	return false
+}

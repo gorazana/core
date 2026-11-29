@@ -1,0 +1,149 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Enterprise Starter module manifest",
+  "$comment": "Structural contract. Go validation additionally applies the shared reserved-name rules, requires configRoot to equal key and defaultGroup to differ from key, and rejects repeated environment names. Ownership, dependency closure and starter compatibility checks are separate.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema", "key", "area", "version", "title", "summary", "defaultGroup", "starter",
+    "requires", "conflicts", "provides", "runtimeRequires", "configRoot", "env",
+    "settings", "permissions", "tables", "migrations", "seeders", "routes", "launcher",
+    "icons", "catalogue", "registries", "licences", "legacyNames", "vocabulary", "data"
+  ],
+  "properties": {
+    "schema": { "const": 1 },
+    "key": { "$ref": "#/$defs/name" },
+    "area": { "$ref": "#/$defs/text", "description": "Documentation area; it does not install or activate modules." },
+    "version": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-((0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(\\.(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*))?(\\+[0-9A-Za-z-]+(\\.[0-9A-Za-z-]+)*)?$",
+      "examples": ["1.0.0"]
+    },
+    "title": { "$ref": "#/$defs/text" },
+    "summary": { "$ref": "#/$defs/text" },
+    "defaultGroup": { "$ref": "#/$defs/name" },
+    "starter": { "$ref": "#/$defs/text", "description": "Supported starter version range.", "examples": [">=1.0.0"] },
+    "requires": { "$ref": "#/$defs/dependencies" },
+    "enhances": { "$ref": "#/$defs/dependencies" },
+    "conflicts": { "$ref": "#/$defs/moduleKeys" },
+    "provides": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["bindings", "corePorts"],
+      "properties": {
+        "bindings": { "$ref": "#/$defs/names" },
+        "corePorts": { "$ref": "#/$defs/names", "description": "Shared ports provided from core/contracts." }
+      }
+    },
+    "runtimeRequires": { "$ref": "#/$defs/names", "description": "Mandatory container binding names resolved at runtime; module owners are recorded in requires.modules." },
+    "configRoot": { "$ref": "#/$defs/name", "description": "Must equal the module key." },
+    "env": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/environment" }
+    },
+    "settings": { "$ref": "#/$defs/names" },
+    "permissions": { "$ref": "#/$defs/names" },
+    "tables": { "$ref": "#/$defs/scopedNames" },
+    "migrations": { "$ref": "#/$defs/scopedNames" },
+    "seeders": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["required", "demo"],
+      "properties": {
+        "required": { "$ref": "#/$defs/names" },
+        "demo": { "$ref": "#/$defs/names", "description": "Opt-in synthetic seeders; never ordinary db:seed requirements." }
+      }
+    },
+    "routes": {
+      "description": "Exact observed route patterns grouped by class; broader ownership prefixes are not inferred.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["web", "api", "admin"],
+      "properties": {
+        "web": { "$ref": "#/$defs/names" },
+        "api": { "$ref": "#/$defs/names" },
+        "admin": { "$ref": "#/$defs/names" }
+      }
+    },
+    "launcher": { "$ref": "#/$defs/names" },
+    "icons": { "$ref": "#/$defs/names" },
+    "catalogue": { "$ref": "#/$defs/text" },
+    "registries": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["jobTypes", "auditTypes", "features", "scheduledTasks", "sequences"],
+      "properties": {
+        "jobTypes": { "$ref": "#/$defs/names" },
+        "auditTypes": { "$ref": "#/$defs/names" },
+        "features": { "$ref": "#/$defs/names" },
+        "scheduledTasks": { "$ref": "#/$defs/names" },
+        "sequences": { "$ref": "#/$defs/names" }
+      }
+    },
+    "licences": {
+      "type": "array",
+      "uniqueItems": true,
+      "description": "Third-party licence file paths, relative to the module root and separated with forward slashes; no URLs or parent traversal.",
+      "items": {
+        "type": "string",
+        "pattern": "^(?!\\.{1,2}(?:/|$))(?!.*\/\\.{1,2}(?:/|$))[^/\\\\:\\u0000-\\u001f\\u007f-\\u009f]+(?:/[^/\\\\:\\u0000-\\u001f\\u007f-\\u009f]+)*$"
+      }
+    },
+    "legacyNames": { "$ref": "#/$defs/names", "description": "Explicit grandfathered identifiers; new modules leave this empty." },
+    "vocabulary": { "type": "string", "pattern": "^(neutral|industry:[a-z][a-z0-9_-]*)$" },
+    "data": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["retainable"],
+      "properties": { "retainable": { "type": "boolean" } }
+    },
+    "kind": { "const": "glue" },
+    "autoWith": { "$ref": "#/$defs/moduleKeys" }
+  },
+  "allOf": [
+    {
+      "if": { "required": ["kind"], "properties": { "kind": { "const": "glue" } } },
+      "then": { "required": ["autoWith"], "properties": { "autoWith": { "minItems": 2 } } },
+      "else": { "properties": { "autoWith": { "maxItems": 0 } } }
+    }
+  ],
+  "$defs": {
+    "text": { "type": "string", "minLength": 1, "pattern": "\\S" },
+    "name": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,31}$", "description": "Reserved-name checks also use core/module.ValidateKey or ValidateGroup." },
+    "names": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/text" } },
+    "moduleKeys": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/name" } },
+    "dependencies": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["modules", "bindings"],
+      "properties": {
+        "modules": { "$ref": "#/$defs/moduleKeys" },
+        "bindings": { "$ref": "#/$defs/names" }
+      }
+    },
+    "scopedNames": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["landlord", "tenant"],
+      "properties": {
+        "landlord": { "$ref": "#/$defs/names" },
+        "tenant": { "$ref": "#/$defs/names" }
+      }
+    },
+    "environment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "required", "secret"],
+      "properties": {
+        "name": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*$" },
+        "default": {
+          "type": ["string", "number", "boolean", "null"],
+          "description": "Static declared scalar only. Absence means no static default is documented; false, zero, empty string and explicit null are preserved. Never export resolved environment values."
+        },
+        "required": { "type": "boolean" },
+        "secret": { "type": "boolean" }
+      }
+    }
+  }
+}

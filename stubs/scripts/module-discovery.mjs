@@ -1,0 +1,124 @@
+import { readdirSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { dirname, resolve, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+
+// Core prop types that module props may embed (core/http).
+export const sharedCoreTypes = ['Pager','PageLink','PageSize', 'HelpArticleView', 'RegisterView']
+export const projectRoot = fileURLToPath(new URL('../', import.meta.url))
+// Generated from core/module/names.go by go generate ./core/module.
+const nameRules = JSON.parse(readFileSync(new URL('./module-names.json', import.meta.url), 'utf8'))
+const namePattern = new RegExp(nameRules.pattern)
+export const reservedNames = Object.keys(nameRules.reserved).sort()
+const validateName = (role, name) => {
+ const match = name.match(namePattern)
+ // JavaScript's $ can match before a final newline; Go's cannot.
+ if (!match || match[0] !== name) throw new Error(`${role} ${JSON.stringify(name)} is invalid: use lowercase letters, digits and "_", begin with a letter, at most 32`)
+ const reason = Object.hasOwn(nameRules.reserved, name) ? nameRules.reserved[name]
+  : role === 'key' && Object.hasOwn(nameRules.keyOnlyReserved, name) ? nameRules.keyOnlyReserved[name] : undefined
+ if (reason) throw new Error(`${role} ${JSON.stringify(name)} is reserved: it is ${reason}`)
+}
+// The modules/ group that holds examples; they are not application modules.
+export const examplesGroup = 'examples'
+const skipped = (name) => name.startsWith('.') || name === 'node_modules'
+const isModule = (directory) => existsSync(join(directory, 'module.go'))
+const subdirectories = (directory) => readdirSync(directory, {withFileTypes:true}).filter(entry=>entry.isDirectory()&&!skipped(entry.name)).map(entry=>entry.name).sort()
+
+// moduleDirectories mirrors core/module.Directories: a module is a directory
+// holding module.go, at modules/<key> or one group level down at
+// modules/<group>/<key>; the key is the directory's base name. modules/examples
+// is skipped. Duplicate keys, a key equal to a group name, reserved and
+// malformed names are refused. Values are repository-relative paths.
+export function moduleDirectories(root = projectRoot) {
+ const base = join(root, 'modules')
+ if (!existsSync(base)) return {}
+ const dirs = {}
+ const groups = new Set()
+ const add = (key, directory) => {
+  validateName('key', key)
+  if (Object.hasOwn(dirs, key)) throw new Error(`Module key ${key} is held by ${dirs[key]} and ${directory}`)
+  dirs[key] = directory
+ }
+ for (const name of subdirectories(base)) {
+  if (isModule(join(base, name))) { add(name, `modules/${name}`); continue }
+  if (name === examplesGroup) continue
+  for (const child of subdirectories(join(base, name))) {
+   if (isModule(join(base, name, child))) { validateName('group', name); groups.add(name); add(child, `modules/${name}/${child}`) }
+  }
+ }
+ for (const group of [...groups].sort()) {
+  if (Object.hasOwn(dirs, group)) throw new Error(`Module key ${group} (${dirs[group]}) equals a group directory name`)
+ }
+ return Object.fromEntries(Object.entries(dirs).sort(([a],[b])=>a<b?-1:a>b?1:0))
+}
+export function discoverModules(root = projectRoot) {
+ return Object.keys(moduleDirectories(root)).sort()
+}
+export function moduleAliases(root = projectRoot) {
+ return Object.fromEntries([
+  ['@core', resolve(root,'core/resources/js')],
+  ...Object.entries(moduleDirectories(root)).map(([name,directory])=>[`@${name}`,resolve(root,`${directory}/resources/js`)])
+ ])
+}
+// The tsconfig include entry for module sources (flat or grouped) and the
+// exclude entry that keeps examples out of the application's type check.
+export const moduleInclude = 'modules/**/resources/js/**/*'
+const moduleBrowserTests = 'modules/**/tests/e2e/**/*.ts'
+export const examplesExclude = 'modules/examples/**'
+// Catalogue modules (catalogue/<group>/<key>) are source for module:add:
+// never discovered, type-checked, linted or bundled until installed.
+export const catalogueExclude = 'catalogue/**'
+export function syncModules(root = projectRoot) {
+ const dirs = moduleDirectories(root)
+ const names = Object.keys(dirs)
+ const modulePath = readFileSync(join(root,'go.mod'),'utf8').match(/^module\s+(\S+)\s*$/m)?.[1]
+ if (!modulePath || modulePath.startsWith('"')) throw new Error('Expected an unquoted Go module path in go.mod')
+ const config = JSON.parse(readFileSync(join(root,'tsconfig.json'),'utf8'))
+ config.compilerOptions ??= {}
+ config.compilerOptions.paths = Object.fromEntries([
+  ['@core/*',['core/resources/js/*']],
+  ['@tests/e2e/fixtures',['tests/e2e/fixtures.ts']],
+  ...names.map(name=>[`@${name}/*`,[`${dirs[name]}/resources/js/*`]])
+ ])
+ // Keep module sources and browser specs in the TypeScript check after moves.
+ const include = (config.include ?? []).filter(entry=>!entry.startsWith('modules/'))
+ const coreIndex = include.indexOf('core/resources/js/**/*')
+ include.splice(coreIndex < 0 ? include.length : coreIndex + 1, 0, moduleInclude, moduleBrowserTests)
+ config.include = include
+ config.exclude ??= []
+ for (const entry of [examplesExclude, catalogueExclude]) if (!config.exclude.includes(entry)) config.exclude.push(entry)
+ const packages = [['github.com/gorazana/core/http','core/resources/js/types/generated.ts']]
+ for (const name of names) {
+  const views=join(root,`${dirs[name]}/http/props`)
+  if (existsSync(views) && readdirSync(views).some(file=>file.endsWith('.go')&&!file.endsWith('_test.go'))) {
+   packages.push([`${dirs[name]}/http/props`,`${dirs[name]}/resources/js/types/generated.ts`])
+  }
+ }
+ // Module props may use core's shared prop types through the corehttp alias.
+ const coreTypes = sharedCoreTypes.map(type=>`      corehttp.${type}: "corehttp.${type}"\n`).join('')
+ const moduleTypes = `    frontmatter: |\n      import type * as corehttp from '@core/types/generated'\n    type_mappings:\n${coreTypes}`
+ const yaml = '# Generated by npm run modules:sync. Do not edit by hand.\npackages:\n'+packages.map(([path,output],index)=>`  - path: ${JSON.stringify(path.startsWith("github.com/") ? path : `${modulePath}/${path}`)}\n    output_path: ${JSON.stringify(output)}\n${index>0?moduleTypes:''}`).join('')
+ const outputs={'tsconfig.json':JSON.stringify(config,null,2)+'\n','tygo.yaml':yaml}
+ // Compose starter-only development generators without adding runtime module
+ // imports. Product checkouts have no load-test command after starter:init.
+ const loadTool = join('tools', 'loadtest')
+ if (existsSync(join(root,loadTool,'main.go'))) {
+  const generatorImports = Object.values(dirs).map(directory=>`${directory}/tests/loadtest`).filter(directory=>{
+   const full = join(root,directory)
+   return existsSync(full) && readdirSync(full).some(file=>file.endsWith('.go')&&!file.endsWith('_test.go'))
+  }).sort()
+  const imports = generatorImports.map(directory=>`\t_ ${JSON.stringify(`${modulePath}/${directory}`)}\n`).join('')
+  outputs[join(loadTool,'catalogue','modules.generated.go')] = '// Code generated by npm run modules:sync. DO NOT EDIT.\n\npackage catalogue\n'+
+   (imports ? `\nimport (\n${imports})\n` : '')
+ }
+ const changed=[]
+ for (const [name,content] of Object.entries(outputs)) {
+  const filename=join(root,name)
+  if (!existsSync(filename)||readFileSync(filename,'utf8')!==content) {
+   mkdirSync(dirname(filename),{recursive:true})
+   writeFileSync(filename,content)
+   changed.push(name)
+  }
+ }
+ return changed
+}

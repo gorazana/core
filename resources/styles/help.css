@@ -1,0 +1,80 @@
+/* Shared Help presentation; every visual value belongs to the brand token scale. */
+.ui-checklist-card { overflow-wrap: anywhere; }
+.ui-help-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ui-space-2); margin-block-start: var(--ui-space-3); }
+.ui-help-task { min-width: 0; }
+.ui-help-task h3 { margin: 0; font: var(--ui-weight-medium) var(--ui-text-body)/var(--ui-leading-normal) var(--ui-font-body); }
+.ui-help-task p { margin-block: var(--ui-space-1); }
+.ui-help-task-state { color: var(--ui-muted); font-size: var(--ui-text-small); }
+.ui-help-progress { display: block; width: 100%; height: var(--ui-space-1-5); margin-block-end: var(--ui-space-4); border: 0; border-radius: var(--ui-radius-pill); overflow: hidden; background: var(--ui-chrome); accent-color: var(--ui-success); }
+.ui-help-progress::-webkit-progress-bar { background: var(--ui-chrome); }
+.ui-help-progress::-webkit-progress-value { background: var(--ui-success); }
+.ui-help-progress::-moz-progress-bar { background: var(--ui-success); }
+.ui-checklist-card > .ui-button { margin-block-start: var(--ui-space-4); }
+.ui-help-link { display: inline-flex; align-items: center; gap: var(--ui-space-1); color: var(--ui-accent); }
+.ui-help-tabs { display: flex; gap: var(--ui-space-1); flex-wrap: wrap; border-block-end: var(--ui-border-width) solid var(--ui-line); margin-block-end: var(--ui-space-5); }
+.ui-help-tabs > button { padding: var(--ui-space-3) var(--ui-space-2); background: var(--ui-surface); color: var(--ui-muted); border: 0; border-block-end: var(--ui-space-0-5) solid transparent; font: inherit; cursor: pointer; }
+.ui-help-tabs > button[aria-selected="true"] { color: var(--ui-accent); border-block-end-color: var(--ui-accent); font-weight: var(--ui-weight-semibold); }
+.ui-help-tabs > button:focus-visible { outline: var(--ui-focus-width) solid var(--ui-focus); outline-offset: var(--ui-focus-offset); }
+.ui-help-search { margin-block-start: var(--ui-space-2); }
+.ui-help-results { display: grid; gap: var(--ui-space-4); list-style: none; padding: 0; margin-block: var(--ui-space-4); }
+.ui-help-results li { min-width: 0; overflow-wrap: anywhere; }
+.ui-help-results p { color: var(--ui-muted); margin-block: var(--ui-space-1); }
+.ui-help-article { overflow-wrap: anywhere; line-height: var(--ui-leading-relaxed); }
+.ui-help-article pre { overflow-x: auto; max-width: 100%; padding: var(--ui-space-3); background: var(--ui-chrome); }
+.ui-help-feedback { display: flex; flex-wrap: wrap; gap: var(--ui-space-2); margin-block-start: var(--ui-space-6); padding: var(--ui-space-4); border: var(--ui-border-width) solid var(--ui-line); border-radius: var(--ui-radius-panel); }
+.ui-help-feedback button[aria-pressed="true"] { outline: var(--ui-focus-width) solid var(--ui-accent); }
+.ui-drawer[data-size^="help"] .ui-drawer-heading h2 { font-size: var(--ui-text-title); }
+.ui-drawer[data-size="help-reduced"], .ui-drawer-layer:has(> .ui-drawer[data-size="help-reduced"]) .ui-drawer-backdrop { animation: none; transition: none; }
+/* Empty rule is intentionally mutated through CSSOM for measured geometry only. */
+.ui-help-coach-geometry { --ui-help-target-x: 0px; --ui-help-target-y: 0px; --ui-help-target-width: 0px; --ui-help-target-height: 0px; }
+.ui-help-coach { position: fixed; inset: 0; z-index: var(--ui-z-tooltip); pointer-events: none; color: var(--ui-ink); }
+.ui-help-shade { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ui-help-mask-full, .ui-help-shade-fill { x: 0; y: 0; width: 100%; height: 100%; }
+/* Functional mask paint is explicit; visible SVG shapes default to no fill
+   before this stylesheet is available. The cutout never uses alpha masking. */
+.ui-help-mask { mask-type: luminance; }
+.ui-help-mask-full { fill: white; }
+.ui-help-cutout { x: var(--ui-help-target-x); y: var(--ui-help-target-y); width: var(--ui-help-target-width); height: var(--ui-help-target-height); fill: black; }
+.ui-help-shade-fill { fill: var(--ui-overlay); }
+.ui-help-popover { position: fixed; inset-inline-start: var(--ui-help-popover-x, var(--ui-space-4)); inset-block-start: var(--ui-help-popover-y, var(--ui-space-4)); width: min(var(--ui-layout-drawer-sm), calc(100vw - var(--ui-space-8))); max-height: calc(100dvh - var(--ui-space-8)); overflow-y: auto; pointer-events: auto; padding: var(--ui-space-5); background: var(--ui-surface); border: var(--ui-border-width) solid var(--ui-line); border-radius: var(--ui-radius-panel); box-shadow: var(--ui-shadow-popover); }
+.ui-help-popover h2 { margin-block: var(--ui-space-2); font: var(--ui-weight-semibold) var(--ui-text-title)/var(--ui-leading-tight) var(--ui-font-display); letter-spacing: var(--ui-tracking-tight); }
+.ui-help-popover > p { margin-block: var(--ui-space-2); overflow-wrap: anywhere; }
+.ui-help-popover > [role="status"] { font-size: var(--ui-text-small); color: var(--ui-muted); }
+.ui-help-popover :focus-visible { outline: var(--ui-focus-width) solid var(--ui-focus); outline-offset: var(--ui-focus-offset); }
+.ui-help-coach[data-ui-reduced-motion="true"], .ui-help-coach[data-ui-reduced-motion="true"] * { transition: none; animation: none; scroll-behavior: auto; }
+@media (max-width: 44rem) {
+  .ui-drawer[data-size^="help"] { width: 100vw; height: 100dvh; max-height: none; border-radius: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ui-help-coach, .ui-help-coach *, .ui-drawer[data-size^="help"], .ui-drawer-layer:has(> .ui-drawer[data-size^="help"]) .ui-drawer-backdrop { transition: none; animation: none; scroll-behavior: auto; }
+}
+
+/* Form guidance reserves real space in its owning scroll container. */
+.ui-help-inline-slot { position: relative; z-index: var(--ui-z-tooltip); min-width: 0; width: 100%; grid-column: 1 / -1; flex-basis: 100%; margin-block-end: var(--ui-space-4); }
+.ui-help-coach[data-ui-layout="inline"] { z-index: var(--ui-z-dialog); }
+.ui-help-popover[data-ui-layout="inline"] { position: relative; inset-inline-start: auto; inset-block-start: auto; width: 100%; max-height: none; overflow: visible; }
+.ui-help-popover[data-ui-reduced-motion="true"], .ui-help-popover[data-ui-reduced-motion="true"] * { animation: none; transition: none; scroll-behavior: auto; }
+
+.ui-help-centre { display: grid; gap: var(--ui-space-6); max-width: var(--ui-container-reading); }
+.ui-help-library, .ui-help-reading { padding: var(--ui-space-5); min-width: 0; }
+.ui-help-reading { width: 100%; max-width: var(--ui-container-reading); }
+.ui-help-target-outline { x: var(--ui-help-target-x); y: var(--ui-help-target-y); width: var(--ui-help-target-width); height: var(--ui-help-target-height); fill: none; stroke: var(--ui-focus); stroke-width: var(--ui-focus-width); }
+.ui-help-coach:not([data-ui-target="true"]) .ui-help-target-outline { display: none; }
+/* HELP-UX-01 welcome: a nearly transparent glass panel over a dimmed, blurred
+   backdrop. Colours, blur, width and motion all come from tokens; tokenised
+   durations already reach zero under reduced motion, and the account's own
+   setting (data-ui-reduced-motion) removes the entrance outright. */
+.ui-welcome { position: fixed; inset: 0; z-index: var(--ui-z-dialog); display: grid; place-items: center; padding: var(--ui-space-4); }
+.ui-welcome-backdrop { position: absolute; inset: 0; background: var(--ui-overlay); backdrop-filter: blur(var(--ui-space-0-5)); animation: ui-fade-in var(--ui-duration-panel) var(--ui-ease-enter); }
+.ui-welcome-panel { position: relative; display: grid; gap: var(--ui-space-3); inline-size: min(var(--ui-layout-welcome-width), 100%); max-block-size: calc(100dvh - var(--ui-space-8)); overflow-y: auto; padding: var(--ui-space-6); border: var(--ui-border-width) solid var(--ui-glass-line); border-radius: var(--ui-radius-feature); background: var(--ui-glass-welcome-bg); color: var(--ui-ink); box-shadow: var(--ui-shadow-dialog); backdrop-filter: blur(var(--ui-glass-blur)) saturate(var(--ui-glass-saturate)); overflow-wrap: anywhere; animation: ui-rise-in var(--ui-duration-panel) var(--ui-ease-enter); }
+.ui-welcome-panel:focus-visible { outline: var(--ui-focus-width) solid var(--ui-focus); outline-offset: var(--ui-focus-offset); }
+.ui-welcome-panel h2 { margin: 0; font: var(--ui-weight-semibold) var(--ui-text-title)/var(--ui-leading-tight) var(--ui-font-display); letter-spacing: var(--ui-tracking-tight); }
+.ui-welcome-panel p { margin: 0; }
+.ui-welcome-mark { display: grid; place-items: center; inline-size: var(--ui-layout-tile-icon); block-size: var(--ui-layout-tile-icon); border-radius: var(--ui-radius-panel); background: var(--ui-soft); color: var(--ui-accent); }
+.ui-welcome-progress .ui-help-progress { margin-block-end: var(--ui-space-2); }
+.ui-welcome-progress p { color: var(--ui-muted); font-size: var(--ui-text-small); }
+.ui-welcome-actions { display: flex; flex-wrap: wrap; gap: var(--ui-space-2); margin-block-start: var(--ui-space-2); }
+.ui-welcome[data-ui-reduced-motion="true"] .ui-welcome-backdrop, .ui-welcome[data-ui-reduced-motion="true"] .ui-welcome-panel { animation: none; }
+@media (prefers-reduced-motion: reduce) { .ui-welcome-backdrop, .ui-welcome-panel { animation: none; } }
+.ui-help-welcome-off { display: grid; gap: var(--ui-space-2); margin-block-start: var(--ui-space-5); padding-block-start: var(--ui-space-4); border-block-start: var(--ui-border-width) solid var(--ui-line); }
+.ui-help-welcome-off p { margin: 0; color: var(--ui-muted); }

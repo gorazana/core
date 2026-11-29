@@ -1,0 +1,11 @@
+import { DataHead } from '@core/components/DataHead'
+import { EmptyState } from '@core/components/EmptyState'
+import type { IndexProps } from '@{{.Name}}/types/generated'
+
+export default function Index({ items }: IndexProps) {
+  return <section aria-labelledby="page-title">
+    <DataHead glyph="documents" title="{{.Title}}" />
+    {items.length === 0 ? <EmptyState title="No items yet" body="Create your module's first record through its application service." /> :
+      <ul>{items.map((item) => <li key={item.id}>{item.name}</li>)}</ul>}
+  </section>
+}

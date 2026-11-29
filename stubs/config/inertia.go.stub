@@ -1,0 +1,24 @@
+package config
+
+import (
+	"github.com/goravel/framework/facades"
+	"github.com/goravel/framework/support/path"
+)
+
+func init() {
+	config := facades.Config()
+	config.Add("inertia", map[string]any{
+		"root_view":   path.Base("core/resources/inertia/app.gohtml"),
+		"version":     config.Env("INERTIA_VERSION", ""),
+		"ssr":         false,
+		"ssr_url":     config.Env("INERTIA_SSR_URL", "http://127.0.0.1:13714/render"),
+		"ssr_timeout": config.Env("INERTIA_SSR_TIMEOUT", 5),
+		"flash_keys":  []string{"success", "error", "warning", "info", "message"},
+		"vite": map[string]any{
+			"public_path": path.Base("public"),
+			"build_dir":   "build",
+			"hot_file":    path.Base("public/hot"),
+			"dev_url":     config.Env("VITE_DEV_URL", ""),
+		},
+	})
+}

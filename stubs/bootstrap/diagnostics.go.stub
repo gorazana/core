@@ -1,0 +1,72 @@
+package bootstrap
+
+import (
+	"context"
+	"errors"
+	"io"
+
+	"github.com/gorazana/core/console/moduletools/catalogue"
+	corecontracts "github.com/gorazana/core/contracts"
+	"github.com/gorazana/core/module"
+)
+
+// RunDatabaseDoctor uses explicit descriptors without ordinary application
+// configuration, provider registration, runtime service resolution or boot.
+// Only the selected diagnostic inspector may open its read-only connections.
+func RunDatabaseDoctor(ctx context.Context, in io.Reader, out io.Writer) error {
+	return runDatabaseDoctor(ctx, in, out, Modules())
+}
+
+func runDatabaseDoctor(ctx context.Context, in io.Reader, out io.Writer, descriptors []module.Module) error {
+	request, err := catalogue.ReadDatabaseDoctorRequest(in)
+	if err == nil {
+		err = ctx.Err()
+	}
+	if err != nil || len(request.Landlord)+len(request.Tenant) == 0 {
+		return catalogue.WriteDatabaseDoctorResponse(out, nil, err)
+	}
+	inspector, err := retainedTableInspectorFor(descriptors)
+	if err != nil {
+		return catalogue.WriteDatabaseDoctorResponse(out, nil, err)
+	}
+	results, inspectionErr := inspectDiagnosticTables(ctx, inspector, request)
+	return catalogue.WriteDatabaseDoctorResponse(out, results, inspectionErr)
+}
+
+func retainedTableInspectorFor(descriptors []module.Module) (inspector corecontracts.RetainedTableInspector, err error) {
+	defer func() {
+		if recover() != nil {
+			inspector, err = nil, errors.New("retained table diagnostic construction failed; review diagnostic configuration")
+		}
+	}()
+	for _, descriptor := range descriptors {
+		factory, ok := descriptor.(module.RetainedTableProvider)
+		if !ok {
+			continue
+		}
+		candidate, err := factory.RetainedTables()
+		if err != nil {
+			return nil, errors.New("retained table diagnostic construction failed; review diagnostic configuration")
+		}
+		if candidate == nil {
+			continue
+		}
+		if inspector != nil {
+			return nil, errors.New("retained table inspection requires exactly one diagnostic factory")
+		}
+		inspector = candidate
+	}
+	if inspector == nil {
+		return nil, errors.New("no retained table diagnostic factory is installed")
+	}
+	return inspector, nil
+}
+
+func inspectDiagnosticTables(ctx context.Context, inspector corecontracts.RetainedTableInspector, request corecontracts.RetainedTableRequest) (results []corecontracts.RetainedTableResult, err error) {
+	defer func() {
+		if recover() != nil {
+			results, err = nil, errors.New("retained table inspection did not complete")
+		}
+	}()
+	return inspector.InspectRetainedTables(ctx, request)
+}

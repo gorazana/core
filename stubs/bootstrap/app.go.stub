@@ -1,0 +1,118 @@
+package bootstrap
+
+import (
+	"fmt"
+	"os"
+
+	contractsfoundation "github.com/goravel/framework/contracts/foundation"
+	contractsconfiguration "github.com/goravel/framework/contracts/foundation/configuration"
+	"github.com/goravel/framework/foundation"
+	"github.com/goravel/framework/support/path"
+
+	"starter/config"
+	"github.com/gorazana/core/console"
+	"github.com/gorazana/core/console/moduletools/setup"
+	coredatabase "github.com/gorazana/core/database"
+	"github.com/gorazana/core/facades"
+	"github.com/gorazana/core/module"
+)
+
+func Boot() contractsfoundation.Application { return Setup().Create() }
+
+// Setup exposes the configured builder for process-specific runner selection.
+func Setup() contractsfoundation.ApplicationBuilder {
+	return foundation.Setup().
+		WithRouting(module.RegisterRoutes).
+		WithCallback(func() {
+			module.Finalize()
+			refuseProductionCommand()
+		}).
+		WithMiddleware(Middleware).
+		WithPaths(func(paths contractsconfiguration.Paths) {
+			paths.
+				App("core").
+				Facades("core/facades").
+				Database("core/database").
+				Migrations("core/database/migrations").
+				Routes("core/routes").
+				Resources("core/resources")
+		}).
+		WithProviders(Providers).
+		WithConfig(configure).
+		WithCommandsFilter(CommandsFilter)
+}
+
+// configure resets the startup registry with "core" and the module owners,
+// loads configuration and runs each module's pre-provider framework setup.
+func configure() {
+	modules := Modules()
+	c, err := module.Collect(modules, nil)
+	if err != nil {
+		panic(err)
+	}
+	module.Reset(c.Owners...)
+	module.Current().SetDescriptors(modules)
+	module.Current().SetModules(module.DescribeModules(modules))
+	// Retained tables of removed modules stay known to the tenant store.
+	module.Current().RetiredTables(RetiredModules()...)
+	module.Current().PurgedTables(PurgedTables()...)
+	if err := module.Current().Validate(); err != nil {
+		panic(err)
+	}
+	facades.GuardConfigWrites(module.Current().ConfigWriteClaim)
+	config.Boot()
+	config.ConfigureLogContext(c.LogContextExclusions)
+	prepareSQLite()
+	for _, m := range modules {
+		if configurer, ok := m.(module.Configurer); ok {
+			configurer.Configure()
+		}
+	}
+}
+
+// prepareSQLite gives the configured SQLite database its directory before the
+// database provider opens it, so a fresh checkout's first command (often
+// key:generate) does not warn "sqlite3: unable to open database file".
+// Failures are left to the driver, whose warning then names the problem.
+// Nothing happens unless SQLite is the default connection.
+func prepareSQLite() {
+	config := facades.Config()
+	database := coredatabase.DefaultSQLiteDatabase(func(key string) string { return config.GetString(key) })
+	if database == "" {
+		return
+	}
+	_, _ = coredatabase.PrepareSQLite(database, config.GetString("app.env"), setup.FreshCheckout(path.Base()))
+}
+
+// CommandsFilter keeps every Artisan command outside production. With
+// APP_ENV=production it keeps only core/console's allowlist and each
+// module's own namespace, so destructive framework commands (migrate:fresh,
+// migrate:reset, migrate:refresh, migrate:rollback, db:wipe, deploy,
+// key:generate, …) are not registered. Goravel runs it once at Build, after
+// WithConfig, so configuration is loaded.
+func CommandsFilter() []string {
+	modules := Modules()
+	names := make([]string, 0, len(modules))
+	for _, m := range modules {
+		names = append(names, m.Name())
+	}
+	filter := console.CommandsFilter(facades.Config().GetString("app.env"), names)
+	return console.FreshCheckoutFilter(filter, setup.FreshCheckout(path.Base()))
+}
+
+// GuardArtisan refuses, with APP_ENV=production, an Artisan command the
+// CommandsFilter allowlist excludes. It covers the commands Goravel
+// providers register directly, which WithCommandsFilter cannot remove.
+func GuardArtisan(args []string) error {
+	return console.GuardArtisan(args, CommandsFilter())
+}
+
+// refuseProductionCommand runs in WithCallback, the last step before Goravel
+// runs the Artisan command in os.Args (framework foundation/application.go
+// Build: configureCallback, then bootArtisan).
+func refuseProductionCommand() {
+	if err := GuardArtisan(os.Args); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+}
