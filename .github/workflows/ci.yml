@@ -32,15 +32,15 @@ jobs:
           go-version: '1.26.11'
       - name: Check Go formatting
         run: |
-          unformatted="$(gofmt -l internal/apppackages/*.go cmd/gorazana/*.go)"
+          unformatted="$(gofmt -l internal/apppackages/*.go cmd/gorazana/*.go http/i18n*.go)"
           if [ -n "$unformatted" ]; then
             printf '%s\n' "$unformatted"
             exit 1
           fi
-      - name: Test package management and CLI
+      - name: Test the complete Go suite
         run: |
           result=0
-          go test -json -count=1 ./internal/apppackages ./cmd/gorazana > go-tests.jsonl || result=$?
+          go test -json -count=1 ./... > go-tests.jsonl || result=$?
           python3 - <<'PY'
           import collections, json
           counts = collections.Counter()

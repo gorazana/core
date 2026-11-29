@@ -26,30 +26,42 @@ type I18nView struct {
 	Messages     map[string]string `json:"messages"`
 }
 
-// pageI18n is nil when no Localisation module is installed.
+// pageI18n uses registered catalogues when Localisation is not installed.
+// Translator and locale resolver bindings remain independently authoritative.
 func pageI18n(ctx contractshttp.Context, component string, ownerKeys []string) *I18nView {
-	translator, err := facades.Resolve[contracts.Translator](contracts.TranslatorBinding)
-	if err != nil {
-		return nil
+	translator, _ := facades.Resolve[contracts.Translator](contracts.TranslatorBinding)
+	locales, _ := facades.Resolve[contracts.LocaleResolver](contracts.LocaleResolverBinding)
+	var catalogues catalogueMessages
+	if translator == nil || locales == nil {
+		catalogues, _ = readCatalogueMessages()
 	}
-	locales, err := facades.Resolve[contracts.LocaleResolver](contracts.LocaleResolverBinding)
-	if err != nil {
-		return nil
+	var regional contracts.Regional
+	var choices []string
+	if locales != nil {
+		regional = locales.Resolve(ctx)
+		choices = append([]string(nil), locales.Locales(ctx)...)
+	} else {
+		regional = catalogueRegional(ctx, catalogues)
+		choices = catalogues.locales()
 	}
-	regional := locales.Resolve(ctx)
 	namespaces := []string{"core"}
 	owner, _, _ := strings.Cut(component, "/")
 	if owner != "" && owner != "core" {
 		namespaces = append(namespaces, owner)
 	}
-	messages := translator.Messages(ctx, namespaces...)
+	var messages map[string]string
+	if translator != nil {
+		messages = maps.Clone(translator.Messages(ctx, namespaces...))
+	} else {
+		messages = catalogues.messages(regional.Locale, namespaces...)
+	}
 	if owner != "" && owner != "core" && ownerKeys != nil {
 		messages = selectOwnerMessages(messages, owner, ownerKeys)
 	}
 	return &I18nView{
 		Locale: regional.Locale, TimeZone: regional.TimeZone, DateFormat: regional.DateFormat,
 		NumberFormat: regional.NumberFormat, WeekStart: regional.WeekStart,
-		Locales: locales.Locales(ctx), Messages: messages,
+		Locales: choices, Messages: messages,
 	}
 }
 
@@ -66,9 +78,8 @@ func selectOwnerMessages(messages map[string]string, owner string, keys []string
 		if !strings.HasPrefix(key, owner+".") || allowed[key] {
 			continue
 		}
-		base, suffix, _ := strings.Cut(key[len(owner)+1:], ".")
-		if allowed[owner+"."+base] {
-			switch suffix {
+		if last := strings.LastIndexByte(key, '.'); last >= 0 && allowed[key[:last]] {
+			switch key[last+1:] {
 			case "zero", "one", "two", "few", "many", "other":
 				continue
 			}
@@ -79,23 +90,27 @@ func selectOwnerMessages(messages map[string]string, owner string, keys []string
 }
 
 // Text translates "namespace.key" for the request, filling {name}
-// parameters. Without a Localisation module the key is returned.
+// parameters. Without Localisation it reads the registered catalogues; a
+// missing key is returned unchanged.
 func Text(ctx context.Context, key string, params map[string]any) string {
 	translator, err := facades.Resolve[contracts.Translator](contracts.TranslatorBinding)
-	if err != nil {
-		return key
+	if err == nil && translator != nil {
+		return translator.Text(ctx, key, params)
 	}
-	return translator.Text(ctx, key, params)
+	if text, ok := catalogueLookup(ctx, key, params); ok {
+		return text
+	}
+	return key
 }
 
 // Lookup translates "namespace.key" when a catalogue defines it. Use it for
 // labels with their own fallback (a humanised key): a miss is expected
-// there, so it is not reported as a missing translation. Without a
-// Localisation module it reports false.
+// there, so it is not reported as a missing translation. Registered
+// catalogues provide the same lookup when Localisation is absent.
 func Lookup(ctx context.Context, key string, params map[string]any) (string, bool) {
 	translator, err := facades.Resolve[contracts.Translator](contracts.TranslatorBinding)
-	if err != nil {
-		return "", false
+	if err != nil || translator == nil {
+		return catalogueLookup(ctx, key, params)
 	}
 	if optional, ok := translator.(contracts.OptionalTranslator); ok {
 		return optional.Lookup(ctx, key, params)
@@ -219,20 +234,23 @@ func LocaliseApp(ctx contractshttp.Context, app contracts.WorkspaceApp) contract
 	return localiseApp(ctx, app)
 }
 
-// pageLocale is the request's language tag, "en" without Localisation.
+// pageLocale is the request's language tag, using catalogue languages when
+// no locale resolver is installed.
 func pageLocale(ctx context.Context) string {
 	resolver, err := facades.Resolve[contracts.LocaleResolver](contracts.LocaleResolverBinding)
-	if err != nil {
-		return "en"
+	if err == nil && resolver != nil {
+		return resolver.Resolve(ctx).Locale
 	}
-	return resolver.Resolve(ctx).Locale
+	catalogues, _ := readCatalogueMessages()
+	return catalogueRegional(ctx, catalogues).Locale
 }
 
-// numberLocale is the request's number format tag, "en" without Localisation.
+// numberLocale is the request's number format tag, falling back to its language.
 func numberLocale(ctx context.Context) string {
 	resolver, err := facades.Resolve[contracts.LocaleResolver](contracts.LocaleResolverBinding)
-	if err != nil {
-		return "en"
+	if err != nil || resolver == nil {
+		catalogues, _ := readCatalogueMessages()
+		return catalogueRegional(ctx, catalogues).NumberFormat
 	}
 	regional := resolver.Resolve(ctx)
 	switch {
