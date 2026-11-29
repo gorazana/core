@@ -17,7 +17,7 @@ func Web() {
 	// Gin's unmatched-request path has no application response renderer. Register
 	// an explicit native fallback so timeout buffering still emits the 404 status.
 	// Unmatched requests may be public content (a content module serves them
-	// through corehttp.PublicPages); without one "/" goes to sign-in.
+	// through corehttp.PublicPages); the bare root has a core welcome page.
 	facades.Route().Fallback(corehttp.FallbackResponse)
 	facades.Route().Get("/", corehttp.FallbackResponse).Name("core.public.home")
 	// Keep browser manifest delivery independent of the host's MIME database.
