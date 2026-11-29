@@ -1,0 +1,57 @@
+package main
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/gorazana/core/internal/apppackages"
+)
+
+const packageUsage = "gorazana add <package>... [--dir .]\n  gorazana remove <key|package>... [--dir .]"
+
+func packageCommand(command string, args []string) error {
+	options, packages, err := parsePackageArguments(args)
+	if err != nil {
+		return err
+	}
+	switch command {
+	case "add":
+		return apppackages.Add(options, packages)
+	case "remove":
+		return apppackages.Remove(options, packages)
+	default:
+		return fmt.Errorf("unknown package command %q", command)
+	}
+}
+
+func parsePackageArguments(args []string) (apppackages.Options, []string, error) {
+	options := apppackages.Options{Dir: "."}
+	packages := []string{}
+	for index := 0; index < len(args); index++ {
+		arg := args[index]
+		switch {
+		case arg == "--":
+			packages = append(packages, args[index+1:]...)
+			index = len(args)
+		case arg == "--dir":
+			index++
+			if index == len(args) || args[index] == "" {
+				return options, nil, fmt.Errorf("--dir requires an application directory")
+			}
+			options.Dir = args[index]
+		case strings.HasPrefix(arg, "--dir="):
+			options.Dir = strings.TrimPrefix(arg, "--dir=")
+			if options.Dir == "" {
+				return options, nil, fmt.Errorf("--dir requires an application directory")
+			}
+		case strings.HasPrefix(arg, "-"):
+			return options, nil, fmt.Errorf("unknown package option %s; usage: %s", arg, packageUsage)
+		default:
+			packages = append(packages, arg)
+		}
+	}
+	if len(packages) == 0 {
+		return options, nil, fmt.Errorf("at least one package is required; usage: %s", packageUsage)
+	}
+	return options, packages, nil
+}

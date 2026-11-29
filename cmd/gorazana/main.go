@@ -13,6 +13,13 @@ import (
 )
 
 func main() {
+	if len(os.Args) >= 2 && (os.Args[1] == "add" || os.Args[1] == "remove") {
+		if err := packageCommand(os.Args[1], os.Args[2:]); err != nil {
+			fmt.Fprintln(os.Stderr, "gorazana "+os.Args[1]+":", err)
+			os.Exit(1)
+		}
+		return
+	}
 	if len(os.Args) >= 2 && os.Args[1] == "new" {
 		if err := newApp(os.Args[2:]); err != nil {
 			fmt.Fprintln(os.Stderr, "gorazana new:", err)
@@ -35,7 +42,7 @@ func main() {
 		return
 	}
 	if len(os.Args) < 2 || os.Args[1] != "install" {
-		fmt.Fprintln(os.Stderr, "usage:\n  "+newUsage+"\n  gorazana install [--dir .] [--dry-run] [--version latest] [--replace <core checkout>]\n  gorazana new-package <key> --group <group> [--org gorazana]\n  gorazana testbench <init|add|test|serve|reset> [--dir <app>]")
+		fmt.Fprintln(os.Stderr, "usage:\n  "+newUsage+"\n  "+packageUsage+"\n  gorazana install [--dir .] [--dry-run] [--version latest] [--replace <core checkout>]\n  gorazana new-package <key> --group <group> [--org gorazana]\n  gorazana testbench <init|add|test|serve|reset> [--dir <app>]")
 		os.Exit(2)
 	}
 	fs := flag.NewFlagSet("install", flag.ExitOnError)

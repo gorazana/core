@@ -26,7 +26,7 @@ go run github.com/gorazana/core/cmd/gorazana@main new myapp
 For local development, run these commands from the core checkout.
 
 ```bash
-go install github.com/gzuidhof/tygo@latest
+go install github.com/gzuidhof/tygo@v0.2.21
 go run ./cmd/gorazana new ../myapp --core .
 ```
 
@@ -35,6 +35,9 @@ installs core, creates `.env`, generates the application key and runs
 migrations. It then runs `npm ci`, generates frontend types and glyphs and
 builds the frontend. Use `--skip-frontend` to skip the npm steps. Use
 `--core <checkout>` to link a local core checkout through a Go replacement.
+The application Go module is the target directory name (`myapp` in the
+example). Successful setup prints concise stages; a failed stage reports its
+command and diagnostics. The generated application key is never printed.
 Run `go run .` from the generated application directory to start it after
 the full setup.
 
@@ -44,6 +47,8 @@ the full setup.
 | --- | --- |
 | `gorazana new` | Create and initialize a Gorazana application |
 | `gorazana install` | Turn an existing Goravel 1.18 application into a Gorazana application |
+| `gorazana add` | Install packages in a real application, including dependencies |
+| `gorazana remove` | Remove managed packages while retaining their data |
 | `gorazana new-package` | Generate a standalone module package |
 | `gorazana testbench` | Create a real application, link local packages and run their tests |
 
@@ -52,9 +57,18 @@ and keep Go's bin directory on `PATH`. You can also replace `gorazana` in the
 examples with `go run github.com/gorazana/core/cmd/gorazana@main`. When using
 a release, use its tag for both the tool and `--version` where applicable.
 
-For private Gorazana repositories, authenticate Git and set
-`GOPRIVATE=github.com/gorazana/*` before downloading them. For example, an
-authenticated GitHub CLI session can configure Git with `gh auth setup-git`.
+For private Gorazana repositories, authenticate Git before running the tool:
+
+```bash
+gh auth login
+gh auth setup-git --hostname github.com
+export GOPRIVATE='github.com/gorazana/*'
+```
+
+If you already use `GOPRIVATE`, append `github.com/gorazana/*` to its
+comma-separated patterns. GitHub Actions needs `GORAZANA_READ_TOKEN` with
+read access to the required private repositories; configure it as an
+organization or repository secret.
 
 ## Install core in an application
 
@@ -81,7 +95,9 @@ The installer moves the files it replaces (`main.go`, `bootstrap/`,
 `config/`, `app/`, `routes/`, `database/`, `resources/`, `tests/` and
 frontend tooling) to `.gorazana-backup/<time>/`. It writes an empty module
 list, publishes the UI kit to `core/resources` and requires core. The bare
-app boots, migrates and serves. `/login` appears once defender is linked.
+app boots, migrates and serves a home page at `/`. `/login` appears once
+defender is installed. The installer also publishes
+`/public/site.webmanifest` and its icons, preserving an existing host manifest.
 
 Existing options remain available:
 
@@ -89,6 +105,50 @@ Existing options remain available:
 gorazana install --dir /path/to/app --version main
 gorazana install --dir /path/to/app --replace /path/to/core
 ```
+
+## Add or remove application packages
+
+Run these commands from an application created with `new` or `install`:
+
+```bash
+gorazana add tenancy
+gorazana add github.com/acme/inventory@v1.2.3
+gorazana remove inventory
+# Optional for either command: --dir /path/to/app
+```
+
+`add` uses `go get` to acquire the requested package and resolves its hard
+module dependencies before registering descriptors in dependency order.
+Official packages accept short names (`tenancy`, `defender`, `access`),
+`gorazana/<name>` or full Go module paths. The `access` key belongs to the
+`defender` repository. For third-party dependencies whose module keys do
+not identify a Go repository, provide their package paths in the same
+`add` command. A selected dependency is reused before querying a newer
+version.
+
+Package source is published as a writable, owned snapshot under
+`modules/<group>/<key>`. Go continues to resolve backend code from the
+selected package; the snapshot supplies frontend and generator inputs.
+The command synchronizes modules, generates types/routes and glyphs,
+builds the frontend and application, and then runs migrations. Core and
+Goravel version checks prevent package acquisition from changing the
+application's core source or its Goravel **v1.18.0** pin. Existing Go and
+toolchain directives are preserved.
+
+`remove` unregisters a package, removes its owned source and Go dependency,
+and regenerates and builds the remaining app. Database tables and migration
+history are retained; it never runs down migrations. Retained lifecycle
+metadata allows the same package to be added again. A removal is refused
+when another installed module requires the package, the package is a
+protected base module, or owned files have local edits. Include dependent
+non-base packages in the same removal when retiring them together.
+
+These commands manage packages installed through `gorazana add`. They
+preserve and refuse to overwrite unmanaged modules or custom bootstrap
+composition; reconcile those explicitly before adopting this workflow.
+If verification fails, managed source changes are restored. If a migration
+fails after verification, the verified installation remains in place so
+that you can fix the migration and run `go run . artisan migrate` again.
 
 ## Generate a package
 
@@ -189,3 +249,4 @@ changes are visible through the package links.
 | `stubs/` | Application files published by the installer |
 
 Core was extracted from `elcomware/enterprise-starter` at `d1e7d9d1`.
+

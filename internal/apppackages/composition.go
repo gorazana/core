@@ -1,0 +1,331 @@
+package apppackages
+
+import (
+	"bytes"
+	"fmt"
+	"go/ast"
+	"go/format"
+	"go/parser"
+	"go/scanner"
+	"go/token"
+	"path"
+	"slices"
+	"sort"
+	"strconv"
+	"strings"
+
+	"golang.org/x/mod/module"
+)
+
+const compositionCorePath = "github.com/gorazana/core/module"
+
+// Activation identifies one explicit descriptor in its application boot order.
+type Activation struct {
+	ImportPath string
+	Alias      string
+}
+
+type compositionImport struct {
+	spec *ast.ImportSpec
+	decl *ast.GenDecl
+	name string
+}
+
+type composition struct {
+	fset        *token.FileSet
+	file        *ast.File
+	list        *ast.CompositeLit
+	imports     map[string]compositionImport
+	core        compositionImport
+	activations []Activation
+}
+
+func compositionSelector(expr ast.Expr, qualifier, name string) bool {
+	selector, ok := expr.(*ast.SelectorExpr)
+	if !ok || selector.Sel.Name != name {
+		return false
+	}
+	id, ok := selector.X.(*ast.Ident)
+	return ok && id.Name == qualifier
+}
+
+func compositionModuleSlice(expr ast.Expr, qualifier string) bool {
+	array, ok := expr.(*ast.ArrayType)
+	return ok && array.Len == nil && compositionSelector(array.Elt, qualifier, "Module")
+}
+
+func parseComposition(source []byte, packageNames map[string]string) (composition, error) {
+	out := composition{fset: token.NewFileSet(), imports: map[string]compositionImport{}}
+	file, err := parser.ParseFile(out.fset, "bootstrap/modules.go", source, parser.ParseComments)
+	if err != nil {
+		return out, err
+	}
+	out.file = file
+	aliases := map[string]string{}
+	var modules *ast.FuncDecl
+	for _, declaration := range file.Decls {
+		switch declaration := declaration.(type) {
+		case *ast.GenDecl:
+			if declaration.Tok != token.IMPORT {
+				continue
+			}
+			for _, spec := range declaration.Specs {
+				spec := spec.(*ast.ImportSpec)
+				importPath, err := strconv.Unquote(spec.Path.Value)
+				if err != nil {
+					return out, err
+				}
+				if _, duplicate := out.imports[importPath]; duplicate {
+					return out, fmt.Errorf("bootstrap/modules.go imports %q more than once", importPath)
+				}
+				name := packageNames[importPath]
+				if name == "" {
+					name = path.Base(importPath)
+				}
+				if spec.Name != nil {
+					name = spec.Name.Name
+				}
+				entry := compositionImport{spec: spec, decl: declaration, name: name}
+				out.imports[importPath] = entry
+				if name != "." && name != "_" {
+					if previous, exists := aliases[name]; exists {
+						return out, fmt.Errorf("bootstrap/modules.go import alias %q is shared by %s and %s", name, previous, importPath)
+					}
+					if file.Scope.Lookup(name) != nil {
+						return out, fmt.Errorf("bootstrap/modules.go import alias %q is shadowed by a declaration", name)
+					}
+					aliases[name] = importPath
+				}
+				if importPath == compositionCorePath {
+					out.core = entry
+				}
+			}
+		case *ast.FuncDecl:
+			if declaration.Recv != nil || declaration.Name.Name != "Modules" {
+				continue
+			}
+			if modules != nil {
+				return out, fmt.Errorf("bootstrap/modules.go declares Modules more than once")
+			}
+			modules = declaration
+		}
+	}
+	coreName := out.core.name
+	if coreName == "" || coreName == "." || coreName == "_" {
+		return out, fmt.Errorf("bootstrap/modules.go needs a named import of %s", compositionCorePath)
+	}
+	if modules == nil || modules.Type.Params.NumFields() != 0 || modules.Type.TypeParams.NumFields() != 0 ||
+		modules.Type.Results.NumFields() != 1 || len(modules.Type.Results.List[0].Names) != 0 ||
+		!compositionModuleSlice(modules.Type.Results.List[0].Type, coreName) ||
+		modules.Body == nil || len(modules.Body.List) != 1 {
+		return out, fmt.Errorf("bootstrap/modules.go: expected Modules to return one explicit slice of core module descriptors")
+	}
+	statement, ok := modules.Body.List[0].(*ast.ReturnStmt)
+	if !ok || len(statement.Results) != 1 {
+		return out, fmt.Errorf("bootstrap/modules.go: expected one explicit return from Modules")
+	}
+	list, ok := statement.Results[0].(*ast.CompositeLit)
+	if !ok || !compositionModuleSlice(list.Type, coreName) {
+		return out, fmt.Errorf("bootstrap/modules.go: expected an explicit core module descriptor slice")
+	}
+	out.list = list
+	seen := map[string]bool{}
+	out.activations = []Activation{}
+	for index, element := range list.Elts {
+		call, ok := element.(*ast.CallExpr)
+		if !ok || len(call.Args) != 0 || call.Ellipsis.IsValid() {
+			return out, fmt.Errorf("bootstrap/modules.go descriptor %d must be an imported package's Module() call", index+1)
+		}
+		selector, ok := call.Fun.(*ast.SelectorExpr)
+		if !ok || selector.Sel.Name != "Module" {
+			return out, fmt.Errorf("bootstrap/modules.go descriptor %d must call Module()", index+1)
+		}
+		alias, ok := selector.X.(*ast.Ident)
+		if !ok {
+			return out, fmt.Errorf("bootstrap/modules.go descriptor %d needs a direct import alias", index+1)
+		}
+		importPath, known := aliases[alias.Name]
+		if !known || importPath == compositionCorePath {
+			return out, fmt.Errorf("bootstrap/modules.go descriptor %d has unknown import alias %q; use an explicit named import", index+1, alias.Name)
+		}
+		if seen[importPath] {
+			return out, fmt.Errorf("bootstrap/modules.go activates %s more than once", importPath)
+		}
+		seen[importPath] = true
+		out.activations = append(out.activations, Activation{ImportPath: importPath, Alias: alias.Name})
+	}
+	return out, nil
+}
+
+// ReadComposition reads only an explicit Modules descriptor list. Custom
+// control flow and unresolvable implicit package names require a manual edit.
+func ReadComposition(source []byte) ([]Activation, error) {
+	parsed, err := parseComposition(source, nil)
+	if err != nil {
+		return nil, err
+	}
+	return slices.Clone(parsed.activations), nil
+}
+
+type compositionEdit struct {
+	start, end int
+	insert     []byte
+}
+
+func editComposition(source []byte, edits []compositionEdit) ([]byte, error) {
+	sort.SliceStable(edits, func(i, j int) bool { return edits[i].start > edits[j].start })
+	out := slices.Clone(source)
+	for _, edit := range edits {
+		out = append(append(append([]byte{}, out[:edit.start]...), edit.insert...), out[edit.end:]...)
+	}
+	return format.Source(bytes.TrimSpace(out))
+}
+
+// Register appends a descriptor after existing ones without reordering them.
+// Repeating the same registration is a no-op. An existing implicit import with
+// a package name different from its path receives an explicit alias once.
+func Register(source []byte, importPath, key, pkgName string) ([]byte, error) {
+	if err := module.CheckImportPath(importPath); err != nil {
+		return nil, err
+	}
+	if importPath == compositionCorePath || !token.IsIdentifier(pkgName) || pkgName == "_" {
+		return nil, fmt.Errorf("bootstrap/modules.go: invalid module package %q (%q)", importPath, pkgName)
+	}
+	parsed, err := parseComposition(source, map[string]string{importPath: pkgName})
+	if err != nil {
+		return nil, err
+	}
+	entry, imported := parsed.imports[importPath]
+	alias := entry.name
+	if alias == "." || alias == "_" {
+		return nil, fmt.Errorf("bootstrap/modules.go needs a named import for %s", importPath)
+	}
+	positions := parsed.fset.File(parsed.file.Pos())
+	edits := []compositionEdit{}
+	if imported && entry.spec.Name == nil && pkgName != path.Base(importPath) {
+		at := positions.Offset(entry.spec.Path.Pos())
+		edits = append(edits, compositionEdit{start: at, end: at, insert: []byte(alias + " ")})
+	}
+	for _, activation := range parsed.activations {
+		if activation.ImportPath == importPath {
+			if len(edits) == 0 {
+				return source, nil
+			}
+			return editComposition(source, edits)
+		}
+	}
+	if !imported {
+		reserved := map[string]bool{}
+		for _, imported := range parsed.imports {
+			reserved[imported.name] = true
+		}
+		for _, identifier := range parsed.file.Unresolved {
+			reserved[identifier.Name] = true
+		}
+		base := strings.ReplaceAll(key, "-", "_") + "module"
+		if !token.IsIdentifier(base) {
+			base = "pkgmodule"
+		}
+		alias = base
+		for suffix := 2; reserved[alias] || parsed.file.Scope.Lookup(alias) != nil; suffix++ {
+			alias = fmt.Sprintf("%s%d", base, suffix)
+		}
+	}
+	closing := positions.Offset(parsed.list.Rbrace)
+	edits = append(edits, compositionEdit{start: closing, end: closing, insert: []byte("\n" + alias + ".Module(),\n")})
+	// Read tokens rather than looking for a comma inside a trailing comment.
+	if len(parsed.list.Elts) > 0 {
+		last := positions.Offset(parsed.list.Elts[len(parsed.list.Elts)-1].End())
+		gap := source[last:closing]
+		var scan scanner.Scanner
+		scan.Init(token.NewFileSet().AddFile("", -1, len(gap)), gap, nil, 0)
+		if _, tok, _ := scan.Scan(); tok != token.COMMA {
+			edits = append(edits, compositionEdit{start: last, end: last, insert: []byte(",")})
+		}
+	}
+	if !imported {
+		spec := alias + " " + strconv.Quote(importPath)
+		if parsed.core.decl.Lparen.IsValid() {
+			at := positions.Offset(parsed.core.decl.Rparen)
+			edits = append(edits, compositionEdit{start: at, end: at, insert: []byte("\n" + spec + "\n")})
+		} else {
+			pos := parsed.core.decl.Pos()
+			if parsed.core.decl.Doc != nil {
+				pos = parsed.core.decl.Doc.Pos()
+			}
+			at := positions.Offset(pos)
+			edits = append(edits, compositionEdit{start: at, end: at, insert: []byte("import " + spec + "\n")})
+		}
+	}
+	return editComposition(source, edits)
+}
+
+// compositionLineSpan includes a node's line and optional trailing comment,
+// but refuses to consume any other source sharing that line.
+func compositionLineSpan(source []byte, fset *token.FileSet, from, to token.Pos) (int, int, bool) {
+	start, end := fset.Position(from).Offset, fset.Position(to).Offset
+	lineStart := bytes.LastIndexByte(source[:start], '\n') + 1
+	if len(bytes.TrimSpace(source[lineStart:start])) != 0 {
+		return 0, 0, false
+	}
+	lineEnd := len(source)
+	if index := bytes.IndexByte(source[end:], '\n'); index >= 0 {
+		lineEnd = end + index + 1
+	}
+	rest := bytes.TrimSpace(source[end:lineEnd])
+	rest = bytes.TrimSpace(bytes.TrimPrefix(rest, []byte(",")))
+	if len(rest) != 0 && !bytes.HasPrefix(rest, []byte("//")) {
+		return 0, 0, false
+	}
+	return lineStart, lineEnd, true
+}
+
+// Unregister removes one descriptor and its import. It refuses to remove an
+// import used elsewhere or source whose shared lines cannot be preserved.
+func Unregister(source []byte, importPath string) ([]byte, error) {
+	parsed, err := parseComposition(source, nil)
+	if err != nil {
+		return nil, err
+	}
+	index := -1
+	for i, activation := range parsed.activations {
+		if activation.ImportPath == importPath {
+			index = i
+			break
+		}
+	}
+	if index < 0 {
+		return nil, fmt.Errorf("bootstrap/modules.go does not activate %s", importPath)
+	}
+	entry := parsed.imports[importPath]
+	uses := 0
+	ast.Inspect(parsed.file, func(node ast.Node) bool {
+		if id, ok := node.(*ast.Ident); ok && id.Name == entry.name {
+			uses++
+		}
+		return true
+	})
+	expected := 1
+	if entry.spec.Name != nil {
+		expected++
+	}
+	if uses != expected {
+		return nil, fmt.Errorf("bootstrap/modules.go uses %s outside its descriptor; edit the composition by hand", entry.name)
+	}
+	descriptor := parsed.list.Elts[index]
+	start, end, ok := compositionLineSpan(source, parsed.fset, descriptor.Pos(), descriptor.End())
+	if !ok {
+		return nil, fmt.Errorf("bootstrap/modules.go: %s.Module() shares its line; keep one descriptor per line", entry.name)
+	}
+	edits := []compositionEdit{{start: start, end: end}}
+	from, to := entry.spec.Pos(), entry.spec.End()
+	if !entry.decl.Lparen.IsValid() || len(entry.decl.Specs) == 1 {
+		from, to = entry.decl.Pos(), entry.decl.End()
+	}
+	start, end, ok = compositionLineSpan(source, parsed.fset, from, to)
+	if !ok {
+		return nil, fmt.Errorf("bootstrap/modules.go: the import of %s shares its line; edit the composition by hand", importPath)
+	}
+	edits = append(edits, compositionEdit{start: start, end: end})
+	return editComposition(source, edits)
+}
