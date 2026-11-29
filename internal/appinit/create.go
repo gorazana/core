@@ -73,16 +73,12 @@ func create(o Options, execute func(*exec.Cmd) error) error {
 			return err
 		}
 	}
-	run := func(dir, name string, args ...string) error {
-		cmd := Command(dir, name, args...)
-		if err := execute(cmd); err != nil {
-			return fmt.Errorf("%s %s: %w", name, strings.Join(args, " "), err)
-		}
-		return nil
+	run := func(label, dir, name string, args ...string) error {
+		return runSetup(execute, label, dir, name, args...)
 	}
 	// Clone in the new directory while preserving an interrupted bench's marker.
 	clone := filepath.Join(app, ".goravel-skeleton")
-	if err = run(app, "git", "clone", "--quiet", "--depth", "1", "--branch", GoravelTag, "https://github.com/goravel/goravel.git", clone); err != nil {
+	if err = run("Cloning Goravel "+GoravelTag, app, "git", "clone", "--quiet", "--depth", "1", "--branch", GoravelTag, "https://github.com/goravel/goravel.git", clone); err != nil {
 		return err
 	}
 	entries, err := os.ReadDir(clone)
@@ -104,9 +100,9 @@ func create(o Options, execute func(*exec.Cmd) error) error {
 		return fmt.Errorf("name application: %w", err)
 	}
 	if o.Core != "" {
-		err = run(o.Core, "go", "run", "./cmd/gorazana", "install", "--dir", app, "--replace", o.Core)
+		err = run("Installing core", o.Core, "go", "run", "./cmd/gorazana", "install", "--dir", app, "--replace", o.Core)
 	} else {
-		err = run(app, "go", "run", "github.com/gorazana/core/cmd/gorazana@"+o.Version, "install", "--version", o.Version)
+		err = run("Installing core", app, "go", "run", "github.com/gorazana/core/cmd/gorazana@"+o.Version, "install", "--version", o.Version)
 	}
 	if err != nil {
 		return err
@@ -126,22 +122,24 @@ func create(o Options, execute func(*exec.Cmd) error) error {
 	}
 	if o.Testbench {
 		for _, args := range [][]string{{"init", "-q"}, {"add", "-A"}, {"-c", "user.name=testbench", "-c", "user.email=testbench@localhost", "commit", "-qm", "bare core"}} {
-			if err = run(app, "git", args...); err != nil {
+			if err = run("", app, "git", args...); err != nil {
 				return err
 			}
 		}
 	}
+	fmt.Println("  Generating application key...")
 	key := Command(app, "go", "run", ".", "artisan", "key:generate")
 	key.Stdout, key.Stderr = io.Discard, io.Discard
 	if err = execute(key); err != nil {
-		return fmt.Errorf("generate application key: %w", err)
+		return fmt.Errorf("generate application key in %s: %w", app, err)
 	}
-	if err = run(app, "go", "run", ".", "artisan", "migrate"); err != nil {
+	if err = run("Running migrations", app, "go", "run", ".", "artisan", "migrate"); err != nil {
 		return err
 	}
 	if !o.SkipFrontend {
-		for _, args := range [][]string{{"ci", "--no-audit", "--no-fund"}, {"run", "types"}, {"run", "glyphs"}, {"run", "build"}} {
-			if err = run(app, "npm", args...); err != nil {
+		labels := []string{"Installing frontend dependencies", "Generating frontend types", "Generating glyphs", "Building frontend"}
+		for i, args := range [][]string{{"ci", "--no-audit", "--no-fund"}, {"run", "types"}, {"run", "glyphs"}, {"run", "build"}} {
+			if err = run(labels[i], app, "npm", args...); err != nil {
 				return err
 			}
 		}
