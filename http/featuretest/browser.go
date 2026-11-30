@@ -18,6 +18,7 @@ import (
 
 	"github.com/goravel/framework/contracts/database/driver"
 	"github.com/goravel/framework/contracts/foundation"
+	goraveldriver "github.com/goravel/framework/database/driver"
 
 	"github.com/gorazana/core/contracts"
 	coredatabase "github.com/gorazana/core/database"
@@ -39,6 +40,8 @@ var browserConnectionSequence atomic.Uint64
 func BrowserFixture(t *testing.T, setup func() foundation.ApplicationBuilder, configure ...func(foundation.ApplicationBuilder) foundation.ApplicationBuilder) foundation.Application {
 	t.Helper()
 	root := t.TempDir()
+	// Windows cannot remove SQLite databases while a pooled connection is open.
+	t.Cleanup(goraveldriver.CloseConnections)
 	// Backup needs an encryption key: a random one per run, never stored.
 	backupKey := make([]byte, 32)
 	if _, err := rand.Read(backupKey); err != nil {
