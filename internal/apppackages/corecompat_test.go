@@ -9,6 +9,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/gorazana/core/internal/corepublication"
 )
 
 func TestAddCoreCompatibilityBeforePublication(t *testing.T) {
@@ -61,5 +63,39 @@ func TestAddCoreCompatibilityBeforePublication(t *testing.T) {
 	after, err := hashTree(f.app)
 	if err != nil || !reflect.DeepEqual(before, after) || f.migrations != 0 {
 		t.Fatalf("changed app on refusal: %v", err)
+	}
+}
+
+func TestPackagePreflightUsesPublishedLocalCoreAfterMVS(t *testing.T) {
+	f := newPackageFixture(t)
+	path := f.source("github.com/acme/inventory", "inventory", "features")
+	pkg, err := readPackage(f.available[path])
+	if err != nil {
+		t.Fatal(err)
+	}
+	pkg.Manifest.Core = "^0.6"
+	lock := f.lock()
+	lock.Publication = corepublication.Baseline{Version: "v0.6.0"}
+	raw, err := json.Marshal(lock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(filepath.Join(f.app, "modules.lock.json"), raw, 0644); err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(f.app, "go.mod")
+	raw, err = os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw = append(raw, []byte("\nreplace github.com/gorazana/core => ../candidate\n")...)
+	if err = os.WriteFile(file, raw, 0644); err != nil {
+		t.Fatal(err)
+	}
+	core := f.selected[corePath]
+	core.Version = "v0.5.0"
+	core.Replace = &goModule{Path: "../candidate", Dir: core.Dir}
+	if err = preflightPackages(f.app, core, map[string]Package{"inventory": pkg}); err != nil {
+		t.Fatalf("MVS nominal version hid the published replacement version: %v", err)
 	}
 }

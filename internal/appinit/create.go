@@ -188,6 +188,11 @@ func create(o Options, execute func(*exec.Cmd) error) (result error) {
 			}
 		}
 	}
+	if !o.Testbench {
+		if err := writeFrontendCI(app, o.PackageManager); err != nil {
+			return err
+		}
+	}
 	if o.Testbench {
 		if err := EnsureTestbenchAssets(app); err != nil {
 			return err

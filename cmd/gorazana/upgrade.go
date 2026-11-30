@@ -22,5 +22,5 @@ func upgradeApp(args []string) error {
 	if flags.NArg() != 0 {
 		return fmt.Errorf("usage: gorazana upgrade [--to vX.Y.Z] [--dry-run]")
 	}
-	return appupgrade.Run(clioutput.Context(), appupgrade.Options{Root: *dir, To: *to, DryRun: *dry, Out: clioutput.Writer(), Check: corecompat.Check})
+	return appupgrade.Run(clioutput.Context(), appupgrade.Options{Root: *dir, To: *to, DryRun: *dry, Out: clioutput.Stream(clioutput.Writer()), Check: corecompat.Check})
 }

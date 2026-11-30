@@ -78,7 +78,7 @@ func (c *console) utilities(root *cobra.Command) {
 		if err := removeSelf(path); err != nil {
 			return err
 		}
-		fmt.Fprintf(c.out, "Removal requested for %s. Go caches are retained; go env GOCACHE GOMODCACHE lists their locations.\n", path)
+		fmt.Fprintf(c.out, "Removal requested for %s. Run go env GOCACHE GOMODCACHE to locate the Go caches. To clear them, run go clean -cache for the build cache and go clean -modcache for the module cache.\n", path)
 		return nil
 	})
 	command(root, "other", "list", "List commands by group", "", []string{"list", "list --no-ansi"}, cobra.NoArgs, func(cmd *cobra.Command, args []string) error { return root.Help() })

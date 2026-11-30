@@ -21,13 +21,14 @@ import (
 
 	core "github.com/gorazana/core"
 	"github.com/gorazana/core/console/moduletools/catalogue"
+	"github.com/gorazana/core/internal/corecompat"
 	"github.com/gorazana/core/internal/corepublication"
 )
 
 const (
 	goravelModulePath     = "github.com/goravel/framework"
 	supportedGoravelMinor = "1.18"
-	localCoreVersion      = "v0.6.0" // Release version for builds without a module version.
+	localCoreVersion      = corecompat.DevelopmentVersion
 )
 
 // Options select the target application and how the core is required.
@@ -227,8 +228,11 @@ func coreVersion() string {
 	if !ok {
 		return localCoreVersion
 	}
-	if build.Main.Path == core.ModulePath && semver.IsValid(build.Main.Version) {
-		return build.Main.Version
+	if build.Main.Path == core.ModulePath {
+		if version := corecompat.PublishedBuildVersion(build); version != "" {
+			return version
+		}
+		return localCoreVersion
 	}
 	for _, dependency := range build.Deps {
 		if dependency.Path != core.ModulePath {

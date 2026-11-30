@@ -11,7 +11,6 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
-	"syscall"
 )
 
 type filesEntry struct {
@@ -536,7 +535,7 @@ func (tx *transaction) Rollback() error {
 					err = os.Remove(full)
 				}
 			}
-			if err != nil && !os.IsNotExist(err) && !errors.Is(err, syscall.ENOTEMPTY) && !errors.Is(err, syscall.EEXIST) {
+			if err != nil && !os.IsNotExist(err) && !filesDirectoryNotEmpty(err) {
 				failures = append(failures, err)
 			}
 		}

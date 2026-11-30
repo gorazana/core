@@ -9,6 +9,8 @@ import (
  "regexp"
  "testing"
 
+ "github.com/goravel/framework/database/driver"
+
  "{{.ModulePath}}/bootstrap"
  "{{.CorePath}}/contracts"
  "{{.CorePath}}/facades"
@@ -25,6 +27,8 @@ func TestItemsOnStandaloneBench(t *testing.T) {
  cfg:=facades.Config()
  cfg.Add("database.default","sqlite")
  cfg.Add("database.connections.sqlite.database",filepath.Join(t.TempDir(),"app.sqlite"))
+ // Release SQLite and its WAL files before the temporary directory is removed.
+ t.Cleanup(driver.CloseConnections)
  app:=bootstrap.Boot()
  if err:=app.MakeArtisan().Call("migrate");err!=nil{t.Fatal(err)}
  identity,err:=facades.Resolve[contracts.CurrentIdentity](contracts.CurrentIdentityBinding);if err!=nil{t.Fatal(err)}

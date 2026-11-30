@@ -3,6 +3,7 @@ package packagemanager
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -60,8 +61,9 @@ func objectFields(raw []byte) ([]jsonField, error) {
 	return fields, nil
 }
 
-// Record records an exact manager version and adapts literal npm run commands
-// inside scripts. Other JSON fields and the template's formatting are preserved.
+// Record records an exact manager version, adapts literal npm run commands,
+// and preserves the template's overrides for pnpm. Original npm overrides,
+// unrelated JSON fields, and existing formatting are retained.
 func Record(root, declaration string) error {
 	manager, err := declarationName(declaration)
 	if err != nil {
@@ -110,6 +112,14 @@ func Record(root, declaration string) error {
 			edits = append(edits, edit{field.start + script.start, field.start + script.end, bytes.TrimSuffix(value.Bytes(), []byte("\n"))})
 		}
 	}
+	var addition string
+	var workspace []byte
+	if manager == "pnpm" {
+		addition, workspace, err = planPNPMOverrides(root, declaration, fields)
+		if err != nil {
+			return err
+		}
+	}
 	opening := bytes.IndexByte(raw, '{') + 1
 	spaceEnd := opening
 	for spaceEnd < len(raw) && strings.ContainsRune(" \r\n\t", rune(raw[spaceEnd])) {
@@ -124,7 +134,11 @@ func Record(root, declaration string) error {
 		}
 	}
 	value, _ := json.Marshal(declaration)
-	insert := space + `"packageManager": ` + string(value) + separator
+	insert := space + `"packageManager": ` + string(value)
+	if addition != "" {
+		insert += "," + space + addition
+	}
+	insert += separator
 	edits = append(edits, edit{opening, opening, []byte(insert)})
 	sort.Slice(edits, func(i, j int) bool { return edits[i].start > edits[j].start })
 	for _, edit := range edits {
@@ -133,7 +147,19 @@ func Record(root, declaration string) error {
 		next = append(next, edit.value...)
 		raw = append(next, raw[edit.end:]...)
 	}
-	return os.WriteFile(path, raw, 0644)
+	workspacePath := filepath.Join(root, "pnpm-workspace.yaml")
+	if len(workspace) > 0 {
+		if err := createPNPMWorkspace(workspacePath, workspace); err != nil {
+			return err
+		}
+	}
+	if err := os.WriteFile(path, raw, 0644); err != nil {
+		if len(workspace) > 0 {
+			return errors.Join(err, os.Remove(workspacePath))
+		}
+		return err
+	}
+	return nil
 }
 
 // The template uses unquoted npm run commands at the start of a shell command

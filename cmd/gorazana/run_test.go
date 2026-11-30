@@ -11,6 +11,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/gorazana/core/internal/clioutput"
 )
 
 func TestRunArgumentMapping(t *testing.T) {
@@ -45,6 +47,63 @@ func TestRunArgumentMapping(t *testing.T) {
 	}
 	if validateDev("unknown", false) == nil || validateDev("server", true) == nil {
 		t.Fatal("accepted incompatible options")
+	}
+}
+
+func TestServeDisablesEmbeddedWorker(t *testing.T) {
+	t.Setenv("JOBS_WORKER", "true")
+	for _, command := range []string{"serve", "worker"} {
+		t.Run(command, func(t *testing.T) {
+			dir := cliFixture(t)
+			path := filepath.Join(dir, "main.go")
+			source, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			source = bytes.ReplaceAll(source, []byte(`[]byte("ready")`), []byte(`[]byte(os.Getenv("JOBS_WORKER")+"|"+os.Getenv("APP_ENV")+"|"+os.Getenv("APP_DEBUG"))`))
+			if err := os.WriteFile(path, source, 0644); err != nil {
+				t.Fatal(err)
+			}
+			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+			defer cancel()
+			c := console{out: io.Discard, err: os.Stderr}
+			root := c.root()
+			root.SetArgs([]string{command, "--dir", dir})
+			done := make(chan error, 1)
+			go func() { done <- root.ExecuteContext(ctx); close(done) }()
+			defer func() {
+				cancel()
+				select {
+				case err := <-done:
+					if err != nil {
+						t.Errorf("%s failed: %v", command, err)
+					}
+				case <-time.After(10 * time.Second):
+					t.Error("production process did not stop")
+				}
+				clioutput.Configure(nil)
+			}()
+			name, want := "server", "false|production|false"
+			if command == "worker" {
+				name, want = "worker", "true|production|false"
+			}
+			for {
+				value, _ := os.ReadFile(filepath.Join(dir, name+".ready"))
+				if len(value) > 0 {
+					if string(value) != want {
+						t.Fatalf("%s environment = %q, want %q", command, value, want)
+					}
+					break
+				}
+				select {
+				case err := <-done:
+					t.Fatalf("%s exited before readiness: %v", command, err)
+				case <-ctx.Done():
+					t.Fatalf("%s did not become ready", command)
+				case <-time.After(10 * time.Millisecond):
+				}
+			}
+		})
 	}
 }
 

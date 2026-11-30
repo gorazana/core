@@ -70,8 +70,13 @@ jobs:
           retention-days: 7
 
   packages:
+    name: Linux packages (${{ matrix.proof }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        proof: [lifecycle, generated, defender-signin, fakeauth-tenancy, profiles]
     env:
       GOPRIVATE: github.com/gorazana/*
       GH_TOKEN: ${{ secrets.GORAZANA_CI_TOKEN || secrets.GORAZANA_READ_TOKEN }}
@@ -96,7 +101,36 @@ jobs:
           node-version: '22'
       - name: Install type generator
         run: go install github.com/gzuidhof/tygo@v0.2.21
+      - name: Check out the selected Defender candidate
+        if: matrix.proof == 'generated' || matrix.proof == 'defender-signin'
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: gorazana/defender
+          ref: e3d122c7c962aa72199cc23bf99081a5ac3ae621
+          token: ${{ env.GH_TOKEN }}
+          path: .proof-sources/defender
+          persist-credentials: false
+      - name: Check out the selected Tenancy candidate
+        if: matrix.proof == 'generated' || matrix.proof == 'fakeauth-tenancy'
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: gorazana/tenancy
+          ref: 06a3fd2c9f545eec733a1e0eac2fb164bafd93fd
+          token: ${{ env.GH_TOKEN }}
+          path: .proof-sources/tenancy
+          persist-credentials: false
+      - name: Verify independent package composition
+        if: matrix.proof == 'generated' || matrix.proof == 'defender-signin' || matrix.proof == 'fakeauth-tenancy'
+        env:
+          PROOF: ${{ matrix.proof }}
+        run: |
+          python3 .github/scripts/verify-independent-packages.py "$PROOF" --core "$GITHUB_WORKSPACE" \
+            --defender "$GITHUB_WORKSPACE/.proof-sources/defender" --tenancy "$GITHUB_WORKSPACE/.proof-sources/tenancy"
+      - name: Verify exact profile pins with released companions
+        if: matrix.proof == 'profiles'
+        run: bash .github/scripts/verify-profiles.sh "$GITHUB_WORKSPACE"
       - name: Verify real app package lifecycle
+        if: matrix.proof == 'lifecycle'
         id: verify
         run: bash .github/scripts/verify-real-packages.sh "$GITHUB_WORKSPACE"
       - name: Preserve package verification logs

@@ -40,7 +40,7 @@ func RunCapture(cmd *exec.Cmd, capture io.Writer) error {
 	if capture != nil {
 		stdout = append(stdout, capture)
 	}
-	cmd.Stdout, cmd.Stderr = io.MultiWriter(stdout...), io.MultiWriter(stderr...)
+	cmd.Stdout, cmd.Stderr = Stream(io.MultiWriter(stdout...)), Stream(io.MultiWriter(stderr...))
 	if err := cmd.Run(); err != nil {
 		detail := tail.String()
 		if detail != "" && !Verbose() {

@@ -62,10 +62,6 @@ func Writer() io.Writer {
 	return current.Out
 }
 
-// A non-file writer makes os/exec pipe output even when the destination is
-// a terminal, preventing tools from probing or styling that terminal.
-type pipedWriter struct{ io.Writer }
-
 func Child(cmd *exec.Cmd) {
 	if current == nil {
 		return
@@ -87,7 +83,7 @@ func Child(cmd *exec.Cmd) {
 	}
 	if current.NoColor {
 		if Verbose() {
-			cmd.Stdout, cmd.Stderr = pipedWriter{cmd.Stdout}, pipedWriter{cmd.Stderr}
+			cmd.Stdout, cmd.Stderr = Stream(cmd.Stdout), Stream(cmd.Stderr)
 		}
 		cmd.Env = append(cmd.Environ(), "NO_COLOR=1", "FORCE_COLOR=0")
 	}

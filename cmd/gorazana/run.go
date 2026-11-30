@@ -69,6 +69,8 @@ func (c *console) runCommands(root *cobra.Command) {
 			env := []string{"APP_ENV=production", "APP_DEBUG=false"}
 			if name == "worker" {
 				argv = append(argv, "artisan", "jobs:work")
+			} else {
+				env = append(env, "JOBS_WORKER=false")
 			}
 			return c.runProcesses(cmd.Context(), []supervise.Process{{Name: name, Dir: dir, Command: argv, Env: env}})
 		})
@@ -195,7 +197,7 @@ func (c *console) runProcesses(ctx context.Context, procs []supervise.Process) e
 	if c.quiet {
 		out = io.Discard
 	}
-	s := supervise.Supervisor{Out: out, Colour: c.terminal && !noColor && !c.noANSI, Grace: 20 * time.Second}
+	s := supervise.Supervisor{Out: out, Colour: c.terminal && !noColor && !c.noANSI, Grace: 20 * time.Second, Force: interruptForce(ctx)}
 	err := s.Run(ctx, procs)
 	if ctx.Err() != nil {
 		return nil

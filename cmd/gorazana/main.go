@@ -6,10 +6,8 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/signal"
 	"runtime/debug"
 	"strings"
-	"syscall"
 	"time"
 
 	"github.com/charmbracelet/lipgloss"
@@ -41,10 +39,10 @@ func version() string {
 func main() {
 	cliterm.Restore()
 	c := &console{in: os.Stdin, out: os.Stdout, err: os.Stderr, interactive: term.IsTerminal(int(os.Stdin.Fd())) && term.IsTerminal(int(os.Stdout.Fd())), terminal: term.IsTerminal(int(os.Stdout.Fd())), version: version()}
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	ctx, stop := interruptContext(context.Background())
 	defer stop()
 	if err := c.root().ExecuteContext(ctx); err != nil {
-		fmt.Fprintln(c.err, c.style("gorazana: "+err.Error(), "1"))
+		c.printError(err, os.Args[1:], term.IsTerminal(int(os.Stderr.Fd())))
 		os.Exit(1)
 	}
 }

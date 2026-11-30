@@ -38,6 +38,29 @@ func TestRunKeepsSuccessQuietAndReturnsFailureDiagnostics(t *testing.T) {
 	}
 }
 
+func TestRunPlainOutputFiltersChildControlsAndFailureDetails(t *testing.T) {
+	defer Configure(nil)
+	for _, verbose := range []int{0, 1} {
+		var out, stderr bytes.Buffer
+		Configure(&Settings{Out: &out, Err: &stderr, Verbosity: verbose, NoColor: true})
+		cmd := exec.Command(os.Args[0], "-test.run=^TestCLIOutputChild$")
+		cmd.Env = append(os.Environ(), "GORAZANA_OUTPUT_HELPER=color")
+		err := Run(cmd)
+		if err == nil {
+			t.Fatal("child failure was lost")
+		}
+		if strings.ContainsAny(out.String()+stderr.String()+err.Error(), "\x1b\x07") {
+			t.Fatalf("verbose=%d terminal controls escaped plain mode: %q %q %q", verbose, &out, &stderr, err)
+		}
+		if verbose == 0 && (!strings.Contains(err.Error(), "route fixture") || !strings.Contains(err.Error(), "error fixture")) {
+			t.Fatalf("plain failure lost diagnostics: %v", err)
+		}
+		if verbose == 1 && (out.String() != "route fixture\n" || stderr.String() != "error fixture\n") {
+			t.Fatalf("plain live output changed: %q %q", &out, &stderr)
+		}
+	}
+}
+
 func TestCommandContextCancelsChildTree(t *testing.T) {
 	defer Configure(nil)
 	Configure(&Settings{Out: &bytes.Buffer{}, Err: &bytes.Buffer{}, NoColor: true, NoInteraction: true})
@@ -95,6 +118,10 @@ func TestCLIOutputChild(t *testing.T) {
 	}
 	root := os.Getenv("GORAZANA_OUTPUT_ROOT")
 	switch mode {
+	case "color":
+		fmt.Fprint(os.Stdout, "\x1b[36mroute fixture\x1b[0m\n")
+		fmt.Fprint(os.Stderr, "\x1b]8;;https://example.org\x1b\\error fixture\x1b]8;;\x07\n")
+		os.Exit(23)
 	case "output":
 		fmt.Fprintln(os.Stdout, "stdout fixture")
 		fmt.Fprintln(os.Stderr, "stderr fixture")
