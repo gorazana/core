@@ -1,9 +1,10 @@
 package moduleops
 
 import (
+	"bytes"
 	"encoding/json"
-	"os/exec"
 	"github.com/gorazana/core/console/moduletools/catalogue"
+	"os/exec"
 
 	"context"
 	"errors"
@@ -323,16 +324,32 @@ func TestRemovePurgeDataAsksInTheParent(t *testing.T) {
 	}
 }
 
+func TestJournalHolderChild(t *testing.T) {
+	if os.Getenv("GORAZANA_TEST_JOURNAL_CHILD") == "1" {
+		if err := json.NewEncoder(os.Stdout).Encode(self()); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
 // crashed makes the generator lock look like the crashed process's: same
 // host and boot, a PID that has exited.
 func crashed(t *testing.T, root string) {
 	t.Helper()
-	cmd := exec.Command("true")
-	if err := cmd.Run(); err != nil {
-		t.Skip("cannot start a short-lived process")
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
 	}
-	dead := self()
-	dead.PID, dead.Start = cmd.Process.Pid, ""
+	cmd := exec.Command(exe, "-test.run=^TestJournalHolderChild$")
+	cmd.Env = append(os.Environ(), "GORAZANA_TEST_JOURNAL_CHILD=1")
+	output, err := cmd.Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var dead holder
+	if err := json.NewDecoder(bytes.NewReader(output)).Decode(&dead); err != nil {
+		t.Fatal(err)
+	}
 	encoded, _ := json.Marshal(dead)
 	writeFile(t, root, "modules/"+generatorLock, encoded)
 }
