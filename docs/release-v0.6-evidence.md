@@ -36,13 +36,16 @@ Separate controlled tests exercise diverging upstream resource edits, successful
 
 ## Windows and release gates
 
-Native Bash and PowerShell root-help captures are checked into the repository. The capture commit maps from local `0dc571f67491a8bf6fa3877e311feee7cdc55dd5` to [GitHub 0e1e8ee4](https://github.com/gorazana/core/commit/0e1e8ee438fdc1869df41414bba78c3f9f0515da). [Captures and commands](evidence/cli/README.md)
+The Bash and Windows PowerShell screenshots show the actual native terminals running the help from candidate `440d455213c74076ecce2f665eaaffb8d60ffb73`. The checked-in captures map from local `8dc3b771ca62dec79eff068a00cfdaf86a9b17db` to [GitHub 4d0b9d15](https://github.com/gorazana/core/commit/4d0b9d15fe5bd3c09ec162bc491808343ae05fc9). [Captures and commands](evidence/cli/README.md)
 
-An earlier hosted Windows run reached app generation and bench initialization, then rejected a VCS pseudo-version during package addition. The candidate includes a correction for local-source identity. Final Windows lifecycle results remain pending on the final revision. [Earlier Windows job](https://github.com/gorazana/core/actions/runs/46479432904/job/142062437495) · [Windows proof script](../.github/scripts/verify-windows.ps1)
+The hosted Windows app lifecycle passed on `1be9fb178bf8847fea10038fc44f4eccdacc834d`. The job booted a bare server, checked GET and HEAD, generated plain and tenant packages and exercised init, add, test and reset with the package sources preserved. An earlier run served the plain package page successfully, then failed when Windows attempted to remove an open SQLite file. The generated test now closes its database connections before temporary directory cleanup. [Passing Windows lifecycle](https://github.com/gorazana/core/actions/runs/46485745071/job/142084712655) · [Earlier failure](https://github.com/gorazana/core/actions/runs/46483668496/job/142077391760)
+
+The same run passed the Linux Go suite, UI contract check, generated package tests, Defender-only sign-in, fakeauth/Tenancy composition and package lifecycle. The released-companion profile row failed and the tag job was skipped. The later Windows gate also requires the full Go suite, vet and frontend lint. [Job results](https://github.com/gorazana/core/actions/runs/46485745071) · [Windows gate](../.github/scripts/verify-windows.ps1)
 
 | Release record | Status at this checkpoint |
 | --- | --- |
 | Final hosted core Linux and Windows run on the release revision | Pending |
 | Companion hosted runs and Defender/Tenancy v0.3.0 tag targets | Pending confirmation |
+| Native v0.1.2 compatibility metadata and CI | Pending release confirmation. Existing v0.1.1 remains immutable. |
 | Education profile using released companion tags | Pending |
 | Core v0.6.0 tag and matching verified main SHA | Pending |
