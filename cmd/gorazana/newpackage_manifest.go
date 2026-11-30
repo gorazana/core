@@ -9,12 +9,13 @@ import (
 	"github.com/goravel/framework/contracts/binding"
 	"github.com/gorazana/core/console/moduletools/catalogue"
 	corecontracts "github.com/gorazana/core/contracts"
+	"github.com/gorazana/core/internal/corecompat"
 )
 
 // packageManifest describes the standalone form of the shared Items scaffold.
 // make:module obtains the same facts from the booted application; a standalone
 // checkout must carry them before it can be installed into an application.
-func packageManifest(key, group, storage string, files map[string][]byte) ([]byte, error) {
+func packageManifest(key, group, storage string, files map[string][]byte, coreVersion string) ([]byte, error) {
 	var messages map[string]string
 	if err := json.Unmarshal(files["resources/lang/en.json"], &messages); err != nil {
 		return nil, fmt.Errorf("read generated catalogue: %w", err)
@@ -45,7 +46,7 @@ func packageManifest(key, group, storage string, files map[string][]byte) ([]byt
 	}
 	slices.Sort(bindings)
 	m := catalogue.Manifest{
-		Schema: catalogue.SchemaVersion, Key: key, Area: "work", Version: "0.1.0",
+		Facades: map[string]string{"Controller": key + ".controller"}, Core: corecompat.GeneratedRange(coreVersion), Schema: catalogue.SchemaVersion, Key: key, Area: "work", Version: "0.1.0",
 		Title: messages["app_name"], Summary: summary, DefaultGroup: group, Starter: ">=1.0.0",
 		Requires:        catalogue.Dependencies{Modules: []string{}, Bindings: bindings},
 		Conflicts:       []string{},

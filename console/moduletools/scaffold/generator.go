@@ -198,7 +198,7 @@ func render(name, group, modulePath, pkg string, plain, standalone bool) (map[st
 	}
 	if err == nil && standalone {
 		provider := "providers/" + name + "_provider.go"
-		out[provider] = bytes.ReplaceAll(out[provider], []byte("corecontracts.WorkspaceRegistryBinding"), []byte("corecontracts.WorkspaceRegistryBinding, corecontracts.WorkspaceActorsBinding"))
+		out[provider] = bytes.ReplaceAll(out[provider], []byte("corecontracts.WorkspaceRegistryBinding}"), []byte("corecontracts.WorkspaceRegistryBinding, corecontracts.WorkspaceActorsBinding}"))
 		out[provider], err = format.Source(out[provider])
 	}
 	return out, err

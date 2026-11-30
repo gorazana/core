@@ -1,10 +1,13 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"strings"
 
 	"github.com/gorazana/core/internal/apppackages"
+	"github.com/gorazana/core/internal/clioutput"
+	"github.com/gorazana/core/internal/privateaccess"
 )
 
 const packageUsage = "gorazana add <package>... [--dir .]\n  gorazana remove <key|package>... [--dir .]"
@@ -14,8 +17,16 @@ func packageCommand(command string, args []string) error {
 	if err != nil {
 		return err
 	}
+	options.Output = clioutput.Writer()
 	switch command {
 	case "add":
+		remote, err := apppackages.PrivateDownloads(options.Dir, packages)
+		if err != nil {
+			return err
+		}
+		if err = privateaccess.Check(context.Background(), remote); err != nil {
+			return err
+		}
 		return apppackages.Add(options, packages)
 	case "remove":
 		return apppackages.Remove(options, packages)

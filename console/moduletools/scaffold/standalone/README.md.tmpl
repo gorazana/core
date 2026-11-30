@@ -1,0 +1,61 @@
+# {{.Title}}
+
+A standalone Gorazana package in the **{{.DefaultGroup}}** group, with **{{if .Plain}}plain{{else}}tenant{{end}} storage**. It uses Go 1.26.11 and the core version in `go.mod`; core uses Goravel v1.18.0.
+
+## Test this package alone
+
+Install the Gorazana CLI and tygo, configure private repository access, then run from this checkout:
+
+```sh
+gorazana testbench init
+gorazana testbench add .
+gorazana testbench test .
+gorazana testbench serve
+```
+
+The bench supplies missing neutral identity contracts automatically. Its one signed-in developer receives only the permissions declared in `module.json`. {{if .Plain}}Records use ordinary ORM tables on the app's connection; no tenancy contract or package is required.{{else}}A tenant stand-in supplies one fixed organisation and runs this package's registered tenant migrations. No Defender or Tenancy package is required.{{end}} Each automatic stand-in is listed in command output. Adding a real provider replaces the stand-in for its contracts.
+
+The fixtures activate only in a marked test-bench app. To use real authentication and tenancy in the bench, add their checkouts explicitly. Tests that exercise the synthetic fixed user/organisation belong in the standalone bench; write provider-specific integration tests separately.
+
+On Windows, Developer Mode enables directory symlinks without elevation. The CLI falls back to a directory junction where symlinks are unavailable. Run `gorazana doctor` for setup fixes. `gorazana testbench init` recovers an interrupted marked bench; `gorazana testbench reset` removes that disposable app.
+
+## Layout and boundaries
+
+| Folder or file | Responsibility |
+| --- | --- |
+| `domain/` | Data and invariants; no framework, SQL or HTTP |
+| `contracts/` | Package-owned ports consumed by use cases |
+| `usecases/` | Application behavior and explicit permission checks |
+| `database/entities/` | ORM persistence records |
+| `database/mappers/` | Domain ↔ persistence conversion |
+| `database/repositories/` | Implements persistence ports {{if .Plain}}through the ordinary ORM{{else}}through core TenantDB with a trusted scope{{end}} |
+| `database/migrations/{{if not .Plain}}tenant/{{end}}` | {{if .Plain}}Application table migrations{{else}}Tenant table declarations and idempotent migrations{{end}} |
+| `http/controllers/`, `http/props/` | HTTP boundary and concrete page DTOs |
+| `providers/`, `module.go` | Container bindings and explicit module composition |
+| `routes/` | Package-owned routes |
+| `resources/` | Translation catalogue and package page; follow the approved UI kit APIs |
+| `_testbench/` | Integration tests copied into the bench app, where `app/bootstrap` is available |
+| `module.json` | Version/core range, group, provided and required bindings, permissions, storage and UI declarations |
+| `.github/workflows/ci.yml` | Linux/Windows package-alone bench verification |
+
+{{if .Plain}}Plain storage has no `tenant_id` and never resolves a tenancy service.{{else}}Tenant records include `tenant_id` and use core tenancy contracts, without importing a concrete provider. Never build a trusted scope from request input; obtain one through the neutral operations contract.{{end}}
+
+Permissions use `<module>.<resource>.<action>`, for example `{{.Name}}.items.view` and `{{.Name}}.items.edit`. Keep framework and transport details outside the domain. Import core contracts when crossing package boundaries; another package's documented facades may expose its typed services.
+
+## Publish and install
+
+Create the repository matching `go.mod`, commit the package and its `go.sum`, push and tag a release after CI passes. Set `GORAZANA_CI_TOKEN` (or `GORAZANA_READ_TOKEN`) in each private repository with read access to core and the packages the workflow actually uses.
+
+```sh
+git init
+git add .
+git commit -m "Initial {{.Name}} package"
+git remote add origin https://{{.Package}}.git
+git push -u origin main
+git tag v0.1.0
+git push origin v0.1.0
+# From a Gorazana app:
+gorazana add {{.Package}}@v0.1.0
+```
+
+Keep `module.json`'s `core` range aligned with the APIs you test. `gorazana add` and `testbench add` refuse incompatible versions. For a future new core major, run `gorazana upgrade-package --to v2`, then fix any reported API/build/vet/test failures before publishing.

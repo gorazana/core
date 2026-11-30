@@ -14,12 +14,14 @@ import (
 	metadata "github.com/gorazana/core/console/moduletools/catalogue"
 	"github.com/gorazana/core/internal/appinit"
 	"github.com/gorazana/core/internal/apppackages"
+	"github.com/gorazana/core/internal/corecompat"
 	catalogue "github.com/gorazana/core/module"
 	"golang.org/x/mod/modfile"
 	"golang.org/x/mod/module"
 )
 
 type localPackage struct {
+	Core           string                `json:"core,omitempty"`
 	Key            string                `json:"key"`
 	Group          string                `json:"defaultGroup"`
 	Requires       metadata.Dependencies `json:"requires"`
@@ -50,11 +52,8 @@ func modulePath(dir string) (string, error) {
 
 func readPackage(dir string) (localPackage, error) {
 	var p localPackage
-	abs, err := filepath.Abs(dir)
-	if err != nil {
-		return p, err
-	}
-	p.dir, err = filepath.EvalSymlinks(abs)
+	var err error
+	p.dir, err = resolveCheckout(dir)
 	if err != nil {
 		return p, err
 	}
@@ -64,6 +63,18 @@ func readPackage(dir string) (localPackage, error) {
 	}
 	if err = json.Unmarshal(raw, &p); err != nil {
 		return p, fmt.Errorf("%s/module.json: %w", p.dir, err)
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &fields); err != nil {
+		return p, err
+	}
+	if value, present := fields["core"]; present {
+		if err := json.Unmarshal(value, &p.Core); err != nil || strings.TrimSpace(p.Core) == "" {
+			return p, fmt.Errorf("%s/module.json: core must be a non-empty version range", p.dir)
+		}
+		if err := corecompat.Validate(p.Core); err != nil {
+			return p, fmt.Errorf("%s/module.json: %w", p.dir, err)
+		}
 	}
 	p.UI, err = metadata.DecodeManifestUI(bytes.NewReader(raw))
 	if err != nil {
@@ -145,7 +156,7 @@ func linkPackage(app string, p localPackage) error {
 	dest := filepath.Join(group, p.Key)
 	target, err := os.Readlink(dest)
 	if os.IsNotExist(err) {
-		return os.Symlink(p.dir, dest)
+		return linkDirectory(p.dir, dest)
 	}
 	if err != nil {
 		return fmt.Errorf("module path %s already exists and is not a link: %w", dest, err)
@@ -171,7 +182,7 @@ func linkPackage(app string, p localPackage) error {
 	}
 	defer os.RemoveAll(stage)
 	next := filepath.Join(stage, "link")
-	if err = os.Symlink(p.dir, next); err != nil {
+	if err = linkDirectory(p.dir, next); err != nil {
 		return err
 	}
 	return os.Rename(next, dest)
@@ -181,6 +192,17 @@ func addPackages(app string, dirs []string, execute executor) (err error) {
 	selected, ordered, err := selectPackages(app, dirs)
 	if err != nil {
 		return err
+	}
+	for _, p := range ordered {
+		if p.Core != "" {
+			version, err := corecompat.AppVersion(app)
+			if err != nil {
+				return err
+			}
+			if err = corecompat.Check(p.Key, p.Core, version); err != nil {
+				return err
+			}
+		}
 	}
 	for _, p := range ordered {
 		if p.fixture {
@@ -337,7 +359,9 @@ func testPackage(app, dir string, execute executor) error {
 	if workers == "" {
 		workers = "2"
 	}
-	args := []string{"vitest", "run", filepath.ToSlash(linked), "--maxWorkers=" + workers, "--minWorkers=1"}
+	// A checkout owns its .testbench, which links the checkout back into the app.
+	// Exclude that recursive subtree so only the package's own tests are selected.
+	args := []string{"vitest", "run", filepath.ToSlash(linked), "--exclude", "**/.testbench/**", "--maxWorkers=" + workers, "--minWorkers=1"}
 	// A target can provide only Go entry points/build files. Preserve ordinary
 	// module test behavior while allowing that explicit target-only case.
 	if p.Kind == "target" && len(p.UI[metadata.DefaultUIKit]) == 0 {

@@ -95,7 +95,7 @@ func TestTestPackagePreparesFreshAssetsBeforeAllGates(t *testing.T) {
 		"npm run types", "npm run glyphs", "npm run build",
 		"go vet example.com/access/...", "go test -count=1 example.com/access/...",
 		"go test -count=1 ./tests/packages/access/...",
-		"npx vitest run modules/identity/access --maxWorkers=2 --minWorkers=1",
+		"npx vitest run modules/identity/access --exclude **/.testbench/** --maxWorkers=2 --minWorkers=1",
 	}
 	if !reflect.DeepEqual(calls, want) {
 		t.Fatalf("gates = %q, want %q", calls, want)

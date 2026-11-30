@@ -1,0 +1,198 @@
+package main
+
+import (
+	"context"
+	"debug/buildinfo"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"time"
+
+	"github.com/gorazana/core/internal/clioutput"
+	"github.com/spf13/cobra"
+	"golang.org/x/mod/module"
+	"golang.org/x/mod/semver"
+)
+
+const cliPath = "github.com/gorazana/core/cmd/gorazana"
+
+func (c *console) utilities(root *cobra.Command) {
+	command(root, "self", "version", "Print the CLI, core and Goravel versions", "", []string{"version", "version --no-ansi"}, cobra.NoArgs, func(*cobra.Command, []string) error { fmt.Fprintln(c.out, c.title()); return nil })
+	command(root, "self", "doctor", "Check build tools and private module access", "", []string{"doctor", "doctor --no-ansi"}, cobra.NoArgs, func(cmd *cobra.Command, args []string) error {
+		return c.diagnose(systemProbe(cmd.Context()), runtime.GOOS)
+	})
+	update := command(root, "self", "self-update [version]", "Install the latest or selected Gorazana CLI", "version   Published semantic version or latest (default latest)", []string{"self-update", "self-update v0.6.0"}, cobra.MaximumNArgs(1), func(cmd *cobra.Command, args []string) error {
+		target, _ := cmd.Flags().GetString("to")
+		if len(args) == 1 {
+			if cmd.Flags().Changed("to") {
+				return fmt.Errorf("provide the version once")
+			}
+			target = args[0]
+		}
+		if target != "latest" && !semver.IsValid(target) {
+			return fmt.Errorf("expected latest or a published version such as v0.6.0")
+		}
+		return c.step("Updating CLI", func() error {
+			binary, err := installationTarget(cmd.Context())
+			if err != nil {
+				return err
+			}
+			if _, err := os.Lstat(binary); err == nil {
+				if _, err := installedVersion(binary); err != nil {
+					return fmt.Errorf("refusing to replace %s: %w", binary, err)
+				}
+			} else if !os.IsNotExist(err) {
+				return err
+			}
+			child := exec.CommandContext(cmd.Context(), "go", "install", cliPath+"@"+target)
+			child.Env = append(os.Environ(), "GOBIN="+filepath.Dir(binary))
+			clioutput.Child(child)
+			if err := child.Run(); err != nil {
+				return fmt.Errorf("go install %s@%s: %w", cliPath, target, err)
+			}
+			v, err := installedVersion(binary)
+			if err != nil {
+				return err
+			}
+			fmt.Fprintf(c.out, "%s → %s (%s)\n", c.version, v, binary)
+			return nil
+		})
+	})
+	update.Flags().String("to", "latest", "Version to install")
+	command(root, "self", "self-remove", "Remove the running Gorazana executable", "", []string{"self-remove", "self-remove --no-interaction"}, cobra.NoArgs, func(cmd *cobra.Command, args []string) error {
+		path, err := os.Executable()
+		if err != nil {
+			return err
+		}
+		path, err = filepath.EvalSymlinks(path)
+		if err != nil {
+			return err
+		}
+		if _, err := installedVersion(path); err != nil {
+			return err
+		}
+		if err := removeSelf(path); err != nil {
+			return err
+		}
+		fmt.Fprintf(c.out, "Removal requested for %s. Go caches are retained; go env GOCACHE GOMODCACHE lists their locations.\n", path)
+		return nil
+	})
+	command(root, "other", "list", "List commands by group", "", []string{"list", "list --no-ansi"}, cobra.NoArgs, func(cmd *cobra.Command, args []string) error { return root.Help() })
+	cmd := command(root, "other", "completion <shell>", "Generate shell completion code", "shell   bash, zsh, fish or powershell", []string{"completion bash > gorazana.bash", "completion powershell > gorazana.ps1"}, cobra.ExactArgs(1), func(cmd *cobra.Command, args []string) error {
+		switch args[0] {
+		case "bash":
+			return root.GenBashCompletionV2(c.out, true)
+		case "zsh":
+			return root.GenZshCompletion(c.out)
+		case "fish":
+			return root.GenFishCompletion(c.out, true)
+		case "powershell":
+			return root.GenPowerShellCompletionWithDesc(c.out)
+		default:
+			return fmt.Errorf("unsupported shell %q (bash, zsh, fish, powershell)", args[0])
+		}
+	})
+	cmd.ValidArgs = []string{"bash", "zsh", "fish", "powershell"}
+}
+
+// Update a released binary in its own directory, including relocations. A
+// development CLI installs into the Go toolchain's normal bin directory.
+func installationTarget(ctx context.Context) (string, error) {
+	name := "gorazana"
+	if runtime.GOOS == "windows" {
+		name += ".exe"
+	}
+	path, err := os.Executable()
+	if err != nil {
+		return "", err
+	}
+	path, err = filepath.EvalSymlinks(path)
+	if err != nil {
+		return "", err
+	}
+	if version, err := installedVersion(path); err == nil && semver.IsValid(version) {
+		if filepath.Base(path) != name {
+			return "", fmt.Errorf("rename %s to %s before self-update", path, name)
+		}
+		return path, nil
+	}
+	data, err := exec.CommandContext(ctx, "go", "env", "GOBIN", "GOPATH").Output()
+	if err != nil {
+		return "", fmt.Errorf("locate Go installation directory: %w", err)
+	}
+	dir, gopath, _ := strings.Cut(strings.ReplaceAll(string(data), "\r\n", "\n"), "\n")
+	if dir == "" {
+		paths := filepath.SplitList(strings.TrimSpace(gopath))
+		if len(paths) == 0 {
+			return "", fmt.Errorf("go env returned no installation directory")
+		}
+		dir = filepath.Join(paths[0], "bin")
+	}
+	return filepath.Join(dir, name), nil
+}
+
+type probe func(name string, args ...string) (string, bool)
+
+func systemProbe(ctx context.Context) probe {
+	return func(name string, args ...string) (string, bool) {
+		if len(args) == 0 {
+			path, err := exec.LookPath(name)
+			return path, err == nil
+		}
+		ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+		defer cancel()
+		cmd := exec.CommandContext(ctx, name, args...)
+		cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0", "GCM_INTERACTIVE=never", "GH_PROMPT_DISABLED=1")
+		data, err := cmd.Output()
+		return strings.TrimSpace(string(data)), err == nil
+	}
+}
+func (c *console) diagnose(run probe, goos string) error {
+	failures := 0
+	check := func(name, detail, fix string, ok bool) {
+		if ok {
+			fmt.Fprintf(c.out, "%s %-21s %s\n", c.style("✓", "2"), name, detail)
+		} else {
+			failures++
+			fmt.Fprintf(c.out, "%s %-21s %s\n  Fix: %s\n", c.style("✗", "1"), name, detail, fix)
+		}
+	}
+	goVersion, ok := run("go", "env", "GOVERSION")
+	check("Go", goVersion, "Install Go 1.26.11 and place its bin first on PATH.", ok && goVersion == "go1.26.11")
+	node, ok := run("node", "--version")
+	check("Node.js", node, "Install Node.js 22 and select it on PATH.", ok && strings.HasPrefix(node, "v22."))
+	npm, ok := run("npm", "--version")
+	check("npm", npm, "Install npm with Node.js 22 and add its installation directory to PATH.", ok && npm != "")
+	git, ok := run("git", "--version")
+	check("Git", git, "Install Git and add git to PATH.", ok && git != "")
+	tygo, ok := run("tygo")
+	check("tygo", tygo, "Run go install github.com/gzuidhof/tygo@v0.2.21 and add its Go bin directory to PATH.", ok)
+	private, ok := run("go", "env", "GOPRIVATE")
+	next := strings.Trim(strings.TrimSpace(private)+",github.com/gorazana/*", ",")
+	check("GOPRIVATE", private, fmt.Sprintf("Run go env -w GOPRIVATE=%q (or update the exported GOPRIVATE).", next), ok && module.MatchPrefixPatterns(private, "github.com/gorazana/core"))
+	_, ok = run("git", "ls-remote", "--exit-code", "https://github.com/gorazana/core.git", "HEAD")
+	check("GitHub credentials", "private core repository access", "Run gh auth login --hostname github.com, then gh auth setup-git --hostname github.com; grant the account read access to gorazana/core. Without gh, use a Git HTTPS credential helper with a read-capable GitHub token.", ok)
+	if goos == "windows" {
+		result, ok := run("reg", "query", `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock`, "/v", "AllowDevelopmentWithoutDevLicense")
+		fields := strings.Fields(result)
+		check("Windows Developer Mode", "local symbolic links", "Enable Developer Mode in Windows Settings > System > Advanced (or For developers).", ok && len(fields) > 0 && fields[len(fields)-1] == "0x1")
+	}
+	if failures != 0 {
+		return fmt.Errorf("%d environment checks require attention", failures)
+	}
+	return nil
+}
+
+func installedVersion(path string) (string, error) {
+	info, err := buildinfo.ReadFile(path)
+	if err != nil {
+		return "", fmt.Errorf("read build identity for %s: %w", path, err)
+	}
+	if info.Path != cliPath || info.Main.Path != "github.com/gorazana/core" {
+		return "", fmt.Errorf("%s is not the installed Gorazana CLI", path)
+	}
+	return info.Main.Version, nil
+}

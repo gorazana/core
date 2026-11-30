@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/gorazana/core/console/moduletools/scaffold"
+	"github.com/gorazana/core/internal/corecompat"
 )
 
 // newPackage writes a standalone Gorazana module package: the same layout
@@ -60,11 +61,14 @@ func newPackage(args []string) error {
 	info, _ := debug.ReadBuildInfo()
 	coreVersion := buildVersion(info)
 	if coreVersion == "" {
-		coreVersion = "v0.4.0"
+		coreVersion = corecompat.DevelopmentVersion
 	}
 	setPackageCoreVersion(files, importPath, coreVersion)
-	files["module.json"], err = packageManifest(key, *group, *storage, files)
+	files["module.json"], err = packageManifest(key, *group, *storage, files, coreVersion)
 	if err != nil {
+		return err
+	}
+	if err = setPackageFacades(files, importPath); err != nil {
 		return err
 	}
 	files[".gitignore"] = []byte("node_modules/\n.testbench/\n")
@@ -82,7 +86,7 @@ func newPackage(args []string) error {
 			return err
 		}
 	}
-	fmt.Printf("Wrote %d files to %s (%s).\nNext: git init, then use the core testbench:\n  gorazana testbench init --version %s\n  gorazana testbench add <defender checkout> <tenancy checkout> %s\n  gorazana testbench test %s\n", len(names), target, importPath, coreVersion, target, target)
+	fmt.Printf("Wrote %d files to %s (%s).\nNext: git init, then use the core testbench:\n  gorazana testbench init --version %s\n  gorazana testbench add %s\n  gorazana testbench test %s\n", len(names), target, importPath, coreVersion, target, target)
 	return nil
 }
 
@@ -100,37 +104,24 @@ permissions:
   contents: read
 jobs:
   testbench:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
     env:
       GOPRIVATE: github.com/gorazana/*
-      GH_TOKEN: ${{ secrets.GORAZANA_CI_TOKEN }}
+      GH_TOKEN: ${{ secrets.GORAZANA_CI_TOKEN || secrets.GORAZANA_READ_TOKEN }}
       GIT_TERMINAL_PROMPT: '0'
       GOWORK: 'off'
+      GOTOOLCHAIN: local
       GOMAXPROCS: '2'
       GOFLAGS: '-p=2'
     steps:
-      - name: Check private repository access is configured
-        run: |
-          if [ -z "$GH_TOKEN" ]; then
-            echo '::error::Set GORAZANA_CI_TOKEN with read access to core, defender and tenancy.'
-            exit 1
-          fi
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           path: package
-          persist-credentials: false
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
-          repository: gorazana/defender
-          path: defender
-          token: ${{ secrets.GORAZANA_CI_TOKEN }}
-          persist-credentials: false
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
-          repository: gorazana/tenancy
-          path: tenancy
-          token: ${{ secrets.GORAZANA_CI_TOKEN }}
           persist-credentials: false
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
         with:
@@ -139,10 +130,14 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
-      - run: gh auth setup-git --hostname github.com
+      - name: Configure private core access
+        shell: bash
+        run: |
+          test -n "$GH_TOKEN" || { echo '::error::Set GORAZANA_CI_TOKEN or GORAZANA_READ_TOKEN with read access to core.'; exit 1; }
+          gh auth setup-git --hostname github.com
       - run: go install github.com/gzuidhof/tygo@v0.2.21
       - run: go run github.com/gorazana/core/cmd/gorazana@__GORAZANA_CORE_VERSION__ testbench init --version __GORAZANA_CORE_VERSION__
-      - run: go run github.com/gorazana/core/cmd/gorazana@__GORAZANA_CORE_VERSION__ testbench add defender tenancy package
+      - run: go run github.com/gorazana/core/cmd/gorazana@__GORAZANA_CORE_VERSION__ testbench add package
       - run: go run github.com/gorazana/core/cmd/gorazana@__GORAZANA_CORE_VERSION__ testbench test package
       - run: npm run lint
         working-directory: .testbench/app

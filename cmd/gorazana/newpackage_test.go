@@ -37,7 +37,7 @@ func TestNewPackageRunsOnCoreTestbench(t *testing.T) {
 		}
 		if requirement.Mod.Path == "github.com/gorazana/core" {
 			foundCore = true
-			if requirement.Mod.Version != "v0.4.0" {
+			if requirement.Mod.Version != "v0.6.0" {
 				t.Fatalf("development generator must require core with its UI metadata API: %s", requirement.Mod.Version)
 			}
 		}
@@ -51,6 +51,9 @@ func TestNewPackageRunsOnCoreTestbench(t *testing.T) {
 	raw, err = os.ReadFile(filepath.Join(target, ".github", "workflows", "ci.yml"))
 	if err != nil {
 		t.Fatal(err)
+	}
+	if !strings.Contains(string(raw), "windows-latest") || !strings.Contains(string(raw), "ubuntu-24.04") {
+		t.Fatal("generated workflow must cover Windows and Linux")
 	}
 	var workflow struct {
 		Jobs map[string]struct {
@@ -78,24 +81,24 @@ func TestNewPackageRunsOnCoreTestbench(t *testing.T) {
 		t.Error("CI still checks out separate testbench")
 	}
 	for _, dependency := range []string{"gorazana/defender", "gorazana/tenancy"} {
-		if checkout[dependency] == "" {
-			t.Errorf("CI has no checkout for required dependency %s", dependency)
+		if checkout[dependency] != "" {
+			t.Errorf("CI must test the generated package without %s", dependency)
 		}
 	}
 	if len(commands) != 3 {
 		t.Fatalf("want init, add, test through core CLI; got %v", commands)
 	}
-	cli := "go run github.com/gorazana/core/cmd/gorazana@v0.4.0 testbench "
+	cli := "go run github.com/gorazana/core/cmd/gorazana@v0.6.0 testbench "
 	for i, operation := range []string{"init", "add", "test"} {
 		if !strings.HasPrefix(commands[i], cli+operation) {
 			t.Errorf("step %d: %s", i, commands[i])
 		}
 	}
-	if commands[0] != cli+"init --version v0.4.0" {
+	if commands[0] != cli+"init --version v0.6.0" {
 		t.Errorf("CI must install the same released core as its tool: %s", commands[0])
 	}
-	if !strings.Contains(commands[1], "defender tenancy package") {
-		t.Errorf("dependencies must precede package in CI add: %s", commands[1])
+	if commands[1] != cli+"add package" {
+		t.Errorf("only this package should be added: %s", commands[1])
 	}
 	if !strings.HasSuffix(commands[2], "test package") {
 		t.Errorf("CI must test generated checkout: %s", commands[2])
@@ -104,7 +107,7 @@ func TestNewPackageRunsOnCoreTestbench(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(readme), "\ngorazana testbench init --version v0.4.0\n") {
+	if !strings.Contains(string(readme), "\ngorazana testbench init --version v0.6.0\n") {
 		t.Error("development generator README must install the same compatible core")
 	}
 }
@@ -133,6 +136,9 @@ func TestPackageCoreVersionKeepsDependencyWorkflowAndREADMEAligned(t *testing.T)
 			if !foundCore {
 				t.Fatal("generated package must require core")
 			}
+			if !strings.Contains(string(files[".github/workflows/ci.yml"]), "windows-latest") || !strings.Contains(string(files[".github/workflows/ci.yml"]), "ubuntu-24.04") {
+				t.Fatal("generated workflow must cover Windows and Linux")
+			}
 			var workflow struct {
 				Jobs map[string]struct {
 					Steps []struct {
@@ -150,7 +156,7 @@ func TestPackageCoreVersionKeepsDependencyWorkflowAndREADMEAligned(t *testing.T)
 				}
 			}
 			cli := "go run github.com/gorazana/core/cmd/gorazana@" + version + " testbench "
-			want := []string{cli + "init --version " + version, cli + "add defender tenancy package", cli + "test package"}
+			want := []string{cli + "init --version " + version, cli + "add package", cli + "test package"}
 			if strings.Join(commands, "\n") != strings.Join(want, "\n") {
 				t.Errorf("CI must use the generated dependency version: got %v, want %v", commands, want)
 			}

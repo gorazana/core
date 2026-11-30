@@ -1,0 +1,48 @@
+Gorazana CLI v0.6.0 (core v0.6.0, Goravel 1.18.0)
+
+Usage
+  gorazana [flags] [command]
+
+App
+  add               Install packages in an application
+  build             Generate frontend types and glyphs and build assets
+  install           Install core into an existing Goravel application
+  migrate           Run pending application migrations
+  new               Create a Gorazana application
+  remove            Remove packages from an application
+  serve             Serve the current application
+  upgrade           Upgrade the application's core dependency and published files
+
+Packages
+  new-package       Scaffold a standalone module package
+  upgrade-package   Migrate the current package to its next major version
+
+Test bench
+  testbench add     Link one or more local packages
+  testbench init    Create a marked test application
+  testbench reset   Remove the marked test application
+  testbench serve   Serve the test application on localhost
+  testbench test    Run a package's checks in the test application
+
+Self
+  doctor            Check build tools and private module access
+  self-remove       Remove the running Gorazana executable
+  self-update       Install the latest or selected Gorazana CLI
+  version           Print the CLI, core and Goravel versions
+
+Other
+  completion        Generate shell completion code
+  help              Read help for a command
+  list              List commands by group
+
+Global options
+  -h, --help             Show command help
+      --no-ansi          Disable ANSI styling
+  -n, --no-interaction   Disable interactive prompts
+  -q, --quiet            Suppress progress output
+  -v, --verbose count    Show subprocess output (-vv adds commands, -vvv adds paths)
+  -V, --version          Print the CLI and core versions
+
+Examples
+  gorazana new store
+  gorazana testbench init

@@ -27,6 +27,8 @@ type EnvironmentVariable struct {
 // whose narrower purpose is excluding central tenant_id tables from transfers.
 // Licences are module-relative paths to bundled licence and provenance files.
 type CatalogueMetadata struct {
+	Core                                                      string
+	Facades                                                   map[string]string
 	Area, Version, Starter, DefaultGroup, Summary, Vocabulary string
 	Env                                                       []EnvironmentVariable
 	LandlordTables, Launcher, LegacyNames, Licences           []string
@@ -46,6 +48,7 @@ type CatalogueMetadata struct {
 type MetadataProvider interface{ Metadata() CatalogueMetadata }
 
 func cloneMetadata(m CatalogueMetadata) CatalogueMetadata {
+	m.Facades = maps.Clone(m.Facades)
 	m.Env = slices.Clone(m.Env)
 	for i := range m.Env {
 		m.Env[i].Default = slices.Clone(m.Env[i].Default)
@@ -67,6 +70,12 @@ func cloneMetadata(m CatalogueMetadata) CatalogueMetadata {
 	}
 	return m
 }
+
+// PackageManifestProvider optionally exposes a standalone module.json. A descriptor
+// can implement this interface while still compiling against earlier core releases.
+type PackageManifestProvider interface{ PackageManifestData() []byte }
+
+func (d Definition) PackageManifestData() []byte { return slices.Clone(d.PackageManifest) }
 
 func (d Definition) Metadata() CatalogueMetadata { return cloneMetadata(d.Catalogue) }
 
@@ -149,6 +158,18 @@ func descriptorSnapshot(m Module) (ModuleSnapshot, error) {
 	d := ModuleSnapshot{Key: m.Name()}
 	if metadata, ok := m.(MetadataProvider); ok {
 		d.Metadata = cloneMetadata(metadata.Metadata())
+	}
+	if provider, ok := m.(PackageManifestProvider); ok {
+		if raw := provider.PackageManifestData(); len(raw) > 0 {
+			var api struct {
+				Core    string
+				Facades map[string]string
+			}
+			if err := json.Unmarshal(raw, &api); err != nil {
+				return ModuleSnapshot{}, fmt.Errorf("module %s package manifest: %w", d.Key, err)
+			}
+			d.Metadata.Core, d.Metadata.Facades = api.Core, api.Facades
+		}
 	}
 	for _, p := range m.Providers() {
 		if nilValue(p) {

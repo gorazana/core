@@ -9,8 +9,10 @@ import (
 // Definition is the explicit composition descriptor; discovery is never inferred
 // from directories at runtime. Optional callbacks have no implicit defaults.
 type Definition struct {
-	Key             string
-	Catalogue       CatalogueMetadata
+	Key       string
+	Catalogue CatalogueMetadata
+	// PackageManifest optionally carries the embedded standalone module.json.
+	PackageManifest []byte
 	BodyLimits      map[string]int64
 	StaticAssets    []string
 	SignedEndpoints []string

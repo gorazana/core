@@ -176,50 +176,9 @@ func serve(app string, execute executor) error {
 }
 
 func reset(app string) error {
-	info, err := os.Lstat(app)
-	if os.IsNotExist(err) {
-		return nil
-	}
-	if err != nil {
+	if err := appinit.ResetTestbench(app); err != nil {
 		return err
 	}
-	if !info.IsDir() {
-		return fmt.Errorf("refusing to reset %s: expected a testbench directory", app)
-	}
-	marker := filepath.Join(app, markerName)
-	info, err = os.Lstat(marker)
-	if err != nil || !info.Mode().IsRegular() {
-		return fmt.Errorf("refusing to reset %s: missing testbench ownership marker", app)
-	}
-	b, err := os.ReadFile(marker)
-	if err != nil {
-		return err
-	}
-	if string(b) != markerValue {
-		return fmt.Errorf("unrecognized testbench marker in %s", app)
-	}
-	cwd, err := os.Getwd()
-	if err != nil {
-		return err
-	}
-	physical, err := filepath.EvalSymlinks(app)
-	if err != nil {
-		return err
-	}
-	cwd, err = filepath.EvalSymlinks(cwd)
-	if err != nil {
-		return err
-	}
-	rel, err := filepath.Rel(physical, cwd)
-	if err != nil {
-		return err
-	}
-	if rel == "." || filepath.IsLocal(rel) {
-		return fmt.Errorf("run reset from outside %s", app)
-	}
-	if err = os.RemoveAll(app); err != nil {
-		return err
-	}
-	fmt.Println("Removed", app)
+	fmt.Println("Test bench reset:", app)
 	return nil
 }
