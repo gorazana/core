@@ -38,25 +38,9 @@ jobs:
             exit 1
           fi
       - name: Test the complete Go suite
-        run: |
-          result=0
-          go test -json -count=1 ./... > go-tests.jsonl || result=$?
-          python3 - <<'PY'
-          import collections, json
-          counts = collections.Counter()
-          output = collections.defaultdict(list)
-          for line in open('go-tests.jsonl'):
-              event = json.loads(line)
-              key = (event.get('Package', ''), event.get('Test', ''))
-              if event.get('Output'):
-                  output[key].append(event['Output'])
-              if event['Action'] in ('pass', 'fail', 'skip'):
-                  counts[event['Action']] += bool(event.get('Test'))
-                  if event['Action'] == 'fail' or not event.get('Test'):
-                      print(''.join(output[key]), end='')
-          print('GO_TEST_SUMMARY=' + json.dumps(dict(counts), sort_keys=True))
-          PY
-          exit "$result"
+        run: python3 .github/scripts/verify-go.py
+      - name: Vet the complete Go suite
+        run: go vet ./...
       - name: Archive the verified source and Go results
         if: always()
         run: git archive --format=tar.gz --output=candidate-source.tar.gz HEAD
@@ -168,6 +152,17 @@ jobs:
           if (-not $env:GH_TOKEN) { throw "Set GORAZANA_CI_TOKEN or GORAZANA_READ_TOKEN with private repository read access." }
           gh auth setup-git --hostname github.com
       - run: go install github.com/gzuidhof/tygo@v0.2.21
+      - name: Test the complete Go suite
+        run: python .github/scripts/verify-go.py
+      - name: Preserve Windows Go results
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: windows-core-go-results
+          path: go-tests.jsonl
+          retention-days: 7
+      - name: Vet the complete Go suite
+        run: go vet ./...
       - name: Verify Windows app and standalone packages
         shell: pwsh
         run: ./.github/scripts/verify-windows.ps1 -Core $env:GITHUB_WORKSPACE

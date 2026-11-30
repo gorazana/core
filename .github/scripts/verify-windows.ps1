@@ -54,6 +54,8 @@ try {
             $verifyBare = $false
         }
         Invoke-Checked $cli (@('-v','testbench','add') + $dependencyPaths + @($checkout))
+        Push-Location -LiteralPath '.testbench/app'
+        try { Invoke-Checked npm @('run','lint') } finally { Pop-Location }
         Invoke-Checked $cli @('-v','testbench','test',$checkout)
         Invoke-Checked $cli @('-v','testbench','reset')
         foreach ($source in (@($checkout) + $dependencyPaths)) {
