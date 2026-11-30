@@ -1,6 +1,6 @@
 # Core v0.6 release evidence
 
-**Pre-tag checkpoint, 30 November 2026.** The local Linux proofs below passed. Final hosted Linux and Windows results, released-companion profile verification, and the core v0.6.0 tag are pending for the final release revision. The target toolchain is Go 1.26.11, Goravel v1.18.0 and Node.js 22. Native retains Wails v3.0.0.
+**Pre-tag checkpoint, 30 November 2026.** The local Linux proofs below passed. The released-companion profile passed on Linux. Final hosted Linux and Windows results on the release revision and the core v0.6.0 tag remain pending. The target toolchain is Go 1.26.11, Goravel v1.18.0 and Node.js 22. Native retains Wails v3.0.0.
 
 ## Candidate provenance
 
@@ -21,7 +21,7 @@ Each pair identifies a local integration commit and the GitHub commit with the s
 | Plain and tenant package development | Generated and tested each package alone. Both real HTTP feature suites passed in one mixed bench. Adding Defender and Tenancy removed the automatic fixture configuration and the recomposed host passed the package gate. [Independent package gate](../.github/scripts/verify-independent-packages.py) |
 | Defender alone | A real browser signed in with seeded credentials, reached the dashboard and obtained HTTP 200 from authenticated `/api/me` with the expected identity. The dependency inventory excluded Tenancy and there were zero browser errors. |
 | Tenancy with an alternative identity provider | The standalone suite passed with the guarded fakeauth provider. Membership and tenant-realm isolation passed, and the database checks found no SQL authentication tables or user foreign keys on workspace tables. |
-| Education profile | Installed core v0.6.0 with Defender and Tenancy v0.3.0 from isolated candidate sources. Built assets and the Go app, ran the app tests and migrations, and verified 27 landlord migration records. Companion resolution used exact versions without local replacements. Hosted CI must repeat this check against the actual companion tags. [Profile gate](../.github/scripts/verify-profiles.sh) |
+| Education profile | Installed core v0.6.0 with Defender and Tenancy v0.3.0 from isolated candidate sources. Built assets and the Go app, ran the app tests and migrations, and verified 27 landlord migration records. Companion resolution used exact versions without local replacements. Hosted CI subsequently repeated this check against the actual companion tags. [Profile gate](../.github/scripts/verify-profiles.sh) |
 | Package-major migration | The upgrade-package fixture exercises the future Go /v2 import path. The simulated core v2 module is kept under testdata. [Fixture](../testdata/core-v2) |
 
 ## Authentic v0.5.0 application upgrade
@@ -45,7 +45,8 @@ The same run passed the Linux Go suite, UI contract check, generated package tes
 | Release record | Status at this checkpoint |
 | --- | --- |
 | Final hosted core Linux and Windows run on the release revision | Pending |
-| Companion hosted runs and Defender/Tenancy v0.3.0 tag targets | Pending confirmation |
+| Defender v0.3.0 | Main and tag point to `bd72d42f9be092522b717bb4ec2abd62d3bae629`. All three jobs passed, including Defender-only browser sign-in and the Defender/Tenancy feature suite on Windows. [Run](https://github.com/gorazana/defender/actions/runs/46488145833) · [Windows job](https://github.com/gorazana/defender/actions/runs/46488145833/job/142093142415) |
+| Tenancy v0.3.0 | Main and tag point to `08026bdc59141edd479f294c0481b29d6993a8e3`. All three jobs passed, including the Windows feature suite with fakeauth. [Run](https://github.com/gorazana/tenancy/actions/runs/46488167026) · [Windows job](https://github.com/gorazana/tenancy/actions/runs/46488167026/job/142093219138) |
 | Native v0.1.2 compatibility metadata and CI | Main and tag point to `74e4cf7577349f24947d4e8876b1f57fb74e2109`. Both Linux and Windows jobs [passed](https://github.com/gorazana/native/actions/runs/46488184331). Existing v0.1.1 remains at `401bcffa4f80a61dbda8f0c7c6c195379b325af7`. |
-| Education profile using released companion tags | Pending |
+| Education profile using released companion tags | Passed with candidate core v0.6.0, two exact published packages and 27 landlord migrations. All Linux jobs passed in this run. Windows reported five test failures, so the tag job was skipped. [Profile job](https://github.com/gorazana/core/actions/runs/46491307931/job/142110190993) · [Windows job](https://github.com/gorazana/core/actions/runs/46491307931/job/142110194615) |
 | Core v0.6.0 tag and matching verified main SHA | Pending |

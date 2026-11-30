@@ -20,10 +20,11 @@
 - [x] Implement grouped Cobra help, global flags, interactive app creation, doctor, self management and shell completions. Retain golden tests and actual terminal captures. [Bash and PowerShell](../evidence/cli/README.md)
 - [x] Verify app upgrade planning, dependency selection, three-way publication, lock recovery and migration reporting. An app created by the published v0.5.0 CLI upgraded to candidate sources with a customized bootstrap. Both versions contain identical upstream bytes for the locally edited resource. Controlled resource fixtures separately verify divergent edits and conflicts. [Release evidence](../release-v0.6-evidence.md)
 
+- [x] Defender v0.3.0, Tenancy v0.3.0 and Native v0.1.2 point to their verified main commits. Hosted Windows passed the Defender-only browser sign-in, Defender/Tenancy feature suite, Tenancy/fakeauth feature suite and Native bench. [Tag targets and hosted results](../release-v0.6-evidence.md)
+- [x] Run the education profile against the released companion tags. Hosted Linux verified two exact published packages and 27 landlord migrations. [Profile job](https://github.com/gorazana/core/actions/runs/46491307931/job/142110190993)
+
 ### Release gates still to record
 
-- [ ] Record exact green companion main revisions and tag targets for Defender and Tenancy v0.3.0 and Native v0.1.2. Include hosted Windows results for Defender-only browser sign-in, Defender with Tenancy, Tenancy with fakeauth, and the Native bench.
-- [ ] Run the education profile against the released companion tags. The local pre-tag proof used isolated candidate modules and verified 27 landlord migrations.
 - [ ] Record a green core release revision on Linux and Windows, including the expanded Windows full Go suite, vet, frontend lint/build and generated-app lifecycle. The earlier hosted Windows lifecycle and Linux independent package gates passed on candidate `1be9fb178bf8847fea10038fc44f4eccdacc834d`. [Candidate jobs](https://github.com/gorazana/core/actions/runs/46485745071)
 - [ ] Record the core v0.6.0 tag and verify that it resolves to the exact green main revision.
 
