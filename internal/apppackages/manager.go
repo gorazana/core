@@ -157,9 +157,8 @@ func Add(options Options, inputs []string) error {
 				InstalledAt: installedAt, Files: map[string]string{},
 				Source: catalogue.LockSource{URL: "https://" + pkg.ModulePath, Ref: ref},
 			}
-		}
-		for _, pkg := range ordered {
-			var err error
+			// Finish this key's transition before adding another: Reactivate
+			// validates the entire lock, including other retired packages.
 			w.lock, _, err = Reactivate(w.lock, pkg.Manifest)
 			if err != nil {
 				return false, err
