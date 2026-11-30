@@ -161,7 +161,7 @@ func TestAddPreservesSupportedHostGoDirectives(t *testing.T) {
 				return err
 			}
 			if len(cmd.Args) > 1 && cmd.Args[1] == "get" {
-				file := filepath.Join(f.app, "go.mod")
+				file := fixtureModuleFile(cmd)
 				raw, _ := os.ReadFile(file)
 				return os.WriteFile(file, []byte(strings.Replace(string(raw), "go 1.26.11", "go 1.27.0", 1)), 0644)
 			}

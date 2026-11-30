@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/gorazana/core/console/moduletools/scaffold"
+	"github.com/gorazana/core/internal/corecompat"
 )
 
 // newPackage writes a standalone Gorazana module package: the same layout
@@ -60,10 +61,10 @@ func newPackage(args []string) error {
 	info, _ := debug.ReadBuildInfo()
 	coreVersion := buildVersion(info)
 	if coreVersion == "" {
-		coreVersion = "v0.4.0"
+		coreVersion = corecompat.DevelopmentVersion
 	}
 	setPackageCoreVersion(files, importPath, coreVersion)
-	files["module.json"], err = packageManifest(key, *group, *storage, files)
+	files["module.json"], err = packageManifest(key, *group, *storage, files, coreVersion)
 	if err != nil {
 		return err
 	}

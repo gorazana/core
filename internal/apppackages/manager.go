@@ -36,6 +36,7 @@ type manager struct {
 	run                func(*exec.Cmd) error
 	output             io.Writer
 	goFlags            string
+	moduleFile         string
 	goDirective        string
 	toolchainDirective string
 	goBaselineSet      bool
@@ -79,20 +80,8 @@ func Add(options Options, inputs []string) error {
 		if err := m.verifyPins(); err != nil {
 			return false, err
 		}
-		if err := m.acquire(specs); err != nil {
-			return false, err
-		}
-		packages, err := m.resolveSelection(w, specs)
+		packages, err := m.stageSelection(w, core, specs)
 		if err != nil {
-			return false, err
-		}
-		if err := m.verifyCore(core); err != nil {
-			return false, err
-		}
-		if err := m.verifyPins(); err != nil {
-			return false, err
-		}
-		if err := preflightPackages(m.root, core, packages); err != nil {
 			return false, err
 		}
 		ordered, err := orderedPackages(packages)
@@ -572,7 +561,7 @@ func (m *manager) verifyPins() error {
 		(selected.Replace.Path != frameworkPath || selected.Replace.Version != frameworkVersion) {
 		return fmt.Errorf("Goravel framework must remain exactly %s without a local or fork replacement", frameworkVersion)
 	}
-	raw, err := os.ReadFile(filepath.Join(m.root, "go.mod"))
+	raw, err := os.ReadFile(m.goModPath())
 	if err != nil {
 		return err
 	}

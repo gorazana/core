@@ -258,3 +258,16 @@ type failingReader struct{ err error }
 func (r failingReader) Read([]byte) (int, error) { return 0, r.err }
 
 var _ io.Reader = failingReader{}
+
+func TestManifestCoreRangeValidation(t *testing.T) {
+	for _, c := range []struct {
+		value string
+		ok    bool
+	}{{`"^0.6"`, true}, {`">=0.6.1 <0.7.0"`, true}, {`""`, false}, {`null`, false}, {`"^0.6 ||"`, false}, {`"latest"`, false}} {
+		raw := strings.Replace(payrollManifest, `"schema":`, `"core":`+c.value+`,"schema":`, 1)
+		_, err := DecodeManifest(strings.NewReader(raw))
+		if (err == nil) != c.ok {
+			t.Errorf("range %s: %v", c.value, err)
+		}
+	}
+}

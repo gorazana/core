@@ -12,6 +12,7 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/gorazana/core/internal/corecompat"
 	"github.com/gorazana/core/module"
 )
 
@@ -28,6 +29,7 @@ type Manifest struct {
 	Title           string              `json:"title"`
 	Summary         string              `json:"summary"`
 	DefaultGroup    string              `json:"defaultGroup"`
+	Core            string              `json:"core,omitempty"`
 	Starter         string              `json:"starter"`
 	Requires        Dependencies        `json:"requires"`
 	Enhances        Dependencies        `json:"enhances,omitzero"`
@@ -177,6 +179,9 @@ func (m Manifest) validateValues() error {
 	}
 	if !versionPattern.MatchString(m.Version) {
 		return fmt.Errorf("manifest.version must be a semantic version with major, minor and patch numbers")
+	}
+	if err := corecompat.Validate(m.Core); err != nil {
+		return fmt.Errorf("manifest.core: %w", err)
 	}
 	if !vocabularyPattern.MatchString(m.Vocabulary) {
 		return fmt.Errorf("manifest.vocabulary must be neutral or industry:<name>")
