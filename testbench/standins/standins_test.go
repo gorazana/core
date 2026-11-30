@@ -80,3 +80,17 @@ func TestFixturesRequireExplicitBenchOwnershipAndProcess(t *testing.T) {
 		t.Fatal("fixture claimed arbitrary binding")
 	}
 }
+func TestTenantScopeOnlyOnOwnedRequestPaths(t *testing.T) {
+	c := Config{TenantRoutes: []string{"/orders", "/api/orders"}}
+	for path, want := range map[string]bool{"/orders": true, "/orders/123": true, "/api/orders": true, "/invoices": false, "/ordersummary": false, "/login": false, "/": false} {
+		if got := c.scopedRequest(path); got != want {
+			t.Fatalf("scope %q = %v", path, got)
+		}
+	}
+	if !(Config{Bindings: []string{contracts.TenantDatabaseProviderBinding}}).OwnsDatabase() {
+		t.Fatal("database-only fixture did not own migration")
+	}
+	if (Config{Bindings: []string{contracts.TenantOperationsBinding}}).OwnsDatabase() {
+		t.Fatal("operations-only fixture claimed another provider's database")
+	}
+}

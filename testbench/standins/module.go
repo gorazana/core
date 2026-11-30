@@ -24,7 +24,7 @@ func Module() module.Module {
 	provider := &Provider{config: c, identity: NewIdentity(c.Permissions)}
 	d := module.Definition{Key: Key, Catalogue: module.CatalogueMetadata{Area: "development", Version: "0.6.0", DefaultGroup: "development", Summary: "Disposable contract stand-ins", Vocabulary: "neutral", LegacyNames: slices.Clone(c.Bindings), UI: map[string][]string{"react": {}}}, Services: []foundation.ServiceProvider{provider}}
 	if c.Tenant() {
-		d.BeforeSession = func() []frameworkhttp.Middleware { return []frameworkhttp.Middleware{&scopeMiddleware{}} }
+		d.BeforeSession = func() []frameworkhttp.Middleware { return []frameworkhttp.Middleware{&scopeMiddleware{config: c}} }
 	}
 	return d
 }
@@ -53,16 +53,25 @@ func (p *Provider) Register(app foundation.Application) {
 		}
 		app.Singleton(key, func(foundation.Application) (any, error) { return value, nil })
 	}
-	if p.config.Tenant() {
+	if p.config.OwnsDatabase() {
 		module.Commands(Key, &migrate{})
 	}
 }
 func (*Provider) Boot(foundation.Application) {}
 
-type scopeMiddleware struct{}
+type scopeMiddleware struct{ config Config }
 
 func (*scopeMiddleware) Signature() string { return "testbench.fixed_organisation" }
-func (*scopeMiddleware) Handle(ctx frameworkhttp.Context) {
+func (m *scopeMiddleware) Handle(ctx frameworkhttp.Context) {
+	if !m.config.scopedRequest(ctx.Request().Path()) {
+		ctx.Request().Next()
+		return
+	}
+	if _, alreadyScoped := contracts.TenantScopeFrom(ctx); alreadyScoped {
+		ctx.Request().Next()
+		return
+	}
+
 	scoped := contracts.WithTenantScope(requestcontext.Detach(ctx), contracts.TenantScope{TenantID: OrganisationID, Connection: facades.Config().GetString("database.default")})
 	ctx.WithContext(scoped)
 	ctx.Request().Next()
@@ -81,14 +90,13 @@ func Migrate(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if !c.Tenant() {
+	if !c.OwnsDatabase() {
 		return nil
 	}
-	operations, err := facades.Resolve[contracts.TenantOperations](contracts.TenantOperationsBinding)
-	if err != nil {
-		return err
-	}
-	scoped, release, err := operations.EnterTenant(ctx, OrganisationID)
+	// The fixed fixture owns this connection. A consumer of tenancy.database
+	// alone does not require a public tenancy.operations binding.
+	connection := facades.Config().GetString("database.default")
+	scoped, release, err := (Tenant{Connection: connection}).EnterTenant(ctx, OrganisationID)
 	if err != nil {
 		return err
 	}
@@ -97,7 +105,7 @@ func Migrate(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	schema := facades.Schema().Connection(facades.Config().GetString("database.default"))
+	schema := facades.Schema().Connection(connection)
 	for _, m := range migrations {
 		if err := m.Up(scoped, schema); err != nil {
 			return fmt.Errorf("testbench migration %s: %w", m.Signature, err)

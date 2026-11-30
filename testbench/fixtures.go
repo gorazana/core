@@ -8,6 +8,8 @@ import (
 	"slices"
 
 	"github.com/gorazana/core/console/moduletools/catalogue"
+	"github.com/gorazana/core/contracts"
+	"github.com/gorazana/core/module"
 	"github.com/gorazana/core/testbench/standins"
 )
 
@@ -32,8 +34,20 @@ func fixtureSelection(app string, packages map[string]localPackage) (localPackag
 			permissions[name] = true
 		}
 	}
+	tenantRoutes := map[string]bool{}
 	for _, real := range packages {
-		for _, name := range real.Requires.Bindings {
+		requires := append(slices.Clone(real.Requires.Bindings), real.RuntimeRequires...)
+		if slices.Contains(requires, contracts.TenantDatabaseProviderBinding) || slices.Contains(requires, contracts.TenantOperationsBinding) {
+			for _, routes := range [][]string{real.Routes.Web, real.Routes.API, real.Routes.Admin} {
+				for _, r := range routes {
+					if err := module.ValidateOwnedRoutePath(real.Key, r, real.LegacyNames); err != nil {
+						return p, err
+					}
+					tenantRoutes[r] = true
+				}
+			}
+		}
+		for _, name := range requires {
 			if !supplied[name] && standins.Supports(name) {
 				missing[name] = true
 			}
@@ -49,19 +63,23 @@ func fixtureSelection(app string, packages map[string]localPackage) (localPackag
 	for name := range permissions {
 		c.Permissions = append(c.Permissions, name)
 	}
+	for route := range tenantRoutes {
+		c.TenantRoutes = append(c.TenantRoutes, route)
+	}
+	slices.Sort(c.TenantRoutes)
 	slices.Sort(c.Bindings)
 	slices.Sort(c.Permissions)
 	if err := c.Validate(); err != nil {
 		return p, err
 	}
-	p = localPackage{Key: standins.Key, Group: "development", Provides: catalogue.Provides{Bindings: c.Bindings}, Permissions: c.Permissions, mod: standins.ImportPath, name: "standins", fixture: true}
+	p = localPackage{Key: standins.Key, Group: "development", Provides: catalogue.Provides{Bindings: c.Bindings}, Permissions: c.Permissions, mod: standins.ImportPath, name: "standins", fixture: true, tenantRoutes: c.TenantRoutes}
 	return p, nil
 }
 
 func fixtureConfig(ordered []localPackage) standins.Config {
 	for _, p := range ordered {
 		if p.fixture {
-			return standins.Config{Bindings: p.Provides.Bindings, Permissions: p.Permissions}
+			return standins.Config{Bindings: p.Provides.Bindings, Permissions: p.Permissions, TenantRoutes: p.tenantRoutes}
 		}
 	}
 	return standins.Config{}
@@ -87,11 +105,11 @@ func publishFixtures(app string, ordered []localPackage) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	if err = os.WriteFile(name, append(data, '\n'), 0600); err != nil {
+	if err = writeAtomic(name, append(data, '\n'), 0600); err != nil {
 		return false, err
 	}
 	for _, binding := range c.Bindings {
 		fmt.Printf("Test bench stand-in: %s (replaced when a real package provides it)\n", binding)
 	}
-	return c.Tenant(), nil
+	return c.OwnsDatabase(), nil
 }
