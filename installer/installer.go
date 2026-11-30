@@ -26,7 +26,7 @@ import (
 const (
 	goravelModulePath     = "github.com/goravel/framework"
 	supportedGoravelMinor = "1.18"
-	localCoreVersion      = "v0.1.0" // Release version for builds without a module version.
+	localCoreVersion      = "v0.2.0" // Release version for builds without a module version.
 )
 
 // Options select the target application and how the core is required.

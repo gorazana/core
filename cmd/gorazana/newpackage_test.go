@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/gorazana/core/console/moduletools/scaffold"
 	"golang.org/x/mod/modfile"
 	"gopkg.in/yaml.v3"
 )
@@ -84,11 +85,14 @@ func TestNewPackageRunsOnCoreTestbench(t *testing.T) {
 	if len(commands) != 3 {
 		t.Fatalf("want init, add, test through core CLI; got %v", commands)
 	}
-	cli := "go run github.com/gorazana/core/cmd/gorazana@main testbench "
+	cli := "go run github.com/gorazana/core/cmd/gorazana@v0.2.0 testbench "
 	for i, operation := range []string{"init", "add", "test"} {
 		if !strings.HasPrefix(commands[i], cli+operation) {
 			t.Errorf("step %d: %s", i, commands[i])
 		}
+	}
+	if commands[0] != cli+"init --version v0.2.0" {
+		t.Errorf("CI must install the same released core as its tool: %s", commands[0])
 	}
 	if !strings.Contains(commands[1], "defender tenancy package") {
 		t.Errorf("dependencies must precede package in CI add: %s", commands[1])
@@ -100,7 +104,59 @@ func TestNewPackageRunsOnCoreTestbench(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(readme), "gorazana testbench") {
-		t.Error("standalone README must explain core testbench")
+	if !strings.Contains(string(readme), "\ngorazana testbench init --version v0.2.0\n") {
+		t.Error("development generator README must install the same compatible core")
+	}
+}
+
+func TestPackageCoreVersionKeepsDependencyWorkflowAndREADMEAligned(t *testing.T) {
+	for _, version := range []string{"v0.3.0", "v0.2.1-0.20261130010203-abcdef012345"} {
+		t.Run(version, func(t *testing.T) {
+			files, err := scaffold.RenderPackage("inventory", "records", "github.com/example/inventory")
+			if err != nil {
+				t.Fatal(err)
+			}
+			setPackageCoreVersion(files, "github.com/example/inventory", version)
+			mod, err := modfile.Parse("go.mod", files["go.mod"], nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			foundCore := false
+			for _, requirement := range mod.Require {
+				if requirement.Mod.Path == "github.com/gorazana/core" {
+					foundCore = true
+					if requirement.Mod.Version != version {
+						t.Errorf("core dependency = %s, want %s", requirement.Mod.Version, version)
+					}
+				}
+			}
+			if !foundCore {
+				t.Fatal("generated package must require core")
+			}
+			var workflow struct {
+				Jobs map[string]struct {
+					Steps []struct {
+						Run string `yaml:"run"`
+					} `yaml:"steps"`
+				} `yaml:"jobs"`
+			}
+			if err := yaml.Unmarshal(files[".github/workflows/ci.yml"], &workflow); err != nil {
+				t.Fatal(err)
+			}
+			var commands []string
+			for _, step := range workflow.Jobs["testbench"].Steps {
+				if strings.Contains(step.Run, " testbench ") {
+					commands = append(commands, step.Run)
+				}
+			}
+			cli := "go run github.com/gorazana/core/cmd/gorazana@" + version + " testbench "
+			want := []string{cli + "init --version " + version, cli + "add defender tenancy package", cli + "test package"}
+			if strings.Join(commands, "\n") != strings.Join(want, "\n") {
+				t.Errorf("CI must use the generated dependency version: got %v, want %v", commands, want)
+			}
+			if !strings.Contains(string(files["README.md"]), "\ngorazana testbench init --version "+version+"\n") {
+				t.Errorf("standalone README must install core %s", version)
+			}
+		})
 	}
 }
