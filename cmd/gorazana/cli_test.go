@@ -55,7 +55,7 @@ func TestCLIHelpGolden(t *testing.T) {
 }
 
 func TestCLIGlobalVersionAndCompletion(t *testing.T) {
-	for _, args := range [][]string{{"-V"}, {"install", "-V"}, {"new", "-V"}, {"testbench", "init", "-V"}, {"version", "-vvv"}} {
+	for _, args := range [][]string{{"-V"}, {"install", "-V"}, {"new", "-V"}, {"testbench", "init", "-V"}, {"version", "-vvv"}, {"-V", "install"}, {"--version", "install"}, {"-V", "testbench", "init"}, {"-V", "new"}, {"-V", "artisan", "migrate"}, {"-V", "build", "server"}} {
 		out, err := executeCLI(t, "", false, args...)
 		if err != nil || !strings.HasPrefix(out, "Gorazana CLI v0.6.0") {
 			t.Fatalf("%v: %q, %v", args, out, err)

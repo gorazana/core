@@ -102,7 +102,7 @@ func (c *console) runCommands(root *cobra.Command) {
 		}
 		child := clioutput.CommandContext(cmd.Context(), binary, append([]string{"artisan"}, args...)...)
 		child.Dir = dir
-		child.Stdin, child.Stdout, child.Stderr = c.in, c.out, c.err
+		child.Stdin, child.Stdout, child.Stderr = c.in, clioutput.Stream(c.out), clioutput.Stream(c.err)
 		child.Env = append(child.Environ(), c.childEnvironment()...)
 		if c.noInteraction {
 			child.Stdin = nil
@@ -197,7 +197,7 @@ func (c *console) runProcesses(ctx context.Context, procs []supervise.Process) e
 	if c.quiet {
 		out = io.Discard
 	}
-	s := supervise.Supervisor{Out: out, Colour: c.terminal && !noColor && !c.noANSI, Grace: 20 * time.Second, Force: interruptForce(ctx)}
+	s := supervise.Supervisor{Out: clioutput.Stream(out), Colour: c.terminal && !noColor && !c.noANSI, Grace: 20 * time.Second, Force: interruptForce(ctx)}
 	err := s.Run(ctx, procs)
 	if ctx.Err() != nil {
 		return nil

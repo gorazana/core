@@ -94,7 +94,11 @@ func upgrade(ctx context.Context, o Options, s services) error {
 	}
 	fmt.Fprintf(o.Out, "Core %s → %s\n", current.version, target.version)
 	if implicit && semver.Major(current.version) != semver.Major(target.version) {
-		return fmt.Errorf("crossing a core major requires an explicit gorazana upgrade --to %s", target.version)
+		s.changelog(ctx, current, target, o.Out)
+		return errors.Join(
+			fmt.Errorf("crossing a core major requires an explicit gorazana upgrade --to %s", target.version),
+			checkInstalled(root, lock, target.version, o.Check),
+		)
 	}
 	if semver.Compare(target.version, current.version) < 0 {
 		return fmt.Errorf("target %s is older than installed core %s", target.version, current.version)

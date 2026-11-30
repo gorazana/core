@@ -75,7 +75,7 @@ func (c *console) step(label string, perform func() error) error {
 }
 
 func (c *console) root() *cobra.Command {
-	root := &cobra.Command{Use: "gorazana", Short: c.title(), Version: c.version, SilenceUsage: true, SilenceErrors: true, Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, args []string) error { return cmd.Help() }}
+	root := &cobra.Command{Use: "gorazana", Short: c.title(), Version: c.version, TraverseChildren: true, SilenceUsage: true, SilenceErrors: true, Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, args []string) error { return cmd.Help() }}
 	root.PersistentPreRun = func(cmd *cobra.Command, args []string) {
 		_, noColor := os.LookupEnv("NO_COLOR")
 		clioutput.Configure(&clioutput.Settings{Context: cmd.Context(), Out: c.out, Err: c.err, Quiet: c.quiet, Verbosity: c.verbose, NoColor: noColor || c.noANSI || !c.terminal, NoInteraction: c.noInteraction || !c.interactive})
@@ -126,16 +126,19 @@ func installVersionFlag(cmd *cobra.Command, c *console) {
 		cmd.Flags().BoolP(flagName, "V", false, "Print the CLI and core versions")
 	}
 	args, run := cmd.Args, cmd.RunE
+	versionRequested := func(cmd *cobra.Command) bool {
+		local, _ := cmd.Flags().GetBool(flagName)
+		global, _ := cmd.Root().PersistentFlags().GetBool("version")
+		return local || global
+	}
 	cmd.Args = func(cmd *cobra.Command, values []string) error {
-		v, _ := cmd.Flags().GetBool(flagName)
-		if v || args == nil {
+		if versionRequested(cmd) || args == nil {
 			return nil
 		}
 		return args(cmd, values)
 	}
 	cmd.RunE = func(cmd *cobra.Command, values []string) error {
-		v, _ := cmd.Flags().GetBool(flagName)
-		if v {
+		if versionRequested(cmd) {
 			fmt.Fprintln(c.out, c.title())
 			return nil
 		}
@@ -207,4 +210,13 @@ func forward(cmd *cobra.Command, args []string) []string {
 		}
 	})
 	return result
+}
+
+func hasCommandFlags(cmd *cobra.Command) bool {
+	for current := cmd; current != nil; current = current.Parent() {
+		if current.Flags().NFlag() > 0 || current.PersistentFlags().NFlag() > 0 {
+			return true
+		}
+	}
+	return false
 }

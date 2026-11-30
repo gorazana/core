@@ -36,7 +36,12 @@ func (c *console) operations(root *cobra.Command) {
 		if opts.DryRun || c.verbose > 0 && !c.quiet {
 			opts.Out = clioutput.Stream(c.out)
 		}
-		return c.step("Installing core", func() error { return installer.Install(opts) })
+		return c.step("Installing core", func() error {
+			return clioutput.Capture(opts.Out, func(out io.Writer) error {
+				opts.Out = out
+				return installer.Install(opts)
+			})
+		})
 	})
 	f := install.Flags()
 	f.StringVar(&opts.Dir, "dir", ".", "Application directory")

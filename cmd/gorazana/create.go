@@ -30,7 +30,7 @@ func (c *console) create(cmd *cobra.Command, args []string) error {
 	if len(args) > 0 {
 		dir = args[0]
 	}
-	if c.interactive && !c.noInteraction && f.NFlag() == 0 && len(args) == 0 {
+	if c.interactive && !c.noInteraction && !hasCommandFlags(cmd) && len(args) == 0 {
 		reader := bufio.NewReader(c.in)
 		for _, p := range []struct {
 			label string
