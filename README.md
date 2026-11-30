@@ -122,7 +122,8 @@ gorazana remove inventory
 module dependencies before registering descriptors in dependency order.
 Official packages accept short names (`tenancy`, `defender`, `access`),
 `gorazana/<name>` or full Go module paths. The `access` key belongs to the
-`defender` repository. For third-party dependencies whose module keys do
+`defender` repository. Adding `defender` (or `access`) also installs Tenancy.
+For third-party dependencies whose module keys do
 not identify a Go repository, provide their package paths in the same
 `add` command. A selected dependency is reused before querying a newer
 version.

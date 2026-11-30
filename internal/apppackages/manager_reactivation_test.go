@@ -13,6 +13,7 @@ import (
 func TestAddReactivatesRetiredPackageBesideExistingModule(t *testing.T) {
 	f := newPackageFixture(t)
 	access := f.source("github.com/gorazana/defender", "access", "identity")
+	f.source("github.com/gorazana/tenancy", "tenancy", "platform", "access")
 	inventory := f.source("github.com/acme/inventory", "inventory", "features")
 	if err := Add(f.options(), []string{access, inventory}); err != nil {
 		t.Fatal(err)
