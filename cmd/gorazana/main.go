@@ -98,6 +98,7 @@ func (c *console) root() *cobra.Command {
 	root.CompletionOptions.DisableDefaultCmd = true
 	c.operations(root)
 	c.runCommands(root)
+	c.buildCommands(root)
 	c.utilities(root)
 	help := &cobra.Command{GroupID: "other", Annotations: map[string]string{"arguments": "command   Command path (defaults to root)"}, Use: "help [command ...]", Short: "Read help for a command", Example: "  gorazana help new\n  gorazana help testbench init", RunE: func(cmd *cobra.Command, args []string) error {
 		target, rest, err := root.Find(args)

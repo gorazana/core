@@ -87,14 +87,9 @@ func (c *console) operations(root *cobra.Command) {
 		name, desc string
 		commands   [][]string
 	}{
-		{"build", "Generate frontend types and glyphs and build assets", [][]string{{"npm", "run", "types"}, {"npm", "run", "glyphs"}, {"npm", "run", "build"}}},
 		{"migrate", "Run pending application migrations", [][]string{{"go", "run", ".", "artisan", "migrate"}}},
 	} {
-		group := "app"
-		if spec.name == "build" {
-			group = "build"
-		}
-		cmd := command(root, group, spec.name, spec.desc, "", []string{spec.name, spec.name + " --dir ./store"}, cobra.NoArgs, func(cmd *cobra.Command, args []string) error {
+		cmd := command(root, "app", spec.name, spec.desc, "", []string{spec.name, spec.name + " --dir ./store"}, cobra.NoArgs, func(cmd *cobra.Command, args []string) error {
 			dir, _ := cmd.Flags().GetString("dir")
 			for _, argv := range spec.commands {
 				err := c.step(strings.Join(argv, " "), func() error {
@@ -113,5 +108,6 @@ func (c *console) operations(root *cobra.Command) {
 			return nil
 		})
 		cmd.Flags().String("dir", ".", "Application directory")
+		cmd.Hidden = true
 	}
 }

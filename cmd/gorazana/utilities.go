@@ -21,9 +21,11 @@ const cliPath = "github.com/gorazana/core/cmd/gorazana"
 
 func (c *console) utilities(root *cobra.Command) {
 	command(root, "self", "version", "Print the CLI, core and Goravel versions", "", []string{"version", "version --no-ansi"}, cobra.NoArgs, func(*cobra.Command, []string) error { fmt.Fprintln(c.out, c.title()); return nil })
-	command(root, "self", "doctor", "Check build tools and private module access", "", []string{"doctor", "doctor --no-ansi"}, cobra.NoArgs, func(cmd *cobra.Command, args []string) error {
-		return c.diagnose(systemProbe(cmd.Context()), runtime.GOOS)
+	doctor := command(root, "self", "doctor", "Check build tools and private module access", "", []string{"doctor", "doctor --no-ansi"}, cobra.NoArgs, func(cmd *cobra.Command, args []string) error {
+		dir, _ := cmd.Flags().GetString("dir")
+		return c.doctorFor(cmd.Context(), dir)
 	})
+	doctor.Flags().String("dir", ".", "Application directory to inspect")
 	update := command(root, "self", "self-update [version]", "Install the latest or selected Gorazana CLI", "version   Published semantic version or latest (default latest)", []string{"self-update", "self-update v0.6.0"}, cobra.MaximumNArgs(1), func(cmd *cobra.Command, args []string) error {
 		target, _ := cmd.Flags().GetString("to")
 		if len(args) == 1 {
@@ -144,13 +146,21 @@ func systemProbe(ctx context.Context) probe {
 		}
 		ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 		defer cancel()
-		cmd := exec.CommandContext(ctx, name, args...)
+		argv := append([]string{name}, args...)
+		if name == "npm" || name == "pnpm" {
+			argv = managerArgv(name, args...)
+		}
+		cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
 		cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0", "GCM_INTERACTIVE=never", "GH_PROMPT_DISABLED=1")
 		data, err := cmd.Output()
 		return strings.TrimSpace(string(data)), err == nil
 	}
 }
 func (c *console) diagnose(run probe, goos string) error {
+	return c.diagnoseFor(run, goos, "npm", false)
+}
+
+func (c *console) diagnoseFor(run probe, goos, manager string, native bool) error {
 	failures := 0
 	check := func(name, detail, fix string, ok bool) {
 		if ok {
@@ -164,8 +174,17 @@ func (c *console) diagnose(run probe, goos string) error {
 	check("Go", goVersion, "Install Go 1.26.11 and place its bin first on PATH.", ok && goVersion == "go1.26.11")
 	node, ok := run("node", "--version")
 	check("Node.js", node, "Install Node.js 22 and select it on PATH.", ok && strings.HasPrefix(node, "v22."))
-	npm, ok := run("npm", "--version")
-	check("npm", npm, "Install npm with Node.js 22 and add its installation directory to PATH.", ok && npm != "")
+	pmVersion, ok := run(manager, "--version")
+	pmFix := "Install npm with Node.js 22 and add its installation directory to PATH."
+	if manager == "pnpm" {
+		pmFix = "Install pnpm for Node.js 22 (corepack enable or npm install -g pnpm) and add it to PATH."
+	}
+	check(manager, pmVersion, pmFix, ok && pmVersion != "")
+	if native {
+		wailsPath, found := run("wails3")
+		info, read := run("go", "version", "-m", wailsPath)
+		check("Wails", "required v3.0.0", "Run go install github.com/wailsapp/wails/v3/cmd/wails3@v3.0.0 and add its Go bin directory to PATH.", found && read && pinnedWails(info))
+	}
 	git, ok := run("git", "--version")
 	check("Git", git, "Install Git and add git to PATH.", ok && git != "")
 	tygo, ok := run("tygo")
@@ -184,6 +203,36 @@ func (c *console) diagnose(run probe, goos string) error {
 		return fmt.Errorf("%d environment checks require attention", failures)
 	}
 	return nil
+}
+
+// Native is a Go-installed tool: validate its module version, not a
+// substring which would also accept v3.0.0-alpha or v3.0.0+dirty.
+func pinnedWails(info string) bool {
+	for _, line := range strings.Split(info, "\n") {
+		fields := strings.Fields(line)
+		if len(fields) >= 3 && fields[0] == "mod" && fields[1] == "github.com/wailsapp/wails/v3" {
+			return fields[2] == "v3.0.0"
+		}
+	}
+	return false
+}
+
+func (c *console) doctorFor(ctx context.Context, dir string) error {
+	manager := "npm"
+	if _, err := os.Stat(filepath.Join(dir, "package.json")); err == nil {
+		var err error
+		manager, err = appManager(dir)
+		if err != nil {
+			return err
+		}
+	} else if !os.IsNotExist(err) {
+		return err
+	}
+	_, nativeErr := os.Stat(filepath.Join(dir, "Taskfile.native.yml"))
+	if nativeErr != nil && !os.IsNotExist(nativeErr) {
+		return nativeErr
+	}
+	return c.diagnoseFor(systemProbe(ctx), runtime.GOOS, manager, nativeErr == nil)
 }
 
 func installedVersion(path string) (string, error) {

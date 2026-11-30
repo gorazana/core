@@ -8,7 +8,6 @@ Available commands
 App
   add               Install packages in an application
   install           Install core into an existing Goravel application
-  migrate           Run pending application migrations
   new               Create a Gorazana application
   remove            Remove packages from an application
   upgrade           Upgrade the application's core dependency and published files
@@ -20,7 +19,7 @@ Run
   worker            Run the application jobs worker
 
 Build
-  build             Generate frontend types and glyphs and build assets
+  build             Build frontend assets and the server binary
 
 Packages
   new-package       Scaffold a standalone module package

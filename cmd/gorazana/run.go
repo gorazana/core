@@ -18,6 +18,7 @@ import (
 	"github.com/gorazana/core/console/supervise"
 	"github.com/gorazana/core/internal/clioutput"
 	"github.com/spf13/cobra"
+	"github.com/subosito/gotenv"
 )
 
 func (c *console) runCommands(root *cobra.Command) {
@@ -232,7 +233,7 @@ func devProcesses(dir, binary, manager, only string, jobs bool) []supervise.Proc
 	var procs []supervise.Process
 	if only == "" || only == "server" {
 		server := supervise.Process{Name: "server", Dir: dir, Command: []string{binary}}
-		if only == "" && jobs {
+		if only == "server" || only == "" && jobs {
 			server.Env = []string{"JOBS_WORKER=false"}
 		}
 		procs = append(procs, server)
@@ -247,6 +248,15 @@ func devProcesses(dir, binary, manager, only string, jobs bool) []supervise.Proc
 }
 
 func (c *console) develop(ctx context.Context, dir, only string) error {
+	env := os.Getenv("APP_ENV")
+	if env == "" {
+		if values, err := gotenv.Read(filepath.Join(dir, ".env")); err == nil {
+			env = values["APP_ENV"]
+		}
+	}
+	if strings.EqualFold(strings.TrimSpace(env), "production") {
+		return fmt.Errorf("dev refuses APP_ENV=production; use gorazana serve or set APP_ENV=local")
+	}
 	manager := ""
 	if only == "" || only == "vite" {
 		var err error
@@ -310,7 +320,7 @@ func (c *console) develop(ctx context.Context, dir, only string) error {
 		go func() {
 			err := waitSourceChange(cycle, dir, before)
 			changed <- err
-			if err == nil {
+			if !errors.Is(err, context.Canceled) {
 				cancel()
 			}
 		}()
