@@ -19,6 +19,7 @@ import (
 func newPackage(args []string) error {
 	fs := flag.NewFlagSet("new-package", flag.ExitOnError)
 	group := fs.String("group", "", "module group (identity, platform, records, ...)")
+	storage := fs.String("storage", "plain", "storage mode: plain or tenant")
 	org := fs.String("org", "gorazana", "GitHub owner of the package repository")
 	dir := fs.String("dir", "", "target directory (default ./<key>)")
 	key := ""
@@ -30,7 +31,7 @@ func newPackage(args []string) error {
 		key = fs.Arg(0)
 	}
 	if key == "" || *group == "" {
-		return fmt.Errorf("usage: gorazana new-package <key> --group <group> [--org gorazana] [--dir ./<key>]")
+		return fmt.Errorf("usage: gorazana new-package <key> --group <group> [--storage plain|tenant] [--org gorazana] [--dir ./<key>]")
 	}
 	target := *dir
 	if target == "" {
@@ -40,7 +41,7 @@ func newPackage(args []string) error {
 		return fmt.Errorf("%s already exists", target)
 	}
 	importPath := "github.com/" + *org + "/" + key
-	files, err := scaffold.RenderPackage(key, *group, importPath)
+	files, err := scaffold.RenderPackageStorage(key, *group, importPath, *storage)
 	if err != nil {
 		return err
 	}
@@ -62,7 +63,7 @@ func newPackage(args []string) error {
 		coreVersion = "v0.4.0"
 	}
 	setPackageCoreVersion(files, importPath, coreVersion)
-	files["module.json"], err = packageManifest(key, *group, files)
+	files["module.json"], err = packageManifest(key, *group, *storage, files)
 	if err != nil {
 		return err
 	}

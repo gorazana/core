@@ -208,14 +208,14 @@ wait "$server_pid" 2>/dev/null || true
 server_pid=""
 
 run_logged "$verification_root" "generate a standalone inventory package" new-package \
-  "$gorazana_bin" new-package inventory --group records --org gorazana-ci --dir "$inventory_dir"
+  "$gorazana_bin" new-package inventory --group records --storage tenant --org gorazana-ci --dir "$inventory_dir"
 # Snapshot the authoring checkout: publication and type generation must leave it
 # untouched. The application gets a separate writable publication.
 python3 - "$inventory_dir" "$verification_root/inventory-source.json" <<'PY'
 import hashlib, json, pathlib, sys
 source, snapshot = map(pathlib.Path, sys.argv[1:])
 manifest = json.loads((source / "module.json").read_text())
-assert set(manifest["requires"]["modules"]) == {"tenancy"}, manifest["requires"]
+assert set(manifest["requires"]["modules"]) == set(), manifest["requires"]
 assert set(manifest["requires"]["bindings"]) == {
     "goravel.route", "goravel.gate", "goravel.log", "tenancy.database",
     "tenancy.operations", "security.tenant_permissions", "security.current_identity",

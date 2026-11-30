@@ -1,0 +1,26 @@
+package {{.Name}}module
+import (
+ "embed"
+ "io/fs"
+ "{{.CorePath}}/module"
+ "{{.Package}}/providers"
+ "{{.Package}}/routes"
+ "github.com/goravel/framework/contracts/foundation"
+)
+// The module's catalogue: "{{.Name}}.app_name" names it in the launcher,
+// Licensing and Search; translate it in fr.json.
+//go:embed resources/lang/*.json
+var lang embed.FS
+func Module() module.Module {
+ catalogue,err:=fs.Sub(lang,"resources/lang")
+ if err!=nil{panic(err)}
+ return module.Definition{
+  Key:"{{.Name}}",
+  Catalogue:module.CatalogueMetadata{
+   Area:"work",Version:"0.1.0",Starter:">=1.0.0",DefaultGroup:"{{.DefaultGroup}}",
+   Summary:"{{if .Plain}}Application-owned items.{{else}}Tenant-owned items.{{end}}",{{if .Plain}}LandlordTables:[]string{"{{.Name}}_items"},{{end}}Vocabulary:"neutral",Retainable:true,Launcher:[]string{"{{.Name}}"},
+   UI:map[string][]string{"react":{}},
+  },
+  Services:[]foundation.ServiceProvider{&providers.{{.Title}}Provider{Permissions:Permissions(),Catalogue:catalogue,Routes:[]func(){routes.Web}}},
+ }
+}
