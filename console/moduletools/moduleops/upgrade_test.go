@@ -285,7 +285,7 @@ func TestUpdateRefusesConflictsUnlessMarkersAreAskedFor(t *testing.T) {
 		t.Fatal(err)
 	}
 	readme := readText(t, product, installed+"/README.md")
-	if !report.Applied || len(tools.calls) != 0 || !strings.Contains(readme, markerLocal+"\n") || !strings.Contains(readme, "Intro from upstream.") {
+	if !report.Applied || len(tools.calls) != 0 || !strings.Contains(strings.ReplaceAll(readme, "\r\n", "\n"), markerLocal+"\n") || !strings.Contains(readme, "Intro from upstream.") {
 		t.Fatalf("report = %+v, calls %v, README:\n%s", report, tools.calls, readme)
 	}
 	if readLock(t, product).Modules["ledger"].Version != "1.2.0" {

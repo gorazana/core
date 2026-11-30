@@ -195,6 +195,10 @@ func TestGenerateWritesLiveManifestAndLocalProvenance(t *testing.T) {
 			if err := os.Chmod(filepath.Join(root, "modules.lock.json"), 0600); err != nil {
 				t.Fatal(err)
 			}
+			observed, err := os.Stat(filepath.Join(root, "modules.lock.json"))
+			if err != nil {
+				t.Fatal(err)
+			}
 			manifestBytes := scaffoldManifest(t, test.name, test.defaultGroup)
 			want, err := catalogue.DecodeManifest(bytes.NewReader(manifestBytes))
 			if err != nil {
@@ -251,8 +255,10 @@ func TestGenerateWritesLiveManifestAndLocalProvenance(t *testing.T) {
 				t.Fatalf("local provenance entry = %#v (exists=%v)", local, exists)
 			}
 			info, err := os.Stat(filepath.Join(root, "modules.lock.json"))
-			if err != nil || info.Mode().Perm() != 0600 {
-				t.Fatalf("provenance permissions changed: %v", err)
+			if err != nil {
+				t.Fatal(err)
+			} else if info.Mode().Perm() != observed.Mode().Perm() {
+				t.Fatalf("provenance permissions changed from %v to %v", observed.Mode().Perm(), info.Mode().Perm())
 			}
 		})
 	}

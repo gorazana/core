@@ -35,6 +35,7 @@ func fixture(t *testing.T) string {
 		}
 	}
 	git(t, root, "init", "-q")
+	git(t, root, "config", "core.autocrlf", "false")
 	git(t, root, "add", "-A")
 	git(t, root, "-c", "user.email=fixture@example.test", "-c", "user.name=Fixture", "commit", "-qm", "fixture")
 	return root

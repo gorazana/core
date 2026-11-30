@@ -152,6 +152,10 @@ func readLock(t *testing.T, root string) Lock {
 
 func TestRemoveRetiredUpdatesTheLockAndTheRegistryTogether(t *testing.T) {
 	root := retiredProduct(t, retiredLock(), true)
+	original, err := os.Stat(filepath.Join(root, "modules.lock.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
 	changed, err := RemoveRetired(root, "zeta", "2027-03-01")
 	if err != nil || !changed {
 		t.Fatalf("remove = %v, %v", changed, err)
@@ -173,8 +177,10 @@ func TestRemoveRetiredUpdatesTheLockAndTheRegistryTogether(t *testing.T) {
 	if err := CheckRetiredSource(root, lock); err != nil {
 		t.Fatal(err)
 	}
-	if info, err := os.Stat(filepath.Join(root, "modules.lock.json")); err != nil || info.Mode().Perm() != 0o640 {
-		t.Fatalf("lock file mode changed: %v %v", info.Mode().Perm(), err)
+	if info, err := os.Stat(filepath.Join(root, "modules.lock.json")); err != nil {
+		t.Fatal(err)
+	} else if info.Mode().Perm() != original.Mode().Perm() {
+		t.Fatalf("lock file mode changed from %v to %v", original.Mode().Perm(), info.Mode().Perm())
 	}
 	if _, err := os.Stat(filepath.Join(root, "modules", ".starter-generator.lock")); !os.IsNotExist(err) {
 		t.Fatal("the generator lock was left behind")

@@ -9,6 +9,7 @@ import (
 	"go/token"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 
 	metadata "github.com/gorazana/core/console/moduletools/catalogue"
@@ -169,7 +170,7 @@ func linkPackage(app string, p localPackage) error {
 	if !filepath.IsAbs(target) {
 		target = filepath.Join(group, target)
 	}
-	if target == p.dir {
+	if target == p.dir || sameDirectory(target, p.dir) {
 		return nil
 	}
 	// Relinking a checkout of the same module is allowed. Keep an unrelated
@@ -185,12 +186,43 @@ func linkPackage(app string, p localPackage) error {
 	if err != nil {
 		return err
 	}
-	defer os.RemoveAll(stage)
+	keepStage := false
+	defer func() {
+		if !keepStage {
+			_ = os.RemoveAll(stage)
+		}
+	}()
 	next := filepath.Join(stage, "link")
 	if err = linkDirectory(p.dir, next); err != nil {
 		return err
 	}
-	return os.Rename(next, dest)
+	if runtime.GOOS != "windows" {
+		return os.Rename(next, dest)
+	}
+	// Windows cannot rename a directory link over another directory link.
+	// Keep the old link on the same volume so failed replacement is reversible.
+	previous := filepath.Join(stage, "previous")
+	if err := os.Rename(dest, previous); err != nil {
+		return err
+	}
+	if err := os.Rename(next, dest); err != nil {
+		if restoreErr := os.Rename(previous, dest); restoreErr != nil {
+			// Leave the recovery link available when the destination cannot be restored.
+			keepStage = true
+			return fmt.Errorf("replace %s: %w; previous link remains at %s: %v", dest, err, previous, restoreErr)
+		}
+		return err
+	}
+	return nil
+}
+
+func sameDirectory(left, right string) bool {
+	a, err := os.Stat(left)
+	if err != nil {
+		return false
+	}
+	b, err := os.Stat(right)
+	return err == nil && os.SameFile(a, b)
 }
 
 func addPackages(app string, dirs []string, execute executor) (err error) {

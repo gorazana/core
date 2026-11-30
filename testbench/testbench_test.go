@@ -235,7 +235,7 @@ func TestLinkPackageRepairsMovedCheckout(t *testing.T) {
 	if err := linkPackage(app, p); err != nil {
 		t.Fatal(err)
 	}
-	if target, err := os.Readlink(filepath.Join(app, "modules", "records", "billing")); err != nil || target != moved {
+	if target, err := os.Readlink(filepath.Join(app, "modules", "records", "billing")); err != nil || !sameDirectory(target, moved) {
 		t.Fatalf("link=%q, %v", target, err)
 	}
 }

@@ -69,7 +69,7 @@ func TestAddPackagesAcceptsExplicitReactSupportAndNestedSpecialPage(t *testing.T
 		if err := addPackages(app, []string{dir}, func(*exec.Cmd) error { return nil }); err != nil {
 			t.Fatal(err)
 		}
-		if target, err := os.Readlink(filepath.Join(app, "modules/identity/access")); err != nil || target != dir {
+		if target, err := os.Readlink(filepath.Join(app, "modules/identity/access")); err != nil || !sameDirectory(target, dir) {
 			t.Fatalf("valid React package not linked: %q, %v", target, err)
 		}
 	}

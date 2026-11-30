@@ -81,7 +81,7 @@ func TestAddPackagesOrdersCompactManifestDependencies(t *testing.T) {
 	}
 	for key, source := range map[string]string{"access": access, "tenancy": tenancy} {
 		group := map[string]string{"access": "identity", "tenancy": "platform"}[key]
-		if target, err := os.Readlink(filepath.Join(app, "modules", group, key)); err != nil || target != source {
+		if target, err := os.Readlink(filepath.Join(app, "modules", group, key)); err != nil || !sameDirectory(target, source) {
 			t.Fatalf("%s no longer uses its live checkout: %q, %v", key, target, err)
 		}
 	}

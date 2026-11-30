@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 	"testing"
@@ -31,8 +32,10 @@ func TestEnvFileKeepsCommentsAndWritesPrivately(t *testing.T) {
 		t.Fatal(err)
 	}
 	info, err := os.Stat(e.Path)
-	if err != nil || info.Mode().Perm() != 0o600 {
-		t.Fatalf("mode %v %v", info.Mode(), err)
+	if err != nil {
+		t.Fatal(err)
+	} else if runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 {
+		t.Fatalf("mode %v", info.Mode())
 	}
 	content, _ := os.ReadFile(e.Path)
 	got := string(content)
@@ -188,7 +191,7 @@ func TestSystemAppliesEnvAndRenameOnACheckout(t *testing.T) {
 	if f = host.Probe(context.Background()); !f.EnvExists || !f.KeySet || !f.GitClean {
 		t.Fatalf("after ensure %+v", f)
 	}
-	if err := host.Run(context.Background(), Command{Args: []string{"sh", "-c", "echo boom; exit 3"}}); err == nil || !strings.Contains(err.Error(), "boom") {
+	if err := host.Run(context.Background(), failingTestCommand(t, "boom")); err == nil || !strings.Contains(err.Error(), "boom") {
 		t.Fatalf("run error %v", err)
 	}
 }

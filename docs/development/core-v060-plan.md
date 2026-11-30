@@ -10,16 +10,22 @@
 
 - [x] Native v0.1.0: unchanged B1 commit d60f73e1e29128600e76290373712e1657dac91d; hosted headless CI 46467599216 passed.
 - [x] Core PR #1: repair stale package-provider assertions at 4458d1c4c491fd674fde017ad0565fd493ada09f; merge 21b239ec37b683a52260c3e06f385674b625bfdb; CI 46469286874 passed; core v0.5.0 tagged.
-- [ ] Native v0.1.1: core dependency v0.5.0, no replacement; 401bcffa4f80a61dbda8f0c7c6c195379b325af7 pushed; await hosted CI then tag.
-- [ ] Package generation: plain (default) and tenant storage; only actual neutral contracts in requires. Preserve legacy in-app generator compatibility. Compile generated outputs and test each alone.
-- [ ] Bench stand-ins: one identity with declared package permissions, one fixed organisation; automatic missing-contract resolution, clear report, real providers replace fixtures. Guard fixtures from production activation.
-- [ ] Facades: generated app/facades reexports core; typed generated package accessors, defender Accounts and tenancy Manager; expose manifest catalogue and add output; companion v0.3.0 tags after CI.
-- [ ] Windows and diagnostics: robust owned-directory cleanup, half-made bench recovery, junction fallback, cwd paths and actionable private-module authentication fixes. Windows end-to-end jobs in all four repos and package template.
-- [ ] Documentation: replace core README with complete installation, app/package/bench/release guides and worked getting-started example; explain Go dependency and published files; link native/UI plans.
-- [ ] Compatibility: core range manifest field, checks in app/bench installs, pinned profile sets, package-major migration with simulated v2 proof. Core major follows Goravel major; v0.x remains Goravel1.18.0 until UI kit/package wave ready.
-- [ ] CLI: pinned Cobra and small styling library; grouped help/examples, global verbosity/quiet/ANSI flags, interactive new, doctor, self management, shell completion, golden/diagnostic tests and real bash/PowerShell screenshots.
-- [ ] App upgrade: explicit version target/dry run, changelog, major guard and compatibility blockers before mutation; go get/tidy; three-way resource/installer updates, preserved app composition/config, conflict sidecars, lock publication records; types/glyphs/build/migrate summary.
-- [ ] Final Linux/Windows proofs: bare homepage; defender sign-in without tenancy; defender+tenancy; tenancy+fakeauth; plain and tenant packages alone; full Go tests/vet/lint/frontend build; profile suite. Merge, green CI, then core v0.6.0.
+- [x] Native v0.1.1 pins the published core v0.5.0 without a replacement. Preserve its immutable tag. Native v0.1.2 carries the updated compatibility metadata and CI.
+- [x] Generate default plain and tenant storage packages, declare the neutral contracts each consumes, and preserve the existing in-app generator. Both standalone package modes passed real generated-app checks on Linux and Windows.
+- [x] Supply one test identity with declared permissions and one fixed organisation when required. Linux standalone, mixed-storage and real-provider replacement checks passed. Marked-app and environment guards protect fixture activation.
+- [x] Publish typed app and package facades, expose Defender Accounts and Tenancy Manager, and report declared facades during package installation.
+- [x] Implement Windows cleanup, recovery, junction fallback and diagnostics. The core Windows lifecycle passed bare-app GET/HEAD and both generated packages through init, add, test and reset with their source preserved.
+- [x] Publish the machine setup, app and package reference, worked invoices walkthrough, source ownership guide and links to the native and UI plans.
+- [x] Enforce package core ranges during app and bench installation. Pin the education profile and test package-major migration with a simulated core v2 dependency. Document the Goravel-to-core major policy.
+- [x] Implement grouped Cobra help, global flags, interactive app creation, doctor, self management and shell completions. Retain golden tests and actual terminal captures. [Bash and PowerShell](../evidence/cli/README.md)
+- [x] Verify app upgrade planning, dependency selection, three-way publication, lock recovery and migration reporting. An app created by the published v0.5.0 CLI upgraded to candidate sources with a customized bootstrap. Both versions contain identical upstream bytes for the locally edited resource. Controlled resource fixtures separately verify divergent edits and conflicts. [Release evidence](../release-v0.6-evidence.md)
+
+### Release gates still to record
+
+- [ ] Record exact green companion main revisions and tag targets for Defender and Tenancy v0.3.0 and Native v0.1.2. Include hosted Windows results for Defender-only browser sign-in, Defender with Tenancy, Tenancy with fakeauth, and the Native bench.
+- [ ] Run the education profile against the released companion tags. The local pre-tag proof used isolated candidate modules and verified 27 landlord migrations.
+- [ ] Record a green core release revision on Linux and Windows, including the expanded Windows full Go suite, vet, frontend lint/build and generated-app lifecycle. The earlier hosted Windows lifecycle and Linux independent package gates passed on candidate `1be9fb178bf8847fea10038fc44f4eccdacc834d`. [Candidate jobs](https://github.com/gorazana/core/actions/runs/46485745071)
+- [ ] Record the core v0.6.0 tag and verify that it resolves to the exact green main revision.
 
 ## Work ownership
 

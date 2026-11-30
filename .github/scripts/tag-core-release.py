@@ -3,6 +3,7 @@
 import json
 import os
 import re
+from pathlib import Path
 import sys
 import urllib.error
 import urllib.request
@@ -95,7 +96,15 @@ def target_commit(api, value):
     return sha
 
 
-def create_release(api, environ, event):
+def declared_release(source):
+    # Read the CLI's canonical, gofmt-formatted constant from the checked-out commit.
+    values = re.findall(r'^const DevelopmentVersion = "(v0\.(?:0|[1-9][0-9]*)\.0)"$', source, re.MULTILINE)
+    if len(values) != 1:
+        raise ReleaseError("Expected one literal v0.N.0 DevelopmentVersion in internal/corecompat/range.go")
+    return values[0]
+
+
+def create_release(api, environ, event, tag):
     if (environ.get("GITHUB_REPOSITORY") != "gorazana/core"
             or environ.get("GITHUB_REF") != "refs/heads/main"
             or environ.get("GITHUB_EVENT_NAME") != "push"):
@@ -119,58 +128,67 @@ def create_release(api, environ, event):
         if git_object(current["object"]) != ("commit", sha):
             raise ReleaseError("main moved after verification; no further tag will be created")
 
-    for _ in range(3):
+    tag_ref = "refs/tags/" + tag
+    if not STABLE_TAG.fullmatch(tag_ref) or not tag.endswith(".0"):
+        raise ReleaseError("Expected a stable v0 minor release declaration")
+
+    def existing_release(item):
+        if target_commit(api, item) != sha:
+            raise ReleaseError(f"{tag} already points to another commit; no tag was written")
         require_current_main()
-        tags = api("/git/matching-refs/tags/")
-        if not isinstance(tags, list):
-            raise ReleaseError("Expected the complete Git tag reference list")
-        names = set()
-        stable = []
-        for item in tags:
-            name = reference(item)["ref"]
-            if name in names:
-                raise ReleaseError("Duplicate tag reference in GitHub response")
-            names.add(name)
-            match = STABLE_TAG.fullmatch(name)
-            if match:
-                stable.append((int(match[1]), int(match[2]), item))
-        # A rerun must not allocate another version for an already released commit.
-        for minor, patch, item in sorted(stable, key=lambda entry: entry[:2], reverse=True):
-            if minor >= 3 and patch == 0 and target_commit(api, item) == sha:
-                require_current_main()
-                return item["ref"].removeprefix("refs/tags/"), False
-        minor = max([2] + [entry[0] for entry in stable]) + 1
-        tag = f"v0.{minor}.0"
-        tag_ref = "refs/tags/" + tag
-        require_current_main()
+        return tag, False
+
+    require_current_main()
+    tags = api("/git/matching-refs/tags/")
+    if not isinstance(tags, list):
+        raise ReleaseError("Expected the complete Git tag reference list")
+    by_ref = {}
+    latest_minor = 2
+    for item in tags:
+        name = reference(item)["ref"]
+        if name in by_ref:
+            raise ReleaseError("Duplicate tag reference in GitHub response")
+        by_ref[name] = item
+        match = STABLE_TAG.fullmatch(name)
+        if match:
+            latest_minor = max(latest_minor, int(match[1]))
+    if tag_ref in by_ref:
+        return existing_release(by_ref[tag_ref])
+    expected = f"v0.{latest_minor + 1}.0"
+    if tag != expected:
+        raise ReleaseError(f"Candidate declares {tag}, but the next stable minor is {expected}; no tag was written")
+    for name, item in by_ref.items():
+        match = STABLE_TAG.fullmatch(name)
+        if match and int(match[1]) >= 3 and match[2] == "0" and target_commit(api, item) == sha:
+            raise ReleaseError(f"This commit is already released as {name}; no tag was written")
+
+    require_current_main()
+    try:
+        created = api("/git/refs", {"ref": tag_ref, "sha": sha})
+    except APIError as error:
+        if error.status != 422:
+            raise
+        # Distinguish an identical concurrent release from unrelated validation errors.
         try:
-            created = api("/git/refs", {"ref": tag_ref, "sha": sha})
-        except APIError as error:
-            if error.status != 422:
-                raise
-            # 422 also means invalid data or spam. Retry only a confirmed collision.
-            try:
-                collision = reference(api("/git/ref/tags/" + tag), tag_ref)
-            except APIError as lookup_error:
-                if lookup_error.status == 404:
-                    raise error from None
-                raise
-            if target_commit(api, collision) == sha:
-                require_current_main()
-                return tag, False
-            continue
-        created = reference(created, tag_ref)
-        if git_object(created["object"]) != ("commit", sha):
-            raise ReleaseError("Tag creation returned an unexpected target; inspect GitHub before retrying")
-        return tag, True
-    raise ReleaseError("Release tag collisions exceeded three attempts; no ref was overwritten")
+            collision = reference(api("/git/ref/tags/" + tag), tag_ref)
+        except APIError as lookup_error:
+            if lookup_error.status == 404:
+                raise error from None
+            raise
+        return existing_release(collision)
+    created = reference(created, tag_ref)
+    if git_object(created["object"]) != ("commit", sha):
+        raise ReleaseError("Tag creation returned an unexpected target; inspect GitHub before retrying")
+    return tag, True
 
 
 def main():
     try:
         with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as source:
             event = json.load(source)
-        tag, created = create_release(GitHubAPI(os.environ.get("GH_TOKEN")), os.environ, event)
+        source = Path(__file__).resolve().parents[2] / "internal/corecompat/range.go"
+        tag, created = create_release(GitHubAPI(os.environ.get("GH_TOKEN")), os.environ, event,
+                                      declared_release(source.read_text(encoding="utf-8")))
         action = "Created" if created else "Already released as"
         print(f"{action} {tag} at verified commit {os.environ['GITHUB_SHA']}")
     except (ReleaseError, OSError, ValueError, KeyError) as error:

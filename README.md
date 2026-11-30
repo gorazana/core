@@ -93,7 +93,7 @@ gorazana build
 
 Keep an existing app's configured `.env` and key. To develop against a checkout, use `gorazana new myapp --core ../core` or `gorazana install --replace ../core`. Release upgrades require a released dependency in go.mod.
 
-### Where the source lives
+### Where is the core code?
 
 | Location | What the app uses |
 | --- | --- |
@@ -187,7 +187,14 @@ When a new core major exists, start on a clean package branch. Run `gorazana upg
 
 ## Release policy and ecosystem
 
-The stable **core major follows the Goravel major**. Core 1.x belongs with Goravel 1.x. A future Goravel 2.x moves to core 2.x and Go's `/v2` import path. Minor and patch updates within a stable core major preserve its public API. The pre-1.0 v0.x line stays on **Goravel v1.18.0**. Core v1.0 follows the shared UI kit and the first package wave.
+| Core version | Supported Goravel version | Status |
+| --- | --- | --- |
+| v0.x | Exactly v1.18.0 | Pre-1.0 release line. |
+| v1.0.0 (planned) | Exactly v1.18.0 under the current pin | Follows the shared UI kit and the first package wave. |
+
+The **core major follows the Goravel major**. Core 1.x belongs with Goravel 1.x. A future move to Goravel 2.x will introduce core 2.x and the Go import path `github.com/gorazana/core/v2`.
+
+Core minor and patch versions follow Gorazana's own release cycle. Minor releases add features and patch releases deliver fixes. Both preserve package contracts within the same core major.
 
 | Project | Role and status |
 | --- | --- |

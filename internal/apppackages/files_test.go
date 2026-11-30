@@ -45,6 +45,23 @@ func filesMode(t *testing.T, path string) os.FileMode {
 	return info.Mode().Perm()
 }
 
+// expectedMode obtains the mode this filesystem actually exposes after chmod.
+func expectedMode(t *testing.T, mode os.FileMode, directory bool) os.FileMode {
+	t.Helper()
+	reference := t.TempDir()
+	if !directory {
+		reference = filepath.Join(reference, "reference")
+		if err := os.WriteFile(reference, nil, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Chmod(reference, mode); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(reference, 0700) })
+	return filesMode(t, reference)
+}
+
 func TestFilesHashTreeIncludesGeneratedAndHiddenFiles(t *testing.T) {
 	root := t.TempDir()
 	files := map[string]string{"module.go": "package sample", "resources/js/types/generated.ts": "export type ID = string", ".local": "note"}
@@ -92,13 +109,13 @@ func TestFilesCopyTreeMakesReadonlySourceWritable(t *testing.T) {
 	if got := filesRead(t, dest, "resources/js/types/generated.ts"); got != "generated" {
 		t.Fatal(got)
 	}
-	if got := filesMode(t, filepath.Join(dest, "module.go")); got&0o200 == 0 || runtime.GOOS != "windows" && got != 0o644 {
+	if got := filesMode(t, filepath.Join(dest, "module.go")); got != expectedMode(t, 0o644, false) {
 		t.Fatalf("file mode = %o", got)
 	}
-	if got := filesMode(t, filepath.Join(dest, "scripts/check")); got&0o200 == 0 || runtime.GOOS != "windows" && got != 0o755 {
+	if got := filesMode(t, filepath.Join(dest, "scripts/check")); got != expectedMode(t, 0o755, false) {
 		t.Fatalf("executable mode = %o", got)
 	}
-	if got := filesMode(t, filepath.Join(dest, "resources")); got&0o200 == 0 || runtime.GOOS != "windows" && got != 0o755 {
+	if got := filesMode(t, filepath.Join(dest, "resources")); got != expectedMode(t, 0o755, true) {
 		t.Fatalf("directory mode = %o", got)
 	}
 	if got := filesMode(t, filepath.Join(source, "module.go")); got != sourceMode {
@@ -425,7 +442,7 @@ func TestFilesRecoveryManifestSurvivesIncompleteRollback(t *testing.T) {
 		t.Fatalf("lost absent paths: %#v", absent)
 	}
 	info, err := os.Stat(filepath.Join(tx.backup, "manifest.json"))
-	if err != nil || runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 {
+	if err != nil || info.Mode().Perm() != expectedMode(t, 0o600, false) {
 		t.Fatalf("recovery metadata is not private: %v, %v", info, err)
 	}
 	if err := os.RemoveAll(filepath.Join(root, "safe")); err != nil {
