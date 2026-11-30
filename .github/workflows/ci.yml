@@ -68,3 +68,41 @@ jobs:
             candidate-source.tar.gz
             go-tests.jsonl
           retention-days: 7
+
+  packages:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      GOPRIVATE: github.com/gorazana/*
+      GH_TOKEN: ${{ secrets.GORAZANA_READ_TOKEN }}
+      GIT_TERMINAL_PROMPT: '0'
+      GOWORK: 'off'
+      GOTOOLCHAIN: local
+      GOMAXPROCS: '2'
+      GOFLAGS: '-p=2'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Configure private package access
+        run: |
+          test -n "$GH_TOKEN" || { echo 'GORAZANA_READ_TOKEN must be available to this repository to verify real private packages.' >&2; exit 1; }
+          gh auth setup-git --hostname github.com
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
+        with:
+          go-version: '1.26.11'
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Install type generator
+        run: go install github.com/gzuidhof/tygo@v0.2.21
+      - name: Verify real app package lifecycle
+        id: verify
+        run: bash .github/scripts/verify-real-packages.sh "$GITHUB_WORKSPACE"
+      - name: Preserve package verification logs
+        if: always() && steps.verify.outputs.verification_logs != ''
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: real-package-verification-logs
+          path: ${{ steps.verify.outputs.verification_logs }}
+          retention-days: 7
