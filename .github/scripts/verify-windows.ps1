@@ -32,20 +32,30 @@ try {
 
 Push-Location -LiteralPath $work
 try {
-    Invoke-Checked $cli @('new','smokeapp','--core',$corePath,'--skip-frontend','--no-interaction')
+    Invoke-Checked $cli @('-v','new','smokeapp','--core',$corePath,'--skip-frontend','--no-interaction')
     if (-not (Test-Path -LiteralPath 'smokeapp/.env' -PathType Leaf)) { throw 'New application is missing its .env' }
     if ($packagePaths.Count -eq 0) {
         foreach ($mode in @('plain','tenant')) {
             $key = "fixture$mode"
-            Invoke-Checked $cli @('new-package',$key,'--group','records','--storage',$mode)
+            Invoke-Checked $cli @('-v','new-package',$key,'--group','records','--storage',$mode)
             $packagePaths += (Resolve-Path -LiteralPath $key).Path
         }
     }
+    $verifyBare = $true
     foreach ($checkout in $packagePaths) {
-        Invoke-Checked $cli @('testbench','init','--core',$corePath)
-        Invoke-Checked $cli (@('testbench','add') + $dependencyPaths + @($checkout))
-        Invoke-Checked $cli @('testbench','test',$checkout)
-        Invoke-Checked $cli @('testbench','reset')
+        Invoke-Checked $cli @('-v','testbench','init','--core',$corePath)
+        if ($verifyBare) {
+            $bench = (Resolve-Path -LiteralPath '.testbench/app').Path
+            $server = Join-Path $work 'bare-server.exe'
+            Push-Location -LiteralPath $bench
+            try { Invoke-Checked go @('build','-o',$server,'.') } finally { Pop-Location }
+            $proof = Join-Path $corePath '.github/scripts/verify-bare-http.py'
+            Invoke-Checked python @($proof,$bench,$server,(Join-Path $work 'bare-http.log'))
+            $verifyBare = $false
+        }
+        Invoke-Checked $cli (@('-v','testbench','add') + $dependencyPaths + @($checkout))
+        Invoke-Checked $cli @('-v','testbench','test',$checkout)
+        Invoke-Checked $cli @('-v','testbench','reset')
         foreach ($source in (@($checkout) + $dependencyPaths)) {
             if (-not (Test-Path -LiteralPath (Join-Path $source 'module.json'))) { throw "Bench reset removed package source $source" }
         }
