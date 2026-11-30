@@ -5,28 +5,29 @@
 package installer
 
 import (
-	"bytes"
+	"encoding/json"
 	"fmt"
 	"io"
-	"io/fs"
+	"maps"
 	"os"
 	"os/exec"
-	"path"
 	"path/filepath"
 	"runtime/debug"
-	"strings"
+	"slices"
 	"time"
 
 	"golang.org/x/mod/modfile"
 	"golang.org/x/mod/semver"
 
 	core "github.com/gorazana/core"
+	"github.com/gorazana/core/console/moduletools/catalogue"
+	"github.com/gorazana/core/internal/corepublication"
 )
 
 const (
 	goravelModulePath     = "github.com/goravel/framework"
 	supportedGoravelMinor = "1.18"
-	localCoreVersion      = "v0.4.0" // Release version for builds without a module version.
+	localCoreVersion      = "v0.6.0" // Release version for builds without a module version.
 )
 
 // Options select the target application and how the core is required.
@@ -105,36 +106,41 @@ func Install(opts Options) error {
 			return err
 		}
 	}
-	if err := writeTree(core.Stubs, "stubs", root, func(name string, data []byte) (string, []byte) {
-		if strings.HasSuffix(name, ".stub") {
-			name = strings.TrimSuffix(name, ".stub")
-			data = bytes.ReplaceAll(data, []byte(`"starter/`), []byte(`"`+app+`/`))
-		}
-		return name, data
-	}); err != nil {
+	files, err := corepublication.Render(core.Stubs, core.Resources, app)
+	if err != nil {
 		return err
 	}
-	lock := fmt.Sprintf(`{
-  "schema": 1,
-  "source": {"url": "https://%s", "ref": %q},
-  "modulePath": %q,
-  "modules": {},
-  "retired": {}
-}
-`, core.ModulePath, opts.Version, app)
-	if _, err := os.Stat(filepath.Join(root, "modules.lock.json")); os.IsNotExist(err) {
-		if err := os.WriteFile(filepath.Join(root, "modules.lock.json"), []byte(lock), 0o644); err != nil {
+	for _, name := range slices.Sorted(maps.Keys(files)) {
+		dest := filepath.Join(root, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(dest), 0755); err != nil {
+			return err
+		}
+		if err := os.WriteFile(dest, files[name], 0644); err != nil {
 			return err
 		}
 	}
-	// Go files under resources belong to the core library, not the app.
-	skipGo := func(name string, data []byte) (string, []byte) {
-		if strings.HasSuffix(name, ".go") {
-			return "", nil
+	lockPath := filepath.Join(root, "modules.lock.json")
+	if _, err := os.Stat(lockPath); os.IsNotExist(err) {
+		version := opts.Version
+		if !semver.IsValid(version) {
+			version = coreVersion()
 		}
-		return name, data
-	}
-	if err := writeTree(core.Resources, "resources", filepath.Join(root, "core", "resources"), skipGo); err != nil {
+		lock := catalogue.Lock{
+			Schema:      catalogue.LockSchemaVersion,
+			Source:      catalogue.LockSource{URL: "https://" + core.ModulePath, Ref: opts.Version},
+			ModulePath:  app,
+			Modules:     map[string]catalogue.LockedModule{},
+			Retired:     map[string]catalogue.RetiredModule{},
+			Publication: corepublication.Record(version, files),
+		}
+		raw, err := json.MarshalIndent(lock, "", "  ")
+		if err != nil {
+			return err
+		}
+		if err = os.WriteFile(lockPath, append(raw, '\n'), 0644); err != nil {
+			return err
+		}
+	} else if err != nil {
 		return err
 	}
 	if err := EnsureWebManifest(root); err != nil {
@@ -237,30 +243,6 @@ func coreVersion() string {
 		break
 	}
 	return localCoreVersion
-}
-
-func writeTree(fsys fs.FS, base, target string, transform func(string, []byte) (string, []byte)) error {
-	return fs.WalkDir(fsys, base, func(p string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() {
-			return err
-		}
-		data, err := fs.ReadFile(fsys, p)
-		if err != nil {
-			return err
-		}
-		name := strings.TrimPrefix(p, base+"/")
-		if transform != nil {
-			name, data = transform(name, data)
-		}
-		if name == "" {
-			return nil
-		}
-		dst := filepath.Join(target, filepath.FromSlash(path.Clean(name)))
-		if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
-			return err
-		}
-		return os.WriteFile(dst, data, 0o644)
-	})
 }
 
 func run(dir string, out io.Writer, name string, args ...string) error {
