@@ -96,7 +96,7 @@ jobs:
     timeout-minutes: 30
     env:
       GOPRIVATE: github.com/gorazana/*
-      GH_TOKEN: ${{ secrets.GORAZANA_READ_TOKEN }}
+      GH_TOKEN: ${{ secrets.GORAZANA_CI_TOKEN }}
       GIT_TERMINAL_PROMPT: '0'
       GOWORK: 'off'
       GOMAXPROCS: '2'
@@ -105,7 +105,7 @@ jobs:
       - name: Check private repository access is configured
         run: |
           if [ -z "$GH_TOKEN" ]; then
-            echo '::error::Set GORAZANA_READ_TOKEN with read access to core, defender and tenancy.'
+            echo '::error::Set GORAZANA_CI_TOKEN with read access to core, defender and tenancy.'
             exit 1
           fi
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -116,13 +116,13 @@ jobs:
         with:
           repository: gorazana/defender
           path: defender
-          token: ${{ secrets.GORAZANA_READ_TOKEN }}
+          token: ${{ secrets.GORAZANA_CI_TOKEN }}
           persist-credentials: false
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: gorazana/tenancy
           path: tenancy
-          token: ${{ secrets.GORAZANA_READ_TOKEN }}
+          token: ${{ secrets.GORAZANA_CI_TOKEN }}
           persist-credentials: false
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
         with:

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Real CLI integration gate. Invoke from CI after configuring private Go/Git
-# access with GORAZANA_READ_TOKEN and installing Go 1.26.11, Node 22 and tygo.
+# access with GORAZANA_CI_TOKEN and installing Go 1.26.11, Node 22 and tygo.
 # Usage: bash verify-real-packages.sh /path/to/core [/path/to/gorazana [companion-root]]
 # The optional binary must be built from that same candidate checkout. Pass an
 # empty binary argument to build it while supplying companion-root. That root

@@ -66,7 +66,7 @@ export GOPRIVATE='github.com/gorazana/*'
 ```
 
 If you already use `GOPRIVATE`, append `github.com/gorazana/*` to its
-comma-separated patterns. GitHub Actions needs `GORAZANA_READ_TOKEN` with
+comma-separated patterns. GitHub Actions needs `GORAZANA_CI_TOKEN` with
 read access to the required private repositories; configure it as an
 organization or repository secret. On GitHub Free, private repositories
 need repository secrets because organization secrets are unavailable to them;
@@ -186,7 +186,7 @@ need an application to boot; standalone Go package tests do not run them.
 Generated GitHub Actions CI checks out the package, defender and tenancy,
 then calls `go run github.com/gorazana/core/cmd/gorazana@main testbench` for
 `init`, `add` and `test`, followed by lint. The test gate builds production
-assets before running tests. Configure `GORAZANA_READ_TOKEN` with read
+assets before running tests. Configure `GORAZANA_CI_TOKEN` with read
 access to core, defender and tenancy; the workflow configures Git through
 `gh auth setup-git --hostname github.com`.
 

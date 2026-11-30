@@ -15,7 +15,7 @@ jobs:
     timeout-minutes: 30
     env:
       GOPRIVATE: github.com/gorazana/*
-      GH_TOKEN: ${{ secrets.GORAZANA_READ_TOKEN }}
+      GH_TOKEN: ${{ secrets.GORAZANA_CI_TOKEN }}
       GIT_TERMINAL_PROMPT: '0'
       GOWORK: 'off'
       GOMAXPROCS: '2'
@@ -74,7 +74,7 @@ jobs:
     timeout-minutes: 30
     env:
       GOPRIVATE: github.com/gorazana/*
-      GH_TOKEN: ${{ secrets.GORAZANA_READ_TOKEN }}
+      GH_TOKEN: ${{ secrets.GORAZANA_CI_TOKEN }}
       GIT_TERMINAL_PROMPT: '0'
       GOWORK: 'off'
       GOTOOLCHAIN: local
@@ -86,7 +86,7 @@ jobs:
           persist-credentials: false
       - name: Configure private package access
         run: |
-          test -n "$GH_TOKEN" || { echo 'GORAZANA_READ_TOKEN must be available to this repository to verify real private packages.' >&2; exit 1; }
+          test -n "$GH_TOKEN" || { echo 'GORAZANA_CI_TOKEN must be available to this repository to verify real private packages.' >&2; exit 1; }
           gh auth setup-git --hostname github.com
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
         with:
