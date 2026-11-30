@@ -16,11 +16,10 @@ Use Go **1.26.11 or newer**, Git, Node **22 or newer** and npm. Keep the
 go run github.com/gorazana/core/cmd/gorazana@latest new myapp
 ```
 
-The published `v0.1.0` tag predates `new` and `testbench`. Use the
-current `main` branch until a newer release is published.
+To select this release explicitly:
 
 ```bash
-go run github.com/gorazana/core/cmd/gorazana@main new myapp
+go run github.com/gorazana/core/cmd/gorazana@v0.2.0 new myapp
 ```
 
 For local development, run these commands from the core checkout.
@@ -52,10 +51,10 @@ the full setup.
 | `gorazana new-package` | Generate a standalone module package |
 | `gorazana testbench` | Create a real application, link local packages and run their tests |
 
-Install the current tool with `go install github.com/gorazana/core/cmd/gorazana@main`
+Install this release with `go install github.com/gorazana/core/cmd/gorazana@v0.2.0`
 and keep Go's bin directory on `PATH`. You can also replace `gorazana` in the
-examples with `go run github.com/gorazana/core/cmd/gorazana@main`. When using
-a release, use its tag for both the tool and `--version` where applicable.
+examples with `go run github.com/gorazana/core/cmd/gorazana@v0.2.0`. Use the
+same tag for the tool and `--version` where applicable.
 
 For private Gorazana repositories, authenticate Git before running the tool:
 
@@ -76,8 +75,8 @@ see [GitHub's secret access documentation](https://docs.github.com/en/actions/ho
 
 ```bash
 # in a fresh Goravel 1.18 application
-gorazana install --dry-run --version main
-gorazana install --version main
+gorazana install --dry-run --version v0.2.0
+gorazana install --version v0.2.0
 cp .env.example .env && go run . artisan key:generate
 go run . artisan migrate
 npm ci && npm run types && npm run glyphs && npm run build
@@ -88,7 +87,7 @@ The installer reads the application's `go.mod` and requires a stable
 before files are changed, with a message such as:
 
 ```text
-Gorazana core v0.1.0 supports Goravel 1.18; this app uses v1.19.0
+Gorazana core v0.2.0 supports Goravel 1.18; this app uses v1.19.0
 ```
 
 Core and newly generated packages remain pinned to **Goravel v1.18.0**.
@@ -104,7 +103,7 @@ defender is installed. The installer also publishes
 Existing options remain available:
 
 ```bash
-gorazana install --dir /path/to/app --version main
+gorazana install --dir /path/to/app --version v0.2.0
 gorazana install --dir /path/to/app --replace /path/to/core
 ```
 
@@ -178,14 +177,21 @@ Items example uses the shared PageHeader, DataTable and EmptyState components.
 Both `new-package` and the application command `make:module` use the same
 N25-conforming templates.
 
+The generated `go.mod`, README testbench instructions and CI use the core
+version used to build the CLI: a published release keeps its exact tag, and
+an `@main` build keeps its exact Go pseudo-version. A local development build
+falls back to `v0.2.0`. Use the local `--core` testbench workflow below when
+developing changes before they are published. Generated packages keep Go
+**1.26.11** and Goravel **v1.18.0**.
+
 A generated package requires tenancy, which requires defender's `access`
 module. Clone those packages alongside the generated checkout and use the
 testbench workflow below. Feature tests live in `_testbench/` because they
 need an application to boot; standalone Go package tests do not run them.
 
 Generated GitHub Actions CI checks out the package, defender and tenancy,
-then calls `go run github.com/gorazana/core/cmd/gorazana@main testbench` for
-`init`, `add` and `test`, followed by lint. The test gate builds production
+then runs the core CLI at that same version for testbench `init`, `add` and
+`test`, followed by lint. The test gate builds production
 assets before running tests. Configure `GORAZANA_READ_TOKEN` with read
 access to core, defender and tenancy; the workflow configures Git through
 `gh auth setup-git --hostname github.com`.
@@ -219,7 +225,7 @@ for any testbench subcommand.
 git clone https://github.com/gorazana/defender.git ../defender
 git clone https://github.com/gorazana/tenancy.git ../tenancy
 
-gorazana testbench init --version main
+gorazana testbench init --version v0.2.0
 gorazana testbench add ../defender ../tenancy ./inventory
 gorazana testbench test ./inventory
 gorazana testbench serve

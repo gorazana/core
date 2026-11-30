@@ -61,12 +61,11 @@ func newPackage(args []string) error {
 	if coreVersion == "" {
 		coreVersion = "v0.2.0"
 	}
-	files["go.mod"] = []byte(fmt.Sprintf("module %s\n\ngo 1.26.11\n\nrequire (\n\tgithub.com/goravel/framework v1.18.0\n\tgithub.com/gorazana/core %s\n)\n", importPath, coreVersion))
+	setPackageCoreVersion(files, importPath, coreVersion)
 	files["module.json"], err = packageManifest(key, *group, files)
 	if err != nil {
 		return err
 	}
-	files[".github/workflows/ci.yml"] = []byte(ciWorkflow)
 	files[".gitignore"] = []byte("node_modules/\n.testbench/\n")
 	names := make([]string, 0, len(files))
 	for name := range files {
@@ -82,8 +81,16 @@ func newPackage(args []string) error {
 			return err
 		}
 	}
-	fmt.Printf("Wrote %d files to %s (%s).\nNext: git init, then use the core testbench:\n  gorazana testbench init --version main\n  gorazana testbench add <defender checkout> <tenancy checkout> %s\n  gorazana testbench test %s\n", len(names), target, importPath, target, target)
+	fmt.Printf("Wrote %d files to %s (%s).\nNext: git init, then use the core testbench:\n  gorazana testbench init --version %s\n  gorazana testbench add <defender checkout> <tenancy checkout> %s\n  gorazana testbench test %s\n", len(names), target, importPath, coreVersion, target, target)
 	return nil
+}
+
+// Keep the package dependency, verification workflow and setup instructions on
+// the same core API, including when the generating CLI uses a pseudo-version.
+func setPackageCoreVersion(files map[string][]byte, importPath, coreVersion string) {
+	files["go.mod"] = []byte(fmt.Sprintf("module %s\n\ngo 1.26.11\n\nrequire (\n\tgithub.com/goravel/framework v1.18.0\n\tgithub.com/gorazana/core %s\n)\n", importPath, coreVersion))
+	files[".github/workflows/ci.yml"] = []byte(strings.ReplaceAll(ciWorkflow, "__GORAZANA_CORE_VERSION__", coreVersion))
+	files["README.md"] = bytes.ReplaceAll(files["README.md"], []byte("\ngorazana testbench init\n"), []byte("\ngorazana testbench init --version "+coreVersion+"\n"))
 }
 
 const ciWorkflow = `name: ci
@@ -133,9 +140,9 @@ jobs:
           node-version: '22'
       - run: gh auth setup-git --hostname github.com
       - run: go install github.com/gzuidhof/tygo@v0.2.21
-      - run: go run github.com/gorazana/core/cmd/gorazana@main testbench init --version main
-      - run: go run github.com/gorazana/core/cmd/gorazana@main testbench add defender tenancy package
-      - run: go run github.com/gorazana/core/cmd/gorazana@main testbench test package
+      - run: go run github.com/gorazana/core/cmd/gorazana@__GORAZANA_CORE_VERSION__ testbench init --version __GORAZANA_CORE_VERSION__
+      - run: go run github.com/gorazana/core/cmd/gorazana@__GORAZANA_CORE_VERSION__ testbench add defender tenancy package
+      - run: go run github.com/gorazana/core/cmd/gorazana@__GORAZANA_CORE_VERSION__ testbench test package
       - run: npm run lint
         working-directory: .testbench/app
 `

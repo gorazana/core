@@ -52,7 +52,7 @@ The following commands use the core repository as their working directory. The a
 
 ## Release references
 
-The current `@latest` resolves to `v0.1.0`, which predates `new` and `testbench`. The publication target for this work is the `main` branch. The README includes the `@main` command for creating an application.
+At the time of this 2026-11-29 verification, `@latest` resolved to `v0.1.0`, which predates `new` and `testbench`, and these changes were published on `main`. This report records that earlier verification. The [README](../../README.md) contains the v0.2.0 release commands.
 
 ## Final gates
 
