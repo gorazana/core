@@ -1,0 +1,108 @@
+name: CLI verification
+
+on:
+  push:
+    branches: ['cli/**']
+  pull_request:
+    paths: ['cmd/gorazana/**', 'internal/packagemanager/**', 'internal/appinit/**', 'internal/apppackages/**', 'internal/appupgrade/**', '.github/workflows/cli.yml']
+  workflow_dispatch:
+    inputs:
+      native:
+        description: Also verify a real installed Native target headlessly
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  GOPRIVATE: github.com/gorazana/*
+  GH_TOKEN: ${{ secrets.GORAZANA_CI_TOKEN || secrets.GORAZANA_READ_TOKEN }}
+  GIT_TERMINAL_PROMPT: '0'
+  GOWORK: 'off'
+  GOTOOLCHAIN: local
+  GOMAXPROCS: '2'
+  GOFLAGS: '-p=2'
+  NO_COLOR: '1'
+
+jobs:
+  cli:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Configure private module access
+        if: env.GH_TOKEN != ''
+        run: gh auth setup-git --hostname github.com
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
+        with:
+          go-version: '1.26.11'
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: stubs/package-lock.json
+      - name: CLI unit and execution tests
+        run: go test -count=1 ./cmd/gorazana/... ./console/supervise ./internal/clioutput ./internal/packagemanager ./internal/appinit ./internal/appupgrade
+      - name: Bash help transcript
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          go run ./cmd/gorazana --no-ansi --help | tee root-help-bash.txt
+      - name: PowerShell help transcript
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          go run ./cmd/gorazana --no-ansi --help | Tee-Object -FilePath root-help-powershell.txt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: cli-help-${{ matrix.os }}
+          path: root-help-*.txt
+          if-no-files-found: ignore
+
+  native:
+    if: github.event_name == 'workflow_dispatch' && inputs.native
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Configure private module access
+        run: |
+          test -n "$GH_TOKEN"
+          gh auth setup-git --hostname github.com
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
+        with:
+          go-version: '1.26.11'
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: stubs/package-lock.json
+      - name: Install native build prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential pkg-config libgtk-3-dev libwebkit2gtk-4.1-dev
+          go install github.com/gzuidhof/tygo@v0.2.21
+          go install github.com/wailsapp/wails/v3/cmd/wails3@v3.0.0
+      - name: Build installed Native target
+        run: |
+          go build -o "$RUNNER_TEMP/gorazana" ./cmd/gorazana
+          "$RUNNER_TEMP/gorazana" new "$RUNNER_TEMP/cli-native" --core "$GITHUB_WORKSPACE" -n
+          cd "$RUNNER_TEMP/cli-native"
+          "$RUNNER_TEMP/gorazana" add native -n
+          "$RUNNER_TEMP/gorazana" build native --os linux --mode local -n
+          test -s dist/native/linux/local/SHA256SUMS
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: native-linux
+          path: ${{ runner.temp }}/cli-native/dist/native/linux/local
