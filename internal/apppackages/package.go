@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/gorazana/core/console/moduletools/catalogue"
+	"github.com/gorazana/core/internal/corecompat"
 	"golang.org/x/mod/modfile"
 )
 
@@ -172,6 +173,17 @@ func preflightPackages(root string, core goModule, packages map[string]Package) 
 	manifests := []catalogue.Manifest{}
 	for _, key := range sortedPackageKeys(packages) {
 		pkg := packages[key]
+		version := core.Version
+		if core.Replace != nil {
+			if core.Replace.Version == "" {
+				version = corecompat.EffectiveVersion(version, true)
+			} else {
+				version = core.Replace.Version
+			}
+		}
+		if err := corecompat.Check(key, pkg.Manifest.Core, version); err != nil {
+			return err
+		}
 		if _, err := catalogue.CheckUIFiles(pkg.Dir, pkg.Manifest.UI, catalogue.DefaultUIKit); err != nil {
 			return fmt.Errorf("module %s UI preflight: %w", key, err)
 		}

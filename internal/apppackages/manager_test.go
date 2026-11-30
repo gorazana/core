@@ -451,7 +451,7 @@ func (f *packageFixture) run(cmd *exec.Cmd) error {
 		if f.drift {
 			f.selected[frameworkPath] = goModule{Path: frameworkPath, Version: "v1.18.1"}
 		}
-		gomod, _ := os.OpenFile(filepath.Join(f.app, "go.mod"), os.O_APPEND|os.O_WRONLY, 0644)
+		gomod, _ := os.OpenFile(fixtureModuleFile(cmd), os.O_APPEND|os.O_WRONLY, 0644)
 		if gomod != nil {
 			fmt.Fprintln(gomod, "// "+call)
 			gomod.Close()
@@ -530,4 +530,23 @@ func writeTestFile(t *testing.T, root, name, data string) {
 }
 func indexCall(calls []string, prefix string) int {
 	return slices.IndexFunc(calls, func(call string) bool { return strings.HasPrefix(call, prefix) })
+}
+
+func fixtureModuleFile(cmd *exec.Cmd) string {
+	path := "go.mod"
+	for _, flag := range strings.Fields(commandEnvValue(cmd, "GOFLAGS")) {
+		if value, ok := strings.CutPrefix(flag, "-modfile="); ok {
+			path = value
+		}
+	}
+	return filepath.Join(cmd.Dir, path)
+}
+func commandEnvValue(cmd *exec.Cmd, key string) string {
+	var value string
+	for _, item := range cmd.Env {
+		if v, ok := strings.CutPrefix(item, key+"="); ok {
+			value = v
+		}
+	}
+	return value
 }
