@@ -1,6 +1,6 @@
 # CLI root help
 
-Both screenshots show the root help from candidate ea507eb4e183358993f79d1a7eb0c15371611990, compiled on the respective OS with Go 1.26.11. The build used `go build -buildvcs=false` so the unreleased checkout reports the development version, v0.6.0.
+Both screenshots show the root help from candidate 940c5d872e3cf6e8826122d49a9ee5c1efd0af11, compiled on the respective OS with Go 1.26.11. The build used `go build -buildvcs=false` so the unreleased checkout reports the development version, v0.6.0.
 
 ## Bash on Linux
 
