@@ -1,0 +1,266 @@
+"""Release safety tests; the GitHub API is kept entirely in memory."""
+
+import copy
+import importlib.util
+import io
+import json
+from pathlib import Path
+import unittest
+import urllib.error
+
+
+SPEC = importlib.util.spec_from_file_location(
+    "tag_core_release", Path(__file__).with_name("tag-core-release.py")
+)
+release = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(release)
+
+VERIFIED = "1" * 40
+OLDER = "2" * 40
+ANNOTATED = "3" * 40
+ENV = {
+    "GITHUB_REPOSITORY": "gorazana/core",
+    "GITHUB_REF": "refs/heads/main",
+    "GITHUB_EVENT_NAME": "push",
+    "GITHUB_SHA": VERIFIED,
+}
+EVENT = {
+    "repository": {"full_name": "gorazana/core"},
+    "ref": "refs/heads/main",
+    "after": VERIFIED,
+    "deleted": False,
+    "head_commit": {"id": VERIFIED, "message": "Approved phase 1 [release:next-minor]"},
+}
+
+
+def ref(name, sha, kind="commit"):
+    return {"ref": name, "object": {"type": kind, "sha": sha}}
+
+
+class MemoryAPI:
+    def __init__(self, tags=()):
+        self.tags = {item["ref"]: copy.deepcopy(item) for item in tags}
+        self.main = VERIFIED
+        self.tag_objects = {}
+        self.before_create = None
+        self.after_list = None
+        self.create_error = None
+        self.created_response = None
+        self.create_attempts = 0
+
+    def __call__(self, path, payload=None):
+        if payload is not None:
+            if path != "/git/refs":
+                raise AssertionError("Only creating new refs is permitted")
+            self.create_attempts += 1
+            if self.before_create:
+                self.before_create(self, payload)
+            if self.create_error:
+                raise release.APIError(self.create_error, "Rejected create")
+            if payload["ref"] in self.tags:
+                raise release.APIError(422, "Reference already exists")
+            created = ref(payload["ref"], payload["sha"])
+            self.tags[payload["ref"]] = created
+            return self.created_response if self.created_response is not None else created
+        if path == "/git/ref/heads/main":
+            return ref("refs/heads/main", self.main)
+        if path == "/git/matching-refs/tags/":
+            result = copy.deepcopy(list(self.tags.values()))
+            if self.after_list:
+                self.after_list(self)
+            return result
+        if path.startswith("/git/ref/tags/"):
+            name = "refs/" + path.removeprefix("/git/ref/")
+            if name not in self.tags:
+                raise release.APIError(404, "Reference not found")
+            return copy.deepcopy(self.tags[name])
+        if path.startswith("/git/tags/"):
+            return copy.deepcopy(self.tag_objects[path.rsplit("/", 1)[1]])
+        raise AssertionError("Unexpected API operation: " + path)
+
+
+class ReleaseTests(unittest.TestCase):
+    def run_release(self, api, env=None, event=None):
+        return release.create_release(api, ENV if env is None else env, EVENT if event is None else event)
+
+    def test_b1_v020_is_followed_by_v030(self):
+        api = MemoryAPI([ref("refs/tags/v0.2.0", OLDER)])
+        self.assertEqual(self.run_release(api), ("v0.3.0", True))
+        self.assertEqual(api.tags["refs/tags/v0.3.0"]["object"]["sha"], VERIFIED)
+        self.assertEqual(api.tags["refs/tags/v0.2.0"]["object"]["sha"], OLDER)
+
+    def test_existing_v030_is_followed_by_v040(self):
+        api = MemoryAPI([ref("refs/tags/v0.3.0", OLDER)])
+        self.assertEqual(self.run_release(api), ("v0.4.0", True))
+
+    def test_empty_tags_still_start_at_v030(self):
+        self.assertEqual(self.run_release(MemoryAPI()), ("v0.3.0", True))
+
+    def test_patch_release_reserves_its_minor(self):
+        api = MemoryAPI([ref("refs/tags/v0.4.2", OLDER), ref("refs/tags/v0.8.0-rc.1", OLDER)])
+        self.assertEqual(self.run_release(api), ("v0.5.0", True))
+
+    def test_rerun_does_not_create_a_second_release(self):
+        api = MemoryAPI([ref("refs/tags/v0.2.0", OLDER)])
+        self.run_release(api)
+        self.assertEqual(self.run_release(api), ("v0.3.0", False))
+        self.assertEqual(set(api.tags), {"refs/tags/v0.2.0", "refs/tags/v0.3.0"})
+        self.assertEqual(api.create_attempts, 1)
+
+    def test_annotated_release_is_idempotent(self):
+        api = MemoryAPI([ref("refs/tags/v0.3.0", ANNOTATED, "tag")])
+        api.tag_objects[ANNOTATED] = {"sha": ANNOTATED, "object": {"type": "commit", "sha": VERIFIED}}
+        self.assertEqual(self.run_release(api), ("v0.3.0", False))
+        self.assertEqual(api.create_attempts, 0)
+
+    def test_annotated_tag_cycle_is_rejected(self):
+        api = MemoryAPI([ref("refs/tags/v0.3.0", ANNOTATED, "tag")])
+        api.tag_objects[ANNOTATED] = {"sha": ANNOTATED, "object": {"type": "tag", "sha": ANNOTATED}}
+        with self.assertRaises(release.ReleaseError):
+            self.run_release(api)
+        self.assertEqual(api.create_attempts, 0)
+
+    def test_main_moved_before_start_is_rejected(self):
+        api = MemoryAPI()
+        api.main = OLDER
+        with self.assertRaises(release.ReleaseError):
+            self.run_release(api)
+        self.assertEqual(api.tags, {})
+
+    def test_main_moved_during_selection_is_rejected(self):
+        api = MemoryAPI()
+        api.after_list = lambda state: setattr(state, "main", OLDER)
+        with self.assertRaises(release.ReleaseError):
+            self.run_release(api)
+        self.assertEqual(api.create_attempts, 0)
+
+    def test_collision_selects_next_minor_without_overwriting(self):
+        api = MemoryAPI([ref("refs/tags/v0.2.0", OLDER)])
+
+        def race(state, payload):
+            state.tags[payload["ref"]] = ref(payload["ref"], OLDER)
+            state.before_create = None
+
+        api.before_create = race
+        self.assertEqual(self.run_release(api), ("v0.4.0", True))
+        self.assertEqual(api.tags["refs/tags/v0.3.0"]["object"]["sha"], OLDER)
+        self.assertEqual(api.tags["refs/tags/v0.4.0"]["object"]["sha"], VERIFIED)
+
+    def test_collision_with_same_commit_is_idempotent(self):
+        api = MemoryAPI()
+        api.before_create = lambda state, payload: state.tags.update({payload["ref"]: ref(payload["ref"], VERIFIED)})
+        self.assertEqual(self.run_release(api), ("v0.3.0", False))
+        self.assertEqual(set(api.tags), {"refs/tags/v0.3.0"})
+
+    def test_continuous_collisions_stop_after_three_attempts(self):
+        api = MemoryAPI()
+        api.before_create = lambda state, payload: state.tags.update({payload["ref"]: ref(payload["ref"], OLDER)})
+        with self.assertRaises(release.ReleaseError):
+            self.run_release(api)
+        self.assertEqual(api.create_attempts, 3)
+        self.assertTrue(all(item["object"]["sha"] == OLDER for item in api.tags.values()))
+
+    def test_unrelated_422_is_not_treated_as_a_race(self):
+        api = MemoryAPI()
+        api.create_error = 422
+        with self.assertRaises(release.ReleaseError):
+            self.run_release(api)
+        self.assertEqual(api.create_attempts, 1)
+        self.assertEqual(api.tags, {})
+
+    def test_api_failure_does_not_retry_a_write(self):
+        for code in (401, 403, 409, 500):
+            with self.subTest(code=code):
+                api = MemoryAPI()
+                api.create_error = code
+                with self.assertRaises(release.ReleaseError):
+                    self.run_release(api)
+                self.assertEqual(api.create_attempts, 1)
+
+    def test_unexpected_created_reference_is_reported(self):
+        for response in ([], ref("refs/tags/v0.9.0", VERIFIED), ref("refs/tags/v0.3.0", OLDER), ref("refs/tags/v0.3.0", VERIFIED, "tag")):
+            with self.subTest(response=response):
+                api = MemoryAPI()
+                api.created_response = response
+                with self.assertRaises(release.ReleaseError):
+                    self.run_release(api)
+                self.assertEqual(api.create_attempts, 1)
+
+    def test_invalid_context_is_rejected_before_api_calls(self):
+        def unused_api(*args, **kwargs):
+            self.fail("Invalid context must not reach GitHub")
+
+        for key, value in (("GITHUB_REPOSITORY", "someone/core"), ("GITHUB_REF", "refs/heads/a1/ui-phase1"), ("GITHUB_EVENT_NAME", "workflow_dispatch"), ("GITHUB_SHA", "1234567"), ("GITHUB_SHA", "A" * 40)):
+            with self.subTest(key=key, value=value):
+                with self.assertRaises(release.ReleaseError):
+                    self.run_release(unused_api, {**ENV, key: value})
+
+    def test_unapproved_or_mismatched_event_is_rejected_before_api_calls(self):
+        def unused_api(*args, **kwargs):
+            self.fail("Invalid event must not reach GitHub")
+
+        changes = ({"head_commit": {"id": VERIFIED, "message": "ordinary main push"}}, {"head_commit": {"id": OLDER, "message": "[release:next-minor]"}}, {"after": OLDER}, {"deleted": True}, {"ref": "refs/heads/other"}, {"repository": {"full_name": "elsewhere/core"}})
+        for change in changes:
+            with self.subTest(change=change):
+                with self.assertRaises(release.ReleaseError):
+                    self.run_release(unused_api, event={**EVENT, **change})
+
+    def test_malformed_tag_list_fails_closed(self):
+        for response in ({}, [ref("refs/heads/main", VERIFIED)], [ref("refs/tags/v0.3.0", "short")], [ref("refs/tags/v0.3.0", OLDER)] * 2):
+            with self.subTest(response=response):
+                api = MemoryAPI()
+
+                def malformed(path, payload=None):
+                    return response if path == "/git/matching-refs/tags/" else api(path, payload)
+
+                with self.assertRaises(release.ReleaseError):
+                    self.run_release(malformed)
+                self.assertEqual(api.create_attempts, 0)
+
+
+class Response(io.BytesIO):
+    def __init__(self, data, status=200, headers=None):
+        super().__init__(json.dumps(data).encode())
+        self.status = status
+        self.headers = {} if headers is None else headers
+
+
+class TransportTests(unittest.TestCase):
+    def test_transport_uses_exact_get_and_create_contracts(self):
+        class Opener:
+            def open(self, request, timeout):
+                self.request = request
+                return Response({"ok": True}, 201 if request.data else 200)
+
+        opener = Opener()
+        api = release.GitHubAPI("test-token", opener)
+        self.assertEqual(api("/git/ref/heads/main"), {"ok": True})
+        self.assertEqual(opener.request.full_url, "https://api.github.com/repos/gorazana/core/git/ref/heads/main")
+        self.assertEqual(opener.request.method, "GET")
+        api("/git/refs", {"ref": "refs/tags/v0.3.0", "sha": VERIFIED})
+        self.assertEqual(opener.request.method, "POST")
+        self.assertEqual(json.loads(opener.request.data), {"ref": "refs/tags/v0.3.0", "sha": VERIFIED})
+
+    def test_transport_rejects_unexpected_status_or_incomplete_lists(self):
+        for status, headers in ((202, {}), (200, {"Link": '<https://api.github.com/next>; rel="next"'})):
+            with self.subTest(status=status, headers=headers):
+                class Opener:
+                    def open(self, request, timeout):
+                        return Response([], status, headers)
+
+                with self.assertRaises(release.ReleaseError):
+                    release.GitHubAPI("test-token", Opener())("/git/matching-refs/tags/")
+
+    def test_transport_reports_http_errors_without_credentials(self):
+        class Opener:
+            def open(self, request, timeout):
+                raise urllib.error.HTTPError(request.full_url, 403, "secret response", {}, None)
+
+        with self.assertRaises(release.APIError) as caught:
+            release.GitHubAPI("test-secret", Opener())("/git/ref/heads/main")
+        self.assertEqual(caught.exception.status, 403)
+        self.assertNotIn("secret", str(caught.exception))
+
+
+if __name__ == "__main__":
+    unittest.main()

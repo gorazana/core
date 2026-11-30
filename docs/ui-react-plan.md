@@ -1,6 +1,8 @@
 # UI restructure: ui-react and described pages
 
-**Phase 0 is approved. Phase 1 is authorized on `a1/ui-phase1`; stop for owner review when its gates are complete. Do not merge that branch into Core main.**
+**Phases 0 and 1 are approved. The owner authorized merging `a1/ui-phase1`, releasing the next free Core minor version, and implementing Phase 2 in `gorazana/ui-react`. Stop at the end of Phase 2 for review; do not convert packages.**
+
+The owner approved Phase 1 at `784c7511e1cb3638c576a001c7e727b19a134fb8` on 2026-11-30 after [Core CI run 46416823159](https://github.com/gorazana/core/actions/runs/46416823159) passed. The [Phase 2 authorization](ui/phase2/AUTHORIZATION.md) records the next scope and release boundary.
 
 The owner approved decisions 1–4 in the [phase 0 review](ui/phase0/README.md): strict kit/plugin ownership, cached schemas with concrete typed wire DTOs, compiled Tailwind over canonical tokens with adapted shadcn and per-primitive CSP checks, and the current look on **React 19 / Inertia 3**. The [approval record](ui/phase0/OWNER-APPROVAL.md) records the decision and scope. [Import provenance](ui/phase0/PROVENANCE.md) identifies all 95 original files, their pinned source and their byte verification.
 
@@ -20,7 +22,7 @@ Lane A1 owns this work after `defender` and `tenancy`. The restructure changes U
 | --- | --- | --- |
 | Description contract | `gorazana/core/ui` | Neutral Go declarations, schemas, registration, validation, versions, explicit DTO bindings and concrete wire generation |
 | Runtime integration | Core adapters and providers | Consume existing route and policy registries; authorize requests; deliver schema/data envelopes through Inertia |
-| UI kit | `gorazana/ui-react`, in a later phase | Every field, column, filter, action, widget, renderer, layout, style, token, role icon and accessibility behavior |
+| UI kit | `gorazana/ui-react`, authorized in Phase 2 | Every field, column, filter, action, widget, renderer, layout, style, token, role icon and accessibility behavior |
 | Kit plugin | Registered kit extension, possibly contributed by a package | Versioned typed options and dependencies; implementations built only from kit parts and tokens; shared contract, CSP and accessibility gates |
 | Module | Each module/package | Page/resource/DTO descriptions, labels, selected kit types/options, route/policy references, business handlers and data |
 | Installer | `gorazana new --ui react`, in a later phase | Resolve a kit and the complete required plugin set; reject missing/incompatible kit implementations before boot |
@@ -70,8 +72,8 @@ Renderers are ordinary compiled React components in cached, split bundles. Repea
 | # | Work | Completion gate | Status |
 | --- | --- | --- | --- |
 | 0 | Types/contract direction; exact 257-file classification; token/CSP, generation and equivalent million-row proofs | Owner approves decisions 1–4 with proof limits retained | **Approved**; source and evidence imported into `docs/ui/phase0/` |
-| 1 | Neutral `ui` package; startup schema registration/validation; concrete DTO generation; routes/policies/Inertia integration | Every acceptance item below has local pass/fail evidence and branch SHA; owner review before merge | Implemented and locally verified on `a1/ui-phase1`; [results](ui/phase1/REPORT.md); owner review before merge |
-| 2 | `gorazana/ui-react` components/layouts using adapted shadcn and tokens | Kit Vitest/axe, primitive CSP checks and gallery | Later phase |
+| 1 | Neutral `ui` package; startup schema registration/validation; concrete DTO generation; routes/policies/Inertia integration | Every acceptance item below has local pass/fail evidence and branch SHA; owner review before merge | **Approved** at `784c7511`; [results](ui/phase1/REPORT.md); merge authorized |
+| 2 | `gorazana/ui-react` components/layouts using adapted shadcn and tokens | Kit Vitest/axe, every primitive under strict CSP, and a complete light/dark phone/desktop gallery | **Authorized** in owner-created `gorazana/ui-react`; stop for review |
 | 3 | Standard and compound page renderers, drawers and workspace plugin host | Shared renderer tests for every kind, light/dark and phone/desktop | Later phase |
 | 4 | Installer and kit/plugin discovery | Generated app resolves its descriptions and compatible plugin set; missing implementations fail | Later phase |
 | 5 | Convert Defender and Tenancy first, then the remaining packages | Description tests, shared kit/plugin tests, zero N25 findings and clean crawl | Later phase |
@@ -111,4 +113,4 @@ The [phase 0 comparison](ui/phase0/README.md#5-equivalent-million-row-comparison
 
 Modules test descriptions, business DTOs and handlers; the kit and plugins own shared rendering, accessibility and styling tests. Missing component options are added centrally. Breaking wire changes bump the schema major; the current and immediately previous majors are supported only through tested semantic adapters and coordinated kit/plugin manifests. Unknown or incompatible contracts fail explicitly.
 
-Phase 0 decisions are closed by owner approval. Any proposed change to those boundaries needs a new recorded decision. Completion of phase 1 produces a reviewable branch and evidence; it does not authorize merging Core main or starting package conversion.
+Phase 0 decisions are closed by owner approval. Any proposed change to those boundaries needs a new recorded decision. The owner approved Phase 1 and its merge on 2026-11-30. Phase 2 is authorized through kit, gallery and kit verification only. Package conversion remains Phase 5 and is not authorized by this checkpoint.

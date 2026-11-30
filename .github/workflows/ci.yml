@@ -133,15 +133,15 @@ jobs:
       - name: Verify concrete UI contracts and response adoption
         run: bash .github/scripts/verify-ui-contract.sh
 
-  # The v0.2.0 release requires an explicit [release:v0.2.0] main commit.
+  # Minor releases require an explicit [release:next-minor] main commit.
   # All verification jobs must pass for that exact commit before tagging.
-  tag_v020:
+  tag_minor_release:
     needs: [go, packages, ui_contract]
     if: >-
       github.event_name == 'push' &&
       github.repository == 'gorazana/core' &&
       github.ref == 'refs/heads/main' &&
-      contains(github.event.head_commit.message, '[release:v0.2.0]') &&
+      contains(github.event.head_commit.message, '[release:next-minor]') &&
       needs.go.result == 'success' && needs.packages.result == 'success' &&
       needs.ui_contract.result == 'success'
     runs-on: ubuntu-24.04
@@ -149,64 +149,15 @@ jobs:
     permissions:
       contents: write
     concurrency:
-      group: release-v0.2.0
+      group: core-minor-release
       cancel-in-progress: false
     steps:
-      - name: Create immutable v0.2.0 tag for the verified main commit
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Verify release guard
+        run: python3 -m unittest discover -s .github/scripts -p 'test_tag_core_release.py' -v
+      - name: Create the next immutable minor tag for the verified main commit
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          python3 - <<'PY'
-          import json
-          import os
-          import re
-          import urllib.error
-          import urllib.request
-          
-          repo = os.environ["GITHUB_REPOSITORY"]
-          sha = os.environ["GITHUB_SHA"]
-          if repo != "gorazana/core" or os.environ["GITHUB_REF"] != "refs/heads/main" or os.environ["GITHUB_EVENT_NAME"] != "push":
-              raise SystemExit("Release tagging is restricted to pushes on gorazana/core main")
-          if not re.fullmatch(r"[0-9a-f]{40}", sha):
-              raise SystemExit("The verified commit must be a complete Git SHA")
-          tag_ref = "refs/tags/v0.2.0"
-          base = "https://api.github.com/repos/" + repo
-          headers = {
-              "Authorization": "Bearer " + os.environ["GH_TOKEN"],
-              "Accept": "application/vnd.github+json",
-              "Content-Type": "application/json",
-              "X-GitHub-Api-Version": "2026-03-10",
-          }
-          
-          def api(path, payload=None, missing=False):
-              method = "POST" if payload is not None else "GET"
-              body = json.dumps(payload).encode() if payload is not None else None
-              request = urllib.request.Request(base + path, data=body, headers=headers, method=method)
-              try:
-                  with urllib.request.urlopen(request, timeout=30) as response:
-                      if response.status != (201 if payload is not None else 200):
-                          raise SystemExit("Unexpected GitHub API response status")
-                      return json.load(response)
-              except urllib.error.HTTPError as error:
-                  if missing and error.code == 404:
-                      return None
-                  raise SystemExit(f"GitHub API {method} {path}: HTTP {error.code}") from None
-          
-          def require_current_main():
-              current = api("/git/ref/heads/main")
-              if current.get("object", {}).get("type") != "commit" or current["object"].get("sha") != sha:
-                  raise SystemExit("main moved after verification; no tag was created")
-          
-          require_current_main()
-          existing = api("/git/ref/tags/v0.2.0", missing=True)
-          if existing is not None:
-              if existing.get("ref") != tag_ref or existing.get("object", {}).get("type") != "commit" or existing["object"].get("sha") != sha:
-                  raise SystemExit("v0.2.0 already exists with a different target; it will not be overwritten")
-              print(f"{tag_ref} already points to verified commit {sha}; nothing changed")
-          else:
-              require_current_main()
-              created = api("/git/refs", {"ref": tag_ref, "sha": sha})
-              if created.get("ref") != tag_ref or created.get("object", {}).get("sha") != sha:
-                  raise SystemExit("Tag creation returned an unexpected reference; inspect GitHub before retrying")
-              print(f"Created {tag_ref} at verified commit {sha}")
-          PY
+        run: python3 .github/scripts/tag-core-release.py
