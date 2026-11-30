@@ -2,11 +2,14 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"os"
+	"os/signal"
 	"runtime/debug"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/charmbracelet/lipgloss"
@@ -38,8 +41,10 @@ func version() string {
 func main() {
 	cliterm.Restore()
 	c := &console{in: os.Stdin, out: os.Stdout, err: os.Stderr, interactive: term.IsTerminal(int(os.Stdin.Fd())) && term.IsTerminal(int(os.Stdout.Fd())), terminal: term.IsTerminal(int(os.Stdout.Fd())), version: version()}
-	if err := c.root().Execute(); err != nil {
-		fmt.Fprintln(c.err, "gorazana:", err)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	if err := c.root().ExecuteContext(ctx); err != nil {
+		fmt.Fprintln(c.err, c.style("gorazana: "+err.Error(), "1"))
 		os.Exit(1)
 	}
 }
@@ -88,10 +93,11 @@ func (c *console) root() *cobra.Command {
 	flags.CountVarP(&c.verbose, "verbose", "v", "Show subprocess output (-vv adds commands, -vvv adds paths)")
 	flags.BoolVar(&c.noANSI, "no-ansi", false, "Disable ANSI styling")
 	flags.BoolVarP(&c.noInteraction, "no-interaction", "n", false, "Disable interactive prompts")
-	root.AddGroup(&cobra.Group{ID: "app", Title: "App"}, &cobra.Group{ID: "packages", Title: "Packages"}, &cobra.Group{ID: "bench", Title: "Test bench"}, &cobra.Group{ID: "self", Title: "Self"}, &cobra.Group{ID: "other", Title: "Other"})
+	root.AddGroup(&cobra.Group{ID: "app", Title: "App"}, &cobra.Group{ID: "run", Title: "Run"}, &cobra.Group{ID: "build", Title: "Build"}, &cobra.Group{ID: "packages", Title: "Packages"}, &cobra.Group{ID: "bench", Title: "Test bench"}, &cobra.Group{ID: "self", Title: "Self"}, &cobra.Group{ID: "other", Title: "Other"})
 	root.SetHelpCommandGroupID("other")
 	root.CompletionOptions.DisableDefaultCmd = true
 	c.operations(root)
+	c.runCommands(root)
 	c.utilities(root)
 	help := &cobra.Command{GroupID: "other", Annotations: map[string]string{"arguments": "command   Command path (defaults to root)"}, Use: "help [command ...]", Short: "Read help for a command", Example: "  gorazana help new\n  gorazana help testbench init", RunE: func(cmd *cobra.Command, args []string) error {
 		target, rest, err := root.Find(args)
@@ -158,6 +164,7 @@ func (c *console) help(cmd *cobra.Command) {
 	}
 	if cmd.HasAvailableSubCommands() {
 		if cmd == root {
+			fmt.Fprintln(c.out, "\nAvailable commands")
 			for _, group := range cmd.Groups() {
 				fmt.Fprintln(c.out, "\n"+group.Title)
 				for _, sub := range cmd.Commands() {

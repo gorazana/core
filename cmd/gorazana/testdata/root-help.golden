@@ -3,15 +3,24 @@ Gorazana CLI v0.6.0 (core v0.6.0, Goravel 1.18.0)
 Usage
   gorazana [flags] [command]
 
+Available commands
+
 App
   add               Install packages in an application
-  build             Generate frontend types and glyphs and build assets
   install           Install core into an existing Goravel application
   migrate           Run pending application migrations
   new               Create a Gorazana application
   remove            Remove packages from an application
-  serve             Serve the current application
   upgrade           Upgrade the application's core dependency and published files
+
+Run
+  artisan           Run an application Artisan command
+  dev               Run the development server, Vite and jobs worker
+  serve             Run the application server without development tooling
+  worker            Run the application jobs worker
+
+Build
+  build             Generate frontend types and glyphs and build assets
 
 Packages
   new-package       Scaffold a standalone module package
