@@ -176,7 +176,10 @@ func preflightPackages(root string, core goModule, packages map[string]Package) 
 		version := core.Version
 		if core.Replace != nil {
 			if core.Replace.Version == "" {
-				version = corecompat.EffectiveVersion(version, true)
+				version, err = corecompat.AppVersion(root)
+				if err != nil {
+					return err
+				}
 			} else {
 				version = core.Replace.Version
 			}

@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/gorazana/core/internal/appinit"
+	"github.com/gorazana/core/internal/clioutput"
 )
 
 const usage = `usage: gorazana testbench <command> [--dir <app>]
@@ -135,8 +136,11 @@ func command(dir, name string, args ...string) *exec.Cmd {
 }
 
 func run(execute executor, dir, name string, args ...string) error {
-	if err := execute(command(dir, name, args...)); err != nil {
-		return fmt.Errorf("%s %s: %w", name, strings.Join(args, " "), err)
+	return runCommand(execute, command(dir, name, args...))
+}
+func runCommand(execute executor, cmd *exec.Cmd) error {
+	if err := clioutput.RunWithDiagnostics(cmd, execute); err != nil {
+		return fmt.Errorf("%s (in %s): %w", strings.Join(cmd.Args, " "), cmd.Dir, err)
 	}
 	return nil
 }
@@ -172,7 +176,7 @@ func serve(app string, execute executor) error {
 		port = "3000"
 	}
 	cmd.Env = append(cmd.Env, "APP_HOST=127.0.0.1", "APP_PORT="+port)
-	return execute(cmd)
+	return runCommand(execute, cmd)
 }
 
 func reset(app string) error {
