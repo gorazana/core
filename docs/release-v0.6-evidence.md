@@ -1,17 +1,45 @@
 # Core v0.6 release evidence
 
-**Pre-tag checkpoint, 30 November 2026.** The local Linux proofs below passed. The released-companion profile passed on Linux. Final hosted Linux and Windows results on the release revision and the core v0.6.0 tag remain pending. The target toolchain is Go 1.26.11, Goravel v1.18.0 and Node.js 22. Native retains Wails v3.0.0.
+**Core main passed all eight verification jobs. Core v0.6.0 publication is blocked.** Both tag-job attempts failed before runner assignment and produced no steps or logs. The cause is unconfirmed because the job annotations were unavailable. No v0.6.0 tag was present at this checkpoint. Go 1.26.11, Goravel v1.18.0, Node.js 22 and Native's Wails v3.0.0 remain pinned. [Main run](https://github.com/gorazana/core/actions/runs/46499302980) · [First tag attempt](https://github.com/gorazana/core/actions/runs/46499302980/job/142143241880) · [Tag retry](https://github.com/gorazana/core/actions/runs/46499302980/job/142145901329)
 
-## Candidate provenance
+## Release revisions
 
-Each pair identifies a local integration commit and the GitHub commit with the same source tree. These are candidate checkpoints. Use the final main commit and its completed workflow when recording a release.
-
-| Repository | Local integration commit | Published checkpoint | Hosted verification |
+| Repository | Tag | Verified main/tag revision | Hosted CI |
 | --- | --- | --- | --- |
-| Core | `61ad2b53b7847e3521e10dea502c1d5606bb9c21` | [c1cca83b](https://github.com/gorazana/core/commit/c1cca83b7a4087d1f1966dcc1c583b89f21b7fb3) | [Core CI](https://github.com/gorazana/core/actions/workflows/ci.yml) |
-| Defender | `357ad34977d3fd573186beabc3618e49b72e81ad` | [874874d7](https://github.com/gorazana/defender/commit/874874d700b55373a0c83d542f2f1f8d28303293) | [Defender CI](https://github.com/gorazana/defender/actions/workflows/ci.yml) |
-| Tenancy | `be39f2eb60223d1c45058d230b252a83be1499e4` | [4658e91f](https://github.com/gorazana/tenancy/commit/4658e91f17bfbe0c62bf475d4fb63ea3e1bfcf77) | [Tenancy CI](https://github.com/gorazana/tenancy/actions/workflows/ci.yml) |
-| Native | `59aa33ff4b0f21db7d0ad200366ce6d6cee728b3` | [a08251fb](https://github.com/gorazana/native/commit/a08251fbd932ca518d0401f5a0f298ab910670c2) | [Native CI](https://github.com/gorazana/native/actions/workflows/ci.yml) |
+| Core | v0.6.0 pending | Merge commit `40ce135e46560568f2f4491090ffce6b68e148b5`; tag target pending. | [PR #2](https://github.com/gorazana/core/pull/2) · [Passing PR workflow](https://github.com/gorazana/core/actions/runs/46495890430) · [Main verification](https://github.com/gorazana/core/actions/runs/46499302980) |
+| Defender | v0.3.0 | `bd72d42f9be092522b717bb4ec2abd62d3bae629` | [Main, three jobs passed](https://github.com/gorazana/defender/actions/runs/46492892847) · [Tag, three jobs passed](https://github.com/gorazana/defender/actions/runs/46492901390) |
+| Tenancy | v0.3.0 | `08026bdc59141edd479f294c0481b29d6993a8e3` | [Main, three jobs passed](https://github.com/gorazana/tenancy/actions/runs/46491864049) · [Tag, three jobs passed](https://github.com/gorazana/tenancy/actions/runs/46491873444) |
+| Native | v0.1.2 | `74e4cf7577349f24947d4e8876b1f57fb74e2109` | [Main, two jobs passed](https://github.com/gorazana/native/actions/runs/46489909552) · [Tag, two jobs passed](https://github.com/gorazana/native/actions/runs/46489922035) |
+
+### Previously published tags
+
+| Repository | Tag | Preserved commit |
+| --- | --- | --- |
+| Core | v0.1.0 | `48e9d7141283964807f0ce26586fb1c9eb9bd882` |
+| Core | v0.2.0 | `43ef75145bcf198e9592e9b4ecafb1871d5600bf` |
+| Core | v0.3.0 | `aa5c7fd8a546c403e655b6eba0f49dcb034a15d9` |
+| Core | v0.4.0 | `d04a766143e2611f1666ac6b865210a16336c2e1` |
+| Core | v0.5.0 | `21b239ec37b683a52260c3e06f385674b625bfdb` |
+| Defender | v0.2.0 | `4899dc31ac6923ce66bc9120f9332c56f45686f1` |
+| Tenancy | v0.2.0 | `ed22977787fe5b212006c96f5a1abf48039fd3be` |
+| Native | v0.1.0 | `d60f73e1e29128600e76290373712e1657dac91d` |
+| Native | v0.1.1 | `401bcffa4f80a61dbda8f0c7c6c195379b325af7` |
+
+## Results by requested item
+
+| Item | Result | Evidence |
+| --- | --- | --- |
+| 1. Publish Native unchanged | Pass | Native v0.1.0 points to the original B1 commit `d60f73e1e29128600e76290373712e1657dac91d`. [Headless CI](https://github.com/gorazana/native/actions/runs/46467599216) |
+| 2. Repair and merge core PR #1, then pin Native to published core | Pass | Fixed stale provider assertions. The merge commit `21b239ec37b683a52260c3e06f385674b625bfdb` became core v0.5.0. Native v0.1.1 pins that Go release without a replacement. [Core PR #1](https://github.com/gorazana/core/pull/1) · [Core main CI](https://github.com/gorazana/core/actions/runs/46469286874) |
+| 3. Test packages independently | Pass | Plain and tenant packages boot and exercise CRUD independently. The mixed Linux bench verifies tenant route scoping, declared fixture grants, and replacement by real providers. [Generated-package job](https://github.com/gorazana/core/actions/runs/46495890430/job/142120594328) |
+| 4. Publish facades | Pass | App and generated-package facades, Defender `Accounts()`, and Tenancy `Manager()` are declared and exercised. Both companions shipped at v0.3.0. [App facade stub](../stubs/app/facades/facades.go.stub) · [Manifest field reference](../README.md#package-manifest) |
+| 5. Windows, CLI diagnostics, private access and CI | Pass | Windows covers cleanup, recovery, junction fallback and authenticated Go resolution. Companion Windows jobs passed real browser sign-in, Defender/Tenancy, Tenancy/fakeauth and Native benches. [Defender](https://github.com/gorazana/defender/actions/runs/46492901390/job/142109958757) · [Tenancy](https://github.com/gorazana/tenancy/actions/runs/46491873444/job/142106307162) · [Native](https://github.com/gorazana/native/actions/runs/46489922035/job/142099430228) |
+| 6. Document setup and development | Pass | The setup and package reference covers manual Windows installation, source ownership and the package manifest. The worked example creates an app and package, tests the package, publishes a version and installs it. [README](../README.md) · [Getting started](getting-started.md) |
+| 7. Version policy and compatibility | Pass | App and bench install check package core ranges. The simulated v2 migration updates package imports and validates the result. The education profile resolved both released v0.3.0 modules and recorded 27 landlord migrations. [Profile job](https://github.com/gorazana/core/actions/runs/46491307931/job/142110190993) · [v2 test fixture](../testdata/core-v2) |
+| 8. CLI usability and self-management | Pass | Grouped Cobra help, progress and verbosity, terminal-only creation prompts, doctor, completion and self-update/removal have focused checks. Actual native terminal captures show the help on both platforms. [Bash screenshot](evidence/cli/bash-root-help.png) · [PowerShell screenshot](evidence/cli/powershell-root-help.png) |
+| 8i. Upgrade an existing application | Pass on published v0.5.0 to candidate sources | The real app retained its config, module list, resource edits and SQLite data. The upgrade merged a customized bootstrap. Separate controlled tests cover divergent upstream resource edits and conflicts. [Upgrade proof](#authentic-v050-application-upgrade) |
+
+The previous-tag table records preserved historical targets. B2 did not repeat earlier B1 core, Defender or Tenancy deliveries.
 
 ## Linux verification
 
@@ -42,11 +70,8 @@ The hosted Windows app lifecycle passed on `1be9fb178bf8847fea10038fc44f4eccdacc
 
 The same run passed the Linux Go suite, UI contract check, generated package tests, Defender-only sign-in, fakeauth/Tenancy composition and package lifecycle. The released-companion profile row failed and the tag job was skipped. The later Windows gate also requires the full Go suite, vet and frontend lint. [Job results](https://github.com/gorazana/core/actions/runs/46485745071) · [Windows gate](../.github/scripts/verify-windows.ps1)
 
-| Release record | Status at this checkpoint |
-| --- | --- |
-| Final hosted core Linux and Windows run on the release revision | Pending |
-| Defender v0.3.0 | Main and tag point to `bd72d42f9be092522b717bb4ec2abd62d3bae629`. All three jobs passed, including Defender-only browser sign-in and the Defender/Tenancy feature suite on Windows. [Run](https://github.com/gorazana/defender/actions/runs/46488145833) · [Windows job](https://github.com/gorazana/defender/actions/runs/46488145833/job/142093142415) |
-| Tenancy v0.3.0 | Main and tag point to `08026bdc59141edd479f294c0481b29d6993a8e3`. All three jobs passed, including the Windows feature suite with fakeauth. [Run](https://github.com/gorazana/tenancy/actions/runs/46488167026) · [Windows job](https://github.com/gorazana/tenancy/actions/runs/46488167026/job/142093219138) |
-| Native v0.1.2 compatibility metadata and CI | Main and tag point to `74e4cf7577349f24947d4e8876b1f57fb74e2109`. Both Linux and Windows jobs [passed](https://github.com/gorazana/native/actions/runs/46488184331). Existing v0.1.1 remains at `401bcffa4f80a61dbda8f0c7c6c195379b325af7`. |
-| Education profile using released companion tags | Passed with candidate core v0.6.0, two exact published packages and 27 landlord migrations. All Linux jobs passed in this run. Windows reported five test failures, so the tag job was skipped. [Profile job](https://github.com/gorazana/core/actions/runs/46491307931/job/142110190993) · [Windows job](https://github.com/gorazana/core/actions/runs/46491307931/job/142110194615) |
-| Core v0.6.0 tag and matching verified main SHA | Pending |
+All eight verification jobs passed on the final PR head `0ba07cd33e2a4d6e67d539b2d669228831a82489`. Windows recorded 2,496 passing tests, eight skipped and zero failures. Vet, bare HTTP, npm lint/build and the plain and tenant init/add/test/reset lifecycles passed. PR #2 merged at `40ce135e46560568f2f4491090ffce6b68e148b5` with identical Git tree `8ad31fba9f38fb812a3908c0839c17b3fd768072`. [PR Windows job](https://github.com/gorazana/core/actions/runs/46495890430/job/142120594427) · [Released education-profile job](https://github.com/gorazana/core/actions/runs/46495890430/job/142120594104)
+
+On the merge commit, Linux Go, the UI contract, all five Linux package jobs and Windows completed successfully. The Windows job includes the full Go suite, vet, bare HTTP checks, generated plain and tenant feature tests, frontend lint/build and bench reset. Only the publication job failed. [Main Windows job](https://github.com/gorazana/core/actions/runs/46499302980/job/142132596968) · [Main education-profile job](https://github.com/gorazana/core/actions/runs/46499302980/job/142132596911)
+
+Native desktop-window acceptance remains an owner-run check. This release used the existing UI contract gate; shared UI-kit implementation, the separate ui-react repository and the A2 branch were outside scope.
