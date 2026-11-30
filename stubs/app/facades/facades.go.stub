@@ -1,0 +1,160 @@
+// Package facades exposes the core services through the application module.
+package facades
+
+import (
+	"context"
+
+	"github.com/goravel/framework/contracts/auth"
+	"github.com/goravel/framework/contracts/auth/access"
+	"github.com/goravel/framework/contracts/cache"
+	"github.com/goravel/framework/contracts/config"
+	"github.com/goravel/framework/contracts/console"
+	"github.com/goravel/framework/contracts/crypt"
+	"github.com/goravel/framework/contracts/database/db"
+	"github.com/goravel/framework/contracts/database/orm"
+	"github.com/goravel/framework/contracts/database/schema"
+	"github.com/goravel/framework/contracts/database/seeder"
+	"github.com/goravel/framework/contracts/event"
+	"github.com/goravel/framework/contracts/filesystem"
+	contractsfoundation "github.com/goravel/framework/contracts/foundation"
+	"github.com/goravel/framework/contracts/hash"
+	"github.com/goravel/framework/contracts/http"
+	"github.com/goravel/framework/contracts/http/client"
+	"github.com/goravel/framework/contracts/log"
+	"github.com/goravel/framework/contracts/mail"
+	"github.com/goravel/framework/contracts/process"
+	"github.com/goravel/framework/contracts/queue"
+	"github.com/goravel/framework/contracts/route"
+	"github.com/goravel/framework/contracts/schedule"
+	"github.com/goravel/framework/contracts/session"
+	"github.com/goravel/framework/contracts/testing"
+	"github.com/goravel/framework/contracts/translation"
+	"github.com/goravel/framework/contracts/validation"
+	"github.com/goravel/framework/contracts/view"
+	"github.com/gorazana/core/database"
+	corefacades "github.com/gorazana/core/facades"
+)
+
+func App() contractsfoundation.Application {
+	return corefacades.App()
+}
+
+func Artisan() console.Artisan {
+	return corefacades.Artisan()
+}
+
+func Auth(ctx ...http.Context) auth.Auth {
+	return corefacades.Auth(ctx...)
+}
+
+func Cache() cache.Cache {
+	return corefacades.Cache()
+}
+
+func Config() config.Config {
+	return corefacades.Config()
+}
+
+func ConfigFor(owner string) config.Config {
+	return corefacades.ConfigFor(owner)
+}
+
+func Crypt() crypt.Crypt {
+	return corefacades.Crypt()
+}
+
+func DB() db.DB {
+	return corefacades.DB()
+}
+
+func Event() event.Instance {
+	return corefacades.Event()
+}
+
+func Gate(ctx ...http.Context) access.Gate {
+	return corefacades.Gate(ctx...)
+}
+
+func GuardConfigWrites(policy func(owner, key string) (claim string, err error)) {
+	corefacades.GuardConfigWrites(policy)
+}
+
+func Hash() hash.Hash {
+	return corefacades.Hash()
+}
+
+func Http() client.Request {
+	return corefacades.Http()
+}
+
+func Lang(ctx context.Context) translation.Translator {
+	return corefacades.Lang(ctx)
+}
+
+func Log() log.Log {
+	return corefacades.Log()
+}
+
+func Mail() mail.Mail {
+	return corefacades.Mail()
+}
+
+func Orm() orm.Orm {
+	return corefacades.Orm()
+}
+
+func Process() process.Process {
+	return corefacades.Process()
+}
+
+func Queue() queue.Queue {
+	return corefacades.Queue()
+}
+
+func RateLimiter() http.RateLimiter {
+	return corefacades.RateLimiter()
+}
+
+func Resolve[T any](key any) (T, error) {
+	return corefacades.Resolve[T](key)
+}
+
+func Route() route.Route {
+	return corefacades.Route()
+}
+
+func Schedule() schedule.Schedule {
+	return corefacades.Schedule()
+}
+
+func Schema() schema.Schema {
+	return corefacades.Schema()
+}
+
+func Seeder() seeder.Facade {
+	return corefacades.Seeder()
+}
+
+func Session() session.Manager {
+	return corefacades.Session()
+}
+
+func Storage() filesystem.Storage {
+	return corefacades.Storage()
+}
+
+func TenantDB(ctx context.Context) (database.TenantDB, error) {
+	return corefacades.TenantDB(ctx)
+}
+
+func Testing() testing.Testing {
+	return corefacades.Testing()
+}
+
+func Validation() validation.Validation {
+	return corefacades.Validation()
+}
+
+func View() view.View {
+	return corefacades.View()
+}

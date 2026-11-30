@@ -1,0 +1,72 @@
+package feature_test
+
+import (
+ "context"
+ "encoding/json"
+ "errors"
+ "net/http/httptest"
+ "path/filepath"
+ "regexp"
+ "testing"
+
+ "github.com/goravel/framework/database/driver"
+
+ "{{.ModulePath}}/bootstrap"
+ "{{.CorePath}}/contracts"
+ "{{.CorePath}}/facades"
+ "{{.CorePath}}/testbench/standins"
+ "{{.Package}}/database/repositories"
+ "{{.Package}}/domain"
+ "{{.Package}}/http/props"
+ "{{.Package}}/usecases"
+)
+
+// Integration tests live in _testbench because the host owns bootstrap/config.
+// This example uses neutral contracts; no Defender or Tenancy import is needed.
+func TestItemsOnStandaloneBench(t *testing.T) {
+ cfg:=facades.Config()
+ cfg.Add("database.default","sqlite")
+ cfg.Add("database.connections.sqlite.database",filepath.Join(t.TempDir(),"app.sqlite"))
+ // Release SQLite and its WAL files before the temporary directory is removed.
+ t.Cleanup(driver.CloseConnections)
+ app:=bootstrap.Boot()
+ if err:=app.MakeArtisan().Call("migrate");err!=nil{t.Fatal(err)}
+ identity,err:=facades.Resolve[contracts.CurrentIdentity](contracts.CurrentIdentityBinding);if err!=nil{t.Fatal(err)}
+ checker,err:=facades.Resolve[contracts.PermissionChecker](contracts.PermissionCheckerBinding);if err!=nil{t.Fatal(err)}
+ service:=usecases.Items{Repository:repositories.Items{}}
+ if _,err:=service.List(t.Context(),usecases.Actor{});!errors.Is(err,domain.ErrForbidden){t.Fatalf("anonymous list: %v",err)}
+ _,testIdentity:=identity.(*standins.Identity)
+ _,testGrants:=checker.(*standins.Identity)
+ {{if not .Plain}}
+ ops,err:=facades.Resolve[contracts.TenantOperations](contracts.TenantOperationsBinding);if err!=nil{t.Fatal(err)}
+ db,err:=facades.Resolve[contracts.TenantDatabaseProvider](contracts.TenantDatabaseProviderBinding);if err!=nil{t.Fatal(err)}
+ _,testDB:=db.(standins.Tenant)
+ _,testOps:=ops.(standins.Tenant)
+ if testDB{if err:=standins.Migrate(t.Context());err!=nil{t.Fatal(err)}}
+ {{end}}
+ if !testIdentity || !testGrants {{if not .Plain}}|| !testDB || !testOps{{end}}{
+  t.Log("Boot, required providers, migrations and permission boundary verified. The fixed-user CRUD scenario runs on the standalone fixture bench.")
+  return
+ }
+ var ctx context.Context=t.Context()
+ {{if not .Plain}}
+ ctx,release,err:=ops.EnterTenant(ctx,standins.OrganisationID);if err!=nil{t.Fatal(err)};defer release()
+ if _,_,err:=ops.EnterTenant(t.Context(),standins.OrganisationID+1);err==nil{t.Fatal("unknown organisation accepted")}
+ {{end}}
+ id,err:=identity.UserID(ctx);if err!=nil||id!=standins.UserID{t.Fatalf("test identity %d: %v",id,err)}
+ actor:=usecases.Actor{UserID:id,Allows:func(permission string)bool{ok,err:=checker.Allows(ctx,id,permission);if err!=nil{t.Error(err)};return ok}}
+ {{if not .Plain}}if _,err:=service.List(t.Context(),actor);err==nil{t.Fatal("unscoped persistence accepted")}{{end}}
+ if err:=service.Save(ctx,actor,domain.Item{ID:"example",Name:"Initial"});err!=nil{t.Fatal(err)}
+ if err:=service.Save(ctx,actor,domain.Item{ID:"example",Name:"Updated"});err!=nil{t.Fatal(err)}
+ items,err:=service.List(ctx,actor);if err!=nil||len(items)!=1||items[0].Name!="Updated"{t.Fatalf("persisted records: %#v %v",items,err)}
+ if ok,_:=checker.Allows(ctx,id,"other.records.delete");ok{t.Fatal("stand-in granted an undeclared permission")}
+ request:=httptest.NewRequest("GET","http://localhost/{{.Name}}",nil)
+ request.Header.Set("Accept","text/html")
+ response:=httptest.NewRecorder();app.MakeRoute().ServeHTTP(response,request)
+ if response.Code!=200{t.Fatalf("package page status %d: %.1200s",response.Code,response.Body.String())}
+ match:=regexp.MustCompile(`(?s)<script[^>]*data-page="app"[^>]*>(.*?)</script>`).FindStringSubmatch(response.Body.String())
+ if len(match)!=2{t.Fatal("missing Inertia page")}
+ var page struct{Component string `json:"component"`;Props props.IndexProps `json:"props"`}
+ if err:=json.Unmarshal([]byte(match[1]),&page);err!=nil{t.Fatal(err)}
+ if page.Component!="{{.Name}}/Index"||len(page.Props.Items)!=1||page.Props.Items[0].Name!="Updated"{t.Fatalf("page projection: %+v",page)}
+}

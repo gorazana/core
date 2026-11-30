@@ -147,7 +147,7 @@ func FetchCatalogue(ctx context.Context, product, url, ref string, folders func(
 	}
 	// A promisor remote with a blob filter: Git fetches the files of the
 	// sparse checkout on demand and nothing else.
-	for _, setting := range [][2]string{{"remote.origin.promisor", "true"}, {"remote.origin.partialclonefilter", "blob:none"}, {"core.sparseCheckout", "true"}} {
+	for _, setting := range [][2]string{{"remote.origin.promisor", "true"}, {"remote.origin.partialclonefilter", "blob:none"}, {"core.sparseCheckout", "true"}, {"core.autocrlf", "false"}} {
 		if err := git("config", setting[0], setting[1]); err != nil {
 			return "", "", err
 		}

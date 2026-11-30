@@ -12,7 +12,7 @@ import (
 
 func TestStandalonePackageManifestDescribesItsDependenciesAndData(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "inventory")
-	if err := newPackage([]string{"inventory", "--group", "records", "--org", "example", "--dir", dir}); err != nil {
+	if err := newPackage([]string{"inventory", "--group", "records", "--storage", "tenant", "--org", "example", "--dir", dir}); err != nil {
 		t.Fatal(err)
 	}
 	raw, err := os.ReadFile(filepath.Join(dir, "module.json"))
@@ -23,7 +23,7 @@ func TestStandalonePackageManifestDescribesItsDependenciesAndData(t *testing.T) 
 	if err != nil {
 		t.Fatalf("generated package cannot be installed by the manifest reader: %v", err)
 	}
-	if !reflect.DeepEqual(manifest.Requires.Modules, []string{"tenancy"}) {
+	if !reflect.DeepEqual(manifest.Requires.Modules, []string{}) {
 		t.Fatalf("runtime dependencies: %v", manifest.Requires.Modules)
 	}
 	if manifest.Title != "Inventory" || manifest.Summary == "" || manifest.Catalogue != "inventory" || manifest.ConfigRoot != "inventory" {
@@ -49,7 +49,7 @@ func TestStandalonePackageManifestDescribesItsDependenciesAndData(t *testing.T) 
 
 func TestGeneratedPackageAcceptsEitherPublishedSecurityProvider(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "inventory")
-	if err := newPackage([]string{"inventory", "--group", "records", "--dir", dir}); err != nil {
+	if err := newPackage([]string{"inventory", "--group", "records", "--storage", "tenant", "--dir", dir}); err != nil {
 		t.Fatal(err)
 	}
 	read := func(path string) catalogue.Manifest {

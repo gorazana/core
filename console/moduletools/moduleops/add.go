@@ -716,7 +716,13 @@ func recordedSource(tree sourceTree, relative string) *catalogue.LockSource {
 		return strings.TrimSpace(string(output)), err == nil
 	}
 	top, ok := git("rev-parse", "--show-toplevel")
-	if !ok || filepath.Clean(top) != filepath.Clean(tree.root) {
+	if !ok {
+		return nil
+	}
+	// Git can expand a Windows short path or select different path casing.
+	topInfo, topErr := os.Stat(top)
+	rootInfo, rootErr := os.Stat(tree.root)
+	if topErr != nil || rootErr != nil || !os.SameFile(topInfo, rootInfo) {
 		return nil
 	}
 	commit, ok := git("rev-parse", "HEAD")

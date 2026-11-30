@@ -24,14 +24,17 @@ import (
 	"github.com/gorazana/core/module"
 )
 
-//go:embed templates
+//go:embed templates plain standalone
 var templates embed.FS
 
 // Data is the template input. Package is the generated module's Go import
 // path: ModulePath/modules/<Name>, or ModulePath/modules/<Group>/<Name> when
 // Group is set. DefaultGroup is catalogue metadata and does not move flat
 // modules into a directory.
-type Data struct{ Name, Title, ModulePath, CorePath, Group, Package, DefaultGroup string }
+type Data struct {
+	Name, Title, ModulePath, CorePath, Group, Package, DefaultGroup string
+	Plain                                                           bool
+}
 
 // CorePath is the import path of the Gorazana core every module builds on.
 const CorePath = "github.com/gorazana/core"
@@ -95,17 +98,25 @@ func placement(root, name, group string) error {
 }
 
 func Render(name, group, modulePath string) (map[string][]byte, error) {
-	return render(name, group, modulePath, packagePath(modulePath, group, name))
+	return render(name, group, modulePath, packagePath(modulePath, group, name), false, false)
 }
 
 // RenderPackage renders a module as a standalone package whose own import
 // path is importPath (for example github.com/gorazana/defender): the
 // package repository root is the module root.
 func RenderPackage(name, group, importPath string) (map[string][]byte, error) {
-	return render(name, group, importPath, importPath)
+	return RenderPackageStorage(name, group, importPath, "tenant")
 }
 
-func render(name, group, modulePath, pkg string) (map[string][]byte, error) {
+// RenderPackageStorage selects the standalone package storage contract.
+func RenderPackageStorage(name, group, importPath, storage string) (map[string][]byte, error) {
+	if storage != "plain" && storage != "tenant" {
+		return nil, fmt.Errorf("unknown storage mode %q: use plain or tenant", storage)
+	}
+	return render(name, group, importPath, importPath, storage == "plain", true)
+}
+
+func render(name, group, modulePath, pkg string, plain, standalone bool) (map[string][]byte, error) {
 	if err := validate(name); err != nil {
 		return nil, err
 	}
@@ -131,39 +142,65 @@ func render(name, group, modulePath, pkg string) (map[string][]byte, error) {
 			defaultGroup = "extensions"
 		}
 	}
-	data := Data{Name: name, Title: title, ModulePath: modulePath, CorePath: CorePath, Group: group, Package: pkg, DefaultGroup: defaultGroup}
+	data := Data{Name: name, Title: title, ModulePath: modulePath, CorePath: CorePath, Group: group, Package: pkg, DefaultGroup: defaultGroup, Plain: plain}
 	out := map[string][]byte{}
-	err := fs.WalkDir(templates, "templates", func(path string, entry fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if entry.IsDir() {
-			return nil
-		}
-		source, err := templates.ReadFile(path)
-		if err != nil {
-			return err
-		}
-		parsed, err := template.New(path).Option("missingkey=error").Parse(string(source))
-		if err != nil {
-			return err
-		}
-		var b bytes.Buffer
-		if err = parsed.Execute(&b, data); err != nil {
-			return err
-		}
-		name := strings.TrimSuffix(strings.TrimPrefix(path, "templates/"), ".tmpl")
-		name = strings.ReplaceAll(name, "modulename_", data.Name+"_")
-		content := b.Bytes()
-		if strings.HasSuffix(name, ".go") {
-			content, err = format.Source(content)
+	// Render shared/tenant templates first, then replace only the plain variants.
+	renderDir := func(root string) error {
+		return fs.WalkDir(templates, root, func(path string, entry fs.DirEntry, err error) error {
 			if err != nil {
-				return fmt.Errorf("format %s: %w", name, err)
+				return err
 			}
-		}
-		out[name] = content
-		return nil
-	})
+			if entry.IsDir() {
+				return nil
+			}
+			if plain && (strings.HasPrefix(path, "templates/database/migrations/tenant/") || path == "templates/console/permissions.go.tmpl") {
+				return nil
+			}
+			if !plain && (path == "templates/database/migrations/items.go.tmpl" || path == "templates/database/seeders/permissions.go.tmpl") {
+				return nil
+			}
+			if plain && root == "templates" {
+				if _, err := templates.ReadFile("plain/" + strings.TrimPrefix(path, "templates/")); err == nil {
+					return nil
+				}
+			}
+			source, err := templates.ReadFile(path)
+			if err != nil {
+				return err
+			}
+			parsed, err := template.New(path).Option("missingkey=error").Parse(string(source))
+			if err != nil {
+				return err
+			}
+			var b bytes.Buffer
+			if err = parsed.Execute(&b, data); err != nil {
+				return err
+			}
+			name := strings.TrimSuffix(strings.TrimPrefix(path, root+"/"), ".tmpl")
+			name = strings.ReplaceAll(name, "modulename_", data.Name+"_")
+			content := b.Bytes()
+			if strings.HasSuffix(name, ".go") {
+				content, err = format.Source(content)
+				if err != nil {
+					return fmt.Errorf("format %s: %w", name, err)
+				}
+			}
+			out[name] = content
+			return nil
+		})
+	}
+	err := renderDir("templates")
+	if err == nil && plain {
+		err = renderDir("plain")
+	}
+	if err == nil && standalone {
+		err = renderDir("standalone")
+	}
+	if err == nil && standalone {
+		provider := "providers/" + name + "_provider.go"
+		out[provider] = bytes.ReplaceAll(out[provider], []byte("corecontracts.WorkspaceRegistryBinding}"), []byte("corecontracts.WorkspaceRegistryBinding, corecontracts.WorkspaceActorsBinding}"))
+		out[provider], err = format.Source(out[provider])
+	}
 	return out, err
 }
 

@@ -1,7 +1,10 @@
 package appinit
 
 import (
+	"bytes"
+	"errors"
 	"fmt"
+	"github.com/gorazana/core/internal/clioutput"
 	"io"
 	"os"
 	"os/exec"
@@ -80,5 +83,25 @@ func TestCreateKeyFailureNeverExposesKeyOutput(t *testing.T) {
 	}
 	if strings.Contains(output+err.Error(), "private-generated-key") {
 		t.Fatal("key failure exposed key output")
+	}
+}
+
+func TestSetupStripsControlsFromLiveAndCapturedFailure(t *testing.T) {
+	defer clioutput.Configure(nil)
+	for _, level := range []int{0, 1} {
+		var live bytes.Buffer
+		clioutput.Configure(&clioutput.Settings{Out: &live, Err: &live, NoColor: true, Verbosity: level})
+		err := runSetup(func(cmd *exec.Cmd) error {
+			for _, part := range []string{"\x1b[3", "1mdependency", " unavailable\x1b[0", "m\n"} {
+				fmt.Fprint(cmd.Stdout, part)
+			}
+			return errors.New("fixture")
+		}, "Resolving", "", "go", "version")
+		if err == nil || strings.Contains(err.Error(), "\x1b") || !strings.Contains(err.Error(), "dependency unavailable") {
+			t.Fatalf("%d error %v", level, err)
+		}
+		if strings.Contains(live.String(), "\x1b") || strings.Contains(live.String(), "dependency unavailable") != (level > 0) {
+			t.Fatalf("%d live %q", level, live.String())
+		}
 	}
 }

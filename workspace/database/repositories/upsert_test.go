@@ -30,7 +30,7 @@ func (plainGrammar) CompileJsonColumnsUpdate(values map[string]any) (map[string]
 // landlord and tenant preference tables, without booting the application.
 func preferencesDB(t *testing.T) (*gormio.DB, contractsorm.Query, database.TenantDB) {
 	t.Helper()
-	orm, err := gormio.Open(sqlite.Open(filepath.Join(t.TempDir(), "prefs.sqlite")+"?_pragma=busy_timeout(5000)"), &gormio.Config{Logger: logger.Discard})
+	orm, err := gormio.Open(sqlite.Open("file:"+filepath.ToSlash(filepath.Join(t.TempDir(), "prefs.sqlite"))+"?_pragma=busy_timeout(5000)"), &gormio.Config{Logger: logger.Discard})
 	if err != nil {
 		t.Fatal(err)
 	}

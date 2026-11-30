@@ -1,0 +1,306 @@
+// Package appupgrade upgrades the Go dependency and managed files in an installed app.
+package appupgrade
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"maps"
+	"os"
+	"path"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+
+	"github.com/gorazana/core/console/moduletools/catalogue"
+	"github.com/gorazana/core/internal/corepublication"
+	"golang.org/x/mod/semver"
+)
+
+type Options struct {
+	Root, To string
+	DryRun   bool
+	Out      io.Writer
+	Check    func(packageKey, requirement, target string) error
+}
+
+func Run(ctx context.Context, opts Options) error {
+	env, err := readGoEnvironment(ctx, opts.Root)
+	if err != nil {
+		return err
+	}
+	return upgrade(ctx, opts, services{env.resolve, env.run, changelog})
+}
+func upgrade(ctx context.Context, o Options, s services) error {
+	root, err := filepath.Abs(o.Root)
+	if err != nil {
+		return err
+	}
+	if o.Out == nil {
+		o.Out = os.Stdout
+	}
+	if !o.DryRun {
+		// Serialize with app package add/update/remove, which rewrite the same lock and composition.
+		guard := filepath.Join(root, ".gorazana-packages.lock")
+		file, err := os.OpenFile(guard, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+		if os.IsExist(err) {
+			return fmt.Errorf("another package operation owns %s; inspect the app before removing a stale lock", guard)
+		}
+		if err != nil {
+			return err
+		}
+		defer func() { file.Close(); os.Remove(guard) }()
+	}
+	lockFile, err := read(root, "modules.lock.json")
+	if err != nil {
+		return err
+	}
+	lock, err := catalogue.DecodeLock(bytes.NewReader(lockFile.data))
+	if err != nil {
+		return fmt.Errorf("read installed modules.lock.json: %w", err)
+	}
+	gm, err := read(root, "go.mod")
+	if err != nil {
+		return err
+	}
+	app, current, err := installed(gm.data)
+	if err != nil {
+		return err
+	}
+	if app != lock.ModulePath {
+		return fmt.Errorf("go.mod and modules.lock.json have different application module paths")
+	}
+	version, targetPath := o.To, current.path
+	implicit := version == "" || version == "latest"
+	if implicit {
+		version = "latest"
+	} else {
+		if semver.Canonical(version) != version || !semver.IsValid(version) {
+			return fmt.Errorf("--to expects a released semantic version such as v0.6.0")
+		}
+		targetPath = modulePath(version)
+	}
+	target, err := s.resolve(ctx, targetPath, version)
+	if err != nil {
+		return err
+	}
+	fmt.Fprintf(o.Out, "Core %s → %s\n", current.version, target.version)
+	if implicit && semver.Major(current.version) != semver.Major(target.version) {
+		return fmt.Errorf("crossing a core major requires an explicit gorazana upgrade --to %s", target.version)
+	}
+	if semver.Compare(target.version, current.version) < 0 {
+		return fmt.Errorf("target %s is older than installed core %s", target.version, current.version)
+	}
+	if err = checkInstalled(root, lock, target.version, o.Check); err != nil {
+		return err
+	}
+	if target.version == current.version && lock.Publication.Pending == "" {
+		fmt.Fprintln(o.Out, "Already current.")
+		return nil
+	}
+	if lock.Publication.Pending != "" {
+		if target.version != current.version {
+			return fmt.Errorf("finish the pending upgrade with gorazana upgrade --to %s", current.version)
+		}
+		if o.DryRun {
+			fmt.Fprintf(o.Out, "Would resume at %s.\n", lock.Publication.Pending)
+			return nil
+		}
+		return finish(ctx, root, o.Out, &lock, s)
+	}
+	pins, err := target.pins()
+	if err != nil {
+		return err
+	}
+
+	next, err := target.files(app)
+	if err != nil {
+		return err
+	}
+	base := lock.Publication
+	previousVersion := current.version
+	if base.Files != nil && semver.IsValid(base.Version) {
+		previousVersion = base.Version
+	}
+	prior, lookupErr := s.resolve(ctx, modulePath(previousVersion), previousVersion)
+	var old map[string][]byte
+	if lookupErr == nil {
+		old, lookupErr = prior.files(app)
+	}
+	current.dir = prior.dir
+	if previousVersion != current.version {
+		current.dir = ""
+	}
+	s.changelog(ctx, current, target, o.Out)
+	if lookupErr != nil && base.Files == nil {
+		return fmt.Errorf("cannot reconstruct historical publication %s; app is untouched: %w", previousVersion, lookupErr)
+	}
+	if lookupErr != nil {
+		fmt.Fprintf(o.Out, "Historical source unavailable; using recorded hashes for %s.\n", previousVersion)
+	}
+	receipt, conflicts, err := readConflicts(root, target.version)
+	if err != nil {
+		return err
+	}
+	p, err := prepare(ctx, root, base, old, next, conflicts.Files)
+	if err != nil {
+		return err
+	}
+	for _, group := range []struct {
+		label string
+		names []string
+	}{{"update", p.updated}, {"merge", p.merged}, {"conflict", p.conflicts}} {
+		for _, name := range group.names {
+			fmt.Fprintf(o.Out, "  %s %s\n", group.label, name)
+		}
+	}
+	fmt.Fprintf(o.Out, "Plan: %d to update, %d to merge, %d conflicts\n", len(p.updated), len(p.merged), len(p.conflicts))
+	if o.DryRun {
+		fmt.Fprintln(o.Out, "Dry run. No app files or dependencies changed. Migrations run: 0.")
+		return nil
+	}
+	if len(p.conflicts) > 0 {
+		for _, name := range p.conflicts {
+			conflicts.Files[name] = true
+		}
+		raw, err := json.MarshalIndent(conflicts, "", "  ")
+		if err != nil {
+			return err
+		}
+		p.sidecars = append(p.sidecars, edit{conflictRecord, receipt, appFile{append(raw, '\n'), 0600}})
+		if _, err := apply(root, p.sidecars); err != nil {
+			return err
+		}
+		return fmt.Errorf("resolve %d conflicts using .orig (app) and .rej (incoming; empty for a deletion); remove each .rej to accept the app copy, then rerun; migrations run: 0", len(p.conflicts))
+	}
+	sum, err := read(root, "go.sum")
+	if err != nil {
+		return err
+	}
+	if receipt.data != nil {
+		p.edits = append(p.edits, edit{conflictRecord, receipt, appFile{}})
+	}
+	undo, err := apply(root, p.edits)
+	if err != nil {
+		return err
+	}
+	rollback := func(cause error) error {
+		return errors.Join(cause, undo(), write(root, "go.mod", gm), write(root, "go.sum", sum))
+	}
+	if err = s.run(ctx, root, o.Out, "go", "get", target.path+"@"+target.version, pins.frameworkPath+"@"+pins.frameworkVersion, "go@"+pins.goVersion); err != nil {
+		return rollback(err)
+	}
+	if err = s.run(ctx, root, o.Out, "go", "mod", "tidy"); err != nil {
+		return rollback(err)
+	}
+	if err = verifyDependencies(root, target, pins); err != nil {
+		return rollback(err)
+	}
+	lock.Publication = corepublication.Record(target.version, next)
+	lock.Publication.Pending = "types"
+	if err = saveLock(root, &lock); err != nil {
+		return rollback(err)
+	}
+	fmt.Fprintf(o.Out, "Updated %d, merged %d, conflicts 0\n", len(p.updated), len(p.merged))
+	return finish(ctx, root, o.Out, &lock, s)
+}
+func checkInstalled(root string, lock catalogue.Lock, target string, check func(string, string, string) error) error {
+	var blockers []error
+	for _, key := range slices.Sorted(maps.Keys(lock.Modules)) {
+		item := lock.Modules[key]
+		name := path.Join("modules", item.Group, key, "module.json")
+		f, err := read(root, name)
+		if err != nil {
+			return err
+		}
+		var manifest struct {
+			Core string `json:"core"`
+		}
+		if err = json.Unmarshal(f.data, &manifest); err != nil {
+			return fmt.Errorf("read %s: %w", name, err)
+		}
+		if check == nil {
+			return fmt.Errorf("missing core compatibility checker")
+		}
+		blockers = append(blockers, check(key, manifest.Core, target))
+	}
+	return errors.Join(blockers...)
+}
+func saveLock(root string, lock *catalogue.Lock) error {
+	raw, err := json.MarshalIndent(lock, "", "  ")
+	if err != nil {
+		return err
+	}
+	return write(root, "modules.lock.json", appFile{append(raw, '\n'), 0644})
+}
+func finish(ctx context.Context, root string, out io.Writer, lock *catalogue.Lock, s services) error {
+	type action struct {
+		name string
+		cmd  []string
+	}
+	actions := []action{
+		{"types", []string{"npm", "run", "types"}},
+		{"glyphs", []string{"npm", "run", "glyphs"}},
+		{"build", []string{"npm", "run", "build"}},
+		{"migrate", []string{"go", "run", ".", "artisan", "migrate"}},
+	}
+	i := slices.IndexFunc(actions, func(a action) bool { return a.name == lock.Publication.Pending })
+	migration := &migrationOutput{display: out}
+	if i < 0 {
+		return fmt.Errorf("unknown pending upgrade stage %q", lock.Publication.Pending)
+	}
+	for ; i < len(actions); i++ {
+		a := actions[i]
+		fmt.Fprintln(out, strings.Join(a.cmd, " "))
+		w := out
+		if a.name == "migrate" {
+			w = migration
+		}
+		if err := s.run(ctx, root, w, a.cmd...); err != nil {
+			return fmt.Errorf("%s failed; fix the error and resume with gorazana upgrade --to %s: %w", a.name, lock.Publication.Version, err)
+		}
+		lock.Publication.Pending = ""
+		if i+1 < len(actions) {
+			lock.Publication.Pending = actions[i+1].name
+		}
+		if err := saveLock(root, lock); err != nil {
+			return err
+		}
+	}
+	migration.summary(out)
+	return nil
+}
+
+type migrationOutput struct {
+	display  io.Writer
+	captured bytes.Buffer
+}
+
+func (m *migrationOutput) Write(data []byte) (int, error) {
+	m.captured.Write(data)
+	return m.display.Write(data)
+}
+
+var ansi = regexp.MustCompile("\x1b" + `\[[0-9;]*m`)
+
+func (m *migrationOutput) summary(out io.Writer) {
+	var names []string
+	text := ansi.ReplaceAllString(m.captured.String(), "")
+	for _, line := range strings.Split(text, "\n") {
+		if _, name, ok := strings.Cut(line, "Running: "); ok {
+			names = append(names, strings.TrimSpace(name))
+		}
+	}
+	switch {
+	case len(names) > 0:
+		fmt.Fprintf(out, "Migrations run: %d (%s)\n", len(names), strings.Join(names, ", "))
+	case strings.Contains(text, "Nothing to migrate"):
+		fmt.Fprintln(out, "Migrations run: 0")
+	default:
+		fmt.Fprintln(out, "Migration command completed; its output did not report individual migrations.")
+	}
+}

@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -101,6 +102,13 @@ func TestDirectoriesUseCatalogueNameRules(t *testing.T) {
 	}
 	for _, name := range invalid {
 		t.Run(name, func(t *testing.T) {
+			// Windows rejects control characters before the catalogue can inspect the directory.
+			if runtime.GOOS == "windows" && strings.Contains(name, "\n") {
+				if ValidateKey(name) == nil || ValidateGroup(name) == nil {
+					t.Errorf("accepted invalid catalogue name %q", name)
+				}
+				return
+			}
 			for _, path := range []string{"records/" + name, name + "/alpha"} {
 				if dirs, err := Directories(layout(t, path)); err == nil {
 					t.Errorf("accepted invalid catalogue path %q as %v", path, dirs)

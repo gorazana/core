@@ -7,6 +7,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+
+	"github.com/gorazana/core/internal/clioutput"
 )
 
 // TestbenchExecutor checks source-selection flags before the caller changes an
@@ -38,7 +40,7 @@ func TestbenchExecutor(dir string, execute func(*exec.Cmd) error) (func(*exec.Cm
 	var output, diagnostics bytes.Buffer
 	cmd := Command(dir, "go", "env", "GOFLAGS")
 	cmd.Env = append(cmd.Env, "GOWORK=off", "GOTOOLCHAIN=local")
-	cmd.Stdout, cmd.Stderr = &output, &diagnostics
+	cmd.Stdout, cmd.Stderr = &output, clioutput.Stream(&diagnostics)
 	if err := execute(cmd); err != nil {
 		return nil, fmt.Errorf("read effective Go flags: %w\n%s", err, strings.TrimSpace(diagnostics.String()))
 	}
@@ -51,7 +53,7 @@ func TestbenchExecutor(dir string, execute func(*exec.Cmd) error) (func(*exec.Cm
 		flags = " "
 	}
 	return func(cmd *exec.Cmd) error {
-		cmd.Env = append(cmd.Environ(), "GOWORK=off", "GOFLAGS="+flags)
+		cmd.Env = append(cmd.Environ(), "GOWORK=off", "GOFLAGS="+flags, "GORAZANA_TESTBENCH=1")
 		return execute(cmd)
 	}, nil
 }

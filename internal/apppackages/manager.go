@@ -18,6 +18,8 @@ import (
 	"time"
 
 	"github.com/gorazana/core/console/moduletools/catalogue"
+	"github.com/gorazana/core/internal/clioutput"
+	"github.com/gorazana/core/internal/goenv"
 	"github.com/gorazana/core/module"
 	"golang.org/x/mod/modfile"
 	"golang.org/x/mod/semver"
@@ -36,6 +38,7 @@ type manager struct {
 	run                func(*exec.Cmd) error
 	output             io.Writer
 	goFlags            string
+	moduleFile         string
 	goDirective        string
 	toolchainDirective string
 	goBaselineSet      bool
@@ -79,20 +82,8 @@ func Add(options Options, inputs []string) error {
 		if err := m.verifyPins(); err != nil {
 			return false, err
 		}
-		if err := m.acquire(specs); err != nil {
-			return false, err
-		}
-		packages, err := m.resolveSelection(w, specs)
+		packages, err := m.stageSelection(w, core, specs)
 		if err != nil {
-			return false, err
-		}
-		if err := m.verifyCore(core); err != nil {
-			return false, err
-		}
-		if err := m.verifyPins(); err != nil {
-			return false, err
-		}
-		if err := preflightPackages(m.root, core, packages); err != nil {
 			return false, err
 		}
 		ordered, err := orderedPackages(packages)
@@ -196,6 +187,11 @@ func Add(options Options, inputs []string) error {
 			return true, fmt.Errorf("packages installed; migration failed: %w; resolve the migration error and rerun go run . artisan migrate", err)
 		}
 		fmt.Fprintln(m.output, "Packages installed.")
+		for _, pkg := range ordered {
+			for _, name := range slices.Sorted(maps.Keys(pkg.Manifest.Facades)) {
+				fmt.Fprintf(m.output, "  %s/facades.%s() resolves %s\n", pkg.ModulePath, name, pkg.Manifest.Facades[name])
+			}
+		}
 		return true, nil
 	})
 }
@@ -466,7 +462,7 @@ func (m *manager) resolve(path string) (goModule, error) {
 	var diagnostics commandLog
 	cmd := m.newCommand("go", "list", "-m", "-json", path)
 	cmd.Env = append(cmd.Env, "GOFLAGS="+strings.TrimSpace(m.goFlags+" -mod=readonly"))
-	cmd.Stdout, cmd.Stderr = &output, &diagnostics
+	cmd.Stdout, cmd.Stderr = &output, clioutput.Stream(&diagnostics)
 	if err := m.run(cmd); err != nil {
 		return goModule{}, fmt.Errorf("go list -m %s in %s: %w\n%s", path, m.root, err, diagnostics.String())
 	}
@@ -572,7 +568,7 @@ func (m *manager) verifyPins() error {
 		(selected.Replace.Path != frameworkPath || selected.Replace.Version != frameworkVersion) {
 		return fmt.Errorf("Goravel framework must remain exactly %s without a local or fork replacement", frameworkVersion)
 	}
-	raw, err := os.ReadFile(filepath.Join(m.root, "go.mod"))
+	raw, err := os.ReadFile(m.goModPath())
 	if err != nil {
 		return err
 	}
@@ -715,6 +711,7 @@ func (m *manager) newCommand(name string, args ...string) *exec.Cmd {
 	if m.goFlags != "" {
 		cmd.Env = append(cmd.Env, "GOFLAGS="+m.goFlags)
 	}
+	clioutput.Child(cmd)
 	return cmd
 }
 
@@ -724,19 +721,14 @@ func (m *manager) prepareGoEnvironment() error {
 	var output bytes.Buffer
 	var diagnostics commandLog
 	cmd := m.newCommand("go", "env", "GOFLAGS")
-	cmd.Stdout, cmd.Stderr = &output, &diagnostics
+	cmd.Stdout, cmd.Stderr = &output, clioutput.Stream(&diagnostics)
 	if err := m.run(cmd); err != nil {
 		return fmt.Errorf("read effective Go flags: %w\n%s", err, diagnostics.String())
 	}
-	flags := strings.TrimSpace(output.String())
-	for _, flag := range []string{"-modfile", "-overlay"} {
-		if strings.Contains(flags, flag) || strings.Contains(os.Getenv("GOFLAGS"), flag) {
-			return fmt.Errorf("GOFLAGS %s redirects source outside the managed application; remove that flag before add/remove", flag)
-		}
+	flags, err := goenv.ManagedFlags(output.String(), "add/remove")
+	if err != nil {
+		return err
 	}
-	if flags == "" {
-		flags = " "
-	} // Override a saved GOFLAGS value without disabling private-module configuration.
 	m.goFlags = flags
 	return nil
 }
@@ -744,7 +736,12 @@ func (m *manager) command(label, name string, args ...string) error {
 	fmt.Fprintf(m.output, "  %s...\n", label)
 	var output commandLog
 	cmd := m.newCommand(name, args...)
-	cmd.Stdout, cmd.Stderr = &output, &output
+	stream := io.Writer(&output)
+	if clioutput.Verbose() {
+		stream = io.MultiWriter(m.output, &output)
+	}
+	stream = clioutput.Stream(stream)
+	cmd.Stdout, cmd.Stderr = stream, stream
 	if err := m.run(cmd); err != nil {
 		return fmt.Errorf("%s in %s failed: %w\n%s", strings.Join(append([]string{name}, args...), " "), m.root, err, output.String())
 	}

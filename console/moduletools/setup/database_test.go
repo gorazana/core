@@ -206,6 +206,24 @@ func TestPostgresURLUsesTheSSLModeAndEnvKeepsSchema(t *testing.T) {
 	}
 }
 
+// Use the test binary as a native child to exercise real exit codes and output.
+func failingTestCommand(t *testing.T, output string) Command {
+	t.Helper()
+	t.Setenv("GORAZANA_TEST_CHILD_DIAGNOSTIC", output)
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return Command{Args: []string{exe, "-test.run=^TestCommandDiagnosticChild$"}}
+}
+
+func TestCommandDiagnosticChild(t *testing.T) {
+	if output, child := os.LookupEnv("GORAZANA_TEST_CHILD_DIAGNOSTIC"); child {
+		fmt.Fprintln(os.Stderr, output)
+		os.Exit(3)
+	}
+}
+
 // TestCommandLogMasksSecrets: the log keeps child output but never the
 // secrets of .env (APP_KEY, DB_PASSWORD, AUTH_SEED_PASSWORD).
 func TestCommandLogMasksSecrets(t *testing.T) {
@@ -215,7 +233,7 @@ func TestCommandLogMasksSecrets(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := System{Root: root, Secrets: []string{"smtp-Pass-7"}}
-	err := s.Run(context.Background(), Command{Args: []string{"sh", "-c", "echo key 0123456789abcdef0123456789abcdef db pg-Secret-42 admin Correct-Horse-9 smtp smtp-Pass-7 app Edupilot; exit 3"}})
+	err := s.Run(context.Background(), failingTestCommand(t, "key 0123456789abcdef0123456789abcdef db pg-Secret-42 admin Correct-Horse-9 smtp smtp-Pass-7 app Edupilot"))
 	if err == nil {
 		t.Fatal("exit 3 not reported")
 	}

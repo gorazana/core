@@ -1,59 +1,217 @@
-// Command gorazana installs the Gorazana core into a Goravel application.
-//
-//	go run github.com/gorazana/core/cmd/gorazana@latest install [--dry-run] [--version vX] [--replace ../core]
+// Command gorazana creates and maintains Gorazana applications and packages.
 package main
 
 import (
-	"flag"
 	"fmt"
+	"io"
 	"os"
+	"runtime/debug"
+	"strings"
+	"time"
 
-	"github.com/gorazana/core/installer"
-	"github.com/gorazana/core/testbench"
+	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
+	"github.com/gorazana/core/cmd/gorazana/internal/cliterm"
+	"github.com/gorazana/core/internal/clioutput"
+	"github.com/gorazana/core/internal/corecompat"
+	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
+	"golang.org/x/term"
 )
 
+type console struct {
+	in                           io.Reader
+	out, err                     io.Writer
+	interactive, terminal        bool
+	quiet, noANSI, noInteraction bool
+	verbose                      int
+	version                      string
+}
+
+func version() string {
+	info, _ := debug.ReadBuildInfo()
+	if v := buildVersion(info); v != "" {
+		return v
+	}
+	return corecompat.DevelopmentVersion
+}
+
 func main() {
-	if len(os.Args) >= 2 && (os.Args[1] == "add" || os.Args[1] == "remove") {
-		if err := packageCommand(os.Args[1], os.Args[2:]); err != nil {
-			fmt.Fprintln(os.Stderr, "gorazana "+os.Args[1]+":", err)
-			os.Exit(1)
+	cliterm.Restore()
+	c := &console{in: os.Stdin, out: os.Stdout, err: os.Stderr, interactive: term.IsTerminal(int(os.Stdin.Fd())) && term.IsTerminal(int(os.Stdout.Fd())), terminal: term.IsTerminal(int(os.Stdout.Fd())), version: version()}
+	if err := c.root().Execute(); err != nil {
+		message := "gorazana: " + ansi.Strip(err.Error())
+		if term.IsTerminal(int(os.Stderr.Fd())) {
+			message = c.style(message, "1")
 		}
-		return
-	}
-	if len(os.Args) >= 2 && os.Args[1] == "new" {
-		if err := newApp(os.Args[2:]); err != nil {
-			fmt.Fprintln(os.Stderr, "gorazana new:", err)
-			os.Exit(1)
-		}
-		return
-	}
-	if len(os.Args) >= 2 && os.Args[1] == "testbench" {
-		if err := testbench.Run(os.Args[2:]); err != nil {
-			fmt.Fprintln(os.Stderr, "gorazana testbench:", err)
-			os.Exit(1)
-		}
-		return
-	}
-	if len(os.Args) >= 2 && os.Args[1] == "new-package" {
-		if err := newPackage(os.Args[2:]); err != nil {
-			fmt.Fprintln(os.Stderr, "gorazana new-package:", err)
-			os.Exit(1)
-		}
-		return
-	}
-	if len(os.Args) < 2 || os.Args[1] != "install" {
-		fmt.Fprintln(os.Stderr, "usage:\n  "+newUsage+"\n  "+packageUsage+"\n  gorazana install [--dir .] [--dry-run] [--version latest] [--replace <core checkout>]\n  gorazana new-package <key> --group <group> [--org gorazana]\n  gorazana testbench <init|add|test|serve|reset> [--dir <app>]")
-		os.Exit(2)
-	}
-	fs := flag.NewFlagSet("install", flag.ExitOnError)
-	opts := installer.Options{}
-	fs.StringVar(&opts.Dir, "dir", ".", "Goravel application root")
-	fs.StringVar(&opts.Version, "version", "latest", "core version to require")
-	fs.StringVar(&opts.Replace, "replace", "", "local core checkout (development)")
-	fs.BoolVar(&opts.DryRun, "dry-run", false, "print the plan only")
-	_ = fs.Parse(os.Args[2:])
-	if err := installer.Install(opts); err != nil {
-		fmt.Fprintln(os.Stderr, "gorazana install:", err)
+		fmt.Fprintln(c.err, message)
 		os.Exit(1)
 	}
+}
+
+func (c *console) title() string {
+	return fmt.Sprintf("Gorazana CLI %s (core %s, Goravel 1.18.0)", c.version, c.version)
+}
+
+func (c *console) style(s string, color lipgloss.Color) string {
+	if _, set := os.LookupEnv("NO_COLOR"); set || c.noANSI || !c.terminal {
+		return s
+	}
+	return lipgloss.NewRenderer(c.out).NewStyle().Bold(true).Foreground(color).Render(s)
+}
+
+func (c *console) step(label string, perform func() error) error {
+	start := time.Now()
+	if !c.quiet {
+		fmt.Fprintln(c.out, c.style("…", "6"), label)
+	}
+	err := perform()
+	if !c.quiet {
+		mark := c.style("✓", "2")
+		if err != nil {
+			mark = c.style("✗", "1")
+		}
+		fmt.Fprintf(c.out, "%s %s (%s)\n", mark, label, time.Since(start).Round(time.Millisecond))
+	}
+	return err
+}
+
+func (c *console) root() *cobra.Command {
+	root := &cobra.Command{Use: "gorazana", Short: c.title(), Version: c.version, SilenceUsage: true, SilenceErrors: true, Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, args []string) error { return cmd.Help() }}
+	root.PersistentPreRun = func(cmd *cobra.Command, args []string) {
+		_, noColor := os.LookupEnv("NO_COLOR")
+		clioutput.Configure(&clioutput.Settings{Out: c.out, Err: c.err, Quiet: c.quiet, Verbosity: c.verbose, NoColor: noColor || c.noANSI || !c.terminal, NoInteraction: c.noInteraction || !c.interactive})
+	}
+	root.SetOut(c.out)
+	root.SetErr(c.err)
+	root.SetIn(c.in)
+	root.SetVersionTemplate(c.title() + "\n")
+	root.PersistentFlags().BoolP("version", "V", false, "Print the CLI and core versions")
+	root.PersistentFlags().BoolP("help", "h", false, "Show command help")
+	flags := root.PersistentFlags()
+	flags.BoolVarP(&c.quiet, "quiet", "q", false, "Suppress progress output")
+	flags.CountVarP(&c.verbose, "verbose", "v", "Show subprocess output (-vv adds commands, -vvv adds paths)")
+	flags.BoolVar(&c.noANSI, "no-ansi", false, "Disable ANSI styling")
+	flags.BoolVarP(&c.noInteraction, "no-interaction", "n", false, "Disable interactive prompts")
+	root.AddGroup(&cobra.Group{ID: "app", Title: "App"}, &cobra.Group{ID: "packages", Title: "Packages"}, &cobra.Group{ID: "bench", Title: "Test bench"}, &cobra.Group{ID: "self", Title: "Self"}, &cobra.Group{ID: "other", Title: "Other"})
+	root.SetHelpCommandGroupID("other")
+	root.CompletionOptions.DisableDefaultCmd = true
+	c.operations(root)
+	c.utilities(root)
+	help := &cobra.Command{GroupID: "other", Annotations: map[string]string{"arguments": "command   Command path (defaults to root)"}, Use: "help [command ...]", Short: "Read help for a command", Example: "  gorazana help new\n  gorazana help testbench init", RunE: func(cmd *cobra.Command, args []string) error {
+		target, rest, err := root.Find(args)
+		if err != nil {
+			return err
+		}
+		if len(rest) > 0 {
+			return fmt.Errorf("unknown help topic %q", strings.Join(args, " "))
+		}
+		return target.Help()
+	}}
+	root.SetHelpCommand(help)
+	root.InitDefaultHelpCmd()
+	root.Example = "  gorazana new store\n  gorazana testbench init"
+	for _, cmd := range root.Commands() {
+		installVersionFlag(cmd, c)
+	}
+	root.SetHelpFunc(func(cmd *cobra.Command, args []string) { c.help(cmd) })
+	return root
+}
+
+// Commands that select a dependency with --version keep that local option.
+func installVersionFlag(cmd *cobra.Command, c *console) {
+	flagName := "version"
+	if f := cmd.LocalNonPersistentFlags().Lookup("version"); f != nil {
+		flagName = "cli-version"
+		cmd.Flags().BoolP(flagName, "V", false, "Print the CLI and core versions")
+	}
+	args, run := cmd.Args, cmd.RunE
+	cmd.Args = func(cmd *cobra.Command, values []string) error {
+		v, _ := cmd.Flags().GetBool(flagName)
+		if v || args == nil {
+			return nil
+		}
+		return args(cmd, values)
+	}
+	cmd.RunE = func(cmd *cobra.Command, values []string) error {
+		v, _ := cmd.Flags().GetBool(flagName)
+		if v {
+			fmt.Fprintln(c.out, c.title())
+			return nil
+		}
+		return run(cmd, values)
+	}
+	for _, child := range cmd.Commands() {
+		installVersionFlag(child, c)
+	}
+}
+
+func (c *console) help(cmd *cobra.Command) {
+	root := cmd.Root()
+	title := cmd.Short
+	if cmd == root {
+		title = c.title()
+	}
+	fmt.Fprintln(c.out, c.style(title, "6"))
+	usage := cmd.UseLine()
+	if cmd.HasAvailableSubCommands() {
+		usage += " [command]"
+	}
+	fmt.Fprintf(c.out, "\nUsage\n  %s\n", usage)
+	if cmd.Long != "" {
+		fmt.Fprintln(c.out, "\n"+cmd.Long)
+	}
+	if cmd.HasAvailableSubCommands() {
+		if cmd == root {
+			fmt.Fprintln(c.out, "\nGlobal options")
+			fmt.Fprint(c.out, root.PersistentFlags().FlagUsages())
+			fmt.Fprintln(c.out, "\nAvailable commands")
+			for _, group := range cmd.Groups() {
+				fmt.Fprintln(c.out, "\n"+group.Title)
+				for _, sub := range cmd.Commands() {
+					if sub.GroupID == group.ID && !sub.Hidden {
+						if sub.Name() == "testbench" {
+							for _, child := range sub.Commands() {
+								fmt.Fprintf(c.out, "  %-17s %s\n", "testbench "+child.Name(), child.Short)
+							}
+						} else {
+							fmt.Fprintf(c.out, "  %-17s %s\n", sub.Name(), sub.Short)
+						}
+					}
+				}
+			}
+		} else {
+			fmt.Fprintln(c.out, "\nCommands")
+			for _, sub := range cmd.Commands() {
+				if !sub.Hidden {
+					fmt.Fprintf(c.out, "  %-17s %s\n", sub.Name(), sub.Short)
+				}
+			}
+		}
+	}
+	if args := cmd.Annotations["arguments"]; args != "" {
+		fmt.Fprintln(c.out, "\nArguments\n  "+args)
+	}
+	cmd.InitDefaultHelpFlag()
+	if f := cmd.LocalNonPersistentFlags(); f.HasAvailableFlags() {
+		fmt.Fprintln(c.out, "\nOptions")
+		fmt.Fprint(c.out, f.FlagUsages())
+	}
+	if cmd != root {
+		fmt.Fprintln(c.out, "\nGlobal options")
+		fmt.Fprint(c.out, cmd.InheritedFlags().FlagUsages())
+	}
+	if cmd.Example != "" {
+		fmt.Fprintln(c.out, "\nExamples\n"+cmd.Example)
+	}
+}
+
+func forward(cmd *cobra.Command, args []string) []string {
+	result := append([]string(nil), args...)
+	cmd.LocalNonPersistentFlags().VisitAll(func(f *pflag.Flag) {
+		if f.Changed && f.Name != "help" {
+			result = append(result, "--"+f.Name+"="+f.Value.String())
+		}
+	})
+	return result
 }

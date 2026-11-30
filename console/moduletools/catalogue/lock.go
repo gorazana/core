@@ -15,7 +15,9 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/gorazana/core/internal/corepublication"
 	"github.com/gorazana/core/module"
+	"golang.org/x/mod/semver"
 )
 
 // LockSchemaVersion versions provenance independently from module manifests.
@@ -24,11 +26,12 @@ const LockSchemaVersion = 1
 // Lock records the source baseline of installed module code. It does not
 // activate modules or forbid products from changing the copied source files.
 type Lock struct {
-	Schema     int                      `json:"schema"`
-	Source     LockSource               `json:"source"`
-	ModulePath string                   `json:"modulePath"`
-	Modules    map[string]LockedModule  `json:"modules"`
-	Retired    map[string]RetiredModule `json:"retired"`
+	Publication LockPublication          `json:"publication,omitzero"`
+	Schema      int                      `json:"schema"`
+	Source      LockSource               `json:"source"`
+	ModulePath  string                   `json:"modulePath"`
+	Modules     map[string]LockedModule  `json:"modules"`
+	Retired     map[string]RetiredModule `json:"retired"`
 	// Purged remembers tenant tables module:purge removed. Backups taken
 	// before the purge still list them; restore accepts such an archive and
 	// skips those tables instead of refusing it. Absent in older locks.
@@ -37,6 +40,9 @@ type Lock struct {
 	// none was chosen.
 	Profile LockProfile `json:"profile,omitzero"`
 }
+
+// LockPublication records the version and digests of installer-managed app files.
+type LockPublication = corepublication.Baseline
 
 // LockProfile records an applied industry profile: its key and variant, the
 // label values it wrote (setting key to value, for the modules that own them
@@ -184,6 +190,16 @@ var (
 func (lock Lock) validateValues() error {
 	if lock.Schema != LockSchemaVersion {
 		return fmt.Errorf("lock.schema must be %d", LockSchemaVersion)
+	}
+	if pub := lock.Publication; pub.Files != nil {
+		if !semver.IsValid(pub.Version) {
+			return fmt.Errorf("lock.publication.version must be a Go semantic version")
+		}
+		for name, hash := range pub.Files {
+			if !portableRelativePath(name) || !fileHashPattern.MatchString(hash) {
+				return fmt.Errorf("lock.publication.files has invalid path or SHA-256 digest for %q", name)
+			}
+		}
 	}
 	for _, key := range slices.Sorted(maps.Keys(lock.Modules)) {
 		item := lock.Modules[key]

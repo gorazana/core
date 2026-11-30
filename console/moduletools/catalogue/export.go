@@ -50,7 +50,7 @@ func BuildManifests(snapshots []module.ModuleSnapshot, apps []corecontracts.Work
 func buildManifest(s module.ModuleSnapshot, owners map[string]string, apps map[string]corecontracts.WorkspaceApp) (Manifest, error) {
 	d := s.Metadata
 	m := Manifest{
-		Schema: SchemaVersion, Key: s.Key, Area: d.Area, Version: d.Version,
+		Facades: maps.Clone(d.Facades), Core: d.Core, Schema: SchemaVersion, Key: s.Key, Area: d.Area, Version: d.Version,
 		Summary: d.Summary, DefaultGroup: d.DefaultGroup, Starter: d.Starter,
 		Conflicts: sortedNames(d.Conflicts), RuntimeRequires: sortedNames(d.RuntimeRequires),
 		// This is the namespace the module owns, not a claim that Configure

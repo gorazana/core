@@ -26,17 +26,12 @@ app_dir="$verification_root/nested/myapp"
 inventory_dir="$verification_root/inventory"
 inventory_module="github.com/gorazana-ci/inventory"
 logs_dir="$verification_root/logs"
-server_pid=""
 current_phase="preflight"
 mkdir -p "$logs_dir"
 
 finish() {
   local status=$?
   trap - EXIT
-  if [[ -n "$server_pid" ]]; then
-    kill "$server_pid" 2>/dev/null || true
-    wait "$server_pid" 2>/dev/null || true
-  fi
   # Keep diagnostic logs safe even if a regression prints the generated app key.
   python3 - "$app_dir" "$logs_dir" <<'PY' || true
 import pathlib
@@ -152,74 +147,22 @@ PY
 
 run_logged "$app_dir" "compile the bare application" bare-build \
   go build -o "$verification_root/myapp-server" .
-server_port="$(python3 - <<'PY'
-import socket
-with socket.socket() as sock:
-    sock.bind(("127.0.0.1", 0))
-    print(sock.getsockname()[1])
-PY
-)"
 current_phase="serve bare GET/HEAD and manifest requests"
-(
-  cd "$app_dir"
-  exec env APP_HOST=127.0.0.1 APP_PORT="$server_port" "$verification_root/myapp-server"
-) >"$logs_dir/bare-server.log" 2>&1 &
-server_pid=$!
-python3 - "$server_port" "$app_dir" <<'PY'
-import json, pathlib, sys, time, urllib.error, urllib.request
-port, app = sys.argv[1], pathlib.Path(sys.argv[2])
-class NoRedirect(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        return None
-opener = urllib.request.build_opener(NoRedirect)
-def request(path, method="GET"):
-    req = urllib.request.Request("http://127.0.0.1:" + port + path, method=method)
-    try:
-        response = opener.open(req, timeout=3)
-    except urllib.error.HTTPError as error:
-        response = error
-    with response:
-        return response.status, response.headers, response.read()
-deadline = time.monotonic() + 90
-while True:
-    try:
-        status, headers, body = request("/")
-        break
-    except (urllib.error.URLError, TimeoutError, ConnectionError):
-        if time.monotonic() >= deadline:
-            raise AssertionError("bare application did not start within 90 seconds")
-        time.sleep(0.25)
-assert status == 200 and not headers.get("Location"), (status, headers.get("Location"))
-assert headers.get_content_type() == "text/html" and b"<main>" in body
-status, headers, body = request("/", "HEAD")
-assert status == 200 and not body and not headers.get("Location"), (status, len(body))
-assert request("/definitely-not-an-application-route")[0] == 404
-status, headers, body = request("/public/site.webmanifest")
-assert status == 200 and headers.get_content_type() == "application/manifest+json"
-assert body == (app / "public/site.webmanifest").read_bytes()
-manifest = json.loads(body)
-assert manifest["start_url"] == "/" and manifest["icons"]
-for icon in manifest["icons"]:
-    assert request(icon["src"])[0] == 200, icon["src"]
-print("Bare GET/HEAD are 200, unknown routes are 404, and manifest/icons are served.")
-PY
-kill "$server_pid"
-wait "$server_pid" 2>/dev/null || true
-server_pid=""
+python3 "$core_dir/.github/scripts/verify-bare-http.py" "$app_dir" "$verification_root/myapp-server" "$logs_dir/bare-server.log"
 
 run_logged "$verification_root" "generate a standalone inventory package" new-package \
-  "$gorazana_bin" new-package inventory --group records --org gorazana-ci --dir "$inventory_dir"
+  "$gorazana_bin" new-package inventory --group records --storage tenant --org gorazana-ci --dir "$inventory_dir"
 # Snapshot the authoring checkout: publication and type generation must leave it
 # untouched. The application gets a separate writable publication.
 python3 - "$inventory_dir" "$verification_root/inventory-source.json" <<'PY'
 import hashlib, json, pathlib, sys
 source, snapshot = map(pathlib.Path, sys.argv[1:])
 manifest = json.loads((source / "module.json").read_text())
-assert set(manifest["requires"]["modules"]) == {"tenancy"}, manifest["requires"]
+assert set(manifest["requires"]["modules"]) == set(), manifest["requires"]
 assert set(manifest["requires"]["bindings"]) == {
     "goravel.route", "goravel.gate", "goravel.log", "tenancy.database",
     "tenancy.operations", "security.tenant_permissions", "security.current_identity",
-    "security.permission_checker", "workspace.registry",
+    "security.permission_checker", "workspace.registry", "workspace.actors",
 }, manifest["requires"]
 assert not any(binding.startswith("access.") for binding in manifest["requires"]["bindings"])
 assert manifest["ui"] == {"react": []}, manifest.get("ui")

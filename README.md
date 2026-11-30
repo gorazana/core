@@ -1,354 +1,255 @@
 # Gorazana core
 
-The enterprise core for [Goravel](https://www.goravel.dev/) 1.18: composition
-root, module registry and lifecycle, tenant-aware persistence foundations,
-HTTP and Inertia response handling, shared contracts, permissions, module
-tooling and the shared React UI kit with design tokens. **It contains no
-module.** Identity, tenancy, settings, licensing and business capabilities
-are separate packages under `github.com/gorazana/*`.
+Build a Goravel application from independently versioned Go packages. Core supplies the application bootstrap, module registry, service contracts, HTTP and Inertia integration, database foundations, shared frontend resources and the `gorazana` CLI. A bare app boots with an empty module list. Add Defender for sign-in, Tenancy for multiple organisations, or a package of your own.
 
-## Create a Gorazana application
+**v0.6 release line** · **Go 1.26.11** · **Goravel v1.18.0** · **Node.js 22** · **Native target Wails v3.0.0**
 
-Use Go **1.26.11 or newer**, Git, Node **22 or newer** and npm. Keep the
-`tygo` executable on `PATH` for frontend type generation.
+[Build your first app and package](docs/getting-started.md) · [Set up your machine](#set-up-your-machine) · [Upgrade an app](#upgrade-an-app) · [Develop a package](#develop-a-package) · [Native modes](#native-modes)
 
-```bash
-go run github.com/gorazana/core/cmd/gorazana@latest new myapp
-```
+## Set up your machine
 
-To select this release explicitly:
+Install Go **1.26.11**, Node.js **22** with npm, and Git. For private repositories, sign in with a GitHub account that has read access to core and the packages you use. Go's `GOPRIVATE` setting keeps matching private module names away from the public module proxy and checksum database. [Go downloads](https://go.dev/dl/) · [Node.js 22 downloads](https://nodejs.org/download/release/latest-v22.x/) · [Git downloads](https://git-scm.com/downloads)
+
+On Linux or macOS, install GitHub CLI for the sign-in commands below. The setup preserves existing private-module patterns. [GitHub CLI installation](https://cli.github.com/)
 
 ```bash
-go run github.com/gorazana/core/cmd/gorazana@v0.4.0 new myapp
-```
-
-For local development, run these commands from the core checkout.
-
-```bash
-go install github.com/gzuidhof/tygo@v0.2.21
-go run ./cmd/gorazana new ../myapp --core .
-```
-
-`new` creates the target directory from the Goravel **v1.18.0** skeleton,
-installs core, creates `.env`, generates the application key and runs
-migrations. It then runs `npm ci`, generates frontend types and glyphs and
-builds the frontend. Use `--skip-frontend` to skip the npm steps. Use
-`--core <checkout>` to link a local core checkout through a Go replacement.
-The application Go module is the target directory name (`myapp` in the
-example). Successful setup prints concise stages; a failed stage reports its
-command and diagnostics. The generated application key is never printed.
-Run `go run .` from the generated application directory to start it after
-the full setup.
-
-## CLI commands
-
-| Command | Purpose |
-| --- | --- |
-| `gorazana new` | Create and initialize a Gorazana application |
-| `gorazana install` | Turn an existing Goravel 1.18 application into a Gorazana application |
-| `gorazana add` | Install packages in a real application, including dependencies |
-| `gorazana remove` | Remove managed packages while retaining their data |
-| `gorazana new-package` | Generate a standalone module package |
-| `gorazana testbench` | Create a real application, link local packages and run their tests |
-
-Install this release with `go install github.com/gorazana/core/cmd/gorazana@v0.4.0`
-and keep Go's bin directory on `PATH`. You can also replace `gorazana` in the
-examples with `go run github.com/gorazana/core/cmd/gorazana@v0.4.0`. Use the
-same tag for the tool and `--version` where applicable.
-
-For private Gorazana repositories, authenticate Git before running the tool:
-
-```bash
-gh auth login
+gh auth login --hostname github.com --git-protocol https --web
 gh auth setup-git --hostname github.com
-export GOPRIVATE='github.com/gorazana/*'
+private_patterns="$(go env GOPRIVATE)"
+export GOPRIVATE="${private_patterns:+$private_patterns,}github.com/gorazana/*"
+go env -w GOPRIVATE="$GOPRIVATE"
+
+go install github.com/gzuidhof/tygo@v0.2.21
+go install github.com/gorazana/core/cmd/gorazana@v0.6.0
+go_bin="$(go env GOBIN)"
+export PATH="${go_bin:-$(go env GOPATH)/bin}:$PATH"
+gorazana doctor
 ```
 
-If you already use `GOPRIVATE`, append `github.com/gorazana/*` to its
-comma-separated patterns. GitHub Actions needs `GORAZANA_CI_TOKEN` with
-read access to the required private repositories; configure it as an
-organization or repository secret. On GitHub Free, private repositories
-need repository secrets because organization secrets are unavailable to them;
-see [GitHub's secret access documentation](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets).
+Keep the Go bin directory on your shell's startup PATH. `doctor` checks the Go version, Node, npm, Git, tygo, private-module patterns and noninteractive access to the core repository. If Git reports “repository not found” for a private package, confirm the signed-in account can read that repository, then run `git ls-remote https://github.com/gorazana/core.git HEAD` in the same shell.
 
-## Install core in an application
+### Windows without winget or GitHub CLI
+
+1. Download the Go 1.26.11 MSI, the Node.js 22 Windows installer and Git for Windows. Include **Git Credential Manager** in the Git installation. Open a fresh PowerShell window. [Git for Windows](https://gitforwindows.org/) · [Git Credential Manager](https://github.com/git-ecosystem/git-credential-manager)
+2. Run the following commands. The first Git request opens the credential manager's GitHub sign-in flow when credentials are missing. Complete that browser sign-in with an account that can read the private repositories.
+3. Enable **Developer Mode** in Windows Settings to create local symbolic links. The bench uses a directory junction as its fallback for linked local package directories. Keep the Go bin directory in your user PATH for new terminals.
+
+```powershell
+git ls-remote https://github.com/gorazana/core.git HEAD
+$patterns = @((go env GOPRIVATE), 'github.com/gorazana/*') | Where-Object { $_ }
+go env -w "GOPRIVATE=$($patterns -join ',')"
+go install github.com/gzuidhof/tygo@v0.2.21
+go install github.com/gorazana/core/cmd/gorazana@v0.6.0
+$goBin = go env GOBIN
+if (-not $goBin) { $goBin = Join-Path (go env GOPATH) 'bin' }
+$env:Path = "$goBin;$env:Path"
+gorazana doctor
+```
+
+If PowerShell's execution policy prevents running `npm.ps1`, use `npm.cmd` for interactive npm commands. The app and package workflows below also run in Git Bash.
+
+## Create and run an app
+
+From a directory where you want the new app to live:
 
 ```bash
-# in a fresh Goravel 1.18 application
-gorazana install --dry-run --version v0.4.0
-gorazana install --version v0.4.0
-cp .env.example .env && go run . artisan key:generate
-go run . artisan migrate
-npm ci && npm run types && npm run glyphs && npm run build
+gorazana new myapp
+cd myapp
+gorazana serve -v
 ```
 
-The installer reads the application's `go.mod` and requires a stable
-`github.com/goravel/framework v1.18.x`. An unsupported version is refused
-before files are changed, with a message such as:
+Open **http://127.0.0.1:3000/** with the default generated settings. Stop the server with Ctrl+C. `new` fetches the Goravel v1.18.0 skeleton, writes the composition and config, creates `.env`, generates the key, migrates SQLite and prepares the frontend. `gorazana new` with no arguments opens the setup prompts in an interactive terminal. For scripts use `--no-interaction` and provide the directory.
 
-```text
-Gorazana core v0.4.0 supports Goravel 1.18; this app uses v1.19.0
-```
+| Task | Command |
+| --- | --- |
+| Create a bare SQLite app | `gorazana new myapp --profile bare --storage sqlite` |
+| Defer frontend setup | `gorazana new myapp --skip-frontend`, then run `npm ci` and `gorazana build` in the app |
+| Use PostgreSQL | Configure `DB_HOST`, `DB_DATABASE`, `DB_USERNAME` and optional `DB_PORT`, `DB_PASSWORD`, then run `gorazana new myapp --storage postgres` |
+| Create an app with a package profile | `gorazana new school --profile education` |
+| Install sign-in and permissions | `gorazana add defender@v0.3.0` |
+| Install multi-organisation support with its provider | `gorazana add defender@v0.3.0 tenancy@v0.3.0` |
+| Install a third-party package | `gorazana add github.com/myorg/invoices@v0.1.0` |
+| Remove a managed package | `gorazana remove invoices` |
+| Regenerate types, routes, glyphs and production frontend assets | `gorazana build` |
+| Run pending app migrations | `gorazana migrate` |
+| Start the application | `gorazana serve` |
 
-Core and newly generated packages remain pinned to **Goravel v1.18.0**.
+Run the package, build, migrate and serve commands from the app root, or supply `--dir <app>`. The `education` profile selects **core v0.6.0, Defender v0.3.0 and Tenancy v0.3.0** as a single pinned set. Each core minor release must retest the profile's package resolution, migrations and composed app before its pins advance. [Profile pins](profiles/education.json)
 
-The installer moves the files it replaces (`main.go`, `bootstrap/`,
-`config/`, `app/`, `routes/`, `database/`, `resources/`, `tests/` and
-frontend tooling) to `.gorazana-backup/<time>/`. It writes an empty module
-list, publishes the UI kit to `core/resources` and requires core. The bare
-app boots, migrates and serves a home page at `/`. `/login` appears once
-defender is installed. The installer also publishes
-`/public/site.webmanifest` and its icons, preserving an existing host manifest.
+### Install into an existing Goravel app
 
-Existing options remain available:
+From a fresh Goravel app, inspect the plan before replacing skeleton files. Use the v1.18.0 skeleton for this release. The installer moves replaced originals under `.gorazana-backup/<timestamp>/`.
 
 ```bash
-gorazana install --dir /path/to/app --version v0.4.0
-gorazana install --dir /path/to/app --replace /path/to/core
+gorazana install --version v0.6.0 --dry-run
+gorazana install --version v0.6.0
+# For a fresh app with no .env yet:
+cp .env.example .env
+go run . artisan key:generate
+gorazana migrate
+npm ci
+gorazana build
 ```
 
-## Add or remove application packages
+Keep an existing app's configured `.env` and key. To develop against a checkout, use `gorazana new myapp --core ../core` or `gorazana install --replace ../core`. Release upgrades require a released dependency in go.mod.
 
-Run these commands from an application created with `new` or `install`:
+### Where is the core code?
+
+| Location | What the app uses |
+| --- | --- |
+| `go.mod`, `go.sum` | The selected core and companion Go module versions and checksums. Use your editor's **Go to Definition** to inspect backend source, or run `go list -m -f '{{.Dir}}' github.com/gorazana/core`. |
+| `go env GOMODCACHE` | The Go module download cache. For a repository-local copy used by Go's vendor mode, run `go mod vendor` in the app. Make durable changes in the package's own repository. |
+| `main.go`, `bootstrap/`, `config/`, `app/facades/`, frontend tooling | Installer-published host files. `bootstrap/modules.go` selects the descriptors the app activates. `app/facades` reexports core accessors for app code. |
+| `core/resources/` | Published React components, translations, design tokens and assets. The frontend build consumes these app-local files. Core's Go source continues to resolve through Go modules. |
+| `modules/<group>/<key>/` | Package source snapshot used by frontend and generators. The Go backend uses the selected package dependency. The bench links a local checkout instead. |
+| `modules.lock.json`, `.gorazana/packages.json` | Module composition/provenance, core publication digests and package ownership. Commit these with the app. |
+
+`add` checks declared core ranges and resolves dependencies before publication. It registers providers in dependency order, refreshes the frontend, builds and migrates. The repository named Defender exports the module key `access`. Tenancy consumes neutral security bindings; an app can select another compatible provider. Install all required providers together when starting from a bare app. In particular, a plain package can still require identity and permission services.
+
+`remove` unregisters the selected package and removes its unchanged owned files. It retains tables and migration history for reactivation. The command reports dependencies or edited owned files that need attention. After a failed post-verification migration, fix the reported cause and run `gorazana migrate`.
+
+## Upgrade an app
+
+From an installed app using a released core dependency:
 
 ```bash
-gorazana add tenancy
-gorazana add github.com/acme/inventory@v1.2.3
-gorazana remove inventory
-# Optional for either command: --dir /path/to/app
+gorazana upgrade --to v0.6.0 --dry-run
+gorazana upgrade --to v0.6.0
 ```
 
-`add` uses `go get` to acquire the requested package and resolves its hard
-module dependencies before registering descriptors in dependency order.
-Official packages accept short names (`tenancy`, `defender`, `access`, `native`),
-`gorazana/<name>` or full Go module paths. The `access` key belongs to the
-`defender` repository. Adding `defender` (or `access`) installs identity and
-permissions for a landlord-only app. Add Tenancy explicitly when you need
-multiple organisations: `gorazana add defender tenancy`. Tenancy requires
-provider-neutral `security.*` contracts; it does not select an identity
-implementation for you. Pass another compatible provider in the same command
-to use Tenancy without Defender. The selected provider is registered first.
-For third-party dependencies whose module keys do
-not identify a Go repository, provide their package paths in the same
-`add` command. A selected dependency is reused before querying a newer
-version.
+1. Review the current and target versions, changelog and path-by-path plan. The CLI uses GitHub's comparison when available and can compare downloaded source trees. A dry run can download modules into Go's cache without changing the app.
+2. Resolve incompatible packages before proceeding. The command names the installed package, its core range and the proposed version. Upgrade the package to a compatible release or select a core version it supports. An implicit latest target never crosses a core major; opt in with `--to`.
+3. Core compares the old published bytes, new release and app copy. Unchanged files update, independent edits merge, and changes to the same lines produce `.orig` (your original) and `.rej` (incoming). Resolve the app file, remove its `.rej` to accept the result, and rerun with the same target. An empty incoming file can represent an upstream deletion. This also applies to bootstrap, config, main, tools and frontend configuration; app module lists and custom settings participate in the merge.
+4. The CLI updates the Go requirement, tidies dependencies and records the target publication in `modules.lock.json`. It runs types, glyphs, build and migrate, reporting the changed files and migration results. If a later stage fails, correct its cause and repeat the same command to resume. For an old lock without hashes, the upgrader reconstructs the old release; an unavailable baseline or an ambiguous edit is reported before overwriting app content.
 
-Package source is published as a writable, owned snapshot under
-`modules/<group>/<key>`. Go continues to resolve backend code from the
-selected package; the snapshot supplies frontend and generator inputs.
-The command synchronizes modules, generates types/routes and glyphs,
-builds the frontend and application, and then runs migrations. Core and
-Goravel version checks prevent package acquisition from changing the
-application's core source or its Goravel **v1.18.0** pin. Existing Go and
-toolchain directives are preserved.
-
-`remove` unregisters a package, removes its owned source and Go dependency,
-and regenerates and builds the remaining app. Database tables and migration
-history are retained; it never runs down migrations. Retained lifecycle
-metadata allows the same package to be added again. A removal is refused
-when another installed module requires the package, the package is a
-protected base module, or owned files have local edits. Include dependent
-non-base packages in the same removal when retiring them together.
-
-These commands manage packages installed through `gorazana add`. They
-preserve and refuse to overwrite unmanaged modules or custom bootstrap
-composition; reconcile those explicitly before adopting this workflow.
-If verification fails, managed source changes are restored. If a migration
-fails after verification, the verified installation remains in place so
-that you can fix the migration and run `go run . artisan migrate` again.
-
-### Native targets
-
-The target hooks add a second entry point to the same application. With a Core
-version containing these hooks, `gorazana add native` publishes the Native
-package's `cmd/native/main.go`, tagged configuration and asset packages,
-`Taskfile.native.yml`, build configuration and role-named icon placeholders.
-The four configured modes are `local`, `client`, `remote-db` and `synced`.
-Goravel remains **v1.18.0** and Native pins **Wails v3.0.0**.
-
-Target files are declared by `kind: "target"` and `target.files` in `module.json`.
-Core renders the application module/name into those files and records their
-ownership. An unmanaged destination or a locally edited owned file stops the
-operation; failed verification restores source. Removal deletes only unchanged
-owned files and preserves other host files and application data. Testbench
-`add` uses the same target renderer for a local checkout.
-
-See [the target hook contract](docs/targets.md) for in-process handler, runner,
-configuration and data-path APIs and [target metadata](docs/module-targets.md)
-for publication ownership and explicit sync opt-in. Embedded modes disable the HTTP listener;
-the ordinary web entry point retains its existing lifecycle. Native's synced
-mode has a documented headless proof, not a production replication service.
-Window, WebView session/origin and interactive desktop checks remain a separate
-desktop gate.
-
-## Translations without Localisation
-
-Core reads the embedded catalogues of registered modules when the
-Localisation package is absent. Page messages include the shared core
-catalogue and the page owner's selected messages. Lookup uses the requested
-regional locale, its language, then English for each missing or empty entry.
-An explicit request locale takes precedence over weighted `Accept-Language`.
-
-Installing a translator or locale resolver keeps that binding authoritative.
-The fallback does not register a substitute Localisation service or keep
-request-specific labels in a process-wide cache.
-
-## Generate a package
+## Develop a package
 
 ```bash
-gorazana new-package inventory --group records
-# Optional: --org <GitHub owner> --dir <target directory>
+gorazana new-package invoices --group finance --org myorg
+# For records owned by an organisation:
+gorazana new-package projects --group work --storage tenant --org myorg
 ```
 
-This writes a standalone Go module with a descriptor and manifest,
-providers, contracts, domain and use cases, tenant persistence and
-migrations, HTTP routes, a React page, tests, a README and CI. Its read-only
-Items example uses the shared PageHeader, DataTable and EmptyState components.
-Both `new-package` and the application command `make:module` use the same
-N25-conforming templates.
+`--group` selects the installation folder; `--org` sets the GitHub owner in the generated Go module path. `--dir` changes the output folder. **Plain storage is the default.** Its example uses ordinary Goravel ORM tables, migrations and permission seeders. Tenant storage uses the current tenant's database and tenant migrations. Both examples declare the neutral contracts they actually consume. Production hosts choose providers for those contracts.
 
-The generated `go.mod`, README testbench instructions and CI use the core
-version used to build the CLI: a published release keeps its exact tag, and
-an `@main` build keeps its exact Go pseudo-version. A local development build
-falls back to `v0.4.0`. Use the local `--core` testbench workflow below when
-developing changes before they are published. Generated packages keep Go
-**1.26.11** and Goravel **v1.18.0**.
+| Package path | Responsibility |
+| --- | --- |
+| `module.go`, `module.json`, `permissions.go` | Runtime descriptor, portable metadata and the package permission catalogue. |
+| `domain/`, `contracts/` | Domain records and validation; interfaces such as the repository port. Keep framework-specific persistence outside this layer. |
+| `usecases/` | Authorize each operation, validate business input and invoke the port. Unit-test against an in-memory implementation. |
+| `database/` | Entities, mappers, repository implementation, ordinary or tenant migrations, and seeders for plain storage. |
+| `providers/`, `facades/` | Bind concrete services and expose typed accessors. Generated packages expose their controller through the declared facade. |
+| `http/controllers/`, `http/props/`, `routes/` | Translate requests into use cases, build typed Inertia page props and register owned routes. |
+| `resources/js/pages/`, `resources/lang/` | Page source and tests, plus language catalogues. Compose the shared kit's components and tokens; keep custom visual primitives in the kit. |
+| `_testbench/feature/`, `.github/workflows/` | Tests that need a booted app, and CI that runs the package in a bench. |
 
-A generated package requires Tenancy. Tenancy requires the core security
-contracts supplied by Defender or another compatible identity provider.
-The example below selects Defender explicitly. Clone those packages alongside
-the generated checkout and use the testbench workflow below. Feature tests live in `_testbench/` because they
-need an application to boot; standalone Go package tests do not run them.
+For example, listing invoices requires `invoices.items.view`; saving requires `invoices.items.edit`. The form is **module.resource.action**. Check permissions in the use case so another HTTP or job entry point enforces the same rules. A tenant repository obtains the request's tenant scope before reading or writing.
 
-Generated GitHub Actions CI checks out the package, defender and tenancy,
-then runs the core CLI at that same version for testbench `init`, `add` and
-`test`, followed by lint. The test gate builds production
-assets before running tests. Configure `GORAZANA_CI_TOKEN` with read
-access to core, defender and tenancy; the workflow configures Git through
-`gh auth setup-git --hostname github.com`.
+### Package manifest
 
-### Declare UI support
+Start with the generated `module.json` and update it alongside the Go descriptor when a package gains a dependency, permission, route or other contribution. For example, a plain invoices package declares the `invoices_items` table under `tables.landlord`; its tenant variant declares its table under `tables.tenant`.
 
-Generated modules declare the current React kit in their manifest:
+| Fields | What to declare |
+| --- | --- |
+| `schema`, `key`, `version`, `defaultGroup` | Use schema `1`, a unique module key, the package's semantic version (e.g. `0.1.0`) and a default installation group. For invoices, `defaultGroup: "finance"` places it under `modules/finance/invoices/`. |
+| `core`, `starter` | `core` is the Gorazana core API range checked on install and upgrade. For example, `"^0.6.0"` accepts stable v0.6.x. Older manifests may omit it. `starter` records the legacy starter compatibility range. The exact Go build dependency belongs in `go.mod`. |
+| `requires`, `enhances`, `conflicts`, `runtimeRequires` | Under `requires`, list mandatory module keys and service bindings in `modules` and `bindings`. `enhances` names optional integrations using those same two fields. `conflicts` names incompatible module keys. `runtimeRequires` lists bindings needed at runtime. |
+| `provides`, `facades` | List implemented bindings and shared core ports in `provides.bindings` and `provides.corePorts`. An optional facade maps an exported Go accessor to a provided binding, e.g. `{"Controller":"invoices.controller"}`. |
+| `configRoot`, `env`, `settings` | Set the config root to the module key. List setting keys and describe each environment variable with its name, optional static default, and required/secret flags. Keep deployment values out of the manifest. |
+| `permissions`, `tables`, `migrations`, `seeders`, `routes` | Name the permissions the host can grant. Group owned tables and migration signatures by `landlord` or `tenant`, seeders by `required` or `demo`, and route patterns by `web`, `api` or `admin`. |
+| `ui`, `launcher`, `icons` | Map each supported UI stack to its declared special pages. List launcher contribution keys and icon names for the host. |
+| `registries`, `data` | List contributed `jobTypes`, `auditTypes`, `features`, `scheduledTasks` and `sequences`. Use `data.retainable` to describe whether owned data can survive removal. |
+| `kind`, `autoWith`, `target`, `sync` | Ordinary packages omit `kind`. Glue packages declare `"glue"` and at least two module keys in `autoWith`. Target packages declare `"target"` and describe their published target files. Use `sync` to opt specific entities into a sync contract. |
+| `area`, `title`, `summary`, `catalogue`, `licences`, `legacyNames`, `vocabulary` | Describe how the package appears in the catalogue. Name its translation catalogue, list licence files relative to the package root and record former names. Set the vocabulary to `neutral` or `industry:<name>`. |
 
-```json
-"ui": {"react": []}
-```
+[Manifest schema and validation](console/moduletools/catalogue/manifest.go) · [Target and sync field reference](docs/module-targets.md)
 
-An empty array means the module supports React and requires no named special
-page files. A declaration such as `"react": ["Designer", "reports/Preview"]`
-requires `ui/react/Designer.tsx` and `ui/react/reports/Preview.tsx` in the
-package. Add operations check these files before publication. An explicit
-UI map that omits React is refused by the current React application;
-omitting the entire field keeps legacy packages compatible.
+Use `github.com/gorazana/core/contracts` for shared ports. In app code use the generated `<app-module>/app/facades`; when integrating a specific package use its typed facade, for example Defender's `Accounts()` or Tenancy's `Manager()`. Cross-package code that only needs current identity or permission checks can resolve the corresponding core contract without importing a concrete identity provider.
 
-Special-page declarations validate source availability. Rendering and
-navigation continue to use the application's existing page registration.
-Module pages customize shared core components through their supported options.
+Current generated React pages use the shared PageHeader, DataTable and EmptyState. `"ui":{"react":[]}` declares React support. Named special pages in this declaration are checked at install time. The described-page contract and separate React kit are under development; their scope and migration sequence are in the [UI plan](docs/ui-react-plan.md).
 
-## Test packages in a real application
+### Test on a bench
 
-Run all commands from one working directory. The default application is
-**`./.testbench/app`**. Use `--dir <app directory>` to select another location
-for any testbench subcommand.
+From the package checkout:
 
 ```bash
-git clone https://github.com/gorazana/defender.git ../defender
-git clone https://github.com/gorazana/tenancy.git ../tenancy
-
-gorazana testbench init --version v0.4.0
-gorazana testbench add ../defender ../tenancy ./inventory
-gorazana testbench test ./inventory
-gorazana testbench serve
-# When finished:
+gorazana testbench init --version v0.6.0
+gorazana testbench add .
+gorazana testbench test .
+gorazana testbench serve -v
+# After stopping the server, remove the disposable app if finished:
 gorazana testbench reset
 ```
 
-`init` shares application setup with `new`. It clones the Goravel skeleton
-at **v1.18.0**, installs core, creates `.env`, generates an application key,
-runs migrations and prepares the frontend. It refuses to overwrite an
-existing app.
+The bench is a real marked app under `.testbench/app`. Use `--dir` consistently for a different bench or `testbench init --core ../core` for an unpublished core checkout. The CLI links local packages using Go replacements and filesystem links. `test` verifies the registered checkout, builds the frontend, runs package Go checks and Vitest, and copies `_testbench/` into the app to run its feature tests. `serve` uses `127.0.0.1:3000` by default. `reset` removes the marked app and leaves the package checkout in place.
 
-`add` takes one or more package checkouts and sorts their hard dependencies
-automatically. It adds
-Go `require` and local `replace` directives, links each checkout at
-`modules/<defaultGroup>/<key>`, and registers its descriptor in
-`bootstrap/modules.go`. It then tidies Go dependencies, generates
-types/routes and glyphs, builds the app and migrates. Re-adding the same
-package does not duplicate its descriptor. Defender's repository name is
-`defender`; its module key is still `access`.
+The bench reports which missing test contracts it supplies. The identity fixture has one test identity with the permissions declared by the installed packages. The organisation fixture has one fixed organisation for tenant-scoped work. Real package providers take precedence for their bindings. To exercise the real composition, add the provider checkouts with your package, e.g. `gorazana testbench add ../defender ../tenancy .`. The CLI supplies `GORAZANA_TESTBENCH=1` for marked bench commands. Deployed apps must install actual providers; keep fixtures and this environment setting out of production.
 
-`test` first verifies that the selected checkout is the app's registered,
-linked Go replacement. A missing, version-specific or divergent replacement
-is refused before preparation or feature-test copying. It then runs `go vet`
-and uncached `go test` for the selected package.
-It copies `_testbench/` to `tests/packages/<key>/`, rewrites Go imports
-from the placeholder `app/...` to the application's module path, runs those
-feature tests, and runs Vitest for the linked package. Vitest defaults to
-two workers with a minimum of one; set `TESTBENCH_WORKERS` to change the
-maximum. Test failures return a nonzero exit status.
+### Publish and maintain a package
 
-Both `test` and `serve` refresh types/routes and glyphs and build the
-production frontend first. Missing canonical test setup and browser-manifest
-assets are repaired, preserving existing host files. All bench children,
-including Go commands launched by npm, use `GOWORK=off`. Source-redirection
-flags (`-modfile`, `-overlay`) and vendoring are refused so that package
-gates test the checkout whose identity was checked.
-
-`serve` starts the prepared app on `127.0.0.1:3000`
-(`APP_PORT` can select another port). `reset` removes the marked testbench
-application. Initialize it again to return to the bare core. Linked package
-checkouts stay in their original directories.
-
-### Develop core locally
-
-From the core checkout:
+For a local integration before publication, keep the package and app in sibling directories. From a fresh app with a real identity provider installed:
 
 ```bash
-go run ./cmd/gorazana new-package inventory --group records --dir .testbench/inventory
-go run ./cmd/gorazana testbench init --core .
-go run ./cmd/gorazana testbench add ../defender ../tenancy .testbench/inventory
-go run ./cmd/gorazana testbench test .testbench/inventory
+go mod edit -replace=github.com/myorg/invoices=../invoices
+gorazana add github.com/myorg/invoices@v0.0.0
 ```
 
-`--core` selects a local core checkout for installation and a local Go
-replacement. Reinitialize the disposable app after changing embedded
-resources or application stubs so they are republished. Package source
-changes are visible through the package links.
+This development-only replacement points Go at your checkout. Use a released package version and omit the replacement for deployed builds. A bench is the simpler choice for continuous edits because it links the package frontend as well.
 
-## Layout
+Give the package a repository matching its `go.mod` path, run its standalone and bench gates, commit the source and workflow, push the reviewed commit, then tag it `v0.1.0` when CI passes. Consumers install it with `gorazana add github.com/myorg/invoices@v0.1.0`. Publish a new immutable tag for each subsequent release. The [worked example](docs/getting-started.md) includes the Git commands.
 
-| Path | What |
+For private GitHub Actions jobs, configure a read-only credential that can fetch every required private dependency. Set the repository Actions secret **GORAZANA_CI_TOKEN**. Where supported by the workflow, **GORAZANA_READ_TOKEN** is the fallback (`secrets.GORAZANA_CI_TOKEN || secrets.GORAZANA_READ_TOKEN`). On GitHub Free, configure these secrets per private repository; ensure any package repository's generated workflow has the credential it references. [GitHub Actions secret access](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets)
+
+When a new core major exists, start on a clean package branch. Run `gorazana upgrade-package --to v2` to update the core import path to `github.com/gorazana/core/v2`, the Go requirement and manifest range. The tool runs Go build, vet and tests. On a compiler or test failure, the migrated source stays in the checkout so you can adapt changed APIs and rerun the gates. Then test the package on a bench built against that major. The example describes the migration mechanism; v2 is a future version.
+
+## Release policy and ecosystem
+
+| Core version | Supported Goravel version | Status |
+| --- | --- | --- |
+| v0.x | Exactly v1.18.0 | Pre-1.0 release line. |
+| v1.0.0 (planned) | Exactly v1.18.0 under the current pin | Follows the shared UI kit and the first package wave. |
+
+The **core major follows the Goravel major**. Core 1.x belongs with Goravel 1.x. A future move to Goravel 2.x will introduce core 2.x and the Go import path `github.com/gorazana/core/v2`.
+
+Core minor and patch versions follow Gorazana's own release cycle. Minor releases add features and patch releases deliver fixes. Both preserve package contracts within the same core major.
+
+| Project | Role and status |
 | --- | --- |
-| `module/` | Module descriptors, registry, phases and lifecycle |
-| `contracts/`, `blocks/` | Framework-free ports and shared types |
-| `facades/`, `database/`, `http/`, `session/`, `authz/` | Goravel adapters and foundations |
-| `workspace/` | Launcher, preferences and workspace pages |
-| `console/` | Application commands and module tooling |
-| `resources/` | Shared UI kit, design tokens, translations and brand assets |
-| `installer/`, `cmd/gorazana/` | Installer and CLI |
-| `testbench/` | Native Go package-development testbench |
-| `stubs/` | Application files published by the installer |
+| [core](https://github.com/gorazana/core) | Application foundations, contracts, CLI and installer. This guide targets v0.6. |
+| [defender](https://github.com/gorazana/defender) | Identity, sign-in and permissions, including landlord-only apps. Module key `access`. |
+| [tenancy](https://github.com/gorazana/tenancy) | Organisation lifecycle, membership and scoped data. Pairs with a provider of the core security contracts. |
+| [native](https://github.com/gorazana/native) | Wails v3.0.0 target and a second application entry point. Desktop window checks and mobile support have separate gates. |
+| [ui-react](https://github.com/gorazana/ui-react) | Separate React kit in progress. Follow the [UI implementation plan](docs/ui-react-plan.md) for scope and milestones. |
 
-Core was extracted from `elcomware/enterprise-starter` at `d1e7d9d1`.
+### Native modes
 
+`gorazana add native` publishes the target entry point, tagged config, build tooling and role-based icon placeholders. The target uses the same app routes and services. Select the mode in configuration.
 
-## Identity provider contracts (v0.4)
+| Mode | Execution and data |
+| --- | --- |
+| `local` | Run the app in-process with SQLite in the OS app-data directory. Works offline. |
+| `client` | The native window opens a remote Gorazana server. Cache and device settings stay local. |
+| `remote-db` | Run the app in-process; connect to a remote PostgreSQL database. |
+| `synced` | Local app and SQLite with online synchronization. The current scope proves one slice; production replication is separate work. |
 
-Tenancy uses `security.landlord_accounts`, `security.tenant_accounts`,
-`security.current_identity`, `security.permission_checker` and
-`security.tenant_permissions` from `core/contracts`. A provider declares these
-exact bindings; portable manifests require the contracts without naming that
-provider's module. Core rejects missing or competing providers and derives the
-installed dependency order from the actual bindings.
+[Native brief](docs/native-brief.md) · [Runtime target hooks](docs/targets.md) · [Target files and ownership](docs/module-targets.md)
 
-The landlord binding implements both `LandlordAccounts` and
-`LandlordAccountDirectory`. Its batched, credential-free lookup replaces direct
-reads of an identity provider's tables. Membership checks reject deleted or
-inactive accounts and propagate storage failures. Tenancy owns its membership
-rows and preserves them when removing the former identity-table foreign key.
-Defender retains the old `access.*` account aliases for older consumers.
+## CLI help and maintenance
 
-`testdata/fakeauth` is an intentionally test-only alternative using independent
-state. Its README describes the Tenancy contract proof. It is not an application
-identity provider and must not be installed in a deployed app.
+Run `gorazana list` for the app, package, testbench and self commands, or `gorazana help testbench add` for arguments and examples. `-v` includes subprocess output, `-vv` adds commands and `-vvv` adds paths. `-q` suppresses progress, `--no-ansi` and `NO_COLOR` disable styling, and `-n` or `--no-interaction` disables prompts.
+
+| Command | Result |
+| --- | --- |
+| `gorazana doctor` | Check tooling, Git authentication and platform prerequisites. |
+| `gorazana version` | Print CLI, core and supported Goravel versions. |
+| `gorazana self-update v0.6.0` | Install a selected CLI version. Omit the version for latest. |
+| `gorazana self-remove` | Remove the running CLI executable; Go caches remain available. |
+| `gorazana completion bash` | Print a shell completion script. Supported shells are bash, zsh, fish and powershell. |
+
+For the current Bash session use `source <(gorazana completion bash)`. In PowerShell, run `gorazana completion powershell | Out-String | Invoke-Expression` to load the CLI-generated completion script.
+
+## Additional references
+
+- **Translations.** Core uses registered modules' embedded catalogues with regional locale, language and English fallback. An installed translator or locale resolver owns its binding. The page payload includes shared and page-owner messages.
+- **Identity providers.** Core requires one selected provider for a binding. Tenancy consumes the neutral landlord accounts, tenant accounts, current identity, permission checker and tenant permissions contracts. [Contract verification](docs/development/auth-contracts-verification.md)
+- **Source layout.** `module/` owns lifecycle and registry, `contracts/` and `blocks/` own shared ports and types, `facades/`, `database/`, `http/` and `authz/` contain adapters, `workspace/` builds workspace views, and `console/` hosts app tooling. The installer publishes `stubs/` and `resources/`; `testbench/` manages disposable hosts.

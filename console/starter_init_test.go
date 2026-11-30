@@ -173,7 +173,9 @@ func TestStarterInitRefusesProduction(t *testing.T) {
 // typed runs a form on scripted key presses instead of a terminal.
 func typed(keys string) func(*huh.Form) error {
 	return func(f *huh.Form) error {
-		return f.WithInput(strings.NewReader(keys)).WithOutput(io.Discard).Run()
+		// This helper supplies terminal key presses, even when the host test
+		// runner sets TERM=dumb and huh otherwise chooses line-based input.
+		return f.WithAccessible(false).WithInput(strings.NewReader(keys)).WithOutput(io.Discard).Run()
 	}
 }
 

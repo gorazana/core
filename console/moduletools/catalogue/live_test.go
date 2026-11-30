@@ -7,6 +7,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -36,44 +37,44 @@ func TestDecodeDescriptionsRequiresOneStrictUniqueManifestArray(t *testing.T) {
 	}
 }
 
-func TestDescribeLiveFailureDoesNotExposeChildOutput(t *testing.T) {
-	// A synthetic executable stands in for a failed build/configuration
-	// process. Its stderr must not become a portable diagnostic because
-	// module initialization can include deployment values in errors.
-	bin := t.TempDir()
-	if err := os.WriteFile(filepath.Join(bin, "go"), []byte("#!/bin/sh\nprintf '%s\\n' 'synthetic-private-configuration' >&2\nexit 23\n"), 0700); err != nil {
-		t.Fatal(err)
+// describeFixture supplies a real Go entry point for the same go run command
+// on every host. Its output and status are controlled independently.
+func describeFixture(t *testing.T, output string, fail bool) string {
+	t.Helper()
+	t.Setenv("GOWORK", "off")
+	dir := t.TempDir()
+	source := "package main\nimport \"fmt\"\nfunc main(){fmt.Print(" + strconv.Quote(output) + ")}"
+	if fail {
+		source = "package main\nimport (\"fmt\"; \"os\")\nfunc main(){fmt.Fprint(os.Stderr," + strconv.Quote(output) + ");os.Exit(23)}"
 	}
-	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
-	_, err := DescribeLive(t.Context(), t.TempDir())
+	for name, content := range map[string]string{"go.mod": "module example.test/fixture\n\ngo 1.26.11\n", "main.go": source} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return dir
+}
+
+func TestDescribeLiveFailureDoesNotExposeChildOutput(t *testing.T) {
+	root := describeFixture(t, "synthetic-private-configuration", true)
+	_, err := DescribeLive(t.Context(), root)
 	if err == nil || strings.Contains(err.Error(), "synthetic-private-configuration") || !strings.Contains(err.Error(), "fresh module:describe") {
 		t.Fatalf("unexpected public failure: %v", err)
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	_, err = DescribeLive(ctx, t.TempDir())
+	_, err = DescribeLive(ctx, root)
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("cancellation was lost: %v", err)
 	}
 }
 
 func TestDescribeLiveInvalidSuccessfulOutputDoesNotExposeConfiguration(t *testing.T) {
-	bin := t.TempDir()
-	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	for _, output := range []string{
 		`[{"synthetic-private-configuration":true}]`,
 		"[" + strings.Replace(payrollManifest, `"key": "payroll"`, `"key": "synthetic-private-configuration!"`, 1) + "]",
 	} {
-		// The output is synthetic and single-quote-free; the local stand-in
-		// exits successfully so validation, not process failure, rejects it.
-		if strings.Contains(output, "'") {
-			t.Fatal("fixture unexpectedly requires shell quoting")
-		}
-		script := "#!/bin/sh\nprintf '%s\\n' '" + output + "'\n"
-		if err := os.WriteFile(filepath.Join(bin, "go"), []byte(script), 0700); err != nil {
-			t.Fatal(err)
-		}
-		_, err := DescribeLive(t.Context(), t.TempDir())
+		_, err := DescribeLive(t.Context(), describeFixture(t, output, false))
 		if err == nil || strings.Contains(err.Error(), "synthetic-private-configuration") || !strings.Contains(err.Error(), "metadata") {
 			t.Errorf("successful malformed child exposed output or passed: %v", err)
 		}

@@ -5,13 +5,17 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"go/ast"
+	"go/token"
 	"io"
 	"io/fs"
 	"reflect"
 	"regexp"
+	"slices"
 	"strings"
 	"unicode"
 
+	"github.com/gorazana/core/internal/corecompat"
 	"github.com/gorazana/core/module"
 )
 
@@ -28,6 +32,8 @@ type Manifest struct {
 	Title           string              `json:"title"`
 	Summary         string              `json:"summary"`
 	DefaultGroup    string              `json:"defaultGroup"`
+	Facades         map[string]string   `json:"facades,omitempty"`
+	Core            string              `json:"core,omitempty"`
 	Starter         string              `json:"starter"`
 	Requires        Dependencies        `json:"requires"`
 	Enhances        Dependencies        `json:"enhances,omitzero"`
@@ -177,6 +183,17 @@ func (m Manifest) validateValues() error {
 	}
 	if !versionPattern.MatchString(m.Version) {
 		return fmt.Errorf("manifest.version must be a semantic version with major, minor and patch numbers")
+	}
+	if err := corecompat.Validate(m.Core); err != nil {
+		return fmt.Errorf("manifest.core: %w", err)
+	}
+	for name, binding := range m.Facades {
+		if !token.IsIdentifier(name) || !ast.IsExported(name) {
+			return fmt.Errorf("manifest.facades accessor %q must be an exported Go identifier", name)
+		}
+		if !slices.Contains(m.Provides.Bindings, binding) {
+			return fmt.Errorf("manifest.facades.%s refers to undeclared provided binding %q", name, binding)
+		}
 	}
 	if !vocabularyPattern.MatchString(m.Vocabulary) {
 		return fmt.Errorf("manifest.vocabulary must be neutral or industry:<name>")

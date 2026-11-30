@@ -1,0 +1,7 @@
+{
+  "core": "v0.6.0",
+  "packages": [
+    "github.com/gorazana/defender@v0.3.0",
+    "github.com/gorazana/tenancy@v0.3.0"
+  ]
+}

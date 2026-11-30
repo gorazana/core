@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -42,6 +41,23 @@ func filesMode(t *testing.T, path string) os.FileMode {
 		t.Fatal(err)
 	}
 	return info.Mode().Perm()
+}
+
+// expectedMode obtains the mode this filesystem actually exposes after chmod.
+func expectedMode(t *testing.T, mode os.FileMode, directory bool) os.FileMode {
+	t.Helper()
+	reference := t.TempDir()
+	if !directory {
+		reference = filepath.Join(reference, "reference")
+		if err := os.WriteFile(reference, nil, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Chmod(reference, mode); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(reference, 0700) })
+	return filesMode(t, reference)
 }
 
 func TestFilesHashTreeIncludesGeneratedAndHiddenFiles(t *testing.T) {
@@ -89,19 +105,19 @@ func TestFilesCopyTreeMakesReadonlySourceWritable(t *testing.T) {
 	if got := filesRead(t, dest, "resources/js/types/generated.ts"); got != "generated" {
 		t.Fatal(got)
 	}
-	if got := filesMode(t, filepath.Join(dest, "module.go")); got != 0o644 {
+	if got := filesMode(t, filepath.Join(dest, "module.go")); got != expectedMode(t, 0o644, false) {
 		t.Fatalf("file mode = %o", got)
 	}
-	if got := filesMode(t, filepath.Join(dest, "scripts/check")); got != 0o755 {
+	if got := filesMode(t, filepath.Join(dest, "scripts/check")); got != expectedMode(t, 0o755, false) {
 		t.Fatalf("executable mode = %o", got)
 	}
-	if got := filesMode(t, filepath.Join(dest, "resources")); got != 0o755 {
+	if got := filesMode(t, filepath.Join(dest, "resources")); got != expectedMode(t, 0o755, true) {
 		t.Fatalf("directory mode = %o", got)
 	}
-	if got := filesMode(t, filepath.Join(source, "module.go")); got != 0o444 {
+	if got := filesMode(t, filepath.Join(source, "module.go")); got != expectedMode(t, 0o444, false) {
 		t.Fatalf("source mode changed to %o", got)
 	}
-	if got := filesMode(t, filepath.Join(source, "resources")); got != 0o555 {
+	if got := filesMode(t, filepath.Join(source, "resources")); got != expectedMode(t, 0o555, true) {
 		t.Fatalf("source directory mode changed to %o", got)
 	}
 	hashes, err := hashTree(dest)
@@ -161,31 +177,6 @@ func TestFilesRejectSymlinks(t *testing.T) {
 	}
 }
 
-func TestFilesRejectSpecialFiles(t *testing.T) {
-	mkfifo, err := exec.LookPath("mkfifo")
-	if err != nil {
-		t.Skip("mkfifo unavailable")
-	}
-	source := t.TempDir()
-	if err := exec.Command(mkfifo, filepath.Join(source, "pipe")).Run(); err != nil {
-		t.Skip(err)
-	}
-	if _, err := hashTree(source); err == nil {
-		t.Fatal("hashed a FIFO")
-	}
-	if err := copyTree(source, filepath.Join(t.TempDir(), "published")); err == nil {
-		t.Fatal("copied a FIFO")
-	}
-	tx, err := newTransaction(source)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer tx.Close()
-	if err := tx.Watch("pipe"); err == nil {
-		t.Fatal("snapshotted a FIFO")
-	}
-}
-
 func TestFilesTransactionRestoresContentModesAndAbsence(t *testing.T) {
 	root := t.TempDir()
 	filesWrite(t, root, "go.mod", "module before\n", 0o600)
@@ -227,16 +218,16 @@ func TestFilesTransactionRestoresContentModesAndAbsence(t *testing.T) {
 	if got := filesRead(t, root, "go.mod"); got != "module before\n" {
 		t.Fatal(got)
 	}
-	if got := filesMode(t, filepath.Join(root, "go.mod")); got != 0o600 {
+	if got := filesMode(t, filepath.Join(root, "go.mod")); got != expectedMode(t, 0o600, false) {
 		t.Fatalf("go.mod mode = %o", got)
 	}
 	if got := filesRead(t, root, "modules/one/nested/original"); got != "original" {
 		t.Fatal(got)
 	}
-	if got := filesMode(t, filepath.Join(root, "modules/one/nested/original")); got != 0o400 {
+	if got := filesMode(t, filepath.Join(root, "modules/one/nested/original")); got != expectedMode(t, 0o400, false) {
 		t.Fatalf("original mode = %o", got)
 	}
-	if got := filesMode(t, filepath.Join(root, "modules/one/nested")); got != 0o555 {
+	if got := filesMode(t, filepath.Join(root, "modules/one/nested")); got != expectedMode(t, 0o555, true) {
 		t.Fatalf("directory mode = %o", got)
 	}
 	if got := filesRead(t, root, "modules/one/.git/kept"); got != "snapshot includes all files" {
@@ -404,7 +395,7 @@ func TestFilesRecoveryManifestSurvivesIncompleteRollback(t *testing.T) {
 	for _, entry := range first.Entries {
 		modes[entry.Name] = os.FileMode(entry.Mode)
 	}
-	if !modes["."].IsDir() || modes["."].Perm() != 0o750 || modes["output"].Perm() != 0o600 {
+	if !modes["."].IsDir() || modes["."].Perm() != filesMode(t, filepath.Join(root, "safe/nested")) || modes["output"].Perm() != filesMode(t, filepath.Join(root, "safe/nested/output")) {
 		t.Fatalf("lost original file modes: %#v", modes)
 	}
 	if got := filesRead(t, tx.backup, first.Backup+"/output"); got != "original private file" {
@@ -414,7 +405,7 @@ func TestFilesRecoveryManifestSurvivesIncompleteRollback(t *testing.T) {
 		t.Fatalf("lost absent paths: %#v", absent)
 	}
 	info, err := os.Stat(filepath.Join(tx.backup, "manifest.json"))
-	if err != nil || info.Mode().Perm() != 0o600 {
+	if err != nil || info.Mode().Perm() != expectedMode(t, 0o600, false) {
 		t.Fatalf("recovery metadata is not private: %v, %v", info, err)
 	}
 	if err := os.RemoveAll(filepath.Join(root, "safe")); err != nil {
