@@ -19,11 +19,13 @@ requirements. The [roadmap](../../ui-react-plan.md) and
 | CI token fallback checkpoint | `308e7d6a5e65e4a9d64ddeca1aaacad8229b5ddd` |
 | Current Core main incorporated into this branch | `43ef75145bcf198e9592e9b4ecafb1871d5600bf` |
 | Phase 0 source in Defender | `7daf225659bc5b1617ac23c5b23de537e09cd48c`, `docs/ui-react-phase0/` |
-| Final implementation tree examined by the scoped reviewer | `1ca8d0d067f92d1970c9d12fa082a8af3021cdba` |
+| Implementation tree examined by the first scoped reviewer | `1ca8d0d067f92d1970c9d12fa082a8af3021cdba` |
+| CI compatibility correction examined by the scoped reviewer | `66da77983024f1743f1e8ee4ac1bba9aedb9c1c7` |
 
-The final review covered the implementation before the addition of this
-report and the completion record in the plan. Subsequent edits are report,
-checklist and navigation-link documentation only. The containing Git commit
+The first scoped review covered the five contract/history corrections.
+The second scoped review covered the generated-application compatibility
+correction identified by hosted CI. Subsequent edits are report, checklist
+and usage documentation only. The containing Git commit
 identifies the published source; the final handoff supplies its SHA and the
 matching hosted run URL.
 
@@ -50,7 +52,7 @@ No write to Core main was made as part of this work.
 | Previous-version adapter | **PASS** | The prerelease V1 envelope has different fields from V2 and is genuinely decoded, normalized and re-encoded. Unsupported versions and V2-only capabilities reject, including default-minimum workspace plugins with named slots. |
 | Stale-response rejection | **PASS** | Identity/tenant/session changes clear pending state and snapshots, including responses arriving after cancellation. Exact ticket, page/drawer generation, request order and schema checks prevent late or older control snapshots from returning. |
 | Per-tab history isolation | **PASS** | Two logical tabs sharing one session are exercised through the real server-side Inertia adapter. Each acknowledges only its own accepted navigation. Absent, invalid or mismatched hints clear history; rendered but unaccepted responses and failed retries do not consume that requirement. |
-| Independent review | **PASS** | Whole-branch review found five Important defects and no Critical defects. One combined correction pass addressed all five. The scoped re-review accepted every correction and independently reran the focused Go regressions and all 99 client tests. |
+| Independent review | **PASS** | Whole-branch review found five Important defects and no Critical defects. One combined correction pass addressed all five. The scoped re-review accepted every correction and independently reran the focused Go regressions and the applicable client suites. The final compatibility review also reran both compiler profiles and all 103 client tests. |
 
 The implementation tests are in [neutral contracts](../../../ui/contract_test.go),
 [DTO validation](../../../ui/validation_test.go),
@@ -71,8 +73,9 @@ pinned client verification lockfile.
 | Command | Result |
 | --- | --- |
 | `npm ci --prefix ui/verification --ignore-scripts` | **PASS** — pinned tools installed |
-| `bash .github/scripts/verify-ui-contract.sh` | **PASS** — formatting, standard-library boundary, focused Go tests, generated-byte drift, strict TypeScript, 99 client tests and full cross-language fixtures |
+| `bash .github/scripts/verify-ui-contract.sh` | **PASS** — formatting, standard-library boundary, focused Go tests, generated-byte drift, strict and generated-app TypeScript, 103 client tests and full cross-language fixtures |
 | `TERM=xterm-256color GOMAXPROCS=2 GOFLAGS=-p=2 GOTOOLCHAIN=local go test -json -count=1 ./...` | **PASS** — 2,299 passing test events, six explicit skips, zero failures; 53 passing packages and 26 packages with no tests |
+| `npm --prefix ui/verification run typecheck:app` | **PASS** — production runtime and generated consumer compile using the actual installer template (ES2020/DOM, no automatic ambient types) |
 | `go vet ./ui/... ./uihttp ./module` | **PASS** — exit 0, no diagnostics |
 | `go test -race -count=1 ./ui` | **PASS** — race-enabled neutral package tests |
 | `go test -count=1 ./internal/apppackages ./installer` | **PASS** — newly incorporated Core fixes |
@@ -80,14 +83,14 @@ pinned client verification lockfile.
 | Imported Git blob SHA/length verification | **PASS** — 95 original files accounted for; unchanged historical proofs/evidence |
 | `git diff --cached --check -- . ':!docs/ui/phase0'` | **PASS** — new/changed implementation whitespace; original phase 0 bytes deliberately preserved |
 
-Go totals include parent tests and subtests. Client tests comprise 51 raw
-contract tests, 31 transport/history tests and 17 generated-contract tests.
+Go totals include parent tests and subtests. Client tests comprise 52 raw
+contract tests, 33 transport/history tests and 18 generated-contract tests.
 The round trip preserves all five complete concrete responses and every
 representable current/prior schema fixture; it does not substitute a
 version-number check for conversion.
 
 The full Go log's SHA-256 is
-`3324a86621bf69328b4ee9cd646ef89504b6d8e21760c2242bc82880aa3be182`.
+`42b067468418fa4ec42f727710f593fa82611f6edf862439a64aebb20ec0f8e8`.
 A compact machine-readable record is in
 [verification-summary.json](verification-summary.json).
 
@@ -131,6 +134,32 @@ The six skipped cases are reported separately and are not counted as passes.
 5. **Named action slots enforce their effective schema minimum.** Both Go and
    generated clients reject V1 for the workspace contract, including omitted
    or explicitly V1 declared minimums. V2 remains valid.
+
+## Generated-application compatibility correction
+
+The first full implementation run, [46414697765](https://github.com/gorazana/core/actions/runs/46414697765)
+on `6e2312b1c72a8f040e9d5f9435a6aa815b5f3fbf`, passed the complete Go suite
+(2,299 passes, six skips) and the original UI contract job (99 passes), but
+failed the generated application's frontend build. Authentication succeeded.
+The compiler rejected `Object.hasOwn`, the direct `AggregateError` symbol,
+and the frozen conditional-header inference under the app's existing
+ES2020 library configuration.
+
+The bounded correction preserves those application settings. Runtime and
+emitted schema checks use `Object.prototype.hasOwnProperty.call`. Header
+branches return separate frozen objects. Callback failures retain the native
+aggregate error where available and preserve its name, message and ordered,
+non-enumerable errors list on the ES2020 fallback path. Four additional
+regressions cover these behaviors.
+
+[`tsconfig.app.json`](../../../ui/verification/tsconfig.app.json) extends the
+actual installer template, checks production UI runtime and generated wire
+code, and disables automatic ambient type packages. Its compiler gate is
+part of the consolidated script alongside the stricter ES2022 test harness.
+It reproduced the hosted diagnostics plus the emitted decoder's equivalent
+use before the fix, and now passes. Independent review reran both compiler
+profiles and all 103 client tests successfully. A fresh complete Core run
+also passed with 2,299 passes, six skips and no failures after the correction.
 
 ## Hosted verification and review boundary
 

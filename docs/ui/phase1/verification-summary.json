@@ -19,7 +19,7 @@
     "packages_passed": 53,
     "packages_without_tests": 26,
     "test_counts_include_subtests": true,
-    "log_sha256": "3324a86621bf69328b4ee9cd646ef89504b6d8e21760c2242bc82880aa3be182",
+    "log_sha256": "42b067468418fa4ec42f727710f593fa82611f6edf862439a64aebb20ec0f8e8",
     "skips": [
       {
         "package": "github.com/gorazana/core/console/moduletools/catalogue",
@@ -61,17 +61,30 @@
     "generation_drift": "pass",
     "strict_typescript": "pass",
     "client_tests": {
-      "passed": 99,
+      "passed": 103,
       "failed": 0,
       "skipped": 0,
-      "raw_contract": 51,
-      "transport_history": 31,
-      "generated_contract": 17
+      "raw_contract": 52,
+      "transport_history": 33,
+      "generated_contract": 18
     },
     "pages": 5,
     "selected_types": 10,
     "concrete_response_roundtrips": 5,
-    "current_and_representable_prior_schemas_preserved": true
+    "current_and_representable_prior_schemas_preserved": true,
+    "generated_app_compiler": {
+      "result": "pass",
+      "extends": "stubs/tsconfig.json",
+      "target": "ES2020",
+      "lib": [
+        "ES2020",
+        "DOM",
+        "DOM.Iterable"
+      ],
+      "types": [],
+      "typeRoots": [],
+      "exactOptionalPropertyTypes": false
+    }
   },
   "vet": {
     "command": "go vet ./ui/... ./uihttp ./module",
@@ -86,7 +99,8 @@
     "initial_important": 5,
     "scoped_rereview": "all five addressed",
     "open_critical": 0,
-    "open_important": 0
+    "open_important": 0,
+    "hosted_compatibility_review": "pass; both compiler profiles and 103 client tests rerun independently"
   },
   "phase0_import": {
     "original_files": 95,
@@ -102,8 +116,18 @@
   "hosted_ci": {
     "checkpoint_run": 46401373983,
     "checkpoint_conclusion": "success",
-    "implementation_run": "Check the matching containing commit after publication."
+    "implementation_run": "Check the matching containing commit after publication.",
+    "first_implementation_run": {
+      "id": 46414697765,
+      "sha": "6e2312b1c72a8f040e9d5f9435a6aa815b5f3fbf",
+      "conclusion": "failure",
+      "go": "success",
+      "ui_contract": "success",
+      "packages": "failure: generated app TypeScript compatibility; corrected in this commit",
+      "tag_v020": "skipped"
+    }
   },
   "owner_review_required": true,
-  "core_main_merge_authorized": false
+  "core_main_merge_authorized": false,
+  "compatibility_reviewed_tree": "66da77983024f1743f1e8ee4ac1bba9aedb9c1c7"
 }

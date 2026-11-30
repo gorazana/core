@@ -1,0 +1,14 @@
+{
+  "extends": "../../stubs/tsconfig.json",
+  "compilerOptions": {
+    "types": [],
+    "typeRoots": []
+  },
+  "include": [
+    "../../resources/js/lib/ui/**/*.ts",
+    "../examples/generated/wire.ts"
+  ],
+  "exclude": [
+    "../../resources/js/lib/ui/**/*.test.ts"
+  ]
+}

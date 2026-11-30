@@ -137,6 +137,28 @@ describe('raw contract decoding', () => {
     expect(() => decodeValue('[1,2,3]', 'Values', arrays)).toThrow(/array too long/)
   })
 
+  it('preserves own-property validation without Object.hasOwn, including shadowed names and null prototypes', () => {
+    const original = Object.getOwnPropertyDescriptor(Object, 'hasOwn')
+    Object.defineProperty(Object, 'hasOwn', { value: undefined, configurable: true })
+    try {
+      const fields = Object.assign(Object.create(null) as Record<string, Shape>, {
+        hasOwnProperty: { kind: 'string' } as const,
+      })
+      const ownDefinitions = Object.assign(Object.create(null) as Record<string, Shape>, {
+        Record: { kind: 'object', fields } as const,
+      })
+      expect(decodeValue('{"hasOwnProperty":"declared"}', 'Record', ownDefinitions)).toEqual({ hasOwnProperty: 'declared' })
+      expect(() => decodeValue('{}', 'Record', ownDefinitions)).toThrow(/missing property/)
+      expect(() => decodeValue('{"hasOwnProperty":"declared","toString":"inherited"}', 'Record', ownDefinitions)).toThrow(/unknown property/)
+      const inheritedDefinitions = Object.create(ownDefinitions) as Definitions
+      expect(() => decodeValue('{}', 'Record', inheritedDefinitions)).toThrow(/unknown contract reference/)
+      expect(() => assertShape(1, Object.create({ kind: 'literal', value: 1 }) as Shape, {})).toThrow(/invalid contract/)
+    } finally {
+      if (original) Object.defineProperty(Object, 'hasOwn', original)
+      else Reflect.deleteProperty(Object, 'hasOwn')
+    }
+  })
+
   it('bounds raw bytes and recursion before typed decoding', () => {
     expect(() => parseStrictJSON('"' + 'a'.repeat(1024 * 1024) + '"')).toThrow(/byte limit/)
     expect(() => parseStrictJSON('['.repeat(66) + '0' + ']'.repeat(66))).toThrow(/nesting/)

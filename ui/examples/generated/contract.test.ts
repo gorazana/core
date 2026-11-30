@@ -30,6 +30,19 @@ describe('generated application contract', () => {
     expect(Object.keys(response).sort()).toEqual(['controls', 'data', 'fieldErrors', 'schemaRef'])
   })
 
+  it('decodes current and prior schemas without the ES2022 Object.hasOwn API', () => {
+    const original = Object.getOwnPropertyDescriptor(Object, 'hasOwn')
+    Object.defineProperty(Object, 'hasOwn', { value: undefined, configurable: true })
+    try {
+      const login = fixture('access.authentication.login')
+      expect(decodePageSchema(JSON.stringify(login.schema)).ref.version).toBe(2)
+      expect(decodePageSchema(JSON.stringify(login.legacySchema)).ref.version).toBe(1)
+    } finally {
+      if (original) Object.defineProperty(Object, 'hasOwn', original)
+      else Reflect.deleteProperty(Object, 'hasOwn')
+    }
+  })
+
   it('aggregates a separately packaged typed field without an option escape hatch', () => {
     const schema = decodePageSchema(JSON.stringify(fixture('access.members.edit').schema))
     expect(schema.page.kind).toBe('form')

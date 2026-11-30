@@ -115,7 +115,7 @@ function object(value: unknown): value is Record<string, unknown> {
 export function assertShape(value: unknown, shape: Shape, definitions: Definitions, path = '$', depth = 0, numbers?: ReadonlyMap<string, string>): void {
   if (depth > MAX_DEPTH) throw new Error(`${path}: contract nesting limit`)
   const fail = (reason: string): never => { throw new Error(`${path}: ${reason}`) }
-  if (!object(shape) || !Object.hasOwn(shape, 'kind')) return fail('invalid contract shape')
+  if (!object(shape) || !Object.prototype.hasOwnProperty.call(shape, 'kind')) return fail('invalid contract shape')
   const integer = (): void => {
     if (numbers !== undefined) {
       const token = numbers.get(path)
@@ -163,17 +163,17 @@ export function assertShape(value: unknown, shape: Shape, definitions: Definitio
     case 'object': {
       if (!object(value)) return fail('expected object')
       for (const key of Object.keys(value)) {
-        if (forbidden.has(key) || !Object.hasOwn(shape.fields, key)) return fail(`unknown property ${key}`)
+        if (forbidden.has(key) || !Object.prototype.hasOwnProperty.call(shape.fields, key)) return fail(`unknown property ${key}`)
       }
       for (const [key, member] of Object.entries(shape.fields)) {
-        if (!Object.hasOwn(value, key)) {
+        if (!Object.prototype.hasOwnProperty.call(value, key)) {
           if (!shape.optional?.includes(key)) return fail(`missing property ${key}`)
         } else assertShape(value[key], member, definitions, propertyPath(path, key), depth + 1, numbers)
       }
       return
     }
     case 'ref': {
-      if (!Object.hasOwn(definitions, shape.name)) return fail('unknown contract reference')
+      if (!Object.prototype.hasOwnProperty.call(definitions, shape.name)) return fail('unknown contract reference')
       const resolved = definitions[shape.name]
       if (!resolved) return fail('unknown contract reference')
       assertShape(value, resolved, definitions, path, depth + 1, numbers)

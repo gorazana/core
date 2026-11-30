@@ -76,6 +76,39 @@ describe('described-page transport', () => {
     expect(transport.accept(drawer, response(drawer))).toBe('stale')
   })
 
+  it.each([false, true])('preserves all callback errors after clearing when native AggregateError is absent=%s', absent => {
+    const original = Object.getOwnPropertyDescriptor(globalThis, 'AggregateError')
+    if (absent) Object.defineProperty(globalThis, 'AggregateError', { value: undefined, configurable: true })
+    try {
+      const transport = new UITransport(decode)
+      transport.activate('A')
+      for (const id of ['page', 'drawer']) {
+        const ticket = transport.begin(id)
+        transport.accept(ticket, response(ticket, { rows: [id] }))
+      }
+      const pending = ['page', 'drawer'].map(id => transport.begin(id))
+      const first = new Error('First subscriber failed')
+      const second = new Error('Second subscriber failed')
+      transport.subscribe(() => { throw first })
+      transport.subscribe(() => { throw second })
+      const delivered: string[] = []
+      transport.subscribe((id, value) => { if (value === null) delivered.push(id) })
+      let caught: unknown
+      try { transport.invalidate() } catch (error) { caught = error }
+      expect(caught).toBeInstanceOf(Error)
+      expect(caught).toMatchObject({ name: 'AggregateError', message: 'UI transport callback failed', errors: [first, second, first, second] })
+      expect(Object.keys(caught as object)).not.toContain('errors')
+      if (!absent && original?.value) expect(caught).toBeInstanceOf(original.value)
+      expect(delivered).toEqual(['page', 'drawer'])
+      expect(pending.every(ticket => ticket.signal.aborted)).toBe(true)
+      expect(transport.snapshot('page')).toBeNull()
+      expect(transport.snapshot('drawer')).toBeNull()
+    } finally {
+      if (original) Object.defineProperty(globalThis, 'AggregateError', original)
+      else Reflect.deleteProperty(globalThis, 'AggregateError')
+    }
+  })
+
   it.each(['activate', 'close'] as const)('does not deliver an obsolete snapshot after a subscriber calls %s', action => {
     const transport = new UITransport(decode)
     transport.activate('A')

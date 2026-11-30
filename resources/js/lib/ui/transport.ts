@@ -52,9 +52,8 @@ export class UINavigationHistory {
 
   /** Attach these headers to outgoing server-backed Inertia navigations. */
   navigationHeaders(): Readonly<Record<string, string>> {
-    return Object.freeze(this.acceptedScope === null ? {} : {
-      'X-Gorazana-UI-History-Scope': this.acceptedScope,
-    })
+    if (this.acceptedScope === null) return Object.freeze({})
+    return Object.freeze({ 'X-Gorazana-UI-History-Scope': this.acceptedScope })
   }
 
   /**
@@ -82,6 +81,20 @@ function freeze<T>(value: T): T {
     for (const item of Object.values(value)) freeze(item)
   }
   return value
+}
+
+function callbackFailures(errors: readonly unknown[]): Error {
+  const message = 'UI transport callback failed'
+  const NativeAggregateError = (globalThis as {
+    AggregateError?: new (errors: readonly unknown[], message: string) => Error
+  }).AggregateError
+  if (typeof NativeAggregateError === 'function') return new NativeAggregateError(errors, message)
+  // The generated application's ES2020 baseline predates AggregateError.
+  // Preserve every failure and its ordering without requiring a global polyfill.
+  return Object.defineProperties(new Error(message), {
+    name: { value: 'AggregateError', configurable: true, writable: true },
+    errors: { value: [...errors], configurable: true, writable: true },
+  })
 }
 
 /**
@@ -245,7 +258,7 @@ export class UITransport<T extends ContextualResponse> {
     for (const [id, value] of changes) this.emit(id, value, errors)
     // One broken subscriber must not prevent other views from clearing.
     // Preserve the failure for the caller after every pending delivery finishes.
-    if (errors.length) throw new AggregateError(errors, 'UI transport callback failed')
+    if (errors.length) throw callbackFailures(errors)
   }
 
   private emit(id: string, value: T | null, errors: unknown[]): void {

@@ -447,12 +447,18 @@ Then run the client gates and compile the executable round-trip fixture:
   cd ui/verification
   npm ci --ignore-scripts
   npm run typecheck
+  npm run typecheck:app
   npm test
   node node_modules/typescript/bin/tsc -p tsconfig.roundtrip.json
   node roundtrip.cjs
 )
 go run ./ui/examples/cmd/roundtrip ui/verification/build/roundtrip.json
 ```
+
+The `typecheck:app` gate extends the actual installer `stubs/tsconfig.json`
+for the production runtime and generated wire consumer, without automatic
+Node/test ambient types. It preserves the app's ES2020 target and catches
+compatibility differences that the stricter ES2022 test harness can miss.
 
 The [Node round-trip driver](../../../ui/verification/roundtrip.cjs) decodes
 and re-encodes the generated fixtures; the

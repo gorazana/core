@@ -32,6 +32,9 @@ PY
 go test -count=1 ./ui/... ./uihttp ./module
 go run ./ui/examples/cmd/generate -check
 npm --prefix ui/verification run typecheck
+# Inherit the installer template's target/lib/options and exclude Node/test
+# ambient types so a browser API cannot be admitted by the test harness.
+npm --prefix ui/verification run typecheck:app
 npm --prefix ui/verification test
 node ui/verification/node_modules/typescript/bin/tsc -p ui/verification/tsconfig.roundtrip.json
 node ui/verification/roundtrip.cjs

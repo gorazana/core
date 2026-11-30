@@ -25,7 +25,7 @@ function checkResponseVersion(ref: SchemaRef, controls: Controls): void {
 export function decodePageSchema(raw: string): PageSchema {
   const probe = parseStrictJSON(raw)
   let schema: PageSchema
-  if (probe !== null && typeof probe === 'object' && Object.hasOwn(probe, 'schemaVersion')) {
+  if (probe !== null && typeof probe === 'object' && Object.prototype.hasOwnProperty.call(probe, 'schemaVersion')) {
     const old = decodeLegacyPageSchema(raw)
     schema = { ref: { id: old.schemaId, version: old.schemaVersion }, kitContract: old.contract,
       dependencies: old.dependencies, modelSlots: old.bindings, page: old.definition }

@@ -4,7 +4,8 @@
   "version": "0.0.0",
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
-    "test": "vitest run --config vitest.config.ts"
+    "test": "vitest run --config vitest.config.ts",
+    "typecheck:app": "tsc -p tsconfig.app.json"
   },
   "devDependencies": {
     "@types/node": "22.15.30",

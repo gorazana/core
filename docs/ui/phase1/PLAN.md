@@ -95,7 +95,8 @@ Consumes task 2's typed catalogue and page DTO metadata.
 - [x] Deterministic named concrete Go response DTOs and strict TypeScript
   contracts, including a separately packaged plugin without a Core union edit.
 - [x] Generated contracts/decoders reject malformed and unselected types;
-  strict TypeScript compilation and cross-language round trip gates.
+  strict TypeScript, actual generated-application compiler compatibility,
+  and cross-language round trip gates.
 - [x] Identity/tenant/session transition aborts outstanding work, clears state,
   and rejects old responses even when cancellation races with completion.
 - [x] Page/drawer instances and monotonic request ordering prevent an older
@@ -107,6 +108,8 @@ Consumes task 2's typed catalogue and page DTO metadata.
   combined candidate; TypeScript compilation and transport acceptance tests.
 - [x] Independent diff review for contract/integration/generation correctness;
   all five Important findings addressed and accepted in the scoped re-review.
+- [x] Correct the hosted generated-app ES2020 compatibility failure; both
+  compiler profiles and 103 client tests pass, with a separate scoped review.
 - [x] Record exact local commands, pass/fail/skips, review findings and source
   identities in [REPORT.md](REPORT.md) and its machine-readable summary.
 
