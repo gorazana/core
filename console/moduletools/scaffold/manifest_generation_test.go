@@ -48,6 +48,19 @@ func TestRenderedCatalogueMetadataExportsWithItsLauncher(t *testing.T) {
 			if len(manifests) != 1 || !reflect.DeepEqual(manifests[0].Icons, []string{"documents"}) {
 				t.Fatalf("rendered metadata did not export its live launcher: %#v", manifests)
 			}
+			raw, err := json.Marshal(manifests[0])
+			if err != nil {
+				t.Fatal(err)
+			}
+			var declared struct {
+				UI map[string][]string `json:"ui"`
+			}
+			if err := json.Unmarshal(raw, &declared); err != nil {
+				t.Fatal(err)
+			}
+			if !reflect.DeepEqual(declared.UI, map[string][]string{"react": {}}) {
+				t.Fatalf("generated live UI support = %#v", declared.UI)
+			}
 		})
 	}
 }
@@ -117,6 +130,28 @@ func renderedCatalogueMetadata(t *testing.T, source []byte) module.CatalogueMeta
 			for _, entry := range list.Elts {
 				field.Set(reflect.Append(field, reflect.ValueOf(stringValue(entry))))
 			}
+		case reflect.Map:
+			object, ok := pair.Value.(*ast.CompositeLit)
+			if !ok || field.Type() != reflect.TypeFor[map[string][]string]() {
+				t.Fatal("generated catalogue UI must map kits to page lists")
+			}
+			ui := map[string][]string{}
+			for _, entry := range object.Elts {
+				item, ok := entry.(*ast.KeyValueExpr)
+				if !ok {
+					t.Fatal("generated UI entry must name its kit")
+				}
+				list, ok := item.Value.(*ast.CompositeLit)
+				if !ok {
+					t.Fatal("generated UI pages must be a list")
+				}
+				pages := []string{}
+				for _, page := range list.Elts {
+					pages = append(pages, stringValue(page))
+				}
+				ui[stringValue(item.Key)] = pages
+			}
+			field.Set(reflect.ValueOf(ui))
 		default:
 			t.Fatalf("unsupported generated catalogue field %q", key.Name)
 		}

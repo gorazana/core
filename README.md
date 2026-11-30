@@ -68,7 +68,9 @@ export GOPRIVATE='github.com/gorazana/*'
 If you already use `GOPRIVATE`, append `github.com/gorazana/*` to its
 comma-separated patterns. GitHub Actions needs `GORAZANA_READ_TOKEN` with
 read access to the required private repositories; configure it as an
-organization or repository secret.
+organization or repository secret. On GitHub Free, private repositories
+need repository secrets because organization secrets are unavailable to them;
+see [GitHub's secret access documentation](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets).
 
 ## Install core in an application
 
@@ -187,6 +189,25 @@ then calls `go run github.com/gorazana/core/cmd/gorazana@main testbench` for
 assets before running tests. Configure `GORAZANA_READ_TOKEN` with read
 access to core, defender and tenancy; the workflow configures Git through
 `gh auth setup-git --hostname github.com`.
+
+### Declare UI support
+
+Generated modules declare the current React kit in their manifest:
+
+```json
+"ui": {"react": []}
+```
+
+An empty array means the module supports React and requires no named special
+page files. A declaration such as `"react": ["Designer", "reports/Preview"]`
+requires `ui/react/Designer.tsx` and `ui/react/reports/Preview.tsx` in the
+package. Add operations check these files before publication. An explicit
+UI map that omits React is refused by the current React application;
+omitting the entire field keeps legacy packages compatible.
+
+Special-page declarations validate source availability. Rendering and
+navigation continue to use the application's existing page registration.
+Module pages customize shared core components through their supported options.
 
 ## Test packages in a real application
 

@@ -21,6 +21,7 @@ type localPackage struct {
 	Key            string                `json:"key"`
 	Group          string                `json:"defaultGroup"`
 	Requires       metadata.Dependencies `json:"requires"`
+	UI             map[string][]string   `json:"-"`
 	dir, mod, name string
 }
 
@@ -55,6 +56,10 @@ func readPackage(dir string) (localPackage, error) {
 		return p, err
 	}
 	if err = json.Unmarshal(raw, &p); err != nil {
+		return p, fmt.Errorf("%s/module.json: %w", p.dir, err)
+	}
+	p.UI, err = metadata.DecodeManifestUI(bytes.NewReader(raw))
+	if err != nil {
 		return p, fmt.Errorf("%s/module.json: %w", p.dir, err)
 	}
 	if err = catalogue.ValidateKey(p.Key); err != nil {
@@ -166,6 +171,11 @@ func addPackages(app string, dirs []string, execute executor) error {
 	selected, ordered, err := selectPackages(app, dirs)
 	if err != nil {
 		return err
+	}
+	for _, p := range ordered {
+		if _, err := metadata.CheckUIFiles(p.dir, p.UI, metadata.DefaultUIKit); err != nil {
+			return fmt.Errorf("module %s UI preflight: %w", p.Key, err)
+		}
 	}
 	modules := filepath.Join(app, "bootstrap", "modules.go")
 	src, err := os.ReadFile(modules)

@@ -10,7 +10,7 @@
   "domain/item_test.go": "8f7e3714a64c571ef76b5a1300e213fe62208585078bfeebe11defd528e7f031",
   "http/controllers/items.go": "d2fd78f810feae54363e2ee35ec71097f1e44ecfa0c2fa8df9b0626e2a144e2c",
   "http/props/items.go": "dbaf7918e50f572fe92fb1cea8556fe39fa89375fbe5033106601c7461e69b47",
-  "module.go": "7aae858e96f477be2fede737a9c25ac9e23976fb4a2181e1bee10680c2b2f586",
+  "module.go": "bfddbd75f8b8a371ead3d4326f4f5858e6bfb8dfa515ce84c1f5086d141231a6",
   "permissions.go": "1dc8398c0d9300826a81520653c231cc9534a150050b662f57c99a799c423365",
   "providers/inventory_provider.go": "317aac41ebcd911e904defc25b68d6d2c0defef9c796a583e7c407a8b88a76b9",
   "resources/js/pages/Index.test.tsx": "eaa3d440b2608ff7259b69aeaffd24cb0f50092e650274706b0f1bfddb298602",

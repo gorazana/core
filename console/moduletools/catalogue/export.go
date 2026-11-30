@@ -2,6 +2,7 @@ package catalogue
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"sort"
 	"strings"
@@ -64,7 +65,10 @@ func buildManifest(s module.ModuleSnapshot, owners map[string]string, apps map[s
 		Launcher:    sortedNames(d.Launcher), Icons: []string{},
 		Registries: Registries{JobTypes: sortedNames(s.JobTypes), AuditTypes: sortedNames(s.AuditTypes), Features: sortedNames(s.Features), ScheduledTasks: sortedNames(s.ScheduledTasks), Sequences: sortedNames(s.Sequences)},
 		Licences:   sortedNames(d.Licences), LegacyNames: sortedNames(d.LegacyNames), Vocabulary: d.Vocabulary,
-		Data: Data{Retainable: d.Retainable}, Kind: d.Kind, AutoWith: sortedNames(d.AutoWith),
+		Data: Data{Retainable: d.Retainable}, Kind: d.Kind, AutoWith: sortedNames(d.AutoWith), UI: maps.Clone(d.UI),
+	}
+	for kit, pages := range m.UI {
+		m.UI[kit] = slices.Clone(pages)
 	}
 	if len(s.Catalogues) != 1 || s.Catalogues[0].Namespace != s.Key {
 		return Manifest{}, fmt.Errorf("expected one observed catalogue named %q", s.Key)

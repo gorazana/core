@@ -19,6 +19,7 @@ func Module() module.Module {
   Catalogue:module.CatalogueMetadata{
    Area:"work",Version:"0.1.0",Starter:">=1.0.0",DefaultGroup:"{{.DefaultGroup}}",
    Summary:"Tenant-owned items.",Vocabulary:"neutral",Retainable:true,Launcher:[]string{"{{.Name}}"},
+   UI:map[string][]string{"react":{}},
   },
   Services:[]foundation.ServiceProvider{&providers.{{.Title}}Provider{Permissions:Permissions(),Catalogue:catalogue,Routes:[]func(){routes.Web}}},
  }

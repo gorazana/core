@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io/fs"
+	"maps"
 	"slices"
 	"sort"
 
@@ -32,7 +33,10 @@ type CatalogueMetadata struct {
 	CorePorts, SoftBindings, RuntimeRequires, Conflicts       []string
 	Kind                                                      string
 	AutoWith                                                  []string
-	Retainable                                                bool
+	// UI declares supported kits and their logical special page names. Nil
+	// preserves legacy metadata; an empty kit slice needs no special files.
+	UI         map[string][]string
+	Retainable bool
 }
 
 // MetadataProvider is optional for custom descriptors. Catalogue tooling reports
@@ -53,6 +57,10 @@ func cloneMetadata(m CatalogueMetadata) CatalogueMetadata {
 	m.RuntimeRequires = slices.Clone(m.RuntimeRequires)
 	m.Conflicts = slices.Clone(m.Conflicts)
 	m.AutoWith = slices.Clone(m.AutoWith)
+	m.UI = maps.Clone(m.UI)
+	for kit, pages := range m.UI {
+		m.UI[kit] = slices.Clone(pages)
+	}
 	return m
 }
 

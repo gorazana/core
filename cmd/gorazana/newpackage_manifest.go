@@ -40,6 +40,7 @@ func packageManifest(key, group string, files map[string][]byte) ([]byte, error)
 		Launcher:    []string{key}, Icons: []string{"documents"}, Catalogue: key,
 		Registries: catalogue.Registries{JobTypes: []string{}, AuditTypes: []string{}, Features: []string{}, ScheduledTasks: []string{}, Sequences: []string{}},
 		Licences:   []string{}, LegacyNames: []string{}, Vocabulary: "neutral", Data: catalogue.Data{Retainable: true},
+		UI: map[string][]string{"react": {}},
 	}
 	if err := m.Validate(); err != nil {
 		return nil, err

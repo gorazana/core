@@ -116,7 +116,9 @@ func packageManifests(packages map[string]Package) map[string]catalogue.Manifest
 }
 
 // preflightPackages collects facts from the selected core and the host without
-// booting providers. UI-kit source checks can extend this same preflight.
+// booting providers. Every package's special UI pages are checked before any
+// publication is changed; the enclosing transaction restores acquired Go files
+// if a selected package cannot be installed.
 func preflightPackages(root string, core goModule, packages map[string]Package) error {
 	options := catalogue.ManifestCheckOptions{EnvironmentKeys: map[string]bool{}, CoreBindings: map[string]bool{}}
 	coreDir := core.sourceDirectory()
@@ -168,7 +170,11 @@ func preflightPackages(root string, core goModule, packages map[string]Package) 
 		options.NPMPackages = append(options.NPMPackages, name)
 	}
 	manifests := []catalogue.Manifest{}
-	for key, pkg := range packages {
+	for _, key := range sortedPackageKeys(packages) {
+		pkg := packages[key]
+		if _, err := catalogue.CheckUIFiles(pkg.Dir, pkg.Manifest.UI, catalogue.DefaultUIKit); err != nil {
+			return fmt.Errorf("module %s UI preflight: %w", key, err)
+		}
 		manifests = append(manifests, pkg.Manifest)
 		if _, clash := packages[pkg.Manifest.DefaultGroup]; clash {
 			return fmt.Errorf("module %s group %s conflicts with an installed module key", key, pkg.Manifest.DefaultGroup)

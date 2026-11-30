@@ -365,6 +365,19 @@ func Add(ctx context.Context, deps AddDeps, options AddOptions) (*Report, error)
 
 	// Checks before any file is written (catalogue plan section 6).
 	for _, item := range additions {
+		uiFiles, err := catalogue.CheckUIFiles(item.source, item.manifest.UI, catalogue.DefaultUIKit)
+		if err != nil {
+			return report, fmt.Errorf("module %s UI preflight: %w", item.key, err)
+		}
+		if len(uiFiles) > 0 {
+			if selected := trackedFiles(tree.root, item.source); selected != nil {
+				for _, file := range uiFiles {
+					if !slices.Contains(selected, file) {
+						return report, fmt.Errorf("module %s special page %s is not tracked and would not be installed", item.key, file)
+					}
+				}
+			}
+		}
 		if err := module.ValidateKey(item.key); err != nil {
 			return report, err
 		}

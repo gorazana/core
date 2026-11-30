@@ -21,37 +21,38 @@ const SchemaVersion = 1
 // Manifest records declarative module metadata. Environment entries describe
 // static defaults only; they must never contain resolved deployment values.
 type Manifest struct {
-	Schema          int          `json:"schema"`
-	Key             string       `json:"key"`
-	Area            string       `json:"area"`
-	Version         string       `json:"version"`
-	Title           string       `json:"title"`
-	Summary         string       `json:"summary"`
-	DefaultGroup    string       `json:"defaultGroup"`
-	Starter         string       `json:"starter"`
-	Requires        Dependencies `json:"requires"`
-	Enhances        Dependencies `json:"enhances,omitzero"`
-	Conflicts       []string     `json:"conflicts"`
-	Provides        Provides     `json:"provides"`
-	RuntimeRequires []string     `json:"runtimeRequires"`
-	ConfigRoot      string       `json:"configRoot"`
-	Env             []EnvVar     `json:"env"`
-	Settings        []string     `json:"settings"`
-	Permissions     []string     `json:"permissions"`
-	Tables          ScopedNames  `json:"tables"`
-	Migrations      ScopedNames  `json:"migrations"`
-	Seeders         Seeders      `json:"seeders"`
-	Routes          Routes       `json:"routes"`
-	Launcher        []string     `json:"launcher"`
-	Icons           []string     `json:"icons"`
-	Catalogue       string       `json:"catalogue"`
-	Registries      Registries   `json:"registries"`
-	Licences        []string     `json:"licences"` // Slash-separated licence file paths relative to the module root.
-	LegacyNames     []string     `json:"legacyNames"`
-	Vocabulary      string       `json:"vocabulary"`
-	Data            Data         `json:"data"`
-	Kind            string       `json:"kind,omitempty"`
-	AutoWith        []string     `json:"autoWith,omitempty"`
+	Schema          int                 `json:"schema"`
+	Key             string              `json:"key"`
+	Area            string              `json:"area"`
+	Version         string              `json:"version"`
+	Title           string              `json:"title"`
+	Summary         string              `json:"summary"`
+	DefaultGroup    string              `json:"defaultGroup"`
+	Starter         string              `json:"starter"`
+	Requires        Dependencies        `json:"requires"`
+	Enhances        Dependencies        `json:"enhances,omitzero"`
+	Conflicts       []string            `json:"conflicts"`
+	Provides        Provides            `json:"provides"`
+	RuntimeRequires []string            `json:"runtimeRequires"`
+	ConfigRoot      string              `json:"configRoot"`
+	Env             []EnvVar            `json:"env"`
+	Settings        []string            `json:"settings"`
+	Permissions     []string            `json:"permissions"`
+	Tables          ScopedNames         `json:"tables"`
+	Migrations      ScopedNames         `json:"migrations"`
+	Seeders         Seeders             `json:"seeders"`
+	Routes          Routes              `json:"routes"`
+	Launcher        []string            `json:"launcher"`
+	Icons           []string            `json:"icons"`
+	Catalogue       string              `json:"catalogue"`
+	Registries      Registries          `json:"registries"`
+	Licences        []string            `json:"licences"` // Slash-separated licence file paths relative to the module root.
+	LegacyNames     []string            `json:"legacyNames"`
+	Vocabulary      string              `json:"vocabulary"`
+	Data            Data                `json:"data"`
+	Kind            string              `json:"kind,omitempty"`
+	AutoWith        []string            `json:"autoWith,omitempty"`
+	UI              map[string][]string `json:"ui,omitzero"`
 }
 
 // Dependencies distinguishes module keys from container binding names.
@@ -234,7 +235,7 @@ func (m Manifest) validateValues() error {
 			return fmt.Errorf("manifest.licences path %q must be a slash-separated file path relative to the module root", name)
 		}
 	}
-	return nil
+	return validateUI(m.UI)
 }
 
 type namedList struct {

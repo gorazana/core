@@ -99,7 +99,17 @@
       "properties": { "retainable": { "type": "boolean" } }
     },
     "kind": { "const": "glue" },
-    "autoWith": { "$ref": "#/$defs/moduleKeys" }
+    "autoWith": { "$ref": "#/$defs/moduleKeys" },
+    "ui": {
+      "type": "object",
+      "description": "Supported UI kits and their logical special page names. Omission preserves legacy React packages. An empty array needs no special files; React names map to ui/react/<name>.tsx, without a file extension in the name.",
+      "propertyNames": { "pattern": "^[a-z][a-z0-9_-]*$" },
+      "additionalProperties": {
+        "type": "array",
+        "uniqueItems": true,
+        "items": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_-]*(/[A-Za-z][A-Za-z0-9_-]*)*$" }
+      }
+    }
   },
   "allOf": [
     {

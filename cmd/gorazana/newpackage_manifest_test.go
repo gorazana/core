@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"github.com/gorazana/core/console/moduletools/catalogue"
 	"os"
 	"path/filepath"
@@ -27,6 +28,15 @@ func TestStandalonePackageManifestDescribesItsDependenciesAndData(t *testing.T) 
 	}
 	if manifest.Title != "Inventory" || manifest.Summary == "" || manifest.Catalogue != "inventory" || manifest.ConfigRoot != "inventory" {
 		t.Fatalf("incomplete package metadata: %#v", manifest)
+	}
+	var declared struct {
+		UI map[string][]string `json:"ui"`
+	}
+	if err := json.Unmarshal(raw, &declared); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(declared.UI, map[string][]string{"react": {}}) {
+		t.Fatalf("generated UI support = %#v", declared.UI)
 	}
 	if !reflect.DeepEqual(manifest.Tables.Tenant, []string{"inventory_items"}) ||
 		!reflect.DeepEqual(manifest.Migrations.Tenant, []string{"00000000000000_create_inventory_items"}) {
