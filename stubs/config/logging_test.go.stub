@@ -2,19 +2,20 @@ package config_test
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
 )
 
-var contextKey = regexp.MustCompile(`"starter/([a-z0-9_/]+)\.([A-Za-z_][A-Za-z0-9_]*)"`)
+var contextKey = regexp.MustCompile(`"github\.com/gorazana/core/([a-z0-9_/]+)\.([A-Za-z_][A-Za-z0-9_]*)"`)
 
 // The logging context exclusions name private request keys by Go package
-// path. A moved package (a module regrouped under modules/<group>/) would
-// silently stop excluding its key, so every entry must name an existing
-// package that still declares that identifier. The test reads the source
-// instead of importing config, whose init needs the booted application.
+// path. The built-in keys belong to the core dependency, independently of
+// the application's module name. Resolve the selected core version (or local
+// replacement) and check its source without importing config, whose init
+// needs the booted application. Modules supply their own keys via descriptors.
 func TestLoggingContextExclusionsNameExistingKeys(t *testing.T) {
 	source, err := os.ReadFile("logging.go")
 	if err != nil {
@@ -22,21 +23,30 @@ func TestLoggingContextExclusionsNameExistingKeys(t *testing.T) {
 	}
 	matches := contextKey.FindAllStringSubmatch(string(source), -1)
 	if len(matches) == 0 {
-		t.Fatal("no starter/... context keys found in logging.go")
+		t.Fatal("no core context keys found in logging.go")
+	}
+	output, err := exec.Command("go", "list", "-m", "-f", "{{.Dir}}", "github.com/gorazana/core").CombinedOutput()
+	if err != nil {
+		t.Fatalf("locate core dependency: %v\n%s", err, output)
+	}
+	coreDir := strings.TrimSpace(string(output))
+	if coreDir == "" {
+		t.Fatal("core dependency has no source directory")
 	}
 	for _, m := range matches {
-		dir, identifier := filepath.Join("..", filepath.FromSlash(m[1])), m[2]
-		files, err := filepath.Glob(filepath.Join(dir, "*.go"))
+		dir, identifier := filepath.Join(coreDir, filepath.FromSlash(m[1])), m[2]
+		files, err := os.ReadDir(dir)
 		if err != nil {
-			t.Fatal(err)
+			t.Errorf("%s: read core package: %v", m[0], err)
+			continue
 		}
 		declared := regexp.MustCompile(`\b` + regexp.QuoteMeta(identifier) + `\b`)
 		found := false
 		for _, file := range files {
-			if strings.HasSuffix(file, "_test.go") {
+			if file.IsDir() || !strings.HasSuffix(file.Name(), ".go") || strings.HasSuffix(file.Name(), "_test.go") {
 				continue
 			}
-			content, err := os.ReadFile(file)
+			content, err := os.ReadFile(filepath.Join(dir, file.Name()))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -46,7 +56,7 @@ func TestLoggingContextExclusionsNameExistingKeys(t *testing.T) {
 			}
 		}
 		if !found {
-			t.Errorf("%s: package starter/%s does not exist or does not declare %s", m[0], m[1], identifier)
+			t.Errorf("%s: package github.com/gorazana/core/%s does not exist or does not declare %s", m[0], m[1], identifier)
 		}
 	}
 }
