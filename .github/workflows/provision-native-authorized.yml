@@ -1,0 +1,46 @@
+name: Provision authorized Native repository
+on:
+  push:
+    branches: ["work/native-repository-provision-d04a7661"]
+permissions:
+  contents: read
+jobs:
+  provision:
+    if: github.repository == 'gorazana/core' && github.ref == 'refs/heads/work/native-repository-provision-d04a7661' && github.event.before == 'd04a766143e2611f1666ac6b865210a16336c2e1' && !github.event.forced
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Create only the requested private repository
+        env:
+          GH_TOKEN: ${{ secrets.GORAZANA_CI_TOKEN }}
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json, os, sys, urllib.error, urllib.request
+          token = os.environ.get("GH_TOKEN", "")
+          if not token:
+              sys.exit("GORAZANA_CI_TOKEN is unavailable in gorazana/core; no repository was changed.")
+          def request(path, payload=None):
+              body = None if payload is None else json.dumps(payload).encode()
+              req = urllib.request.Request("https://api.github.com/" + path, data=body,
+                  headers={"Authorization":"Bearer "+token, "Accept":"application/vnd.github+json",
+                           "X-GitHub-Api-Version":"2022-11-28", "Content-Type":"application/json"})
+              with urllib.request.urlopen(req, timeout=30) as response:
+                  return json.load(response)
+          created = False
+          try:
+              repository = request("repos/gorazana/native")
+          except urllib.error.HTTPError as error:
+              if error.code != 404:
+                  sys.exit("Repository access failed: HTTP " + str(error.code))
+              try:
+                  repository = request("orgs/gorazana/repos", {
+                      "name":"native", "private":True, "auto_init":False,
+                      "description":"Native desktop target for Gorazana applications; Wails v3.0.0."})
+                  created = True
+              except urllib.error.HTTPError as error:
+                  sys.exit("Private repository creation failed: HTTP " + str(error.code))
+          if repository.get("full_name") != "gorazana/native" or not repository.get("private"):
+              sys.exit("Repository identity/privacy check failed; no existing repository was changed.")
+          print(json.dumps({"repository":repository["full_name"], "private":True, "created":created}))
+          PY
