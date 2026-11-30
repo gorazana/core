@@ -1,0 +1,209 @@
+{
+  "core": {
+    "commit": "43ef75145bcf198e9592e9b4ecafb1871d5600bf",
+    "tree": "5941f1b3cf9c57eb57be4767d153b32531365011",
+    "version": "v0.1.1-0.20261130113628-43ef75145bcf",
+    "verifiedSourceFiles": 1174
+  },
+  "localGate": "pass",
+  "module": "myapp",
+  "goravel": "v1.18.0",
+  "replacements": [],
+  "commands": [
+    {
+      "stage": "toolchain",
+      "argv": [
+        "go",
+        "version"
+      ],
+      "exit": 0,
+      "seconds": 0.01
+    },
+    {
+      "stage": "tygo",
+      "argv": [
+        "go",
+        "install",
+        "github.com/gzuidhof/tygo@v0.2.21"
+      ],
+      "exit": 0,
+      "seconds": 7.65
+    },
+    {
+      "stage": "new",
+      "argv": [
+        "go",
+        "run",
+        "github.com/gorazana/core/cmd/gorazana@main",
+        "new",
+        "myapp"
+      ],
+      "exit": 0,
+      "seconds": 46.39
+    },
+    {
+      "stage": "bare-build",
+      "argv": [
+        "go",
+        "build",
+        "-o",
+        "/workspace/scratch/d84a17434751/release-clean-v020-43ef7514/bin/myapp-server",
+        "."
+      ],
+      "exit": 0,
+      "seconds": 5.12
+    },
+    {
+      "stage": "install-cli",
+      "argv": [
+        "go",
+        "install",
+        "github.com/gorazana/core/cmd/gorazana@v0.1.1-0.20261130113628-43ef75145bcf"
+      ],
+      "exit": 0,
+      "seconds": 3.15
+    },
+    {
+      "stage": "add-defender",
+      "argv": [
+        "gorazana",
+        "add",
+        "defender"
+      ],
+      "exit": 0,
+      "seconds": 109.42
+    },
+    {
+      "stage": "module-proof",
+      "argv": [
+        "go",
+        "list",
+        "-m",
+        "-json",
+        "all"
+      ],
+      "exit": 0,
+      "seconds": 0.03
+    },
+    {
+      "stage": "lint",
+      "argv": [
+        "npm",
+        "run",
+        "lint"
+      ],
+      "exit": 0,
+      "seconds": 5.31
+    },
+    {
+      "stage": "app-build",
+      "argv": [
+        "go",
+        "build",
+        "-o",
+        "/workspace/scratch/d84a17434751/release-clean-v020-43ef7514/bin/myapp-server",
+        "."
+      ],
+      "exit": 0,
+      "seconds": 4.04
+    },
+    {
+      "stage": "go-vet",
+      "argv": [
+        "go",
+        "vet",
+        "./..."
+      ],
+      "exit": 0,
+      "seconds": 2.58
+    },
+    {
+      "stage": "go-test",
+      "argv": [
+        "go",
+        "test",
+        "-count=1",
+        "./..."
+      ],
+      "exit": 0,
+      "seconds": 8.8
+    },
+    {
+      "stage": "vitest",
+      "argv": [
+        "npm",
+        "run",
+        "test",
+        "--",
+        "--maxWorkers=2",
+        "--minWorkers=1"
+      ],
+      "exit": 0,
+      "seconds": 87.13
+    }
+  ],
+  "bare": {
+    "getHome": 200,
+    "headHome": 200,
+    "redirected": false,
+    "webmanifest": 200,
+    "manifestHref": "/public/site.webmanifest",
+    "homeUsesManifest": false,
+    "icons": 3,
+    "missingRoute": 404
+  },
+  "browser": {
+    "status": "pass",
+    "login": {
+      "status": 200,
+      "labels": {
+        "email": "Email address",
+        "submit": "Sign in\n\u2192"
+      },
+      "contentSecurityPolicy": "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; font-src 'self'",
+      "manifestURL": "http://127.0.0.1:36665/public/site.webmanifest",
+      "manifestStatus": 200,
+      "manifestIcons": [
+        {
+          "url": "http://127.0.0.1:36665/brand/identity/web-192.png",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:36665/brand/identity/web-512.png",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:36665/brand/identity/maskable-512.png",
+          "status": 200
+        }
+      ],
+      "screenshot": "login.png"
+    },
+    "authentication": {
+      "submitted": true,
+      "apiMeStatus": 200,
+      "accountMatches": true,
+      "destination": "/dashboard",
+      "screenshot": "dashboard.png"
+    },
+    "browserErrors": [],
+    "cspViolations": []
+  },
+  "frontendTests": {
+    "filesPassed": 126,
+    "testsPassed": 915,
+    "testsSkipped": 1,
+    "testsFailed": 0
+  },
+  "privateSourceDelivery": "Task-local Go module mirror populated through authenticated GitHub access and complete Git-tree verification. No local Go replacements. Direct private Git authentication was not tested on Linux.",
+  "companions": {
+    "defender": {
+      "commit": "99d56a01271fbdac00198703d22aee017593aa8c",
+      "tree": "b7728d46d22d6c49d615efe21e19ee1edbab85b5"
+    },
+    "tenancy": {
+      "commit": "533a1fe9b1d2fafe937f615c27979a6cc74427cf",
+      "tree": "848389f1c65bfb8e5dd50010df35719b389ef6e0"
+    }
+  }
+}

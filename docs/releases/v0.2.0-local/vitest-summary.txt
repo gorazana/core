@@ -1,0 +1,7 @@
+ ✓ core/resources/js/tests/toast-placement.test.ts (2 tests) 3ms
+
+ Test Files  126 passed (126)
+      Tests  915 passed | 1 skipped (916)
+   Start at  11:40:23
+   Duration  86.61s (transform 2.37s, setup 8.36s, collect 19.76s, tests 34.18s, environment 86.57s, prepare 6.55s)
+

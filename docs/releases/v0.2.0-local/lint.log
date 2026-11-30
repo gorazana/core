@@ -1,0 +1,7 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> lint
+> node scripts/n25-page-audit.mjs --lint
+
+
+N25 CSS: 0 finding(s) in installed source

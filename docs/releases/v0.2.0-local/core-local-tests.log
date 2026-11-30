@@ -1,0 +1,5 @@
+ok  	github.com/gorazana/core/installer	0.423s
+ok  	github.com/gorazana/core/internal/appinit	0.015s
+ok  	github.com/gorazana/core/internal/apppackages	0.306s
+ok  	github.com/gorazana/core/cmd/gorazana	0.032s
+ok  	github.com/gorazana/core/testbench	0.040s
