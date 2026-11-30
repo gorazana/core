@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime/debug"
 	"sort"
 	"strings"
 
@@ -52,7 +53,15 @@ func newPackage(args []string) error {
 			files["_testbench/"+strings.TrimPrefix(name, "tests/")] = bytes.ReplaceAll(data, []byte(`"`+importPath+`/bootstrap"`), []byte(`"app/bootstrap"`))
 		}
 	}
-	files["go.mod"] = []byte(fmt.Sprintf("module %s\n\ngo 1.26.11\n\nrequire (\n\tgithub.com/goravel/framework v1.18.0\n\tgithub.com/gorazana/core v0.1.0\n)\n", importPath))
+	// Generated descriptors use this core's API, including UI metadata. Keep
+	// published builds on their exact tag or pseudo-version; local development
+	// uses the first compatible release and the testbench's --core replacement.
+	info, _ := debug.ReadBuildInfo()
+	coreVersion := buildVersion(info)
+	if coreVersion == "" {
+		coreVersion = "v0.2.0"
+	}
+	files["go.mod"] = []byte(fmt.Sprintf("module %s\n\ngo 1.26.11\n\nrequire (\n\tgithub.com/goravel/framework v1.18.0\n\tgithub.com/gorazana/core %s\n)\n", importPath, coreVersion))
 	files["module.json"], err = packageManifest(key, *group, files)
 	if err != nil {
 		return err

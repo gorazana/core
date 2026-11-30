@@ -26,7 +26,7 @@ func TestNewPackageRunsOnCoreTestbench(t *testing.T) {
 	if mod.Module.Mod.Path != "github.com/example/inventory" {
 		t.Fatalf("unexpected module path: %s", mod.Module.Mod.Path)
 	}
-	found := false
+	found, foundCore := false, false
 	for _, requirement := range mod.Require {
 		if requirement.Mod.Path == "github.com/goravel/framework" {
 			found = true
@@ -34,9 +34,18 @@ func TestNewPackageRunsOnCoreTestbench(t *testing.T) {
 				t.Fatalf("Goravel changed: %s", requirement.Mod.Version)
 			}
 		}
+		if requirement.Mod.Path == "github.com/gorazana/core" {
+			foundCore = true
+			if requirement.Mod.Version != "v0.2.0" {
+				t.Fatalf("development generator must require core with its UI metadata API: %s", requirement.Mod.Version)
+			}
+		}
 	}
 	if !found {
 		t.Fatal("generated package must require Goravel")
+	}
+	if !foundCore {
+		t.Fatal("generated package must require core")
 	}
 	raw, err = os.ReadFile(filepath.Join(target, ".github", "workflows", "ci.yml"))
 	if err != nil {
