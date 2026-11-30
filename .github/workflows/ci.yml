@@ -6,6 +6,11 @@ on:
     tags: ['**']
   pull_request:
   workflow_dispatch:
+    inputs:
+      release_minor:
+        description: Create the approved minor tag on main after all verification succeeds
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -195,19 +200,17 @@ jobs:
       - name: Verify concrete UI contracts and response adoption
         run: bash .github/scripts/verify-ui-contract.sh
 
-  # Minor releases require an explicit [release:next-minor] main commit.
-  # Regular verification jobs must pass for that exact commit before tagging.
-  # Windows verification runs on tag pushes and manual dispatches.
+  # Minor releases require manual opt-in and an actual [release:next-minor] main commit.
+  # Every verification job, including Windows, must pass for that exact commit.
   tag_minor_release:
     needs: [go, packages, windows, ui_contract]
     if: >-
       always() && !cancelled() &&
-      github.event_name == 'push' &&
+      github.event_name == 'workflow_dispatch' && inputs.release_minor &&
       github.repository == 'gorazana/core' &&
       github.ref == 'refs/heads/main' &&
-      contains(github.event.head_commit.message, '[release:next-minor]') &&
       needs.go.result == 'success' && needs.packages.result == 'success' &&
-      (needs.windows.result == 'success' || needs.windows.result == 'skipped') &&
+      needs.windows.result == 'success' &&
       needs.ui_contract.result == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
