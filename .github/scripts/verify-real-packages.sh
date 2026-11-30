@@ -219,7 +219,7 @@ assert set(manifest["requires"]["modules"]) == set(), manifest["requires"]
 assert set(manifest["requires"]["bindings"]) == {
     "goravel.route", "goravel.gate", "goravel.log", "tenancy.database",
     "tenancy.operations", "security.tenant_permissions", "security.current_identity",
-    "security.permission_checker", "workspace.registry",
+    "security.permission_checker", "workspace.registry", "workspace.actors",
 }, manifest["requires"]
 assert not any(binding.startswith("access.") for binding in manifest["requires"]["bindings"])
 assert manifest["ui"] == {"react": []}, manifest.get("ui")

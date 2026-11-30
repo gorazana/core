@@ -25,8 +25,10 @@ type localPackage struct {
 	Requires       metadata.Dependencies `json:"requires"`
 	Provides       metadata.Provides     `json:"provides"`
 	UI             map[string][]string   `json:"-"`
-	Kind           string                `json:"kind"`
-	Target         metadata.Target       `json:"target"`
+	Permissions    []string              `json:"permissions"`
+	fixture        bool
+	Kind           string          `json:"kind"`
+	Target         metadata.Target `json:"target"`
 	dir, mod, name string
 }
 
@@ -181,6 +183,9 @@ func addPackages(app string, dirs []string, execute executor) (err error) {
 		return err
 	}
 	for _, p := range ordered {
+		if p.fixture {
+			continue
+		}
 		if _, err := metadata.CheckUIFiles(p.dir, p.UI, metadata.DefaultUIKit); err != nil {
 			return fmt.Errorf("module %s UI preflight: %w", p.Key, err)
 		}
@@ -200,6 +205,9 @@ func addPackages(app string, dirs []string, execute executor) (err error) {
 	}
 	targetPackages := make([]apppackages.TargetPackage, 0, len(ordered))
 	for _, p := range ordered {
+		if p.fixture {
+			continue
+		}
 		targetPackages = append(targetPackages, apppackages.TargetPackage{Key: p.Key, Dir: p.dir, Kind: p.Kind, Target: p.Target})
 	}
 	finishTargets, err := apppackages.PublishBenchTargets(app, appModule, targetPackages)
@@ -208,6 +216,10 @@ func addPackages(app string, dirs []string, execute executor) (err error) {
 	}
 	defer func() { err = errors.Join(err, finishTargets(err == nil)) }()
 	execute, err = appinit.TestbenchExecutor(app, execute)
+	if err != nil {
+		return err
+	}
+	tenantFixture, err := publishFixtures(app, ordered)
 	if err != nil {
 		return err
 	}
@@ -241,6 +253,9 @@ func addPackages(app string, dirs []string, execute executor) (err error) {
 		if err := run(execute, app, args[0], args[1:]...); err != nil {
 			return err
 		}
+	}
+	if tenantFixture {
+		return run(execute, app, "go", "run", ".", "artisan", "testbench:migrate")
 	}
 	return nil
 }

@@ -23,7 +23,7 @@ func packageManifest(key, group, storage string, files map[string][]byte, coreVe
 	bindings := []string{
 		binding.Route, binding.Gate, binding.Log,
 		corecontracts.CurrentIdentityBinding,
-		corecontracts.PermissionCheckerBinding, corecontracts.WorkspaceRegistryBinding,
+		corecontracts.PermissionCheckerBinding, corecontracts.WorkspaceRegistryBinding, corecontracts.WorkspaceActorsBinding,
 	}
 	summary := "Tenant-owned items."
 	tables := catalogue.ScopedNames{Landlord: []string{}, Tenant: []string{key + "_items"}}
