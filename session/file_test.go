@@ -1,9 +1,10 @@
 package session_test
 
 import (
+	coresession "github.com/gorazana/core/session"
 	"os"
 	"path/filepath"
-	coresession "github.com/gorazana/core/session"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -41,7 +42,8 @@ func TestConfinedFileSessions(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if info.Mode().Perm() != want {
+		// Windows uses inherited ACLs instead of POSIX owner/group mode bits.
+		if runtime.GOOS != "windows" && info.Mode().Perm() != want {
 			t.Errorf("mode %o want %o", info.Mode().Perm(), want)
 		}
 	}

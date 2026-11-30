@@ -46,6 +46,6 @@ The same run passed the Linux Go suite, UI contract check, generated package tes
 | --- | --- |
 | Final hosted core Linux and Windows run on the release revision | Pending |
 | Companion hosted runs and Defender/Tenancy v0.3.0 tag targets | Pending confirmation |
-| Native v0.1.2 compatibility metadata and CI | Pending release confirmation. Existing v0.1.1 remains immutable. |
+| Native v0.1.2 compatibility metadata and CI | Main and tag point to `74e4cf7577349f24947d4e8876b1f57fb74e2109`. Both Linux and Windows jobs [passed](https://github.com/gorazana/native/actions/runs/46488184331). Existing v0.1.1 remains at `401bcffa4f80a61dbda8f0c7c6c195379b325af7`. |
 | Education profile using released companion tags | Pending |
 | Core v0.6.0 tag and matching verified main SHA | Pending |
