@@ -1,0 +1,14 @@
+{
+  "coreTag": "v0.2.0",
+  "coreCommit": "43ef75145bcf198e9592e9b4ecafb1871d5600bf",
+  "wails": "v3.0.0",
+  "goravel": "v1.18.0",
+  "runtimeStatus": "pending",
+  "files": {
+    "prototype/cmd/native/main.go": "9a9572c5ae34dfb04355465a8173282c60eaf7d8e38663adf949d4c64ee9a284",
+    "prototype/README.md": "45d3ed9b118331324260c1f0d3c0a46becc2aeb2dfc453a5694decf54631e1e6",
+    "nativeapp/go.mod": "be011b30647662f19b375408481dcd84264a0e2da2e57bba17e8649eb46bcfe0",
+    "nativeapp/go.sum": "8d0a73856e85ff8bee2ad51a4e31561fd6a49d3d590dd5993de37df3ff589260",
+    "desktop-driver.py": "49d9b408cc71b7d199839962d26f4cef0fa6b4deca05a536b7e2132c5bd103be"
+  }
+}

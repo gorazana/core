@@ -1,0 +1,262 @@
+// Native step-1 spike. This is a second entry point for the unchanged nativeapp.
+package main
+
+import (
+	"fmt"
+	"log/slog"
+	"net/http"
+	"net/url"
+	"os"
+	"path/filepath"
+	"runtime"
+	"runtime/debug"
+	"strings"
+
+	"nativeapp/bootstrap"
+
+	contractsfoundation "github.com/goravel/framework/contracts/foundation"
+	"github.com/goravel/framework/foundation/configuration"
+	"github.com/gorazana/core/facades"
+	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/wailsapp/wails/v3/pkg/events"
+)
+
+func main() {
+	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	if err := run(logger); err != nil {
+		logger.Error("native.failed", "error", err)
+		os.Exit(1)
+	}
+}
+
+func run(logger *slog.Logger) error {
+	if err := pinnedDependencies(); err != nil {
+		return err
+	}
+	mode := strings.TrimSpace(os.Getenv("NATIVE_MODE"))
+	if mode == "" {
+		mode = "local"
+	}
+	if mode != "local" && mode != "client" && mode != "remote-db" {
+		return fmt.Errorf("NATIVE_MODE must be local, client, or remote-db; synced is outside this step-1 spike")
+	}
+	dataDir, err := nativeDataDir(mode)
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(dataDir, 0o700); err != nil {
+		return err
+	}
+	var app contractsfoundation.Application
+	var handler http.Handler = http.NotFoundHandler()
+	startURL := "/"
+	origin := "wails://localhost"
+	if runtime.GOOS == "windows" {
+		origin = "http://wails.localhost"
+	}
+	if mode == "client" {
+		remote, err := url.Parse(strings.TrimSpace(os.Getenv("NATIVE_REMOTE_URL")))
+		if err != nil || remote == nil || (remote.Scheme != "https" && remote.Scheme != "http") || remote.Host == "" || remote.User != nil {
+			return fmt.Errorf("client mode requires NATIVE_REMOTE_URL with an HTTP(S) origin and no embedded credentials")
+		}
+		startURL = remote.String()
+		logger.Info("native.client", "origin", remote.Scheme+"://"+remote.Host, "local_app_booted", false)
+	} else {
+		if err := configureLocalApp(mode, dataDir); err != nil {
+			return err
+		}
+		// Build selects runners; disabling HTTP after Boot would be too late.
+		// Artisan arguments use this same configuration and exit during Boot.
+		app = bootstrap.Boot()
+		if app.Version() != "v1.18.0" && app.Version() != "1.18.0" {
+			return fmt.Errorf("unexpected Goravel runtime version %q", app.Version())
+		}
+		tenantHost := "native-app.localhost"
+		cfg := app.MakeConfig()
+		if cfg.Get("tenancy") != nil {
+			if cfg.GetString("tenancy.organisation_mode") != "single" || cfg.GetInt("tenancy.default_organisation_id") <= 0 {
+				return fmt.Errorf("native mode requires single-organisation mode and a persisted default tenant; provision through this entry point's Artisan commands first")
+			}
+			tenantHost = cfg.GetString("tenancy.default_host")
+			if tenantHost == "" || strings.ContainsAny(tenantHost, "/:@?# \t\r\n\\") {
+				return fmt.Errorf("TENANT_DEFAULT_HOST must name the pinned tenant's exact host")
+			}
+			for _, landlord := range cfg.GetStringSlice("tenancy.landlord_domains") {
+				if strings.EqualFold(landlord, tenantHost) {
+					return fmt.Errorf("the pinned tenant host must not be a landlord host")
+				}
+			}
+			logger.Info("native.tenant", "mode", "single", "default_id", cfg.GetInt("tenancy.default_organisation_id"), "mapped_host", tenantHost)
+		}
+		route := app.MakeRoute()
+		if route == nil {
+			return fmt.Errorf("Goravel router is unavailable")
+		}
+		handler = nativeBridge(route, origin, tenantHost, logger)
+		if requested := os.Getenv("NATIVE_START_PATH"); requested != "" {
+			if !strings.HasPrefix(requested, "/") || strings.HasPrefix(requested, "//") {
+				return fmt.Errorf("NATIVE_START_PATH must be a relative application path beginning with one slash")
+			}
+			startURL = requested
+		}
+		logger.Info("native.app.booted", "mode", mode, "storage", filepath.Join(dataDir, "storage"), "http_runner", "disabled", "goravel", app.Version())
+	}
+
+	options := application.Options{
+		Name: "Gorazana Native Spike", Description: "Gorazana native brief step 1",
+		Logger: logger, LogLevel: slog.LevelInfo,
+		Assets:  application.AssetOptions{Handler: handler},
+		Linux:   application.LinuxOptions{ApplicationID: "org.gorazana.NativeSpike"},
+		Windows: application.WindowsOptions{WebviewUserDataPath: filepath.Join(dataDir, "webview")},
+		OnShutdown: func() {
+			if app != nil {
+				if err := app.Shutdown(); err != nil {
+					logger.Error("native.app.shutdown_failed", "error", err)
+				}
+			}
+			logger.Info("native.shutdown")
+		},
+	}
+	native := application.New(options)
+	inspector := strings.EqualFold(strings.TrimSpace(os.Getenv("NATIVE_INSPECTOR")), "true")
+	native.Window.NewWithOptions(application.WebviewWindowOptions{
+		Title: "Gorazana Native Spike", Width: 1280, Height: 900,
+		URL: startURL, DevToolsEnabled: inspector, OpenInspectorOnStartup: inspector,
+	})
+	native.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(_ *application.ApplicationEvent) {
+		logger.Info("native.window.started", "mode", mode)
+	})
+	if app != nil {
+		// Only eligible non-HTTP runners remain. Bare core uses synchronous
+		// framework queue dispatch; installed module runners stay in-process.
+		go app.Start()
+	}
+	logger.Info("native.window.requested", "mode", mode, "native_origin", origin)
+	return native.Run()
+}
+
+func configureLocalApp(mode, dataDir string) error {
+	storage := filepath.Join(dataDir, "storage")
+	for _, dir := range []string{storage, filepath.Join(storage, "framework", "sessions"), filepath.Join(storage, "app", "public"), filepath.Join(storage, "logs")} {
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			return err
+		}
+	}
+	configuration.NewPaths().Storage(storage)
+	cfg := facades.Config()
+	disabled := append([]string{}, cfg.GetStringSlice("app.disabled_runners")...)
+	cfg.Add("app.disabled_runners", append(disabled, "goravel:http"))
+	// Keep the standard production CSP even when the proof uses a local env.
+	cfg.Add("app.debug", false)
+	cfg.Add("session.files", filepath.Join(storage, "framework", "sessions"))
+	cfg.Add("filesystems.disks.local.root", filepath.Join(storage, "app"))
+	cfg.Add("filesystems.disks.public.root", filepath.Join(storage, "app", "public"))
+	cfg.Add("logging.channels.single.path", filepath.Join(storage, "logs", "goravel.log"))
+	cfg.Add("logging.channels.daily.path", filepath.Join(storage, "logs", "goravel.log"))
+	if mode == "local" {
+		cfg.Add("database.default", "sqlite")
+		cfg.Add("database.connections.sqlite.database", filepath.Join(storage, "database.sqlite"))
+	} else {
+		for _, name := range []string{"host", "database", "username"} {
+			if cfg.GetString("database.connections.postgres."+name) == "" {
+				return fmt.Errorf("remote-db mode requires configured PostgreSQL %s", name)
+			}
+		}
+		cfg.Add("database.default", "postgres")
+	}
+	return nil
+}
+
+func nativeDataDir(mode string) (string, error) {
+	var base string
+	var err error
+	switch runtime.GOOS {
+	case "linux":
+		base = os.Getenv("XDG_DATA_HOME")
+		if base == "" {
+			base, err = os.UserHomeDir()
+			base = filepath.Join(base, ".local", "share")
+		}
+	case "darwin":
+		base, err = os.UserHomeDir()
+		base = filepath.Join(base, "Library", "Application Support")
+	case "windows":
+		base, err = os.UserConfigDir()
+	default:
+		return "", fmt.Errorf("unsupported native spike OS %s", runtime.GOOS)
+	}
+	if err != nil {
+		return "", err
+	}
+	if !filepath.IsAbs(base) {
+		return "", fmt.Errorf("OS app-data directory must be absolute")
+	}
+	return filepath.Join(base, "gorazana", "nativeapp", mode), nil
+}
+
+func nativeBridge(next http.Handler, origin, tenantHost string, logger *slog.Logger) http.Handler {
+	native, _ := url.Parse(origin)
+	return http.HandlerFunc(func(w http.ResponseWriter, request *http.Request) {
+		if request.Host != native.Host || (request.Header.Get("Origin") != "" && request.Header.Get("Origin") != origin) {
+			logger.Warn("native.request.rejected", "path", request.URL.Path, "reason", "native_origin_mismatch")
+			http.Error(w, "Unrecognised native origin", http.StatusForbidden)
+			return
+		}
+		mapped := request.Clone(request.Context())
+		mapped.Host = tenantHost
+		// Preserve body, cookie, CSRF, Origin and response headers unchanged.
+		// Only the verified native host is mapped into the pinned tenant realm.
+		response := &observedResponse{ResponseWriter: w}
+		next.ServeHTTP(response, mapped)
+		status := response.status
+		if status == 0 {
+			status = http.StatusOK
+		}
+		logger.Info("native.request", "method", request.Method, "path", request.URL.Path, "status", status,
+			"cookie_count", len(request.Cookies()), "set_cookie_count", len(w.Header().Values("Set-Cookie")),
+			"csp", w.Header().Get("Content-Security-Policy"), "origin_present", request.Header.Get("Origin") != "")
+	})
+}
+
+type observedResponse struct {
+	http.ResponseWriter
+	status int
+}
+
+func (w *observedResponse) WriteHeader(status int) {
+	if w.status == 0 {
+		w.status = status
+	}
+	w.ResponseWriter.WriteHeader(status)
+}
+
+func (w *observedResponse) Write(body []byte) (int, error) {
+	if w.status == 0 {
+		w.WriteHeader(http.StatusOK)
+	}
+	return w.ResponseWriter.Write(body)
+}
+
+func (w *observedResponse) Unwrap() http.ResponseWriter { return w.ResponseWriter }
+
+func pinnedDependencies() error {
+	info, ok := debug.ReadBuildInfo()
+	if !ok {
+		return fmt.Errorf("build dependency information unavailable")
+	}
+	for module, version := range map[string]string{"github.com/wailsapp/wails/v3": "v3.0.0", "github.com/goravel/framework": "v1.18.0"} {
+		found := false
+		for _, dependency := range info.Deps {
+			if dependency.Path == module {
+				found = true
+				if dependency.Version != version || dependency.Replace != nil {
+					return fmt.Errorf("native spike requires exactly %s %s without replacement", module, version)
+				}
+			}
+		}
+		if !found {
+			return fmt.Errorf("missing pinned dependency %s", module)
+		}
+	}
+	return nil
+}

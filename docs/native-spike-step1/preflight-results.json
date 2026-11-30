@@ -1,0 +1,172 @@
+{
+  "core_tag": "v0.2.0",
+  "core_commit": "43ef75145bcf198e9592e9b4ecafb1871d5600bf",
+  "HOME_preserved": "/home/agent",
+  "GOMODCACHE": "/workspace/scratch/d84a17434751/release-tools/gopath/pkg/mod",
+  "GOCACHE": "/home/agent/.cache/go-build",
+  "results": [
+    {
+      "name": "exact Go SDK mount read-only",
+      "passed": true,
+      "path": "/workspace/scratch/d84a17434751/release-tools/gopath/pkg/mod/golang.org/toolchain@v0.0.1-go1.26.11.linux-amd64"
+    },
+    {
+      "name": "exact Go compiler",
+      "command": [
+        "/workspace/scratch/d84a17434751/release-tools/gopath/pkg/mod/golang.org/toolchain@v0.0.1-go1.26.11.linux-amd64/bin/go",
+        "version"
+      ],
+      "exit_code": 0,
+      "stdout": "go version go1.26.11 linux/amd64\n",
+      "stderr": ""
+    },
+    {
+      "name": "pkg-config GTK4",
+      "command": [
+        "pkg-config",
+        "--modversion",
+        "gtk4"
+      ],
+      "exit_code": 0,
+      "stdout": "4.18.6\n",
+      "stderr": ""
+    },
+    {
+      "name": "pkg-config WebKitGTK6",
+      "command": [
+        "pkg-config",
+        "--modversion",
+        "webkitgtk-6.0"
+      ],
+      "exit_code": 0,
+      "stdout": "2.54.3\n",
+      "stderr": ""
+    },
+    {
+      "name": "library dependencies libgtk-4.so.1",
+      "command": [
+        "ldd",
+        "/usr/lib/x86_64-linux-gnu/libgtk-4.so.1"
+      ],
+      "exit_code": 0,
+      "stdout": "\tlinux-vdso.so.1 (0x00007fa328948000)\n\tlibgmodule-2.0.so.0 => /lib/x86_64-linux-gnu/libgmodule-2.0.so.0 (0x00007fa327e83000)\n\tlibglib-2.0.so.0 => /lib/x86_64-linux-gnu/libglib-2.0.so.0 (0x00007fa327d2a000)\n\tlibgobject-2.0.so.0 => /lib/x86_64-linux-gnu/libgobject-2.0.so.0 (0x00007fa327cc7000)\n\tlibgio-2.0.so.0 => /lib/x86_64-linux-gnu/libgio-2.0.so.0 (0x00007fa327acf000)\n\tlibpangocairo-1.0.so.0 => /lib/x86_64-linux-gnu/libpangocairo-1.0.so.0 (0x00007fa327abc000)\n\tlibpango-1.0.so.0 => /lib/x86_64-linux-gnu/libpango-1.0.so.0 (0x00007fa327a4b000)\n\tlibharfbuzz.so.0 => /lib/x86_64-linux-gnu/libharfbuzz.so.0 (0x00007fa32790a000)\n\tlibcairo.so.2 => /lib/x86_64-linux-gnu/libcairo.so.2 (0x00007fa3277bc000)\n\tlibharfbuzz-subset.so.0 => /lib/x86_64-linux-gnu/libharfbuzz-subset.so.0 (0x00007fa32764d000)\n\tlibfribidi.so.0 => /lib/x86_64-linux-gnu/libfribidi.so.0 (0x00007fa32762e000)\n\tlibcairo-gobject.so.2 => /lib/x86_64-linux-gnu/libcairo-gobject.so.2 (0x00007fa327621000)\n\tlibfontconfig.so.1 => /lib/x86_64-linux-gnu/libfontconfig.so.1 (0x00007fa3275d3000)\n\tlibgdk_pixbuf-2.0.so.0 => /lib/x86_64-linux-gnu/libgdk_pixbuf-2.0.so.0 (0x00007fa3275a5000)\n\tlibepoxy.so.0 => /lib/x86_64-linux-gnu/libepoxy.so.0 (0x00007fa327475000)\n\tlibm.so.6 => /lib/x86_64-linux-gnu/libm.so.6 (0x00007fa327385000)\n\tlibgraphene-1.0.so.0 => /lib/x86_64-linux-gnu/libgraphene-1.0.so.0 (0x00007fa327368000)\n\tlibXi.so.6 => /lib/x86_64-linux-gnu/libXi.so.6 (0x00007fa327352000)\n\tlibX11.so.6 => /lib/x86_64-linux-gnu/libX11.so.6 (0x00007fa32720a000)\n\tlibpangoft2-1.0.so.0 => /lib/x86_64-linux-gnu/libpangoft2-1.0.so.0 (0x00007fa3271ed000)\n\tlibcloudproviders.so.0 => /lib/x86_64-linux-gnu/libcloudproviders.so.0 (0x00007fa3271d5000)\n\tlibvulkan.so.1 => /lib/x86_64-linux-gnu/libvulkan.so.1 (0x00007fa327152000)\n\tlibpng16.so.16 => /lib/x86_64-linux-gnu/libpng16.so.16 (0x00007fa327119000)\n\tlibtiff.so.6 => /lib/x86_64-linux-gnu/libtiff.so.6 (0x00007fa327083000)\n\tlibjpeg.so.62 => /lib/x86_64-linux-gnu/libjpeg.so.62 (0x00007fa326fec000)\n\tlibxkbcommon.so.0 => /lib/x86_64-linux-gnu/libxkbcommon.so.0 (0x00007fa326fa1000)\n\tlibwayland-client.so.0 => /lib/x86_64-linux-gnu/libwayland-client.so.0 (0x00007fa326f8e000)\n\tlibwayland-egl.so.1 => /lib/x86_64-linux-gnu/libwayland-egl.so.1 (0x00007fa326f89000)\n\tlibXext.so.6 => /lib/x86_64-linux-gnu/libXext.so.6 (0x00007fa326f74000)\n\tlibXcursor.so.1 => /lib/x86_64-linux-gnu/libXcursor.so.1 (0x00007fa326f65000)\n\tlibXdamage.so.1 => /lib/x86_64-linux-gnu/libXdamage.so.1 (0x00007fa326f60000)\n\tlibXfixes.so.3 => /lib/x86_64-linux-gnu/libXfixes.so.3 (0x00007fa326f58000)\n\tlibXrandr.so.2 => /lib/x86_64-linux-gnu/libXrandr.so.2 (0x00007fa326f4b000)\n\tlibXinerama.so.1 => /lib/x86_64-linux-gnu/libXinerama.so.1 (0x00007fa326f46000)\n\tlibcairo-script-interpreter.so.2 => /lib/x86_64-linux-gnu/libcairo-script-interpreter.so.2 (0x00007fa326f1f000)\n\tlibc.so.6 => /lib/x86_64-linux-gnu/libc.so.6 (0x00007fa326d29000)\n\tlibatomic.so.1 => /lib/x86_64-linux-gnu/libatomic.so.1 (0x00007fa326d1f000)\n\tlibpcre2-8.so.0 => /lib/x86_64-linux-gnu/libpcre2-8.so.0 (0x00007fa326c70000)\n\tlibffi.so.8 => /lib/x86_64-linux-gnu/libffi.so.8 (0x00007fa326c63000)\n\tlibz.so.1 => /lib/x86_64-linux-gnu/libz.so.1 (0x00007fa326c43000)\n\tlibmount.so.1 => /lib/x86_64-linux-gnu/libmount.so.1 (0x00007fa326bc5000)\n\tlibselinux.so.1 => /lib/x86_64-linux-gnu/libselinux.so.1 (0x00007fa326b91000)\n\tlibthai.so.0 => /lib/x86_64-linux-gnu/libthai.so.0 (0x00007fa326b86000)\n\tlibfreetype.so.6 => /lib/x86_64-linux-gnu/libfreetype.so.6 (0x00007fa326ab6000)\n\tlibgraphite2.so.3 => /lib/x86_64-linux-gnu/libgraphite2.so.3 (0x00007fa326a8c000)\n\tlibXrender.so.1 => /lib/x86_64-linux-gnu/libXrender.so.1 (0x00007fa326a7d000)\n\tlibxcb.so.1 => /lib/x86_64-linux-gnu/libxcb.so.1 (0x00007fa326a52000)\n\tlibxcb-render.so.0 => /lib/x86_64-linux-gnu/libxcb-render.so.0 (0x00007fa326a43000)\n\tlibxcb-shm.so.0 => /lib/x86_64-linux-gnu/libxcb-shm.so.0 (0x00007fa326a3e000)\n\tlibpixman-1.so.0 => /lib/x86_64-linux-gnu/libpixman-1.so.0 (0x00007fa326991000)\n\tlibexpat.so.1 => /lib/x86_64-linux-gnu/libexpat.so.1 (0x00007fa326961000)\n\t/lib64/ld-linux-x86-64.so.2 (0x00007fa32894a000)\n\tlibwebp.so.7 => /lib/x86_64-linux-gnu/libwebp.so.7 (0x00007fa3268df000)\n\tlibzstd.so.1 => /lib/x86_64-linux-gnu/libzstd.so.1 (0x00007fa326815000)\n\tliblzma.so.5 => /lib/x86_64-linux-gnu/liblzma.so.5 (0x00007fa3267e4000)\n\tlibLerc.so.4 => /lib/x86_64-linux-gnu/libLerc.so.4 (0x00007fa326756000)\n\tlibjbig.so.0 => /lib/x86_64-linux-gnu/libjbig.so.0 (0x00007fa326743000)\n\tlibdeflate.so.0 => /lib/x86_64-linux-gnu/libdeflate.so.0 (0x00007fa32672c000)\n\tliblzo2.so.2 => /lib/x86_64-linux-gnu/liblzo2.so.2 (0x00007fa326708000)\n\tlibblkid.so.1 => /lib/x86_64-linux-gnu/libblkid.so.1 (0x00007fa3266a7000)\n\tlibdatrie.so.1 => /lib/x86_64-linux-gnu/libdatrie.so.1 (0x00007fa32669d000)\n\tlibbz2.so.1.0 => /lib/x86_64-linux-gnu/libbz2.so.1.0 (0x00007fa326688000)\n\tlibbrotlidec.so.1 => /lib/x86_64-linux-gnu/libbrotlidec.so.1 (0x00007fa32667a000)\n\tlibXau.so.6 => /lib/x86_64-linux-gnu/libXau.so.6 (0x00007fa326675000)\n\tlibXdmcp.so.6 => /lib/x86_64-linux-gnu/libXdmcp.so.6 (0x00007fa32666d000)\n\tlibsharpyuv.so.0 => /lib/x86_64-linux-gnu/libsharpyuv.so.0 (0x00007fa326664000)\n\tlibstdc++.so.6 => /lib/x86_64-linux-gnu/libstdc++.so.6 (0x00007fa3263fc000)\n\tlibgcc_s.so.1 => /lib/x86_64-linux-gnu/libgcc_s.so.1 (0x00007fa3263cf000)\n\tlibbrotlicommon.so.1 => /lib/x86_64-linux-gnu/libbrotlicommon.so.1 (0x00007fa3263ac000)\n",
+      "stderr": ""
+    },
+    {
+      "name": "library dependencies libwebkitgtk-6.0.so.4",
+      "command": [
+        "ldd",
+        "/usr/lib/x86_64-linux-gnu/libwebkitgtk-6.0.so.4"
+      ],
+      "exit_code": 0,
+      "stdout": "\tlinux-vdso.so.1 (0x00007fddfd904000)\n\tlibgio-2.0.so.0 => /lib/x86_64-linux-gnu/libgio-2.0.so.0 (0x00007fddf7afa000)\n\tlibgmodule-2.0.so.0 => /lib/x86_64-linux-gnu/libgmodule-2.0.so.0 (0x00007fddf7af3000)\n\tlibepoxy.so.0 => /lib/x86_64-linux-gnu/libepoxy.so.0 (0x00007fddf79c3000)\n\tlibatomic.so.1 => /lib/x86_64-linux-gnu/libatomic.so.1 (0x00007fddf79b9000)\n\tlibgtk-4.so.1 => /lib/x86_64-linux-gnu/libgtk-4.so.1 (0x00007fddf6f24000)\n\tlibpangocairo-1.0.so.0 => /lib/x86_64-linux-gnu/libpangocairo-1.0.so.0 (0x00007fddf6f13000)\n\tlibpango-1.0.so.0 => /lib/x86_64-linux-gnu/libpango-1.0.so.0 (0x00007fddf6ea2000)\n\tlibharfbuzz.so.0 => /lib/x86_64-linux-gnu/libharfbuzz.so.0 (0x00007fddf6d61000)\n\tlibgdk_pixbuf-2.0.so.0 => /lib/x86_64-linux-gnu/libgdk_pixbuf-2.0.so.0 (0x00007fddf6d33000)\n\tlibcairo-gobject.so.2 => /lib/x86_64-linux-gnu/libcairo-gobject.so.2 (0x00007fddf6d28000)\n\tlibcairo.so.2 => /lib/x86_64-linux-gnu/libcairo.so.2 (0x00007fddf6bd8000)\n\tlibvulkan.so.1 => /lib/x86_64-linux-gnu/libvulkan.so.1 (0x00007fddf6b55000)\n\tlibgraphene-1.0.so.0 => /lib/x86_64-linux-gnu/libgraphene-1.0.so.0 (0x00007fddf6b38000)\n\tlibfreetype.so.6 => /lib/x86_64-linux-gnu/libfreetype.so.6 (0x00007fddf6a68000)\n\tlibfontconfig.so.1 => /lib/x86_64-linux-gnu/libfontconfig.so.1 (0x00007fddf6a1a000)\n\tlibwebpmux.so.3 => /lib/x86_64-linux-gnu/libwebpmux.so.3 (0x00007fddf6a0b000)\n\tlibexpat.so.1 => /lib/x86_64-linux-gnu/libexpat.so.1 (0x00007fddf69db000)\n\tlibgobject-2.0.so.0 => /lib/x86_64-linux-gnu/libgobject-2.0.so.0 (0x00007fddf6978000)\n\tlibjavascriptcoregtk-6.0.so.1 => /lib/x86_64-linux-gnu/libjavascriptcoregtk-6.0.so.1 (0x00007fddf49cc000)\n\tlibicudata.so.76 => /lib/x86_64-linux-gnu/libicudata.so.76 (0x00007fddf2b67000)\n\tlibicui18n.so.76 => /lib/x86_64-linux-gnu/libicui18n.so.76 (0x00007fddf27cb000)\n\tlibsystemd.so.0 => /lib/x86_64-linux-gnu/libsystemd.so.0 (0x00007fddf26b5000)\n\tlibjpeg.so.62 => /lib/x86_64-linux-gnu/libjpeg.so.62 (0x00007fddf261c000)\n\tlibpng16.so.16 => /lib/x86_64-linux-gnu/libpng16.so.16 (0x00007fddf25e3000)\n\tlibglib-2.0.so.0 => /lib/x86_64-linux-gnu/libglib-2.0.so.0 (0x00007fddf248a000)\n\tlibicuuc.so.76 => /lib/x86_64-linux-gnu/libicuuc.so.76 (0x00007fddf2267000)\n\tlibxml2.so.2 => /lib/x86_64-linux-gnu/libxml2.so.2 (0x00007fddf20af000)\n\tlibsqlite3.so.0 => /lib/x86_64-linux-gnu/libsqlite3.so.0 (0x00007fddf1f2f000)\n\tlibxslt.so.1 => /lib/x86_64-linux-gnu/libxslt.so.1 (0x00007fddf1ee9000)\n\tliblcms2.so.2 => /lib/x86_64-linux-gnu/liblcms2.so.2 (0x00007fddf1e81000)\n\tlibgcrypt.so.20 => /lib/x86_64-linux-gnu/libgcrypt.so.20 (0x00007fddf1ce4000)\n\tlibgpg-error.so.0 => /lib/x86_64-linux-gnu/libgpg-error.so.0 (0x00007fddf1cba000)\n\tlibgstallocators-1.0.so.0 => /lib/x86_64-linux-gnu/libgstallocators-1.0.so.0 (0x00007fddf1cb1000)\n\tlibgstapp-1.0.so.0 => /lib/x86_64-linux-gnu/libgstapp-1.0.so.0 (0x00007fddf1c9b000)\n\tlibgstbase-1.0.so.0 => /lib/x86_64-linux-gnu/libgstbase-1.0.so.0 (0x00007fddf1c10000)\n\tlibgstreamer-1.0.so.0 => /lib/x86_64-linux-gnu/libgstreamer-1.0.so.0 (0x00007fddf1aa7000)\n\tlibgstpbutils-1.0.so.0 => /lib/x86_64-linux-gnu/libgstpbutils-1.0.so.0 (0x00007fddf1a60000)\n\tlibgstaudio-1.0.so.0 => /lib/x86_64-linux-gnu/libgstaudio-1.0.so.0 (0x00007fddf19d5000)\n\tlibgsttag-1.0.so.0 => /lib/x86_64-linux-gnu/libgsttag-1.0.so.0 (0x00007fddf1993000)\n\tlibgstvideo-1.0.so.0 => /lib/x86_64-linux-gnu/libgstvideo-1.0.so.0 (0x00007fddf18b2000)\n\tlibgstgl-1.0.so.0 => /lib/x86_64-linux-gnu/libgstgl-1.0.so.0 (0x00007fddf1814000)\n\tlibgstfft-1.0.so.0 => /lib/x86_64-linux-gnu/libgstfft-1.0.so.0 (0x00007fddf1807000)\n\tlibwebpdemux.so.2 => /lib/x86_64-linux-gnu/libwebpdemux.so.2 (0x00007fddf1800000)\n\tlibwebp.so.7 => /lib/x86_64-linux-gnu/libwebp.so.7 (0x00007fddf177e000)\n\tlibjxl.so.0.11 => /lib/x86_64-linux-gnu/libjxl.so.0.11 (0x00007fddf1410000)\n\tlibavif.so.16 => /lib/x86_64-linux-gnu/libavif.so.16 (0x00007fddf13d4000)\n\tlibharfbuzz-icu.so.0 => /lib/x86_64-linux-gnu/libharfbuzz-icu.so.0 (0x00007fddf13cd000)\n\tlibsoup-3.0.so.0 => /lib/x86_64-linux-gnu/libsoup-3.0.so.0 (0x00007fddf132d000)\n\tlibX11.so.6 => /lib/x86_64-linux-gnu/libX11.so.6 (0x00007fddf11e5000)\n\tlibwayland-server.so.0 => /lib/x86_64-linux-gnu/libwayland-server.so.0 (0x00007fddf11cd000)\n\tlibwayland-egl.so.1 => /lib/x86_64-linux-gnu/libwayland-egl.so.1 (0x00007fddf11c8000)\n\tlibwayland-client.so.0 => /lib/x86_64-linux-gnu/libwayland-client.so.0 (0x00007fddf11b5000)\n\tlibmanette-0.2.so.0 => /lib/x86_64-linux-gnu/libmanette-0.2.so.0 (0x00007fddf1167000)\n\tlibseccomp.so.2 => /lib/x86_64-linux-gnu/libseccomp.so.2 (0x00007fddf1139000)\n\tlibenchant-2.so.2 => /lib/x86_64-linux-gnu/libenchant-2.so.2 (0x00007fddf1125000)\n\tlibgbm.so.1 => /lib/x86_64-linux-gnu/libgbm.so.1 (0x00007fddf111f000)\n\tlibdrm.so.2 => /lib/x86_64-linux-gnu/libdrm.so.2 (0x00007fddf1108000)\n\tlibz.so.1 => /lib/x86_64-linux-gnu/libz.so.1 (0x00007fddf10e8000)\n\tlibtasn1.so.6 => /lib/x86_64-linux-gnu/libtasn1.so.6 (0x00007fddf10d0000)\n\tlibhyphen.so.0 => /lib/x86_64-linux-gnu/libhyphen.so.0 (0x00007fddf10c8000)\n\tlibsecret-1.so.0 => /lib/x86_64-linux-gnu/libsecret-1.so.0 (0x00007fddf1067000)\n\tlibstdc++.so.6 => /lib/x86_64-linux-gnu/libstdc++.so.6 (0x00007fddf0e01000)\n\tlibm.so.6 => /lib/x86_64-linux-gnu/libm.so.6 (0x00007fddf0d11000)\n\tlibgcc_s.so.1 => /lib/x86_64-linux-gnu/libgcc_s.so.1 (0x00007fddf0ce4000)\n\tlibc.so.6 => /lib/x86_64-linux-gnu/libc.so.6 (0x00007fddf0aee000)\n\t/lib64/ld-linux-x86-64.so.2 (0x00007fddfd906000)\n\tlibmount.so.1 => /lib/x86_64-linux-gnu/libmount.so.1 (0x00007fddf0a72000)\n\tlibselinux.so.1 => /lib/x86_64-linux-gnu/libselinux.so.1 (0x00007fddf0a3e000)\n\tlibharfbuzz-subset.so.0 => /lib/x86_64-linux-gnu/libharfbuzz-subset.so.0 (0x00007fddf08cf000)\n\tlibfribidi.so.0 => /lib/x86_64-linux-gnu/libfribidi.so.0 (0x00007fddf08b0000)\n\tlibXi.so.6 => /lib/x86_64-linux-gnu/libXi.so.6 (0x00007fddf089a000)\n\tlibpangoft2-1.0.so.0 => /lib/x86_64-linux-gnu/libpangoft2-1.0.so.0 (0x00007fddf087d000)\n\tlibcloudproviders.so.0 => /lib/x86_64-linux-gnu/libcloudproviders.so.0 (0x00007fddf0865000)\n\tlibtiff.so.6 => /lib/x86_64-linux-gnu/libtiff.so.6 (0x00007fddf07d1000)\n\tlibxkbcommon.so.0 => /lib/x86_64-linux-gnu/libxkbcommon.so.0 (0x00007fddf0786000)\n\tlibXext.so.6 => /lib/x86_64-linux-gnu/libXext.so.6 (0x00007fddf0771000)\n\tlibXcursor.so.1 => /lib/x86_64-linux-gnu/libXcursor.so.1 (0x00007fddf0762000)\n\tlibXdamage.so.1 => /lib/x86_64-linux-gnu/libXdamage.so.1 (0x00007fddf075d000)\n\tlibXfixes.so.3 => /lib/x86_64-linux-gnu/libXfixes.so.3 (0x00007fddf0755000)\n\tlibXrandr.so.2 => /lib/x86_64-linux-gnu/libXrandr.so.2 (0x00007fddf0748000)\n\tlibXinerama.so.1 => /lib/x86_64-linux-gnu/libXinerama.so.1 (0x00007fddf0743000)\n\tlibcairo-script-interpreter.so.2 => /lib/x86_64-linux-gnu/libcairo-script-interpreter.so.2 (0x00007fddf071c000)\n\tlibthai.so.0 => /lib/x86_64-linux-gnu/libthai.so.0 (0x00007fddf070f000)\n\tlibgraphite2.so.3 => /lib/x86_64-linux-gnu/libgraphite2.so.3 (0x00007fddf06e5000)\n\tlibXrender.so.1 => /lib/x86_64-linux-gnu/libXrender.so.1 (0x00007fddf06d8000)\n\tlibxcb.so.1 => /lib/x86_64-linux-gnu/libxcb.so.1 (0x00007fddf06ad000)\n\tlibxcb-render.so.0 => /lib/x86_64-linux-gnu/libxcb-render.so.0 (0x00007fddf069e000)\n\tlibxcb-shm.so.0 => /lib/x86_64-linux-gnu/libxcb-shm.so.0 (0x00007fddf0697000)\n\tlibpixman-1.so.0 => /lib/x86_64-linux-gnu/libpixman-1.so.0 (0x00007fddf05ea000)\n\tlibbz2.so.1.0 => /lib/x86_64-linux-gnu/libbz2.so.1.0 (0x00007fddf05d7000)\n\tlibbrotlidec.so.1 => /lib/x86_64-linux-gnu/libbrotlidec.so.1 (0x00007fddf05c9000)\n\tlibffi.so.8 => /lib/x86_64-linux-gnu/libffi.so.8 (0x00007fddf05bc000)\n\tlibcap.so.2 => /lib/x86_64-linux-gnu/libcap.so.2 (0x00007fddf05ae000)\n\tlibpcre2-8.so.0 => /lib/x86_64-linux-gnu/libpcre2-8.so.0 (0x00007fddf04ff000)\n\tliblzma.so.5 => /lib/x86_64-linux-gnu/liblzma.so.5 (0x00007fddf04ce000)\n\tliborc-0.4.so.0 => /lib/x86_64-linux-gnu/liborc-0.4.so.0 (0x00007fddf0417000)\n\tlibGL.so.1 => /lib/x86_64-linux-gnu/libGL.so.1 (0x00007fddf038e000)\n\tlibEGL.so.1 => /lib/x86_64-linux-gnu/libEGL.so.1 (0x00007fddf0378000)\n\tlibwayland-cursor.so.0 => /lib/x86_64-linux-gnu/libwayland-cursor.so.0 (0x00007fddf036e000)\n\tlibX11-xcb.so.1 => /lib/x86_64-linux-gnu/libX11-xcb.so.1 (0x00007fddf0369000)\n\tlibgudev-1.0.so.0 => /lib/x86_64-linux-gnu/libgudev-1.0.so.0 (0x00007fddf035c000)\n\tlibsharpyuv.so.0 => /lib/x86_64-linux-gnu/libsharpyuv.so.0 (0x00007fddf0351000)\n\tlibjxl_cms.so.0.11 => /lib/x86_64-linux-gnu/libjxl_cms.so.0.11 (0x00007fddf0339000)\n\tlibhwy.so.1 => /lib/x86_64-linux-gnu/libhwy.so.1 (0x00007fddf032d000)\n\tlibbrotlienc.so.1 => /lib/x86_64-linux-gnu/libbrotlienc.so.1 (0x00007fddf0289000)\n\tlibyuv.so.0 => /lib/x86_64-linux-gnu/libyuv.so.0 (0x00007fddf01de000)\n\tlibdav1d.so.7 => /lib/x86_64-linux-gnu/libdav1d.so.7 (0x00007fddefff7000)\n\tlibgav1.so.1 => /lib/x86_64-linux-gnu/libgav1.so.1 (0x00007fddefed9000)\n\tlibrav1e.so.0.7 => /lib/x86_64-linux-gnu/librav1e.so.0.7 (0x00007fddefbb5000)\n\tlibSvtAv1Enc.so.2 => /lib/x86_64-linux-gnu/libSvtAv1Enc.so.2 (0x00007fddef2d1000)\n\tlibaom.so.3 => /lib/x86_64-linux-gnu/libaom.so.3 (0x00007fddeed1d000)\n\tlibpsl.so.5 => /lib/x86_64-linux-gnu/libpsl.so.5 (0x00007fddeed07000)\n\tlibgssapi_krb5.so.2 => /lib/x86_64-linux-gnu/libgssapi_krb5.so.2 (0x00007fddeecb1000)\n\tlibnghttp2.so.14 => /lib/x86_64-linux-gnu/libnghttp2.so.14 (0x00007fddeec7f000)\n\tlibhidapi-hidraw.so.0 => /lib/x86_64-linux-gnu/libhidapi-hidraw.so.0 (0x00007fddeec77000)\n\tlibevdev.so.2 => /lib/x86_64-linux-gnu/libevdev.so.2 (0x00007fddeec59000)\n\tlibblkid.so.1 => /lib/x86_64-linux-gnu/libblkid.so.1 (0x00007fddeebf6000)\n\tlibzstd.so.1 => /lib/x86_64-linux-gnu/libzstd.so.1 (0x00007fddeeb2c000)\n\tlibLerc.so.4 => /lib/x86_64-linux-gnu/libLerc.so.4 (0x00007fddeea9e000)\n\tlibjbig.so.0 => /lib/x86_64-linux-gnu/libjbig.so.0 (0x00007fddeea8d000)\n\tlibdeflate.so.0 => /lib/x86_64-linux-gnu/libdeflate.so.0 (0x00007fddeea76000)\n\tliblzo2.so.2 => /lib/x86_64-linux-gnu/liblzo2.so.2 (0x00007fddeea50000)\n\tlibdatrie.so.1 => /lib/x86_64-linux-gnu/libdatrie.so.1 (0x00007fddeea46000)\n\tlibXau.so.6 => /lib/x86_64-linux-gnu/libXau.so.6 (0x00007fddeea41000)\n\tlibXdmcp.so.6 => /lib/x86_64-linux-gnu/libXdmcp.so.6 (0x00007fddeea39000)\n\tlibbrotlicommon.so.1 => /lib/x86_64-linux-gnu/libbrotlicommon.so.1 (0x00007fddeea16000)\n\tlibGLdispatch.so.0 => /lib/x86_64-linux-gnu/libGLdispatch.so.0 (0x00007fddee95b000)\n\tlibGLX.so.0 => /lib/x86_64-linux-gnu/libGLX.so.0 (0x00007fddee927000)\n\tlibudev.so.1 => /lib/x86_64-linux-gnu/libudev.so.1 (0x00007fddee8e2000)\n\tlibabsl_synchronization.so.20240722 => /lib/x86_64-linux-gnu/libabsl_synchronization.so.20240722 (0x00007fddee8ce000)\n\tlibunistring.so.5 => /lib/x86_64-linux-gnu/libunistring.so.5 (0x00007fddee6e6000)\n\tlibidn2.so.0 => /lib/x86_64-linux-gnu/libidn2.so.0 (0x00007fddee6b1000)\n\tlibkrb5.so.3 => /lib/x86_64-linux-gnu/libkrb5.so.3 (0x00007fddee5d9000)\n\tlibk5crypto.so.3 => /lib/x86_64-linux-gnu/libk5crypto.so.3 (0x00007fddee5ab000)\n\tlibcom_err.so.2 => /lib/x86_64-linux-gnu/libcom_err.so.2 (0x00007fddee5a5000)\n\tlibkrb5support.so.0 => /lib/x86_64-linux-gnu/libkrb5support.so.0 (0x00007fddee597000)\n\tlibabsl_graphcycles_internal.so.20240722 => /lib/x86_64-linux-gnu/libabsl_graphcycles_internal.so.20240722 (0x00007fddee58d000)\n\tlibabsl_kernel_timeout_internal.so.20240722 => /lib/x86_64-linux-gnu/libabsl_kernel_timeout_internal.so.20240722 (0x00007fddee588000)\n\tlibabsl_stacktrace.so.20240722 => /lib/x86_64-linux-gnu/libabsl_stacktrace.so.20240722 (0x00007fddee583000)\n\tlibabsl_symbolize.so.20240722 => /lib/x86_64-linux-gnu/libabsl_symbolize.so.20240722 (0x00007fddee57a000)\n\tlibabsl_time.so.20240722 => /lib/x86_64-linux-gnu/libabsl_time.so.20240722 (0x00007fddee567000)\n\tlibabsl_malloc_internal.so.20240722 => /lib/x86_64-linux-gnu/libabsl_malloc_internal.so.20240722 (0x00007fddee55f000)\n\tlibabsl_base.so.20240722 => /lib/x86_64-linux-gnu/libabsl_base.so.20240722 (0x00007fddee557000)\n\tlibabsl_spinlock_wait.so.20240722 => /lib/x86_64-linux-gnu/libabsl_spinlock_wait.so.20240722 (0x00007fddee552000)\n\tlibabsl_raw_logging_internal.so.20240722 => /lib/x86_64-linux-gnu/libabsl_raw_logging_internal.so.20240722 (0x00007fddee54d000)\n\tlibkeyutils.so.1 => /lib/x86_64-linux-gnu/libkeyutils.so.1 (0x00007fddee546000)\n\tlibresolv.so.2 => /lib/x86_64-linux-gnu/libresolv.so.2 (0x00007fddee533000)\n\tlibabsl_debugging_internal.so.20240722 => /lib/x86_64-linux-gnu/libabsl_debugging_internal.so.20240722 (0x00007fddee52c000)\n\tlibabsl_demangle_internal.so.20240722 => /lib/x86_64-linux-gnu/libabsl_demangle_internal.so.20240722 (0x00007fddee51e000)\n\tlibabsl_strings.so.20240722 => /lib/x86_64-linux-gnu/libabsl_strings.so.20240722 (0x00007fddee4fc000)\n\tlibabsl_time_zone.so.20240722 => /lib/x86_64-linux-gnu/libabsl_time_zone.so.20240722 (0x00007fddee4e1000)\n\tlibabsl_demangle_rust.so.20240722 => /lib/x86_64-linux-gnu/libabsl_demangle_rust.so.20240722 (0x00007fddee4d8000)\n\tlibabsl_strings_internal.so.20240722 => /lib/x86_64-linux-gnu/libabsl_strings_internal.so.20240722 (0x00007fddee4d2000)\n\tlibabsl_string_view.so.20240722 => /lib/x86_64-linux-gnu/libabsl_string_view.so.20240722 (0x00007fddee4cd000)\n\tlibabsl_throw_delegate.so.20240722 => /lib/x86_64-linux-gnu/libabsl_throw_delegate.so.20240722 (0x00007fddee4c7000)\n\tlibabsl_decode_rust_punycode.so.20240722 => /lib/x86_64-linux-gnu/libabsl_decode_rust_punycode.so.20240722 (0x00007fddee4c2000)\n\tlibabsl_utf8_for_code_point.so.20240722 => /lib/x86_64-linux-gnu/libabsl_utf8_for_code_point.so.20240722 (0x00007fddee4bb000)\n",
+      "stderr": ""
+    },
+    {
+      "name": "pkg-config compile flags",
+      "command": [
+        "pkg-config",
+        "--cflags",
+        "--libs",
+        "gtk4",
+        "webkitgtk-6.0"
+      ],
+      "exit_code": 0,
+      "stdout": "-I/usr/include/gtk-4.0 -I/usr/include/pango-1.0 -I/usr/include/glib-2.0 -I/usr/lib/x86_64-linux-gnu/glib-2.0/include -I/usr/include/sysprof-6 -I/usr/include/harfbuzz -I/usr/include/freetype2 -I/usr/include/libpng16 -I/usr/include/libmount -I/usr/include/blkid -I/usr/include/fribidi -I/usr/include/cairo -I/usr/include/pixman-1 -I/usr/include/gdk-pixbuf-2.0 -I/usr/include/x86_64-linux-gnu -I/usr/include/webp -I/usr/include/graphene-1.0 -I/usr/lib/x86_64-linux-gnu/graphene-1.0/include -I/usr/include/webkitgtk-6.0 -mfpmath=sse -msse -msse2 -I/usr/include/libsoup-3.0 -isystem /usr/include/mit-krb5 -pthread -lwebkitgtk-6.0 -lgtk-4 -lpangocairo-1.0 -lpango-1.0 -lharfbuzz -lgdk_pixbuf-2.0 -lcairo-gobject -lcairo -lvulkan -lgraphene-1.0 -lsoup-3.0 -lgmodule-2.0 -pthread -lglib-2.0 -lgio-2.0 -ljavascriptcoregtk-6.0 -lgobject-2.0 -lglib-2.0 \n",
+      "stderr": ""
+    },
+    {
+      "name": "GTK4/WebKit6 headers and linker",
+      "command": [
+        "cc",
+        "-x",
+        "c",
+        "-",
+        "-o",
+        "/workspace/scratch/d84a17434751/native-feasibility/runtime/library-link-probe",
+        "-I/usr/include/gtk-4.0",
+        "-I/usr/include/pango-1.0",
+        "-I/usr/include/glib-2.0",
+        "-I/usr/lib/x86_64-linux-gnu/glib-2.0/include",
+        "-I/usr/include/sysprof-6",
+        "-I/usr/include/harfbuzz",
+        "-I/usr/include/freetype2",
+        "-I/usr/include/libpng16",
+        "-I/usr/include/libmount",
+        "-I/usr/include/blkid",
+        "-I/usr/include/fribidi",
+        "-I/usr/include/cairo",
+        "-I/usr/include/pixman-1",
+        "-I/usr/include/gdk-pixbuf-2.0",
+        "-I/usr/include/x86_64-linux-gnu",
+        "-I/usr/include/webp",
+        "-I/usr/include/graphene-1.0",
+        "-I/usr/lib/x86_64-linux-gnu/graphene-1.0/include",
+        "-I/usr/include/webkitgtk-6.0",
+        "-mfpmath=sse",
+        "-msse",
+        "-msse2",
+        "-I/usr/include/libsoup-3.0",
+        "-isystem",
+        "/usr/include/mit-krb5",
+        "-pthread",
+        "-lwebkitgtk-6.0",
+        "-lgtk-4",
+        "-lpangocairo-1.0",
+        "-lpango-1.0",
+        "-lharfbuzz",
+        "-lgdk_pixbuf-2.0",
+        "-lcairo-gobject",
+        "-lcairo",
+        "-lvulkan",
+        "-lgraphene-1.0",
+        "-lsoup-3.0",
+        "-lgmodule-2.0",
+        "-pthread",
+        "-lglib-2.0",
+        "-lgio-2.0",
+        "-ljavascriptcoregtk-6.0",
+        "-lgobject-2.0",
+        "-lglib-2.0"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "name": "nested user namespace",
+      "command": [
+        "unshare",
+        "-Ur",
+        "/bin/true"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "name": "PostgreSQL binary",
+      "command": [
+        "/usr/lib/postgresql/17/bin/postgres",
+        "--version"
+      ],
+      "exit_code": 0,
+      "stdout": "postgres (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)\n",
+      "stderr": ""
+    },
+    {
+      "name": "GSettings schema cache",
+      "command": [
+        "glib-compile-schemas",
+        "/workspace/scratch/d84a17434751/native-feasibility/sysroot/usr/share/glib-2.0/schemas"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "name": "preflight error",
+      "error": "Xvfb exited with 1"
+    }
+  ]
+}

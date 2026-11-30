@@ -1,0 +1,84 @@
+{
+  "coreCommit": "43ef75145bcf198e9592e9b4ecafb1871d5600bf",
+  "coreTag": "v0.2.0",
+  "nativeAcceptance": "blocked",
+  "failedGate": "native display readiness",
+  "error": "AF_UNIX socket creation: EPERM",
+  "prototype": "uncompiled and unexecuted",
+  "nativeRepoCommit": null,
+  "checks": [
+    {
+      "name": "exact Go SDK mount read-only",
+      "exit": null,
+      "passed": true,
+      "error": null
+    },
+    {
+      "name": "exact Go compiler",
+      "exit": 0,
+      "passed": null,
+      "error": null
+    },
+    {
+      "name": "pkg-config GTK4",
+      "exit": 0,
+      "passed": null,
+      "error": null
+    },
+    {
+      "name": "pkg-config WebKitGTK6",
+      "exit": 0,
+      "passed": null,
+      "error": null
+    },
+    {
+      "name": "library dependencies libgtk-4.so.1",
+      "exit": 0,
+      "passed": null,
+      "error": null
+    },
+    {
+      "name": "library dependencies libwebkitgtk-6.0.so.4",
+      "exit": 0,
+      "passed": null,
+      "error": null
+    },
+    {
+      "name": "pkg-config compile flags",
+      "exit": 0,
+      "passed": null,
+      "error": null
+    },
+    {
+      "name": "GTK4/WebKit6 headers and linker",
+      "exit": 0,
+      "passed": null,
+      "error": null
+    },
+    {
+      "name": "nested user namespace",
+      "exit": 0,
+      "passed": null,
+      "error": null
+    },
+    {
+      "name": "PostgreSQL binary",
+      "exit": 0,
+      "passed": null,
+      "error": null
+    },
+    {
+      "name": "GSettings schema cache",
+      "exit": 0,
+      "passed": null,
+      "error": null
+    },
+    {
+      "name": "preflight error",
+      "exit": null,
+      "passed": null,
+      "error": "Xvfb exited with 1"
+    }
+  ],
+  "stop": "native brief step 1; no later steps executed"
+}
