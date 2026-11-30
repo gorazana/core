@@ -4,6 +4,7 @@ package testbench
 import (
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 
@@ -115,28 +116,63 @@ func Run(args []string) error {
 	}
 	switch o.cmd {
 	case "add":
-		return addPackages(app, o.packages)
+		return addPackages(app, o.packages, (*exec.Cmd).Run)
 	case "test":
-		return testPackage(app, o.packages[0])
+		return testPackage(app, o.packages[0], (*exec.Cmd).Run)
 	default:
-		if err := run(app, "npm", "run", "build"); err != nil {
-			return err
-		}
-		cmd := appinit.Command(app, "go", "run", ".")
-		port := os.Getenv("APP_PORT")
-		if port == "" {
-			port = "3000"
-		}
-		cmd.Env = append(cmd.Env, "APP_HOST=127.0.0.1", "APP_PORT="+port)
-		return cmd.Run()
+		return serve(app, (*exec.Cmd).Run)
 	}
 }
 
-func run(dir, name string, args ...string) error {
-	if err := appinit.Command(dir, name, args...).Run(); err != nil {
+type executor func(*exec.Cmd) error
+
+// The generated app's local replacements must remain authoritative, including
+// for Go commands started by npm scripts or the application itself.
+func command(dir, name string, args ...string) *exec.Cmd {
+	cmd := appinit.Command(dir, name, args...)
+	cmd.Env = append(cmd.Env, "GOWORK=off")
+	return cmd
+}
+
+func run(execute executor, dir, name string, args ...string) error {
+	if err := execute(command(dir, name, args...)); err != nil {
 		return fmt.Errorf("%s %s: %w", name, strings.Join(args, " "), err)
 	}
 	return nil
+}
+
+// Linked package sources are already live. Refresh generated types, routes and
+// glyphs before every gate or server start, and repair assets omitted by older core releases.
+func prepare(app string, execute executor) error {
+	if err := appinit.EnsureTestbenchAssets(app); err != nil {
+		return err
+	}
+	for _, script := range []string{"types", "glyphs"} {
+		if err := run(execute, app, "npm", "run", script); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func serve(app string, execute executor) error {
+	execute, err := appinit.TestbenchExecutor(app, execute)
+	if err != nil {
+		return err
+	}
+	if err := prepare(app, execute); err != nil {
+		return err
+	}
+	if err := run(execute, app, "npm", "run", "build"); err != nil {
+		return err
+	}
+	cmd := command(app, "go", "run", ".")
+	port := os.Getenv("APP_PORT")
+	if port == "" {
+		port = "3000"
+	}
+	cmd.Env = append(cmd.Env, "APP_HOST=127.0.0.1", "APP_PORT="+port)
+	return execute(cmd)
 }
 
 func reset(app string) error {

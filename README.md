@@ -150,6 +150,18 @@ If verification fails, managed source changes are restored. If a migration
 fails after verification, the verified installation remains in place so
 that you can fix the migration and run `go run . artisan migrate` again.
 
+## Translations without Localisation
+
+Core reads the embedded catalogues of registered modules when the
+Localisation package is absent. Page messages include the shared core
+catalogue and the page owner's selected messages. Lookup uses the requested
+regional locale, its language, then English for each missing or empty entry.
+An explicit request locale takes precedence over weighted `Accept-Language`.
+
+Installing a translator or locale resolver keeps that binding authoritative.
+The fallback does not register a substitute Localisation service or keep
+request-specific labels in a process-wide cache.
+
 ## Generate a package
 
 ```bash
@@ -171,10 +183,10 @@ need an application to boot; standalone Go package tests do not run them.
 
 Generated GitHub Actions CI checks out the package, defender and tenancy,
 then calls `go run github.com/gorazana/core/cmd/gorazana@main testbench` for
-`init`, `add` and `test`, followed by lint and build. When dependencies
-are private, set the repository secret `GORAZANA_TOKEN` to a token with
-read access to core, defender and tenancy. Public repositories can use
-the workflow's default token.
+`init`, `add` and `test`, followed by lint. The test gate builds production
+assets before running tests. Configure `GORAZANA_READ_TOKEN` with read
+access to core, defender and tenancy; the workflow configures Git through
+`gh auth setup-git --hostname github.com`.
 
 ## Test packages in a real application
 
@@ -199,7 +211,8 @@ at **v1.18.0**, installs core, creates `.env`, generates an application key,
 runs migrations and prepares the frontend. It refuses to overwrite an
 existing app.
 
-`add` takes one or more package checkouts, in dependency order. It adds
+`add` takes one or more package checkouts and sorts their hard dependencies
+automatically. It adds
 Go `require` and local `replace` directives, links each checkout at
 `modules/<defaultGroup>/<key>`, and registers its descriptor in
 `bootstrap/modules.go`. It then tidies Go dependencies, generates
@@ -207,13 +220,24 @@ types/routes and glyphs, builds the app and migrates. Re-adding the same
 package does not duplicate its descriptor. Defender's repository name is
 `defender`; its module key is still `access`.
 
-`test` runs `go vet` and uncached `go test` for the selected package.
+`test` first verifies that the selected checkout is the app's registered,
+linked Go replacement. A missing, version-specific or divergent replacement
+is refused before preparation or feature-test copying. It then runs `go vet`
+and uncached `go test` for the selected package.
 It copies `_testbench/` to `tests/packages/<key>/`, rewrites Go imports
 from the placeholder `app/...` to the application's module path, runs those
-feature tests, and runs Vitest for the linked package. Test failures return
-a nonzero exit status.
+feature tests, and runs Vitest for the linked package. Vitest defaults to
+two workers with a minimum of one; set `TESTBENCH_WORKERS` to change the
+maximum. Test failures return a nonzero exit status.
 
-`serve` builds the frontend and starts the app on `127.0.0.1:3000`
+Both `test` and `serve` refresh types/routes and glyphs and build the
+production frontend first. Missing canonical test setup and browser-manifest
+assets are repaired, preserving existing host files. All bench children,
+including Go commands launched by npm, use `GOWORK=off`. Source-redirection
+flags (`-modfile`, `-overlay`) and vendoring are refused so that package
+gates test the checkout whose identity was checked.
+
+`serve` starts the prepared app on `127.0.0.1:3000`
 (`APP_PORT` can select another port). `reset` removes the marked testbench
 application. Initialize it again to return to the bare core. Linked package
 checkouts stay in their original directories.

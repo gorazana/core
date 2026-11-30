@@ -84,34 +84,49 @@ permissions:
 jobs:
   testbench:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     env:
       GOPRIVATE: github.com/gorazana/*
-      GH_TOKEN: ${{ secrets.GORAZANA_TOKEN || github.token }}
+      GH_TOKEN: ${{ secrets.GORAZANA_READ_TOKEN }}
+      GIT_TERMINAL_PROMPT: '0'
+      GOWORK: 'off'
+      GOMAXPROCS: '2'
+      GOFLAGS: '-p=2'
     steps:
-      - uses: actions/checkout@v4
+      - name: Check private repository access is configured
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo '::error::Set GORAZANA_READ_TOKEN with read access to core, defender and tenancy.'
+            exit 1
+          fi
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           path: package
-      - uses: actions/checkout@v4
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: gorazana/defender
           path: defender
-          token: ${{ secrets.GORAZANA_TOKEN || github.token }}
-      - uses: actions/checkout@v4
+          token: ${{ secrets.GORAZANA_READ_TOKEN }}
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: gorazana/tenancy
           path: tenancy
-          token: ${{ secrets.GORAZANA_TOKEN || github.token }}
-      - uses: actions/setup-go@v5
+          token: ${{ secrets.GORAZANA_READ_TOKEN }}
+          persist-credentials: false
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
         with:
           go-version: '1.26.11'
           cache-dependency-path: package/go.mod
-      - uses: actions/setup-node@v4
-        with: { node-version: '22' }
-      - run: gh auth setup-git
-      - run: go install github.com/gzuidhof/tygo@latest
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: gh auth setup-git --hostname github.com
+      - run: go install github.com/gzuidhof/tygo@v0.2.21
       - run: go run github.com/gorazana/core/cmd/gorazana@main testbench init --version main
       - run: go run github.com/gorazana/core/cmd/gorazana@main testbench add defender tenancy package
       - run: go run github.com/gorazana/core/cmd/gorazana@main testbench test package
-      - run: npm run lint && npm run build
+      - run: npm run lint
         working-directory: .testbench/app
 `

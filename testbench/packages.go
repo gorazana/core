@@ -8,17 +8,19 @@ import (
 	"go/token"
 	"os"
 	"path/filepath"
-
 	"strings"
 
+	metadata "github.com/gorazana/core/console/moduletools/catalogue"
+	"github.com/gorazana/core/internal/appinit"
 	catalogue "github.com/gorazana/core/module"
 	"golang.org/x/mod/modfile"
 	"golang.org/x/mod/module"
 )
 
 type localPackage struct {
-	Key            string `json:"key"`
-	Group          string `json:"defaultGroup"`
+	Key            string                `json:"key"`
+	Group          string                `json:"defaultGroup"`
+	Requires       metadata.Dependencies `json:"requires"`
 	dir, mod, name string
 }
 
@@ -60,6 +62,11 @@ func readPackage(dir string) (localPackage, error) {
 	}
 	if err = catalogue.ValidateGroup(p.Group); err != nil {
 		return p, fmt.Errorf("%s/module.json: %w", p.dir, err)
+	}
+	for _, key := range p.Requires.Modules {
+		if err = catalogue.ValidateKey(key); err != nil {
+			return p, fmt.Errorf("%s/module.json requires.modules: %w", p.dir, err)
+		}
 	}
 	p.mod, err = modulePath(p.dir)
 	if err != nil {
@@ -155,21 +162,25 @@ func linkPackage(app string, p localPackage) error {
 	return os.Rename(next, dest)
 }
 
-func addPackages(app string, dirs []string) error {
+func addPackages(app string, dirs []string, execute executor) error {
+	selected, ordered, err := selectPackages(app, dirs)
+	if err != nil {
+		return err
+	}
 	modules := filepath.Join(app, "bootstrap", "modules.go")
-	for _, dir := range dirs {
-		p, err := readPackage(dir)
-		if err != nil {
-			return err
-		}
-		src, err := os.ReadFile(modules)
-		if err != nil {
-			return err
-		}
-		updated, err := register(src, p.mod, p.Key, p.name)
-		if err != nil {
-			return err
-		}
+	src, err := os.ReadFile(modules)
+	if err != nil {
+		return err
+	}
+	updated, err := registerPackages(src, ordered)
+	if err != nil {
+		return err
+	}
+	execute, err = appinit.TestbenchExecutor(app, execute)
+	if err != nil {
+		return err
+	}
+	for _, p := range selected {
 		if err = linkPackage(app, p); err != nil {
 			return err
 		}
@@ -177,21 +188,26 @@ func addPackages(app string, dirs []string) error {
 		if _, major, ok := module.SplitPathVersion(p.mod); ok && major != "" {
 			version = strings.TrimLeft(major, "./") + ".0.0"
 		}
-		if err = run(app, "go", "mod", "edit", "-require="+p.mod+"@"+version, "-replace="+p.mod+"="+p.dir); err != nil {
+		if err = run(execute, app, "go", "mod", "edit", "-require="+p.mod+"@"+version, "-replace="+p.mod+"="+p.dir); err != nil {
 			return err
-		}
-		if !bytes.Equal(src, updated) {
-			if err = writeModules(modules, updated); err != nil {
-				return err
-			}
 		}
 		fmt.Printf("Linked %s as modules/%s/%s\n", p.mod, p.Group, p.Key)
 	}
+	if !bytes.Equal(src, updated) {
+		if err = writeModules(modules, updated); err != nil {
+			return err
+		}
+	}
+	if err = run(execute, app, "go", "mod", "tidy"); err != nil {
+		return err
+	}
+	if err = prepare(app, execute); err != nil {
+		return err
+	}
 	for _, args := range [][]string{
-		{"go", "mod", "tidy"}, {"npm", "run", "types"}, {"npm", "run", "glyphs"},
 		{"go", "build", "-o", os.DevNull, "."}, {"go", "run", ".", "artisan", "migrate"},
 	} {
-		if err := run(app, args[0], args[1:]...); err != nil {
+		if err := run(execute, app, args[0], args[1:]...); err != nil {
 			return err
 		}
 	}
@@ -224,23 +240,29 @@ func writeModules(name string, data []byte) error {
 	return os.Rename(f.Name(), name)
 }
 
-func testPackage(app, dir string) error {
+func testPackage(app, dir string, execute executor) error {
 	p, err := readPackage(dir)
 	if err != nil {
 		return err
 	}
 	linked := filepath.Join("modules", p.Group, p.Key)
-	checkout, err := filepath.EvalSymlinks(filepath.Join(app, linked))
-	if err != nil {
-		return fmt.Errorf("run testbench add for this checkout first: %w", err)
-	}
-	if checkout != p.dir {
-		return fmt.Errorf("%s is linked to %s, run testbench add for %s first", linked, checkout, p.dir)
-	}
-	if err = run(app, "go", "vet", p.mod+"/..."); err != nil {
+	if err = validateInstallation(app, p); err != nil {
 		return err
 	}
-	if err = run(app, "go", "test", "-count=1", p.mod+"/..."); err != nil {
+	execute, err = appinit.TestbenchExecutor(app, execute)
+	if err != nil {
+		return err
+	}
+	if err = prepare(app, execute); err != nil {
+		return err
+	}
+	if err = run(execute, app, "npm", "run", "build"); err != nil {
+		return err
+	}
+	if err = run(execute, app, "go", "vet", p.mod+"/..."); err != nil {
+		return err
+	}
+	if err = run(execute, app, "go", "test", "-count=1", p.mod+"/..."); err != nil {
 		return err
 	}
 	src := filepath.Join(p.dir, "_testbench")
@@ -259,11 +281,15 @@ func testPackage(app, dir string) error {
 		if err = copyFeatures(src, filepath.Join(packages, p.Key), appModule); err != nil {
 			return err
 		}
-		if err = run(app, "go", "test", "-count=1", "./tests/packages/"+p.Key+"/..."); err != nil {
+		if err = run(execute, app, "go", "test", "-count=1", "./tests/packages/"+p.Key+"/..."); err != nil {
 			return err
 		}
 	} else if !os.IsNotExist(err) {
 		return err
 	}
-	return run(app, "npx", "vitest", "run", filepath.ToSlash(linked))
+	workers := os.Getenv("TESTBENCH_WORKERS")
+	if workers == "" {
+		workers = "2"
+	}
+	return run(execute, app, "npx", "vitest", "run", filepath.ToSlash(linked), "--maxWorkers="+workers, "--minWorkers=1")
 }

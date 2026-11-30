@@ -62,6 +62,12 @@ func create(o Options, execute func(*exec.Cmd) error) error {
 	if o.Version == "" {
 		o.Version = "latest"
 	}
+	if o.Testbench {
+		execute, err = TestbenchExecutor("", execute)
+		if err != nil {
+			return err
+		}
+	}
 	if err = os.MkdirAll(filepath.Dir(app), 0755); err != nil {
 		return err
 	}
@@ -106,6 +112,11 @@ func create(o Options, execute func(*exec.Cmd) error) error {
 	}
 	if err != nil {
 		return err
+	}
+	if o.Testbench {
+		if err := EnsureTestbenchAssets(app); err != nil {
+			return err
+		}
 	}
 	env, err := os.ReadFile(filepath.Join(app, ".env.example"))
 	if err != nil {
