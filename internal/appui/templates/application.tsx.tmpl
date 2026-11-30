@@ -1,0 +1,16 @@
+// Generated Gorazana React host. Existing Core startup hooks are retained below.
+__CORE_IMPORTS__
+import { createDescribedPage, createReactRegistry, type WorkspaceLoaders } from '@gorazana/ui-react/renderers'
+import { createRendererHost } from './host'
+
+type ReactKitInputs = Pick<typeof import('virtual:gorazana/react-specials'), 'workspaceLoaders' | 'specialPages'>
+
+export function startReactKit({ workspaceLoaders, specialPages }: ReactKitInputs) {
+  const loaders: Record<string, NonNullable<WorkspaceLoaders[string]>> = {}
+  for (const [key, load] of Object.entries(workspaceLoaders)) if (load) loaders[key] = load
+  const host = createRendererHost()
+  const DescribedPage = createDescribedPage({ registry: createReactRegistry({ workspaceLoaders: loaders }), host })
+  const describedPage: PageComponent = (props: Record<string, unknown>) => createElement(DescribedPage, { ui: props.ui })
+
+__CORE_STARTUP__
+}

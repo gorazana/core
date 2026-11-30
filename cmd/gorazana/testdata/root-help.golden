@@ -18,6 +18,7 @@ App
   install           Install core into an existing Goravel application
   new               Create a Gorazana application
   remove            Remove packages from an application
+  ui                Select an application UI kit
   upgrade           Upgrade the application's core dependency and published files
 
 Run

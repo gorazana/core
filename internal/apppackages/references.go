@@ -10,6 +10,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/gorazana/core/internal/appui"
 )
 
 // outsideReferences refuses references whose source this operation does not
@@ -33,6 +35,13 @@ func outsideReferences(root string, packages map[string]Package, state installat
 		}
 		relative = filepath.ToSlash(relative)
 		if removedTargets[relative] {
+			return nil
+		}
+		// Only the kit's unchanged, recorded DTO file is safe to regenerate;
+		// matching names or generated markers elsewhere remain host sources.
+		if generated, err := appui.VerifiedGeneratedWire(root, relative); err != nil {
+			return err
+		} else if generated {
 			return nil
 		}
 		if entry.IsDir() {

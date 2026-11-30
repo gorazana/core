@@ -14,6 +14,7 @@ Options
       --profile string    Package profile (bare or education) (default "bare")
       --skip-frontend     Defer frontend installation and build
       --storage string    Application database (sqlite or postgres) (default "sqlite")
+      --ui string         UI kit to prepare (available: react)
 
 Global options
   -h, --help             Show command help

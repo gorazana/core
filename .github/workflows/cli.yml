@@ -4,7 +4,7 @@ on:
   push:
     branches: ['cli/**']
   pull_request:
-    paths: ['cmd/gorazana/**', 'internal/clioutput/**', 'console/supervise/**', 'internal/packagemanager/**', 'internal/appinit/**', 'internal/apppackages/**', 'internal/appupgrade/**', '.github/workflows/cli.yml']
+    paths: ['cmd/gorazana/**', 'internal/clioutput/**', 'console/supervise/**', 'internal/packagemanager/**', 'internal/appinit/**', 'internal/apppackages/**', 'internal/appupgrade/**', 'internal/appui/**', '.github/workflows/cli.yml']
   workflow_dispatch:
     inputs:
       native:
@@ -37,7 +37,7 @@ jobs:
         os: [ubuntu-24.04, windows-latest]
         pm: [npm, pnpm]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 25
+    timeout-minutes: 45
     env:
       GORAZANA_TEST_PM: ${{ matrix.pm }}
     steps:
@@ -77,7 +77,7 @@ jobs:
         if: matrix.pm == 'pnpm'
         run: node -e "require('node:fs').unlinkSync('stubs/pnpm-lock.yaml');"
       - name: CLI unit and execution tests
-        run: go test -count=1 ./cmd/gorazana/... ./console/supervise ./internal/clioutput ./internal/packagemanager ./internal/appinit ./internal/apppackages ./internal/appupgrade
+        run: go test -count=1 ./cmd/gorazana/... ./console/supervise ./internal/clioutput ./internal/packagemanager ./internal/appinit ./internal/apppackages ./internal/appupgrade ./internal/appui
       - name: Enable Windows Developer Mode for local package links
         if: runner.os == 'Windows'
         shell: pwsh
@@ -112,6 +112,46 @@ jobs:
               $actual = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant()
               if ($actual -ne $parts[0]) { throw "Checksum mismatch: $file" }
             }
+          }
+      - name: Install the pinned React kit in existing and new applications
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $cli = Join-Path $env:RUNNER_TEMP 'gorazana-build-check'
+          if ($IsWindows) { $cli += '.exe' }
+          $app = Join-Path $env:RUNNER_TEMP "cli-build-$env:GORAZANA_TEST_PM"
+          & $cli ui use react --dir $app -n
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $lock = Join-Path $app 'gorazana.ui.lock.json'
+          $before = (Get-FileHash -LiteralPath $lock -Algorithm SHA256).Hash
+          & $cli ui use react --dir $app -n
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ((Get-FileHash -LiteralPath $lock -Algorithm SHA256).Hash -ne $before) { throw 'Repeated UI selection changed its lock.' }
+          & $cli build --dir $app -n
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $newApp = Join-Path $env:RUNNER_TEMP "cli-ui-new-$env:GORAZANA_TEST_PM"
+          & $cli new $newApp --core $env:GITHUB_WORKSPACE --pm $env:GORAZANA_TEST_PM --ui react -n
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $cli ui use react --dir $newApp -n
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $fixture = 'github.com/gorazana/ui-react/fixtures/described-module@d4cd580804eb8ba35229fead91023d3774d76e63'
+          & $cli add $fixture --dir $newApp -n
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $cli ui use react --dir $newApp -n
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $registry = Join-Path $newApp 'ui/generated/registry.ts'
+          if ((Get-Content -Raw -LiteralPath $registry) -notmatch 'described_fixture.records.list') { throw 'The installed described package is missing from generated UI contracts.' }
+          & $cli remove described_fixture --dir $newApp -n
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ((Get-Content -Raw -LiteralPath $registry) -match 'described_fixture.records.list') { throw 'Removed described package remains in generated UI contracts.' }
+          if ((Get-Content -Raw -LiteralPath (Join-Path $newApp 'go.mod')) -match 'github.com/gorazana/ui-react/fixtures/described-module') { throw 'Removed described package remains in Go dependency selection.' }
+          & $cli ui use react --dir $newApp -n
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          foreach ($root in @($app, $newApp)) {
+            $identity = Get-Content -Raw -LiteralPath (Join-Path $root 'gorazana.ui.lock.json') | ConvertFrom-Json
+            if ($identity.packageManager -ne $env:GORAZANA_TEST_PM) { throw 'UI install changed the selected package manager.' }
+            if ($identity.npm.commit -ne 'd4cd580804eb8ba35229fead91023d3774d76e63' -or $identity.go.commit -ne $identity.npm.commit) { throw 'UI npm and Go identities diverged.' }
+            if (-not (Test-Path -LiteralPath (Join-Path $root 'public/build/.vite/manifest.json'))) { throw 'UI frontend build manifest is missing.' }
           }
       - name: Bash help transcript
         if: runner.os == 'Linux'

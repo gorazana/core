@@ -22,14 +22,15 @@ func TestPackageRollbackRestoresGeneratedUIContracts(t *testing.T) {
 						t.Fatal(err)
 					}
 				}
+				installPackageUIFixture(t, f, manager, packageUIWireHeader)
 				existing := []string{"gorazana.ui.lock.json", "ui/generated/wire.ts", "ui/generated/registry.ts", "internal/uiassets/wire/wire_gen.go"}
 				original := map[string]string{}
 				for _, name := range existing {
-					original[name] = "// original UI contract\n"
-					if strings.HasSuffix(name, ".go") {
-						original[name] = "package wire\n" + original[name]
+					raw, err := os.ReadFile(filepath.Join(f.app, name))
+					if err != nil {
+						t.Fatal(err)
 					}
-					writeTestFile(t, f.app, name, original[name])
+					original[name] = string(raw)
 				}
 				added := "ui/generated/new-module.ts"
 				before, err := hashTree(f.app)

@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/gorazana/core/console/moduletools/catalogue"
+	"github.com/gorazana/core/internal/appui"
 	"github.com/gorazana/core/internal/clioutput"
 	"github.com/gorazana/core/internal/goenv"
 	"github.com/gorazana/core/internal/packagemanager"
@@ -614,6 +615,17 @@ func (m *manager) verifyApplication(core goModule, packages map[string]Package) 
 	// load-test imports from a package that has just been removed.
 	if err := m.command("Synchronizing package sources", manager, "run", "modules:sync"); err != nil {
 		return err
+	}
+	// UI DTO aliases follow the active modules too. Refresh their owned
+	// imports before tidy can resolve a module that was just deactivated.
+	script, err := appui.RegenerationScript(m.root, manager)
+	if err != nil {
+		return err
+	}
+	if script != "" {
+		if err := m.command("Regenerating UI contracts", manager, "run", script); err != nil {
+			return err
+		}
 	}
 	if err := m.command("Resolving application dependencies", "go", "mod", "tidy"); err != nil {
 		return err

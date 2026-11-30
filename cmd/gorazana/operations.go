@@ -29,7 +29,9 @@ func (c *console) operations(root *cobra.Command) {
 	newCmd.Flags().String("frontend", "build", "Build frontend assets now or defer (build or skip)")
 	newCmd.Flags().String("packages", "", "Additional comma-separated package references")
 	newCmd.Flags().String("pm", "npm", "Frontend package manager (npm or pnpm)")
+	newCmd.Flags().String("ui", "", "UI kit to prepare (available: react)")
 	newCmd.Flags().Bool("skip-frontend", false, "Defer frontend installation and build")
+	c.uiCommands(root)
 	opts := installer.Options{}
 	install := command(root, "app", "install", "Install core into an existing Goravel application", "", []string{"install --dry-run", "install --dir ./store --version v0.6.0"}, cobra.NoArgs, func(cmd *cobra.Command, args []string) error {
 		opts.Out = io.Discard

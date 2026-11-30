@@ -158,6 +158,13 @@ func upgrade(ctx context.Context, o Options, s services) error {
 	if err != nil {
 		return err
 	}
+	// A conflicted plan writes sidecars only. Reconcile shared UI ownership
+	// once its actual source merges are ready, including during a dry run.
+	if len(p.conflicts) == 0 {
+		if err := reconcileUIOwnership(root, &p, o.Out); err != nil {
+			return err
+		}
+	}
 	for _, group := range []struct {
 		label string
 		names []string
