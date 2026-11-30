@@ -28,6 +28,7 @@ type packageRecord struct {
 	Group       string            `json:"group"`
 	Files       map[string]string `json:"files"`
 	SourceFiles map[string]string `json:"sourceFiles"`
+	TargetFiles map[string]string `json:"targetFiles,omitempty"`
 }
 type installationState struct {
 	Schema   int                      `json:"schema"`
@@ -65,6 +66,7 @@ func readState(root string) (installationState, error) {
 		return state, fmt.Errorf("%s has an unsupported schema", statePath)
 	}
 	paths := map[string]bool{}
+	targetOwners := map[string]string{}
 	for key, record := range state.Packages {
 		if err := module.ValidateKey(key); err != nil {
 			return state, err
@@ -91,6 +93,20 @@ func readState(root string) (installationState, error) {
 					return state, fmt.Errorf("%s has invalid owned file %q for %s", statePath, path, key)
 				}
 			}
+		}
+		for name, hash := range record.TargetFiles {
+			if err := catalogue.ValidateTargetDestination(name); err != nil {
+				return state, err
+			}
+			if !ownershipHash.MatchString(hash) {
+				return state, fmt.Errorf("%s has invalid target hash for %s", statePath, name)
+			}
+			for previous, owner := range targetOwners {
+				if targetPathsOverlap(name, previous) {
+					return state, fmt.Errorf("%s has overlapping target ownership for %s and %s", statePath, key, owner)
+				}
+			}
+			targetOwners[name] = key
 		}
 	}
 	return state, nil
@@ -135,6 +151,9 @@ func loadWorkspace(root string) (*workspace, error) {
 	packages := map[string]Package{}
 	for _, key := range slices.Sorted(maps.Keys(state.Packages)) {
 		record := state.Packages[key]
+		if err := checkTargetFiles(root, record.TargetFiles); err != nil {
+			return nil, fmt.Errorf("%s: %w", key, err)
+		}
 		dir := filepath.Join(root, filepath.FromSlash(publication(record.Group, key)))
 		hashes, err := hashTree(dir)
 		if err != nil {

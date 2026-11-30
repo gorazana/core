@@ -38,6 +38,8 @@ func parseSpec(input string) (packageSpec, error) {
 		path = defenderPath
 	case "tenancy":
 		path = tenancyPath
+	case "native":
+		path = "github.com/gorazana/native"
 	default:
 		if strings.HasPrefix(path, "gorazana/") {
 			path = "github.com/" + path

@@ -3,6 +3,7 @@ package testbench
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"go/parser"
 	"go/token"
@@ -12,6 +13,7 @@ import (
 
 	metadata "github.com/gorazana/core/console/moduletools/catalogue"
 	"github.com/gorazana/core/internal/appinit"
+	"github.com/gorazana/core/internal/apppackages"
 	catalogue "github.com/gorazana/core/module"
 	"golang.org/x/mod/modfile"
 	"golang.org/x/mod/module"
@@ -23,6 +25,8 @@ type localPackage struct {
 	Requires       metadata.Dependencies `json:"requires"`
 	Provides       metadata.Provides     `json:"provides"`
 	UI             map[string][]string   `json:"-"`
+	Kind           string                `json:"kind"`
+	Target         metadata.Target       `json:"target"`
 	dir, mod, name string
 }
 
@@ -61,6 +65,9 @@ func readPackage(dir string) (localPackage, error) {
 	}
 	p.UI, err = metadata.DecodeManifestUI(bytes.NewReader(raw))
 	if err != nil {
+		return p, fmt.Errorf("%s/module.json: %w", p.dir, err)
+	}
+	if err := metadata.ValidateTarget(p.Kind, p.Target); err != nil {
 		return p, fmt.Errorf("%s/module.json: %w", p.dir, err)
 	}
 	if err = catalogue.ValidateKey(p.Key); err != nil {
@@ -168,7 +175,7 @@ func linkPackage(app string, p localPackage) error {
 	return os.Rename(next, dest)
 }
 
-func addPackages(app string, dirs []string, execute executor) error {
+func addPackages(app string, dirs []string, execute executor) (err error) {
 	selected, ordered, err := selectPackages(app, dirs)
 	if err != nil {
 		return err
@@ -187,6 +194,19 @@ func addPackages(app string, dirs []string, execute executor) error {
 	if err != nil {
 		return err
 	}
+	appModule, err := modulePath(app)
+	if err != nil {
+		return err
+	}
+	targetPackages := make([]apppackages.TargetPackage, 0, len(ordered))
+	for _, p := range ordered {
+		targetPackages = append(targetPackages, apppackages.TargetPackage{Key: p.Key, Dir: p.dir, Kind: p.Kind, Target: p.Target})
+	}
+	finishTargets, err := apppackages.PublishBenchTargets(app, appModule, targetPackages)
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, finishTargets(err == nil)) }()
 	execute, err = appinit.TestbenchExecutor(app, execute)
 	if err != nil {
 		return err
@@ -302,5 +322,11 @@ func testPackage(app, dir string, execute executor) error {
 	if workers == "" {
 		workers = "2"
 	}
-	return run(execute, app, "npx", "vitest", "run", filepath.ToSlash(linked), "--maxWorkers="+workers, "--minWorkers=1")
+	args := []string{"vitest", "run", filepath.ToSlash(linked), "--maxWorkers=" + workers, "--minWorkers=1"}
+	// A target can provide only Go entry points/build files. Preserve ordinary
+	// module test behavior while allowing that explicit target-only case.
+	if p.Kind == "target" && len(p.UI[metadata.DefaultUIKit]) == 0 {
+		args = append(args, "--passWithNoTests")
+	}
+	return run(execute, app, "npx", args...)
 }

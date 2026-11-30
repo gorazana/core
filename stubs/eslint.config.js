@@ -189,6 +189,9 @@ export default [
       'node_modules/**',
       'public/**',
       'storage/**',
+      // Native embeds copies of the built public/assets and brand resources.
+      // Their authored sources remain linted; this generated copy is not source.
+      'internal/nativeassets/data/**',
       'core/resources/brand/**',
       'modules/**/resources/assets/**',
       'modules/examples/**',

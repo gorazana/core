@@ -98,7 +98,9 @@
       "required": ["retainable"],
       "properties": { "retainable": { "type": "boolean" } }
     },
-    "kind": { "const": "glue" },
+    "kind": { "enum": ["glue", "target"] },
+    "target": {"type": "object", "additionalProperties": false, "required": ["files"], "properties": {"files": {"type": "array", "maxItems": 512, "items": {"type": "object", "additionalProperties": false, "required": ["source", "destination"], "properties": {"source": {"$ref": "#/$defs/targetPath"}, "destination": {"$ref": "#/$defs/targetDestination"}, "template": {"type": "boolean"}, "executable": {"type": "boolean"}}}}}},
+    "sync": {"type": "object", "additionalProperties": false, "required": ["entities"], "description": "Explicit per-entity opt-in; absent or empty entities do not enable synchronization.", "properties": {"entities": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["key", "idField", "revisionField", "conflictPolicy"], "properties": {"key": {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$"}, "idField": {"$ref": "#/$defs/syncField"}, "revisionField": {"$ref": "#/$defs/syncField"}, "conflictPolicy": {"enum": ["server_wins", "last_write_wins", "manual"]}}}}}},
     "autoWith": { "$ref": "#/$defs/moduleKeys" },
     "ui": {
       "type": "object",
@@ -116,9 +118,13 @@
       "if": { "required": ["kind"], "properties": { "kind": { "const": "glue" } } },
       "then": { "required": ["autoWith"], "properties": { "autoWith": { "minItems": 2 } } },
       "else": { "properties": { "autoWith": { "maxItems": 0 } } }
-    }
+    },
+    {"if": {"required": ["target"]}, "then": {"required": ["kind"], "properties": {"kind": {"const": "target"}}}}
   ],
   "$defs": {
+    "syncField": {"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"},
+    "targetDestination": {"allOf": [{"$ref": "#/$defs/targetPath"}, {"type": "string", "pattern": "^(?:(?:cmd|config|internal|build|docs)/[^.][^/]*(?:/[^.][^/]*)*|Taskfile\\.[^/]+\\.yml|NATIVE\\.md|wails\\.json)$"}]},
+    "targetPath": {"type": "string", "pattern": "^(?!\\.{1,2}(?:/|$))(?!.*\\/\\.{1,2}(?:/|$))[^/\\\\:\\u0000-\\u001f\\u007f-\\u009f]+(?:/[^/\\\\:\\u0000-\\u001f\\u007f-\\u009f]+)*$"},
     "text": { "type": "string", "minLength": 1, "pattern": "\\S" },
     "name": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,31}$", "description": "Reserved-name checks also use core/module.ValidateKey or ValidateGroup." },
     "names": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/text" } },

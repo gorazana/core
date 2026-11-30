@@ -149,3 +149,88 @@ func TestBrandIconsLinkedPackageRoot(t *testing.T) {
 		})
 	}
 }
+
+func TestPackagedBrandIconsNeedOnlyExtractedResources(t *testing.T) {
+	root, extracted := t.TempDir(), t.TempDir()
+	iconFixture(t, root, "core/resources/brand/icons/shared.svg", "<svg>shared</svg>")
+	iconFixture(t, root, "modules/group/installed/resources/brand/icons/owned.svg", "<svg>owned</svg>")
+	iconFixture(t, root, "modules/group/absent/resources/brand/icons/absent.svg", "<svg>absent</svg>")
+	files, err := BrandIconFiles(root, []string{"installed"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(files) != 2 {
+		t.Fatalf("packed icon catalogue = %v", files)
+	}
+	for name, data := range files {
+		iconFixture(t, extracted, filepath.Join("brand/icons", name), string(data))
+	}
+	// A checkout may coexist with the extracted bundle. It must not be merged
+	// again (which would duplicate the active module's already-packed icon).
+	for _, sourceRoot := range []string{root, t.TempDir()} {
+		icons, err := BrandIconFSWithResources(sourceRoot, extracted, []string{"installed"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, name := range []string{"shared.svg", "owned.svg"} {
+			file, err := icons.Open(name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			data, err := io.ReadAll(file)
+			file.Close()
+			if err != nil || string(data) != string(files[name]) {
+				t.Fatalf("%s: %q, %v", name, data, err)
+			}
+		}
+		if _, err := icons.Open("absent.svg"); err == nil {
+			t.Fatal("inactive icon packaged")
+		}
+	}
+	// The compatibility wrapper still merges the source module directory.
+	ordinary, err := BrandIconFSWithResources(root, filepath.Join(root, "core/resources"), []string{"installed"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	file, err := ordinary.Open("owned.svg")
+	if err != nil {
+		t.Fatal(err)
+	}
+	file.Close()
+}
+
+func TestPackagedBrandIconsRejectLinkedDirectoriesAndFiles(t *testing.T) {
+	for _, kind := range []string{"resource-link", "icons-link", "file-link", "invalid-name"} {
+		t.Run(kind, func(t *testing.T) {
+			root, resources, outside := t.TempDir(), t.TempDir(), t.TempDir()
+			iconFixture(t, outside, "shared.svg", "<svg/>")
+			switch kind {
+			case "resource-link":
+				link := filepath.Join(root, "resources")
+				if err := os.Symlink(resources, link); err != nil {
+					t.Fatal(err)
+				}
+				resources = link
+			case "icons-link":
+				if err := os.MkdirAll(filepath.Join(resources, "brand"), 0755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.Symlink(outside, filepath.Join(resources, "brand/icons")); err != nil {
+					t.Fatal(err)
+				}
+			case "file-link":
+				if err := os.MkdirAll(filepath.Join(resources, "brand/icons"), 0755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.Symlink(filepath.Join(outside, "shared.svg"), filepath.Join(resources, "brand/icons/shared.svg")); err != nil {
+					t.Fatal(err)
+				}
+			case "invalid-name":
+				iconFixture(t, resources, "brand/icons/Unsafe.svg", "<svg/>")
+			}
+			if _, err := BrandIconFSWithResources(root, resources, nil); err == nil {
+				t.Fatal("unsafe packaged icon accepted")
+			}
+		})
+	}
+}

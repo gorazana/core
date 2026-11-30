@@ -13,10 +13,11 @@ import (
 	"github.com/goravel/framework/contracts/foundation"
 	"github.com/goravel/framework/contracts/schedule"
 	frameworkscheduler "github.com/goravel/framework/schedule"
-	"starter/bootstrap"
 	corecontracts "github.com/gorazana/core/contracts"
 	"github.com/gorazana/core/facades"
+	"github.com/gorazana/core/http/featuretest"
 	"github.com/gorazana/core/module"
+	"starter/bootstrap"
 )
 
 type scheduledFixtureProvider struct{}
@@ -122,8 +123,10 @@ func TestDocumentationRemovalProcess(t *testing.T) {
 			return module.EnabledProviders(providers)
 		})
 	})
-	if _, err := facades.Resolve[corecontracts.TenantPermissionInstaller](corecontracts.TenantPermissionsBinding); err != nil {
-		t.Fatalf("tenant permission capability disappeared with optional Documentation: %v", err)
+	if featuretest.ModuleInstalled("access") {
+		if _, err := facades.Resolve[corecontracts.TenantPermissionInstaller](corecontracts.TenantPermissionsBinding); err != nil {
+			t.Fatalf("tenant permission capability disappeared with optional Documentation: %v", err)
+		}
 	}
 	for _, route := range app.MakeRoute().GetRoutes() {
 		if strings.Contains(route.Path, "documentation") {

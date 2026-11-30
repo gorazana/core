@@ -120,7 +120,7 @@ gorazana remove inventory
 
 `add` uses `go get` to acquire the requested package and resolves its hard
 module dependencies before registering descriptors in dependency order.
-Official packages accept short names (`tenancy`, `defender`, `access`),
+Official packages accept short names (`tenancy`, `defender`, `access`, `native`),
 `gorazana/<name>` or full Go module paths. The `access` key belongs to the
 `defender` repository. Adding `defender` (or `access`) installs identity and
 permissions for a landlord-only app. Add Tenancy explicitly when you need
@@ -156,6 +156,30 @@ composition; reconcile those explicitly before adopting this workflow.
 If verification fails, managed source changes are restored. If a migration
 fails after verification, the verified installation remains in place so
 that you can fix the migration and run `go run . artisan migrate` again.
+
+### Native targets
+
+The target hooks add a second entry point to the same application. With a Core
+version containing these hooks, `gorazana add native` publishes the Native
+package's `cmd/native/main.go`, tagged configuration and asset packages,
+`Taskfile.native.yml`, build configuration and role-named icon placeholders.
+The four configured modes are `local`, `client`, `remote-db` and `synced`.
+Goravel remains **v1.18.0** and Native pins **Wails v3.0.0**.
+
+Target files are declared by `kind: "target"` and `target.files` in `module.json`.
+Core renders the application module/name into those files and records their
+ownership. An unmanaged destination or a locally edited owned file stops the
+operation; failed verification restores source. Removal deletes only unchanged
+owned files and preserves other host files and application data. Testbench
+`add` uses the same target renderer for a local checkout.
+
+See [the target hook contract](docs/targets.md) for in-process handler, runner,
+configuration and data-path APIs and [target metadata](docs/module-targets.md)
+for publication ownership and explicit sync opt-in. Embedded modes disable the HTTP listener;
+the ordinary web entry point retains its existing lifecycle. Native's synced
+mode has a documented headless proof, not a production replication service.
+Window, WebView session/origin and interactive desktop checks remain a separate
+desktop gate.
 
 ## Translations without Localisation
 

@@ -25,21 +25,38 @@ func TestBrowserFixture(t *testing.T) {
 		t.Skip("server invocation")
 	}
 	app := fixture(t)
-	res, err := app.MakeRoute().Test(httptest.NewRequest(http.MethodGet, "http://127.0.0.1/login", nil))
+	hasDefender := featuretest.ModuleInstalled("access")
+	entry := "/"
+	if hasDefender {
+		entry = "/login"
+	}
+	res, err := app.MakeRoute().Test(httptest.NewRequest(http.MethodGet, "http://127.0.0.1"+entry, nil))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer res.Body.Close()
-	if res.StatusCode != 200 || len(res.Cookies()) == 0 || res.Header.Get("X-Csrf-Token") == "" {
-		t.Fatal("fixture login/session bootstrap failed")
+	if res.StatusCode != 200 || hasDefender && (len(res.Cookies()) == 0 || res.Header.Get("X-Csrf-Token") == "") {
+		t.Fatal("fixture page/session bootstrap failed")
 	}
 	body, err := io.ReadAll(res.Body)
 	if err != nil {
 		t.Fatal(err)
 	}
 	assets := regexp.MustCompile("(?:src|href)=\"(/build/[^\"]+)\"").FindAllSubmatch(body, -1)
-	if len(assets) == 0 {
+	if hasDefender && len(assets) == 0 {
 		t.Fatal("production root has no build assets")
+	}
+	// The bare welcome page is a self-contained document. Its installed browser
+	// manifest and identity assets must still be served without an auth package.
+	for _, path := range []string{"/public/site.webmanifest", "/brand/identity/web-192.png", "/brand/identity/web-512.png"} {
+		response, err := app.MakeRoute().Test(httptest.NewRequest(http.MethodGet, "http://127.0.0.1"+path, nil))
+		if err != nil {
+			t.Fatal(err)
+		}
+		response.Body.Close()
+		if response.StatusCode != http.StatusOK {
+			t.Errorf("browser asset %s returned %d", path, response.StatusCode)
+		}
 	}
 	for _, asset := range assets {
 		url := string(asset[1])
@@ -56,13 +73,15 @@ func TestBrowserFixture(t *testing.T) {
 		}
 	}
 
-	landlord := featuretest.New(t, app.MakeRoute(), "127.0.0.1")
-	landlord.Login(featuretest.BrowserLandlordEmail, featuretest.BrowserPassword)
-	for _, path := range []string{"/account", "/admin/users", "/admin/roles", "/admin/permissions"} {
-		landlord.Send("GET", path, nil, "", "text/html", 200)
+	if hasDefender {
+		landlord := featuretest.New(t, app.MakeRoute(), "127.0.0.1")
+		landlord.Login(featuretest.BrowserLandlordEmail, featuretest.BrowserPassword)
+		for _, path := range []string{"/account", "/admin/users", "/admin/roles", "/admin/permissions"} {
+			landlord.Send("GET", path, nil, "", "text/html", 200)
+		}
 	}
 
-	if featuretest.ModuleInstalled("tenancy") {
+	if hasDefender && featuretest.ModuleInstalled("tenancy") {
 		featuretest.SeedBrowserTenant(t, app)
 		if featuretest.ModuleInstalled("directory") {
 			tenant := featuretest.New(t, app.MakeRoute(), featuretest.BrowserTenantHost)
@@ -82,7 +101,7 @@ func TestBrowserServer(t *testing.T) {
 		t.Skip("started only by Playwright")
 	}
 	app := fixture(t)
-	if featuretest.ModuleInstalled("tenancy") {
+	if featuretest.ModuleInstalled("access") && featuretest.ModuleInstalled("tenancy") {
 		featuretest.SeedBrowserTenant(t, app)
 	}
 	featuretest.ServeBrowserFixture(t, app)

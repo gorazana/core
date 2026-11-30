@@ -23,7 +23,7 @@ var reservedNameReasons = map[string]string{
 	"inertia": "a framework config root", "jwt": "a framework config root", "grpc": "a framework config root",
 	"telemetry": "a framework config root", "ai": "a framework config root",
 	"workspace": "a core name", "security": "a core name", "public": "a core name",
-	"tenant": "a core name", "member": "a core name", "ui": "a core name",
+	"tenant": "a core name", "member": "a core name", "ui": "a core name", "target": "a core name",
 	"types": "an npm scope", "vitejs": "an npm scope", "testing_library": "an npm scope",
 	"inertiajs": "an npm scope", "eslint": "an npm scope",
 	"break": "a Go keyword", "default": "a Go keyword", "func": "a Go keyword", "interface": "a Go keyword",

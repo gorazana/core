@@ -73,15 +73,37 @@ func (p *ServiceProvider) Relationship() binding.Relationship {
 }
 
 func (p *ServiceProvider) Runners(app foundation.Application) []foundation.Runner {
-	var handler nethttp.Handler
-	if route := app.MakeRoute(); route != nil {
-		handler = route
-	}
 	settings := serverSettings(app.MakeConfig())
-	if handler != nil {
-		handler = friendlyFailures(handler, settings.Product, app.MakeLog().Warningf)
+	handler, err := Handler(app)
+	if err != nil && !errors.Is(err, errRouterUnavailable) {
+		panic(err)
 	}
-	return []foundation.Runner{NewServerRunner(settings, handler)}
+	return []foundation.Runner{&ServerRunner{settings: settings, handler: handler}}
+}
+
+var errRouterUnavailable = errors.New("application HTTP router is unavailable")
+
+// Handler returns the same decorated router used by the web server, without
+// creating a listener. The application must have completed Create first.
+// Embedded callers retain normal routing, middleware, query parsing and Core's
+// safe failure pages. Request cancellation remains the caller's responsibility.
+func Handler(app foundation.Application) (nethttp.Handler, error) {
+	if app == nil {
+		return nil, errors.New("HTTP handler requires an application")
+	}
+	router := app.MakeRoute()
+	if router == nil {
+		return nil, errRouterUnavailable
+	}
+	cfg := app.MakeConfig()
+	if cfg == nil {
+		return nil, errors.New("HTTP handler requires application configuration")
+	}
+	var warning func(string, ...any)
+	if logger := app.MakeLog(); logger != nil {
+		warning = logger.Warningf
+	}
+	return nethttp.AllowQuerySemicolons(friendlyFailures(router, cfg.GetString("app.name", "Starter"), warning)), nil
 }
 
 // ServerSettings is what the runner needs from the configuration.
@@ -123,6 +145,9 @@ type ServerRunner struct {
 
 // NewServerRunner serves handler; a nil route (no HTTP driver) never runs.
 func NewServerRunner(settings ServerSettings, handler nethttp.Handler) *ServerRunner {
+	if handler != nil {
+		handler = nethttp.AllowQuerySemicolons(handler)
+	}
 	return &ServerRunner{settings: settings, handler: handler}
 }
 
@@ -147,7 +172,7 @@ func (r *ServerRunner) Run() error {
 func (r *ServerRunner) server() *nethttp.Server {
 	t := r.settings.Timeouts
 	return &nethttp.Server{
-		Handler:           nethttp.AllowQuerySemicolons(r.handler),
+		Handler:           r.handler,
 		MaxHeaderBytes:    r.settings.HeaderBytes,
 		ReadHeaderTimeout: t.ReadHeader,
 		ReadTimeout:       t.Read,

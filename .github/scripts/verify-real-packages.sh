@@ -215,7 +215,13 @@ python3 - "$inventory_dir" "$verification_root/inventory-source.json" <<'PY'
 import hashlib, json, pathlib, sys
 source, snapshot = map(pathlib.Path, sys.argv[1:])
 manifest = json.loads((source / "module.json").read_text())
-assert set(manifest["requires"]["modules"]) == {"access", "tenancy"}
+assert set(manifest["requires"]["modules"]) == {"tenancy"}, manifest["requires"]
+assert set(manifest["requires"]["bindings"]) == {
+    "goravel.route", "goravel.gate", "goravel.log", "tenancy.database",
+    "tenancy.operations", "security.tenant_permissions", "security.current_identity",
+    "security.permission_checker", "workspace.registry",
+}, manifest["requires"]
+assert not any(binding.startswith("access.") for binding in manifest["requires"]["bindings"])
 assert manifest["ui"] == {"react": []}, manifest.get("ui")
 assert manifest["tables"]["tenant"] == ["inventory_items"]
 assert manifest["migrations"]["tenant"] == ["00000000000000_create_inventory_items"]
@@ -224,21 +230,30 @@ snapshot.write_text(json.dumps({str(p.relative_to(source)): hashlib.sha256(p.rea
 PY
 run_logged "$app_dir" "map only the generated inventory fixture to its local source" inventory-replace \
   go mod edit "-replace=$inventory_module=$inventory_dir"
+defender_spec="gorazana/defender"
 tenancy_spec="gorazana/tenancy"
 if [[ -n "$companion_root" ]]; then
   # Go still queries remote version metadata for @latest with a local replace.
   # Explicit fixture versions keep this mode independent of private Git auth.
-  # Defender remains absent from the CLI arguments: the package manager must
-  # discover and activate the hard dependency using Go's selected module.
+  # Both providers are selected explicitly; tenancy does not own identity.
+  defender_spec="gorazana/defender@v0.0.0"
   tenancy_spec="gorazana/tenancy@v0.0.0"
-  run_logged "$app_dir" "map published companions and preselect the local access dependency" companion-replacements \
+  run_logged "$app_dir" "map published companions to their local sources" companion-replacements \
     go mod edit "-replace=github.com/gorazana/defender=$companion_root/defender" \
-    "-replace=github.com/gorazana/tenancy=$companion_root/tenancy" \
-    "-require=github.com/gorazana/defender@v0.0.0"
+    "-replace=github.com/gorazana/tenancy=$companion_root/tenancy"
 fi
-# Defender is deliberately omitted: tenancy/inventory must acquire their hard
-# access dependency. The default mode resolves both from the real Go cache;
-# explicit companion-root mode uses the verified published local checkouts.
+# The security provider and tenancy are independently selectable. First prove
+# that the published Defender does not pull in tenancy.
+run_logged "$app_dir" "add Defender independently" defender-add \
+  "$gorazana_bin" add "$defender_spec"
+current_phase="verify Defender does not install tenancy"
+python3 - "$app_dir" <<'CHECK'
+import json, pathlib, subprocess, sys
+app = pathlib.Path(sys.argv[1])
+lock = json.loads((app / "modules.lock.json").read_text())
+assert "access" in lock["modules"] and "tenancy" not in lock["modules"], lock["modules"].keys()
+assert subprocess.run(["go", "list", "-m", "github.com/gorazana/tenancy"], cwd=app, capture_output=True).returncode != 0
+CHECK
 run_logged "$app_dir" "add tenancy and inventory with real dependency resolution" add \
   "$gorazana_bin" add "$tenancy_spec" "$inventory_module@v0.1.0"
 

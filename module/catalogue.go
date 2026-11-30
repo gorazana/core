@@ -33,6 +33,8 @@ type CatalogueMetadata struct {
 	CorePorts, SoftBindings, RuntimeRequires, Conflicts       []string
 	Kind                                                      string
 	AutoWith                                                  []string
+	Target                                                    TargetMetadata
+	Sync                                                      SyncMetadata
 	// UI declares supported kits and their logical special page names. Nil
 	// preserves legacy metadata; an empty kit slice needs no special files.
 	UI         map[string][]string
@@ -57,6 +59,8 @@ func cloneMetadata(m CatalogueMetadata) CatalogueMetadata {
 	m.RuntimeRequires = slices.Clone(m.RuntimeRequires)
 	m.Conflicts = slices.Clone(m.Conflicts)
 	m.AutoWith = slices.Clone(m.AutoWith)
+	m.Target.Files = slices.Clone(m.Target.Files)
+	m.Sync.Entities = slices.Clone(m.Sync.Entities)
 	m.UI = maps.Clone(m.UI)
 	for kit, pages := range m.UI {
 		m.UI[kit] = slices.Clone(pages)

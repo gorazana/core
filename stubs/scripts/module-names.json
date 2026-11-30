@@ -50,6 +50,7 @@
     "session": "a framework config root",
     "struct": "a Go keyword",
     "switch": "a Go keyword",
+    "target": "a core name",
     "telemetry": "a framework config root",
     "tenant": "a core name",
     "testing_library": "an npm scope",
