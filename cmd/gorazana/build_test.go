@@ -8,7 +8,9 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -50,6 +52,96 @@ func TestBuildOutputOwnershipAndChecksums(t *testing.T) {
 	}
 	if err = build("third"); err == nil || !strings.Contains(err.Error(), "unmanaged") {
 		t.Fatal("overwrote unmanaged build")
+	}
+}
+
+func TestBuildServerPreservesScaffoldApplicationNames(t *testing.T) {
+	for _, name := range []string{"MyApp", "my.app"} {
+		t.Run(name, func(t *testing.T) {
+			dir := cliFixture(t)
+			if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module "+name+"\n\ngo 1.26.11\n"), 0644); err != nil {
+				t.Fatal(err)
+			}
+			c := console{out: io.Discard, err: os.Stderr}
+			if err := c.buildServer(context.Background(), dir, runtime.GOOS, runtime.GOARCH); err != nil {
+				t.Fatal(err)
+			}
+			path := filepath.Join(dir, "dist", "server", runtime.GOOS+"-"+runtime.GOARCH, executableName(name))
+			if info, err := os.Stat(path); err != nil || info.Size() == 0 {
+				t.Fatalf("expected application binary %s: %v", path, err)
+			}
+		})
+	}
+}
+
+func TestBuildRejectsReservedArtifactNames(t *testing.T) {
+	for _, name := range []string{"CON", "NUL.txt", "SHA256SUMS"} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module example.org/"+name+"\n"), 0644); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := appBinaryName(dir); err == nil {
+				t.Fatalf("accepted reserved output name %s", name)
+			}
+		})
+	}
+}
+
+func TestBuildDockerNormalizesRepositoryName(t *testing.T) {
+	// Docker is the external boundary: this executable validates the actual
+	// image reference in both requests and produces the files Docker owns.
+	tools := t.TempDir()
+	source := `package main
+import("fmt";"os")
+func main(){
+ args:=os.Args[1:]; want:=os.Getenv("GORAZANA_TEST_DOCKER_IMAGE")
+ if len(args)==6&&args[0]=="build"&&args[1]=="--iidfile"&&args[3]=="--tag"&&args[4]==want&&args[5]=="." {
+  if err:=os.WriteFile(args[2],[]byte("sha256:fixture"),0644);err!=nil{panic(err)};return
+ }
+ if len(args)==5&&args[0]=="image"&&args[1]=="save"&&args[2]=="-o"&&args[4]==want {
+  if err:=os.WriteFile(args[3],[]byte("docker archive"),0644);err!=nil{panic(err)};return
+ }
+ fmt.Fprintln(os.Stderr,"unexpected Docker request",args,"want image",want);os.Exit(1)
+}
+`
+	path := filepath.Join(tools, "main.go")
+	if err := os.WriteFile(path, []byte(source), 0644); err != nil {
+		t.Fatal(err)
+	}
+	compile := exec.Command("go", "build", "-o", filepath.Join(tools, executableName("docker")), path)
+	if output, err := compile.CombinedOutput(); err != nil {
+		t.Fatalf("build Docker boundary fixture: %v\n%s", err, output)
+	}
+	t.Setenv("PATH", tools+string(os.PathListSeparator)+os.Getenv("PATH"))
+	for _, tc := range []struct{ name, image string }{
+		{"MyApp", "gorazana/myapp:local"},
+		{"my.app", "gorazana/my.app:local"},
+		{"my__app", "gorazana/my__app:local"},
+		{"my---app", "gorazana/my---app:local"},
+		{"my___app", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := cliFixture(t)
+			if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module "+tc.name+"\n\ngo 1.26.11\n"), 0644); err != nil {
+				t.Fatal(err)
+			}
+			t.Setenv("GORAZANA_TEST_DOCKER_IMAGE", tc.image)
+			c := console{out: io.Discard, err: os.Stderr}
+			err := c.buildDocker(context.Background(), dir)
+			if tc.image == "" {
+				if err == nil || !strings.Contains(err.Error(), "Docker repository name") {
+					t.Fatalf("invalid Docker basename needs an actionable rejection: %v", err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if data, err := os.ReadFile(filepath.Join(dir, "dist", "docker", tc.name+".tar")); err != nil || string(data) != "docker archive" {
+				t.Fatalf("Docker export lost the original application name: %q, %v", data, err)
+			}
+		})
 	}
 }
 
@@ -206,7 +298,7 @@ func TestBuildNativeArgumentMapping(t *testing.T) {
 	if validateNativeBuild("android", "local") == nil || validateNativeBuild("linux", "bad") == nil {
 		t.Fatal("accepted invalid native target")
 	}
-	if !pinnedWails("mod\tgithub.com/wailsapp/wails/v3\tv3.0.0\th1:fixture") || pinnedWails("mod\tgithub.com/wailsapp/wails/v3\tv3.0.0-alpha.1") {
+	if !pinnedWails("path\tgithub.com/wailsapp/wails/v3/cmd/wails3\nmod\tgithub.com/wailsapp/wails/v3\tv3.0.0\th1:fixture") || pinnedWails("path\tgithub.com/wailsapp/wails/v3/cmd/wails3\nmod\tgithub.com/wailsapp/wails/v3\tv3.0.0-alpha.1") {
 		t.Fatal("incorrect Wails version check")
 	}
 }

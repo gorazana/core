@@ -12,10 +12,35 @@ import (
 	"testing"
 )
 
+func TestPinnedWailsRequiresUnreplacedCommandIdentity(t *testing.T) {
+	const release = "path\tgithub.com/wailsapp/wails/v3/cmd/wails3\nmod\tgithub.com/wailsapp/wails/v3\tv3.0.0\th1:fixture\n"
+	for _, tc := range []struct {
+		name, info string
+		want       bool
+	}{
+		{"release", release, true},
+		{"go tool output", "/tools/wails3: go1.26.11\n\tpath\tgithub.com/wailsapp/wails/v3/cmd/wails3\n\tmod\tgithub.com/wailsapp/wails/v3\tv3.0.0\th1:fixture\n\tbuild\tGOOS=linux\n", true},
+		{"Windows line endings", strings.ReplaceAll(release, "\n", "\r\n"), true},
+		{"different command", strings.Replace(release, "/cmd/wails3", "/cmd/other", 1), false},
+		{"missing command", strings.SplitN(release, "\n", 2)[1], false},
+		{"local replacement", release + "\t=>\t./replaced\t(devel)\t\n", false},
+		{"version replacement", release + "\t=>\texample.org/wails\tv3.0.1\th1:fixture\n", false},
+		{"prerelease", strings.Replace(release, "v3.0.0", "v3.0.0-alpha.1", 1), false},
+		{"modified version", strings.Replace(release, "v3.0.0", "v3.0.0+dirty", 1), false},
+		{"another dependency", release + "dep\texample.org/dependency\tv1.0.0\n\t=>\t./dependency\t(devel)\t\n", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := pinnedWails(tc.info); got != tc.want {
+				t.Fatalf("pinnedWails = %t, want %t for %s", got, tc.want, tc.info)
+			}
+		})
+	}
+}
+
 func TestNativeDoctorRequiresLinuxBuildLibraries(t *testing.T) {
 	values := map[string]string{
 		"go env GOVERSION": "go1.26.11", "node --version": "v22.23.5", "npm --version": "10.9.4",
-		"wails3": "/tools/wails3", "go version -m /tools/wails3": "mod\tgithub.com/wailsapp/wails/v3\tv3.0.0\th1:fixture",
+		"wails3": "/tools/wails3", "go version -m /tools/wails3": "path\tgithub.com/wailsapp/wails/v3/cmd/wails3\nmod\tgithub.com/wailsapp/wails/v3\tv3.0.0\th1:fixture",
 		"go env CGO_ENABLED": "1", "pkg-config --modversion gtk4": "4.14.5", "pkg-config --modversion webkitgtk-6.0": "2.44.2",
 		"git --version": "git version 2.45", "tygo": "/tools/tygo", "go env GOPRIVATE": "github.com/gorazana/*",
 		"git ls-remote --exit-code https://github.com/gorazana/core.git HEAD": "private response",
@@ -109,7 +134,7 @@ func main() {
   case "env GORAZANA_TEST_PWD": dir, _ := os.Getwd(); fmt.Println(dir)
   default:
    if len(os.Args) > 2 && os.Args[1] == "version" && os.Args[2] == "-m" {
-    fmt.Printf("mod\tgithub.com/wailsapp/wails/v3\t%s\th1:fixture\n", os.Getenv("GORAZANA_PROBE_WAILS"))
+    fmt.Printf("path\tgithub.com/wailsapp/wails/v3/cmd/wails3\nmod\tgithub.com/wailsapp/wails/v3\t%s\th1:fixture\n", os.Getenv("GORAZANA_PROBE_WAILS"))
    } else { os.Exit(2) }
   }
  case "node": fmt.Println("v22.23.5")

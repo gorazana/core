@@ -152,8 +152,8 @@ func nativeManagerContract(taskDoc, configDoc *yaml.Node) (*nativeManagerPlan, e
 		return nil, err
 	}
 	product := info["productName"]
-	if product == nil || product.Kind != yaml.ScalarNode || product.Tag != "!!str" || !targetToken.MatchString(product.Value+"-native") {
-		return nil, nativeContractError(nativeConfigFile, "info.productName", "an application name containing lowercase letters, digits, hyphens or underscores")
+	if product == nil || product.Kind != yaml.ScalarNode || product.Tag != "!!str" || !safeArtifactName(product.Value+"-native") {
+		return nil, nativeContractError(nativeConfigFile, "info.productName", "an application name containing letters, digits, dots, hyphens or underscores")
 	}
 	binary := product.Value + "-native"
 	plan := &nativeManagerPlan{}

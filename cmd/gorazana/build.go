@@ -17,6 +17,7 @@ import (
 	"github.com/gorazana/core/internal/packagemanager"
 	"github.com/spf13/cobra"
 	"golang.org/x/mod/modfile"
+	"golang.org/x/mod/module"
 	"gopkg.in/yaml.v3"
 )
 
@@ -121,6 +122,14 @@ func (c *console) buildStep(ctx context.Context, dir, label string, env []string
 }
 
 var targetToken = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]*$`)
+var artifactName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
+var dockerName = regexp.MustCompile(`^[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*$`)
+
+// Native task commands interpolate this basename, so keep a restricted ASCII
+// alphabet while accepting the case and dots used by scaffolded app names.
+func safeArtifactName(name string) bool {
+	return artifactName.MatchString(name) && module.CheckFilePath(name) == nil
+}
 
 func appBinaryName(dir string) (string, error) {
 	raw, err := os.ReadFile(filepath.Join(dir, "go.mod"))
@@ -128,8 +137,8 @@ func appBinaryName(dir string) (string, error) {
 		return "", err
 	}
 	name := filepath.Base(modfile.ModulePath(raw))
-	if !targetToken.MatchString(name) {
-		return "", fmt.Errorf("Go module basename %q is not a safe output name", name)
+	if !safeArtifactName(name) || strings.EqualFold(name, "SHA256SUMS") {
+		return "", fmt.Errorf("Go module basename %q is not a safe output name; use letters, digits, dots, underscores or hyphens, starting with a letter or digit, and avoid reserved filenames", name)
 	}
 	return name, nil
 }
@@ -215,7 +224,7 @@ func (c *console) buildNative(ctx context.Context, dir, goos, mode string) error
 		return err
 	}
 	name := config.Info.ProductName + "-native"
-	if !targetToken.MatchString(name) {
+	if !safeArtifactName(name) {
 		return fmt.Errorf("invalid native product name in build/native/config.yml")
 	}
 	if err = c.runNativeTask(ctx, dir, "build"); err != nil {
@@ -247,13 +256,25 @@ func (c *console) buildDocker(ctx context.Context, dir string) error {
 	if err != nil {
 		return err
 	}
-	image := "gorazana/" + name + ":local"
+	image, err := dockerImageName(name)
+	if err != nil {
+		return err
+	}
 	return c.publishBuild(dir, "docker", func(stage string) error {
-		if err = c.buildStep(ctx, dir, "Building Docker image", nil, "docker", "build", "--iidfile", filepath.Join(stage, "image-id.txt"), "--tag", image, "."); err != nil {
+		if err = c.buildStep(ctx, dir, "Building Docker image "+image, nil, "docker", "build", "--iidfile", filepath.Join(stage, "image-id.txt"), "--tag", image, "."); err != nil {
 			return err
 		}
 		return c.buildStep(ctx, dir, "Exporting Docker image", nil, "docker", "image", "save", "-o", filepath.Join(stage, name+".tar"), image)
 	})
+}
+
+func dockerImageName(name string) (string, error) {
+	component := strings.ToLower(name)
+	repository := "gorazana/" + component
+	if !dockerName.MatchString(component) || len(repository) > 255 {
+		return "", fmt.Errorf("module basename %q cannot form a Docker repository name; use letters or digits separated by one dot, one or two underscores, or hyphens, and keep gorazana/<name> within 255 characters", name)
+	}
+	return repository + ":local", nil
 }
 
 const buildMarker = ".gorazana-build"

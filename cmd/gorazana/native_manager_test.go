@@ -270,6 +270,47 @@ func TestNativeManagerPreservesCRLFAndCustomMetadata(t *testing.T) {
 	}
 }
 
+func TestNativeManagerAcceptsPortableApplicationNames(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		valid bool
+	}{
+		{"MyApp", true}, {"my.app", true},
+		{"my app", false}, {"my;app", false}, {"my$app", false}, {"my/app", false}, {"my&app", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			for path, raw := range map[string]string{
+				nativeTaskfile: nativeManagerTaskFixture, nativeConfigFile: nativeManagerConfigFixture,
+				"package.json": `{"packageManager":"npm@10.9.4"}`,
+			} {
+				full := filepath.Join(dir, filepath.FromSlash(path))
+				if err := os.MkdirAll(filepath.Dir(full), 0755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(full, []byte(strings.ReplaceAll(raw, "cli-fixture", tc.name)), 0644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			adapter, err := prepareNativeManager(dir)
+			if !tc.valid {
+				if err == nil || !strings.Contains(err.Error(), "info.productName") {
+					t.Fatalf("unsafe name accepted by Native template adapter: %v", err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("published Native template with application name %s: %v", tc.name, err)
+			}
+			defer adapter.close()
+			data, err := os.ReadFile(adapter.taskfile)
+			if err != nil || !strings.Contains(string(data), "bin/"+tc.name+"-native") {
+				t.Fatalf("native task lost the application name: %v\n%s", err, data)
+			}
+		})
+	}
+}
+
 func TestNativeManagerRealBuildFailureCleansAdapter(t *testing.T) {
 	requireNativeManagerWails(t)
 	dir, _ := nativeManagerFixture(t)

@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"runtime/debug"
 	"strings"
 	"time"
 
@@ -219,16 +220,19 @@ func (c *console) diagnoseFor(run probe, goos, manager string, native bool) erro
 	return nil
 }
 
-// Native is a Go-installed tool: validate its module version, not a
-// substring which would also accept v3.0.0-alpha or v3.0.0+dirty.
+// Native is a Go-installed tool: require the actual Wails CLI command from
+// the exact release, not another command or a locally replaced module.
 func pinnedWails(info string) bool {
+	var metadata strings.Builder
 	for _, line := range strings.Split(info, "\n") {
-		fields := strings.Fields(line)
-		if len(fields) >= 3 && fields[0] == "mod" && fields[1] == "github.com/wailsapp/wails/v3" {
-			return fields[2] == "v3.0.0"
-		}
+		// go version -m indents BuildInfo.String's lines. Preserve trailing
+		// tabs: a local replacement has an empty checksum column.
+		metadata.WriteString(strings.TrimLeft(strings.TrimSuffix(line, "\r"), "\t "))
+		metadata.WriteByte('\n')
 	}
-	return false
+	parsed, err := debug.ParseBuildInfo(metadata.String())
+	return err == nil && parsed.Path == "github.com/wailsapp/wails/v3/cmd/wails3" &&
+		parsed.Main.Path == "github.com/wailsapp/wails/v3" && parsed.Main.Version == "v3.0.0" && parsed.Main.Replace == nil
 }
 
 func (c *console) doctorFor(ctx context.Context, dir string) error {
