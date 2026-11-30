@@ -51,7 +51,7 @@ func TestbenchExecutor(dir string, execute func(*exec.Cmd) error) (func(*exec.Cm
 		flags = " "
 	}
 	return func(cmd *exec.Cmd) error {
-		cmd.Env = append(cmd.Environ(), "GOWORK=off", "GOFLAGS="+flags)
+		cmd.Env = append(cmd.Environ(), "GOWORK=off", "GOFLAGS="+flags, "GORAZANA_TESTBENCH=1")
 		return execute(cmd)
 	}, nil
 }

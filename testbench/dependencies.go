@@ -7,6 +7,7 @@ import (
 	"github.com/gorazana/core/console/moduletools/catalogue"
 	"github.com/gorazana/core/internal/apppackages"
 	"github.com/gorazana/core/module"
+	"github.com/gorazana/core/testbench/standins"
 )
 
 // Keep the compact manifests emitted by older newpackage commands valid. Only
@@ -43,6 +44,13 @@ func selectPackages(app string, dirs []string) (selected, ordered []localPackage
 		}
 		packages[key] = p
 	}
+	fixture, err := fixtureSelection(app, packages)
+	if err != nil {
+		return nil, nil, err
+	}
+	if fixture.fixture {
+		packages[fixture.Key] = fixture
+	}
 	manifests := map[string]catalogue.Manifest{}
 	paths := map[string]string{}
 	for key, p := range packages {
@@ -73,6 +81,18 @@ func selectPackages(app string, dirs []string) (selected, ordered []localPackage
 // bench registered consumers first. Unknown descriptors are never discarded.
 func registerPackages(source []byte, ordered []localPackage) ([]byte, error) {
 	active, err := apppackages.ReadComposition(source)
+	if err != nil {
+		return nil, err
+	}
+	for _, activation := range active {
+		if activation.ImportPath == standins.ImportPath {
+			source, err = apppackages.Unregister(source, standins.ImportPath)
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
+	active, err = apppackages.ReadComposition(source)
 	if err != nil {
 		return nil, err
 	}

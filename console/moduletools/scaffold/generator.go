@@ -24,7 +24,7 @@ import (
 	"github.com/gorazana/core/module"
 )
 
-//go:embed templates plain
+//go:embed templates plain standalone
 var templates embed.FS
 
 // Data is the template input. Package is the generated module's Go import
@@ -98,7 +98,7 @@ func placement(root, name, group string) error {
 }
 
 func Render(name, group, modulePath string) (map[string][]byte, error) {
-	return render(name, group, modulePath, packagePath(modulePath, group, name), false)
+	return render(name, group, modulePath, packagePath(modulePath, group, name), false, false)
 }
 
 // RenderPackage renders a module as a standalone package whose own import
@@ -113,10 +113,10 @@ func RenderPackageStorage(name, group, importPath, storage string) (map[string][
 	if storage != "plain" && storage != "tenant" {
 		return nil, fmt.Errorf("unknown storage mode %q: use plain or tenant", storage)
 	}
-	return render(name, group, importPath, importPath, storage == "plain")
+	return render(name, group, importPath, importPath, storage == "plain", true)
 }
 
-func render(name, group, modulePath, pkg string, plain bool) (map[string][]byte, error) {
+func render(name, group, modulePath, pkg string, plain, standalone bool) (map[string][]byte, error) {
 	if err := validate(name); err != nil {
 		return nil, err
 	}
@@ -192,6 +192,14 @@ func render(name, group, modulePath, pkg string, plain bool) (map[string][]byte,
 	err := renderDir("templates")
 	if err == nil && plain {
 		err = renderDir("plain")
+	}
+	if err == nil && standalone {
+		err = renderDir("standalone")
+	}
+	if err == nil && standalone {
+		provider := "providers/" + name + "_provider.go"
+		out[provider] = bytes.ReplaceAll(out[provider], []byte("corecontracts.WorkspaceRegistryBinding"), []byte("corecontracts.WorkspaceRegistryBinding, corecontracts.WorkspaceActorsBinding"))
+		out[provider], err = format.Source(out[provider])
 	}
 	return out, err
 }
