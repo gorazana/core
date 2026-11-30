@@ -12,6 +12,8 @@ import (
 
 const (
 	corePath         = "github.com/gorazana/core"
+	defenderPath     = "github.com/gorazana/defender"
+	tenancyPath      = "github.com/gorazana/tenancy"
 	frameworkPath    = "github.com/goravel/framework"
 	frameworkVersion = "v1.18.0"
 	goVersion        = "1.26.11"
@@ -32,9 +34,9 @@ func parseSpec(input string) (packageSpec, error) {
 	}
 	switch path {
 	case "access", "defender", "gorazana/access", "github.com/gorazana/access":
-		path = "github.com/gorazana/defender"
+		path = defenderPath
 	case "tenancy":
-		path = "github.com/gorazana/tenancy"
+		path = tenancyPath
 	default:
 		if strings.HasPrefix(path, "gorazana/") {
 			path = "github.com/" + path
@@ -52,9 +54,9 @@ func parseSpec(input string) (packageSpec, error) {
 func dependencySpec(key string) (packageSpec, bool) {
 	switch key {
 	case "access":
-		return packageSpec{Path: "github.com/gorazana/defender", Query: "latest"}, true
+		return packageSpec{Path: defenderPath, Query: "latest"}, true
 	case "tenancy":
-		return packageSpec{Path: "github.com/gorazana/tenancy", Query: "latest"}, true
+		return packageSpec{Path: tenancyPath, Query: "latest"}, true
 	default:
 		return packageSpec{}, false
 	}
