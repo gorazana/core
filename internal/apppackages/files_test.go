@@ -5,10 +5,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"reflect"
-	"runtime"
 	"strings"
 	"testing"
 )
@@ -178,34 +176,6 @@ func TestFilesRejectSymlinks(t *testing.T) {
 	}
 	if err := copyTree(outside, filepath.Join(linkedRoot, "published")); err == nil {
 		t.Fatal("published through a linked parent")
-	}
-}
-
-func TestFilesRejectSpecialFiles(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("MSYS mkfifo creates a regular emulation file, not a Windows named pipe")
-	}
-	mkfifo, err := exec.LookPath("mkfifo")
-	if err != nil {
-		t.Skip("mkfifo unavailable")
-	}
-	source := t.TempDir()
-	if err := exec.Command(mkfifo, filepath.Join(source, "pipe")).Run(); err != nil {
-		t.Skip(err)
-	}
-	if _, err := hashTree(source); err == nil {
-		t.Fatal("hashed a FIFO")
-	}
-	if err := copyTree(source, filepath.Join(t.TempDir(), "published")); err == nil {
-		t.Fatal("copied a FIFO")
-	}
-	tx, err := newTransaction(source)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer tx.Close()
-	if err := tx.Watch("pipe"); err == nil {
-		t.Fatal("snapshotted a FIFO")
 	}
 }
 

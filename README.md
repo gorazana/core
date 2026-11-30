@@ -145,7 +145,24 @@ gorazana new-package projects --group work --storage tenant --org myorg
 
 For example, listing invoices requires `invoices.items.view`; saving requires `invoices.items.edit`. The form is **module.resource.action**. Check permissions in the use case so another HTTP or job entry point enforces the same rules. A tenant repository obtains the request's tenant scope before reading or writing.
 
-In `module.json`, `key` identifies the module; `defaultGroup` controls placement. `version` identifies the package release; `core` declares the compatible core API range (for example `"^0.6.0"` means stable v0.6.x). `requires.modules` lists hard package dependencies, while `requires.bindings` and `provides.bindings` name contracts. Optional `facades` maps typed accessor names to supplied bindings, e.g. `{"Controller":"invoices.controller"}`. Permissions, routes, table/migration ownership, seeders, launcher and UI declarations describe what the host will register. Legacy manifests can omit the core range. Newly generated packages pin their exact build dependency in go.mod.
+### Package manifest
+
+Start with the generated `module.json` and update it alongside the Go descriptor when a package gains a dependency, permission, route or other contribution. For example, a plain invoices package declares the `invoices_items` table under `tables.landlord`; its tenant variant declares its table under `tables.tenant`.
+
+| Fields | What to declare |
+| --- | --- |
+| `schema`, `key`, `version`, `defaultGroup` | Use schema `1`, a unique module key, the package's semantic version (e.g. `0.1.0`) and a default installation group. For invoices, `defaultGroup: "finance"` places it under `modules/finance/invoices/`. |
+| `core`, `starter` | `core` is the Gorazana core API range checked on install and upgrade. For example, `"^0.6.0"` accepts stable v0.6.x. Older manifests may omit it. `starter` records the legacy starter compatibility range. The exact Go build dependency belongs in `go.mod`. |
+| `requires`, `enhances`, `conflicts`, `runtimeRequires` | Under `requires`, list mandatory module keys and service bindings in `modules` and `bindings`. `enhances` names optional integrations using those same two fields. `conflicts` names incompatible module keys. `runtimeRequires` lists bindings needed at runtime. |
+| `provides`, `facades` | List implemented bindings and shared core ports in `provides.bindings` and `provides.corePorts`. An optional facade maps an exported Go accessor to a provided binding, e.g. `{"Controller":"invoices.controller"}`. |
+| `configRoot`, `env`, `settings` | Set the config root to the module key. List setting keys and describe each environment variable with its name, optional static default, and required/secret flags. Keep deployment values out of the manifest. |
+| `permissions`, `tables`, `migrations`, `seeders`, `routes` | Name the permissions the host can grant. Group owned tables and migration signatures by `landlord` or `tenant`, seeders by `required` or `demo`, and route patterns by `web`, `api` or `admin`. |
+| `ui`, `launcher`, `icons` | Map each supported UI stack to its declared special pages. List launcher contribution keys and icon names for the host. |
+| `registries`, `data` | List contributed `jobTypes`, `auditTypes`, `features`, `scheduledTasks` and `sequences`. Use `data.retainable` to describe whether owned data can survive removal. |
+| `kind`, `autoWith`, `target`, `sync` | Ordinary packages omit `kind`. Glue packages declare `"glue"` and at least two module keys in `autoWith`. Target packages declare `"target"` and describe their published target files. Use `sync` to opt specific entities into a sync contract. |
+| `area`, `title`, `summary`, `catalogue`, `licences`, `legacyNames`, `vocabulary` | Describe how the package appears in the catalogue. Name its translation catalogue, list licence files relative to the package root and record former names. Set the vocabulary to `neutral` or `industry:<name>`. |
+
+[Manifest schema and validation](console/moduletools/catalogue/manifest.go) · [Target and sync field reference](docs/module-targets.md)
 
 Use `github.com/gorazana/core/contracts` for shared ports. In app code use the generated `<app-module>/app/facades`; when integrating a specific package use its typed facade, for example Defender's `Accounts()` or Tenancy's `Manager()`. Cross-package code that only needs current identity or permission checks can resolve the corresponding core contract without importing a concrete identity provider.
 
