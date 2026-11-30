@@ -10,7 +10,10 @@ const email = process.env.TESTBENCH_EMAIL
 const password = process.env.TESTBENCH_PASSWORD
 assert.ok(email && password, 'set TESTBENCH_EMAIL and TESTBENCH_PASSWORD to the seeded test account')
 
-const browser = await chromium.launch({ headless: true })
+// CI normally uses Playwright's pinned browser. A local proof may explicitly
+// select an already installed browser while retaining the same login checks.
+const executablePath = process.env.TESTBENCH_CHROMIUM_EXECUTABLE
+const browser = await chromium.launch({ headless: true, ...(executablePath && { executablePath }) })
 try {
   const page = await browser.newPage()
   const errors = []

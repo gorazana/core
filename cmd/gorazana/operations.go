@@ -34,7 +34,7 @@ func (c *console) operations(root *cobra.Command) {
 	install := command(root, "app", "install", "Install core into an existing Goravel application", "", []string{"install --dry-run", "install --dir ./store --version v0.6.0"}, cobra.NoArgs, func(cmd *cobra.Command, args []string) error {
 		opts.Out = io.Discard
 		if opts.DryRun || c.verbose > 0 && !c.quiet {
-			opts.Out = c.out
+			opts.Out = clioutput.Stream(c.out)
 		}
 		return c.step("Installing core", func() error { return installer.Install(opts) })
 	})

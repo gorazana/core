@@ -7,6 +7,7 @@ import (
 	"os"
 
 	"github.com/gorazana/core/internal/appupgrade"
+	"github.com/gorazana/core/internal/clioutput"
 	"github.com/gorazana/core/internal/corecompat"
 )
 
@@ -20,5 +21,5 @@ func upgradeApp(args []string) error {
 	if flags.NArg() != 0 {
 		return fmt.Errorf("usage: gorazana upgrade [--to vX.Y.Z] [--dry-run]")
 	}
-	return appupgrade.Run(context.Background(), appupgrade.Options{Root: ".", To: *to, DryRun: *dry, Out: os.Stdout, Check: corecompat.Check})
+	return appupgrade.Run(context.Background(), appupgrade.Options{Root: ".", To: *to, DryRun: *dry, Out: clioutput.Stream(os.Stdout), Check: corecompat.Check})
 }

@@ -72,7 +72,11 @@ func TestUpgradeThroughGoProxy(t *testing.T) {
 	for name, data := range files {
 		put(t, f.root, name, string(data))
 	}
-	s := services{resolve, run, func(context.Context, release, release, io.Writer) {}}
+	env, err := readGoEnvironment(context.Background(), f.root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := services{env.resolve, env.run, func(context.Context, release, release, io.Writer) {}}
 	if err := upgrade(context.Background(), Options{Root: f.root, To: "v0.6.0", Out: &f.out}, s); err != nil {
 		t.Fatalf("%v\n%s", err, f.out.String())
 	}

@@ -29,7 +29,11 @@ type Options struct {
 }
 
 func Run(ctx context.Context, opts Options) error {
-	return upgrade(ctx, opts, services{resolve, run, changelog})
+	env, err := readGoEnvironment(ctx, opts.Root)
+	if err != nil {
+		return err
+	}
+	return upgrade(ctx, opts, services{env.resolve, env.run, changelog})
 }
 func upgrade(ctx context.Context, o Options, s services) error {
 	root, err := filepath.Abs(o.Root)

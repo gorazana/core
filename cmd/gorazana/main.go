@@ -39,7 +39,7 @@ func main() {
 	cliterm.Restore()
 	c := &console{in: os.Stdin, out: os.Stdout, err: os.Stderr, interactive: term.IsTerminal(int(os.Stdin.Fd())) && term.IsTerminal(int(os.Stdout.Fd())), terminal: term.IsTerminal(int(os.Stdout.Fd())), version: version()}
 	if err := c.root().Execute(); err != nil {
-		fmt.Fprintln(c.err, "gorazana:", err)
+		fmt.Fprintln(clioutput.Stream(c.err), "gorazana:", err)
 		os.Exit(1)
 	}
 }
@@ -158,6 +158,9 @@ func (c *console) help(cmd *cobra.Command) {
 	}
 	if cmd.HasAvailableSubCommands() {
 		if cmd == root {
+			fmt.Fprintln(c.out, "\nGlobal options")
+			fmt.Fprint(c.out, root.PersistentFlags().FlagUsages())
+			fmt.Fprintln(c.out, "\nAvailable commands")
 			for _, group := range cmd.Groups() {
 				fmt.Fprintln(c.out, "\n"+group.Title)
 				for _, sub := range cmd.Commands() {
@@ -189,12 +192,10 @@ func (c *console) help(cmd *cobra.Command) {
 		fmt.Fprintln(c.out, "\nOptions")
 		fmt.Fprint(c.out, f.FlagUsages())
 	}
-	fmt.Fprintln(c.out, "\nGlobal options")
-	globals := root.PersistentFlags()
 	if cmd != root {
-		globals = cmd.InheritedFlags()
+		fmt.Fprintln(c.out, "\nGlobal options")
+		fmt.Fprint(c.out, cmd.InheritedFlags().FlagUsages())
 	}
-	fmt.Fprint(c.out, globals.FlagUsages())
 	if cmd.Example != "" {
 		fmt.Fprintln(c.out, "\nExamples\n"+cmd.Example)
 	}

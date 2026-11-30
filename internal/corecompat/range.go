@@ -2,6 +2,7 @@
 package corecompat
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -51,6 +52,24 @@ func AppVersion(root string) (string, error) {
 		if replacement != nil {
 			if replacement.New.Version != "" {
 				return replacement.New.Version, nil
+			}
+			// A local replacement supplies the code regardless of the nominal
+			// require version, which MVS can raise when another package is added.
+			// The installer records the version of the actual published source.
+			if data, err := os.ReadFile(filepath.Join(root, "modules.lock.json")); err == nil {
+				var lock struct {
+					Publication struct {
+						Version string `json:"version"`
+					} `json:"publication"`
+				}
+				if err := json.Unmarshal(data, &lock); err != nil {
+					return "", fmt.Errorf("read core publication identity: %w", err)
+				}
+				if semver.IsValid(lock.Publication.Version) {
+					return lock.Publication.Version, nil
+				}
+			} else if !os.IsNotExist(err) {
+				return "", err
 			}
 			return EffectiveVersion(r.Mod.Version, true), nil
 		}

@@ -14,6 +14,7 @@ import (
 
 	"github.com/gorazana/core/internal/clioutput"
 	"github.com/gorazana/core/internal/corepublication"
+	"github.com/gorazana/core/internal/goenv"
 	"golang.org/x/mod/modfile"
 	"golang.org/x/mod/semver"
 )
@@ -64,7 +65,26 @@ func installed(raw []byte) (string, release, error) {
 	}
 	return m.Module.Mod.Path, found, nil
 }
-func resolve(ctx context.Context, path, version string) (release, error) {
+
+type goEnvironment struct{ flags string }
+
+func readGoEnvironment(ctx context.Context, dir string) (goEnvironment, error) {
+	cmd := exec.CommandContext(ctx, "go", "env", "GOFLAGS")
+	cmd.Dir = dir
+	cmd.Env = append(cmd.Environ(), "GOWORK=off", "GOTOOLCHAIN=local")
+	out, err := cmd.Output()
+	if err != nil {
+		return goEnvironment{}, fmt.Errorf("read effective Go flags: %w", err)
+	}
+	flags, err := goenv.ManagedFlags(string(out), "upgrading")
+	return goEnvironment{flags: flags}, err
+}
+
+func (e goEnvironment) child(cmd *exec.Cmd) {
+	cmd.Env = append(cmd.Environ(), "GOWORK=off", "GOFLAGS="+e.flags)
+}
+
+func (e goEnvironment) resolve(ctx context.Context, path, version string) (release, error) {
 	// Outside the app: even a dry run cannot alter its go.mod or go.sum.
 	temp, err := os.MkdirTemp("", "gorazana-release-")
 	if err != nil {
@@ -73,10 +93,11 @@ func resolve(ctx context.Context, path, version string) (release, error) {
 	defer os.RemoveAll(temp)
 	cmd := exec.CommandContext(ctx, "go", "mod", "download", "-json", path+"@"+version)
 	cmd.Dir = temp
-	cmd.Env = append(os.Environ(), "GOWORK=off", "GO111MODULE=on")
+	e.child(cmd)
+	cmd.Env = append(cmd.Env, "GO111MODULE=on")
 	var out, diag bytes.Buffer
 	cmd.Stdout = &out
-	cmd.Stderr = &diag
+	cmd.Stderr = clioutput.Stream(&diag)
 	runErr := cmd.Run()
 	var info struct{ Path, Version, Dir, Error string }
 	err = json.Unmarshal(out.Bytes(), &info)
@@ -89,12 +110,12 @@ func (r release) files(app string) (map[string][]byte, error) {
 	tree := os.DirFS(r.dir)
 	return corepublication.Render(tree, tree, app)
 }
-func run(ctx context.Context, dir string, out io.Writer, args ...string) error {
+func (e goEnvironment) run(ctx context.Context, dir string, out io.Writer, args ...string) error {
 	cmd := exec.CommandContext(ctx, args[0], args[1:]...)
 	cmd.Dir = dir
 	cmd.Stdout = out
 	cmd.Stderr = out
-	cmd.Env = append(os.Environ(), "GOWORK=off")
+	e.child(cmd)
 	clioutput.Child(cmd)
 	if m, ok := out.(*migrationOutput); ok {
 		if cmd.Stdout != m {
@@ -176,8 +197,11 @@ func verifyDependencies(root string, to release, p pins) error {
 	}
 	foundCore, foundFramework := false, false
 	for _, r := range m.Require {
+		if !r.Indirect && isCore(r.Mod.Path, r.Mod.Version) && r.Mod.Path != to.path {
+			return fmt.Errorf("app still directly requires %s@%s alongside %s@%s; update app-owned imports and package APIs to %s before retrying the upgrade", r.Mod.Path, r.Mod.Version, to.path, to.version, to.path)
+		}
 		if r.Mod.Path == to.path {
-			foundCore = r.Mod.Version == to.version
+			foundCore = !r.Indirect && r.Mod.Version == to.version
 		}
 		if r.Mod.Path == p.frameworkPath {
 			foundFramework = r.Mod.Version == p.frameworkVersion

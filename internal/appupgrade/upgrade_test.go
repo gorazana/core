@@ -21,6 +21,7 @@ type fixture struct {
 	out              bytes.Buffer
 	commands         []string
 	fail             string
+	retainedCore     string
 }
 
 func put(t *testing.T, dir, name, data string) {
@@ -87,6 +88,9 @@ func (f *fixture) invoke(t *testing.T, to string, dry bool, check func(string, s
 			if strings.HasPrefix(cmd, "go get ") {
 				put(t, dir, "go.mod", goMod(f.target.version))
 				put(t, dir, "go.sum", "new sum")
+			}
+			if cmd == "go mod tidy" && f.retainedCore != "" {
+				put(t, dir, "go.mod", get(t, dir, "go.mod")+"\nrequire "+f.retainedCore+"\n")
 			}
 			if cmd == f.fail {
 				return fmt.Errorf("simulated failure")

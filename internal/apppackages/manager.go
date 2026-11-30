@@ -19,6 +19,7 @@ import (
 
 	"github.com/gorazana/core/console/moduletools/catalogue"
 	"github.com/gorazana/core/internal/clioutput"
+	"github.com/gorazana/core/internal/goenv"
 	"github.com/gorazana/core/module"
 	"golang.org/x/mod/modfile"
 	"golang.org/x/mod/semver"
@@ -461,7 +462,7 @@ func (m *manager) resolve(path string) (goModule, error) {
 	var diagnostics commandLog
 	cmd := m.newCommand("go", "list", "-m", "-json", path)
 	cmd.Env = append(cmd.Env, "GOFLAGS="+strings.TrimSpace(m.goFlags+" -mod=readonly"))
-	cmd.Stdout, cmd.Stderr = &output, &diagnostics
+	cmd.Stdout, cmd.Stderr = &output, clioutput.Stream(&diagnostics)
 	if err := m.run(cmd); err != nil {
 		return goModule{}, fmt.Errorf("go list -m %s in %s: %w\n%s", path, m.root, err, diagnostics.String())
 	}
@@ -720,19 +721,14 @@ func (m *manager) prepareGoEnvironment() error {
 	var output bytes.Buffer
 	var diagnostics commandLog
 	cmd := m.newCommand("go", "env", "GOFLAGS")
-	cmd.Stdout, cmd.Stderr = &output, &diagnostics
+	cmd.Stdout, cmd.Stderr = &output, clioutput.Stream(&diagnostics)
 	if err := m.run(cmd); err != nil {
 		return fmt.Errorf("read effective Go flags: %w\n%s", err, diagnostics.String())
 	}
-	flags := strings.TrimSpace(output.String())
-	for _, flag := range []string{"-modfile", "-overlay"} {
-		if strings.Contains(flags, flag) || strings.Contains(os.Getenv("GOFLAGS"), flag) {
-			return fmt.Errorf("GOFLAGS %s redirects source outside the managed application; remove that flag before add/remove", flag)
-		}
+	flags, err := goenv.ManagedFlags(output.String(), "add/remove")
+	if err != nil {
+		return err
 	}
-	if flags == "" {
-		flags = " "
-	} // Override a saved GOFLAGS value without disabling private-module configuration.
 	m.goFlags = flags
 	return nil
 }
@@ -744,6 +740,7 @@ func (m *manager) command(label, name string, args ...string) error {
 	if clioutput.Verbose() {
 		stream = io.MultiWriter(m.output, &output)
 	}
+	stream = clioutput.Stream(stream)
 	cmd.Stdout, cmd.Stderr = stream, stream
 	if err := m.run(cmd); err != nil {
 		return fmt.Errorf("%s in %s failed: %w\n%s", strings.Join(append([]string{name}, args...), " "), m.root, err, output.String())

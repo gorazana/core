@@ -33,11 +33,12 @@ func runSetup(execute func(*exec.Cmd) error, label, dir, name string, args ...st
 	}
 	cmd := Command(dir, name, args...)
 	var output setupOutput
-	cmd.Stdout, cmd.Stderr, cmd.Stdin = &output, &output, nil
+	stream := io.Writer(&output)
 	if clioutput.Verbose() {
-		combined := io.MultiWriter(clioutput.Writer(), &output)
-		cmd.Stdout, cmd.Stderr = combined, combined
+		stream = io.MultiWriter(clioutput.Writer(), &output)
 	}
+	stream = clioutput.Stream(stream)
+	cmd.Stdout, cmd.Stderr, cmd.Stdin = stream, stream, nil
 	if name == "git" {
 		cmd.Env = append(cmd.Env, "GIT_TERMINAL_PROMPT=0")
 	}
