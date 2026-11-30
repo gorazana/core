@@ -80,8 +80,8 @@ class MemoryAPI:
 
 
 class ReleaseTests(unittest.TestCase):
-    def run_release(self, api, env=None, event=None):
-        return release.create_release(api, ENV if env is None else env, EVENT if event is None else event)
+    def run_release(self, api, env=None, event=None, tag="v0.3.0"):
+        return release.create_release(api, ENV if env is None else env, EVENT if event is None else event, tag)
 
     def test_b1_v020_is_followed_by_v030(self):
         api = MemoryAPI([ref("refs/tags/v0.2.0", OLDER)])
@@ -91,14 +91,14 @@ class ReleaseTests(unittest.TestCase):
 
     def test_existing_v030_is_followed_by_v040(self):
         api = MemoryAPI([ref("refs/tags/v0.3.0", OLDER)])
-        self.assertEqual(self.run_release(api), ("v0.4.0", True))
+        self.assertEqual(self.run_release(api, tag="v0.4.0"), ("v0.4.0", True))
 
     def test_empty_tags_still_start_at_v030(self):
         self.assertEqual(self.run_release(MemoryAPI()), ("v0.3.0", True))
 
     def test_patch_release_reserves_its_minor(self):
         api = MemoryAPI([ref("refs/tags/v0.4.2", OLDER), ref("refs/tags/v0.8.0-rc.1", OLDER)])
-        self.assertEqual(self.run_release(api), ("v0.5.0", True))
+        self.assertEqual(self.run_release(api, tag="v0.5.0"), ("v0.5.0", True))
 
     def test_rerun_does_not_create_a_second_release(self):
         api = MemoryAPI([ref("refs/tags/v0.2.0", OLDER)])
@@ -134,17 +134,14 @@ class ReleaseTests(unittest.TestCase):
             self.run_release(api)
         self.assertEqual(api.create_attempts, 0)
 
-    def test_collision_selects_next_minor_without_overwriting(self):
-        api = MemoryAPI([ref("refs/tags/v0.2.0", OLDER)])
-
-        def race(state, payload):
-            state.tags[payload["ref"]] = ref(payload["ref"], OLDER)
-            state.before_create = None
-
-        api.before_create = race
-        self.assertEqual(self.run_release(api), ("v0.4.0", True))
-        self.assertEqual(api.tags["refs/tags/v0.3.0"]["object"]["sha"], OLDER)
-        self.assertEqual(api.tags["refs/tags/v0.4.0"]["object"]["sha"], VERIFIED)
+    def test_collision_with_another_commit_never_advances(self):
+        api = MemoryAPI([ref("refs/tags/v0.5.0", OLDER)])
+        api.before_create = lambda state, payload: state.tags.update({payload["ref"]: ref(payload["ref"], OLDER)})
+        with self.assertRaisesRegex(release.ReleaseError, "v0.6.0 already points"):
+            self.run_release(api, tag="v0.6.0")
+        self.assertEqual(api.create_attempts, 1)
+        self.assertEqual(set(api.tags), {"refs/tags/v0.5.0", "refs/tags/v0.6.0"})
+        self.assertEqual(api.tags["refs/tags/v0.6.0"]["object"]["sha"], OLDER)
 
     def test_collision_with_same_commit_is_idempotent(self):
         api = MemoryAPI()
@@ -152,13 +149,31 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual(self.run_release(api), ("v0.3.0", False))
         self.assertEqual(set(api.tags), {"refs/tags/v0.3.0"})
 
-    def test_continuous_collisions_stop_after_three_attempts(self):
-        api = MemoryAPI()
-        api.before_create = lambda state, payload: state.tags.update({payload["ref"]: ref(payload["ref"], OLDER)})
-        with self.assertRaises(release.ReleaseError):
-            self.run_release(api)
-        self.assertEqual(api.create_attempts, 3)
-        self.assertTrue(all(item["object"]["sha"] == OLDER for item in api.tags.values()))
+    def test_declared_version_must_be_the_next_minor(self):
+        for latest, declared in [("v0.4.0", "v0.6.0"), ("v0.6.1", "v0.6.0")]:
+            api = MemoryAPI([ref("refs/tags/" + latest, OLDER)])
+            with self.assertRaisesRegex(release.ReleaseError, "next stable minor"):
+                self.run_release(api, tag=declared)
+            self.assertEqual(api.create_attempts, 0)
+
+    def test_existing_declared_tag_belongs_to_another_commit(self):
+        api = MemoryAPI([ref("refs/tags/v0.6.0", OLDER)])
+        with self.assertRaisesRegex(release.ReleaseError, "already points"):
+            self.run_release(api, tag="v0.6.0")
+        self.assertEqual(api.create_attempts, 0)
+
+    def test_cannot_release_same_commit_under_another_minor(self):
+        api = MemoryAPI([ref("refs/tags/v0.5.0", VERIFIED)])
+        with self.assertRaisesRegex(release.ReleaseError, "already released"):
+            self.run_release(api, tag="v0.6.0")
+        self.assertEqual(api.create_attempts, 0)
+
+    def test_declaration_must_be_a_single_minor_literal(self):
+        declaration = 'const DevelopmentVersion = "v0.6.0"'
+        self.assertEqual(release.declared_release(declaration), "v0.6.0")
+        for source in ("", declaration.replace("0.6.0", "0.6.1"), declaration + "\n" + declaration):
+            with self.assertRaises(release.ReleaseError):
+                release.declared_release(source)
 
     def test_unrelated_422_is_not_treated_as_a_race(self):
         api = MemoryAPI()
