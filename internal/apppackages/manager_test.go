@@ -35,58 +35,26 @@ func TestPackageSpecifications(t *testing.T) {
 	}
 }
 
-func TestAddDefenderInstallsTenancyCompanion(t *testing.T) {
-	for _, scenario := range []struct {
-		name        string
-		inputs      []string
-		preselected bool
-		wantVersion string
-		wantLatest  bool
-	}{
-		{name: "defender", inputs: []string{"defender"}, wantVersion: "v0.2.0", wantLatest: true},
-		{name: "access alias with selected tenancy", inputs: []string{"access"}, preselected: true, wantVersion: "v0.1.0"},
-		{name: "explicit tenancy version", inputs: []string{"tenancy@v0.2.0", "github.com/gorazana/defender"}, wantVersion: "v0.2.0"},
-	} {
-		t.Run(scenario.name, func(t *testing.T) {
+func TestAddDefenderDoesNotInstallTenancy(t *testing.T) {
+	for _, input := range []string{"defender", "access"} {
+		t.Run(input, func(t *testing.T) {
 			f := newPackageFixture(t)
 			access := f.source("github.com/gorazana/defender", "access", "identity")
-			tenancy := f.source("github.com/gorazana/tenancy", "tenancy", "platform", "access")
-			if scenario.preselected {
-				f.selected[tenancy] = f.available[tenancy]
-			}
-			latest := f.available[tenancy]
-			latest.Version = "v0.2.0"
-			f.available[tenancy] = latest
-
-			if err := Add(f.options(), scenario.inputs); err != nil {
+			tenancy := f.source("github.com/gorazana/tenancy", "tenancy", "platform")
+			if err := Add(f.options(), []string{input}); err != nil {
 				t.Fatal(err)
 			}
 			state, err := readState(f.app)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got := state.Packages["tenancy"].Version; got != scenario.wantVersion {
-				t.Fatalf("published tenancy version = %q, want %q", got, scenario.wantVersion)
+			if len(state.Packages) != 1 || state.Packages["access"].ModulePath != access {
+				t.Fatalf("unexpected installed packages: %+v", state.Packages)
 			}
-			published, err := os.ReadFile(filepath.Join(f.app, "modules/platform/tenancy/resources/js/page.tsx"))
-			if err != nil || string(published) != "export default 'tenancy'\n" {
-				t.Fatalf("published tenancy frontend = %q, %v", published, err)
-			}
-			if got := slices.ContainsFunc(f.calls, func(call string) bool {
-				return strings.HasPrefix(call, "go get ") && strings.Contains(call, tenancy+"@latest")
-			}); got != scenario.wantLatest {
-				t.Fatalf("acquired latest tenancy = %v, want %v", got, scenario.wantLatest)
-			}
-			source, err := os.ReadFile(filepath.Join(f.app, "bootstrap/modules.go"))
-			if err != nil {
-				t.Fatal(err)
-			}
-			activated, err := ReadComposition(source)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if len(activated) != 2 || activated[0].ImportPath != access || activated[1].ImportPath != tenancy {
-				t.Fatalf("activation order = %+v, want access then tenancy", activated)
+			for _, call := range f.calls {
+				if strings.Contains(call, tenancy) {
+					t.Fatalf("Defender unexpectedly selected Tenancy: %s", call)
+				}
 			}
 		})
 	}

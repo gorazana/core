@@ -28,6 +28,23 @@ func dependencyFixture(t *testing.T, key, group string, dependencies ...string) 
 	return dir
 }
 
+func TestBenchOrdersContractProviderWithoutNamedModuleDependency(t *testing.T) {
+	app := t.TempDir()
+	put(t, app, "go.mod", "module example.com/bench\n")
+	put(t, app, "bootstrap/modules.go", bare)
+	provider := dependencyFixture(t, "zauth", "identity")
+	consumer := dependencyFixture(t, "tenancy", "platform")
+	put(t, provider, "module.json", `{"key":"zauth","defaultGroup":"identity","provides":{"bindings":["security.landlord_accounts"]}}`)
+	put(t, consumer, "module.json", `{"key":"tenancy","defaultGroup":"platform","requires":{"modules":[],"bindings":["security.landlord_accounts"]}}`)
+	if err := addPackages(app, []string{consumer, provider}, func(*exec.Cmd) error { return nil }); err != nil {
+		t.Fatal(err)
+	}
+	activations, err := apppackages.ReadComposition([]byte(get(t, app, "bootstrap/modules.go")))
+	if err != nil || len(activations) != 2 || activations[0].ImportPath != "example.com/zauth" || activations[1].ImportPath != "example.com/tenancy" {
+		t.Fatalf("contract provider order=%+v, %v", activations, err)
+	}
+}
+
 func TestAddPackagesOrdersCompactManifestDependencies(t *testing.T) {
 	app := t.TempDir()
 	put(t, app, "go.mod", "module example.com/bench\n")

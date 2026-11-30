@@ -15,6 +15,13 @@ func PrunablePermissions(ctx context.Context, module string) (corecontracts.Perm
 	if !moduleName.MatchString(module) || len(module) > 100 {
 		return corecontracts.PermissionPrune{}, fmt.Errorf("invalid permission owner %q", module)
 	}
+	catalogue, err := identityCatalogue()
+	if err != nil {
+		return corecontracts.PermissionPrune{}, err
+	}
+	if catalogue != nil {
+		return catalogue.PrunableLandlordPermissions(ctx, module)
+	}
 	return prunePermissions(facades.Orm().WithContext(ctx).Query(), module, false)
 }
 
@@ -30,8 +37,15 @@ func PrunePermissions(ctx context.Context, module string) (corecontracts.Permiss
 	if !moduleName.MatchString(module) || len(module) > 100 {
 		return corecontracts.PermissionPrune{}, fmt.Errorf("invalid permission owner %q", module)
 	}
+	catalogue, err := identityCatalogue()
+	if err != nil {
+		return corecontracts.PermissionPrune{}, err
+	}
+	if catalogue != nil {
+		return catalogue.PruneLandlordPermissions(ctx, module)
+	}
 	var pruned corecontracts.PermissionPrune
-	err := facades.Orm().WithContext(ctx).Transaction(func(tx contractsorm.Query) error {
+	err = facades.Orm().WithContext(ctx).Transaction(func(tx contractsorm.Query) error {
 		var err error
 		pruned, err = prunePermissions(tx, module, true)
 		return err

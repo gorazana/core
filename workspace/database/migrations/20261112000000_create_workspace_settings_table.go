@@ -6,7 +6,7 @@ import (
 )
 
 // CreateWorkspaceSettingsTable stores each person's workspace preferences as a
-// JSON document. It references the access-owned users table.
+// JSON document, keyed by provider-neutral account IDs.
 type CreateWorkspaceSettingsTable struct{}
 
 func (*CreateWorkspaceSettingsTable) Signature() string {
@@ -22,7 +22,6 @@ func (*CreateWorkspaceSettingsTable) Up() error {
 		t.Text("settings")
 		t.TimestampTz("updated_at").Nullable()
 		t.Primary("user_id")
-		t.Foreign("user_id").References("id").On("users").CascadeOnDelete()
 	})
 }
 

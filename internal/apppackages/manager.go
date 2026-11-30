@@ -219,11 +219,12 @@ func Remove(options Options, inputs []string) error {
 			}
 			remove[key] = true
 		}
+		selected := packageManifests(w.packages)
 		for _, key := range sortedPackageKeys(w.packages) {
 			if remove[key] {
 				continue
 			}
-			for _, dependency := range w.packages[key].Manifest.Requires.Modules {
+			for _, dependency := range catalogue.SelectedDependencies(w.packages[key].Manifest, selected) {
 				if remove[dependency] {
 					return false, fmt.Errorf("%s requires %s; remove its dependent first or include both modules", key, dependency)
 				}
@@ -487,11 +488,6 @@ func (m *manager) resolveSelection(w *workspace, specs []packageSpec) (map[strin
 			packages[pkg.Manifest.Key] = pkg
 		}
 		additional := map[string]packageSpec{}
-		// Tenancy already depends on Access. Select the companion at the CLI
-		// boundary so the manifests can keep their dependency order.
-		if _, defenderRequested := explicit[defenderPath]; defenderRequested && !paths[tenancyPath] {
-			additional[tenancyPath] = packageSpec{Path: tenancyPath, Query: "latest"}
-		}
 		for _, key := range sortedPackageKeys(packages) {
 			for _, dependency := range packages[key].Manifest.Requires.Modules {
 				if _, installed := packages[dependency]; installed {

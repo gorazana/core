@@ -23,7 +23,7 @@ func TestStandalonePackageManifestDescribesItsDependenciesAndData(t *testing.T) 
 	if err != nil {
 		t.Fatalf("generated package cannot be installed by the manifest reader: %v", err)
 	}
-	if !reflect.DeepEqual(manifest.Requires.Modules, []string{"access", "tenancy"}) {
+	if !reflect.DeepEqual(manifest.Requires.Modules, []string{"tenancy"}) {
 		t.Fatalf("runtime dependencies: %v", manifest.Requires.Modules)
 	}
 	if manifest.Title != "Inventory" || manifest.Summary == "" || manifest.Catalogue != "inventory" || manifest.ConfigRoot != "inventory" {
@@ -44,5 +44,51 @@ func TestStandalonePackageManifestDescribesItsDependenciesAndData(t *testing.T) 
 	}
 	if !reflect.DeepEqual(manifest.Routes.Web, []string{"/inventory"}) || !manifest.Data.Retainable {
 		t.Fatal("route/data contract missing")
+	}
+}
+
+func TestGeneratedPackageAcceptsEitherPublishedSecurityProvider(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "inventory")
+	if err := newPackage([]string{"inventory", "--group", "records", "--dir", dir}); err != nil {
+		t.Fatal(err)
+	}
+	read := func(path string) catalogue.Manifest {
+		t.Helper()
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var m catalogue.Manifest
+		// Companion fixtures also carry their Go package identity envelope.
+		if err := json.Unmarshal(raw, &m); err != nil {
+			t.Fatal(err)
+		}
+		return m
+	}
+	generated := read(filepath.Join(dir, "module.json"))
+	tenancy := read("../../internal/apppackages/testdata/manifests/tenancy.json")
+	var bindings struct{ Bindings []string }
+	raw, err := os.ReadFile("../../console/moduletools/catalogue/core-bindings.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(raw, &bindings); err != nil {
+		t.Fatal(err)
+	}
+	options := catalogue.ManifestCheckOptions{StarterVersion: "1.0.0", EnvironmentKeys: map[string]bool{}, CoreBindings: map[string]bool{}}
+	for _, name := range bindings.Bindings {
+		options.CoreBindings[name] = true
+	}
+	for _, path := range []string{"../../internal/apppackages/testdata/manifests/defender.json", "../../internal/apppackages/testdata/manifests/fakeauth.json"} {
+		provider := read(path)
+		selection := []catalogue.Manifest{generated, tenancy, provider}
+		for _, m := range selection {
+			for _, variable := range m.Env {
+				options.EnvironmentKeys[variable.Name] = true
+			}
+		}
+		if diagnostics := catalogue.CheckManifests(selection, options); len(diagnostics) != 0 {
+			t.Fatalf("generated package with %s: %+v", provider.Key, diagnostics)
+		}
 	}
 }

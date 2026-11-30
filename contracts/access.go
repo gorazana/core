@@ -79,6 +79,18 @@ type PermissionChecker interface {
 	Allows(ctx context.Context, userID uint, permission string) (bool, error)
 }
 
+// LandlordPermissionCatalogue is an optional capability at
+// PermissionCheckerBinding for identity providers with their own authorization
+// storage. Seeding installs definitions without granting any permission. Every
+// method addresses the landlord realm even if ctx contains a tenant scope.
+// Core validates definition ownership and owner names before calling it.
+type LandlordPermissionCatalogue interface {
+	SeedLandlordPermissions(context.Context, []PermissionDefinition) error
+	LandlordPermissionNames(context.Context) (map[string]bool, error)
+	PrunableLandlordPermissions(context.Context, string) (PermissionPrune, error)
+	PruneLandlordPermissions(context.Context, string) (PermissionPrune, error)
+}
+
 // TenantTransactionPermissionChecker is the optional form of PermissionChecker
 // for an owner already holding a tenant transaction. It checks all supplied
 // grants against the current active stored account through that transaction,
@@ -157,7 +169,7 @@ var ErrTenantOwnerMissing = errors.New("tenant owner has not been provisioned")
 
 var ErrTenantOwnerInvitationLimited = errors.New("too many owner invitations were requested")
 
-const TenantAccountsBinding = "access.tenant_accounts"
+const TenantAccountsBinding = "security.tenant_accounts"
 
 // TenantOwnerInput creates a tenant's first explicitly privileged identity.
 // Password is optional and plaintext only at this application boundary. An
@@ -199,7 +211,7 @@ type TenantOwnerInvitations interface {
 }
 
 // TenantPermissionsBinding resolves TenantPermissionInstaller. Access binds it.
-const TenantPermissionsBinding = "access.member_permissions"
+const TenantPermissionsBinding = "security.tenant_permissions"
 
 // ErrPermissionOutsideCatalogue rejects definitions that a tenant store must
 // never hold, such as landlord platform permissions.
@@ -247,8 +259,9 @@ type PermissionDirectory interface {
 	Holders(ctx context.Context, permission string) ([]uint, error)
 }
 
-// LandlordAccountsBinding resolves LandlordAccounts. Access binds it.
-const LandlordAccountsBinding = "access.landlord_accounts"
+// LandlordAccountsBinding resolves the installed identity provider's landlord
+// account ports. Consumers never depend on its package or database schema.
+const LandlordAccountsBinding = "security.landlord_accounts"
 
 // LandlordAccounts finds a landlord (platform) account for operator tools
 // such as tenant:create, which run outside a request and need an owner.
@@ -256,6 +269,38 @@ type LandlordAccounts interface {
 	// LandlordUserID returns the account with this e-mail address, or
 	// ErrLandlordAccountNotFound.
 	LandlordUserID(ctx context.Context, email string) (uint, error)
+}
+
+// LandlordAccount is the credential-free projection needed by tenant membership
+// and administration. Status is explicit: providers normalize legacy defaults
+// to "active"; consumers must not treat an empty or unknown status as active.
+type LandlordAccount struct {
+	ID                  uint
+	Name, Email, Status string
+}
+
+// LandlordAccountDirectory is an additional capability of LandlordAccountsBinding.
+// It always reads the landlord realm, regardless of ctx's tenant scope. Missing,
+// deleted and zero IDs are omitted. Inactive accounts remain visible by their
+// explicit status. Errors return no usable partial result. Batching avoids one
+// storage lookup per membership and exposes no provider tables or credentials.
+// Account IDs are stable and must never be reassigned to another person after
+// deletion; consumers retain their own references for audit and preferences.
+type LandlordAccountDirectory interface {
+	LandlordAccountsByID(context.Context, []uint) (map[uint]LandlordAccount, error)
+}
+
+// IsSecurityBinding identifies the exact provider-neutral identity contracts.
+// These are supplied by an installed package, never implicitly by core. A
+// security.* prefix alone grants neither ownership nor availability.
+func IsSecurityBinding(name string) bool {
+	switch name {
+	case LandlordAccountsBinding, TenantAccountsBinding, CurrentIdentityBinding,
+		PermissionCheckerBinding, TenantPermissionsBinding:
+		return true
+	default:
+		return false
+	}
 }
 
 var ErrLandlordAccountNotFound = errors.New("no landlord account has this e-mail address")

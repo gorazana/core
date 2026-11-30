@@ -74,7 +74,7 @@ func buildManifest(s module.ModuleSnapshot, owners map[string]string, apps map[s
 		return Manifest{}, fmt.Errorf("expected one observed catalogue named %q", s.Key)
 	}
 	m.Catalogue, m.Title = s.Catalogues[0].Namespace, s.Catalogues[0].Title
-	dependencies := module.DescribeModuleBindings(s, owners)
+	dependencies := module.DescribeModuleBindings(s, portableBindingOwners(owners))
 	m.Provides = Provides{Bindings: dependencies.ProvidedBindings, CorePorts: sortedNames(d.CorePorts)}
 	m.Requires = Dependencies{Modules: dependencies.Requires, Bindings: dependencies.RequiredBindings}
 	m.Enhances = Dependencies{Modules: dependencies.Enhances, Bindings: dependencies.EnhancedBindings}

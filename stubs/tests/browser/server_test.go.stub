@@ -11,8 +11,8 @@ import (
 
 	"github.com/goravel/framework/contracts/foundation"
 
-	"starter/bootstrap"
 	"github.com/gorazana/core/http/featuretest"
+	"starter/bootstrap"
 )
 
 func fixture(t *testing.T, configure ...func(foundation.ApplicationBuilder) foundation.ApplicationBuilder) foundation.Application {
@@ -56,15 +56,25 @@ func TestBrowserFixture(t *testing.T) {
 		}
 	}
 
-	featuretest.SeedBrowserTenant(t, app)
-	if featuretest.ModuleInstalled("directory") {
-		tenant := featuretest.New(t, app.MakeRoute(), featuretest.BrowserTenantHost)
-		tenant.Login(featuretest.BrowserOwnerEmail, featuretest.BrowserPassword)
-		tenant.Send("GET", "/directory", nil, "", "text/html", 200)
+	landlord := featuretest.New(t, app.MakeRoute(), "127.0.0.1")
+	landlord.Login(featuretest.BrowserLandlordEmail, featuretest.BrowserPassword)
+	for _, path := range []string{"/account", "/admin/users", "/admin/roles", "/admin/permissions"} {
+		landlord.Send("GET", path, nil, "", "text/html", 200)
+	}
+
+	if featuretest.ModuleInstalled("tenancy") {
+		featuretest.SeedBrowserTenant(t, app)
+		if featuretest.ModuleInstalled("directory") {
+			tenant := featuretest.New(t, app.MakeRoute(), featuretest.BrowserTenantHost)
+			tenant.Login(featuretest.BrowserOwnerEmail, featuretest.BrowserPassword)
+			tenant.Send("GET", "/directory", nil, "", "text/html", 200)
+		}
 	}
 
 	checkModuleRegistryBootAndMigrationLifecycle(t, app)
-	checkTenantRegistryForeignKeyOrder(t, app)
+	if featuretest.ModuleInstalled("tenancy") {
+		checkTenantRegistryForeignKeyOrder(t, app)
+	}
 }
 
 func TestBrowserServer(t *testing.T) {
@@ -72,6 +82,8 @@ func TestBrowserServer(t *testing.T) {
 		t.Skip("started only by Playwright")
 	}
 	app := fixture(t)
-	featuretest.SeedBrowserTenant(t, app)
+	if featuretest.ModuleInstalled("tenancy") {
+		featuretest.SeedBrowserTenant(t, app)
+	}
 	featuretest.ServeBrowserFixture(t, app)
 }

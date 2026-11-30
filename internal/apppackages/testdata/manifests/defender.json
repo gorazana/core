@@ -2,7 +2,7 @@
   "schema": 1,
   "key": "access",
   "area": "identity",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "title": "Access",
   "summary": "Landlord and tenant sign-in, account security, roles and permissions.",
   "defaultGroup": "identity",
@@ -31,7 +31,8 @@
       "privacy",
       "settings",
       "sso",
-      "support"
+      "support",
+      "tenancy"
     ],
     "bindings": [
       "access.sign_in_options",
@@ -42,7 +43,10 @@
       "privacy.registry",
       "read_sources.registry",
       "settings.reader",
-      "support.sessions"
+      "support.sessions",
+      "tenancy.database",
+      "tenancy.operations",
+      "tenancy.urls"
     ]
   },
   "conflicts": [],
@@ -65,7 +69,10 @@
       "access.user_repository",
       "help.tenant_owner_status",
       "security.current_identity",
+      "security.landlord_accounts",
       "security.permission_checker",
+      "security.tenant_accounts",
+      "security.tenant_permissions",
       "workspace.actors"
     ],
     "corePorts": []

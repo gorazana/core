@@ -7,6 +7,7 @@ import (
 	"unicode"
 
 	"github.com/gorazana/core/console/moduletools/catalogue"
+	"github.com/gorazana/core/contracts"
 	"golang.org/x/mod/module"
 )
 
@@ -70,6 +71,15 @@ func DependencyOrder(manifests map[string]catalogue.Manifest) ([]string, error) 
 		keys = append(keys, key)
 	}
 	slices.Sort(keys)
+	owners := map[string]string{}
+	for _, key := range keys {
+		for _, name := range manifests[key].Provides.Bindings {
+			if previous, exists := owners[name]; exists && previous != key {
+				return nil, fmt.Errorf("binding %s is provided by both %s and %s", name, previous, key)
+			}
+			owners[name] = key
+		}
+	}
 	state := map[string]uint8{}
 	order, stack := []string{}, []string{}
 	var visit func(string) error
@@ -86,8 +96,14 @@ func DependencyOrder(manifests map[string]catalogue.Manifest) ([]string, error) 
 		}
 		state[key] = 1
 		stack = append(stack, key)
-		dependencies := slices.Clone(manifest.Requires.Modules)
+		dependencies := catalogue.SelectedDependencies(manifest, manifests)
+		for _, name := range append(slices.Clone(manifest.Requires.Bindings), manifest.RuntimeRequires...) {
+			if owners[name] == "" && contracts.IsSecurityBinding(name) {
+				return fmt.Errorf("%s requires security contract %s; add an identity provider in the same command", key, name)
+			}
+		}
 		slices.Sort(dependencies)
+		dependencies = slices.Compact(dependencies)
 		for _, dependency := range dependencies {
 			if err := visit(dependency); err != nil {
 				return fmt.Errorf("%s requires %s: %w", key, dependency, err)

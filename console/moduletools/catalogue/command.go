@@ -300,9 +300,13 @@ func listInventory(inventory Inventory, options commandOptions) (listResult, err
 		result.Diagnostics = []Diagnostic{}
 	}
 	installed, available := map[string]InventoryEntry{}, map[string]InventoryEntry{}
+	selected := map[string]Manifest{}
 	keys := map[string]bool{}
 	for _, entry := range inventory.Installed {
 		installed[entry.Key] = entry
+		if entry.Manifest != nil {
+			selected[entry.Key] = *entry.Manifest
+		}
 		if !options.available || options.installed {
 			keys[entry.Key] = true
 		}
@@ -335,7 +339,7 @@ func listInventory(inventory Inventory, options commandOptions) (listResult, err
 			}
 			if entry.Manifest != nil {
 				row.Area, row.InstalledVersion = entry.Manifest.Area, entry.Manifest.Version
-				row.Requires = slices.Clone(entry.Manifest.Requires.Modules)
+				row.Requires = SelectedDependencies(*entry.Manifest, selected)
 			}
 			if inventory.Lock != nil {
 				row.Origin = inventory.Lock.Modules[key].Origin
@@ -395,6 +399,12 @@ type showResult struct {
 
 func showInventory(inventory Inventory, key string) (showResult, error) {
 	byKey := inventoryManifests(inventory)
+	selected := map[string]Manifest{}
+	for _, entry := range inventory.Installed {
+		if entry.Manifest != nil {
+			selected[entry.Key] = *entry.Manifest
+		}
+	}
 	manifest, exists := byKey[key]
 	if !exists {
 		return showResult{}, fmt.Errorf("module %q has no valid installed or available manifest", key)
@@ -416,9 +426,7 @@ func showInventory(inventory Inventory, key string) (showResult, error) {
 			return
 		}
 		visiting[current] = true
-		dependencies := slices.Clone(entry.Requires.Modules)
-		slices.Sort(dependencies)
-		for _, dependency := range dependencies {
+		for _, dependency := range SelectedDependencies(entry, selected) {
 			visit(dependency)
 		}
 		visiting[current], visited[current] = false, true
@@ -428,7 +436,7 @@ func showInventory(inventory Inventory, key string) (showResult, error) {
 	}
 	visit(key)
 	for _, entry := range inventory.Installed {
-		if entry.Manifest != nil && dependsOn(entry.Key, key, byKey, map[string]bool{}) {
+		if entry.Manifest != nil && dependsOn(entry.Key, key, selected, map[string]bool{}) {
 			result.Dependents = append(result.Dependents, entry.Key)
 		}
 	}
@@ -454,7 +462,7 @@ func dependsOn(current, target string, manifests map[string]Manifest, seen map[s
 		return false
 	}
 	seen[current] = true
-	for _, key := range manifests[current].Requires.Modules {
+	for _, key := range SelectedDependencies(manifests[current], manifests) {
 		if key == target || dependsOn(key, target, manifests, seen) {
 			return true
 		}

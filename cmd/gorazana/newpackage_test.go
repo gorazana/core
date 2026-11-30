@@ -37,7 +37,7 @@ func TestNewPackageRunsOnCoreTestbench(t *testing.T) {
 		}
 		if requirement.Mod.Path == "github.com/gorazana/core" {
 			foundCore = true
-			if requirement.Mod.Version != "v0.2.0" {
+			if requirement.Mod.Version != "v0.4.0" {
 				t.Fatalf("development generator must require core with its UI metadata API: %s", requirement.Mod.Version)
 			}
 		}
@@ -85,13 +85,13 @@ func TestNewPackageRunsOnCoreTestbench(t *testing.T) {
 	if len(commands) != 3 {
 		t.Fatalf("want init, add, test through core CLI; got %v", commands)
 	}
-	cli := "go run github.com/gorazana/core/cmd/gorazana@v0.2.0 testbench "
+	cli := "go run github.com/gorazana/core/cmd/gorazana@v0.4.0 testbench "
 	for i, operation := range []string{"init", "add", "test"} {
 		if !strings.HasPrefix(commands[i], cli+operation) {
 			t.Errorf("step %d: %s", i, commands[i])
 		}
 	}
-	if commands[0] != cli+"init --version v0.2.0" {
+	if commands[0] != cli+"init --version v0.4.0" {
 		t.Errorf("CI must install the same released core as its tool: %s", commands[0])
 	}
 	if !strings.Contains(commands[1], "defender tenancy package") {
@@ -104,13 +104,13 @@ func TestNewPackageRunsOnCoreTestbench(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(readme), "\ngorazana testbench init --version v0.2.0\n") {
+	if !strings.Contains(string(readme), "\ngorazana testbench init --version v0.4.0\n") {
 		t.Error("development generator README must install the same compatible core")
 	}
 }
 
 func TestPackageCoreVersionKeepsDependencyWorkflowAndREADMEAligned(t *testing.T) {
-	for _, version := range []string{"v0.3.0", "v0.2.1-0.20261130010203-abcdef012345"} {
+	for _, version := range []string{"v0.4.0", "v0.2.1-0.20261130010203-abcdef012345"} {
 		t.Run(version, func(t *testing.T) {
 			files, err := scaffold.RenderPackage("inventory", "records", "github.com/example/inventory")
 			if err != nil {

@@ -73,7 +73,7 @@ func (r *Registry) validateDescriptorOwnership() error {
 		d := r.descriptors[owner]
 		for _, provider := range d.Providers {
 			for _, binding := range provider.Bindings {
-				if !r.ownsName(owner, binding, ".") {
+				if !corecontracts.IsSecurityBinding(binding) && !r.ownsName(owner, binding, ".") {
 					return fmt.Errorf("binding %q provided by %s must use its owner namespace", binding, owner)
 				}
 				if previous, exists := bindings[binding]; exists {

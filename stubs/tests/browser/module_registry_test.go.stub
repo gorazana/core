@@ -15,6 +15,7 @@ import (
 )
 
 func checkModuleRegistryBootAndMigrationLifecycle(t *testing.T, app foundation.Application) {
+	hasTenancy := featuretest.ModuleInstalled("tenancy")
 	registered, err := module.Current().MigrationList()
 	if err != nil {
 		t.Fatal(err)
@@ -47,14 +48,18 @@ func checkModuleRegistryBootAndMigrationLifecycle(t *testing.T, app foundation.A
 	for _, s := range seeders {
 		names = append(names, s.Signature())
 	}
-	if len(names) < 3 || names[0] != "AccessPermissionSeeder" || names[1] != "TenancyPermissionSeeder" {
+	if len(names) < 3 || names[0] != "AccessPermissionSeeder" || hasTenancy && names[1] != "TenancyPermissionSeeder" {
 		t.Fatal(names)
 	}
 	actual := app.MakeSeeder().GetSeeders()
 	if len(actual) != len(seeders) {
 		t.Fatalf("registered seeders %d != %d", len(actual), len(seeders))
 	}
-	for _, path := range []string{"/login", "/admin/tenants", "/__missing_module_route__"} {
+	paths := []string{"/login", "/admin/users", "/__missing_module_route__"}
+	if hasTenancy {
+		paths = append(paths, "/admin/tenants")
+	}
+	for _, path := range paths {
 		res, err := app.MakeRoute().Test(httptest.NewRequest(http.MethodGet, "http://127.0.0.1"+path, nil))
 		if err != nil {
 			t.Fatal(err)
@@ -74,7 +79,10 @@ func checkModuleRegistryBootAndMigrationLifecycle(t *testing.T, app foundation.A
 			routeCount[method+" /"+strings.TrimPrefix(route.Path, "/")]++
 		}
 	}
-	routeKeys := []string{"GET /login", "GET /admin/tenants", "GET /dashboard"}
+	routeKeys := []string{"GET /login", "GET /admin/users", "GET /dashboard"}
+	if hasTenancy {
+		routeKeys = append(routeKeys, "GET /admin/tenants")
+	}
 	if featuretest.ModuleInstalled("documentation") {
 		routeKeys = append(routeKeys, "GET /documentation/templates")
 	}
@@ -119,10 +127,14 @@ func checkModuleRegistryBootAndMigrationLifecycle(t *testing.T, app foundation.A
 	if !app.MakeSchema().HasTable("workspace_pins") {
 		t.Fatal("remigrate missing workspace")
 	}
-	requireIndexes(t, app, map[string][]string{
+	indexes := map[string][]string{
 		"role_user": {"user_id"}, "permission_user": {"user_id"}, "permission_role": {"role_id"},
-		"tenant_domains": {"tenant_id"}, "tenant_landlord_access": {"user_id"},
-	})
+	}
+	if hasTenancy {
+		indexes["tenant_domains"] = []string{"tenant_id"}
+		indexes["tenant_landlord_access"] = []string{"user_id"}
+	}
+	requireIndexes(t, app, indexes)
 	if err := app.MakeArtisan().Call("migrate:fresh"); err != nil {
 		t.Fatal(err)
 	}

@@ -59,7 +59,7 @@ func newPackage(args []string) error {
 	info, _ := debug.ReadBuildInfo()
 	coreVersion := buildVersion(info)
 	if coreVersion == "" {
-		coreVersion = "v0.2.0"
+		coreVersion = "v0.4.0"
 	}
 	setPackageCoreVersion(files, importPath, coreVersion)
 	files["module.json"], err = packageManifest(key, *group, files)

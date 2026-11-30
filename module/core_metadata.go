@@ -16,7 +16,7 @@ func CoreLandlordTableNames() []string {
 // registration order. Constructing descriptors does not run their Up callbacks
 // or access a database. The workspace provider registers this same inventory.
 func CoreTenantMigrations() []contracts.TenantMigration {
-	return []contracts.TenantMigration{coretenant.CreateTenantWorkspacePreferences(), coretenant.CreateTenantWorkspaceSettings()}
+	return []contracts.TenantMigration{coretenant.CreateTenantWorkspacePreferences(), coretenant.CreateTenantWorkspaceSettings(), coretenant.DetachTenantWorkspaceAccounts()}
 }
 
 // CoreTenantTableNames projects names from the actual core tenant migration

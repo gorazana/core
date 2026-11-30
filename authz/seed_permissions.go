@@ -2,11 +2,13 @@ package authz
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"regexp"
 	"strings"
 
 	contractsorm "github.com/goravel/framework/contracts/database/orm"
+	"github.com/goravel/framework/foundation"
 	corecontracts "github.com/gorazana/core/contracts"
 	"github.com/gorazana/core/facades"
 	"time"
@@ -17,6 +19,13 @@ func SeedPermissions(definitions []corecontracts.PermissionDefinition) error {
 	// Reject the entire catalogue before writing any of it.
 	if err := validatePermissions(definitions); err != nil {
 		return err
+	}
+	catalogue, err := identityCatalogue()
+	if err != nil {
+		return err
+	}
+	if catalogue != nil {
+		return catalogue.SeedLandlordPermissions(context.Background(), definitions)
 	}
 	return facades.Orm().Transaction(func(tx contractsorm.Query) error {
 		for _, definition := range definitions {
@@ -69,6 +78,13 @@ func validatePermissions(definitions []corecontracts.PermissionDefinition) error
 // (platform) catalogue, so the platform shell can tell tenant-only apps from
 // apps that also open on the landlord host.
 func LandlordPermissionNames(ctx context.Context) (map[string]bool, error) {
+	catalogue, err := identityCatalogue()
+	if err != nil {
+		return nil, err
+	}
+	if catalogue != nil {
+		return catalogue.LandlordPermissionNames(ctx)
+	}
 	var names []string
 	if err := facades.Orm().WithContext(ctx).Query().Model(&permissionRecord{}).Pluck("name", &names); err != nil {
 		return nil, err
@@ -78,6 +94,21 @@ func LandlordPermissionNames(ctx context.Context) (map[string]bool, error) {
 		out[name] = true
 	}
 	return out, nil
+}
+
+// Older identity providers use the established SQL catalogue. Providers with
+// independent storage supply the optional catalogue on their checker instead.
+func identityCatalogue() (corecontracts.LandlordPermissionCatalogue, error) {
+	value, err := facades.App().Make(corecontracts.PermissionCheckerBinding)
+	if err != nil {
+		var missing *foundation.BindingNotFoundError
+		if errors.As(err, &missing) && missing.Key == corecontracts.PermissionCheckerBinding {
+			return nil, nil
+		}
+		return nil, err
+	}
+	catalogue, _ := value.(corecontracts.LandlordPermissionCatalogue)
+	return catalogue, nil
 }
 
 // This private persistence shape avoids importing a feature module into core.

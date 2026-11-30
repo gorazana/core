@@ -1,0 +1,43 @@
+{
+  "schema": 1,
+  "key": "fakeauth",
+  "area": "identity",
+  "version": "0.4.0",
+  "title": "Synthetic identity fixture",
+  "summary": "Synthetic in-memory identity fixture for disposable testbench applications.",
+  "defaultGroup": "identity",
+  "starter": ">=0.4.0",
+  "requires": {"modules": [], "bindings": ["goravel.config"]},
+  "enhances": {"modules": [], "bindings": []},
+  "conflicts": [],
+  "provides": {
+    "bindings": [
+      "fakeauth.fixture",
+      "security.current_identity",
+      "security.landlord_accounts",
+      "security.permission_checker",
+      "security.tenant_accounts",
+      "security.tenant_permissions",
+      "workspace.actors"
+    ],
+    "corePorts": []
+  },
+  "runtimeRequires": [],
+  "configRoot": "fakeauth",
+  "env": [{"name": "FAKEAUTH_TEST_ONLY", "default": "0", "required": false, "secret": false}],
+  "settings": [],
+  "permissions": [],
+  "tables": {"landlord": [], "tenant": []},
+  "migrations": {"landlord": [], "tenant": []},
+  "seeders": {"required": [], "demo": []},
+  "routes": {"web": [], "api": [], "admin": []},
+  "launcher": [],
+  "icons": [],
+  "catalogue": "fakeauth",
+  "registries": {"jobTypes": [], "auditTypes": [], "features": [], "scheduledTasks": [], "sequences": []},
+  "licences": [],
+  "legacyNames": ["workspace.actors"],
+  "vocabulary": "neutral",
+  "data": {"retainable": false},
+  "ui": {"react": []}
+}

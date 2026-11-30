@@ -8,6 +8,7 @@ import (
 	"golang.org/x/mod/semver"
 
 	"github.com/gorazana/core/authz"
+	"github.com/gorazana/core/contracts"
 	"github.com/gorazana/core/module"
 )
 
@@ -89,7 +90,7 @@ func CheckManifests(manifests []Manifest, options ManifestCheckOptions) []Diagno
 		checkName := func(kind, field, name, separator string) {
 			if kind == "setting" && strings.HasPrefix(name, "core.") {
 				report("namespace", manifest.Key, fmt.Sprintf("setting %q is reserved to core; legacyNames cannot transfer the core settings namespace", name))
-			} else if !manifestOwnsName(manifest, name, separator) {
+			} else if !(kind == "binding" && contracts.IsSecurityBinding(name)) && !manifestOwnsName(manifest, name, separator) {
 				report("namespace", manifest.Key, fmt.Sprintf("%s %q in %s must use module %q's namespace or an exact legacy exception", kind, name, field, manifest.Key))
 			}
 			claimName(manifest.Key, kind, field, name)
@@ -218,7 +219,7 @@ func checkManifestDependencies(manifest Manifest, installed map[string]Manifest,
 			RuntimeRequires: manifest.RuntimeRequires,
 		},
 		Providers: []module.ProviderSnapshot{{Bindings: manifest.Provides.Bindings, Dependencies: manifest.Requires.Bindings}},
-	}, bindings)
+	}, portableBindingOwners(bindings))
 	for _, key := range manifest.Requires.Modules {
 		if _, available := installed[key]; !available {
 			report("dependency", manifest.Key, fmt.Sprintf("requires.modules names %q, which is not installed or in the proposed selection", key))
@@ -239,6 +240,12 @@ func checkManifestDependencies(manifest Manifest, installed map[string]Manifest,
 }
 
 func checkManifestCycles(installed map[string]Manifest, report func(string, string, string)) {
+	owners := map[string]string{}
+	for key, manifest := range installed {
+		for _, name := range manifest.Provides.Bindings {
+			owners[name] = key
+		}
+	}
 	keys := make([]string, 0, len(installed))
 	for key := range installed {
 		keys = append(keys, key)
@@ -251,7 +258,13 @@ func checkManifestCycles(installed map[string]Manifest, report func(string, stri
 		state[key] = 1
 		stack = append(stack, key)
 		dependencies := slices.Clone(installed[key].Requires.Modules)
+		for _, name := range installed[key].Requires.Bindings {
+			if owner := owners[name]; owner != "" && owner != key {
+				dependencies = append(dependencies, owner)
+			}
+		}
 		slices.Sort(dependencies)
+		dependencies = slices.Compact(dependencies)
 		for _, dependency := range dependencies {
 			if _, available := installed[dependency]; !available {
 				continue

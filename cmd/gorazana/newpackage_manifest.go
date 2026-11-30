@@ -28,7 +28,7 @@ func packageManifest(key, group string, files map[string][]byte) ([]byte, error)
 	m := catalogue.Manifest{
 		Schema: catalogue.SchemaVersion, Key: key, Area: "work", Version: "0.1.0",
 		Title: messages["app_name"], Summary: "Tenant-owned items.", DefaultGroup: group, Starter: ">=1.0.0",
-		Requires:        catalogue.Dependencies{Modules: []string{"access", "tenancy"}, Bindings: bindings},
+		Requires:        catalogue.Dependencies{Modules: []string{"tenancy"}, Bindings: bindings},
 		Conflicts:       []string{},
 		Provides:        catalogue.Provides{Bindings: []string{key + ".controller"}, CorePorts: []string{}},
 		RuntimeRequires: []string{}, ConfigRoot: key, Env: []catalogue.EnvVar{}, Settings: []string{},

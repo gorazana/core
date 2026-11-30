@@ -21,6 +21,7 @@ type localPackage struct {
 	Key            string                `json:"key"`
 	Group          string                `json:"defaultGroup"`
 	Requires       metadata.Dependencies `json:"requires"`
+	Provides       metadata.Provides     `json:"provides"`
 	UI             map[string][]string   `json:"-"`
 	dir, mod, name string
 }

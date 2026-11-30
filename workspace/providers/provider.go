@@ -30,7 +30,7 @@ func (*WorkspaceProvider) Register(app foundation.Application) {
 	registerHelp()
 	module.Routes("core", Routes)
 	module.UIRoutes("core", module.UIRoute{Key: "search.page", Name: "core.workspace.search.index", Optional: true})
-	module.Migrations("core", module.WorkspaceMigrations, &workspacemigrations.CreateWorkspacePreferencesTables{}, &workspacemigrations.CreateWorkspaceSettingsTable{})
+	module.Migrations("core", module.WorkspaceMigrations, &workspacemigrations.CreateWorkspacePreferencesTables{}, &workspacemigrations.CreateWorkspaceSettingsTable{}, &workspacemigrations.DetachWorkspaceAccounts{})
 	module.TenantMigrations("core", module.WorkspaceMigrations, module.CoreTenantMigrations()...)
 	// module:purge removes pins and visits of a purged module's launcher apps.
 	module.PurgeHandlers("core", contracts.ModulePurger{Key: "core.workspace_apps", Label: "launcher pins and visits",

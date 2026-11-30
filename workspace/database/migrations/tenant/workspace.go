@@ -25,7 +25,6 @@ func CreateTenantWorkspacePreferences() contracts.TenantMigration {
 					t.BigInteger("visited_at")
 				}
 				t.Primary("tenant_id", "user_id", "app_key")
-				t.Foreign("tenant_id", "user_id").References("tenant_id", "id").On("member_users").CascadeOnDelete()
 			}); err != nil {
 				return err
 			}
@@ -49,7 +48,6 @@ func CreateTenantWorkspaceSettings() contracts.TenantMigration {
 			t.Text("settings")
 			t.BigInteger("updated_at")
 			t.Primary("tenant_id", "user_id")
-			t.Foreign("tenant_id", "user_id").References("tenant_id", "id").On("member_users").CascadeOnDelete()
 		})
 	}}
 }

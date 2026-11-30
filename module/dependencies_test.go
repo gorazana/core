@@ -70,3 +70,21 @@ func TestModuleGraphRegistrationAndReadsCopyBothRelationClasses(t *testing.T) {
 		t.Fatal("caller changed a later graph read")
 	}
 }
+
+func TestSecurityContractRuntimeGraphTracksTheSelectedProvider(t *testing.T) {
+	for _, key := range []string{"access", "fakeauth"} {
+		items := []Module{
+			Definition{Key: key, Services: []foundation.ServiceProvider{provider{relations: binding.Relationship{Bindings: []string{corecontracts.LandlordAccountsBinding}}}}},
+			Definition{Key: "tenancy", Services: []foundation.ServiceProvider{provider{relations: binding.Relationship{Dependencies: []string{corecontracts.LandlordAccountsBinding}}}}},
+		}
+		got := DescribeModules(items)
+		if !reflect.DeepEqual(got[1].Requires, []string{key}) {
+			t.Fatalf("runtime graph lost selected provider: %+v", got)
+		}
+		r := New(key, "tenancy")
+		r.SetDescriptors(items)
+		if err := r.Validate(); err != nil {
+			t.Fatal(err)
+		}
+	}
+}

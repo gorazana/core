@@ -53,7 +53,7 @@ func selectPackages(app string, dirs []string) (selected, ordered []localPackage
 			return nil, nil, fmt.Errorf("Go module %q declares both %q and %q", p.mod, previous, key)
 		}
 		paths[p.mod] = key
-		manifests[key] = catalogue.Manifest{Key: key, Requires: p.Requires}
+		manifests[key] = catalogue.Manifest{Key: key, Requires: p.Requires, Provides: p.Provides}
 	}
 	keys, err := apppackages.DependencyOrder(manifests)
 	if err != nil {

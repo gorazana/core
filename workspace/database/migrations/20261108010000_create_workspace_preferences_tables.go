@@ -5,8 +5,8 @@ import (
 	"github.com/gorazana/core/facades"
 )
 
-// CreateWorkspacePreferencesTables stores per-user shell state. It references
-// the auth-owned users table, so bootstrap registers it after auth migrations.
+// CreateWorkspacePreferencesTables stores per-user shell state using
+// stable account IDs supplied by the installed identity provider.
 type CreateWorkspacePreferencesTables struct{}
 
 func (*CreateWorkspacePreferencesTables) Signature() string {
@@ -22,7 +22,6 @@ func (*CreateWorkspacePreferencesTables) Up() error {
 			t.Integer("position")
 			t.TimestampTz("created_at").Nullable()
 			t.Primary("user_id", "app_key")
-			t.Foreign("user_id").References("id").On("users").CascadeOnDelete()
 		}); err != nil {
 			return err
 		}
@@ -34,7 +33,6 @@ func (*CreateWorkspacePreferencesTables) Up() error {
 			t.TimestampTz("visited_at")
 			t.Primary("user_id", "app_key")
 			t.Index("user_id", "visited_at")
-			t.Foreign("user_id").References("id").On("users").CascadeOnDelete()
 		})
 	}
 	return nil

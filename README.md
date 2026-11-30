@@ -19,7 +19,7 @@ go run github.com/gorazana/core/cmd/gorazana@latest new myapp
 To select this release explicitly:
 
 ```bash
-go run github.com/gorazana/core/cmd/gorazana@v0.2.0 new myapp
+go run github.com/gorazana/core/cmd/gorazana@v0.4.0 new myapp
 ```
 
 For local development, run these commands from the core checkout.
@@ -51,9 +51,9 @@ the full setup.
 | `gorazana new-package` | Generate a standalone module package |
 | `gorazana testbench` | Create a real application, link local packages and run their tests |
 
-Install this release with `go install github.com/gorazana/core/cmd/gorazana@v0.2.0`
+Install this release with `go install github.com/gorazana/core/cmd/gorazana@v0.4.0`
 and keep Go's bin directory on `PATH`. You can also replace `gorazana` in the
-examples with `go run github.com/gorazana/core/cmd/gorazana@v0.2.0`. Use the
+examples with `go run github.com/gorazana/core/cmd/gorazana@v0.4.0`. Use the
 same tag for the tool and `--version` where applicable.
 
 For private Gorazana repositories, authenticate Git before running the tool:
@@ -75,8 +75,8 @@ see [GitHub's secret access documentation](https://docs.github.com/en/actions/ho
 
 ```bash
 # in a fresh Goravel 1.18 application
-gorazana install --dry-run --version v0.2.0
-gorazana install --version v0.2.0
+gorazana install --dry-run --version v0.4.0
+gorazana install --version v0.4.0
 cp .env.example .env && go run . artisan key:generate
 go run . artisan migrate
 npm ci && npm run types && npm run glyphs && npm run build
@@ -87,7 +87,7 @@ The installer reads the application's `go.mod` and requires a stable
 before files are changed, with a message such as:
 
 ```text
-Gorazana core v0.2.0 supports Goravel 1.18; this app uses v1.19.0
+Gorazana core v0.4.0 supports Goravel 1.18; this app uses v1.19.0
 ```
 
 Core and newly generated packages remain pinned to **Goravel v1.18.0**.
@@ -103,7 +103,7 @@ defender is installed. The installer also publishes
 Existing options remain available:
 
 ```bash
-gorazana install --dir /path/to/app --version v0.2.0
+gorazana install --dir /path/to/app --version v0.4.0
 gorazana install --dir /path/to/app --replace /path/to/core
 ```
 
@@ -122,7 +122,12 @@ gorazana remove inventory
 module dependencies before registering descriptors in dependency order.
 Official packages accept short names (`tenancy`, `defender`, `access`),
 `gorazana/<name>` or full Go module paths. The `access` key belongs to the
-`defender` repository. Adding `defender` (or `access`) also installs Tenancy.
+`defender` repository. Adding `defender` (or `access`) installs identity and
+permissions for a landlord-only app. Add Tenancy explicitly when you need
+multiple organisations: `gorazana add defender tenancy`. Tenancy requires
+provider-neutral `security.*` contracts; it does not select an identity
+implementation for you. Pass another compatible provider in the same command
+to use Tenancy without Defender. The selected provider is registered first.
 For third-party dependencies whose module keys do
 not identify a Go repository, provide their package paths in the same
 `add` command. A selected dependency is reused before querying a newer
@@ -181,13 +186,14 @@ N25-conforming templates.
 The generated `go.mod`, README testbench instructions and CI use the core
 version used to build the CLI: a published release keeps its exact tag, and
 an `@main` build keeps its exact Go pseudo-version. A local development build
-falls back to `v0.2.0`. Use the local `--core` testbench workflow below when
+falls back to `v0.4.0`. Use the local `--core` testbench workflow below when
 developing changes before they are published. Generated packages keep Go
 **1.26.11** and Goravel **v1.18.0**.
 
-A generated package requires tenancy, which requires defender's `access`
-module. Clone those packages alongside the generated checkout and use the
-testbench workflow below. Feature tests live in `_testbench/` because they
+A generated package requires Tenancy. Tenancy requires the core security
+contracts supplied by Defender or another compatible identity provider.
+The example below selects Defender explicitly. Clone those packages alongside
+the generated checkout and use the testbench workflow below. Feature tests live in `_testbench/` because they
 need an application to boot; standalone Go package tests do not run them.
 
 Generated GitHub Actions CI checks out the package, defender and tenancy,
@@ -226,7 +232,7 @@ for any testbench subcommand.
 git clone https://github.com/gorazana/defender.git ../defender
 git clone https://github.com/gorazana/tenancy.git ../tenancy
 
-gorazana testbench init --version v0.2.0
+gorazana testbench init --version v0.4.0
 gorazana testbench add ../defender ../tenancy ./inventory
 gorazana testbench test ./inventory
 gorazana testbench serve
@@ -302,3 +308,23 @@ changes are visible through the package links.
 
 Core was extracted from `elcomware/enterprise-starter` at `d1e7d9d1`.
 
+
+## Identity provider contracts (v0.4)
+
+Tenancy uses `security.landlord_accounts`, `security.tenant_accounts`,
+`security.current_identity`, `security.permission_checker` and
+`security.tenant_permissions` from `core/contracts`. A provider declares these
+exact bindings; portable manifests require the contracts without naming that
+provider's module. Core rejects missing or competing providers and derives the
+installed dependency order from the actual bindings.
+
+The landlord binding implements both `LandlordAccounts` and
+`LandlordAccountDirectory`. Its batched, credential-free lookup replaces direct
+reads of an identity provider's tables. Membership checks reject deleted or
+inactive accounts and propagate storage failures. Tenancy owns its membership
+rows and preserves them when removing the former identity-table foreign key.
+Defender retains the old `access.*` account aliases for older consumers.
+
+`testdata/fakeauth` is an intentionally test-only alternative using independent
+state. Its README describes the Tenancy contract proof. It is not an application
+identity provider and must not be installed in a deployed app.
