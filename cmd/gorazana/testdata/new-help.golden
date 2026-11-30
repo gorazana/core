@@ -10,7 +10,7 @@ Options
       --core string       Use a local core checkout
       --frontend string   Build frontend assets now or defer (build or skip) (default "build")
       --packages string   Additional comma-separated package references
-      --profile string    Install a pinned package profile (default "bare")
+      --profile string    Package profile (bare or education) (default "bare")
       --skip-frontend     Defer frontend installation and build
       --storage string    Application database (sqlite or postgres) (default "sqlite")
 
@@ -19,7 +19,7 @@ Global options
       --no-ansi          Disable ANSI styling
   -n, --no-interaction   Disable interactive prompts
   -q, --quiet            Suppress progress output
-  -v, --verbose count    Show subprocess output (-v, -vv, -vvv)
+  -v, --verbose count    Show subprocess output (-vv adds commands, -vvv adds paths)
   -V, --version          Print the CLI and core versions
 
 Examples

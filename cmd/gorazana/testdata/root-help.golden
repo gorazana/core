@@ -40,7 +40,7 @@ Global options
       --no-ansi          Disable ANSI styling
   -n, --no-interaction   Disable interactive prompts
   -q, --quiet            Suppress progress output
-  -v, --verbose count    Show subprocess output (-v, -vv, -vvv)
+  -v, --verbose count    Show subprocess output (-vv adds commands, -vvv adds paths)
   -V, --version          Print the CLI and core versions
 
 Examples

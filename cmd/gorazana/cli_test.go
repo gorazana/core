@@ -5,9 +5,11 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
+	"github.com/gorazana/core/cmd/gorazana/internal/cliterm"
 	"github.com/gorazana/core/internal/clioutput"
 )
 
@@ -132,3 +134,25 @@ func TestCLIDoctorDiagnostics(t *testing.T) {
 		}
 	}
 }
+
+func TestCLISelfUpdateProtectsOtherExecutables(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("GOBIN", dir)
+	path := filepath.Join(dir, "gorazana")
+	if runtime.GOOS == "windows" {
+		path += ".exe"
+	}
+	if err := os.WriteFile(path, []byte("another program"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	_, err := executeCLI(t, "", false, "self-update", "v0.6.0")
+	if err == nil || !strings.Contains(err.Error(), "refusing to replace") {
+		t.Fatalf("unsafe update: %v", err)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil || string(data) != "another program" {
+		t.Fatalf("target changed: %q, %v", data, err)
+	}
+}
+
+func TestMain(m *testing.M) { cliterm.Restore(); os.Exit(m.Run()) }

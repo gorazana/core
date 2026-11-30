@@ -25,7 +25,7 @@ func (c *console) operations(root *cobra.Command) {
 	}
 	newCmd := command(root, "app", "new [directory]", "Create a Gorazana application", "directory   New application directory", []string{"new store", "new store --skip-frontend"}, cobra.MaximumNArgs(1), c.create)
 	newCmd.Flags().String("core", "", "Use a local core checkout")
-	newCmd.Flags().String("profile", "bare", "Install a pinned package profile")
+	newCmd.Flags().String("profile", "bare", "Package profile (bare or education)")
 	newCmd.Flags().String("storage", "sqlite", "Application database (sqlite or postgres)")
 	newCmd.Flags().String("frontend", "build", "Build frontend assets now or defer (build or skip)")
 	newCmd.Flags().String("packages", "", "Additional comma-separated package references")

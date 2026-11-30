@@ -36,27 +36,22 @@ func (c *console) utilities(root *cobra.Command) {
 			return fmt.Errorf("expected latest or a published version such as v0.6.0")
 		}
 		return c.step("Updating CLI", func() error {
-			query := exec.CommandContext(cmd.Context(), "go", "env", "GOBIN", "GOPATH")
-			data, err := query.Output()
+			binary, err := installationTarget(cmd.Context())
 			if err != nil {
-				return fmt.Errorf("locate Go installation directory: %w", err)
+				return err
 			}
-			dir, gopath, _ := strings.Cut(strings.ReplaceAll(string(data), "\r\n", "\n"), "\n")
-			if dir == "" {
-				paths := filepath.SplitList(strings.TrimSpace(gopath))
-				if len(paths) == 0 {
-					return fmt.Errorf("go env returned no installation directory")
+			if _, err := os.Lstat(binary); err == nil {
+				if _, err := installedVersion(binary); err != nil {
+					return fmt.Errorf("refusing to replace %s: %w", binary, err)
 				}
-				dir = filepath.Join(paths[0], "bin")
+			} else if !os.IsNotExist(err) {
+				return err
 			}
 			child := exec.CommandContext(cmd.Context(), "go", "install", cliPath+"@"+target)
+			child.Env = append(os.Environ(), "GOBIN="+filepath.Dir(binary))
 			clioutput.Child(child)
 			if err := child.Run(); err != nil {
 				return fmt.Errorf("go install %s@%s: %w", cliPath, target, err)
-			}
-			binary := filepath.Join(dir, "gorazana")
-			if runtime.GOOS == "windows" {
-				binary += ".exe"
 			}
 			v, err := installedVersion(binary)
 			if err != nil {
@@ -101,6 +96,42 @@ func (c *console) utilities(root *cobra.Command) {
 		}
 	})
 	cmd.ValidArgs = []string{"bash", "zsh", "fish", "powershell"}
+}
+
+// Update a released binary in its own directory, including relocations. A
+// development CLI installs into the Go toolchain's normal bin directory.
+func installationTarget(ctx context.Context) (string, error) {
+	name := "gorazana"
+	if runtime.GOOS == "windows" {
+		name += ".exe"
+	}
+	path, err := os.Executable()
+	if err != nil {
+		return "", err
+	}
+	path, err = filepath.EvalSymlinks(path)
+	if err != nil {
+		return "", err
+	}
+	if version, err := installedVersion(path); err == nil && semver.IsValid(version) {
+		if filepath.Base(path) != name {
+			return "", fmt.Errorf("rename %s to %s before self-update", path, name)
+		}
+		return path, nil
+	}
+	data, err := exec.CommandContext(ctx, "go", "env", "GOBIN", "GOPATH").Output()
+	if err != nil {
+		return "", fmt.Errorf("locate Go installation directory: %w", err)
+	}
+	dir, gopath, _ := strings.Cut(strings.ReplaceAll(string(data), "\r\n", "\n"), "\n")
+	if dir == "" {
+		paths := filepath.SplitList(strings.TrimSpace(gopath))
+		if len(paths) == 0 {
+			return "", fmt.Errorf("go env returned no installation directory")
+		}
+		dir = filepath.Join(paths[0], "bin")
+	}
+	return filepath.Join(dir, name), nil
 }
 
 type probe func(name string, args ...string) (string, bool)

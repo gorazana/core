@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/charmbracelet/lipgloss"
+	"github.com/gorazana/core/cmd/gorazana/internal/cliterm"
 	"github.com/gorazana/core/internal/clioutput"
 	"github.com/gorazana/core/internal/corecompat"
 	"github.com/spf13/cobra"
@@ -35,6 +36,7 @@ func version() string {
 }
 
 func main() {
+	cliterm.Restore()
 	c := &console{in: os.Stdin, out: os.Stdout, err: os.Stderr, interactive: term.IsTerminal(int(os.Stdin.Fd())) && term.IsTerminal(int(os.Stdout.Fd())), terminal: term.IsTerminal(int(os.Stdout.Fd())), version: version()}
 	if err := c.root().Execute(); err != nil {
 		fmt.Fprintln(c.err, "gorazana:", err)
@@ -73,7 +75,7 @@ func (c *console) root() *cobra.Command {
 	root := &cobra.Command{Use: "gorazana", Short: c.title(), Version: c.version, SilenceUsage: true, SilenceErrors: true, Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, args []string) error { return cmd.Help() }}
 	root.PersistentPreRun = func(cmd *cobra.Command, args []string) {
 		_, noColor := os.LookupEnv("NO_COLOR")
-		clioutput.Configure(&clioutput.Settings{Out: c.out, Err: c.err, Quiet: c.quiet, Verbose: c.verbose > 0, NoColor: noColor || c.noANSI || !c.terminal, NoInteraction: c.noInteraction || !c.interactive})
+		clioutput.Configure(&clioutput.Settings{Out: c.out, Err: c.err, Quiet: c.quiet, Verbosity: c.verbose, NoColor: noColor || c.noANSI || !c.terminal, NoInteraction: c.noInteraction || !c.interactive})
 	}
 	root.SetOut(c.out)
 	root.SetErr(c.err)
@@ -83,7 +85,7 @@ func (c *console) root() *cobra.Command {
 	root.PersistentFlags().BoolP("help", "h", false, "Show command help")
 	flags := root.PersistentFlags()
 	flags.BoolVarP(&c.quiet, "quiet", "q", false, "Suppress progress output")
-	flags.CountVarP(&c.verbose, "verbose", "v", "Show subprocess output (-v, -vv, -vvv)")
+	flags.CountVarP(&c.verbose, "verbose", "v", "Show subprocess output (-vv adds commands, -vvv adds paths)")
 	flags.BoolVar(&c.noANSI, "no-ansi", false, "Disable ANSI styling")
 	flags.BoolVarP(&c.noInteraction, "no-interaction", "n", false, "Disable interactive prompts")
 	root.AddGroup(&cobra.Group{ID: "app", Title: "App"}, &cobra.Group{ID: "packages", Title: "Packages"}, &cobra.Group{ID: "bench", Title: "Test bench"}, &cobra.Group{ID: "self", Title: "Self"}, &cobra.Group{ID: "other", Title: "Other"})

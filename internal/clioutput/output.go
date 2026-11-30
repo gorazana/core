@@ -7,11 +7,13 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"strings"
 )
 
 type Settings struct {
-	Out, Err                               io.Writer
-	Quiet, Verbose, NoColor, NoInteraction bool
+	Out, Err                      io.Writer
+	Quiet, NoColor, NoInteraction bool
+	Verbosity                     int
 }
 
 // The CLI configures output once before dispatching any command.
@@ -28,7 +30,7 @@ func Progress(label string) {
 		fmt.Fprintln(current.Out, "…", label)
 	}
 }
-func Verbose() bool { return current != nil && current.Verbose && !current.Quiet }
+func Verbose() bool { return current != nil && current.Verbosity > 0 && !current.Quiet }
 func Writer() io.Writer {
 	if current == nil {
 		return os.Stdout
@@ -44,6 +46,16 @@ func Child(cmd *exec.Cmd) {
 	}
 	if Verbose() {
 		cmd.Stdout, cmd.Stderr = current.Out, current.Err
+		if current.Verbosity >= 2 {
+			fmt.Fprintln(current.Err, "$", strings.Join(cmd.Args, " "))
+		}
+		if current.Verbosity >= 3 {
+			dir := cmd.Dir
+			if dir == "" {
+				dir, _ = os.Getwd()
+			}
+			fmt.Fprintf(current.Err, "  executable: %s\n  working directory: %s\n", cmd.Path, dir)
+		}
 	} else {
 		cmd.Stdout, cmd.Stderr = io.Discard, io.Discard
 	}
