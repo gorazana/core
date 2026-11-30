@@ -77,8 +77,8 @@ func TestCLINewPromptsOnlyOnAnUnflaggedTerminal(t *testing.T) {
 	if err == nil || got != "" {
 		t.Fatalf("piped new: %q %v", got, err)
 	}
-	got, err = executeCLI(t, "example\nbare\ninvalid\nskip\n\n", true, "new")
-	for _, p := range []string{"Application directory", "Package profile", "Database", "Frontend", "Additional packages"} {
+	got, err = executeCLI(t, "example\nbare\ninvalid\nskip\n\n\n", true, "new")
+	for _, p := range []string{"Application directory", "Package profile", "Database", "Frontend", "Package manager", "Additional packages"} {
 		if !strings.Contains(got, p) {
 			t.Fatalf("missing prompt %s", p)
 		}
@@ -86,7 +86,7 @@ func TestCLINewPromptsOnlyOnAnUnflaggedTerminal(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "sqlite or postgres") {
 		t.Fatalf("wizard selection: %v", err)
 	}
-	for _, args := range [][]string{{"new", "one", "two"}, {"new", "app", "--core="}, {"new", "--core", "--skip-frontend", "demo"}, {"new", "app", "--unknown"}, {"new", "app", "--frontend", "build", "--skip-frontend"}} {
+	for _, args := range [][]string{{"new", "one", "two"}, {"new", "app", "--core="}, {"new", "--core", "--skip-frontend", "demo"}, {"new", "app", "--unknown"}, {"new", "app", "--pm", "bun"}, {"new", "app", "--frontend", "build", "--skip-frontend"}} {
 		if _, err := executeCLI(t, "", false, args...); err == nil {
 			t.Fatalf("accepted %q", args)
 		}

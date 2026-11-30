@@ -8,6 +8,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+
+	"github.com/gorazana/core/internal/packagemanager"
 )
 
 const (
@@ -17,8 +19,8 @@ const (
 )
 
 type Options struct {
-	Dir, Core, Version, Storage string
-	SkipFrontend, Testbench     bool
+	Dir, Core, Version, Storage, PackageManager string
+	SkipFrontend, Testbench                     bool
 }
 
 // Command runs application tools in the requested directory and defaults
@@ -116,6 +118,21 @@ func create(o Options, execute func(*exec.Cmd) error) error {
 	if err != nil {
 		return err
 	}
+	manager := "npm"
+	if o.PackageManager != "" {
+		if err := packagemanager.Record(app, o.PackageManager); err != nil {
+			return err
+		}
+		manager, err = packagemanager.Name(app)
+		if err != nil {
+			return err
+		}
+		if manager == "pnpm" {
+			if err = run("Generating pnpm lockfile", app, manager, "import"); err != nil {
+				return err
+			}
+		}
+	}
 	if o.Testbench {
 		if err := EnsureTestbenchAssets(app); err != nil {
 			return err
@@ -158,8 +175,8 @@ func create(o Options, execute func(*exec.Cmd) error) error {
 	}
 	if !o.SkipFrontend {
 		labels := []string{"Installing frontend dependencies", "Generating frontend types", "Generating glyphs", "Building frontend"}
-		for i, args := range [][]string{{"ci", "--no-audit", "--no-fund"}, {"run", "types"}, {"run", "glyphs"}, {"run", "build"}} {
-			if err = run(labels[i], app, "npm", args...); err != nil {
+		for i, args := range [][]string{packagemanager.InstallArgs(manager), {"run", "types"}, {"run", "glyphs"}, {"run", "build"}} {
+			if err = run(labels[i], app, manager, args...); err != nil {
 				return err
 			}
 		}

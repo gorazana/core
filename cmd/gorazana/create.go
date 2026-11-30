@@ -18,6 +18,7 @@ func (c *console) create(cmd *cobra.Command, args []string) error {
 	storage, _ := f.GetString("storage")
 	frontend, _ := f.GetString("frontend")
 	packages, _ := f.GetString("packages")
+	pm, _ := f.GetString("pm")
 	core, _ := f.GetString("core")
 	skip, _ := f.GetBool("skip-frontend")
 	if f.Changed("core") && (strings.TrimSpace(core) == "" || strings.HasPrefix(core, "-")) {
@@ -32,7 +33,7 @@ func (c *console) create(cmd *cobra.Command, args []string) error {
 		for _, p := range []struct {
 			label string
 			value *string
-		}{{"Application directory", &dir}, {"Package profile", &profile}, {"Database (sqlite/postgres)", &storage}, {"Frontend (build/skip)", &frontend}, {"Additional packages (comma-separated)", &packages}} {
+		}{{"Application directory", &dir}, {"Package profile", &profile}, {"Database (sqlite/postgres)", &storage}, {"Frontend (build/skip)", &frontend}, {"Package manager (npm/pnpm)", &pm}, {"Additional packages (comma-separated)", &packages}} {
 			fmt.Fprintf(c.out, "%s [%s]: ", p.label, *p.value)
 			line, err := reader.ReadString('\n')
 			if err != nil {
@@ -72,7 +73,14 @@ func (c *console) create(cmd *cobra.Command, args []string) error {
 			extra = append(extra, p)
 		}
 	}
-	o := appinit.Options{Dir: dir, Core: core, Storage: storage, SkipFrontend: skip || frontend == "skip"}
+	if pm != "npm" && pm != "pnpm" {
+		return fmt.Errorf("choose npm or pnpm for --pm")
+	}
+	pmVersion, ok := systemProbe(cmd.Context())(pm, "--version")
+	if !ok || strings.TrimSpace(pmVersion) == "" {
+		return fmt.Errorf("install %s before creating the application", pm)
+	}
+	o := appinit.Options{PackageManager: pm + "@" + strings.TrimSpace(pmVersion), Dir: dir, Core: core, Storage: storage, SkipFrontend: skip || frontend == "skip"}
 	o.Version = version()
 	if err := c.step("Creating application", func() error {
 		if profile == "bare" {
@@ -89,7 +97,7 @@ func (c *console) create(cmd *cobra.Command, args []string) error {
 	}
 	fmt.Fprintf(c.out, "Application ready in %s.\n", dir)
 	if o.SkipFrontend {
-		fmt.Fprintln(c.out, "Install assets with npm ci, then run gorazana build in the application directory.")
+		fmt.Fprintf(c.out, "Install frontend dependencies with %s, then run gorazana build in the application directory.\n", map[string]string{"npm": "npm ci", "pnpm": "pnpm install --frozen-lockfile"}[pm])
 	}
 	fmt.Fprintln(c.out, "Start the application with gorazana serve from its directory.")
 	return nil

@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"crypto/sha256"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -17,6 +16,7 @@ import (
 
 	"github.com/gorazana/core/console/supervise"
 	"github.com/gorazana/core/internal/clioutput"
+	"github.com/gorazana/core/internal/packagemanager"
 	"github.com/spf13/cobra"
 	"github.com/subosito/gotenv"
 )
@@ -161,33 +161,13 @@ func checkGo(ctx context.Context) error {
 // Read the declared manager; pre-existing applications without a declaration
 // retain npm. Unknown managers fail before an application is mutated.
 func appManager(dir string) (string, error) {
-	data, err := os.ReadFile(filepath.Join(dir, "package.json"))
-	if err != nil {
+	if _, err := os.Stat(filepath.Join(dir, "package.json")); err != nil {
 		return "", fmt.Errorf("read package.json: %w", err)
 	}
-	var manifest struct {
-		PackageManager string `json:"packageManager"`
-	}
-	if err = json.Unmarshal(data, &manifest); err != nil {
-		return "", err
-	}
-	name, _, _ := strings.Cut(manifest.PackageManager, "@")
-	switch name {
-	case "", "npm":
-		return "npm", nil
-	case "pnpm":
-		return name, nil
-	}
-	return "", fmt.Errorf("unsupported package manager %q; choose npm or pnpm", name)
+	return packagemanager.Name(dir)
 }
-
-// npm and pnpm on Windows are command scripts. The arguments supplied here
-// are fixed, CLI-owned tokens, never untrusted shell input.
 func managerArgv(manager string, args ...string) []string {
-	if runtime.GOOS == "windows" {
-		return append([]string{"cmd.exe", "/d", "/c", manager}, args...)
-	}
-	return append([]string{manager}, args...)
+	return packagemanager.Argv(manager, args...)
 }
 
 func (c *console) childEnvironment() []string {

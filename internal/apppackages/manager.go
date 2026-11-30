@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/gorazana/core/console/moduletools/catalogue"
+	"github.com/gorazana/core/internal/packagemanager"
 	"github.com/gorazana/core/module"
 	"golang.org/x/mod/modfile"
 	"golang.org/x/mod/semver"
@@ -594,9 +595,13 @@ func (m *manager) verifyCore(before goModule) error {
 	return nil
 }
 func (m *manager) verifyApplication(core goModule, packages map[string]Package) error {
+	manager, err := packagemanager.Name(m.root)
+	if err != nil {
+		return err
+	}
 	// Regenerate the filesystem-only catalogue before tidy can inspect stale
 	// load-test imports from a package that has just been removed.
-	if err := m.command("Synchronizing package sources", "npm", "run", "modules:sync"); err != nil {
+	if err := m.command("Synchronizing package sources", manager, "run", "modules:sync"); err != nil {
 		return err
 	}
 	if err := m.command("Resolving application dependencies", "go", "mod", "tidy"); err != nil {
@@ -623,7 +628,7 @@ func (m *manager) verifyApplication(core goModule, packages map[string]Package) 
 		}
 	}
 	for _, script := range []string{"types", "glyphs", "build"} {
-		if err := m.command("Building "+script, "npm", "run", script); err != nil {
+		if err := m.command("Building "+script, manager, "run", script); err != nil {
 			return err
 		}
 	}

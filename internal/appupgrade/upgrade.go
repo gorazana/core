@@ -18,6 +18,7 @@ import (
 
 	"github.com/gorazana/core/console/moduletools/catalogue"
 	"github.com/gorazana/core/internal/corepublication"
+	"github.com/gorazana/core/internal/packagemanager"
 	"golang.org/x/mod/semver"
 )
 
@@ -234,14 +235,18 @@ func saveLock(root string, lock *catalogue.Lock) error {
 	return write(root, "modules.lock.json", appFile{append(raw, '\n'), 0644})
 }
 func finish(ctx context.Context, root string, out io.Writer, lock *catalogue.Lock, s services) error {
+	manager, err := packagemanager.Name(root)
+	if err != nil {
+		return err
+	}
 	type action struct {
 		name string
 		cmd  []string
 	}
 	actions := []action{
-		{"types", []string{"npm", "run", "types"}},
-		{"glyphs", []string{"npm", "run", "glyphs"}},
-		{"build", []string{"npm", "run", "build"}},
+		{"types", []string{manager, "run", "types"}},
+		{"glyphs", []string{manager, "run", "glyphs"}},
+		{"build", []string{manager, "run", "build"}},
 		{"migrate", []string{"go", "run", ".", "artisan", "migrate"}},
 	}
 	i := slices.IndexFunc(actions, func(a action) bool { return a.name == lock.Publication.Pending })
