@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"github.com/gorazana/core/internal/corepublication"
 	"io"
 	"io/fs"
 	"maps"
@@ -24,11 +25,12 @@ const LockSchemaVersion = 1
 // Lock records the source baseline of installed module code. It does not
 // activate modules or forbid products from changing the copied source files.
 type Lock struct {
-	Schema     int                      `json:"schema"`
-	Source     LockSource               `json:"source"`
-	ModulePath string                   `json:"modulePath"`
-	Modules    map[string]LockedModule  `json:"modules"`
-	Retired    map[string]RetiredModule `json:"retired"`
+	Publication corepublication.Baseline `json:"publication,omitzero"`
+	Schema      int                      `json:"schema"`
+	Source      LockSource               `json:"source"`
+	ModulePath  string                   `json:"modulePath"`
+	Modules     map[string]LockedModule  `json:"modules"`
+	Retired     map[string]RetiredModule `json:"retired"`
 	// Purged remembers tenant tables module:purge removed. Backups taken
 	// before the purge still list them; restore accepts such an archive and
 	// skips those tables instead of refusing it. Absent in older locks.
