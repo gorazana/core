@@ -141,6 +141,9 @@ func Add(options Options, inputs []string) error {
 			if err != nil {
 				return false, err
 			}
+			if err := canonicalizePublishedManifest(target, pkg.ModulePath); err != nil {
+				return false, fmt.Errorf("publish %s manifest: %w", key, err)
+			}
 			w.state.Packages[key] = packageRecord{ModulePath: pkg.ModulePath, Version: pkg.Version, Name: pkg.Name, Group: group, Files: map[string]string{}, SourceFiles: sourceFiles}
 			installedAt := w.lock.Modules[key].InstalledAt
 			if installedAt == "" {

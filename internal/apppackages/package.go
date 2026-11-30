@@ -1,7 +1,6 @@
 package apppackages
 
 import (
-	"bytes"
 	"encoding/json"
 	"fmt"
 	"go/ast"
@@ -79,7 +78,7 @@ func readPackage(selected goModule) (Package, error) {
 	if err != nil {
 		return Package{}, err
 	}
-	manifest, err := catalogue.DecodeManifest(bytes.NewReader(raw))
+	manifest, _, err := decodePackageManifest(raw, selected.Path)
 	if err != nil {
 		return Package{}, fmt.Errorf("%s/module.json: %w", selected.Path, err)
 	}
