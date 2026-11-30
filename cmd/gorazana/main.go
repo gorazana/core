@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
 	"github.com/gorazana/core/cmd/gorazana/internal/cliterm"
 	"github.com/gorazana/core/internal/clioutput"
 	"github.com/gorazana/core/internal/corecompat"
@@ -39,7 +40,11 @@ func main() {
 	cliterm.Restore()
 	c := &console{in: os.Stdin, out: os.Stdout, err: os.Stderr, interactive: term.IsTerminal(int(os.Stdin.Fd())) && term.IsTerminal(int(os.Stdout.Fd())), terminal: term.IsTerminal(int(os.Stdout.Fd())), version: version()}
 	if err := c.root().Execute(); err != nil {
-		fmt.Fprintln(clioutput.Stream(c.err), "gorazana:", err)
+		message := "gorazana: " + ansi.Strip(err.Error())
+		if term.IsTerminal(int(os.Stderr.Fd())) {
+			message = c.style(message, "1")
+		}
+		fmt.Fprintln(c.err, message)
 		os.Exit(1)
 	}
 }

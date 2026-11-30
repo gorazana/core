@@ -62,8 +62,8 @@ func (c *console) operations(root *cobra.Command) {
 	f.String("storage", "plain", "Storage mode (plain or tenant)")
 	f.String("org", "gorazana", "GitHub organization")
 	f.String("dir", "", "Destination directory (defaults to the package key)")
-	major := command(root, "packages", "upgrade-package", "Migrate the current package to its next major version", "", []string{"upgrade-package", "upgrade-package --to v2"}, cobra.NoArgs, step("Upgrading package", upgradePackage))
-	major.Flags().String("to", "", "Target major version (defaults to the next major)")
+	major := command(root, "packages", "upgrade-package", "Migrate the package to a new core major", "", []string{"upgrade-package", "upgrade-package --to v2"}, cobra.NoArgs, step("Upgrading package", upgradePackage))
+	major.Flags().String("to", "", "Target core major version (defaults to the next major)")
 	bench := command(root, "bench", "testbench", "Manage a disposable package test application", "", []string{"testbench init", "testbench test ."}, cobra.NoArgs, func(cmd *cobra.Command, args []string) error { return cmd.Help() })
 	for _, spec := range []struct {
 		use, desc, argument, first, second string

@@ -25,7 +25,7 @@ App
 
 Packages
   new-package       Scaffold a standalone module package
-  upgrade-package   Migrate the current package to its next major version
+  upgrade-package   Migrate the package to a new core major
 
 Test bench
   testbench add     Link one or more local packages
