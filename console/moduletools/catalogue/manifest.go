@@ -53,6 +53,8 @@ type Manifest struct {
 	Kind            string              `json:"kind,omitempty"`
 	AutoWith        []string            `json:"autoWith,omitempty"`
 	UI              map[string][]string `json:"ui,omitzero"`
+	Target          Target              `json:"target,omitzero"`
+	Sync            Sync                `json:"sync,omitzero"`
 }
 
 // Dependencies distinguishes module keys from container binding names.
@@ -179,14 +181,20 @@ func (m Manifest) validateValues() error {
 	if !vocabularyPattern.MatchString(m.Vocabulary) {
 		return fmt.Errorf("manifest.vocabulary must be neutral or industry:<name>")
 	}
-	if m.Kind != "" && m.Kind != "glue" {
-		return fmt.Errorf("manifest.kind must be glue when present")
+	if m.Kind != "" && m.Kind != "glue" && m.Kind != "target" {
+		return fmt.Errorf("manifest.kind must be glue or target when present")
 	}
 	if m.Kind == "glue" && len(m.AutoWith) < 2 {
 		return fmt.Errorf("manifest.autoWith must name at least two modules for glue")
 	}
 	if m.Kind != "glue" && len(m.AutoWith) != 0 {
 		return fmt.Errorf("manifest.autoWith requires kind glue")
+	}
+	if err := ValidateTarget(m.Kind, m.Target); err != nil {
+		return err
+	}
+	if err := validateSync(m.Sync); err != nil {
+		return err
 	}
 	for _, list := range []namedList{
 		{"requires.modules", m.Requires.Modules}, {"enhances.modules", m.Enhances.Modules},

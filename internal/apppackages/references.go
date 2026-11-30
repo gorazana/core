@@ -16,8 +16,12 @@ import (
 // own. Generated frontend declarations are rebuilt after deactivation.
 func outsideReferences(root string, packages map[string]Package, state installationState, remove map[string]bool) error {
 	removedDirectories := map[string]bool{}
+	removedTargets := map[string]bool{}
 	for key := range remove {
 		removedDirectories[publication(state.Packages[key].Group, key)] = true
+		for name := range state.Packages[key].TargetFiles {
+			removedTargets[name] = true
+		}
 	}
 	return filepath.WalkDir(root, func(path string, entry fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
@@ -28,6 +32,9 @@ func outsideReferences(root string, packages map[string]Package, state installat
 			return err
 		}
 		relative = filepath.ToSlash(relative)
+		if removedTargets[relative] {
+			return nil
+		}
 		if entry.IsDir() {
 			if removedDirectories[relative] || relative == "public/build" ||
 				relative != "." && slices.Contains([]string{".git", ".gorazana", ".testbench", "node_modules", "vendor", "storage"}, entry.Name()) {

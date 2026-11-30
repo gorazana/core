@@ -76,6 +76,7 @@ func TestDirectoriesRefusesAmbiguousLayouts(t *testing.T) {
 		"key equals group":         {"records/records"},
 		"key equals another group": {"records/identity", "identity/beta"},
 		"reserved key":             {"records/core"},
+		"reserved target key":      {"platform/target"},
 		"reserved group":           {"tests/alpha"},
 		"examples key":             {"records/examples"},
 	} {

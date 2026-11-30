@@ -9,20 +9,34 @@ import (
 	"github.com/goravel/framework/foundation"
 	"github.com/goravel/framework/support/path"
 
-	"starter/config"
 	"github.com/gorazana/core/console"
 	"github.com/gorazana/core/console/moduletools/setup"
 	coredatabase "github.com/gorazana/core/database"
 	"github.com/gorazana/core/facades"
 	"github.com/gorazana/core/module"
+	"github.com/gorazana/core/target"
 	"github.com/gorazana/core/uihttp"
+	"starter/config"
 )
 
 func Boot() contractsfoundation.Application { return Setup().Create() }
 
 // Setup exposes the configured builder for process-specific runner selection.
 func Setup() contractsfoundation.ApplicationBuilder {
-	return foundation.Setup().
+	return SetupFor(target.Options{})
+}
+
+// SetupFor configures an explicitly selected entry point before providers and
+// runners are created. Its zero options preserve ordinary web startup. Client
+// targets open a remote application and must not create a local backend.
+func SetupFor(options target.Options) contractsfoundation.ApplicationBuilder {
+	if err := options.Validate(); err != nil {
+		panic(err)
+	}
+	if options.Mode == target.Client {
+		panic("client target must not create the local application")
+	}
+	builder := foundation.Setup().
 		WithRouting(module.RegisterRoutes).
 		WithCallback(func() {
 			module.Finalize()
@@ -40,15 +54,32 @@ func Setup() contractsfoundation.ApplicationBuilder {
 				Migrations("core/database/migrations").
 				Routes("core/routes").
 				Resources("core/resources")
+			if err := options.ApplyPaths(paths); err != nil {
+				panic(err)
+			}
 		}).
 		WithProviders(Providers).
-		WithConfig(configure).
+		WithConfig(func() { configureFor(options) }).
 		WithCommandsFilter(CommandsFilter)
+	if !options.IsWeb() {
+		builder.WithRunners(func() []contractsfoundation.Runner {
+			runners, err := target.JobRunners(facades.App())
+			if err != nil {
+				panic(err)
+			}
+			return runners
+		})
+	}
+	return builder
 }
 
 // configure resets the startup registry with "core" and the module owners,
 // loads configuration and runs each module's pre-provider framework setup.
 func configure() {
+	configureFor(target.Options{})
+}
+
+func configureFor(options target.Options) {
 	modules := Modules()
 	c, err := module.Collect(modules, nil)
 	if err != nil {
@@ -70,6 +101,9 @@ func configure() {
 	facades.GuardConfigWrites(module.Current().ConfigWriteClaim)
 	config.Boot()
 	config.ConfigureLogContext(c.LogContextExclusions)
+	if err := options.ApplyConfiguration(facades.Config()); err != nil {
+		panic(err)
+	}
 	prepareSQLite()
 	for _, m := range modules {
 		if configurer, ok := m.(module.Configurer); ok {

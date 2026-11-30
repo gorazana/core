@@ -34,18 +34,37 @@ func Web() {
 	}).Name("core.brand.styles")
 
 	for prefix, directory := range corehttp.CoreStaticAssets {
-		if prefix == "/brand/icons" {
+		if prefix == "/brand/icons" && directory == "core/resources/brand/icons" {
 			continue
 		}
-		facades.Route().Static(strings.TrimPrefix(prefix, "/"), path.Base(directory))
+		facades.Route().Static(strings.TrimPrefix(prefix, "/"), staticAssetDirectory(prefix, directory))
+	}
+	if directory, exists := corehttp.CoreStaticAssets["/brand/icons"]; exists && directory != "core/resources/brand/icons" {
+		// An explicitly mapped public icon directory was registered above.
+		return
 	}
 	var active []string
 	for _, installed := range module.Current().ModuleList() {
 		active = append(active, installed.Key)
 	}
-	icons, err := corehttp.BrandIconFS(path.Base(), active)
+	icons, err := corehttp.BrandIconFSWithResources(path.Base(), path.Resource(), active)
 	if err != nil {
 		panic(err)
 	}
 	facades.Route().StaticFS("brand/icons", icons)
+}
+
+// Rebase only the well-known defaults. Explicit application or fixture map
+// overrides keep their original base-relative/absolute path semantics.
+func staticAssetDirectory(prefix, directory string) string {
+	switch {
+	case prefix == "/public" && directory == "public":
+		return path.Public()
+	case prefix == "/build" && directory == "public/build":
+		return path.Public("build")
+	case prefix == "/brand/identity" && directory == "core/resources/brand/identity":
+		return path.Resource("brand", "identity")
+	default:
+		return path.Base(directory)
+	}
 }

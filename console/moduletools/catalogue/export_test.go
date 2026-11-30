@@ -88,3 +88,23 @@ func TestBuildManifestsRejectsMissingOrAmbiguousEvidence(t *testing.T) {
 		})
 	}
 }
+
+func TestBuildManifestsPreservesIndependentTargetAndSyncMetadata(t *testing.T) {
+	s := exportFixture("native")
+	s.Metadata.Kind = "target"
+	s.Metadata.Target.Files = []module.TargetFileMetadata{{Source: "stubs/main", Destination: "cmd/native/main.go", Template: true}}
+	s.Metadata.Sync.Entities = []module.SyncEntityMetadata{{Key: "notes", IDField: "id", RevisionField: "revision", ConflictPolicy: "manual"}}
+	manifests, err := BuildManifests([]module.ModuleSnapshot{s}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := manifests[0]
+	if m.Kind != "target" || !reflect.DeepEqual(m.Target, s.Metadata.Target) || !reflect.DeepEqual(m.Sync, s.Metadata.Sync) {
+		t.Fatalf("lost metadata: %+v", m)
+	}
+	m.Target.Files[0].Destination = "cmd/changed/main.go"
+	m.Sync.Entities[0].ConflictPolicy = "server_wins"
+	if s.Metadata.Target.Files[0].Destination != "cmd/native/main.go" || s.Metadata.Sync.Entities[0].ConflictPolicy != "manual" {
+		t.Fatal("export aliases descriptor metadata")
+	}
+}

@@ -70,6 +70,8 @@ func buildManifest(s module.ModuleSnapshot, owners map[string]string, apps map[s
 	for kit, pages := range m.UI {
 		m.UI[kit] = slices.Clone(pages)
 	}
+	m.Target.Files = slices.Clone(d.Target.Files)
+	m.Sync.Entities = slices.Clone(d.Sync.Entities)
 	if len(s.Catalogues) != 1 || s.Catalogues[0].Namespace != s.Key {
 		return Manifest{}, fmt.Errorf("expected one observed catalogue named %q", s.Key)
 	}

@@ -103,6 +103,18 @@ func Add(options Options, inputs []string) error {
 		if err != nil {
 			return false, err
 		}
+		ownedTargets := map[string]map[string]string{}
+		for key, record := range w.state.Packages {
+			ownedTargets[key] = record.TargetFiles
+		}
+		targetPackages := make([]TargetPackage, 0, len(ordered))
+		for _, pkg := range ordered {
+			targetPackages = append(targetPackages, TargetPackage{Key: pkg.Manifest.Key, Dir: pkg.Dir, Kind: pkg.Manifest.Kind, Target: pkg.Manifest.Target})
+		}
+		targetPlans, err := prepareTargets(m.root, w.lock.ModulePath, ownedTargets, targetPackages)
+		if err != nil {
+			return false, err
+		}
 		for _, pkg := range ordered {
 			key := pkg.Manifest.Key
 			group := pkg.Manifest.DefaultGroup
@@ -144,7 +156,11 @@ func Add(options Options, inputs []string) error {
 			if err := canonicalizePublishedManifest(target, pkg.ModulePath); err != nil {
 				return false, fmt.Errorf("publish %s manifest: %w", key, err)
 			}
-			w.state.Packages[key] = packageRecord{ModulePath: pkg.ModulePath, Version: pkg.Version, Name: pkg.Name, Group: group, Files: map[string]string{}, SourceFiles: sourceFiles}
+			targetFiles, err := applyTargetFiles(m.root, tx, old.TargetFiles, targetPlans[key])
+			if err != nil {
+				return false, fmt.Errorf("publish %s target: %w", key, err)
+			}
+			w.state.Packages[key] = packageRecord{ModulePath: pkg.ModulePath, Version: pkg.Version, Name: pkg.Name, Group: group, Files: map[string]string{}, SourceFiles: sourceFiles, TargetFiles: targetFiles}
 			installedAt := w.lock.Modules[key].InstalledAt
 			if installedAt == "" {
 				installedAt = time.Now().UTC().Format(time.DateOnly)
@@ -230,6 +246,17 @@ func Remove(options Options, inputs []string) error {
 				}
 			}
 		}
+		ownedTargets := map[string]map[string]string{}
+		targetPlans := map[string][]targetFile{}
+		for key, record := range w.state.Packages {
+			ownedTargets[key] = record.TargetFiles
+		}
+		for key := range remove {
+			targetPlans[key] = nil
+		}
+		if err := checkTargetReferences(m.root, w.lock.ModulePath, ownedTargets, targetPlans); err != nil {
+			return false, err
+		}
 		if err := outsideReferences(m.root, w.packages, w.state, remove); err != nil {
 			return false, err
 		}
@@ -271,6 +298,9 @@ func Remove(options Options, inputs []string) error {
 		}
 		for _, manifest := range removed {
 			record := w.state.Packages[manifest.Key]
+			if _, err := applyTargetFiles(m.root, tx, record.TargetFiles, nil); err != nil {
+				return false, err
+			}
 			path := filepath.Join(m.root, filepath.FromSlash(publication(record.Group, manifest.Key)))
 			hashes, err := hashTree(path)
 			if err != nil {
@@ -420,6 +450,11 @@ func (m *manager) change(action func(*workspace, *transaction) (bool, error)) (e
 	for key, record := range w.state.Packages {
 		if err := tx.Watch(publication(record.Group, key)); err != nil {
 			return err
+		}
+		for name := range record.TargetFiles {
+			if err := tx.Watch(name); err != nil {
+				return err
+			}
 		}
 	}
 	committed, err = action(w, tx)

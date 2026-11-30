@@ -16,6 +16,7 @@ import (
 
 func checkModuleRegistryBootAndMigrationLifecycle(t *testing.T, app foundation.Application) {
 	hasTenancy := featuretest.ModuleInstalled("tenancy")
+	hasDefender := featuretest.ModuleInstalled("access")
 	registered, err := module.Current().MigrationList()
 	if err != nil {
 		t.Fatal(err)
@@ -37,7 +38,7 @@ func checkModuleRegistryBootAndMigrationLifecycle(t *testing.T, app foundation.A
 			workspaceAt = i
 		}
 	}
-	if userAt < 0 || workspaceAt <= userAt {
+	if hasDefender && (userAt < 0 || workspaceAt <= userAt) {
 		t.Fatal("workspace before identity")
 	}
 	seeders, err := module.Current().SeederList()
@@ -48,14 +49,17 @@ func checkModuleRegistryBootAndMigrationLifecycle(t *testing.T, app foundation.A
 	for _, s := range seeders {
 		names = append(names, s.Signature())
 	}
-	if len(names) < 3 || names[0] != "AccessPermissionSeeder" || hasTenancy && names[1] != "TenancyPermissionSeeder" {
+	if hasDefender && (len(names) < 3 || names[0] != "AccessPermissionSeeder" || hasTenancy && names[1] != "TenancyPermissionSeeder") {
 		t.Fatal(names)
 	}
 	actual := app.MakeSeeder().GetSeeders()
 	if len(actual) != len(seeders) {
 		t.Fatalf("registered seeders %d != %d", len(actual), len(seeders))
 	}
-	paths := []string{"/login", "/admin/users", "/__missing_module_route__"}
+	paths := []string{"/", "/__missing_module_route__"}
+	if hasDefender {
+		paths = append(paths, "/login", "/admin/users")
+	}
 	if hasTenancy {
 		paths = append(paths, "/admin/tenants")
 	}
@@ -79,7 +83,10 @@ func checkModuleRegistryBootAndMigrationLifecycle(t *testing.T, app foundation.A
 			routeCount[method+" /"+strings.TrimPrefix(route.Path, "/")]++
 		}
 	}
-	routeKeys := []string{"GET /login", "GET /admin/users", "GET /dashboard"}
+	routeKeys := []string{"GET /"}
+	if hasDefender {
+		routeKeys = append(routeKeys, "GET /login", "GET /admin/users", "GET /dashboard")
+	}
 	if hasTenancy {
 		routeKeys = append(routeKeys, "GET /admin/tenants")
 	}
@@ -127,8 +134,11 @@ func checkModuleRegistryBootAndMigrationLifecycle(t *testing.T, app foundation.A
 	if !app.MakeSchema().HasTable("workspace_pins") {
 		t.Fatal("remigrate missing workspace")
 	}
-	indexes := map[string][]string{
-		"role_user": {"user_id"}, "permission_user": {"user_id"}, "permission_role": {"role_id"},
+	indexes := map[string][]string{}
+	if hasDefender {
+		indexes["role_user"] = []string{"user_id"}
+		indexes["permission_user"] = []string{"user_id"}
+		indexes["permission_role"] = []string{"role_id"}
 	}
 	if hasTenancy {
 		indexes["tenant_domains"] = []string{"tenant_id"}
@@ -138,7 +148,7 @@ func checkModuleRegistryBootAndMigrationLifecycle(t *testing.T, app foundation.A
 	if err := app.MakeArtisan().Call("migrate:fresh"); err != nil {
 		t.Fatal(err)
 	}
-	if !app.MakeSchema().HasTable("users") {
+	if hasDefender && !app.MakeSchema().HasTable("users") {
 		t.Fatal("fresh missing identity")
 	}
 }
@@ -175,17 +185,19 @@ func checkTenantRegistryForeignKeyOrder(t *testing.T, app foundation.Application
 			t.Fatalf("non-idempotent %s: %v", m.Signature, err)
 		}
 	}
-	if foreignKeys == 0 {
+	if featuretest.ModuleInstalled("access") && foreignKeys == 0 {
 		t.Fatal("no foreign key metadata inspected")
 	}
-	requireIndexes(t, app, map[string][]string{
-		"member_role_user": {"tenant_id", "user_id"}, "member_permission_user": {"tenant_id", "user_id"}, "member_permission_role": {"tenant_id", "role_id"},
-	})
+	if featuretest.ModuleInstalled("access") {
+		requireIndexes(t, app, map[string][]string{
+			"member_role_user": {"tenant_id", "user_id"}, "member_permission_user": {"tenant_id", "user_id"}, "member_permission_role": {"tenant_id", "role_id"},
+		})
+	}
 	copied, err := module.Current().TenantMigrationList()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(copied) != len(migrations) || !reflect.DeepEqual(copied[0].Tables, migrations[0].Tables) {
+	if len(copied) != len(migrations) || len(migrations) > 0 && !reflect.DeepEqual(copied[0].Tables, migrations[0].Tables) {
 		t.Fatal("registry changed")
 	}
 }

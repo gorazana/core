@@ -18,6 +18,7 @@ import (
 
 func TestPackageSpecifications(t *testing.T) {
 	for input, want := range map[string]string{
+		"native":                              "github.com/gorazana/native@latest",
 		"access":                              "github.com/gorazana/defender@latest",
 		"defender@v0.1.0":                     "github.com/gorazana/defender@v0.1.0",
 		"gorazana/tenancy":                    "github.com/gorazana/tenancy@latest",

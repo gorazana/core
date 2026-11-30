@@ -26,6 +26,66 @@ type brandIcons map[string]brandIcon
 // BrandIconFS combines shared icons and the installed modules' owned icons at
 // their stable public URLs. Module activation comes only from the descriptors.
 func BrandIconFS(root string, activeModuleKeys []string) (nethttp.FileSystem, error) {
+	return collectBrandIcons(root, activeModuleKeys)
+}
+
+// BrandIconFiles returns the complete validated catalogue for an asset packer.
+// It uses the same active-module, collision and symlink checks as BrandIconFS.
+// The returned bytes are independent snapshots of the source files.
+func BrandIconFiles(root string, activeModuleKeys []string) (map[string][]byte, error) {
+	icons, err := collectBrandIcons(root, activeModuleKeys)
+	if err != nil {
+		return nil, err
+	}
+	files := make(map[string][]byte, len(icons))
+	for name, icon := range icons {
+		files[name] = bytes.Clone(icon.data)
+	}
+	return files, nil
+}
+
+// BrandIconFSWithResources uses ordinary Core/module directories when resources
+// is the application's default core/resources directory. A distinct resources
+// root is a packaged catalogue: the target must consolidate all active icons
+// into its brand/icons directory, using BrandIconFiles before packaging. That
+// path never consults the source tree, even if a checkout happens to exist.
+func BrandIconFSWithResources(root, resources string, activeModuleKeys []string) (nethttp.FileSystem, error) {
+	if resources == "" {
+		return nil, errors.New("brand icons require a resource directory")
+	}
+	defaultResources, err := filepath.Abs(filepath.Join(root, "core", "resources"))
+	if err != nil {
+		return nil, err
+	}
+	resources, err = filepath.Abs(resources)
+	if err != nil {
+		return nil, err
+	}
+	if resources == defaultResources {
+		return BrandIconFS(root, activeModuleKeys)
+	}
+	icons := brandIcons{}
+	directory := resources
+	for _, part := range []string{"", "brand", "icons"} {
+		directory = filepath.Join(directory, part)
+		info, err := os.Lstat(directory)
+		if errors.Is(err, fs.ErrNotExist) {
+			return icons, nil
+		}
+		if err != nil {
+			return nil, err
+		}
+		if !info.IsDir() || info.Mode()&fs.ModeSymlink != 0 {
+			return nil, fmt.Errorf("brand icon directory must be a real directory: %s", directory)
+		}
+	}
+	if err := addBrandIconDirectory(icons, map[string]string{}, directory); err != nil {
+		return nil, err
+	}
+	return icons, nil
+}
+
+func collectBrandIcons(root string, activeModuleKeys []string) (brandIcons, error) {
 	icons := brandIcons{}
 	owners := map[string]string{}
 	var sourceModules map[string]string
@@ -63,33 +123,7 @@ func BrandIconFS(root string, activeModuleKeys []string) (nethttp.FileSystem, er
 				return fmt.Errorf("brand icon directory must be a real directory: %s", directory)
 			}
 		}
-		entries, err := os.ReadDir(directory)
-		if err != nil {
-			return err
-		}
-		for _, entry := range entries {
-			name := entry.Name()
-			if !strings.EqualFold(filepath.Ext(name), ".svg") {
-				continue
-			}
-			info, err := entry.Info()
-			if err != nil {
-				return err
-			}
-			if !brandIconName.MatchString(name) || !info.Mode().IsRegular() {
-				return fmt.Errorf("invalid brand icon %s", filepath.Join(directory, name))
-			}
-			if previous, exists := owners[name]; exists {
-				return fmt.Errorf("duplicate brand icon %s in %s and %s", name, previous, directory)
-			}
-			data, err := os.ReadFile(filepath.Join(directory, name))
-			if err != nil {
-				return err
-			}
-			icons[name] = brandIcon{data: data, info: info}
-			owners[name] = directory
-		}
-		return nil
+		return addBrandIconDirectory(icons, owners, directory)
 	}
 	if err := add("core", ""); err != nil {
 		return nil, err
@@ -146,6 +180,36 @@ func BrandIconFS(root string, activeModuleKeys []string) (nethttp.FileSystem, er
 		}
 	}
 	return icons, nil
+}
+
+func addBrandIconDirectory(icons brandIcons, owners map[string]string, directory string) error {
+	entries, err := os.ReadDir(directory)
+	if err != nil {
+		return err
+	}
+	for _, entry := range entries {
+		name := entry.Name()
+		if !strings.EqualFold(filepath.Ext(name), ".svg") {
+			continue
+		}
+		info, err := entry.Info()
+		if err != nil {
+			return err
+		}
+		if !brandIconName.MatchString(name) || !info.Mode().IsRegular() {
+			return fmt.Errorf("invalid brand icon %s", filepath.Join(directory, name))
+		}
+		if previous, exists := owners[name]; exists {
+			return fmt.Errorf("duplicate brand icon %s in %s and %s", name, previous, directory)
+		}
+		data, err := os.ReadFile(filepath.Join(directory, name))
+		if err != nil {
+			return err
+		}
+		icons[name] = brandIcon{data: data, info: info}
+		owners[name] = directory
+	}
+	return nil
 }
 
 func (icons brandIcons) Open(name string) (nethttp.File, error) {
