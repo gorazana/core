@@ -1,0 +1,30 @@
+RUN ['go', 'version']
+go version go1.26.11 linux/amd64
+EXIT 0
+RUN ['gofmt', '-w', '.']
+EXIT 0
+RUN ['go', 'test', '-count=1', './...']
+ok  	example.invalid/gorazana/ui-phase0-contract	0.008s
+?   	example.invalid/gorazana/ui-phase0-contract/cmd/fixtures	[no test files]
+EXIT 0
+RUN ['go', 'vet', './...']
+EXIT 0
+RUN ['go', 'run', './cmd/fixtures', '-benchmark']
+EXIT 0
+RUN ['go', 'run', './cmd/fixtures']
+EXIT 0
+RUN ['go', 'mod', 'tidy']
+go: downloading github.com/ncruces/go-sqlite3 v0.25.0
+go: downloading github.com/ncruces/julianday v1.0.0
+go: downloading github.com/tetratelabs/wazero v1.9.0
+go: downloading golang.org/x/sys v0.31.0
+go: downloading golang.org/x/text v0.23.0
+EXIT 0
+RUN ['gofmt', '-w', 'main.go']
+EXIT 0
+RUN ['go', 'build', '-o', 'phase0-server', '.']
+error obtaining VCS status: exit status 128
+	Use -buildvcs=false to disable VCS stamping.
+EXIT 1
+RETRY isolated source without VCS stamping: go build -buildvcs=false -o phase0-server .
+EXIT 0

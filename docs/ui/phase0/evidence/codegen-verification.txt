@@ -1,0 +1,94 @@
+Phase 0 codegen proof — actual local execution
+UTC start: 2026-11-29T23:07:31.150689+00:00
+Working directory: /workspace/scratch/bbb60484aa65/phase0-deliverable/proof/codegen
+Authorized local tool install completed: GOBIN=/workspace/scratch/bbb60484aa65/phase0-runtime/bin go install github.com/gzuidhof/tygo@v0.2.21
+Contract tree SHA256 before: f36c8f37c4cad78cdb20e936863b000cb456c6672cd08cff4c53c6b33ae4420f
+COMMAND: /workspace/scratch/bbb60484aa65/phase0-runtime/golang.org/toolchain@v0.0.1-go1.26.11.linux-amd64/bin/go version
+go version go1.26.11 linux/amd64
+Exit: 0; elapsed seconds: 0.004
+COMMAND: /workspace/scratch/bbb60484aa65/phase0-runtime/golang.org/toolchain@v0.0.1-go1.26.11.linux-amd64/bin/go version -m /workspace/scratch/bbb60484aa65/phase0-runtime/bin/tygo
+/workspace/scratch/bbb60484aa65/phase0-runtime/bin/tygo: go1.26.11
+	path	github.com/gzuidhof/tygo
+	mod	github.com/gzuidhof/tygo	v0.2.21	h1:Jfbz80h3LcUtzXJEWnTUZ/UzMKMl+A56Ao3nAm1OMvk=
+	dep	github.com/fatih/structtag	v1.2.0	h1:/OdNE99OxoI/PqaW/SuSK9uxxT3f/tcSZgon/ssNSx4=
+	dep	github.com/spf13/cobra	v1.3.0	h1:R7cSvGu+Vv+qX0gW5R/85dx2kmmJT5z5NM8ifdYjdn0=
+	dep	github.com/spf13/pflag	v1.0.5	h1:iy+VFUOCP1a+8yFto/drg2CJ5u0yRoB7fZw3DKv/JXA=
+	dep	golang.org/x/mod	v0.5.1	h1:OJxoQ/rynoF0dcCdI7cLPktw/hR2cueqYfjm43oqK38=
+	dep	golang.org/x/sys	v0.1.0	h1:kunALQeHf1/185U1i0GOB/fy1IPRDDpuoOOqRReG57U=
+	dep	golang.org/x/tools	v0.1.9	h1:j9KsMiaP1c3B0OTQGth0/k+miLGTgLsAFUCrF2vLcF8=
+	dep	golang.org/x/xerrors	v0.0.0-20200804184101-5ec99f83aff1	h1:go1bK/D/BFZV2I8cIQd1NKEZ+0owSTG1fDTci4IqFcE=
+	dep	gopkg.in/yaml.v2	v2.4.0	h1:D8xgwECY7CYvx+Y2n4sBz93Jn9JRvxdiyyo8CTfuKaY=
+	build	-buildmode=exe
+	build	-compiler=gc
+	build	DefaultGODEBUG=asynctimerchan=1,containermaxprocs=0,cryptocustomrand=1,decoratemappings=0,gotestjsonbuildtext=1,gotypesalias=0,httpcookiemaxnum=0,httplaxcontentlength=1,httpmuxgo121=1,httpservecontentkeepheaders=1,httpservecontentmaxranges=1,multipathtcp=0,netedns0=0,panicnil=1,randseednop=0,rsa1024min=0,tls10server=1,tls3des=1,tlsmlkem=0,tlsrsakex=1,tlssecpmlkem=0,tlssha1=1,tlsunsafeekm=1,updatemaxprocs=0,urlmaxqueryparams=0,urlstrictcolons=0,winreadlinkvolume=0,winsymlink=0,x509keypairleaf=0,x509negativeserial=1,x509rsacrt=0,x509sha256skid=0,x509usepolicies=0
+	build	CGO_ENABLED=1
+	build	CGO_CFLAGS=
+	build	CGO_CPPFLAGS=
+	build	CGO_CXXFLAGS=
+	build	CGO_LDFLAGS=
+	build	GOARCH=amd64
+	build	GOOS=linux
+	build	GOAMD64=v1
+Exit: 0; elapsed seconds: 0.003
+COMMAND: node --version
+v24.22.3
+Exit: 0; elapsed seconds: 0.006
+COMMAND: node ../browser/node_modules/typescript/bin/tsc --version
+Version 5.9.3
+Exit: 0; elapsed seconds: 0.103
+COMMAND: /workspace/scratch/bbb60484aa65/phase0-runtime/golang.org/toolchain@v0.0.1-go1.26.11.linux-amd64/bin/gofmt -w plugin/phone/options.go wire/proof.go wire/fixture.go cmd/roundtrip/main.go
+Exit: 0; elapsed seconds: 0.005
+COMMAND: /workspace/scratch/bbb60484aa65/phase0-runtime/golang.org/toolchain@v0.0.1-go1.26.11.linux-amd64/bin/go run ./cmd/roundtrip
+stdout artifact: proof.json
+Exit: 0; elapsed seconds: 0.176
+COMMAND: /workspace/scratch/bbb60484aa65/phase0-runtime/bin/tygo --config tygo.yaml generate
+Exit: 0; elapsed seconds: 0.045
+COMMAND: node ../browser/node_modules/typescript/bin/tsc -p tsconfig.json
+ts/generated/wire.ts(41,32): error TS2344: Type 'MemberListData' does not satisfy the constraint 'never'.
+ts/generated/wire.ts(45,32): error TS2344: Type 'MemberListData' does not satisfy the constraint 'never'.
+ts/narrowing.ts(19,94): error TS2344: Type 'MemberListData' does not satisfy the constraint 'never'.
+Exit: 1; elapsed seconds: 1.063
+STOP: retain this diagnostic; no weaker fallback was applied.
+Contract tree SHA256 after: f36c8f37c4cad78cdb20e936863b000cb456c6672cd08cff4c53c6b33ae4420f
+
+NARROW FOLLOW-UP: preserve direct-generic failure; verify a concrete typed response adapter
+UTC: 2026-11-29T23:11:02.536331+00:00
+Root cause confirmed in tygo v0.2.21 tygo/write.go ast.Ident branch: identifier any is written using FallbackType directly, bypassing TypeMappings.
+No fallback change, no any option type, no ready-contract edit. Concrete adapter is checked against the original generic Go response JSON.
+COMMAND: /workspace/scratch/bbb60484aa65/phase0-runtime/golang.org/toolchain@v0.0.1-go1.26.11.linux-amd64/bin/gofmt -w wire/proof.go wire/generic_probe.go wire/fixture.go
+Exit: 0; elapsed seconds: 0.003
+COMMAND: /workspace/scratch/bbb60484aa65/phase0-runtime/golang.org/toolchain@v0.0.1-go1.26.11.linux-amd64/bin/go run ./cmd/roundtrip
+stdout artifact: proof.json
+Exit: 0; elapsed seconds: 0.303
+COMMAND: /workspace/scratch/bbb60484aa65/phase0-runtime/bin/tygo --config tygo-generic.yaml generate
+Exit: 0; elapsed seconds: 0.056
+COMMAND: node ../browser/node_modules/typescript/bin/tsc -p tsconfig.generic.json
+failed-generic/wire.ts(14,32): error TS2344: Type 'MemberListData' does not satisfy the constraint 'never'.
+Exit: 2; elapsed seconds: 1.024
+EXPECTED FAIL CONFIRMED: direct generic surface remains unsupported with strict fallback.
+COMMAND: /workspace/scratch/bbb60484aa65/phase0-runtime/bin/tygo --config tygo.yaml generate
+Exit: 0; elapsed seconds: 0.148
+COMMAND: node ../browser/node_modules/typescript/bin/tsc -p tsconfig.json
+Exit: 0; elapsed seconds: 1.028
+COMMAND: node test-runtime.cjs
+TypeScript narrowing/runtime proof passed; 11 malformed plugin cases rejected
+Exit: 0; elapsed seconds: 0.058
+COMMAND: /workspace/scratch/bbb60484aa65/phase0-runtime/golang.org/toolchain@v0.0.1-go1.26.11.linux-amd64/bin/go run ./cmd/roundtrip -verify proof.roundtrip.json
+Go/TypeScript/Go fixture round trip passed
+Exit: 0; elapsed seconds: 0.051
+Contract tree SHA256 after: f36c8f37c4cad78cdb20e936863b000cb456c6672cd08cff4c53c6b33ae4420f
+RESULT: direct generic gate = REPRODUCED FAIL; concrete adapter + typed plugin + strict decoder + round trip = PASS.
+All invoked subprocesses have exited. No server or background job was started.
+
+Final artifact SHA256 values (after documentation update):
+b6c926d3f551d16ba28f2fcd8c12b310dd8f318cc4e1e0dfc60b9d2fa144505d  proof/codegen/tygo.yaml
+9d97fa46dea2a8387f7c06b95d073761cffa56e404ca9b3e826a7c2fbf8c50b9  proof/codegen/tygo-generic.yaml
+5ea60f2b3abd1903fa8f25c4741b539d91dbcedaa3b4eaafeb996b434fcabddd  proof/codegen/wire/proof.go
+c8f2a44da2379f45aedd40670cf8d59e1124b16bdc6c6565faea8079f6bacb98  proof/codegen/wire/generic_probe.go
+32ed7cf6e510fea0fe8a18da95dc4120a79d63adf8f25be2570b0650206658c2  proof/codegen/wire/fixture.go
+8cdeaf1d8472e600cd433831abaee87783df140000d70f0a9dbbf6dc0fe91bc3  proof/codegen/ts/narrowing.ts
+e98ee03471e2d47f24ea50d36b3d7905030998aa80371a40c7ad94eac7677944  proof/codegen/ts/decoder.ts
+99275410e0dffba58e821b7f21a50e5a00919b68e6e4838617c7fe80bef63def  proof/codegen/test-runtime.cjs
+4280ef8e149774a9d1b09558842eb988b65155e629477c3e62f2c5844113b8f6  proof/codegen/proof.json
+4280ef8e149774a9d1b09558842eb988b65155e629477c3e62f2c5844113b8f6  proof/codegen/proof.roundtrip.json
+d447ae8bd7c7813ada2ab92741828becac2e77210dd92cd143ff00825f405452  proof/codegen/README.md

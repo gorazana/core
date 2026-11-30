@@ -1,0 +1,289 @@
+{
+  "schema": {
+    "ref": {
+      "id": "fixture-access.members.index",
+      "version": 1
+    },
+    "kitContract": "draft-only-not-a-release-digest",
+    "dependencies": [
+      {
+        "id": "kit.column.status",
+        "version": 1
+      },
+      {
+        "id": "kit.column.text",
+        "version": 1
+      },
+      {
+        "id": "kit.filter.choice",
+        "version": 1
+      }
+    ],
+    "modelSlots": [
+      {
+        "model": "access.members.record",
+        "slot": "rows",
+        "cardinality": "many"
+      },
+      {
+        "model": "access.members.query",
+        "slot": "query",
+        "cardinality": "one"
+      }
+    ],
+    "page": {
+      "id": "access.members.index",
+      "resource": "access.members",
+      "kind": "list",
+      "recordKey": {
+        "model": "access.members.record",
+        "property": "member_key"
+      },
+      "title": {
+        "key": "access.members.title"
+      },
+      "layout": "workspace",
+      "list": {
+        "rows": "access.members.record",
+        "query": "access.members.query",
+        "columns": [
+          {
+            "id": "name",
+            "type": {
+              "id": "kit.column.text",
+              "version": 1
+            },
+            "label": {
+              "key": "access.members.name"
+            },
+            "value": {
+              "model": "access.members.record",
+              "property": "name"
+            },
+            "sortable": true,
+            "options": {
+              "text": {}
+            }
+          },
+          {
+            "id": "email",
+            "type": {
+              "id": "kit.column.text",
+              "version": 1
+            },
+            "label": {
+              "key": "access.members.email"
+            },
+            "value": {
+              "model": "access.members.record",
+              "property": "email"
+            },
+            "sortable": true,
+            "options": {
+              "text": {}
+            }
+          },
+          {
+            "id": "status",
+            "type": {
+              "id": "kit.column.status",
+              "version": 1
+            },
+            "label": {
+              "key": "access.members.status"
+            },
+            "value": {
+              "model": "access.members.record",
+              "property": "status"
+            },
+            "sortable": false,
+            "options": {
+              "status": {
+                "states": [
+                  {
+                    "value": "active",
+                    "label": {
+                      "key": "access.members.active"
+                    },
+                    "meaning": "success"
+                  },
+                  {
+                    "value": "invited",
+                    "label": {
+                      "key": "access.members.invited"
+                    },
+                    "meaning": "neutral"
+                  }
+                ]
+              }
+            }
+          }
+        ],
+        "filters": [
+          {
+            "id": "filter_status",
+            "type": {
+              "id": "kit.filter.choice",
+              "version": 1
+            },
+            "label": {
+              "key": "access.members.status"
+            },
+            "parameter": {
+              "model": "access.members.query",
+              "property": "status"
+            },
+            "operators": [
+              "eq"
+            ],
+            "options": {
+              "choice": {
+                "choices": [
+                  {
+                    "value": "active",
+                    "label": {
+                      "key": "access.members.active"
+                    }
+                  },
+                  {
+                    "value": "invited",
+                    "label": {
+                      "key": "access.members.invited"
+                    }
+                  }
+                ],
+                "multiple": false
+              }
+            }
+          }
+        ],
+        "search": {
+          "model": "access.members.query",
+          "property": "search"
+        },
+        "paging": "cursor",
+        "pageSize": 50,
+        "defaultSort": [
+          {
+            "column": "name",
+            "direction": "asc"
+          }
+        ],
+        "columnPicker": true,
+        "savedViews": true,
+        "empty": {
+          "title": {
+            "key": "access.members.empty"
+          },
+          "description": {
+            "key": "access.members.empty_help"
+          }
+        }
+      }
+    }
+  },
+  "response": {
+    "schemaRef": {
+      "id": "fixture-access.members.index",
+      "version": 1
+    },
+    "data": {
+      "rows": [
+        {
+          "member_key": "member_01",
+          "name": "Ada Example",
+          "email": "ada@example.invalid",
+          "status": "active"
+        }
+      ],
+      "query": {
+        "search": "",
+        "status": ""
+      },
+      "pagination": {
+        "mode": "cursor",
+        "limit": 50
+      }
+    },
+    "controls": {
+      "revision": "fixture-authz-revision",
+      "page": [],
+      "records": [
+        {
+          "key": "member_01",
+          "actions": [
+            {
+              "id": "access.members.index.edit",
+              "type": {
+                "id": "kit.action.navigate",
+                "version": 1
+              },
+              "label": {
+                "key": "access.members.edit"
+              },
+              "placement": "row_menu",
+              "enabled": true,
+              "target": {
+                "name": "access.members.edit",
+                "parameters": [
+                  {
+                    "name": "member",
+                    "value": "member_01"
+                  }
+                ]
+              },
+              "options": {
+                "navigate": {
+                  "destination": "access.members.edit"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "bulk": [],
+      "fields": []
+    },
+    "fieldErrors": []
+  },
+  "phone": {
+    "id": "phone",
+    "type": {
+      "id": "kit.regional.phone",
+      "version": 1
+    },
+    "label": {
+      "key": "access.members.phone"
+    },
+    "input": {
+      "model": "access.members.update",
+      "property": "phone"
+    },
+    "required": true,
+    "options": {
+      "phone": {
+        "defaultRegion": "CM"
+      }
+    }
+  },
+  "text": {
+    "id": "name",
+    "type": {
+      "id": "kit.field.text",
+      "version": 1
+    },
+    "label": {
+      "key": "access.members.name"
+    },
+    "input": {
+      "model": "access.members.update",
+      "property": "name"
+    },
+    "required": true,
+    "options": {
+      "text": {
+        "purpose": "plain"
+      }
+    }
+  }
+}

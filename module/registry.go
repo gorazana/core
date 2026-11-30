@@ -18,6 +18,7 @@ import (
 	corecontracts "github.com/gorazana/core/contracts"
 	"github.com/gorazana/core/contracts/hr"
 	"github.com/gorazana/core/contracts/pipelines"
+	"github.com/gorazana/core/ui"
 )
 
 type Module interface {
@@ -89,6 +90,7 @@ type Registry struct {
 	routeOwners            map[string]string
 	named                  map[string]NamedRoute
 	uiRoutes               []entry[UIRoute]
+	uiDescriptions         []entry[ui.Module]
 	clientRoutes           map[string]NamedRoute
 	retired                []RetiredModule
 	purged                 []string

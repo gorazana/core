@@ -1,0 +1,14 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "CommonJS",
+    "moduleResolution": "Node",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "skipLibCheck": true,
+    "lib": ["ES2022", "DOM"],
+    "rootDir": "../..",
+    "outDir": "build"
+  },
+  "include": ["../examples/generated/wire.ts", "../../resources/js/lib/ui/contract.ts"]
+}

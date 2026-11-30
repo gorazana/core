@@ -1,0 +1,43 @@
+{
+  "sourceSha256": "a50ca031c822b865ebdd83fa2701e054ecd733f43bc4d321b1fd757ff1b4b4c9",
+  "source": "gorazana/core@a4247e69f41e46cfbc94a18b292ff4597340e894:resources/brand/styles/source/tokens.source.json",
+  "mapping": {
+    "background": "canvas",
+    "foreground": "ink",
+    "card": "surface",
+    "card-foreground": "ink",
+    "popover": "surface",
+    "popover-foreground": "ink",
+    "primary": "brand",
+    "primary-foreground": "on-brand",
+    "secondary": "secondary-soft",
+    "secondary-foreground": "secondary",
+    "muted": "chrome",
+    "muted-foreground": "muted",
+    "accent": "soft",
+    "accent-foreground": "ink",
+    "destructive": "danger",
+    "border": "line",
+    "input": "stroke",
+    "ring": "focus",
+    "radius": "radius-control"
+  },
+  "modes": [
+    "light",
+    "dark"
+  ],
+  "palettes": [
+    "indigo",
+    "teal",
+    "green",
+    "rose",
+    "amber",
+    "slate",
+    "studio"
+  ],
+  "density": [
+    "compact",
+    "comfortable",
+    "standard"
+  ]
+}

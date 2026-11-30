@@ -1,0 +1,157 @@
+2026/11/29 23:14:43 READY 127.0.0.1:4389 rows=1000000 go=go1.26.11 GOMAXPROCS=2 schema="5f2dd878264185e1cf35c9676b332572ad9caecbd596e6064b536824198e229f"
+PASS one-million-row-fixture
+PASS indexed-keyset-queries
+PASS equivalent-query-results
+PASS bounded-server-page
+PASS deep-keyset-and-visible-projection
+PASS filtered-last-page-has-no-phantom-next
+PASS projection-allowlist
+PASS data-only-partial-response
+PASS schema-etag-304
+PASS cached-schema-omitted-on-revisit
+PASS atomic-data-and-controls-envelope
+PASS initial-schema-payload-overhead
+PASS streaming-export-first-rows
+PASS server-comparative-budget
+PASS handwritten-javascript-gzip-transport
+PASS handwritten-initial-csp-and-runtime
+PASS handwritten-bounded-virtual-dom
+PASS handwritten-inertia-partial-paging
+PASS handwritten-visible-projection-ui
+PASS handwritten-phone-no-document-overflow
+PASS handwritten-axe
+PASS handwritten-functional-runtime
+PASS described-javascript-gzip-transport
+PASS described-initial-csp-and-runtime
+PASS described-bounded-virtual-dom
+PASS described-inertia-partial-paging
+PASS described-visible-projection-ui
+PASS browser-definition-cache-revisit
+PASS described-phone-no-document-overflow
+PASS described-axe
+PASS described-functional-runtime
+PASS initial-js-180kb
+PASS operational-interactive-budget
+PASS local-feedback-100ms
+PASS cssmodules-token-bridge
+PASS cssmodules-strict-csp
+PASS cssmodules-field-modal-accessibility
+PASS tailwind-token-bridge
+PASS tailwind-strict-csp
+PASS tailwind-field-modal-accessibility
+PASS csp-policy-enforced-negative-probe
+{
+  "pass": true,
+  "gates": 41,
+  "failures": [],
+  "server": {
+    "described": {
+      "n": 120,
+      "min": 0.307,
+      "median": 0.4671,
+      "p95": 1.3249,
+      "max": 1.7982
+    },
+    "handwritten": {
+      "n": 120,
+      "min": 0.2739,
+      "median": 0.3885,
+      "p95": 0.8101,
+      "max": 1.3706
+    }
+  },
+  "browser": {
+    "described": {
+      "n": 20,
+      "min": 68.90000000037253,
+      "median": 79.5,
+      "p95": 103.80000000074506,
+      "max": 137.30000000074506
+    },
+    "handwritten": {
+      "n": 20,
+      "min": 69.69999999925494,
+      "median": 72.19999999925494,
+      "p95": 87.09999999962747,
+      "max": 112.59999999962747
+    }
+  },
+  "interaction": {
+    "described": {
+      "n": 30,
+      "min": 6.300000000745058,
+      "median": 32.09999999962747,
+      "p95": 32.5,
+      "max": 32.90000000037253
+    },
+    "handwritten": {
+      "n": 30,
+      "min": 17.5,
+      "median": 31.699999999254942,
+      "p95": 32,
+      "max": 32.09999999962747
+    }
+  },
+  "initialJS": 118359,
+  "radix": {
+    "modes": [
+      {
+        "theme": "light",
+        "palette": "studio",
+        "background": "rgb(11, 112, 94)",
+        "color": "rgb(255, 255, 255)",
+        "borderRadius": "6px",
+        "fontFamily": "\"Segoe UI Variable\", \"Segoe UI\", -apple-system, BlinkMacSystemFont, \"Helvetica Neue\", sans-serif",
+        "height": "35px",
+        "matches": true
+      },
+      {
+        "theme": "light",
+        "palette": "indigo",
+        "background": "rgb(54, 81, 201)",
+        "color": "rgb(255, 255, 255)",
+        "borderRadius": "6px",
+        "fontFamily": "\"Segoe UI Variable\", \"Segoe UI\", -apple-system, BlinkMacSystemFont, \"Helvetica Neue\", sans-serif",
+        "height": "35px",
+        "matches": true
+      },
+      {
+        "theme": "dark",
+        "palette": "studio",
+        "background": "rgb(11, 112, 94)",
+        "color": "rgb(255, 255, 255)",
+        "borderRadius": "6px",
+        "fontFamily": "\"Segoe UI Variable\", \"Segoe UI\", -apple-system, BlinkMacSystemFont, \"Helvetica Neue\", sans-serif",
+        "height": "35px",
+        "matches": true
+      },
+      {
+        "theme": "dark",
+        "palette": "indigo",
+        "background": "rgb(54, 81, 201)",
+        "color": "rgb(255, 255, 255)",
+        "borderRadius": "6px",
+        "fontFamily": "\"Segoe UI Variable\", \"Segoe UI\", -apple-system, BlinkMacSystemFont, \"Helvetica Neue\", sans-serif",
+        "height": "35px",
+        "matches": true
+      }
+    ],
+    "comfortableHeight": 44,
+    "errorAssociated": true,
+    "focusRestored": true,
+    "reducedMotionDuration": "0ms",
+    "csp": [
+      {
+        "directive": "style-src-elem",
+        "blockedURI": "inline"
+      }
+    ],
+    "injectedStyles": 0,
+    "inlineStyles": 2,
+    "openInjectedStyles": 1,
+    "openInlineStyles": 5,
+    "errors": [],
+    "phoneOverflow": false,
+    "dialogAxeViolations": []
+  }
+}

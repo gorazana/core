@@ -1,0 +1,7 @@
+browser/node_modules/
+browser/dist/
+server/phase0-server
+server/data.sqlite*
+server/server.log
+browser/.cache/
+codegen/build/

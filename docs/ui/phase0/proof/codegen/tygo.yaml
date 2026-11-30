@@ -1,0 +1,36 @@
+packages:
+  - path: "example.invalid/gorazana/ui-phase0-contract"
+    output_path: "ts/generated/draft.ts"
+    fallback_type: "never"
+    enum_style: "const"
+    exclude_files:
+      - "registry.go"
+      - "validate.go"
+      - "contract_test.go"
+
+  - path: "example.invalid/gorazana/ui-phase0-codegen/plugin/phone"
+    output_path: "ts/generated/phone.ts"
+    fallback_type: "never"
+
+  - path: "example.invalid/gorazana/ui-phase0-codegen/wire"
+    output_path: "ts/generated/wire.ts"
+    fallback_type: "never"
+    exclude_files:
+      - "fixture.go"
+      - "generic_probe.go"
+    frontmatter: |
+      import type * as draft from "./draft";
+      import type * as phone from "./phone";
+    type_mappings:
+      uidraft.NodeID: "draft.NodeID"
+      uidraft.TypeRef: "draft.TypeRef"
+      uidraft.Message: "draft.Message"
+      uidraft.Binding: "draft.Binding"
+      uidraft.TextOptions: "draft.TextOptions"
+      uidraft.PageSchema: "draft.PageSchema"
+      uidraft.DataResponse: "draft.DataResponse"
+      uidraft.MemberListData: "draft.MemberListData"
+      uidraft.SchemaRef: "draft.SchemaRef"
+      uidraft.Controls: "draft.Controls"
+      uidraft.FieldError: "draft.FieldError"
+      phone.PhoneOptions: "phone.PhoneOptions"

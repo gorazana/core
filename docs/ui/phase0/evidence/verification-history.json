@@ -1,0 +1,55 @@
+{
+  "date": "2026-11-29",
+  "attempts": [
+    {
+      "environment": "Remote elcomware development host",
+      "result": "failure",
+      "passedMechanismChecks": 13,
+      "failedChecks": [
+        "server-comparative-budget"
+      ],
+      "serverP95Ms": {
+        "described": 46.8218,
+        "handwritten": 38.2105,
+        "allowedDescribed": 45.8526
+      },
+      "browserResult": "Fatal readiness timeout before a valid browser sample",
+      "hostLoadObserved": [
+        22.05,
+        19.51,
+        11.89
+      ],
+      "diagnosis": "Prototype used legacy data-page div; official Inertia v3.11.0 getInitialPageFromDOM only reads a JSON script element.",
+      "evidenceRetention": "Summary from observed command output. Full raw results remain on the remote host; retrieval failed after its connection stopped responding."
+    },
+    {
+      "environment": "Workspace, first complete-suite attempt",
+      "result": "failure",
+      "passedChecks": 18,
+      "serverP95Ms": {
+        "described": 0.9763,
+        "handwritten": 1.0097
+      },
+      "fatal": "Playwright uncheck required an immediate state toggle, while the controlled projection checkbox waits for its Inertia server response.",
+      "correction": "Click and wait for the returned projection plus verified checked state. No application/data behavior or threshold was changed.",
+      "evidenceRetention": "Summary from observed execution log; the next run overwrote the raw file before the initially incorrect output path was found."
+    },
+    {
+      "environment": "Workspace, final complete-suite attempt",
+      "result": "pass",
+      "gatesPassed": 41,
+      "rawEvidence": "results.json",
+      "executionLog": "runtime-verification.txt",
+      "startedAt": "2026-11-29T23:14:43.901Z",
+      "completedAt": "2026-11-29T23:14:55.997Z",
+      "thresholdsChanged": false
+    }
+  ],
+  "postRunChanges": [
+    "Corrected verifier artifact output path from proof/evidence to evidence and moved existing files; no browser/application behavior changed.",
+    "Updated design and reproduction documentation; no production source changed.",
+    "Added per-run fixture identity and owned-child lifecycle checks to the portable launcher. These change fixture/readiness metadata only; the measured page/query/render paths are unchanged. Targeted smoke, port-collision and SIGTERM cleanup checks passed."
+  ],
+  "bootstrapReference": "https://github.com/inertiajs/inertia/blob/v3.11.0/packages/core/src/domUtils.ts",
+  "bootstrapReferenceBlob": "49b93bd76ddd7dcea0786d3f85f2c31e1c2a7fab"
+}

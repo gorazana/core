@@ -1,0 +1,123 @@
+{
+  "ref": {
+    "id": "phase0-bench-records-v1",
+    "version": 1
+  },
+  "kitContract": "draft-only-not-a-release-digest",
+  "dependencies": [
+    {
+      "id": "kit.column.status",
+      "version": 1
+    },
+    {
+      "id": "kit.column.text",
+      "version": 1
+    }
+  ],
+  "modelSlots": [
+    {
+      "model": "bench.records.row",
+      "slot": "rows",
+      "cardinality": "many"
+    }
+  ],
+  "page": {
+    "id": "bench.records.list",
+    "resource": "bench.records",
+    "kind": "list",
+    "title": {
+      "key": "records.title"
+    },
+    "layout": "workspace",
+    "list": {
+      "rows": "bench.records.row",
+      "columns": [
+        {
+          "id": "name",
+          "type": {
+            "id": "kit.column.text",
+            "version": 1
+          },
+          "label": {
+            "key": "records.name"
+          },
+          "value": {
+            "model": "bench.records.row",
+            "property": "name"
+          },
+          "sortable": false,
+          "options": {
+            "text": {}
+          }
+        },
+        {
+          "id": "status",
+          "type": {
+            "id": "kit.column.status",
+            "version": 1
+          },
+          "label": {
+            "key": "records.status"
+          },
+          "value": {
+            "model": "bench.records.row",
+            "property": "status"
+          },
+          "sortable": false,
+          "options": {
+            "status": {
+              "states": [
+                {
+                  "value": "active",
+                  "label": {
+                    "key": "records.active"
+                  },
+                  "meaning": "success"
+                },
+                {
+                  "value": "paused",
+                  "label": {
+                    "key": "records.paused"
+                  },
+                  "meaning": "warning"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "email",
+          "type": {
+            "id": "kit.column.text",
+            "version": 1
+          },
+          "label": {
+            "key": "records.email"
+          },
+          "value": {
+            "model": "bench.records.row",
+            "property": "email"
+          },
+          "sortable": false,
+          "options": {
+            "text": {}
+          }
+        }
+      ],
+      "filters": [],
+      "paging": "cursor",
+      "pageSize": 50,
+      "defaultSort": [],
+      "columnPicker": false,
+      "savedViews": false,
+      "empty": {
+        "title": {
+          "key": "records.empty"
+        },
+        "description": {
+          "key": "records.empty_help"
+        }
+      }
+    }
+  }
+}

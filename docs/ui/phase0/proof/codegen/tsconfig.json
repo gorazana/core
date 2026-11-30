@@ -1,0 +1,16 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "CommonJS",
+    "moduleResolution": "Node",
+    "strict": true,
+    "exactOptionalPropertyTypes": true,
+    "noUncheckedIndexedAccess": true,
+    "skipLibCheck": false,
+    "noEmitOnError": true,
+    "rootDir": "ts",
+    "outDir": "build",
+    "types": []
+  },
+  "include": ["ts/**/*.ts"]
+}

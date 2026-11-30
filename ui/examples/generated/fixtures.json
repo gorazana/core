@@ -1,0 +1,1077 @@
+{
+  "access.authentication.login": {
+    "schema": {
+      "ref": {
+        "id": "e994c9f4ea615945b72234bae3ad2e12a8b37fa7f53eb45fd6072a266a6d5d40",
+        "version": 2
+      },
+      "kitContract": "f6903dad323d95ac75b00faab2a25426453cc34495f4de5966c38b7c9bc1b6b4",
+      "dependencies": [
+        {
+          "id": "kit.action.command",
+          "version": 1
+        },
+        {
+          "id": "kit.field.secret",
+          "version": 1
+        },
+        {
+          "id": "kit.field.text",
+          "version": 1
+        }
+      ],
+      "modelSlots": [
+        {
+          "model": "access.authentication.credentials",
+          "slot": "input",
+          "cardinality": "one"
+        }
+      ],
+      "page": {
+        "id": "access.authentication.login",
+        "resource": "access.authentication",
+        "kind": "form",
+        "title": {
+          "key": "access.sign_in"
+        },
+        "layout": "public",
+        "form": {
+          "mode": "command",
+          "input": "access.authentication.credentials",
+          "content": {
+            "sections": [
+              {
+                "id": "credentials",
+                "title": {
+                  "key": "access.sign_in"
+                },
+                "fields": [
+                  {
+                    "id": "email",
+                    "type": {
+                      "id": "kit.field.text",
+                      "version": 1
+                    },
+                    "label": {
+                      "key": "access.email"
+                    },
+                    "input": {
+                      "model": "access.authentication.credentials",
+                      "property": "email"
+                    },
+                    "required": true,
+                    "options": {
+                      "purpose": "email",
+                      "maximum": 254
+                    }
+                  },
+                  {
+                    "id": "password",
+                    "type": {
+                      "id": "kit.field.secret",
+                      "version": 1
+                    },
+                    "label": {
+                      "key": "access.password"
+                    },
+                    "input": {
+                      "model": "access.authentication.credentials",
+                      "property": "password"
+                    },
+                    "required": true,
+                    "options": {
+                      "purpose": "current_password"
+                    }
+                  }
+                ],
+                "widgets": null
+              }
+            ]
+          },
+          "guardUnsaved": false
+        }
+      }
+    },
+    "legacySchema": {
+      "schemaId": "2594daf86cf0c9069978442f9fe78c2378c89a9d5fe74445ba9674b2a2fefd0c",
+      "schemaVersion": 1,
+      "contract": "f6903dad323d95ac75b00faab2a25426453cc34495f4de5966c38b7c9bc1b6b4",
+      "dependencies": [
+        {
+          "id": "kit.action.command",
+          "version": 1
+        },
+        {
+          "id": "kit.field.secret",
+          "version": 1
+        },
+        {
+          "id": "kit.field.text",
+          "version": 1
+        }
+      ],
+      "bindings": [
+        {
+          "model": "access.authentication.credentials",
+          "slot": "input",
+          "cardinality": "one"
+        }
+      ],
+      "definition": {
+        "id": "access.authentication.login",
+        "resource": "access.authentication",
+        "kind": "form",
+        "title": {
+          "key": "access.sign_in"
+        },
+        "layout": "public",
+        "form": {
+          "mode": "command",
+          "input": "access.authentication.credentials",
+          "content": {
+            "sections": [
+              {
+                "id": "credentials",
+                "title": {
+                  "key": "access.sign_in"
+                },
+                "fields": [
+                  {
+                    "id": "email",
+                    "type": {
+                      "id": "kit.field.text",
+                      "version": 1
+                    },
+                    "label": {
+                      "key": "access.email"
+                    },
+                    "input": {
+                      "model": "access.authentication.credentials",
+                      "property": "email"
+                    },
+                    "required": true,
+                    "options": {
+                      "purpose": "email",
+                      "maximum": 254
+                    }
+                  },
+                  {
+                    "id": "password",
+                    "type": {
+                      "id": "kit.field.secret",
+                      "version": 1
+                    },
+                    "label": {
+                      "key": "access.password"
+                    },
+                    "input": {
+                      "model": "access.authentication.credentials",
+                      "property": "password"
+                    },
+                    "required": true,
+                    "options": {
+                      "purpose": "current_password"
+                    }
+                  }
+                ],
+                "widgets": null
+              }
+            ]
+          },
+          "guardUnsaved": false
+        }
+      }
+    },
+    "response": {
+      "schemaRef": {
+        "id": "e994c9f4ea615945b72234bae3ad2e12a8b37fa7f53eb45fd6072a266a6d5d40",
+        "version": 2
+      },
+      "data": {
+        "input": {
+          "email": "ada@example.test"
+        }
+      },
+      "controls": {
+        "context": {
+          "scope": "fixture-session-tenant-actor",
+          "instance": "access.authentication.login",
+          "generation": 1,
+          "request": 1
+        },
+        "revision": "fixture-revision",
+        "page": [
+          {
+            "id": "access.authentication.login.submit",
+            "type": {
+              "id": "kit.action.command",
+              "version": 1
+            },
+            "label": {
+              "key": "access.sign_in"
+            },
+            "placement": "page_primary",
+            "enabled": true,
+            "target": {
+              "name": "access.login.submit",
+              "parameters": []
+            },
+            "options": {
+              "destructive": false
+            }
+          }
+        ],
+        "records": [],
+        "bulk": [],
+        "fields": [
+          {
+            "field": "email",
+            "visible": true,
+            "writable": true,
+            "required": true
+          },
+          {
+            "field": "password",
+            "visible": true,
+            "writable": true,
+            "required": true
+          }
+        ],
+        "named": []
+      },
+      "fieldErrors": []
+    }
+  },
+  "access.members.edit": {
+    "schema": {
+      "ref": {
+        "id": "a58317b557d00ebc22109870721e1ab0e0f334e8a5a20c67d94e1d4803993b96",
+        "version": 2
+      },
+      "kitContract": "f6903dad323d95ac75b00faab2a25426453cc34495f4de5966c38b7c9bc1b6b4",
+      "dependencies": [
+        {
+          "id": "example.phone.field",
+          "version": 1
+        },
+        {
+          "id": "kit.action.command",
+          "version": 1
+        },
+        {
+          "id": "kit.field.text",
+          "version": 1
+        }
+      ],
+      "modelSlots": [
+        {
+          "model": "access.members.record",
+          "slot": "record",
+          "cardinality": "one"
+        },
+        {
+          "model": "access.members.input",
+          "slot": "input",
+          "cardinality": "one"
+        }
+      ],
+      "page": {
+        "id": "access.members.edit",
+        "resource": "access.members",
+        "kind": "form",
+        "recordKey": {
+          "model": "access.members.record",
+          "property": "member_key"
+        },
+        "title": {
+          "key": "access.members.edit"
+        },
+        "layout": "workspace",
+        "form": {
+          "mode": "edit",
+          "input": "access.members.input",
+          "content": {
+            "sections": [
+              {
+                "id": "main",
+                "title": {
+                  "key": "access.members.details"
+                },
+                "fields": [
+                  {
+                    "id": "name",
+                    "type": {
+                      "id": "kit.field.text",
+                      "version": 1
+                    },
+                    "label": {
+                      "key": "access.members.name"
+                    },
+                    "value": {
+                      "model": "access.members.record",
+                      "property": "name"
+                    },
+                    "input": {
+                      "model": "access.members.input",
+                      "property": "name"
+                    },
+                    "required": true,
+                    "options": {
+                      "purpose": "plain",
+                      "maximum": 100
+                    }
+                  },
+                  {
+                    "id": "phone",
+                    "type": {
+                      "id": "example.phone.field",
+                      "version": 1
+                    },
+                    "label": {
+                      "key": "access.members.phone"
+                    },
+                    "value": {
+                      "model": "access.members.record",
+                      "property": "phone"
+                    },
+                    "input": {
+                      "model": "access.members.input",
+                      "property": "phone"
+                    },
+                    "required": false,
+                    "options": {
+                      "region": "TG",
+                      "international": true
+                    }
+                  }
+                ],
+                "widgets": null
+              }
+            ]
+          },
+          "guardUnsaved": true
+        }
+      }
+    },
+    "legacySchema": {
+      "schemaId": "fbe3d8a78d3d87b943116412c6c893aa8876189f9a6753d38fa7f4d465d899c9",
+      "schemaVersion": 1,
+      "contract": "f6903dad323d95ac75b00faab2a25426453cc34495f4de5966c38b7c9bc1b6b4",
+      "dependencies": [
+        {
+          "id": "example.phone.field",
+          "version": 1
+        },
+        {
+          "id": "kit.action.command",
+          "version": 1
+        },
+        {
+          "id": "kit.field.text",
+          "version": 1
+        }
+      ],
+      "bindings": [
+        {
+          "model": "access.members.record",
+          "slot": "record",
+          "cardinality": "one"
+        },
+        {
+          "model": "access.members.input",
+          "slot": "input",
+          "cardinality": "one"
+        }
+      ],
+      "definition": {
+        "id": "access.members.edit",
+        "resource": "access.members",
+        "kind": "form",
+        "recordKey": {
+          "model": "access.members.record",
+          "property": "member_key"
+        },
+        "title": {
+          "key": "access.members.edit"
+        },
+        "layout": "workspace",
+        "form": {
+          "mode": "edit",
+          "input": "access.members.input",
+          "content": {
+            "sections": [
+              {
+                "id": "main",
+                "title": {
+                  "key": "access.members.details"
+                },
+                "fields": [
+                  {
+                    "id": "name",
+                    "type": {
+                      "id": "kit.field.text",
+                      "version": 1
+                    },
+                    "label": {
+                      "key": "access.members.name"
+                    },
+                    "value": {
+                      "model": "access.members.record",
+                      "property": "name"
+                    },
+                    "input": {
+                      "model": "access.members.input",
+                      "property": "name"
+                    },
+                    "required": true,
+                    "options": {
+                      "purpose": "plain",
+                      "maximum": 100
+                    }
+                  },
+                  {
+                    "id": "phone",
+                    "type": {
+                      "id": "example.phone.field",
+                      "version": 1
+                    },
+                    "label": {
+                      "key": "access.members.phone"
+                    },
+                    "value": {
+                      "model": "access.members.record",
+                      "property": "phone"
+                    },
+                    "input": {
+                      "model": "access.members.input",
+                      "property": "phone"
+                    },
+                    "required": false,
+                    "options": {
+                      "region": "TG",
+                      "international": true
+                    }
+                  }
+                ],
+                "widgets": null
+              }
+            ]
+          },
+          "guardUnsaved": true
+        }
+      }
+    },
+    "response": {
+      "schemaRef": {
+        "id": "a58317b557d00ebc22109870721e1ab0e0f334e8a5a20c67d94e1d4803993b96",
+        "version": 2
+      },
+      "data": {
+        "record": {
+          "member_key": "member_01",
+          "name": "Ada",
+          "phone": "+22890000000"
+        },
+        "input": {
+          "name": "Ada",
+          "phone": "+22890000000"
+        }
+      },
+      "controls": {
+        "context": {
+          "scope": "fixture-session-tenant-actor",
+          "instance": "access.members.edit",
+          "generation": 1,
+          "request": 1
+        },
+        "revision": "fixture-revision",
+        "page": [
+          {
+            "id": "access.members.edit.save",
+            "type": {
+              "id": "kit.action.command",
+              "version": 1
+            },
+            "label": {
+              "key": "core.save"
+            },
+            "placement": "page_primary",
+            "enabled": true,
+            "target": {
+              "name": "access.members.update",
+              "parameters": [
+                {
+                  "name": "member",
+                  "value": "member_01"
+                }
+              ]
+            },
+            "options": {
+              "destructive": false
+            }
+          }
+        ],
+        "records": [],
+        "bulk": [],
+        "fields": [
+          {
+            "field": "name",
+            "visible": true,
+            "writable": true,
+            "required": true
+          },
+          {
+            "field": "phone",
+            "visible": true,
+            "writable": true,
+            "required": false
+          }
+        ],
+        "named": []
+      },
+      "fieldErrors": []
+    }
+  },
+  "access.members.index": {
+    "schema": {
+      "ref": {
+        "id": "4e4803c9679985c2ce173061de6a756c192306b425836abc9feced86c4ab85b7",
+        "version": 2
+      },
+      "kitContract": "f6903dad323d95ac75b00faab2a25426453cc34495f4de5966c38b7c9bc1b6b4",
+      "dependencies": [
+        {
+          "id": "kit.action.open_page",
+          "version": 1
+        },
+        {
+          "id": "kit.column.text",
+          "version": 1
+        },
+        {
+          "id": "kit.filter.search",
+          "version": 1
+        },
+        {
+          "id": "kit.widget.stat",
+          "version": 1
+        }
+      ],
+      "modelSlots": [
+        {
+          "model": "access.members.record",
+          "slot": "rows",
+          "cardinality": "many"
+        },
+        {
+          "model": "access.members.query",
+          "slot": "query",
+          "cardinality": "one"
+        },
+        {
+          "model": "access.members.summary",
+          "slot": "summary",
+          "cardinality": "one"
+        }
+      ],
+      "page": {
+        "id": "access.members.index",
+        "resource": "access.members",
+        "kind": "list",
+        "recordKey": {
+          "model": "access.members.record",
+          "property": "member_key"
+        },
+        "title": {
+          "key": "access.members.title"
+        },
+        "layout": "workspace",
+        "list": {
+          "rows": "access.members.record",
+          "query": "access.members.query",
+          "columns": [
+            {
+              "id": "name",
+              "type": {
+                "id": "kit.column.text",
+                "version": 1
+              },
+              "label": {
+                "key": "access.members.name"
+              },
+              "value": {
+                "model": "access.members.record",
+                "property": "name"
+              },
+              "sortable": true,
+              "options": {
+                "truncate": true
+              }
+            },
+            {
+              "id": "phone",
+              "type": {
+                "id": "kit.column.text",
+                "version": 1
+              },
+              "label": {
+                "key": "access.members.phone"
+              },
+              "value": {
+                "model": "access.members.record",
+                "property": "phone"
+              },
+              "sortable": false,
+              "options": {
+                "truncate": false
+              }
+            }
+          ],
+          "filters": [
+            {
+              "id": "search",
+              "type": {
+                "id": "kit.filter.search",
+                "version": 1
+              },
+              "label": {
+                "key": "core.search"
+              },
+              "parameter": {
+                "model": "access.members.query",
+                "property": "search"
+              },
+              "operators": [
+                "contains"
+              ],
+              "options": {
+                "minimumLength": 2
+              }
+            }
+          ],
+          "search": {
+            "model": "access.members.query",
+            "property": "search"
+          },
+          "paging": "cursor",
+          "pageSize": 50,
+          "defaultSort": [
+            {
+              "column": "name",
+              "direction": "asc"
+            }
+          ],
+          "columnPicker": true,
+          "savedViews": false,
+          "empty": {
+            "title": {
+              "key": "access.members.empty"
+            },
+            "description": {
+              "key": "access.members.empty_help"
+            }
+          },
+          "accessories": [
+            {
+              "region": "summary",
+              "widgets": [
+                {
+                  "id": "total",
+                  "type": {
+                    "id": "kit.widget.stat",
+                    "version": 1
+                  },
+                  "label": {
+                    "key": "access.members.total"
+                  },
+                  "data": "access.members.summary",
+                  "options": {
+                    "value": {
+                      "model": "access.members.summary",
+                      "property": "total"
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "response": {
+      "schemaRef": {
+        "id": "4e4803c9679985c2ce173061de6a756c192306b425836abc9feced86c4ab85b7",
+        "version": 2
+      },
+      "data": {
+        "rows": [
+          {
+            "member_key": "member_01",
+            "name": "Ada",
+            "phone": "+22890000000"
+          }
+        ],
+        "query": {
+          "search": ""
+        },
+        "summary": {
+          "total": 1
+        }
+      },
+      "controls": {
+        "context": {
+          "scope": "fixture-session-tenant-actor",
+          "instance": "access.members.index",
+          "generation": 1,
+          "request": 1
+        },
+        "revision": "fixture-revision",
+        "page": [],
+        "records": [
+          {
+            "key": "member_01",
+            "actions": [
+              {
+                "id": "access.members.index.edit",
+                "type": {
+                  "id": "kit.action.open_page",
+                  "version": 1
+                },
+                "label": {
+                  "key": "core.edit"
+                },
+                "placement": "row_menu",
+                "enabled": true,
+                "target": {
+                  "name": "access.members.edit",
+                  "parameters": [
+                    {
+                      "name": "member",
+                      "value": "member_01"
+                    }
+                  ]
+                },
+                "destination": {
+                  "page": "access.members.edit",
+                  "surface": "drawer"
+                },
+                "options": {
+                  "preserveParent": true
+                }
+              }
+            ]
+          }
+        ],
+        "bulk": [],
+        "fields": [],
+        "named": []
+      },
+      "fieldErrors": []
+    }
+  },
+  "access.members.show": {
+    "schema": {
+      "ref": {
+        "id": "a3977f7bfc69bfb85204b14c6425d6aa16aac27f2da8db90cc79c9a83b2d33ab",
+        "version": 2
+      },
+      "kitContract": "f6903dad323d95ac75b00faab2a25426453cc34495f4de5966c38b7c9bc1b6b4",
+      "dependencies": [
+        {
+          "id": "kit.field.text",
+          "version": 1
+        }
+      ],
+      "modelSlots": [
+        {
+          "model": "access.members.record",
+          "slot": "record",
+          "cardinality": "one"
+        }
+      ],
+      "page": {
+        "id": "access.members.show",
+        "resource": "access.members",
+        "kind": "detail",
+        "recordKey": {
+          "model": "access.members.record",
+          "property": "member_key"
+        },
+        "title": {
+          "key": "access.members.details"
+        },
+        "layout": "workspace",
+        "detail": {
+          "record": "access.members.record",
+          "content": {
+            "sections": [
+              {
+                "id": "main",
+                "title": {
+                  "key": "access.members.details"
+                },
+                "fields": [
+                  {
+                    "id": "name",
+                    "type": {
+                      "id": "kit.field.text",
+                      "version": 1
+                    },
+                    "label": {
+                      "key": "access.members.name"
+                    },
+                    "value": {
+                      "model": "access.members.record",
+                      "property": "name"
+                    },
+                    "required": false,
+                    "options": {
+                      "purpose": "plain",
+                      "maximum": 100
+                    }
+                  }
+                ],
+                "widgets": null
+              }
+            ]
+          },
+          "related": null
+        }
+      }
+    },
+    "legacySchema": {
+      "schemaId": "e1550f8a32b95a6883b7fe4589a36cdf7e311a3eda944cd826edd3b090b2d934",
+      "schemaVersion": 1,
+      "contract": "f6903dad323d95ac75b00faab2a25426453cc34495f4de5966c38b7c9bc1b6b4",
+      "dependencies": [
+        {
+          "id": "kit.field.text",
+          "version": 1
+        }
+      ],
+      "bindings": [
+        {
+          "model": "access.members.record",
+          "slot": "record",
+          "cardinality": "one"
+        }
+      ],
+      "definition": {
+        "id": "access.members.show",
+        "resource": "access.members",
+        "kind": "detail",
+        "recordKey": {
+          "model": "access.members.record",
+          "property": "member_key"
+        },
+        "title": {
+          "key": "access.members.details"
+        },
+        "layout": "workspace",
+        "detail": {
+          "record": "access.members.record",
+          "content": {
+            "sections": [
+              {
+                "id": "main",
+                "title": {
+                  "key": "access.members.details"
+                },
+                "fields": [
+                  {
+                    "id": "name",
+                    "type": {
+                      "id": "kit.field.text",
+                      "version": 1
+                    },
+                    "label": {
+                      "key": "access.members.name"
+                    },
+                    "value": {
+                      "model": "access.members.record",
+                      "property": "name"
+                    },
+                    "required": false,
+                    "options": {
+                      "purpose": "plain",
+                      "maximum": 100
+                    }
+                  }
+                ],
+                "widgets": null
+              }
+            ]
+          },
+          "related": null
+        }
+      }
+    },
+    "response": {
+      "schemaRef": {
+        "id": "a3977f7bfc69bfb85204b14c6425d6aa16aac27f2da8db90cc79c9a83b2d33ab",
+        "version": 2
+      },
+      "data": {
+        "record": {
+          "member_key": "member_01",
+          "name": "Ada",
+          "phone": "+22890000000"
+        }
+      },
+      "controls": {
+        "context": {
+          "scope": "fixture-session-tenant-actor",
+          "instance": "access.members.show",
+          "generation": 1,
+          "request": 1
+        },
+        "revision": "fixture-revision",
+        "page": [],
+        "records": [],
+        "bulk": [],
+        "fields": [
+          {
+            "field": "name",
+            "visible": true,
+            "writable": false,
+            "required": false
+          }
+        ],
+        "named": []
+      },
+      "fieldErrors": []
+    }
+  },
+  "documents.editor.index": {
+    "schema": {
+      "ref": {
+        "id": "023d43cb5a02e779fcb6305eb921f08c559c8f2d9c0eb3f66ff6b005068f14ec",
+        "version": 2
+      },
+      "kitContract": "f6903dad323d95ac75b00faab2a25426453cc34495f4de5966c38b7c9bc1b6b4",
+      "dependencies": [
+        {
+          "id": "example.editor.workspace",
+          "version": 1
+        },
+        {
+          "id": "kit.action.command",
+          "version": 1
+        }
+      ],
+      "modelSlots": [
+        {
+          "model": "documents.editor.record",
+          "slot": "document",
+          "cardinality": "one"
+        }
+      ],
+      "page": {
+        "id": "documents.editor.index",
+        "resource": "documents.editor",
+        "kind": "special",
+        "recordKey": {
+          "model": "documents.editor.record",
+          "property": "document_key"
+        },
+        "title": {
+          "key": "documents.editor"
+        },
+        "layout": "workspace",
+        "special": {
+          "type": {
+            "id": "example.editor.workspace",
+            "version": 1
+          },
+          "data": "documents.editor.record",
+          "options": {
+            "mode": "article"
+          }
+        }
+      }
+    },
+    "response": {
+      "schemaRef": {
+        "id": "023d43cb5a02e779fcb6305eb921f08c559c8f2d9c0eb3f66ff6b005068f14ec",
+        "version": 2
+      },
+      "data": {
+        "document": {
+          "document_key": "document_01",
+          "title": "Draft",
+          "body": "Plain draft content"
+        }
+      },
+      "controls": {
+        "context": {
+          "scope": "fixture-session-tenant-actor",
+          "instance": "documents.editor.index",
+          "generation": 1,
+          "request": 1
+        },
+        "revision": "fixture-revision",
+        "page": [],
+        "records": [],
+        "bulk": [],
+        "fields": [],
+        "named": [
+          {
+            "slot": "document.save",
+            "action": {
+              "id": "documents.editor.index.save",
+              "type": {
+                "id": "kit.action.command",
+                "version": 1
+              },
+              "label": {
+                "key": "core.save"
+              },
+              "placement": "page_primary",
+              "enabled": true,
+              "target": {
+                "name": "documents.save",
+                "parameters": [
+                  {
+                    "name": "document",
+                    "value": "document_01"
+                  }
+                ]
+              },
+              "options": {
+                "destructive": false
+              }
+            }
+          },
+          {
+            "slot": "document.publish",
+            "action": {
+              "id": "documents.editor.index.publish",
+              "type": {
+                "id": "kit.action.command",
+                "version": 1
+              },
+              "label": {
+                "key": "core.publish"
+              },
+              "placement": "page_menu",
+              "enabled": true,
+              "target": {
+                "name": "documents.publish",
+                "parameters": [
+                  {
+                    "name": "document",
+                    "value": "document_01"
+                  }
+                ]
+              },
+              "options": {
+                "destructive": false
+              }
+            }
+          }
+        ]
+      },
+      "fieldErrors": []
+    }
+  }
+}

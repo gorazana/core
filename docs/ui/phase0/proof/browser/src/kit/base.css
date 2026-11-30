@@ -1,0 +1,15 @@
+* { box-sizing: border-box; scrollbar-color: var(--ui-scrollbar-thumb) var(--ui-scrollbar-track); scrollbar-width: thin; }
+html { background: var(--ui-canvas); color: var(--ui-ink); font-family: var(--ui-font-body); font-size: var(--ui-text-body-lg); }
+body { margin: var(--ui-space-0); font-size: var(--ui-text-body); line-height: var(--ui-leading-normal); }
+button, input, select { font: inherit; }
+button, select, input[type="checkbox"] { cursor: pointer; }
+button:disabled { cursor: default; opacity: var(--ui-opacity-disabled); }
+:focus-visible { outline: var(--ui-focus-width) solid var(--ui-focus); outline-offset: var(--ui-focus-offset); }
+button:active { filter: brightness(var(--ui-control-pressed-brightness)); }
+button:hover:enabled { filter: brightness(var(--ui-control-hover-brightness)); }
+a { color: var(--ui-accent); }
+::selection { background: var(--ui-selection); color: var(--ui-selection-foreground); }
+::-webkit-scrollbar { width: var(--ui-scrollbar-size); height: var(--ui-scrollbar-size); }
+::-webkit-scrollbar-thumb { background: var(--ui-scrollbar-thumb); }
+::-webkit-scrollbar-thumb:hover { background: var(--ui-scrollbar-hover); }
+::-webkit-scrollbar-track { background: var(--ui-scrollbar-track); }

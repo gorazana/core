@@ -1,0 +1,728 @@
+{
+  "schemas": [
+    {
+      "ref": {
+        "id": "fixture-access.members.index",
+        "version": 1
+      },
+      "kitContract": "draft-only-not-a-release-digest",
+      "dependencies": [
+        {
+          "id": "kit.column.status",
+          "version": 1
+        },
+        {
+          "id": "kit.column.text",
+          "version": 1
+        },
+        {
+          "id": "kit.filter.choice",
+          "version": 1
+        }
+      ],
+      "modelSlots": [
+        {
+          "model": "access.members.record",
+          "slot": "rows",
+          "cardinality": "many"
+        },
+        {
+          "model": "access.members.query",
+          "slot": "query",
+          "cardinality": "one"
+        }
+      ],
+      "page": {
+        "id": "access.members.index",
+        "resource": "access.members",
+        "kind": "list",
+        "recordKey": {
+          "model": "access.members.record",
+          "property": "member_key"
+        },
+        "title": {
+          "key": "access.members.title"
+        },
+        "layout": "workspace",
+        "list": {
+          "rows": "access.members.record",
+          "query": "access.members.query",
+          "columns": [
+            {
+              "id": "name",
+              "type": {
+                "id": "kit.column.text",
+                "version": 1
+              },
+              "label": {
+                "key": "access.members.name"
+              },
+              "value": {
+                "model": "access.members.record",
+                "property": "name"
+              },
+              "sortable": true,
+              "options": {
+                "text": {}
+              }
+            },
+            {
+              "id": "email",
+              "type": {
+                "id": "kit.column.text",
+                "version": 1
+              },
+              "label": {
+                "key": "access.members.email"
+              },
+              "value": {
+                "model": "access.members.record",
+                "property": "email"
+              },
+              "sortable": true,
+              "options": {
+                "text": {}
+              }
+            },
+            {
+              "id": "status",
+              "type": {
+                "id": "kit.column.status",
+                "version": 1
+              },
+              "label": {
+                "key": "access.members.status"
+              },
+              "value": {
+                "model": "access.members.record",
+                "property": "status"
+              },
+              "sortable": false,
+              "options": {
+                "status": {
+                  "states": [
+                    {
+                      "value": "active",
+                      "label": {
+                        "key": "access.members.active"
+                      },
+                      "meaning": "success"
+                    },
+                    {
+                      "value": "invited",
+                      "label": {
+                        "key": "access.members.invited"
+                      },
+                      "meaning": "neutral"
+                    }
+                  ]
+                }
+              }
+            }
+          ],
+          "filters": [
+            {
+              "id": "filter_status",
+              "type": {
+                "id": "kit.filter.choice",
+                "version": 1
+              },
+              "label": {
+                "key": "access.members.status"
+              },
+              "parameter": {
+                "model": "access.members.query",
+                "property": "status"
+              },
+              "operators": [
+                "eq"
+              ],
+              "options": {
+                "choice": {
+                  "choices": [
+                    {
+                      "value": "active",
+                      "label": {
+                        "key": "access.members.active"
+                      }
+                    },
+                    {
+                      "value": "invited",
+                      "label": {
+                        "key": "access.members.invited"
+                      }
+                    }
+                  ],
+                  "multiple": false
+                }
+              }
+            }
+          ],
+          "search": {
+            "model": "access.members.query",
+            "property": "search"
+          },
+          "paging": "cursor",
+          "pageSize": 50,
+          "defaultSort": [
+            {
+              "column": "name",
+              "direction": "asc"
+            }
+          ],
+          "columnPicker": true,
+          "savedViews": true,
+          "empty": {
+            "title": {
+              "key": "access.members.empty"
+            },
+            "description": {
+              "key": "access.members.empty_help"
+            }
+          }
+        }
+      }
+    },
+    {
+      "ref": {
+        "id": "fixture-access.members.edit",
+        "version": 1
+      },
+      "kitContract": "draft-only-not-a-release-digest",
+      "dependencies": [
+        {
+          "id": "kit.field.text",
+          "version": 1
+        }
+      ],
+      "modelSlots": [
+        {
+          "model": "access.members.record",
+          "slot": "record",
+          "cardinality": "one"
+        },
+        {
+          "model": "access.members.update",
+          "slot": "input",
+          "cardinality": "one"
+        }
+      ],
+      "page": {
+        "id": "access.members.edit",
+        "resource": "access.members",
+        "kind": "form",
+        "recordKey": {
+          "model": "access.members.record",
+          "property": "member_key"
+        },
+        "title": {
+          "key": "access.members.edit"
+        },
+        "layout": "workspace",
+        "form": {
+          "mode": "edit",
+          "input": "access.members.update",
+          "content": {
+            "sections": [
+              {
+                "id": "identity",
+                "title": {
+                  "key": "access.members.identity"
+                },
+                "fields": [
+                  {
+                    "id": "name",
+                    "type": {
+                      "id": "kit.field.text",
+                      "version": 1
+                    },
+                    "label": {
+                      "key": "access.members.name"
+                    },
+                    "value": {
+                      "model": "access.members.record",
+                      "property": "name"
+                    },
+                    "input": {
+                      "model": "access.members.update",
+                      "property": "name"
+                    },
+                    "required": true,
+                    "options": {
+                      "text": {
+                        "purpose": "plain"
+                      }
+                    }
+                  },
+                  {
+                    "id": "email",
+                    "type": {
+                      "id": "kit.field.text",
+                      "version": 1
+                    },
+                    "label": {
+                      "key": "access.members.email"
+                    },
+                    "value": {
+                      "model": "access.members.record",
+                      "property": "email"
+                    },
+                    "input": {
+                      "model": "access.members.update",
+                      "property": "email"
+                    },
+                    "required": true,
+                    "options": {
+                      "text": {
+                        "purpose": "plain"
+                      }
+                    }
+                  }
+                ],
+                "widgets": []
+              }
+            ]
+          },
+          "guardUnsaved": true
+        }
+      }
+    },
+    {
+      "ref": {
+        "id": "fixture-access.members.show",
+        "version": 1
+      },
+      "kitContract": "draft-only-not-a-release-digest",
+      "dependencies": [
+        {
+          "id": "kit.field.text",
+          "version": 1
+        }
+      ],
+      "modelSlots": [
+        {
+          "model": "access.members.record",
+          "slot": "record",
+          "cardinality": "one"
+        }
+      ],
+      "page": {
+        "id": "access.members.show",
+        "resource": "access.members",
+        "kind": "detail",
+        "recordKey": {
+          "model": "access.members.record",
+          "property": "member_key"
+        },
+        "title": {
+          "key": "access.members.details"
+        },
+        "layout": "workspace",
+        "detail": {
+          "record": "access.members.record",
+          "content": {
+            "sections": [
+              {
+                "id": "identity",
+                "title": {
+                  "key": "access.members.identity"
+                },
+                "fields": [
+                  {
+                    "id": "name",
+                    "type": {
+                      "id": "kit.field.text",
+                      "version": 1
+                    },
+                    "label": {
+                      "key": "access.members.name"
+                    },
+                    "value": {
+                      "model": "access.members.record",
+                      "property": "name"
+                    },
+                    "required": false,
+                    "options": {
+                      "text": {
+                        "purpose": "plain"
+                      }
+                    }
+                  },
+                  {
+                    "id": "email",
+                    "type": {
+                      "id": "kit.field.text",
+                      "version": 1
+                    },
+                    "label": {
+                      "key": "access.members.email"
+                    },
+                    "value": {
+                      "model": "access.members.record",
+                      "property": "email"
+                    },
+                    "required": false,
+                    "options": {
+                      "text": {
+                        "purpose": "plain"
+                      }
+                    }
+                  }
+                ],
+                "widgets": []
+              }
+            ]
+          },
+          "related": []
+        }
+      }
+    },
+    {
+      "ref": {
+        "id": "fixture-access.authentication.login",
+        "version": 1
+      },
+      "kitContract": "draft-only-not-a-release-digest",
+      "dependencies": [
+        {
+          "id": "kit.field.secret",
+          "version": 1
+        },
+        {
+          "id": "kit.field.text",
+          "version": 1
+        }
+      ],
+      "modelSlots": [
+        {
+          "model": "access.authentication.credentials",
+          "slot": "input",
+          "cardinality": "one"
+        }
+      ],
+      "page": {
+        "id": "access.authentication.login",
+        "resource": "access.authentication",
+        "kind": "form",
+        "title": {
+          "key": "access.login.title"
+        },
+        "layout": "public",
+        "form": {
+          "mode": "command",
+          "input": "access.authentication.credentials",
+          "content": {
+            "sections": [
+              {
+                "id": "credentials",
+                "title": {
+                  "key": "access.login.credentials"
+                },
+                "fields": [
+                  {
+                    "id": "email",
+                    "type": {
+                      "id": "kit.field.text",
+                      "version": 1
+                    },
+                    "label": {
+                      "key": "access.email"
+                    },
+                    "input": {
+                      "model": "access.authentication.credentials",
+                      "property": "email"
+                    },
+                    "required": true,
+                    "options": {
+                      "text": {
+                        "purpose": "email"
+                      }
+                    }
+                  },
+                  {
+                    "id": "password",
+                    "type": {
+                      "id": "kit.field.secret",
+                      "version": 1
+                    },
+                    "label": {
+                      "key": "access.password"
+                    },
+                    "input": {
+                      "model": "access.authentication.credentials",
+                      "property": "password"
+                    },
+                    "required": true,
+                    "options": {
+                      "secret": {
+                        "purpose": "current_password"
+                      }
+                    }
+                  }
+                ],
+                "widgets": []
+              }
+            ]
+          },
+          "guardUnsaved": false
+        }
+      }
+    }
+  ],
+  "dataResponse": {
+    "schemaRef": {
+      "id": "fixture-access.members.index",
+      "version": 1
+    },
+    "data": {
+      "rows": [
+        {
+          "member_key": "member_01",
+          "name": "Ada Example",
+          "email": "ada@example.invalid",
+          "status": "active"
+        }
+      ],
+      "query": {
+        "search": "",
+        "status": ""
+      },
+      "pagination": {
+        "mode": "cursor",
+        "limit": 50
+      }
+    },
+    "controls": {
+      "revision": "fixture-authz-revision",
+      "page": [],
+      "records": [
+        {
+          "key": "member_01",
+          "actions": [
+            {
+              "id": "access.members.index.edit",
+              "type": {
+                "id": "kit.action.navigate",
+                "version": 1
+              },
+              "label": {
+                "key": "access.members.edit"
+              },
+              "placement": "row_menu",
+              "enabled": true,
+              "target": {
+                "name": "access.members.edit",
+                "parameters": [
+                  {
+                    "name": "member",
+                    "value": "member_01"
+                  }
+                ]
+              },
+              "options": {
+                "navigate": {
+                  "destination": "access.members.edit"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "bulk": [],
+      "fields": []
+    },
+    "fieldErrors": []
+  },
+  "formResponse": {
+    "schemaRef": {
+      "id": "fixture-access.members.edit",
+      "version": 1
+    },
+    "data": {
+      "record": {
+        "member_key": "member_01",
+        "name": "Ada Example",
+        "email": "ada@example.invalid",
+        "status": "active"
+      },
+      "input": {
+        "name": "Ada Example",
+        "email": "ada@example.invalid"
+      }
+    },
+    "controls": {
+      "revision": "fixture-authz-revision",
+      "page": [],
+      "records": [
+        {
+          "key": "member_01",
+          "actions": [
+            {
+              "id": "access.members.edit.save",
+              "type": {
+                "id": "kit.action.submit",
+                "version": 1
+              },
+              "label": {
+                "key": "core.save"
+              },
+              "placement": "page_primary",
+              "enabled": true,
+              "target": {
+                "name": "access.members.update",
+                "parameters": [
+                  {
+                    "name": "member",
+                    "value": "member_01"
+                  }
+                ]
+              },
+              "options": {
+                "submit": {
+                  "input": "access.members.update"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "bulk": [],
+      "fields": [
+        {
+          "field": "name",
+          "visible": true,
+          "writable": true,
+          "required": true
+        },
+        {
+          "field": "email",
+          "visible": true,
+          "writable": true,
+          "required": true
+        }
+      ]
+    },
+    "fieldErrors": []
+  },
+  "detailResponse": {
+    "schemaRef": {
+      "id": "fixture-access.members.show",
+      "version": 1
+    },
+    "data": {
+      "record": {
+        "member_key": "member_01",
+        "name": "Ada Example",
+        "email": "ada@example.invalid",
+        "status": "active"
+      }
+    },
+    "controls": {
+      "revision": "fixture-authz-revision",
+      "page": [],
+      "records": [
+        {
+          "key": "member_01",
+          "actions": [
+            {
+              "id": "access.members.show.edit",
+              "type": {
+                "id": "kit.action.navigate",
+                "version": 1
+              },
+              "label": {
+                "key": "access.members.edit"
+              },
+              "placement": "page_primary",
+              "enabled": true,
+              "target": {
+                "name": "access.members.edit",
+                "parameters": [
+                  {
+                    "name": "member",
+                    "value": "member_01"
+                  }
+                ]
+              },
+              "options": {
+                "navigate": {
+                  "destination": "access.members.edit"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "bulk": [],
+      "fields": [
+        {
+          "field": "name",
+          "visible": true,
+          "writable": false,
+          "required": false
+        },
+        {
+          "field": "email",
+          "visible": true,
+          "writable": false,
+          "required": false
+        }
+      ]
+    },
+    "fieldErrors": []
+  },
+  "loginResponse": {
+    "schemaRef": {
+      "id": "fixture-access.authentication.login",
+      "version": 1
+    },
+    "data": {
+      "input": {
+        "email": ""
+      }
+    },
+    "controls": {
+      "revision": "fixture-public-policy-revision",
+      "page": [
+        {
+          "id": "access.authentication.login.submit",
+          "type": {
+            "id": "kit.action.submit",
+            "version": 1
+          },
+          "label": {
+            "key": "access.login.submit"
+          },
+          "placement": "page_primary",
+          "enabled": true,
+          "target": {
+            "name": "access.login.store",
+            "parameters": []
+          },
+          "options": {
+            "submit": {
+              "input": "access.authentication.credentials"
+            }
+          }
+        }
+      ],
+      "records": [],
+      "bulk": [],
+      "fields": [
+        {
+          "field": "email",
+          "visible": true,
+          "writable": true,
+          "required": true
+        },
+        {
+          "field": "password",
+          "visible": true,
+          "writable": true,
+          "required": true
+        }
+      ]
+    },
+    "fieldErrors": []
+  }
+}

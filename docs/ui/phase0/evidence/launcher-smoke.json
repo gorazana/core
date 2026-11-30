@@ -1,0 +1,12 @@
+{
+  "browser": "158.0.8127.0",
+  "errors": [],
+  "state": {
+    "ready": 99.69999999925494,
+    "errors": [],
+    "csp": [],
+    "rows": 20,
+    "initialDataScripts": 1
+  },
+  "pass": true
+}

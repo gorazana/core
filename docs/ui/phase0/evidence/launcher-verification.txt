@@ -1,0 +1,21 @@
+RUN ['gofmt', '-w', 'main.go']
+EXIT 0
+RUN ['go', 'build', '-buildvcs=false', '-o', 'phase0-server', '.']
+EXIT 0
+RUN ['node', '--check', 'scripts/run-isolated.mjs']
+EXIT 0
+RUN ['node', 'scripts/run-isolated.mjs', '--smoke']
+2026/11/29 23:25:06 READY 127.0.0.1:4389 rows=1000000 go=go1.26.11 GOMAXPROCS=2 schema="5f2dd878264185e1cf35c9676b332572ad9caecbd596e6064b536824198e229f"
+{
+  "browser": "158.0.8127.0",
+  "errors": [],
+  "state": {
+    "ready": 99.69999999925494,
+    "errors": [],
+    "csp": [],
+    "rows": 20,
+    "initialDataScripts": 1
+  },
+  "pass": true
+}
+EXIT 0

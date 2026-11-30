@@ -107,16 +107,43 @@ jobs:
           path: ${{ steps.verify.outputs.verification_logs }}
           retention-days: 7
 
+  ui_contract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ secrets.GORAZANA_CI_TOKEN || secrets.GORAZANA_READ_TOKEN }}
+      GOTOOLCHAIN: local
+      GOWORK: 'off'
+      GOMAXPROCS: '2'
+      GOFLAGS: '-p=2'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
+        with:
+          go-version: '1.26.11'
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: ui/verification/package-lock.json
+      - name: Install pinned contract verification tools
+        run: npm ci --prefix ui/verification --ignore-scripts
+      - name: Verify concrete UI contracts and response adoption
+        run: bash .github/scripts/verify-ui-contract.sh
+
   # The v0.2.0 release requires an explicit [release:v0.2.0] main commit.
-  # Both verification jobs must pass for that exact commit before tagging.
+  # All verification jobs must pass for that exact commit before tagging.
   tag_v020:
-    needs: [go, packages]
+    needs: [go, packages, ui_contract]
     if: >-
       github.event_name == 'push' &&
       github.repository == 'gorazana/core' &&
       github.ref == 'refs/heads/main' &&
       contains(github.event.head_commit.message, '[release:v0.2.0]') &&
-      needs.go.result == 'success' && needs.packages.result == 'success'
+      needs.go.result == 'success' && needs.packages.result == 'success' &&
+      needs.ui_contract.result == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

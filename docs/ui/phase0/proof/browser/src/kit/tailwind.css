@@ -1,0 +1,9 @@
+@import "tailwindcss" prefix(ui) source(none);
+@source "./Styling.tsx";
+@theme inline {
+  --color-background: var(--ui-kit-background);
+  --color-foreground: var(--ui-kit-foreground);
+  --color-primary: var(--ui-kit-primary);
+  --color-primary-foreground: var(--ui-kit-primary-foreground);
+  --radius-control: var(--ui-radius-control);
+}

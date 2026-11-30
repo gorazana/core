@@ -1,0 +1,30 @@
+.page { max-width: var(--ui-container-wide); margin: var(--ui-space-0) auto; padding: var(--ui-layout-gutter); display: grid; gap: var(--ui-space-4); }
+.header { display: flex; gap: var(--ui-space-3); justify-content: space-between; align-items: center; flex-wrap: wrap; }
+.title { margin: var(--ui-space-0); font-size: var(--ui-text-display-sm); line-height: var(--ui-leading-tight); font-weight: var(--ui-weight-semibold); }
+.muted { margin: var(--ui-space-0); color: var(--ui-muted); }
+.panel { background: var(--ui-kit-card); border: var(--ui-border-width) solid var(--ui-kit-border); border-radius: var(--ui-radius-panel); padding: var(--ui-panel-padding); display: grid; gap: var(--ui-space-3); }
+.toolbar { display: flex; align-items: center; gap: var(--ui-space-3); flex-wrap: wrap; }
+.button { min-height: var(--ui-control-height); border: var(--ui-border-width) solid var(--ui-stroke); border-radius: var(--ui-kit-radius); background: var(--ui-surface); color: var(--ui-ink); padding: var(--ui-control-padding-y) var(--ui-control-padding-x); transition: background-color var(--ui-duration-control) var(--ui-ease-standard); }
+.primary { background: var(--ui-kit-primary); color: var(--ui-kit-primary-foreground); border-color: var(--ui-kit-primary); }
+.field { display: grid; gap: var(--ui-space-2); }
+.input { min-height: var(--ui-field-height); padding: var(--ui-control-padding-y) var(--ui-control-padding-x); border: var(--ui-border-width) solid var(--ui-kit-input); border-radius: var(--ui-radius-control); background: var(--ui-kit-card); color: var(--ui-kit-foreground); }
+.label { font-weight: var(--ui-weight-medium); }
+.fieldLine { display: flex; gap: var(--ui-space-2); align-items: center; }
+.checkbox { width: var(--ui-layout-target-min); height: var(--ui-layout-target-min); border: var(--ui-border-width) solid var(--ui-stroke); background: var(--ui-surface); color: var(--ui-ink); border-radius: var(--ui-radius-sm); padding: var(--ui-space-0); }
+.tableRegion { overflow: auto; height: calc(var(--ui-control-height) * 13); border: var(--ui-border-width) solid var(--ui-line); border-radius: var(--ui-radius-panel); scrollbar-gutter: stable; }
+.table { border-collapse: collapse; width: 100%; min-width: var(--ui-container-form); table-layout: fixed; }
+.table th, .table td { text-align: start; padding: var(--ui-space-0) var(--ui-space-3); height: var(--ui-control-height); border-bottom: var(--ui-border-width) solid var(--ui-line); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.table thead { position: sticky; top: var(--ui-space-0); background: var(--ui-chrome); z-index: var(--ui-z-sticky); }
+.table th:first-child { width: var(--ui-layout-table-actions); }
+.table tr[data-selected="true"] { background: var(--ui-soft); }
+.table tr[data-ui-gap] td { height: inherit; padding: var(--ui-space-0); border: none; }
+.status { display: inline-flex; border-radius: var(--ui-radius-pill); padding: var(--ui-space-0) var(--ui-space-2); background: var(--ui-success-soft); color: var(--ui-success); font-size: var(--ui-text-small); }
+.status[data-meaning="warning"] { background: var(--ui-warning-soft); color: var(--ui-warning); }
+.status[data-meaning="neutral"] { background: var(--ui-chrome); color: var(--ui-muted); }
+.empty { padding: var(--ui-space-8); text-align: center; }
+.footer { display: flex; justify-content: space-between; align-items: center; gap: var(--ui-space-3); flex-wrap: wrap; }
+.dialog { color: var(--ui-ink); background: var(--ui-surface); border: var(--ui-border-width) solid var(--ui-stroke); border-radius: var(--ui-radius-panel); padding: var(--ui-panel-padding); max-width: var(--ui-container-form); width: calc(100% - var(--ui-space-8)); }
+.dialog::backdrop { background: var(--ui-overlay); }
+.overlay { position: fixed; inset: var(--ui-space-0); background: var(--ui-overlay); z-index: var(--ui-z-dialog); }
+.radixDialog { position: fixed; top: 50%; left: 50%; transform: translate(-50%,-50%); z-index: var(--ui-z-dialog); }
+.error { color: var(--ui-danger); min-height: var(--ui-control-height); }

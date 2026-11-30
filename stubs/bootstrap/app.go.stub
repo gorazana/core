@@ -15,6 +15,7 @@ import (
 	coredatabase "github.com/gorazana/core/database"
 	"github.com/gorazana/core/facades"
 	"github.com/gorazana/core/module"
+	"github.com/gorazana/core/uihttp"
 )
 
 func Boot() contractsfoundation.Application { return Setup().Create() }
@@ -25,6 +26,9 @@ func Setup() contractsfoundation.ApplicationBuilder {
 		WithRouting(module.RegisterRoutes).
 		WithCallback(func() {
 			module.Finalize()
+			if err := uihttp.Finalize(); err != nil {
+				panic(err)
+			}
 			refuseProductionCommand()
 		}).
 		WithMiddleware(Middleware).
@@ -51,8 +55,12 @@ func configure() {
 		panic(err)
 	}
 	module.Reset(c.Owners...)
+	uihttp.Reset()
 	module.Current().SetDescriptors(modules)
 	module.Current().SetModules(module.DescribeModules(modules))
+	if err := module.Current().CollectUIDescriptions(modules); err != nil {
+		panic(err)
+	}
 	// Retained tables of removed modules stay known to the tenant store.
 	module.Current().RetiredTables(RetiredModules()...)
 	module.Current().PurgedTables(PurgedTables()...)

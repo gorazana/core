@@ -1,0 +1,22 @@
+{
+  "files": 257,
+  "classification": {
+    "standard": 250,
+    "special": 7
+  },
+  "roles": {
+    "page": 247,
+    "alias": 2,
+    "component": 8
+  },
+  "pageKinds": {
+    "dashboard": 15,
+    "list": 111,
+    "settings": 27,
+    "detail": 64,
+    "wizard": 6,
+    "special": 7,
+    "form": 17
+  },
+  "moduleCount": 44
+}

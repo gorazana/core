@@ -1,0 +1,17 @@
+{
+  "collision": {
+    "pass": true,
+    "contenderExit": 1,
+    "existingServerPreserved": true
+  },
+  "signal": {
+    "pass": true,
+    "signalSent": "SIGTERM",
+    "exit": {
+      "code": 1,
+      "signal": null
+    },
+    "ownedPortClosed": true,
+    "elapsedMs": 1430
+  }
+}

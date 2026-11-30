@@ -1,0 +1,172 @@
+{
+  "kitId": "example.ui",
+  "buildId": "0.1.0",
+  "contractDigest": "f6903dad323d95ac75b00faab2a25426453cc34495f4de5966c38b7c9bc1b6b4",
+  "schemaVersions": [
+    1,
+    2
+  ],
+  "types": [
+    {
+      "ref": {
+        "id": "example.editor.workspace",
+        "version": 1
+      },
+      "family": "page",
+      "accepts": null,
+      "cardinality": "one",
+      "minimumSchema": 1,
+      "secret": false,
+      "actionSlots": [
+        {
+          "name": "document.publish",
+          "scope": "page",
+          "accepts": [
+            {
+              "id": "kit.action.command",
+              "version": 1
+            }
+          ]
+        },
+        {
+          "name": "document.save",
+          "scope": "page",
+          "accepts": [
+            {
+              "id": "kit.action.command",
+              "version": 1
+            }
+          ]
+        }
+      ],
+      "optionsContract": "554d3ac3aee3ca583cb234ccb923683824083115aa5bdbe8997fd1c8cb27cf0c"
+    },
+    {
+      "ref": {
+        "id": "example.phone.field",
+        "version": 1
+      },
+      "family": "field",
+      "accepts": [
+        "string"
+      ],
+      "cardinality": "one",
+      "minimumSchema": 1,
+      "secret": false,
+      "actionSlots": null,
+      "optionsContract": "39299682e4d31ce41244a83799fad1cc3687f9a368166f6f327fad091758da98"
+    },
+    {
+      "ref": {
+        "id": "kit.action.command",
+        "version": 1
+      },
+      "family": "action",
+      "accepts": null,
+      "minimumSchema": 1,
+      "secret": false,
+      "actionSlots": null,
+      "optionsContract": "7d810616f835c3c1a4cc2d5416fc7e8b8f3568e4273dc4622a7cfdec8da94509"
+    },
+    {
+      "ref": {
+        "id": "kit.action.open_page",
+        "version": 1
+      },
+      "family": "action",
+      "accepts": null,
+      "minimumSchema": 1,
+      "secret": false,
+      "actionSlots": null,
+      "optionsContract": "9a314771e87794d538eb8687e2526ca0fa58bc2a21457fe47c44f96c9b108cae"
+    },
+    {
+      "ref": {
+        "id": "kit.column.number",
+        "version": 1
+      },
+      "family": "column",
+      "accepts": [
+        "integer"
+      ],
+      "cardinality": "one",
+      "minimumSchema": 1,
+      "secret": false,
+      "actionSlots": null,
+      "optionsContract": "8f0a0f267b2bf869a4d9c24a5f28cfcf617fc2b6ea70caf8c475c4b85a696fca"
+    },
+    {
+      "ref": {
+        "id": "kit.column.text",
+        "version": 1
+      },
+      "family": "column",
+      "accepts": [
+        "string"
+      ],
+      "cardinality": "one",
+      "minimumSchema": 1,
+      "secret": false,
+      "actionSlots": null,
+      "optionsContract": "608ed4db20f0b175402f89196cc603244da96bf7941407a24f4c8676dc651bf4"
+    },
+    {
+      "ref": {
+        "id": "kit.field.secret",
+        "version": 1
+      },
+      "family": "field",
+      "accepts": [
+        "string"
+      ],
+      "cardinality": "one",
+      "minimumSchema": 1,
+      "secret": true,
+      "actionSlots": null,
+      "optionsContract": "fbe6d159852aef9b3e535762308bcd5156aa200695c1e1ff6e094b9bd2667f61"
+    },
+    {
+      "ref": {
+        "id": "kit.field.text",
+        "version": 1
+      },
+      "family": "field",
+      "accepts": [
+        "string"
+      ],
+      "cardinality": "one",
+      "minimumSchema": 1,
+      "secret": false,
+      "actionSlots": null,
+      "optionsContract": "1c29f0fe03cdd89d6181e88d490a6f264f3c1ae3f3227ed9da6738acdc9c5ee3"
+    },
+    {
+      "ref": {
+        "id": "kit.filter.search",
+        "version": 1
+      },
+      "family": "filter",
+      "accepts": [
+        "string"
+      ],
+      "cardinality": "one",
+      "minimumSchema": 1,
+      "secret": false,
+      "actionSlots": null,
+      "optionsContract": "32a073cbf9bd7aa1059b6c674dfc52f0ca7328a146d19c8f84d99783eca20578"
+    },
+    {
+      "ref": {
+        "id": "kit.widget.stat",
+        "version": 1
+      },
+      "family": "widget",
+      "accepts": null,
+      "cardinality": "one",
+      "minimumSchema": 1,
+      "secret": false,
+      "actionSlots": null,
+      "optionsContract": "eac45dfbad41efc936ea6b447af57bd5a7e771a1fc269d9921778329b3ef69f0"
+    }
+  ]
+}

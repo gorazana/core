@@ -1,0 +1,10 @@
+{
+  "pass": true,
+  "sourceCommit": "d1e7d9d1d755615f44a76e916f890f6414802610",
+  "files": 257,
+  "capturedGitTreeExit": 0,
+  "exactOrderedEquality": true,
+  "allPinnedPageSourcesPresent": true,
+  "routeDiscoveryPerformed": false,
+  "note": "Compared to the successful pinned git ls-tree capture made before the remote host became unavailable."
+}
