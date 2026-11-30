@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+
+	"golang.org/x/mod/semver"
 )
 
 // Name defaults legacy applications without a declaration to npm.
@@ -19,63 +21,46 @@ func Name(root string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var manifest struct{ PackageManager string }
-	if err = json.Unmarshal(raw, &manifest); err != nil {
-		return "", err
+	fields, err := objectFields(raw)
+	if err != nil {
+		return "", fmt.Errorf("read package.json: %w", err)
 	}
-	name, _, _ := strings.Cut(manifest.PackageManager, "@")
-	if name == "" {
-		name = "npm"
+	for _, field := range fields {
+		if field.name != "packageManager" {
+			continue
+		}
+		var declaration string
+		if err := json.Unmarshal(field.value, &declaration); err != nil {
+			return "", fmt.Errorf("packageManager must declare npm or pnpm at an exact version: %w", err)
+		}
+		return declarationName(declaration)
 	}
-	if name != "npm" && name != "pnpm" {
-		return "", fmt.Errorf("unsupported package manager %q; choose npm or pnpm", name)
+	return "npm", nil
+}
+
+// ValidateDeclaration accepts npm or pnpm pinned to a complete semantic version.
+// Call it before creating an application or starting package-manager setup.
+func ValidateDeclaration(declaration string) error {
+	_, err := declarationName(declaration)
+	return err
+}
+
+func declarationName(declaration string) (string, error) {
+	name, version, ok := strings.Cut(declaration, "@")
+	base, _, _ := strings.Cut(version, "-")
+	base, _, _ = strings.Cut(base, "+")
+	if !ok || (name != "npm" && name != "pnpm") || strings.Count(base, ".") != 2 || !semver.IsValid("v"+version) {
+		return "", fmt.Errorf("invalid package manager declaration %q; use npm@<exact-version> or pnpm@<exact-version>", declaration)
 	}
 	return name, nil
 }
 
-// Record preserves the existing template formatting and records the exact
-// manager version. Nested template scripts follow the selected manager.
-func Record(root, declaration string) error {
-	name, version, ok := strings.Cut(declaration, "@")
-	if !ok || version == "" || (name != "npm" && name != "pnpm") {
-		return fmt.Errorf("invalid package manager declaration %q", declaration)
-	}
-	path := filepath.Join(root, "package.json")
-	raw, err := os.ReadFile(path)
-	if err != nil {
-		return err
-	}
-	var manifest map[string]json.RawMessage
-	if err = json.Unmarshal(raw, &manifest); err != nil {
-		return err
-	}
-	if manifest == nil {
-		return fmt.Errorf("package.json must be an object")
-	}
-	if _, exists := manifest["packageManager"]; exists {
-		return fmt.Errorf("package.json already declares a package manager")
-	}
-	value, _ := json.Marshal(declaration)
-	text := strings.TrimSpace(string(raw))
-	separator := ","
-	if len(manifest) == 0 {
-		separator = ""
-	}
-	text = "{\n  \"packageManager\": " + string(value) + separator + text[1:]
-	if name == "pnpm" {
-		// These literal commands are from the newly installed core template.
-		text = strings.ReplaceAll(text, "npm run ", "pnpm run ")
-	}
-	if !json.Valid([]byte(text)) {
-		return fmt.Errorf("could not record packageManager")
-	}
-	return os.WriteFile(path, []byte(text+"\n"), 0644)
-}
-
-// Argv maps fixed CLI-owned arguments to Windows command shims.
+// Argv maps fixed CLI-owned arguments to Windows command shims. Arguments must
+// be literal CLI tokens, never shell commands or untrusted values. AutoRun and
+// delayed expansion are disabled when invoking the Windows batch shims.
 func Argv(manager string, args ...string) []string {
 	if runtime.GOOS == "windows" {
-		return append([]string{"cmd.exe", "/d", "/c", manager}, args...)
+		return append([]string{"cmd.exe", "/d", "/v:off", "/c", manager}, args...)
 	}
 	return append([]string{manager}, args...)
 }

@@ -9,6 +9,8 @@ import (
 	"github.com/gorazana/core/internal/appinit"
 	"github.com/gorazana/core/internal/apppackages"
 	"github.com/gorazana/core/internal/clioutput"
+	"github.com/gorazana/core/internal/privateaccess"
+	"github.com/gorazana/core/profiles"
 	"github.com/spf13/cobra"
 )
 
@@ -82,6 +84,29 @@ func (c *console) create(cmd *cobra.Command, args []string) error {
 	}
 	o := appinit.Options{PackageManager: pm + "@" + strings.TrimSpace(pmVersion), Dir: dir, Core: core, Storage: storage, SkipFrontend: skip || frontend == "skip"}
 	o.Version = version()
+	if _, err := os.Lstat(dir); err == nil {
+		return fmt.Errorf("application directory %s already exists", dir)
+	} else if !os.IsNotExist(err) {
+		return err
+	}
+	remote, err := apppackages.PrivateDownloads("", extra)
+	if err != nil {
+		return err
+	}
+	if profile != "bare" {
+		selected, err := profiles.Load(profile)
+		if err != nil {
+			return err
+		}
+		o.Version = selected.Core
+		remote = append(remote, selected.Packages...)
+	}
+	if core == "" {
+		remote = append([]string{privateaccess.Org + "core@" + o.Version}, remote...)
+	}
+	if err := privateaccess.Check(cmd.Context(), remote); err != nil {
+		return err
+	}
 	if err := c.step("Creating application", func() error {
 		if profile == "bare" {
 			return appinit.Create(o)
@@ -97,7 +122,7 @@ func (c *console) create(cmd *cobra.Command, args []string) error {
 	}
 	fmt.Fprintf(c.out, "Application ready in %s.\n", dir)
 	if o.SkipFrontend {
-		fmt.Fprintf(c.out, "Install frontend dependencies with %s, then run gorazana build in the application directory.\n", map[string]string{"npm": "npm ci", "pnpm": "pnpm install --frozen-lockfile"}[pm])
+		fmt.Fprintln(c.out, "Run gorazana build in the application directory to install dependencies and build the frontend.")
 	}
 	fmt.Fprintln(c.out, "Start the application with gorazana serve from its directory.")
 	return nil

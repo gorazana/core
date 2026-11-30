@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/gorazana/core/console/moduletools/catalogue"
+	"github.com/gorazana/core/internal/clioutput"
 	"github.com/gorazana/core/internal/packagemanager"
 	"github.com/gorazana/core/module"
 	"golang.org/x/mod/modfile"
@@ -186,6 +187,11 @@ func Add(options Options, inputs []string) error {
 			return true, fmt.Errorf("packages installed; migration failed: %w; resolve the migration error and rerun go run . artisan migrate", err)
 		}
 		fmt.Fprintln(m.output, "Packages installed.")
+		for _, pkg := range ordered {
+			for _, name := range slices.Sorted(maps.Keys(pkg.Manifest.Facades)) {
+				fmt.Fprintf(m.output, "  %s/facades.%s() resolves %s\n", pkg.ModulePath, name, pkg.Manifest.Facades[name])
+			}
+		}
 		return true, nil
 	})
 }
@@ -389,6 +395,9 @@ func newManager(options Options) (*manager, error) {
 	}
 	if !info.IsDir() {
 		return nil, fmt.Errorf("%s is not an application directory", root)
+	}
+	if _, err := packagemanager.Name(root); err != nil {
+		return nil, err
 	}
 	run := options.Run
 	if run == nil {
@@ -703,12 +712,19 @@ func pathsOverlap(a, b string) bool {
 	return inside(a, b) || inside(b, a)
 }
 func (m *manager) newCommand(name string, args ...string) *exec.Cmd {
-	cmd := exec.Command(name, args...)
+	argv, err := packagemanager.Resolve(m.root, name, args...)
+	if err != nil {
+		cmd := clioutput.CommandContext(clioutput.Context(), name, args...)
+		cmd.Err = err
+		return cmd
+	}
+	cmd := clioutput.CommandContext(clioutput.Context(), argv[0], argv[1:]...)
 	cmd.Dir = m.root
 	cmd.Env = append(os.Environ(), "GOWORK=off", "GOTOOLCHAIN=local", "GIT_TERMINAL_PROMPT=0")
 	if m.goFlags != "" {
 		cmd.Env = append(cmd.Env, "GOFLAGS="+m.goFlags)
 	}
+	clioutput.Child(cmd)
 	return cmd
 }
 
@@ -738,7 +754,11 @@ func (m *manager) command(label, name string, args ...string) error {
 	fmt.Fprintf(m.output, "  %s...\n", label)
 	var output commandLog
 	cmd := m.newCommand(name, args...)
-	cmd.Stdout, cmd.Stderr = &output, &output
+	stream := io.Writer(&output)
+	if clioutput.Verbose() {
+		stream = io.MultiWriter(m.output, &output)
+	}
+	cmd.Stdout, cmd.Stderr = stream, stream
 	if err := m.run(cmd); err != nil {
 		return fmt.Errorf("%s in %s failed: %w\n%s", strings.Join(append([]string{name}, args...), " "), m.root, err, output.String())
 	}

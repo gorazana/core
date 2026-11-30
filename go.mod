@@ -4,6 +4,7 @@ go 1.26.11
 
 require (
 	github.com/charmbracelet/lipgloss v1.1.0
+	github.com/gofrs/flock v0.12.1
 	github.com/goravel/framework v1.18.0
 	github.com/goravel/gin v1.18.0
 	github.com/goravel/inertia v1.18.0

@@ -3,7 +3,6 @@ package main
 import (
 	"fmt"
 	"io"
-	"os/exec"
 	"strings"
 
 	"github.com/gorazana/core/installer"
@@ -56,6 +55,7 @@ func (c *console) operations(root *cobra.Command) {
 	}
 	up := command(root, "app", "upgrade", "Upgrade the application's core dependency and published files", "", []string{"upgrade --to v0.6.0 --dry-run", "upgrade --to v0.6.0"}, cobra.NoArgs, step("Upgrading application", upgradeApp))
 	up.Flags().String("to", "", "Target core version")
+	up.Flags().String("dir", ".", "Application directory")
 	up.Flags().Bool("dry-run", false, "Show the upgrade plan")
 	pkg := command(root, "packages", "new-package <key>", "Scaffold a standalone module package", "key   New package key", []string{"new-package notes --group records", "new-package invoices --group records --storage tenant"}, cobra.ExactArgs(1), step("Creating package", newPackage))
 	f = pkg.Flags()
@@ -94,10 +94,9 @@ func (c *console) operations(root *cobra.Command) {
 			dir, _ := cmd.Flags().GetString("dir")
 			for _, argv := range spec.commands {
 				err := c.step(strings.Join(argv, " "), func() error {
-					child := exec.CommandContext(cmd.Context(), argv[0], argv[1:]...)
+					child := clioutput.CommandContext(cmd.Context(), argv[0], argv[1:]...)
 					child.Dir = dir
-					clioutput.Child(child)
-					if err := child.Run(); err != nil {
+					if err := clioutput.Run(child); err != nil {
 						return fmt.Errorf("%s: %w", strings.Join(argv, " "), err)
 					}
 					return nil

@@ -3,6 +3,14 @@ Gorazana CLI v0.6.0 (core v0.6.0, Goravel 1.18.0)
 Usage
   gorazana [flags] [command]
 
+Options
+  -h, --help             Show command help
+      --no-ansi          Disable ANSI styling
+  -n, --no-interaction   Disable interactive prompts
+  -q, --quiet            Suppress progress output
+  -v, --verbose count    Show subprocess output (-vv adds commands, -vvv adds paths)
+  -V, --version          Print the CLI and core versions
+
 Available commands
 
 App
@@ -26,11 +34,7 @@ Packages
   upgrade-package   Migrate the current package to its next major version
 
 Test bench
-  testbench add     Link one or more local packages
-  testbench init    Create a marked test application
-  testbench reset   Remove the marked test application
-  testbench serve   Serve the test application on localhost
-  testbench test    Run a package's checks in the test application
+  testbench         Manage a disposable package test application
 
 Self
   doctor            Check build tools and private module access
@@ -42,14 +46,6 @@ Other
   completion        Generate shell completion code
   help              Read help for a command
   list              List commands by group
-
-Global options
-  -h, --help             Show command help
-      --no-ansi          Disable ANSI styling
-  -n, --no-interaction   Disable interactive prompts
-  -q, --quiet            Suppress progress output
-  -v, --verbose count    Show subprocess output (-vv adds commands, -vvv adds paths)
-  -V, --version          Print the CLI and core versions
 
 Examples
   gorazana new store

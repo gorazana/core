@@ -16,6 +16,7 @@ import (
 	"strings"
 
 	"github.com/gorazana/core/internal/apppackages"
+	"github.com/gorazana/core/internal/clioutput"
 	"github.com/gorazana/core/internal/corecompat"
 	"golang.org/x/mod/modfile"
 	"golang.org/x/mod/module"
@@ -165,6 +166,7 @@ func migratePackage(root, target string) error {
 		cmd.Dir = root
 		cmd.Stdout = os.Stdout
 		cmd.Stderr = os.Stderr
+		clioutput.Child(cmd)
 		if err := cmd.Run(); err != nil {
 			failures = append(failures, fmt.Errorf("go %s: %w", stage, err))
 		}

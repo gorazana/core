@@ -14,22 +14,29 @@ import (
 	metadata "github.com/gorazana/core/console/moduletools/catalogue"
 	"github.com/gorazana/core/internal/appinit"
 	"github.com/gorazana/core/internal/apppackages"
+	"github.com/gorazana/core/internal/corecompat"
 	catalogue "github.com/gorazana/core/module"
+	"github.com/gorazana/core/testbench/standins"
 	"golang.org/x/mod/modfile"
 	"golang.org/x/mod/module"
 )
 
 type localPackage struct {
-	Key            string                `json:"key"`
-	Group          string                `json:"defaultGroup"`
-	Requires       metadata.Dependencies `json:"requires"`
-	Provides       metadata.Provides     `json:"provides"`
-	UI             map[string][]string   `json:"-"`
-	Permissions    []string              `json:"permissions"`
-	fixture        bool
-	Kind           string          `json:"kind"`
-	Target         metadata.Target `json:"target"`
-	dir, mod, name string
+	Core            string                `json:"core,omitempty"`
+	Key             string                `json:"key"`
+	Group           string                `json:"defaultGroup"`
+	Requires        metadata.Dependencies `json:"requires"`
+	RuntimeRequires []string              `json:"runtimeRequires"`
+	Routes          metadata.Routes       `json:"routes"`
+	LegacyNames     []string              `json:"legacyNames"`
+	tenantRoutes    []string
+	Provides        metadata.Provides   `json:"provides"`
+	UI              map[string][]string `json:"-"`
+	Permissions     []string            `json:"permissions"`
+	fixture         bool
+	Kind            string          `json:"kind"`
+	Target          metadata.Target `json:"target"`
+	dir, mod, name  string
 }
 
 func modulePath(dir string) (string, error) {
@@ -50,11 +57,8 @@ func modulePath(dir string) (string, error) {
 
 func readPackage(dir string) (localPackage, error) {
 	var p localPackage
-	abs, err := filepath.Abs(dir)
-	if err != nil {
-		return p, err
-	}
-	p.dir, err = filepath.EvalSymlinks(abs)
+	var err error
+	p.dir, err = resolveCheckout(dir)
 	if err != nil {
 		return p, err
 	}
@@ -64,6 +68,18 @@ func readPackage(dir string) (localPackage, error) {
 	}
 	if err = json.Unmarshal(raw, &p); err != nil {
 		return p, fmt.Errorf("%s/module.json: %w", p.dir, err)
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &fields); err != nil {
+		return p, err
+	}
+	if value, present := fields["core"]; present {
+		if err := json.Unmarshal(value, &p.Core); err != nil || strings.TrimSpace(p.Core) == "" {
+			return p, fmt.Errorf("%s/module.json: core must be a non-empty version range", p.dir)
+		}
+		if err := corecompat.Validate(p.Core); err != nil {
+			return p, fmt.Errorf("%s/module.json: %w", p.dir, err)
+		}
 	}
 	p.UI, err = metadata.DecodeManifestUI(bytes.NewReader(raw))
 	if err != nil {
@@ -145,7 +161,7 @@ func linkPackage(app string, p localPackage) error {
 	dest := filepath.Join(group, p.Key)
 	target, err := os.Readlink(dest)
 	if os.IsNotExist(err) {
-		return os.Symlink(p.dir, dest)
+		return linkDirectory(p.dir, dest)
 	}
 	if err != nil {
 		return fmt.Errorf("module path %s already exists and is not a link: %w", dest, err)
@@ -171,16 +187,36 @@ func linkPackage(app string, p localPackage) error {
 	}
 	defer os.RemoveAll(stage)
 	next := filepath.Join(stage, "link")
-	if err = os.Symlink(p.dir, next); err != nil {
+	if err = linkDirectory(p.dir, next); err != nil {
 		return err
 	}
 	return os.Rename(next, dest)
 }
 
 func addPackages(app string, dirs []string, execute executor) (err error) {
+	guard := filepath.Join(app, ".gorazana-packages.lock")
+	file, err := os.OpenFile(guard, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+	if os.IsExist(err) {
+		return fmt.Errorf("another package operation owns %s; inspect the bench before removing a stale lock", guard)
+	}
+	if err != nil {
+		return err
+	}
+	defer func() { file.Close(); os.Remove(guard) }()
 	selected, ordered, err := selectPackages(app, dirs)
 	if err != nil {
 		return err
+	}
+	for _, p := range ordered {
+		if p.Core != "" {
+			version, err := corecompat.AppVersion(app)
+			if err != nil {
+				return err
+			}
+			if err = corecompat.Check(p.Key, p.Core, version); err != nil {
+				return err
+			}
+		}
 	}
 	for _, p := range ordered {
 		if p.fixture {
@@ -210,6 +246,11 @@ func addPackages(app string, dirs []string, execute executor) (err error) {
 		}
 		targetPackages = append(targetPackages, apppackages.TargetPackage{Key: p.Key, Dir: p.dir, Kind: p.Kind, Target: p.Target})
 	}
+	finishFiles, err := apppackages.WatchBenchFiles(app, "go.mod", "go.sum", "bootstrap/modules.go", standins.ConfigName, "tygo.yaml", "tsconfig.json", "core/resources", "public/build", "public/site.webmanifest", "vitest.setup.ts")
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, finishFiles(err == nil)) }()
 	finishTargets, err := apppackages.PublishBenchTargets(app, appModule, targetPackages)
 	if err != nil {
 		return err
@@ -219,12 +260,18 @@ func addPackages(app string, dirs []string, execute executor) (err error) {
 	if err != nil {
 		return err
 	}
+	var links benchLinks
+	defer func() {
+		if err != nil {
+			err = errors.Join(err, links.restore())
+		}
+	}()
 	tenantFixture, err := publishFixtures(app, ordered)
 	if err != nil {
 		return err
 	}
 	for _, p := range selected {
-		if err = linkPackage(app, p); err != nil {
+		if err = links.install(app, p); err != nil {
 			return err
 		}
 		version := "v0.0.0"
@@ -268,12 +315,15 @@ func writeModules(name string, data []byte) error {
 	if !info.Mode().IsRegular() {
 		return fmt.Errorf("%s must be a regular file", name)
 	}
-	f, err := os.CreateTemp(filepath.Dir(name), ".modules-")
+	return writeAtomic(name, data, info.Mode().Perm())
+}
+func writeAtomic(name string, data []byte, mode os.FileMode) error {
+	f, err := os.CreateTemp(filepath.Dir(name), ".bench-")
 	if err != nil {
 		return err
 	}
 	defer os.Remove(f.Name())
-	if err = f.Chmod(info.Mode().Perm()); err == nil {
+	if err = f.Chmod(mode); err == nil {
 		_, err = f.Write(data)
 	}
 	closeErr := f.Close()
@@ -337,7 +387,9 @@ func testPackage(app, dir string, execute executor) error {
 	if workers == "" {
 		workers = "2"
 	}
-	args := []string{"vitest", "run", filepath.ToSlash(linked), "--maxWorkers=" + workers, "--minWorkers=1"}
+	// A checkout owns its .testbench, which links the checkout back into the app.
+	// Exclude that recursive subtree so only the package's own tests are selected.
+	args := []string{"vitest", "run", filepath.ToSlash(linked), "--exclude", "**/.testbench/**", "--maxWorkers=" + workers, "--minWorkers=1"}
 	// A target can provide only Go entry points/build files. Preserve ordinary
 	// module test behavior while allowing that explicit target-only case.
 	if p.Kind == "target" && len(p.UI[metadata.DefaultUIKit]) == 0 {

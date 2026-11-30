@@ -1,11 +1,16 @@
 package main
 
 import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"io"
 	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestRunArgumentMapping(t *testing.T) {
@@ -40,6 +45,148 @@ func TestRunArgumentMapping(t *testing.T) {
 	}
 	if validateDev("unknown", false) == nil || validateDev("server", true) == nil {
 		t.Fatal("accepted incompatible options")
+	}
+}
+
+func selectedManagerFixture(t *testing.T) (string, string) {
+	t.Helper()
+	manager := os.Getenv("GORAZANA_TEST_PM")
+	if manager == "" {
+		manager = "npm"
+	}
+	if manager != "npm" && manager != "pnpm" {
+		t.Fatalf("unsupported fixture package manager %q", manager)
+	}
+	version, ok := systemProbe(context.Background())(manager, "--version")
+	if !ok || version == "" {
+		t.Fatalf("install %s to run the selected-manager execution tests", manager)
+	}
+	dir := cliFixture(t)
+	manifestPath := filepath.Join(dir, "package.json")
+	raw, err := os.ReadFile(manifestPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var manifest map[string]any
+	if err = json.Unmarshal(raw, &manifest); err != nil {
+		t.Fatal(err)
+	}
+	manifest["packageManager"] = manager + "@" + version
+	raw, err = json.Marshal(manifest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(manifestPath, raw, 0644); err != nil {
+		t.Fatal(err)
+	}
+	script := filepath.Join(dir, "fixture.cjs")
+	raw, err = os.ReadFile(script)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw = []byte(strings.ReplaceAll(string(raw), "fs.writeFileSync(name+'.ready','ready');", "fs.writeFileSync(name+'.ready',process.env.npm_config_user_agent||'');"))
+	if err = os.WriteFile(script, raw, 0644); err != nil {
+		t.Fatal(err)
+	}
+	return dir, manager
+}
+
+func TestDevDeclaredManagerReloadsGoProcesses(t *testing.T) {
+	t.Setenv("APP_ENV", "local")
+	dir, manager := selectedManagerFixture(t)
+	sourcePath := filepath.Join(dir, "main.go")
+	source, err := os.ReadFile(sourcePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeGeneration := func(generation string) {
+		t.Helper()
+		updated := strings.ReplaceAll(string(source), `[]byte("ready")`, `[]byte("`+generation+`")`)
+		if err := os.WriteFile(sourcePath, []byte(updated), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeGeneration("first")
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	done := make(chan error, 1)
+	c := console{out: io.Discard, err: os.Stderr}
+	go func() { done <- c.develop(ctx, dir, ""); close(done) }()
+	defer func() {
+		cancel()
+		select {
+		case <-done:
+		case <-time.After(30 * time.Second):
+			t.Error("development processes did not stop")
+		}
+	}()
+	waitGeneration := func(generation string) {
+		t.Helper()
+		ticker := time.NewTicker(100 * time.Millisecond)
+		defer ticker.Stop()
+		for {
+			server, _ := os.ReadFile(filepath.Join(dir, "server.ready"))
+			worker, _ := os.ReadFile(filepath.Join(dir, "worker.ready"))
+			vite, _ := os.ReadFile(filepath.Join(dir, "vite.ready"))
+			if string(server) == generation && string(worker) == generation && strings.HasPrefix(string(vite), manager+"/") {
+				return
+			}
+			select {
+			case err := <-done:
+				t.Fatalf("development exited before %s generation: %v", generation, err)
+			case <-ctx.Done():
+				t.Fatalf("%s generation timed out: server=%q worker=%q vite=%q", generation, server, worker, vite)
+			case <-ticker.C:
+			}
+		}
+	}
+	waitGeneration("first")
+	writeGeneration("second")
+	waitGeneration("second")
+	cancel()
+	if err = <-done; err != nil {
+		t.Fatal(err)
+	}
+}
+
+type compilerDiagnosticWriter struct {
+	bytes.Buffer
+	wrote chan struct{}
+}
+
+func (w *compilerDiagnosticWriter) Write(data []byte) (int, error) {
+	n, err := w.Buffer.Write(data)
+	select {
+	case w.wrote <- struct{}{}:
+	default:
+	}
+	return n, err
+}
+
+func TestDevFailedCompileShowsDiagnosticsWhileWatching(t *testing.T) {
+	t.Setenv("APP_ENV", "local")
+	dir := cliFixture(t)
+	if err := os.WriteFile(filepath.Join(dir, "main.go"), []byte("package main\nfunc main( {\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	diagnostics := &compilerDiagnosticWriter{wrote: make(chan struct{}, 1)}
+	c := console{out: io.Discard, err: diagnostics}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	done := make(chan error, 1)
+	go func() { done <- c.develop(ctx, dir, "server") }()
+	select {
+	case <-diagnostics.wrote:
+		cancel()
+	case err := <-done:
+		t.Fatalf("development exited instead of watching: %v", err)
+	case <-ctx.Done():
+		t.Fatal("compiler diagnostics were not reported")
+	}
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(diagnostics.String(), "syntax error") || !strings.Contains(diagnostics.String(), "Watching for the next source change") {
+		t.Fatalf("failed compile lost its diagnostics: %s", diagnostics.String())
 	}
 }
 

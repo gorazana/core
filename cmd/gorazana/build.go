@@ -8,13 +8,13 @@ import (
 	"io"
 	"io/fs"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"runtime"
 	"strings"
 
 	"github.com/gorazana/core/internal/clioutput"
+	"github.com/gorazana/core/internal/packagemanager"
 	"github.com/spf13/cobra"
 	"golang.org/x/mod/modfile"
 	"gopkg.in/yaml.v3"
@@ -60,10 +60,7 @@ func (c *console) buildCommands(root *cobra.Command) {
 		if err = validateNativeBuild(goos, mode); err != nil {
 			return err
 		}
-		if _, err = os.Stat(filepath.Join(dir, "Taskfile.native.yml")); err != nil {
-			return fmt.Errorf("native target is not installed; run gorazana add native")
-		}
-		if err = c.doctorFor(cmd.Context(), dir); err != nil {
+		if err = c.nativePreflight(cmd.Context(), dir); err != nil {
 			return err
 		}
 		return c.buildNative(cmd.Context(), dir, goos, mode)
@@ -79,10 +76,7 @@ func (c *console) buildCommands(root *cobra.Command) {
 			return err
 		}
 		fmt.Fprintln(c.out, "Experimental: Wails mobile targets are not yet supported for production.")
-		if _, err = os.Stat(filepath.Join(dir, "Taskfile.native.yml")); err != nil {
-			return fmt.Errorf("run gorazana add native first; mobile publishing is still experimental")
-		}
-		if err = c.doctorFor(cmd.Context(), dir); err != nil {
+		if err = c.nativePreflight(cmd.Context(), dir); err != nil {
 			return err
 		}
 		return fmt.Errorf("the installed native package does not publish a mobile build target yet")
@@ -96,7 +90,7 @@ func (c *console) buildCommands(root *cobra.Command) {
 		if _, err = os.Stat(filepath.Join(dir, "Dockerfile")); err != nil {
 			return fmt.Errorf("no Dockerfile in the application; add one before running gorazana build docker")
 		}
-		if _, ok := systemProbe(cmd.Context())("docker", "info", "--format", "{{.ServerVersion}}"); !ok {
+		if _, ok := systemProbeIn(cmd.Context(), dir)("docker", "info", "--format", "{{.ServerVersion}}"); !ok {
 			return fmt.Errorf("Docker is unavailable; install Docker and start its daemon")
 		}
 		return c.buildDocker(cmd.Context(), dir)
@@ -116,13 +110,10 @@ func (c *console) buildPreflight(cmd *cobra.Command) (string, error) {
 
 func (c *console) buildStep(ctx context.Context, dir, label string, env []string, argv ...string) error {
 	return c.step(label, func() error {
-		child := exec.CommandContext(ctx, argv[0], argv[1:]...)
+		child := clioutput.CommandContext(ctx, argv[0], argv[1:]...)
 		child.Dir = dir
 		child.Env = append(child.Environ(), env...)
-		clioutput.Child(child)
-		// Tool diagnostics are needed to fix failed builds.
-		child.Stderr = c.err
-		if err := child.Run(); err != nil {
+		if err := clioutput.Run(child); err != nil {
 			return fmt.Errorf("%s failed: %w", label, err)
 		}
 		return nil
@@ -148,7 +139,7 @@ func (c *console) buildServer(ctx context.Context, dir, goos, arch string) error
 		return fmt.Errorf("invalid GOOS/GOARCH")
 	}
 	platform := goos + "/" + arch
-	targets, ok := systemProbe(ctx)("go", "tool", "dist", "list")
+	targets, ok := systemProbeIn(ctx, dir)("go", "tool", "dist", "list")
 	if !ok || !strings.Contains("\n"+targets+"\n", "\n"+platform+"\n") {
 		return fmt.Errorf("unsupported Go build target %s; choose a target from go tool dist list", platform)
 	}
@@ -172,6 +163,17 @@ func (c *console) buildFrontend(ctx context.Context, dir string) error {
 	manager, err := appManager(dir)
 	if err != nil {
 		return err
+	}
+	dependencies := filepath.Join(dir, "node_modules")
+	if info, err := os.Stat(dependencies); os.IsNotExist(err) {
+		argv := managerArgv(manager, packagemanager.InstallArgs(manager)...)
+		if err := c.buildStep(ctx, dir, "Installing frontend dependencies", nil, argv...); err != nil {
+			return err
+		}
+	} else if err != nil {
+		return fmt.Errorf("inspect frontend dependencies: %w", err)
+	} else if !info.IsDir() {
+		return fmt.Errorf("frontend dependency path %s is not a directory", dependencies)
 	}
 	for _, script := range []string{"types", "glyphs", "build"} {
 		if err = c.buildStep(ctx, dir, "Frontend "+script, nil, managerArgv(manager, "run", script)...); err != nil {

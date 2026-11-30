@@ -12,3 +12,4 @@ type WorkspaceRegistry = core.WorkspaceRegistry
 const CurrentIdentityBinding = core.CurrentIdentityBinding
 const PermissionCheckerBinding = core.PermissionCheckerBinding
 const WorkspaceRegistryBinding = core.WorkspaceRegistryBinding
+const WorkspaceActorsBinding = core.WorkspaceActorsBinding

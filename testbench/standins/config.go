@@ -26,14 +26,28 @@ const (
 )
 
 type Config struct {
-	Bindings    []string `json:"bindings"`
-	Permissions []string `json:"permissions"`
+	Bindings     []string `json:"bindings"`
+	Permissions  []string `json:"permissions"`
+	TenantRoutes []string `json:"tenantRoutes,omitempty"`
 }
 
 // Supports uses an exact allowlist. Other contracts still need real packages.
 func Supports(name string) bool { return contracts.IsNeutralBinding(name) }
 func (c Config) Tenant() bool {
 	return slices.Contains(c.Bindings, contracts.TenantDatabaseProviderBinding) || slices.Contains(c.Bindings, contracts.TenantOperationsBinding)
+}
+
+// OwnsDatabase limits fixture migrations to storage provided by this fixture.
+func (c Config) OwnsDatabase() bool {
+	return slices.Contains(c.Bindings, contracts.TenantDatabaseProviderBinding)
+}
+func (c Config) scopedRequest(path string) bool {
+	for _, prefix := range c.TenantRoutes {
+		if path == prefix || prefix != "/" && strings.HasPrefix(path, prefix+"/") {
+			return true
+		}
+	}
+	return false
 }
 func (c Config) Validate() error {
 	seen := map[string]bool{}

@@ -30,6 +30,9 @@ func TestCLIHelpGolden(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		// Git may check fixtures out with CRLF on Windows; fmt writes LF.
+		// Normalize only expected line endings, preserving every other byte.
+		want = bytes.ReplaceAll(want, []byte("\r\n"), []byte("\n"))
 		for _, mode := range []string{"pipe", "flag", "environment"} {
 			t.Run(name+"/"+mode, func(t *testing.T) {
 				argv := append([]string(nil), args...)

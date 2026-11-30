@@ -52,6 +52,9 @@ func TestNewPackageRunsOnCoreTestbench(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if !strings.Contains(string(raw), "windows-latest") || !strings.Contains(string(raw), "ubuntu-24.04") {
+		t.Fatal("generated workflow must cover Windows and Linux")
+	}
 	var workflow struct {
 		Jobs map[string]struct {
 			Steps []struct {
@@ -78,8 +81,8 @@ func TestNewPackageRunsOnCoreTestbench(t *testing.T) {
 		t.Error("CI still checks out separate testbench")
 	}
 	for _, dependency := range []string{"gorazana/defender", "gorazana/tenancy"} {
-		if checkout[dependency] == "" {
-			t.Errorf("CI has no checkout for required dependency %s", dependency)
+		if checkout[dependency] != "" {
+			t.Errorf("CI must test the generated package without %s", dependency)
 		}
 	}
 	if len(commands) != 3 {
@@ -94,8 +97,8 @@ func TestNewPackageRunsOnCoreTestbench(t *testing.T) {
 	if commands[0] != cli+"init --version v0.6.0" {
 		t.Errorf("CI must install the same released core as its tool: %s", commands[0])
 	}
-	if !strings.Contains(commands[1], "defender tenancy package") {
-		t.Errorf("dependencies must precede package in CI add: %s", commands[1])
+	if commands[1] != cli+"add package" {
+		t.Errorf("only this package should be added: %s", commands[1])
 	}
 	if !strings.HasSuffix(commands[2], "test package") {
 		t.Errorf("CI must test generated checkout: %s", commands[2])
@@ -133,6 +136,9 @@ func TestPackageCoreVersionKeepsDependencyWorkflowAndREADMEAligned(t *testing.T)
 			if !foundCore {
 				t.Fatal("generated package must require core")
 			}
+			if !strings.Contains(string(files[".github/workflows/ci.yml"]), "windows-latest") || !strings.Contains(string(files[".github/workflows/ci.yml"]), "ubuntu-24.04") {
+				t.Fatal("generated workflow must cover Windows and Linux")
+			}
 			var workflow struct {
 				Jobs map[string]struct {
 					Steps []struct {
@@ -150,7 +156,7 @@ func TestPackageCoreVersionKeepsDependencyWorkflowAndREADMEAligned(t *testing.T)
 				}
 			}
 			cli := "go run github.com/gorazana/core/cmd/gorazana@" + version + " testbench "
-			want := []string{cli + "init --version " + version, cli + "add defender tenancy package", cli + "test package"}
+			want := []string{cli + "init --version " + version, cli + "add package", cli + "test package"}
 			if strings.Join(commands, "\n") != strings.Join(want, "\n") {
 				t.Errorf("CI must use the generated dependency version: got %v, want %v", commands, want)
 			}
@@ -158,5 +164,16 @@ func TestPackageCoreVersionKeepsDependencyWorkflowAndREADMEAligned(t *testing.T)
 				t.Errorf("standalone README must install core %s", version)
 			}
 		})
+	}
+}
+
+func TestPackageCoreVersionPinsCRLFREADME(t *testing.T) {
+	files := map[string][]byte{
+		"README.md": []byte("# Inventory\r\n\r\n```sh\r\ngorazana testbench init\r\ngorazana testbench add inventory\r\n```\r\n"),
+	}
+	setPackageCoreVersion(files, "github.com/example/inventory", "v0.2.1-0.20261130010203-abcdef012345")
+	want := "# Inventory\n\n```sh\ngorazana testbench init --version v0.2.1-0.20261130010203-abcdef012345\ngorazana testbench add inventory\n```\n"
+	if got := string(files["README.md"]); got != want {
+		t.Errorf("generated README must pin core even when the template uses CRLF: got %q, want %q", got, want)
 	}
 }

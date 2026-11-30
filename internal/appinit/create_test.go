@@ -17,7 +17,7 @@ import (
 func fakeTools(t *testing.T, app string, calls *[]string, failAt string) func(*exec.Cmd) error {
 	t.Helper()
 	return func(cmd *exec.Cmd) error {
-		args := cmd.Args
+		args := fixtureArgs(cmd.Args)
 		label := strings.Join(args, " ")
 		if args[0] == "git" && args[1] == "clone" {
 			if !slices.Equal(args[:len(args)-1], []string{"git", "clone", "--quiet", "--depth", "1", "--branch", "v1.18.0", "https://github.com/goravel/goravel.git"}) {
@@ -156,4 +156,13 @@ func TestCreateNamesModuleBeforeInstallingCore(t *testing.T) {
 	if !checked {
 		t.Fatal("core was not installed")
 	}
+}
+
+// Fake executors assert the requested tool operation while real execution tests
+// cover Windows batch-shim argument mapping.
+func fixtureArgs(args []string) []string {
+	if len(args) >= 5 && strings.EqualFold(filepath.Base(args[0]), "cmd.exe") && args[1] == "/d" && args[2] == "/v:off" && args[3] == "/c" {
+		return args[4:]
+	}
+	return args
 }

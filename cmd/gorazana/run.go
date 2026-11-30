@@ -33,11 +33,8 @@ func (c *console) runCommands(root *cobra.Command) {
 			return err
 		}
 		if native {
-			if _, err := os.Stat(filepath.Join(dir, "Taskfile.native.yml")); err != nil {
-				return fmt.Errorf("native target is not installed; run gorazana add native")
-			}
-			if _, err := exec.LookPath("wails3"); err != nil {
-				return fmt.Errorf("install Wails exactly v3.0.0: go install github.com/wailsapp/wails/v3/cmd/wails3@v3.0.0")
+			if err := c.nativePreflight(cmd.Context(), dir); err != nil {
+				return err
 			}
 			return c.runProcesses(cmd.Context(), []supervise.Process{{Name: "native", Dir: dir, Command: []string{"wails3", "task", "--taskfile", "Taskfile.native.yml", "dev"}}})
 		}
@@ -56,7 +53,7 @@ func (c *console) runCommands(root *cobra.Command) {
 			if err != nil {
 				return err
 			}
-			if err = checkGo(cmd.Context()); err != nil {
+			if err = checkGo(cmd.Context(), dir); err != nil {
 				return err
 			}
 			temp, err := os.MkdirTemp("", "gorazana-run-")
@@ -89,7 +86,7 @@ func (c *console) runCommands(root *cobra.Command) {
 		if err != nil {
 			return err
 		}
-		if err = checkGo(cmd.Context()); err != nil {
+		if err = checkGo(cmd.Context(), dir); err != nil {
 			return err
 		}
 		temp, err := os.MkdirTemp("", "gorazana-artisan-")
@@ -101,7 +98,7 @@ func (c *console) runCommands(root *cobra.Command) {
 		if err = c.compile(cmd.Context(), dir, binary); err != nil {
 			return err
 		}
-		child := exec.CommandContext(cmd.Context(), binary, append([]string{"artisan"}, args...)...)
+		child := clioutput.CommandContext(cmd.Context(), binary, append([]string{"artisan"}, args...)...)
 		child.Dir = dir
 		child.Stdin, child.Stdout, child.Stderr = c.in, c.out, c.err
 		child.Env = append(child.Environ(), c.childEnvironment()...)
@@ -150,8 +147,8 @@ func executableName(name string) string {
 	return name
 }
 
-func checkGo(ctx context.Context) error {
-	value, ok := systemProbe(ctx)("go", "env", "GOVERSION")
+func checkGo(ctx context.Context, dir string) error {
+	value, ok := systemProbeIn(ctx, dir)("go", "env", "GOVERSION")
 	if !ok || value != "go1.26.11" {
 		return fmt.Errorf("Go 1.26.11 is required; found %q. Install Go 1.26.11 and place it first on PATH", value)
 	}
@@ -183,12 +180,9 @@ func (c *console) childEnvironment() []string {
 
 func (c *console) compile(ctx context.Context, dir, binary string) error {
 	return c.step("Building application", func() error {
-		child := exec.CommandContext(ctx, "go", "build", "-o", binary, ".")
+		child := clioutput.CommandContext(ctx, "go", "build", "-o", binary, ".")
 		child.Dir = dir
-		clioutput.Child(child)
-		// Keep compiler errors visible even in normal nonverbose mode.
-		child.Stderr = c.err
-		return child.Run()
+		return clioutput.Run(child)
 	})
 }
 
@@ -254,7 +248,7 @@ func (c *console) develop(ctx context.Context, dir, only string) error {
 	if only == "vite" {
 		return c.runProcesses(ctx, devProcesses(dir, "", manager, only, false))
 	}
-	if err := checkGo(ctx); err != nil {
+	if err := checkGo(ctx, dir); err != nil {
 		return err
 	}
 	temp, err := os.MkdirTemp("", "gorazana-dev-")
@@ -272,7 +266,7 @@ func (c *console) develop(ctx context.Context, dir, only string) error {
 			if ctx.Err() != nil {
 				return nil
 			}
-			fmt.Fprintln(c.err, "Go build failed. Watching for the next source change.")
+			fmt.Fprintf(c.err, "%v\nGo build failed. Watching for the next source change.\n", err)
 			if err = waitSourceChange(ctx, dir, before); err != nil {
 				if ctx.Err() != nil {
 					return nil
@@ -283,7 +277,7 @@ func (c *console) develop(ctx context.Context, dir, only string) error {
 		}
 		jobs := only == "worker"
 		if only == "" {
-			list := exec.CommandContext(ctx, binary, "artisan", "list")
+			list := clioutput.CommandContext(ctx, binary, "artisan", "list")
 			list.Dir = dir
 			list.Env = append(list.Environ(), c.childEnvironment()...)
 			output, listErr := list.CombinedOutput()

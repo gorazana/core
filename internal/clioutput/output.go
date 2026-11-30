@@ -3,6 +3,7 @@
 package clioutput
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"os"
@@ -11,6 +12,7 @@ import (
 )
 
 type Settings struct {
+	Context                       context.Context
 	Out, Err                      io.Writer
 	Quiet, NoColor, NoInteraction bool
 	Verbosity                     int
@@ -19,7 +21,26 @@ type Settings struct {
 // The CLI configures output once before dispatching any command.
 var current *Settings
 
-func Configure(options *Settings) { current = options }
+func Configure(options *Settings) {
+	if options != nil {
+		if options.Out == nil {
+			options.Out = os.Stdout
+		}
+		if options.Err == nil {
+			options.Err = os.Stderr
+		}
+	}
+	current = options
+}
+
+// Context is the active command's cancellation scope. Library callers may
+// supply their own scope directly through CommandContext.
+func Context() context.Context {
+	if current != nil && current.Context != nil {
+		return current.Context
+	}
+	return context.Background()
+}
 
 func Progress(label string) {
 	if current == nil {
@@ -40,6 +61,11 @@ func Writer() io.Writer {
 	}
 	return current.Out
 }
+
+// A non-file writer makes os/exec pipe output even when the destination is
+// a terminal, preventing tools from probing or styling that terminal.
+type pipedWriter struct{ io.Writer }
+
 func Child(cmd *exec.Cmd) {
 	if current == nil {
 		return
@@ -60,6 +86,9 @@ func Child(cmd *exec.Cmd) {
 		cmd.Stdout, cmd.Stderr = io.Discard, io.Discard
 	}
 	if current.NoColor {
+		if Verbose() {
+			cmd.Stdout, cmd.Stderr = pipedWriter{cmd.Stdout}, pipedWriter{cmd.Stderr}
+		}
 		cmd.Env = append(cmd.Environ(), "NO_COLOR=1", "FORCE_COLOR=0")
 	}
 	if current.NoInteraction {

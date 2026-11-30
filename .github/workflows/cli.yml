@@ -4,11 +4,11 @@ on:
   push:
     branches: ['cli/**']
   pull_request:
-    paths: ['cmd/gorazana/**', 'internal/packagemanager/**', 'internal/appinit/**', 'internal/apppackages/**', 'internal/appupgrade/**', '.github/workflows/cli.yml']
+    paths: ['cmd/gorazana/**', 'internal/clioutput/**', 'console/supervise/**', 'internal/packagemanager/**', 'internal/appinit/**', 'internal/apppackages/**', 'internal/appupgrade/**', '.github/workflows/cli.yml']
   workflow_dispatch:
     inputs:
       native:
-        description: Also verify a real installed Native target headlessly
+        description: Verify a real installed Native target headlessly (automatic for CLI pushes and pull requests)
         type: boolean
         default: false
 
@@ -31,8 +31,11 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-24.04, windows-latest]
+        pm: [npm, pnpm]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
+    env:
+      GORAZANA_TEST_PM: ${{ matrix.pm }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -48,8 +51,29 @@ jobs:
           node-version: '22'
           cache: npm
           cache-dependency-path: stubs/package-lock.json
+      - name: Install pinned pnpm
+        if: matrix.pm == 'pnpm'
+        run: |
+          npm install --global pnpm@10.11.0
+          node -e "const version = require('node:child_process').execSync('pnpm --version', {encoding: 'utf8'}).trim(); if (version !== '10.11.0') throw new Error('Expected pnpm 10.11.0, got ' + version);"
+      - name: Convert the template lockfile for pnpm
+        if: matrix.pm == 'pnpm'
+        working-directory: stubs
+        run: |
+          pnpm import
+          node -e "require('node:fs').accessSync('pnpm-lock.yaml');"
+      - name: Cache pnpm dependencies
+        if: matrix.pm == 'pnpm'
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+          cache: pnpm
+          cache-dependency-path: stubs/pnpm-lock.yaml
+      - name: Remove the temporary cache lockfile before embedding templates
+        if: matrix.pm == 'pnpm'
+        run: node -e "require('node:fs').unlinkSync('stubs/pnpm-lock.yaml');"
       - name: CLI unit and execution tests
-        run: go test -count=1 ./cmd/gorazana/... ./console/supervise ./internal/clioutput ./internal/packagemanager ./internal/appinit ./internal/appupgrade
+        run: go test -count=1 ./cmd/gorazana/... ./console/supervise ./internal/clioutput ./internal/packagemanager ./internal/appinit ./internal/apppackages ./internal/appupgrade
       - name: Bash help transcript
         if: runner.os == 'Linux'
         shell: bash
@@ -64,12 +88,12 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: cli-help-${{ matrix.os }}
+          name: cli-help-${{ matrix.os }}-${{ matrix.pm }}
           path: root-help-*.txt
           if-no-files-found: ignore
 
   native:
-    if: github.event_name == 'workflow_dispatch' && inputs.native
+    if: github.event_name != 'workflow_dispatch' || inputs.native
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -91,7 +115,7 @@ jobs:
       - name: Install native build prerequisites
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential pkg-config libgtk-3-dev libwebkit2gtk-4.1-dev
+          sudo apt-get install -y build-essential pkg-config libgtk-4-dev libwebkitgtk-6.0-dev
           go install github.com/gzuidhof/tygo@v0.2.21
           go install github.com/wailsapp/wails/v3/cmd/wails3@v3.0.0
       - name: Build installed Native target
@@ -102,6 +126,8 @@ jobs:
           "$RUNNER_TEMP/gorazana" add native -n
           "$RUNNER_TEMP/gorazana" build native --os linux --mode local -n
           test -s dist/native/linux/local/SHA256SUMS
+          cd dist/native/linux/local
+          sha256sum --check SHA256SUMS
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: native-linux

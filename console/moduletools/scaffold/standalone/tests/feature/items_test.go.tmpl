@@ -27,19 +27,30 @@ func TestItemsOnStandaloneBench(t *testing.T) {
  cfg.Add("database.connections.sqlite.database",filepath.Join(t.TempDir(),"app.sqlite"))
  app:=bootstrap.Boot()
  if err:=app.MakeArtisan().Call("migrate");err!=nil{t.Fatal(err)}
- {{if not .Plain}}if err:=standins.Migrate(t.Context());err!=nil{t.Fatal(err)}{{end}}
  identity,err:=facades.Resolve[contracts.CurrentIdentity](contracts.CurrentIdentityBinding);if err!=nil{t.Fatal(err)}
  checker,err:=facades.Resolve[contracts.PermissionChecker](contracts.PermissionCheckerBinding);if err!=nil{t.Fatal(err)}
- var ctx context.Context=t.Context()
+ service:=usecases.Items{Repository:repositories.Items{}}
+ if _,err:=service.List(t.Context(),usecases.Actor{});!errors.Is(err,domain.ErrForbidden){t.Fatalf("anonymous list: %v",err)}
+ _,testIdentity:=identity.(*standins.Identity)
+ _,testGrants:=checker.(*standins.Identity)
  {{if not .Plain}}
  ops,err:=facades.Resolve[contracts.TenantOperations](contracts.TenantOperationsBinding);if err!=nil{t.Fatal(err)}
+ db,err:=facades.Resolve[contracts.TenantDatabaseProvider](contracts.TenantDatabaseProviderBinding);if err!=nil{t.Fatal(err)}
+ _,testDB:=db.(standins.Tenant)
+ _,testOps:=ops.(standins.Tenant)
+ if testDB{if err:=standins.Migrate(t.Context());err!=nil{t.Fatal(err)}}
+ {{end}}
+ if !testIdentity || !testGrants {{if not .Plain}}|| !testDB || !testOps{{end}}{
+  t.Log("Boot, required providers, migrations and permission boundary verified. The fixed-user CRUD scenario runs on the standalone fixture bench.")
+  return
+ }
+ var ctx context.Context=t.Context()
+ {{if not .Plain}}
  ctx,release,err:=ops.EnterTenant(ctx,standins.OrganisationID);if err!=nil{t.Fatal(err)};defer release()
  if _,_,err:=ops.EnterTenant(t.Context(),standins.OrganisationID+1);err==nil{t.Fatal("unknown organisation accepted")}
  {{end}}
  id,err:=identity.UserID(ctx);if err!=nil||id!=standins.UserID{t.Fatalf("test identity %d: %v",id,err)}
  actor:=usecases.Actor{UserID:id,Allows:func(permission string)bool{ok,err:=checker.Allows(ctx,id,permission);if err!=nil{t.Error(err)};return ok}}
- service:=usecases.Items{Repository:repositories.Items{}}
- if _,err:=service.List(ctx,usecases.Actor{});!errors.Is(err,domain.ErrForbidden){t.Fatalf("anonymous list: %v",err)}
  {{if not .Plain}}if _,err:=service.List(t.Context(),actor);err==nil{t.Fatal("unscoped persistence accepted")}{{end}}
  if err:=service.Save(ctx,actor,domain.Item{ID:"example",Name:"Initial"});err!=nil{t.Fatal(err)}
  if err:=service.Save(ctx,actor,domain.Item{ID:"example",Name:"Updated"});err!=nil{t.Fatal(err)}

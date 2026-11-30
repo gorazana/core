@@ -46,7 +46,7 @@ func packageManifest(key, group, storage string, files map[string][]byte, coreVe
 	}
 	slices.Sort(bindings)
 	m := catalogue.Manifest{
-		Core: corecompat.GeneratedRange(coreVersion), Schema: catalogue.SchemaVersion, Key: key, Area: "work", Version: "0.1.0",
+		Facades: map[string]string{"Controller": key + ".controller"}, Core: corecompat.GeneratedRange(coreVersion), Schema: catalogue.SchemaVersion, Key: key, Area: "work", Version: "0.1.0",
 		Title: messages["app_name"], Summary: summary, DefaultGroup: group, Starter: ">=1.0.0",
 		Requires:        catalogue.Dependencies{Modules: []string{}, Bindings: bindings},
 		Conflicts:       []string{},

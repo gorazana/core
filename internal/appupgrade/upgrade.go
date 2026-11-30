@@ -37,6 +37,9 @@ func upgrade(ctx context.Context, o Options, s services) error {
 	if err != nil {
 		return err
 	}
+	if _, err := packagemanager.Name(root); err != nil {
+		return err
+	}
 	if o.Out == nil {
 		o.Out = os.Stdout
 	}

@@ -107,6 +107,37 @@ jobs:
           path: ${{ steps.verify.outputs.verification_logs }}
           retention-days: 7
 
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    env:
+      GOPRIVATE: github.com/gorazana/*
+      GH_TOKEN: ${{ secrets.GORAZANA_CI_TOKEN || secrets.GORAZANA_READ_TOKEN }}
+      GIT_TERMINAL_PROMPT: '0'
+      GOWORK: 'off'
+      GOTOOLCHAIN: local
+      GOMAXPROCS: '2'
+      GOFLAGS: '-p=2'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
+        with:
+          go-version: '1.26.11'
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Configure private Go module access
+        shell: pwsh
+        run: |
+          if (-not $env:GH_TOKEN) { throw "Set GORAZANA_CI_TOKEN or GORAZANA_READ_TOKEN with private repository read access." }
+          gh auth setup-git --hostname github.com
+      - run: go install github.com/gzuidhof/tygo@v0.2.21
+      - name: Verify Windows app and standalone packages
+        shell: pwsh
+        run: ./.github/scripts/verify-windows.ps1 -Core $env:GITHUB_WORKSPACE
+
   ui_contract:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -136,14 +167,14 @@ jobs:
   # Minor releases require an explicit [release:next-minor] main commit.
   # All verification jobs must pass for that exact commit before tagging.
   tag_minor_release:
-    needs: [go, packages, ui_contract]
+    needs: [go, packages, windows, ui_contract]
     if: >-
       github.event_name == 'push' &&
       github.repository == 'gorazana/core' &&
       github.ref == 'refs/heads/main' &&
       contains(github.event.head_commit.message, '[release:next-minor]') &&
       needs.go.result == 'success' && needs.packages.result == 'success' &&
-      needs.ui_contract.result == 'success'
+      needs.windows.result == 'success' && needs.ui_contract.result == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

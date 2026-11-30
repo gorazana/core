@@ -2,7 +2,9 @@
 package appinit
 
 import (
+	"errors"
 	"fmt"
+	"github.com/gorazana/core/internal/clioutput"
 	"io"
 	"os"
 	"os/exec"
@@ -26,13 +28,20 @@ type Options struct {
 // Command runs application tools in the requested directory and defaults
 // artisan to local mode without overriding the caller's explicit environment.
 func Command(dir, name string, args ...string) *exec.Cmd {
-	cmd := exec.Command(name, args...)
+	argv, err := packagemanager.Resolve(dir, name, args...)
+	if err != nil {
+		cmd := clioutput.CommandContext(clioutput.Context(), name, args...)
+		cmd.Err = err
+		return cmd
+	}
+	cmd := clioutput.CommandContext(clioutput.Context(), argv[0], argv[1:]...)
 	cmd.Dir = dir
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
 	cmd.Env = cmd.Environ()
 	if os.Getenv("APP_ENV") == "" {
 		cmd.Env = append(cmd.Env, "APP_ENV=local")
 	}
+	clioutput.Child(cmd)
 	return cmd
 }
 
@@ -40,9 +49,15 @@ func Command(dir, name string, args ...string) *exec.Cmd {
 // failed testbench retains its marker so testbench reset can remove it.
 func Create(o Options) error { return create(o, (*exec.Cmd).Run) }
 
-func create(o Options, execute func(*exec.Cmd) error) error {
-	if o.Storage != "" && o.Storage != "sqlite" && o.Storage != "postgres" {
-		return fmt.Errorf("choose sqlite or postgres for storage")
+func create(o Options, execute func(*exec.Cmd) error) (result error) {
+	if o.PackageManager != "" {
+		if err := packagemanager.ValidateDeclaration(o.PackageManager); err != nil {
+			return err
+		}
+	}
+	values, err := databaseValues(o.Storage)
+	if err != nil {
+		return err
 	}
 	if strings.TrimSpace(o.Dir) == "" {
 		return fmt.Errorf("application directory is required")
@@ -76,8 +91,42 @@ func create(o Options, execute func(*exec.Cmd) error) error {
 	if err = os.MkdirAll(filepath.Dir(app), 0755); err != nil {
 		return err
 	}
+	if o.Testbench {
+		unlock, err := lockBench(app)
+		if err != nil {
+			return err
+		}
+		defer unlock()
+		if _, err := os.Lstat(app); err == nil {
+			if err := verifyBench(app); err != nil {
+				return err
+			}
+			if readyBench(app) {
+				return nil
+			}
+			if err := resetBench(app); err != nil {
+				return err
+			}
+		} else if !os.IsNotExist(err) {
+			return err
+		}
+	}
 	if err = os.Mkdir(app, 0755); err != nil {
 		return fmt.Errorf("create %s (expected a new directory): %w", app, err)
+	}
+	if !o.Testbench {
+		owned, err := os.Lstat(app)
+		if err != nil {
+			return err
+		}
+		defer func() {
+			if result != nil {
+				current, err := os.Lstat(app)
+				if err == nil && os.SameFile(current, owned) {
+					result = errors.Join(result, removeOwned(app))
+				}
+			}
+		}()
 	}
 	if o.Testbench {
 		if err = os.WriteFile(filepath.Join(app, TestbenchMarker), []byte(TestbenchMarkerValue), 0644); err != nil {
@@ -104,7 +153,7 @@ func create(o Options, execute func(*exec.Cmd) error) error {
 			return err
 		}
 	}
-	if err = os.RemoveAll(clone); err != nil {
+	if err = removeOwned(clone); err != nil {
 		return err
 	}
 	if err = nameApplication(app); err != nil {
@@ -131,6 +180,12 @@ func create(o Options, execute func(*exec.Cmd) error) error {
 			if err = run("Generating pnpm lockfile", app, manager, "import"); err != nil {
 				return err
 			}
+			if info, err := os.Stat(filepath.Join(app, "pnpm-lock.yaml")); err != nil || !info.Mode().IsRegular() {
+				return fmt.Errorf("pnpm import did not create pnpm-lock.yaml; rerun gorazana new with a working pnpm installation")
+			}
+			if err := os.Remove(filepath.Join(app, "package-lock.json")); err != nil && !os.IsNotExist(err) {
+				return err
+			}
 		}
 	}
 	if o.Testbench {
@@ -142,13 +197,7 @@ func create(o Options, execute func(*exec.Cmd) error) error {
 	if err != nil {
 		return err
 	}
-	if o.Storage == "postgres" {
-		env, err = postgresEnvironment(env)
-		if err != nil {
-			return err
-		}
-	}
-	if err = os.WriteFile(filepath.Join(app, ".env"), env, 0600); err != nil {
+	if err = os.WriteFile(filepath.Join(app, ".env"), configureDatabase(env, values), 0600); err != nil {
 		return err
 	}
 	if err = os.MkdirAll(filepath.Join(app, "storage"), 0755); err != nil {
@@ -164,7 +213,7 @@ func create(o Options, execute func(*exec.Cmd) error) error {
 			}
 		}
 	}
-	fmt.Println("  Generating application key...")
+	clioutput.Progress("Generating application key")
 	key := Command(app, "go", "run", ".", "artisan", "key:generate")
 	key.Stdout, key.Stderr = io.Discard, io.Discard
 	if err = execute(key); err != nil {
@@ -180,6 +229,9 @@ func create(o Options, execute func(*exec.Cmd) error) error {
 				return err
 			}
 		}
+	}
+	if o.Testbench {
+		return os.WriteFile(filepath.Join(app, benchReady), []byte(TestbenchMarkerValue), 0600)
 	}
 	return nil
 }
@@ -197,7 +249,7 @@ func writeIgnores(app string, bench bool) error {
 	}
 	patterns := []string{"node_modules/", ".env", "storage/", "public/build/"}
 	if bench {
-		patterns = append(patterns, TestbenchMarker)
+		patterns = append(patterns, TestbenchMarker, benchReady)
 	}
 	var missing []string
 	for _, pattern := range patterns {

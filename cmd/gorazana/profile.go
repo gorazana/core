@@ -5,6 +5,7 @@ import (
 
 	"github.com/gorazana/core/internal/appinit"
 	"github.com/gorazana/core/internal/apppackages"
+	"github.com/gorazana/core/internal/clioutput"
 	"github.com/gorazana/core/profiles"
 )
 
@@ -21,7 +22,7 @@ func installProfile(o appinit.Options, name string, create func(appinit.Options)
 	if err := create(o); err != nil {
 		return err
 	}
-	if err := add(apppackages.Options{Dir: o.Dir}, p.Packages); err != nil {
+	if err := add(apppackages.Options{Dir: o.Dir, Output: clioutput.Writer()}, p.Packages); err != nil {
 		return fmt.Errorf("install profile %s in %s: %w", name, o.Dir, err)
 	}
 	return nil
