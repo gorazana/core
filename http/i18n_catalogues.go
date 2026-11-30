@@ -136,7 +136,7 @@ func (c catalogueMessages) messages(locale string, namespaces ...string) map[str
 
 func catalogueLookup(ctx context.Context, key string, params map[string]any) (string, bool) {
 	catalogues, err := readCatalogueMessages()
-	if err != nil {
+	if err != nil || len(catalogues) == 0 {
 		return "", false
 	}
 	var locale string

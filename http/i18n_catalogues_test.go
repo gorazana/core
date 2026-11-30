@@ -93,6 +93,27 @@ func TestCatalogueFallbackReadsCoreAndRegisteredModuleText(t *testing.T) {
 	}
 }
 
+func TestCatalogueFallbackMissDoesNotResolveLocaleWithoutCatalogues(t *testing.T) {
+	original := foundation.App
+	app := mocksfoundation.NewApplication(t)
+	foundation.App = app
+	module.Reset("core")
+	t.Cleanup(func() {
+		foundation.App = original
+		module.Reset("core")
+	})
+	// A small controller test or an unbooted application may have no catalogue
+	// registrations. An absent translation needs no locale service in that case.
+	app.EXPECT().Make(contracts.TranslatorBinding).Return(nil, errors.New("translator is not installed")).Twice()
+	if got := Text(t.Context(), "core.unauthenticated", nil); got != "core.unauthenticated" {
+		t.Fatalf("text without catalogues = %q", got)
+	}
+	if text, ok := Lookup(t.Context(), "core.unauthenticated", nil); ok || text != "" {
+		t.Fatalf("lookup without catalogues = %q, %v", text, ok)
+	}
+	app.AssertNotCalled(t, "Make", contracts.LocaleResolverBinding)
+}
+
 func TestCatalogueFallbackPageMessagesStayRawAndOwnerScoped(t *testing.T) {
 	catalogueTestApp(t, nil, nil)
 	ctx := catalogueTestRequest(t, "", "")
