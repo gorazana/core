@@ -1,0 +1,8 @@
+{
+  "native_commit": "d60f73e1e29128600e76290373712e1657dac91d",
+  "native_tree": "acae4612cad704f6f4495284851b7ebb868ace60",
+  "core_pr_commit": "047249fc6ca24a48a99f93f7ca71b93f7a5bc933",
+  "bundle_sha256": "dea8515f5c947c07a26c17c6874ab3aa795e0dbf9bcf945789f8f384ed8d66bf",
+  "bundle_bytes": 128363,
+  "published_native_main": false
+}
