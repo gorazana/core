@@ -29,6 +29,11 @@ owned by another target. Testbench tests exercise the same publication helper
 and rollback after a failed bench build. A generated app also runs the real
 tools and application tests.
 
+The source linter excludes only Native's generated embedded asset copy at
+`internal/nativeassets/data/**`, just as it excludes the original public build
+output. Regression tests keep authored application helpers, Core pages and
+module UI in scope. Lint also runs after packing the embedded assets.
+
 The ordinary generated browser fixture now exercises the bare welcome page,
 manifest and identity assets when Defender is absent. Defender's login, account,
 roles and permissions checks remain enabled when its module is installed;

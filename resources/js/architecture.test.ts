@@ -47,6 +47,25 @@ async function boundaryErrors(filePath: string, imported: string) {
   expect(result?.fatalErrorCount).toBe(0)
   return result?.messages.filter((message) => message.ruleId === 'no-restricted-imports') ?? []
 }
+
+describe('embedded native assets', () => {
+  it.each([
+    'internal/nativeassets/data/public/build/assets/app.js',
+    'internal/nativeassets/data/resources/brand/styles/scripts/build.mjs',
+  ])('excludes the generated copy at %s from source lint', async (filePath) => {
+    expect(await eslint.isPathIgnored(filePath)).toBe(true)
+  })
+
+  it.each([
+    'internal/nativeassets/custom.ts',
+    'internal/nativeassets/data-source.js',
+    'core/resources/js/pages/native-probe.tsx',
+    `${ownerDir}/resources/js/native-probe.tsx`,
+  ])('continues linting application source at %s', async (filePath) => {
+    expect(await eslint.isPathIgnored(filePath)).toBe(false)
+  })
+})
+
 describe('actual ESLint module boundaries', () => {
   const modules = Object.keys(dirs)
   for (const owner of modules) {
