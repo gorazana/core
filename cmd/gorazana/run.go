@@ -36,7 +36,7 @@ func (c *console) runCommands(root *cobra.Command) {
 			if err := c.nativePreflight(cmd.Context(), dir); err != nil {
 				return err
 			}
-			return c.runProcesses(cmd.Context(), []supervise.Process{{Name: "native", Dir: dir, Command: []string{"wails3", "task", "--taskfile", "Taskfile.native.yml", "dev"}}})
+			return c.runNativeTask(cmd.Context(), dir, "dev")
 		}
 		return c.develop(cmd.Context(), dir, only)
 	})

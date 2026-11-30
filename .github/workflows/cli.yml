@@ -15,6 +15,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: cli-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 env:
   GOPRIVATE: github.com/gorazana/*
   GH_TOKEN: ${{ secrets.GORAZANA_CI_TOKEN || secrets.GORAZANA_READ_TOKEN }}
@@ -74,6 +78,41 @@ jobs:
         run: node -e "require('node:fs').unlinkSync('stubs/pnpm-lock.yaml');"
       - name: CLI unit and execution tests
         run: go test -count=1 ./cmd/gorazana/... ./console/supervise ./internal/clioutput ./internal/packagemanager ./internal/appinit ./internal/apppackages ./internal/appupgrade
+      - name: Enable Windows Developer Mode for local package links
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $key = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock'
+          New-Item -Path $key -Force | Out-Null
+          New-ItemProperty -Path $key -Name AllowDevelopmentWithoutDevLicense -Value 1 -PropertyType DWord -Force | Out-Null
+      - name: Build a generated application with the selected manager
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          go install github.com/gzuidhof/tygo@v0.2.21
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $cli = Join-Path $env:RUNNER_TEMP 'gorazana-build-check'
+          if ($IsWindows) { $cli += '.exe' }
+          go build -o $cli ./cmd/gorazana
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $app = Join-Path $env:RUNNER_TEMP "cli-build-$env:GORAZANA_TEST_PM"
+          & $cli new $app --core $env:GITHUB_WORKSPACE --pm $env:GORAZANA_TEST_PM --skip-frontend -n
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $cli build frontend --dir $app -n
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $cli build server --dir $app -n
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $manifests = @(Get-ChildItem -LiteralPath (Join-Path $app 'dist') -Filter SHA256SUMS -Recurse)
+          if ($manifests.Count -ne 2) { throw 'Expected frontend and server checksum manifests.' }
+          foreach ($manifest in $manifests) {
+            foreach ($line in Get-Content -LiteralPath $manifest.FullName) {
+              $parts = $line -split '  ', 2
+              if ($parts.Count -ne 2) { throw "Invalid checksum entry: $line" }
+              $file = Join-Path $manifest.DirectoryName $parts[1]
+              $actual = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant()
+              if ($actual -ne $parts[0]) { throw "Checksum mismatch: $file" }
+            }
+          }
       - name: Bash help transcript
         if: runner.os == 'Linux'
         shell: bash
@@ -118,6 +157,11 @@ jobs:
           sudo apt-get install -y build-essential pkg-config libgtk-4-dev libwebkitgtk-6.0-dev
           go install github.com/gzuidhof/tygo@v0.2.21
           go install github.com/wailsapp/wails/v3/cmd/wails3@v3.0.0
+      - name: Verify native package-manager routing with real Wails
+        run: |
+          npm install --global pnpm@10.11.0
+          GORAZANA_TEST_PM=npm go test ./cmd/gorazana -run '^TestNativeManager' -count=1
+          GORAZANA_TEST_PM=pnpm go test ./cmd/gorazana -run '^TestNativeManager' -count=1
       - name: Build installed Native target
         run: |
           go build -o "$RUNNER_TEMP/gorazana" ./cmd/gorazana

@@ -218,7 +218,7 @@ func (c *console) buildNative(ctx context.Context, dir, goos, mode string) error
 	if !targetToken.MatchString(name) {
 		return fmt.Errorf("invalid native product name in build/native/config.yml")
 	}
-	if err = c.buildStep(ctx, dir, "Building native target", nil, "wails3", "task", "--taskfile", "Taskfile.native.yml", "build"); err != nil {
+	if err = c.runNativeTask(ctx, dir, "build"); err != nil {
 		return err
 	}
 	source := filepath.Join(dir, "bin", name)
