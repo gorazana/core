@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/gorazana/core/internal/apppackages"
+	"github.com/gorazana/core/internal/clioutput"
 )
 
 const packageUsage = "gorazana add <package>... [--dir .]\n  gorazana remove <key|package>... [--dir .]"
@@ -14,6 +15,7 @@ func packageCommand(command string, args []string) error {
 	if err != nil {
 		return err
 	}
+	options.Output = clioutput.Writer()
 	switch command {
 	case "add":
 		return apppackages.Add(options, packages)

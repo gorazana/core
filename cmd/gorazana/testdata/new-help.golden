@@ -1,0 +1,27 @@
+Create a Gorazana application
+
+Usage
+  gorazana new [directory] [flags]
+
+Arguments
+  directory   New application directory
+
+Options
+      --core string       Use a local core checkout
+      --frontend string   Build frontend assets now or defer (build or skip) (default "build")
+      --packages string   Additional comma-separated package references
+      --profile string    Install a pinned package profile (default "bare")
+      --skip-frontend     Defer frontend installation and build
+      --storage string    Application database (sqlite or postgres) (default "sqlite")
+
+Global options
+  -h, --help             Show command help
+      --no-ansi          Disable ANSI styling
+  -n, --no-interaction   Disable interactive prompts
+  -q, --quiet            Suppress progress output
+  -v, --verbose count    Show subprocess output (-v, -vv, -vvv)
+  -V, --version          Print the CLI and core versions
+
+Examples
+  gorazana new store
+  gorazana new store --skip-frontend

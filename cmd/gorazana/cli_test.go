@@ -1,0 +1,134 @@
+package main
+
+import (
+	"bytes"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/gorazana/core/internal/clioutput"
+)
+
+func executeCLI(t *testing.T, input string, terminal bool, args ...string) (string, error) {
+	t.Helper()
+	var out bytes.Buffer
+	c := &console{in: strings.NewReader(input), out: &out, err: &out, version: "v0.6.0", terminal: terminal, interactive: terminal}
+	t.Cleanup(func() { clioutput.Configure(nil) })
+	root := c.root()
+	root.SetArgs(args)
+	err := root.Execute()
+	return out.String(), err
+}
+
+func TestCLIHelpGolden(t *testing.T) {
+	for name, args := range map[string][]string{"root": {"--help"}, "new": {"help", "new"}} {
+		want, err := os.ReadFile(filepath.Join("testdata", name+"-help.golden"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, mode := range []string{"pipe", "flag", "environment"} {
+			t.Run(name+"/"+mode, func(t *testing.T) {
+				argv := append([]string(nil), args...)
+				if mode == "flag" {
+					argv = append([]string{"--no-ansi"}, args...)
+				}
+				if mode == "environment" {
+					t.Setenv("NO_COLOR", "1")
+				}
+				got, err := executeCLI(t, "", mode != "pipe", argv...)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if got != string(want) {
+					t.Fatalf("help mismatch:\n%s\nwant:\n%s", got, want)
+				}
+			})
+		}
+	}
+}
+
+func TestCLIGlobalVersionAndCompletion(t *testing.T) {
+	for _, args := range [][]string{{"-V"}, {"install", "-V"}, {"new", "-V"}, {"testbench", "init", "-V"}, {"version", "-vvv"}} {
+		out, err := executeCLI(t, "", false, args...)
+		if err != nil || !strings.HasPrefix(out, "Gorazana CLI v0.6.0") {
+			t.Fatalf("%v: %q, %v", args, out, err)
+		}
+	}
+	for _, shell := range []string{"bash", "zsh", "fish", "powershell"} {
+		out, err := executeCLI(t, "", false, "completion", shell)
+		if err != nil || !strings.Contains(out, "gorazana") || strings.Contains(out, "Gorazana CLI") {
+			t.Fatalf("%s completion: %v", shell, err)
+		}
+	}
+}
+
+func TestCLINewPromptsOnlyOnAnUnflaggedTerminal(t *testing.T) {
+	for _, args := range [][]string{{"new", "-n"}, {"new", "--no-ansi"}, {"-vvv", "new"}, {"new", "--skip-frontend"}} {
+		got, err := executeCLI(t, "", true, args...)
+		if err == nil || strings.Contains(got, "Application directory [") {
+			t.Fatalf("%v prompted or accepted missing directory: %q %v", args, got, err)
+		}
+	}
+	got, err := executeCLI(t, "", false, "new")
+	if err == nil || got != "" {
+		t.Fatalf("piped new: %q %v", got, err)
+	}
+	got, err = executeCLI(t, "example\nbare\ninvalid\nskip\n\n", true, "new")
+	for _, p := range []string{"Application directory", "Package profile", "Database", "Frontend", "Additional packages"} {
+		if !strings.Contains(got, p) {
+			t.Fatalf("missing prompt %s", p)
+		}
+	}
+	if err == nil || !strings.Contains(err.Error(), "sqlite or postgres") {
+		t.Fatalf("wizard selection: %v", err)
+	}
+	for _, args := range [][]string{{"new", "one", "two"}, {"new", "app", "--core="}, {"new", "--core", "--skip-frontend", "demo"}, {"new", "app", "--unknown"}, {"new", "app", "--frontend", "build", "--skip-frontend"}} {
+		if _, err := executeCLI(t, "", false, args...); err == nil {
+			t.Fatalf("accepted %q", args)
+		}
+	}
+}
+
+func TestCLIQuietAndTimedSteps(t *testing.T) {
+	var out bytes.Buffer
+	c := console{out: &out}
+	want := errors.New("fixture")
+	if err := c.step("Compiling", func() error { return want }); err != want || !strings.Contains(out.String(), "✗ Compiling (") {
+		t.Fatalf("failed step: %s %v", out.String(), err)
+	}
+	out.Reset()
+	c.quiet = true
+	if err := c.step("Compiling", func() error { return nil }); err != nil || out.Len() != 0 {
+		t.Fatalf("quiet step: %s %v", out.String(), err)
+	}
+}
+
+func TestCLIDoctorDiagnostics(t *testing.T) {
+	values := map[string]string{"go env GOVERSION": "go1.26.11", "node --version": "v22.23.5", "npm --version": "10.9.4", "git --version": "git version 2.45", "tygo": "/tools/tygo", "go env GOPRIVATE": "corp.invalid/*,github.com/gorazana/*", "git ls-remote --exit-code https://github.com/gorazana/core.git HEAD": "private response", "reg query HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\AppModelUnlock /v AllowDevelopmentWithoutDevLicense": "AllowDevelopmentWithoutDevLicense REG_DWORD 0x1"}
+	run := func(name string, args ...string) (string, bool) {
+		v, ok := values[strings.Join(append([]string{name}, args...), " ")]
+		return v, ok
+	}
+	var out bytes.Buffer
+	c := console{out: &out}
+	if err := c.diagnose(run, "windows"); err != nil || strings.Count(out.String(), "✓") != 8 || strings.Contains(out.String(), "private response") {
+		t.Fatalf("healthy checks: %v\n%s", err, &out)
+	}
+	out.Reset()
+	values["go env GOVERSION"] = "go1.26.12"
+	values["node --version"] = "v23.0.0"
+	values["go env GOPRIVATE"] = "corp.invalid/*"
+	delete(values, "tygo")
+	delete(values, "git ls-remote --exit-code https://github.com/gorazana/core.git HEAD")
+	err := c.diagnose(run, "linux")
+	if err == nil || !strings.Contains(err.Error(), "5 environment checks") {
+		t.Fatalf("expected failures: %v\n%s", err, &out)
+	}
+	for _, fix := range []string{"Install Go 1.26.11", "Node.js 22", "go install github.com/gzuidhof/tygo@v0.2.21", `GOPRIVATE="corp.invalid/*,github.com/gorazana/*"`, "gh auth setup-git"} {
+		if !strings.Contains(out.String(), fix) {
+			t.Errorf("missing fix %q in %s", fix, &out)
+		}
+	}
+}
