@@ -2,13 +2,14 @@ name: CLI verification
 
 on:
   push:
-    branches: ['cli/**']
+    branches: ['**']
+    tags: ['**']
   pull_request:
     paths: ['cmd/gorazana/**', 'internal/clioutput/**', 'console/supervise/**', 'internal/packagemanager/**', 'internal/appinit/**', 'internal/apppackages/**', 'internal/appupgrade/**', 'internal/appui/**', '.github/workflows/cli.yml']
   workflow_dispatch:
     inputs:
       native:
-        description: Verify a real installed Native target headlessly (automatic for CLI pushes and pull requests)
+        description: Verify a real installed Native target headlessly (automatic for pushes and pull requests)
         type: boolean
         default: false
 
@@ -34,7 +35,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, windows-latest]
+        # Windows minutes are reserved for tags and explicitly requested runs.
+        os: ${{ fromJSON((github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref_type == 'tag')) && '["ubuntu-24.04","windows-latest"]' || '["ubuntu-24.04"]') }}
         pm: [npm, pnpm]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
