@@ -20,13 +20,14 @@ import (
 	"golang.org/x/mod/semver"
 
 	core "github.com/gorazana/core"
+	"github.com/gorazana/core/console/moduletools/catalogue"
 	"github.com/gorazana/core/internal/corepublication"
 )
 
 const (
 	goravelModulePath     = "github.com/goravel/framework"
 	supportedGoravelMinor = "1.18"
-	localCoreVersion      = "v0.4.0" // Release version for builds without a module version.
+	localCoreVersion      = "v0.6.0" // Release version for builds without a module version.
 )
 
 // Options select the target application and how the core is required.
@@ -124,7 +125,14 @@ func Install(opts Options) error {
 		if !semver.IsValid(version) {
 			version = coreVersion()
 		}
-		lock := map[string]any{"schema": 1, "source": map[string]string{"url": "https://" + core.ModulePath, "ref": opts.Version}, "modulePath": app, "modules": map[string]any{}, "retired": map[string]any{}, "publication": corepublication.Record(version, files)}
+		lock := catalogue.Lock{
+			Schema:      catalogue.LockSchemaVersion,
+			Source:      catalogue.LockSource{URL: "https://" + core.ModulePath, Ref: opts.Version},
+			ModulePath:  app,
+			Modules:     map[string]catalogue.LockedModule{},
+			Retired:     map[string]catalogue.RetiredModule{},
+			Publication: corepublication.Record(version, files),
+		}
 		raw, err := json.MarshalIndent(lock, "", "  ")
 		if err != nil {
 			return err

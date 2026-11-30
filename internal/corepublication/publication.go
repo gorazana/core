@@ -12,6 +12,7 @@ import (
 
 // Baseline identifies the exact rendered bytes a previous installer published.
 type Baseline struct {
+	Pending string            `json:"pending,omitempty"`
 	Version string            `json:"version"`
 	Files   map[string]string `json:"files"`
 }
