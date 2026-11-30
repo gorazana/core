@@ -2,7 +2,7 @@ package main
 
 import (
 	"bytes"
-	"encoding/json"
+
 	"errors"
 	"flag"
 	"fmt"
@@ -15,7 +15,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/gorazana/core/console/moduletools/catalogue"
+	"github.com/gorazana/core/internal/apppackages"
 	"github.com/gorazana/core/internal/corecompat"
 	"golang.org/x/mod/modfile"
 	"golang.org/x/mod/module"
@@ -41,6 +41,15 @@ type packageEdit struct {
 
 func migratePackage(root, target string) error {
 	modPath := filepath.Join(root, "go.mod")
+	for _, name := range []string{"go.mod", "module.json"} {
+		info, err := os.Lstat(filepath.Join(root, name))
+		if err != nil {
+			return err
+		}
+		if !info.Mode().IsRegular() {
+			return fmt.Errorf("expected regular package file %s", name)
+		}
+	}
 	raw, err := os.ReadFile(modPath)
 	if err != nil {
 		return err
@@ -93,16 +102,14 @@ func migratePackage(root, target string) error {
 	if err != nil {
 		return err
 	}
-	m, err := catalogue.DecodeManifest(bytes.NewReader(raw))
+	if mod.Module == nil {
+		return fmt.Errorf("go.mod has no module identity")
+	}
+	updated, err = apppackages.SetCoreRange(raw, mod.Module.Mod.Path, corecompat.GeneratedRange(vers))
 	if err != nil {
 		return err
 	}
-	m.Core = corecompat.GeneratedRange(vers)
-	updated, err = json.MarshalIndent(m, "", "  ")
-	if err != nil {
-		return err
-	}
-	edits = append(edits, packageEdit{manifestPath, raw, append(updated, '\n')})
+	edits = append(edits, packageEdit{manifestPath, raw, updated})
 	err = filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err

@@ -35,13 +35,24 @@ func AppVersion(root string) (string, error) {
 		if r.Mod.Path != ModulePath {
 			continue
 		}
+		var replacement *modfile.Replace
 		for _, rep := range f.Replace {
-			if rep.Old.Path == ModulePath && (rep.Old.Version == "" || rep.Old.Version == r.Mod.Version) {
-				if rep.New.Version != "" {
-					return rep.New.Version, nil
-				}
-				return EffectiveVersion(r.Mod.Version, true), nil
+			if rep.Old.Path != ModulePath {
+				continue
 			}
+			if rep.Old.Version == r.Mod.Version {
+				replacement = rep
+				break
+			}
+			if rep.Old.Version == "" {
+				replacement = rep
+			}
+		}
+		if replacement != nil {
+			if replacement.New.Version != "" {
+				return replacement.New.Version, nil
+			}
+			return EffectiveVersion(r.Mod.Version, true), nil
 		}
 		return r.Mod.Version, nil
 	}

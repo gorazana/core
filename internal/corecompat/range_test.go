@@ -1,6 +1,10 @@
 package corecompat
 
-import "testing"
+import (
+	"os"
+	"path/filepath"
+	"testing"
+)
 
 func TestRanges(t *testing.T) {
 	for _, c := range []struct {
@@ -11,6 +15,24 @@ func TestRanges(t *testing.T) {
 	} {
 		if got := Check("inventory", c.r, c.v); (got == nil) != c.ok {
 			t.Errorf("%q with %q = %v, want compatible %t", c.r, c.v, got, c.ok)
+		}
+	}
+}
+
+func TestAppVersion(t *testing.T) {
+	for _, c := range []struct{ extra, want string }{
+		{"", "v0.0.0"},
+		{"replace github.com/gorazana/core => ../core", DevelopmentVersion},
+		{"replace github.com/gorazana/core => ../core\nreplace github.com/gorazana/core v0.0.0 => github.com/gorazana/core v0.7.0", "v0.7.0"},
+	} {
+		dir := t.TempDir()
+		raw := "module app\nrequire github.com/gorazana/core v0.0.0\n" + c.extra + "\n"
+		if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte(raw), 0644); err != nil {
+			t.Fatal(err)
+		}
+		got, err := AppVersion(dir)
+		if err != nil || got != c.want {
+			t.Fatalf("replacement %q: got %s, %v", c.extra, got, err)
 		}
 	}
 }
