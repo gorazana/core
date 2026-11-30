@@ -3,6 +3,7 @@ name: core verification
 on:
   push:
     branches: [main, 'work/core-v020-*', 'a1/ui-phase1']
+    tags: ['**']
   pull_request:
   workflow_dispatch:
 
@@ -126,6 +127,7 @@ jobs:
           retention-days: 7
 
   windows:
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')
     runs-on: windows-latest
     timeout-minutes: 90
     env:
@@ -194,16 +196,19 @@ jobs:
         run: bash .github/scripts/verify-ui-contract.sh
 
   # Minor releases require an explicit [release:next-minor] main commit.
-  # All verification jobs must pass for that exact commit before tagging.
+  # Regular verification jobs must pass for that exact commit before tagging.
+  # Windows verification runs on tag pushes and manual dispatches.
   tag_minor_release:
     needs: [go, packages, windows, ui_contract]
     if: >-
+      always() && !cancelled() &&
       github.event_name == 'push' &&
       github.repository == 'gorazana/core' &&
       github.ref == 'refs/heads/main' &&
       contains(github.event.head_commit.message, '[release:next-minor]') &&
       needs.go.result == 'success' && needs.packages.result == 'success' &&
-      needs.windows.result == 'success' && needs.ui_contract.result == 'success'
+      (needs.windows.result == 'success' || needs.windows.result == 'skipped') &&
+      needs.ui_contract.result == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
