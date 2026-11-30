@@ -62,7 +62,8 @@ func objectFields(raw []byte) ([]jsonField, error) {
 }
 
 // Record records an exact manager version, adapts literal npm run commands,
-// and preserves the template's overrides for pnpm. Original npm overrides,
+// preserves the template's overrides for pnpm, and declares Core's direct
+// Inertia import at its already locked version. Original npm overrides,
 // unrelated JSON fields, and existing formatting are retained.
 func Record(root, declaration string) error {
 	manager, err := declarationName(declaration)
@@ -147,13 +148,29 @@ func Record(root, declaration string) error {
 		next = append(next, edit.value...)
 		raw = append(next, raw[edit.end:]...)
 	}
+	raw, lockEdit, err := prepareCoreImportDependency(root, raw)
+	if err != nil {
+		return err
+	}
 	workspacePath := filepath.Join(root, "pnpm-workspace.yaml")
 	if len(workspace) > 0 {
 		if err := createPNPMWorkspace(workspacePath, workspace); err != nil {
 			return err
 		}
 	}
+	lockPath := filepath.Join(root, "package-lock.json")
+	if lockEdit != nil {
+		if err := os.WriteFile(lockPath, lockEdit.after, 0644); err != nil {
+			if len(workspace) > 0 {
+				return errors.Join(err, os.Remove(workspacePath))
+			}
+			return err
+		}
+	}
 	if err := os.WriteFile(path, raw, 0644); err != nil {
+		if lockEdit != nil {
+			err = errors.Join(err, os.WriteFile(lockPath, lockEdit.before, 0644))
+		}
 		if len(workspace) > 0 {
 			return errors.Join(err, os.Remove(workspacePath))
 		}

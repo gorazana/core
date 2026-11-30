@@ -17,6 +17,10 @@ func TestRecordPreservesTemplateOverridesForSelectedManager(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	lock, err := os.ReadFile(filepath.Join("..", "..", "stubs", "package-lock.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
 	var original map[string]json.RawMessage
 	if err := json.Unmarshal(before, &original); err != nil {
 		t.Fatal(err)
@@ -27,6 +31,9 @@ func TestRecordPreservesTemplateOverridesForSelectedManager(t *testing.T) {
 			root := t.TempDir()
 			path := filepath.Join(root, "package.json")
 			if err := os.WriteFile(path, before, 0644); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(root, "package-lock.json"), lock, 0644); err != nil {
 				t.Fatal(err)
 			}
 			if err := Record(root, declaration); err != nil {
