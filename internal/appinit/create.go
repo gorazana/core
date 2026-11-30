@@ -17,8 +17,8 @@ const (
 )
 
 type Options struct {
-	Dir, Core, Version      string
-	SkipFrontend, Testbench bool
+	Dir, Core, Version, Storage string
+	SkipFrontend, Testbench     bool
 }
 
 // Command runs application tools in the requested directory and defaults
@@ -39,6 +39,9 @@ func Command(dir, name string, args ...string) *exec.Cmd {
 func Create(o Options) error { return create(o, (*exec.Cmd).Run) }
 
 func create(o Options, execute func(*exec.Cmd) error) error {
+	if o.Storage != "" && o.Storage != "sqlite" && o.Storage != "postgres" {
+		return fmt.Errorf("choose sqlite or postgres for storage")
+	}
 	if strings.TrimSpace(o.Dir) == "" {
 		return fmt.Errorf("application directory is required")
 	}
@@ -121,6 +124,12 @@ func create(o Options, execute func(*exec.Cmd) error) error {
 	env, err := os.ReadFile(filepath.Join(app, ".env.example"))
 	if err != nil {
 		return err
+	}
+	if o.Storage == "postgres" {
+		env, err = postgresEnvironment(env)
+		if err != nil {
+			return err
+		}
 	}
 	if err = os.WriteFile(filepath.Join(app, ".env"), env, 0600); err != nil {
 		return err
