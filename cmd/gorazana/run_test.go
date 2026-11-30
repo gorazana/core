@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -55,6 +56,14 @@ func TestServeDisablesEmbeddedWorker(t *testing.T) {
 	for _, command := range []string{"serve", "worker"} {
 		t.Run(command, func(t *testing.T) {
 			dir := cliFixture(t)
+			if command == "worker" {
+				if err := os.Mkdir(filepath.Join(dir, "public"), 0755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(filepath.Join(dir, "public", "hot"), []byte("http://localhost:5173"), 0644); err != nil {
+					t.Fatal(err)
+				}
+			}
 			path := filepath.Join(dir, "main.go")
 			source, err := os.ReadFile(path)
 			if err != nil {
@@ -101,6 +110,77 @@ func TestServeDisablesEmbeddedWorker(t *testing.T) {
 				case <-ctx.Done():
 					t.Fatalf("%s did not become ready", command)
 				case <-time.After(10 * time.Millisecond):
+				}
+			}
+		})
+	}
+}
+
+func TestServeRefusesViteHotFileBeforeBuild(t *testing.T) {
+	for _, kind := range []string{"file", "empty", "symlink", "dangling symlink"} {
+		t.Run(kind, func(t *testing.T) {
+			dir := cliFixture(t)
+			// A compiler failure would hide the actual repair. serve must refuse
+			// the hot file before attempting to build or run application code.
+			if err := os.WriteFile(filepath.Join(dir, "main.go"), []byte("package main\nfunc main( {\n"), 0644); err != nil {
+				t.Fatal(err)
+			}
+			public := filepath.Join(dir, "public")
+			if err := os.Mkdir(public, 0755); err != nil {
+				t.Fatal(err)
+			}
+			hot := filepath.Join(public, "hot")
+			value := "http://localhost:5173\n"
+			if kind == "empty" {
+				value = ""
+			}
+			var target string
+			if strings.Contains(kind, "symlink") {
+				target = filepath.Join(t.TempDir(), "vite-hot")
+				if kind != "dangling symlink" {
+					if err := os.WriteFile(target, []byte(value), 0644); err != nil {
+						t.Fatal(err)
+					}
+				}
+				if err := os.Symlink(target, hot); err != nil {
+					if runtime.GOOS == "windows" {
+						t.Skipf("symbolic links require Developer Mode or equivalent privileges: %v", err)
+					}
+					t.Fatal(err)
+				}
+			} else if err := os.WriteFile(hot, []byte(value), 0644); err != nil {
+				t.Fatal(err)
+			}
+			before, err := os.Lstat(hot)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer clioutput.Configure(nil)
+			var output bytes.Buffer
+			c := console{out: &output, err: &output}
+			root := c.root()
+			root.SetArgs([]string{"serve", "--dir", dir, "--no-ansi", "-n"})
+			err = root.Execute()
+			for _, fix := range []string{hot, "stop gorazana dev", "Vite", "remove", "gorazana serve"} {
+				if err == nil || !strings.Contains(err.Error(), fix) {
+					t.Fatalf("hot file needs an exact repair before compilation (%s): %v\n%s", fix, err, &output)
+				}
+			}
+			if strings.Contains(output.String(), "Building application") {
+				t.Fatal("serve compiled the app before refusing the Vite hot file")
+			}
+			after, err := os.Lstat(hot)
+			if err != nil || !os.SameFile(before, after) {
+				t.Fatalf("serve removed or replaced the application's hot file: %v", err)
+			}
+			if target != "" {
+				if actual, err := os.Readlink(hot); err != nil || actual != target {
+					t.Fatalf("serve modified the hot-file symlink: %q, %v", actual, err)
+				}
+			}
+			if kind != "dangling symlink" {
+				if actual, err := os.ReadFile(hot); err != nil || string(actual) != value {
+					t.Fatalf("serve modified the hot file or its target: %q, %v", actual, err)
 				}
 			}
 		})

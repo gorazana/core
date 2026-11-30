@@ -53,6 +53,16 @@ func (c *console) runCommands(root *cobra.Command) {
 			if err != nil {
 				return err
 			}
+			if name == "serve" {
+				// Inertia prioritizes public/hot even in production, where the
+				// CSP blocks Vite assets. Leave the app's file or symlink intact.
+				hot := filepath.Join(dir, "public", "hot")
+				if _, err := os.Lstat(hot); err == nil {
+					return fmt.Errorf("cannot serve production assets while %s exists; stop gorazana dev or Vite, remove the stale file if it remains after shutdown, then rerun gorazana serve", hot)
+				} else if !os.IsNotExist(err) {
+					return fmt.Errorf("inspect Vite hot file %s: %w", hot, err)
+				}
+			}
 			if err = checkGo(cmd.Context(), dir); err != nil {
 				return err
 			}
