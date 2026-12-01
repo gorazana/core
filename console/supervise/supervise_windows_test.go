@@ -131,7 +131,7 @@ func windowsHelper(mode string) error {
 			// records the new process or completes its startup bookkeeping.
 			fmt.Printf("descendant %d\n", pid)
 			time.Sleep(time.Hour)
-		})
+		}, nil)
 		return err
 	case "console-supervisor":
 		// This helper is always started with CREATE_NEW_CONSOLE. Check the
