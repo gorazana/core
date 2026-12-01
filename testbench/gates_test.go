@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -45,6 +46,25 @@ func effectiveEnv(env []string, name string) string {
 	return ""
 }
 
+// Keep gate-order assertions about the requested tool while checking that
+// Windows frontend tools retain the required noninteractive command shim.
+func gateArguments(t *testing.T, cmd *exec.Cmd) []string {
+	t.Helper()
+	args := cmd.Args
+	if runtime.GOOS == "windows" {
+		if len(args) > 0 && args[0] == "cmd.exe" {
+			if len(args) < 5 || !slices.Equal(args[:4], []string{"cmd.exe", "/d", "/v:off", "/c"}) || !slices.Contains([]string{"npm", "pnpm", "npx"}, args[4]) {
+				t.Fatalf("unexpected frontend command shim: %q", args)
+			}
+			return args[4:]
+		}
+		if len(args) > 0 && slices.Contains([]string{"npm", "pnpm", "npx"}, args[0]) {
+			t.Fatalf("frontend tool bypassed the Windows command shim: %q", args)
+		}
+	}
+	return args
+}
+
 func TestTestPackagePreparesFreshAssetsBeforeAllGates(t *testing.T) {
 	t.Setenv("GOWORK", filepath.Join(t.TempDir(), "outer.work"))
 	t.Setenv("TESTBENCH_WORKERS", "")
@@ -58,7 +78,7 @@ func TestTestPackagePreparesFreshAssetsBeforeAllGates(t *testing.T) {
 		if slices.Equal(cmd.Args, []string{"go", "env", "GOFLAGS"}) {
 			return nil
 		}
-		label := strings.Join(cmd.Args, " ")
+		label := strings.Join(gateArguments(t, cmd), " ")
 		calls = append(calls, label)
 		if label == "npm run types" {
 			if got := get(t, app, "modules/identity/access/resources/js/current.ts"); !strings.Contains(got, "changedAfterAdd") {
@@ -168,9 +188,10 @@ func TestTestPackageAcceptsRelativeReplacementAndCheckoutAlias(t *testing.T) {
 	}
 	vitest := false
 	if err := testPackage(app, alias, func(cmd *exec.Cmd) error {
-		if cmd.Args[0] == "npx" {
+		args := gateArguments(t, cmd)
+		if args[0] == "npx" {
 			vitest = true
-			if !slices.Contains(cmd.Args, "--maxWorkers=6") || !slices.Contains(cmd.Args, "--minWorkers=1") {
+			if !slices.Contains(args, "--maxWorkers=6") || !slices.Contains(args, "--minWorkers=1") {
 				t.Fatalf("worker override ignored: %q", cmd.Args)
 			}
 		}
@@ -190,10 +211,11 @@ func TestTestPackageBuildFailureStopsGoAndFeatureReplacement(t *testing.T) {
 		if slices.Equal(cmd.Args, []string{"go", "env", "GOFLAGS"}) {
 			return nil
 		}
-		if cmd.Args[0] != "npm" {
+		args := gateArguments(t, cmd)
+		if args[0] != "npm" {
 			t.Fatalf("gate ran after failed frontend build: %q", cmd.Args)
 		}
-		if slices.Equal(cmd.Args, []string{"npm", "run", "build"}) {
+		if slices.Equal(args, []string{"npm", "run", "build"}) {
 			return failure
 		}
 		return nil
@@ -216,7 +238,7 @@ func TestServeUsesTheSameFrontendPreparationAndIsolatedGoEnvironment(t *testing.
 		if slices.Equal(cmd.Args, []string{"go", "env", "GOFLAGS"}) {
 			return nil
 		}
-		calls = append(calls, strings.Join(cmd.Args, " "))
+		calls = append(calls, strings.Join(gateArguments(t, cmd), " "))
 		if effectiveEnv(cmd.Env, "GOWORK") != "off" {
 			t.Fatalf("serve inherited an outer workspace: %q", cmd.Args)
 		}
