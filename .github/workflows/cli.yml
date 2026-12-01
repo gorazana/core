@@ -22,7 +22,7 @@ concurrency:
 
 env:
   GOPRIVATE: github.com/gorazana/*
-  GH_TOKEN: ${{ secrets.GORAZANA_CI_TOKEN || secrets.GORAZANA_READ_TOKEN }}
+  GH_TOKEN: ${{ github.event.repository.private && (secrets.GORAZANA_CI_TOKEN || secrets.GORAZANA_READ_TOKEN) || '' }}
   GIT_TERMINAL_PROMPT: '0'
   GOWORK: 'off'
   GOTOOLCHAIN: local
@@ -182,9 +182,8 @@ jobs:
         with:
           persist-credentials: false
       - name: Configure private module access
-        run: |
-          test -n "$GH_TOKEN"
-          gh auth setup-git --hostname github.com
+        if: env.GH_TOKEN != ''
+        run: gh auth setup-git --hostname github.com
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
         with:
           go-version: '1.26.11'
