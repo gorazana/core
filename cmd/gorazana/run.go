@@ -208,11 +208,9 @@ func (c *console) runProcesses(ctx context.Context, procs []supervise.Process) e
 		out = io.Discard
 	}
 	s := supervise.Supervisor{Out: clioutput.Stream(out), Colour: c.terminal && !noColor && !c.noANSI, Grace: 20 * time.Second, Force: interruptForce(ctx)}
-	err := s.Run(ctx, procs)
-	if ctx.Err() != nil {
-		return nil
-	}
-	return err
+	// Supervisor already returns nil for a clean interrupt. A simultaneous
+	// cancellation must not hide a start or process-tree cleanup failure.
+	return s.Run(ctx, procs)
 }
 
 func devProcesses(dir, binary, manager, only string, jobs bool) []supervise.Process {
@@ -314,6 +312,12 @@ func (c *console) develop(ctx context.Context, dir, only string) error {
 		cancel()
 		watchErr := <-changed
 		_ = os.Remove(binary)
+		if runErr != nil {
+			if watchErr != nil && !errors.Is(watchErr, context.Canceled) {
+				return errors.Join(runErr, watchErr)
+			}
+			return runErr
+		}
 		if ctx.Err() != nil {
 			return nil
 		}

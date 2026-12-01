@@ -85,7 +85,7 @@ func ColourEnabled(out *os.File, getenv func(string) string) bool {
 
 type child struct {
 	proc   Process
-	cmd    *exec.Cmd
+	tree   *processTree
 	writer *lineWriter
 	exited chan struct{} // closed when Wait returned
 	err    error         // Wait's result, readable once exited is closed
@@ -139,12 +139,12 @@ func (s *Supervisor) Run(ctx context.Context, procs []Process) error {
 		cmd.Stdout, cmd.Stderr = w, w
 		// A grandchild holding the pipes open must not block Wait forever.
 		cmd.WaitDelay = 2 * time.Second
-		isolate(cmd)
-		if err := cmd.Start(); err != nil {
+		tree, err := startProcess(cmd)
+		if err != nil {
 			result = fmt.Errorf("%s did not start: %w", p.Name, err)
 			break
 		}
-		c := &child{proc: p, cmd: cmd, writer: w, exited: make(chan struct{})}
+		c := &child{proc: p, tree: tree, writer: w, exited: make(chan struct{})}
 		go func() {
 			c.err = cmd.Wait()
 			c.writer.Flush()
@@ -167,11 +167,14 @@ func (s *Supervisor) Run(ctx context.Context, procs []Process) error {
 	} else {
 		note(out, result.Error())
 	}
-	stop(children, grace, s.Force)
-	if interrupted {
+	stopErr := stop(children, grace, s.Force)
+	if interrupted && stopErr == nil {
 		note(out, "Stopped.")
 	}
-	return result
+	if stopErr == nil {
+		return result
+	}
+	return errors.Join(result, stopErr)
 }
 
 // Synchronized returns a writer whose Writes do not interleave; give it to
@@ -186,10 +189,16 @@ func Synchronized(w io.Writer) io.Writer {
 // (node under npx) may still be running in its group. It waits up to grace,
 // or until force fires, for the leaders to exit and the groups to empty,
 // then kills every group.
-func stop(children []*child, grace time.Duration, force <-chan struct{}) {
+func stop(children []*child, grace time.Duration, force <-chan struct{}) error {
+	var result error
+	record := func(c *child, err error) {
+		if err != nil {
+			result = errors.Join(result, fmt.Errorf("stop %s process tree: %w", c.proc.Name, err))
+		}
+	}
 	for _, c := range children {
 		if groupSignals || c.running() {
-			terminate(c.cmd)
+			record(c, c.tree.terminate())
 		}
 	}
 	deadline := time.NewTimer(grace)
@@ -200,7 +209,12 @@ wait:
 	for {
 		settled := true
 		for _, c := range children {
-			if c.running() || groupAlive(c.cmd) {
+			alive, err := c.tree.alive()
+			if err != nil {
+				record(c, err)
+				break wait
+			}
+			if c.running() || alive {
 				settled = false
 				break
 			}
@@ -218,12 +232,24 @@ wait:
 	}
 	for _, c := range children {
 		if groupSignals || c.running() {
-			kill(c.cmd)
+			record(c, c.tree.kill())
 		}
 	}
-	for _, c := range children {
-		<-c.exited
+	var cleanupDeadline <-chan struct{}
+	if result != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), grace)
+		defer cancel()
+		cleanupDeadline = ctx.Done()
 	}
+	for _, c := range children {
+		select {
+		case <-c.exited:
+		case <-cleanupDeadline:
+			record(c, fmt.Errorf("leader did not exit within %s after cleanup failed", grace))
+		}
+		record(c, c.tree.close())
+	}
+	return result
 }
 
 func note(out io.Writer, message string) {
