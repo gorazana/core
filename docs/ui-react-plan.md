@@ -31,7 +31,7 @@ Modules have **no React-page or CSS escape hatch**. They cannot provide raw HTML
 
 ## Page kinds and the approved inventory
 
-The [pinned inventory](ui/phase0/inventory/README.md) contains 257 source files across 44 modules: **240 standard page surfaces, 7 special page surfaces, 8 standard support components and 2 standard aliases**. That is 250 standard files and 7 special files, not a claim of 257 routes or completed conversions. Defender retains module key `access`.
+The [pinned inventory](https://github.com/gorazana/records/blob/main/core/docs/ui/phase0/inventory/README.md) contains 257 source files across 44 modules: **240 standard page surfaces, 7 special page surfaces, 8 standard support components and 2 standard aliases**. That is 250 standard files and 7 special files, not a claim of 257 routes or completed conversions. Defender retains module key `access`.
 
 - **List:** server paging, search, typed filters/sort, column selection, saved views, row/bulk actions, export, empty states and kit accessory regions.
 - **Form:** create/edit/command forms with sections, tabs, typed fields, server validation, confidential-value handling and unsaved-change guards.
@@ -53,7 +53,7 @@ Compound pages use explicit kit composition: for example, a list with a summary 
 - **Generate concrete typed wire DTOs.** Preserve typed module/plugin options and produce exhaustive, validated client contracts from the registered aggregate. A generic Go authoring helper is acceptable only if concrete emitted DTOs preserve the complete wire shape. Direct generic tygo output is not the approved generation path.
 - Keep role-named icons, generated routes, typed props, updated N25 ownership checks, axe checks and browser crawls as the production kit evolves.
 
-Phase 0's selected Tailwind and kit-adapter paths passed their narrow CSP experiments. **The unmodified Radix modal stack failed strict CSP.** Direct generic tygo v0.2.21 output under `fallback_type: never` failed TypeScript with `D extends never` / TS2344. Those negative results remain in the [styling evidence](ui/phase0/README.md#4-styling-tokens-and-csp) and [codegen proof](ui/phase0/proof/codegen/README.md). CSS Modules was a passing comparison candidate; compiled Tailwind is the chosen styling direction.
+Phase 0's selected Tailwind and kit-adapter paths passed their narrow CSP experiments. **The unmodified Radix modal stack failed strict CSP.** Direct generic tygo v0.2.21 output under `fallback_type: never` failed TypeScript with `D extends never` / TS2344. Those negative results remain in the [styling evidence](https://github.com/gorazana/records/blob/main/core/docs/ui/phase0/README.md#4-styling-tokens-and-csp) and [codegen proof](https://github.com/gorazana/records/blob/main/core/docs/ui/phase0/proof/codegen/README.md). CSS Modules was a passing comparison candidate; compiled Tailwind is the chosen styling direction.
 
 ## Runtime and cache contract
 
@@ -71,7 +71,7 @@ Renderers are ordinary compiled React components in cached, split bundles. Repea
 
 | # | Work | Completion gate | Status |
 | --- | --- | --- | --- |
-| 0 | Types/contract direction; exact 257-file classification; token/CSP, generation and equivalent million-row proofs | Owner approves decisions 1–4 with proof limits retained | **Approved**; source and evidence imported into `docs/ui/phase0/` |
+| 0 | Types/contract direction; exact 257-file classification; token/CSP, generation and equivalent million-row proofs | Owner approves decisions 1–4 with proof limits retained | **Approved**; source and evidence preserved in [gorazana/records](https://github.com/gorazana/records/tree/main/core/docs/ui/phase0) |
 | 1 | Neutral `ui` package; startup schema registration/validation; concrete DTO generation; routes/policies/Inertia integration | Every acceptance item below has local pass/fail evidence and branch SHA; owner review before merge | **Approved** at `784c7511`; [results](ui/phase1/REPORT.md); merge authorized |
 | 2 | `gorazana/ui-react` components/layouts using adapted shadcn and tokens | Kit Vitest/axe, every primitive under strict CSP, and a complete light/dark phone/desktop gallery | **Authorized** in owner-created `gorazana/ui-react`; stop for review |
 | 3 | Standard and compound page renderers, drawers and workspace plugin host | Shared renderer tests for every kind, light/dark and phone/desktop | Later phase |
