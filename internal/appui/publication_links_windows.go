@@ -47,11 +47,13 @@ func createPublicationLink(target, link string, directory bool) error {
 	if !directory {
 		return os.Symlink(target, link)
 	}
-	system, err := windows.GetSystemDirectory()
-	if err != nil {
-		return err
+	command := `cmd.exe /d /v:off /c mklink /J "%GORAZANA_UI_LINK_PATH%" "%GORAZANA_UI_LINK_TARGET%"`
+	if !filepath.IsAbs(target) {
+		// Existing relative directory symlinks need their relative text
+		// rebased when a whole app moves to a different directory depth.
+		command = `cmd.exe /d /v:off /c mklink /D "%GORAZANA_UI_LINK_PATH%" "%GORAZANA_UI_LINK_TARGET%"`
 	}
-	target, err = filepath.Abs(target)
+	system, err := windows.GetSystemDirectory()
 	if err != nil {
 		return err
 	}
@@ -66,12 +68,13 @@ func createPublicationLink(target, link string, directory bool) error {
 	defer cancel()
 	cmd := exec.CommandContext(ctx, filepath.Join(system, "cmd.exe"))
 	// Fixed command syntax and one-pass, quoted environment expansion preserve
-	// paths containing spaces, %, &, and ! without requiring Developer Mode.
-	cmd.SysProcAttr = &syscall.SysProcAttr{CmdLine: `cmd.exe /d /v:off /c mklink /J "%GORAZANA_UI_LINK_PATH%" "%GORAZANA_UI_LINK_TARGET%"`}
+	// paths containing spaces, %, &, and !. Absolute directory targets use
+	// junctions, which do not require Developer Mode.
+	cmd.SysProcAttr = &syscall.SysProcAttr{CmdLine: command}
 	cmd.Env = append(os.Environ(), "GORAZANA_UI_LINK_PATH="+link, "GORAZANA_UI_LINK_TARGET="+target)
 	cmd.WaitDelay = time.Second
 	if output, err := cmd.CombinedOutput(); err != nil {
-		return fmt.Errorf("create UI directory junction: %w: %s", err, strings.TrimSpace(string(output)))
+		return fmt.Errorf("create UI directory link: %w: %s", err, strings.TrimSpace(string(output)))
 	}
 	return nil
 }
