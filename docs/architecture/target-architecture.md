@@ -112,13 +112,13 @@ Deleted by this: `contracts.APIErrorResponse`, `contracts.ErrUnavailable`, `uiht
 
 ### 3.2 `kernel/scope` — who, where, why (G-074, G-075, G-133, ADR-05)
 
-Why: every mechanism needs the same answer to "which organisation, which actor, which request". Today that is a tenant struct, a raw `uint`, six actor structs and a private correlation key.
+Why: every mechanism needs the same answer to "which tenant, which actor, which request". Today that is a tenant struct, a raw `uint`, six actor structs and a private correlation key.
 
 ```go
 package scope
 
-type OrganisationID uint64 // 0 = installation-wide
-type ActorID uint64        // 0 = nobody
+type TenantID uint64 // the isolation boundary; 0 = installation-wide
+type ActorID uint64  // 0 = nobody
 
 type ActorKind uint8
 
@@ -137,7 +137,8 @@ type Actor struct {
 }
 
 type Scope struct {
-	Organisation OrganisationID
+	Tenant       TenantID
+	Unit         string // current working unit inside the tenant, as a subject.Ref string ("directory.organisation:12"); "" = the whole tenant (ADR-18)
 	Actor        Actor
 	Correlation  string // one per inbound request or root job
 	Causation    string // id of the event or job that caused this work
@@ -147,15 +148,16 @@ type Scope struct {
 
 func With(ctx context.Context, s Scope) context.Context
 func From(ctx context.Context) Scope // zero value when absent
-func WithOrganisation(ctx context.Context, id OrganisationID) context.Context
+func WithTenant(ctx context.Context, id TenantID) context.Context
 func WithActor(ctx context.Context, a Actor) context.Context
-func Organisation(ctx context.Context) (OrganisationID, error) // errs.Forbidden "core.scope.organisation_required" when 0
-func CacheKey(ctx context.Context, parts ...string) string     // "o<org>:" + parts; the only way to build a cache key for scoped data
+func Tenant(ctx context.Context) (TenantID, error) // errs.Forbidden "core.scope.tenant_required" when 0
+func CacheKey(ctx context.Context, parts ...string) string // "t<tenant>:" + parts; the only way to build a cache key for scoped data
 ```
 
 Rules:
 
-- `Scope` is the only value core puts in a context for identity, organisation, correlation and locale.
+- `Scope` is the only value core puts in a context for identity, tenant, unit, correlation and locale.
+- **Tenant** is the only isolation wall: data of one tenant is never read in another tenant's scope. **Unit** is not a wall; it says which organisation, department or team the actor is working in, and access to it is decided by permissions (ADR-18).
 - A scope is set by exactly three things: the HTTP pipeline, `jobs.Handler`, the event relay. Modules read it; they do not build it (tests use `testing/fakes`).
 - Numeric ids stay. An external identity provider keeps its own subject-to-account mapping (ADR-05).
 
@@ -170,10 +172,10 @@ type Ref struct {
 	Module       string // module key, e.g. "invoices"
 	Type         string // record type within the module, e.g. "invoice"
 	ID           string // the owner's stable id, as text
-	Organisation scope.OrganisationID
+	Tenant scope.TenantID
 }
 
-func New(ctx context.Context, module, typ, id string) Ref // takes Organisation from scope
+func New(ctx context.Context, module, typ, id string) Ref // takes Tenant from scope
 func (r Ref) Kind() string                                // "invoices.invoice"
 func (r Ref) String() string                              // "invoices.invoice:42@7"
 func Parse(s string) (Ref, error)
@@ -185,6 +187,7 @@ type Type struct {
 	Label   string // translation key for the type name
 	Resolve func(ctx context.Context, ids []string) ([]Summary, error)
 	CanView func(ctx context.Context, ref Ref) (bool, error) // actor from scope
+	UnitOf  func(ctx context.Context, ids []string) (map[string]string, error) // optional: owning unit of each record, for unit-scoped permissions
 }
 
 type Summary struct {
@@ -311,15 +314,18 @@ type Request interface {
 }
 
 type Permissions interface {
-	// Allows answers for the actor and organisation in ctx. subject is optional (record-level rules).
+	// Allows answers for the actor and tenant in ctx. subject is optional (record-level rules).
 	Allows(ctx context.Context, permission string, subject ...subject.Ref) (bool, error)
 	AllowsEach(ctx context.Context, permissions []string) (map[string]bool, error)
+	// Where answers "in which units may the actor do this?" so a list can filter in one query.
+	// all = true means the whole tenant.
+	Where(ctx context.Context, permission string) (units []string, all bool, err error)
 }
 
 type Permission struct {
 	Name        string // "<module>.<resource>.<action>"
 	Label       string // translation key
-	Installation bool  // true when it is granted outside any organisation
+	Installation bool  // true when it is granted outside any tenant
 }
 
 // Catalogue stores the declared permissions so roles can grant them.
@@ -348,7 +354,7 @@ Sign-in pages are found by route key, never by path: `ui.RouteKey("auth.login")`
 
 Open mode: when no installed module requires `security.permissions`, core runs every request as `scope.Actor{Kind: System}` and allows everything, with a boot warning; in production it must be switched on explicitly (`core.security.open`). This is what lets a one-package app run on core alone (ADR-06, decision D-6).
 
-Replaces: `security.current_identity` → `security.identity`; `security.permission_checker` → `security.permissions`; `security.tenant_permissions` → `security.catalogue`; `security.landlord_accounts` and `security.tenant_accounts` → `security.accounts` (the realm is the organisation in scope). Moved to defender: SSO, sign-in options, member accounts, auto-accounts, API permission catalogue, person links.
+Replaces: `security.current_identity` → `security.identity`; `security.permission_checker` → `security.permissions`; `security.tenant_permissions` → `security.catalogue`; `security.landlord_accounts` and `security.tenant_accounts` → `security.accounts` (the realm is the tenant in scope). Moved to defender: SSO, sign-in options, member accounts, auto-accounts, API permission catalogue, person links.
 
 Module view:
 
@@ -363,14 +369,14 @@ ok, err := facades.Permissions().Allows(ctx, "invoices.items.edit", ref)
 
 ### 4.2 `contracts/tenancy` — the optional scope (G-075 … G-079, ADR-05)
 
-Why: scoped data must work with zero, one or ten thousand organisations, in one database or many.
+Why: scoped data must work with zero, one or ten thousand tenants, in one database or many.
 
 ```go
 package tenancy
 
 const (
 	StoresBinding        = "tenancy.stores"        // optional; default: one store, the default connection
-	OrganisationsBinding = "tenancy.organisations" // optional; default: one organisation, id from config
+	TenantsBinding = "tenancy.tenants" // optional; default: one tenant, id from config
 )
 
 type Store struct {
@@ -379,26 +385,61 @@ type Store struct {
 }
 
 type Stores interface {
-	Store(ctx context.Context, id scope.OrganisationID) (Store, error)
+	Store(ctx context.Context, id scope.TenantID) (Store, error)
 }
 
-type Organisation struct {
-	ID     scope.OrganisationID
+type Tenant struct {
+	ID     scope.TenantID
 	Name   string
 	Active bool
 }
 
-type Organisations interface {
-	Single() (scope.OrganisationID, bool)                                  // true when the app runs with exactly one
-	Find(ctx context.Context, ids ...scope.OrganisationID) (map[scope.OrganisationID]Organisation, error)
-	After(ctx context.Context, after scope.OrganisationID, limit int) ([]scope.OrganisationID, error) // paged walk
-	Resolve(ctx context.Context, req security.Request) (scope.OrganisationID, error)                  // host, header, session
+type Tenants interface {
+	Single() (scope.TenantID, bool)                                  // true when the app runs with exactly one
+	Find(ctx context.Context, ids ...scope.TenantID) (map[scope.TenantID]Tenant, error)
+	After(ctx context.Context, after scope.TenantID, limit int) ([]scope.TenantID, error) // paged walk
+	Resolve(ctx context.Context, req security.Request) (scope.TenantID, error)                  // host, header, session
 }
 ```
 
-Core's default (`database.SingleStore`, bound when nothing else is): `Single()` returns `(config "core.organisation.id", default 1, true)`; `Store` returns the default connection. A package written against scoped data therefore runs unchanged in a single-user SQLite app and in a multi-database group.
+Core's default (`database.SingleStore`, bound when nothing else is): `Single()` returns `(config "core.tenant.id", default 1, true)`; `Store` returns the default connection. A package written against scoped data therefore runs unchanged in a single-user SQLite app and in a multi-database group.
 
 Moved to tenancy: licensing tiers, platform site, snapshots, restores, URLs, module purges, retained-table inspection.
+
+### 4.2a `contracts/units` — organisations, departments, teams inside a tenant (ADR-18)
+
+Why: a tenant (the XYZ group) holds several organisations (XYZ1, XYZ2); departments belong to one organisation; teams can cut across organisations (the senior leadership of every school, all maths teachers, the central office). Many modules must respect that structure for permissions, settings and data, yet the structure itself is business data. Core therefore knows only **units** and never their kinds.
+
+```go
+package units // binding "units.directory"; optional. Default: the tenant is the only unit
+
+type Unit struct {
+	Ref    string // subject.Ref string, e.g. "directory.organisation:12", "directory.team:7"
+	Kind   string // defined by the provider: "organisation", "department", "team", "campus" …
+	Label  string
+	Parent string // "" for a top-level unit; a team that spans organisations has no parent
+}
+
+type Directory interface {
+	Find(ctx context.Context, refs ...string) (map[string]Unit, error)
+	MemberOf(ctx context.Context, actor scope.ActorID) ([]string, error) // direct and inherited, teams included
+	Within(ctx context.Context, unit, inner string) (bool, error)        // inner equals unit, sits below it, or is a member of it
+	Resolve(ctx context.Context, req security.Request) (string, error)   // the working unit chosen in the session ("" = whole tenant)
+}
+```
+
+How the structure reaches every mechanism without core naming a kind:
+
+| Mechanism | Use of units |
+|---|---|
+| Scope | The HTTP pipeline sets `Scope.Unit` from `Directory.Resolve`; jobs and events carry it |
+| Permissions | The identity provider may grant a role on a unit ("SLT on team 3", "accountant on organisation 12"). `Allows(ctx, p, ref)` finds the record's unit through `subject.Type.UnitOf` and checks `Within`. `Where(ctx, p)` returns the units for list filters |
+| Data inside a tenant | A module whose records belong to one unit adds a `unit` column (`database.InUnit` mixin) and filters with `database.UnitFilter(ctx, query, permission)`, which uses `Permissions.Where`. Modules whose records are tenant-wide (people, shared directory) do not |
+| Settings | The provider inserts levels through `settings.Levels` (for example organisation and department between tenant and user) |
+| Shell | The provider contributes a unit switcher as a `ui.ShellItem`; tenancy contributes the tenant switcher |
+| Reports | A group report runs in the tenant scope with `Unit = ""` and needs the permission on the whole tenant; a company report runs with that company's unit |
+
+The provider is normally the directory package (today's staged `contracts/directory.go` already models organisations, teams and positions).
 
 ### 4.3 Small cross-cutting ports
 
@@ -407,10 +448,11 @@ Each exists because at least two shipped packages call it today, and each has a 
 ```go
 package settings // bindings "settings.reader", "settings.writer", "settings.store"; core provides all three (ADR-15)
 
-// Level is one step of the chain installation -> organisation -> user.
-// A package may insert its own level (a teams package adds "team" between organisation and user).
+// Level is one step of the chain installation -> tenant -> user.
+// The units provider inserts its own levels between tenant and user
+// (for example "organisation" and "department"; ADR-18).
 type Level struct {
-	Name    string                                      // "installation", "organisation", "user", "team"
+	Name    string                                      // "installation", "tenant", "user"; providers add others
 	Rank    int                                         // lower is broader; the narrowest value set wins
 	Current func(ctx context.Context) (id string, ok bool) // which instance applies to the caller
 }
@@ -422,10 +464,10 @@ type Definition struct {
 	Type     Type     // String, Int, Bool, Duration, Enum, JSON
 	Default  any
 	Options  []string
-	Levels   []string // where a value may be set, e.g. {"organisation", "user"}
+	Levels   []string // where a value may be set, e.g. {"tenant", "user"}
 	Personal bool     // the user may set their own value without Edit
 	Secret   bool     // stored encrypted with Goravel Crypt, never sent to the client, never logged
-	Edit     string   // permission needed to set it at organisation or installation level
+	Edit     string   // permission needed to set it at tenant or installation level
 	Validate func(value any) error
 }
 
@@ -460,9 +502,9 @@ Workspace preferences, pins, dashboard layouts and named desktops are setting de
 
 ```go
 settings.Definitions.Add(r,
-	settings.Definition{Key: "ui.theme", Type: settings.Enum, Options: []string{"system", "light", "dark"}, Default: "system", Levels: []string{"organisation", "user"}, Personal: true},
+	settings.Definition{Key: "ui.theme", Type: settings.Enum, Options: []string{"system", "light", "dark"}, Default: "system", Levels: []string{"tenant", "user"}, Personal: true},
 	settings.Definition{Key: "ui.pins", Type: settings.JSON, Default: []string{}, Levels: []string{"user"}, Personal: true},
-	settings.Definition{Key: "ui.home.layout", Type: settings.JSON, Levels: []string{"organisation", "user"}, Personal: true, Edit: "core.home.arrange"},
+	settings.Definition{Key: "ui.home.layout", Type: settings.JSON, Levels: []string{"tenant", "user"}, Personal: true, Edit: "core.home.arrange"},
 )
 pins := settings.JSON[[]string](ctx, "ui.pins")
 ```
@@ -487,7 +529,7 @@ type Entry struct {
 	Outcome Outcome     // Succeeded, Denied, Failed
 	Changes []Change    // {Field, Before, After string}; secrets never
 }
-type Recorder interface{ Record(ctx context.Context, e Entry) error } // actor, organisation, correlation come from scope
+type Recorder interface{ Record(ctx context.Context, e Entry) error } // actor, tenant, correlation come from scope
 ```
 
 ```go
@@ -570,10 +612,10 @@ type Installer interface{ Install(ctx context.Context) error }               // 
 type Upgrader  interface{ Upgrade(ctx context.Context, from, to Version) error } // after migrations of a new version
 type Remover   interface{ Remove(ctx context.Context) error }                // before unregistering; data stays
 type Activator interface {
-	Enable(ctx context.Context, org scope.OrganisationID) error
-	Disable(ctx context.Context, org scope.OrganisationID) error
+	Enable(ctx context.Context, tenant scope.TenantID) error
+	Disable(ctx context.Context, tenant scope.TenantID) error
 }
-type Purger interface{ Purge(ctx context.Context, org scope.OrganisationID, apply bool) (PurgeReport, error) }
+type Purger interface{ Purge(ctx context.Context, org scope.TenantID, apply bool) (PurgeReport, error) }
 ```
 
 Manifest v2 (`module/manifest`, stdlib only, importable by tooling and by native):
@@ -707,7 +749,7 @@ Points defined by core:
 | Point variable | Name | Item | Read by |
 |---|---|---|---|
 | `database.Migrations` | `core.migrations` | Goravel `schema.Migration` | Goravel migrator, in dependency order |
-| `database.ScopedMigrations` | `core.migrations.scoped` | `schema.Migration` | run on each organisation store |
+| `database.ScopedMigrations` | `core.migrations.scoped` | `schema.Migration` | run on each tenant store |
 | `database.Seeders` | `core.seeders` | Goravel `seeder.Seeder` | `db:seed` |
 | `console.Commands` | `core.commands` | Goravel `console.Command` | Artisan |
 | `http.Routes` | `core.routes` | `func(route.Router)` | routing |
@@ -778,18 +820,18 @@ type Tx interface { // what mechanisms need from a transaction
 }
 
 type DB interface {
-	Organisation() scope.OrganisationID
-	Query() orm.Query                                    // already filtered to the organisation
+	Tenant() scope.TenantID
+	Query() orm.Query                                    // already filtered to the tenant
 	Table(name string) orm.Query
 	Transaction(ctx context.Context, fn func(tx Tx) error) error
 }
 
-func Scoped(ctx context.Context) (DB, error)       // organisation from scope; store from tenancy.Stores or the single store
+func Scoped(ctx context.Context) (DB, error)       // tenant from scope; store from tenancy.Stores or the single store
 func Installation(ctx context.Context) DB          // installation-wide tables
 
 // Model mixin for scoped tables (replaces TenantColumn).
 type Owned struct {
-	OrganisationID scope.OrganisationID `gorm:"column:organisation_id;primaryKey;autoIncrement:false"`
+	TenantID scope.TenantID `gorm:"column:tenant_id;primaryKey;autoIncrement:false"`
 }
 
 // Keyset pagination for large reads.
@@ -797,7 +839,15 @@ type Page struct{ After string; Limit int }
 func Keyset[T any](q orm.Query, order []string, p Page, scan func(*T) string) iter.Seq2[T, error]
 ```
 
-The physical column name is one constant (`database.OrganisationColumn`). Whether v1.0.0 renames existing `tenant_id` columns is owner decision D-3.
+The physical column stays `tenant_id` (`database.TenantKey`): it already means the isolation boundary, so no column is renamed (decision D-3, revised). Records that belong to one organisation, department or team inside the tenant add a unit column with the optional mixin:
+
+```go
+type InUnit struct {
+	Unit string `gorm:"column:unit;index"` // subject.Ref string of the owning unit
+}
+
+func UnitFilter(ctx context.Context, q orm.Query, permission string) (orm.Query, error) // Where(unit IN …) from Permissions.Where; no filter when all
+```
 
 Module view:
 
@@ -841,9 +891,9 @@ type Envelope struct { // what a listener receives; also the wire and storage fo
 	Name        string
 	Version     int
 	Subject     subject.Ref
-	Sequence    uint64 // increases per organisation
+	Sequence    uint64 // increases per tenant
 	OccurredAt  time.Time
-	Scope       scope.Scope // organisation, actor, correlation; Causation = publishing request or event
+	Scope       scope.Scope // tenant, actor, correlation; Causation = publishing request or event
 	Payload     json.RawMessage
 }
 func Decode[P any](e Envelope) (P, error)
@@ -872,7 +922,7 @@ Storage (core migrations; SQLite and PostgreSQL):
 
 | Table | Columns | Purpose |
 |---|---|---|
-| `core_events` | `id`, `organisation_id`, `sequence`, `name`, `version`, `subject_kind`, `subject_id`, `scope` (json), `payload` (json), `occurred_at`, `idempotency_key` unique per organisation | Outbox and log. Written in the business transaction. Kept for `core.events.retention` days (default 30) |
+| `core_events` | `id`, `tenant_id`, `sequence`, `name`, `version`, `subject_kind`, `subject_id`, `scope` (json), `payload` (json), `occurred_at`, `idempotency_key` unique per tenant | Outbox and log. Written in the business transaction. Kept for `core.events.retention` days (default 30) |
 | `core_event_deliveries` | `event_id`, `listener`, `status` (pending, done, dead), `attempts`, `next_at`, `last_error`, `locked_until`; primary key (`listener`, `event_id`) | Inbox per listener. Gives at-least-once delivery, idempotent handling, retries, dead letters |
 
 How it runs:
@@ -921,7 +971,7 @@ events.Listeners.Add(r, events.Listener{
 
 ### 6.3 `jobs` — Goravel queue and schedule with scope (G-093, G-094, G-152, G-153, ADR-10)
 
-Why a wrapper at all: Goravel jobs take positional `[]Arg` and know nothing about organisation, actor, correlation or idempotency.
+Why a wrapper at all: Goravel jobs take positional `[]Arg` and know nothing about tenant, actor, correlation or idempotency.
 
 ```go
 package jobs
@@ -932,7 +982,7 @@ type Definition struct {
 	Queue       string        // default "default"
 	MaxAttempts int
 	Timeout     time.Duration
-	Unique      bool          // at most one pending or running per (organisation, Key)
+	Unique      bool          // at most one pending or running per (tenant, Key)
 }
 
 type Options struct {
@@ -947,21 +997,21 @@ func Handler[P any](fn func(ctx context.Context, payload P) error) any          
 type Task struct { // schedule
 	Name string // "<module>.<task>"
 	Cron string
-	Per  Per    // Installation or EachOrganisation
+	Per  Per    // Installation or EachTenant
 	Job  string // job name to dispatch
 }
 ```
 
 - Registration feeds `facades.Queue().Register` and `facades.Schedule()`; every task gets `OnOneServer()`.
 - The adapter restores the scope, sets `Causation`, maps `errs` to Goravel `ShouldRetry`, and records the idempotency key in `core_idempotency` (one small table shared with the API package).
-- `EachOrganisation` walks `tenancy.Organisations.After` in pages and dispatches one job per organisation.
+- `EachTenant` walks `tenancy.Tenants.After` in pages and dispatches one job per tenant.
 - Failed jobs use Goravel's failed-jobs table and `queue:retry`.
 
 Module view:
 
 ```go
 jobs.Jobs.Add(r, jobs.Definition{Name: "invoices.remind", Handle: jobs.Handler(remind), Unique: true})
-jobs.Schedule.Add(r, jobs.Task{Name: "invoices.remind_daily", Cron: "0 7 * * *", Per: jobs.EachOrganisation, Job: "invoices.remind"})
+jobs.Schedule.Add(r, jobs.Task{Name: "invoices.remind_daily", Cron: "0 7 * * *", Per: jobs.EachTenant, Job: "invoices.remind"})
 
 err := jobs.Dispatch(ctx, "invoices.remind", Remind{InvoiceID: id}, jobs.Options{Key: "remind:" + id})
 ```
@@ -1120,7 +1170,7 @@ func Allows(ctx context.Context, permission string, s ...subject.Ref) (bool, err
 
 No SQL. No import of `http` or `module` internals. Record-level rules use Goravel policies or the `subject` argument.
 
-**`i18n`** (G-140 … G-143): module catalogues (`i18n.Catalogues`, `fs.FS`) are merged into one filesystem given to Goravel through `app.lang_fs`; text is read with `facades.Lang(ctx)`. Core adds `i18n.Resolver` (optional binding `i18n.resolver`) for per-organisation and per-user locale, and CLDR plural categories in `blocks/labels`.
+**`i18n`** (G-140 … G-143): module catalogues (`i18n.Catalogues`, `fs.FS`) are merged into one filesystem given to Goravel through `app.lang_fs`; text is read with `facades.Lang(ctx)`. Core adds `i18n.Resolver` (optional binding `i18n.resolver`) for per-tenant and per-user locale, and CLDR plural categories in `blocks/labels`.
 
 **`observe`** (G-010, G-133 … G-136, ADR-12):
 
@@ -1134,7 +1184,7 @@ type Check struct {
 	Run  func(ctx context.Context) error
 }
 
-func Logger(ctx context.Context) log.Log // Goravel log with organisation, actor, correlation, module from scope
+func Logger(ctx context.Context) log.Log // Goravel log with tenant, actor, correlation, module from scope
 func Span(ctx context.Context, name string) (context.Context, func(err error)) // Goravel telemetry tracer
 func Counter(name string) Counter                                               // Goravel telemetry meter
 ```
@@ -1180,7 +1230,7 @@ Split of today's flat package (details in `proposed-structure.md`):
 | Package | Holds |
 |---|---|
 | `http/respond` | `Error`, `JSON`, `Created`, `NoContent`, `Redirect`, content negotiation |
-| `http/middleware` | scope (identity → organisation → locale), correlation, security headers, CSRF wrapper, body limit, access log |
+| `http/middleware` | scope (identity → tenant → locale), correlation, security headers, CSRF wrapper, body limit, access log |
 | `http/pipeline` | fixed order; reads `http.Middleware` point |
 | `http/server` | timeouts, failure page |
 | `http/session` | database, file and Redis session drivers |
@@ -1252,7 +1302,7 @@ var (
 
 `ui/std` adds `std.shell.workspace` (sidebar, top bar, dock), `std.shell.public` (header and footer) and `std.shell.focus` (no chrome: wizards, kiosks, sign-in). A page declaration has an `Area` (default `workspace`), never a layout.
 
-The application maps areas to shells; organisations and users adjust within the options the shell type allows:
+The application maps areas to shells; tenants and users adjust within the options the shell type allows:
 
 ```go
 // config/ui.go (written by the kit installer, edited by the product)
@@ -1265,7 +1315,7 @@ The application maps areas to shells; organisations and users adjust within the 
 },
 ```
 
-Resolution per request: area config → organisation setting `ui.shell.<area>` → user settings for options marked personal (sidebar state, dock order, theme, pins, home layout).
+Resolution per request: area config → tenant setting `ui.shell.<area>` → user settings for options marked personal (sidebar state, dock order, theme, pins, home layout).
 
 A product with its own shell ships a product package: it defines the type, ships a renderer per supported kit, and sets the area in its default config. Core and modules are unchanged.
 
@@ -1276,7 +1326,7 @@ var ParentPortal = ui.DefineType(ui.TypeSpec[PortalOptions]{ID: "school.shell.pa
 
 Default pages contain no visual code: each is a Go description, a route and a handler (ADR-15, "What a default page is"). The description is compiled once at boot; per-user arrangement and figures travel as response data. They are described with `std.*` only, registered by core, and can be turned off (`ui.default_pages=false`): `core.home` (widgets from `ui.Widgets`, layout from setting `ui.home.layout`), `core.apps` (from `ui.Navigation`), `core.help` (from `ui.Help`), `core.search` (from `search.Providers`), `core.preferences` (user-level settings marked `Personal`).
 
-Theme: brand values are organisation settings (`ui.brand.*`). The kit's Go package provides capability `ui.theme` (`func(ctx, brand map[string]settings.Value) ([]byte, error)`), and core serves `/theme.css` from it under the strict CSP. Token names belong to the kit.
+Theme: brand values are tenant settings (`ui.brand.*`). The kit's Go package provides capability `ui.theme` (`func(ctx, brand map[string]settings.Value) ([]byte, error)`), and core serves `/theme.css` from it under the strict CSP. Token names belong to the kit.
 
 Module view:
 
@@ -1300,7 +1350,7 @@ In-app Artisan commands only, all Goravel `console.Command`: `module:list`, `mod
 
 ## 8. Composition (L5)
 
-`providers.CoreProvider` binds: `core.modules`, `core.subjects`, `core.events`, `core.data`, `settings.reader`, `settings.writer`, `settings.store` (table `core_settings`), the defaults for `tenancy.stores`, `tenancy.organisations`, `entitlement.checker`, `audit.recorder`, `search.searcher`; registers core migrations, commands, health checks and routes (`/healthz`, `/readyz`, `/theme.css`, the UI schema route, the default pages, the static fallback).
+`providers.CoreProvider` binds: `core.modules`, `core.subjects`, `core.events`, `core.data`, `settings.reader`, `settings.writer`, `settings.store` (table `core_settings`), the defaults for `tenancy.stores`, `tenancy.tenants`, `entitlement.checker`, `audit.recorder`, `search.searcher`; registers core migrations, commands, health checks and routes (`/healthz`, `/readyz`, `/theme.css`, the UI schema route, the default pages, the static fallback).
 
 `facades` keeps only core's own accessors, each one line over the container:
 
@@ -1330,10 +1380,10 @@ Goravel's facades (`Orm`, `Cache`, `Queue`, `Event`, `Storage`, `Lang`, `Gate`, 
 | `tenancy.*` licensing, platform site, snapshots, restores, URLs, retained tables, `DetachAccountForeignKeys`, `LandlordPool`, `TENANT_*` env, tenant e2e specs, `support/media` use | **tenancy** (media → files package) | Tenancy specifics |
 | `outbox/`, `sync` manifest block semantics | **gorazana/sync** (new; until then native `internal/syncproof`) | Device sync |
 | `contracts/device.go` | `core/target` | Read by the target mechanism |
-| `workspace/*` preferences, pins, visits (6 tables) | **core settings** (`core_settings`, user and organisation levels); one-time data migration | They are setting values (ADR-15) |
+| `workspace/*` preferences, pins, visits (6 tables) | **core settings** (`core_settings`, user and tenant levels); one-time data migration | They are setting values (ADR-15) |
 | Launcher, home, help reader, search fallback | **core default pages** described with `std.*` (`ui/corepages`), switchable off | Read only core extension points |
 | Shell layouts, `resources/js/pages`, `brand/` token vocabulary and stylesheet | **ui-react** (and every later kit); theme through capability `ui.theme` | Presentation |
-| Organisation switcher, tenant switch route | **tenancy**, as a `ui.ShellItem` | Tenancy specifics |
+| Tenant switcher, tenant switch route | **tenancy**, as a `ui.ShellItem` | Tenancy specifics |
 | Product-specific shells, dashboards, navigation grouping | **product packages** | Per product (ADR-15) |
 | `resources/js/{components,layouts,lib}`, `resources/styles`, tokens, icons, React/Vite stubs, `DefaultUIKit` | **ui-react** | Kit content |
 | `http/bearer.go`, `contracts/api.go`, `module/api_operations.go` (OpenAPI) | **gorazana/api** (new) | External API is an extension, not core |
@@ -1372,13 +1422,13 @@ Goravel's facades (`Orm`, `Cache`, `Queue`, `Event`, `Storage`, `Lang`, `Gate`, 
 func TestPostPublishes(t *testing.T) {
 	app := fakes.App(t,                      // in-memory registry, events, data, subjects
 		fakes.Actor(7, "invoices.items.edit"), // security fake with these permissions
-		fakes.Organisation(3),
+		fakes.Tenant(3),
 	)
 	uc := usecases.New(app)
 	require.NoError(t, uc.Post(app.Context(), "42"))
 
 	app.Events.AssertPublished(t, "invoices.invoice.posted", func(e events.Envelope) bool {
-		return e.Subject.ID == "42" && e.Scope.Organisation == 3
+		return e.Subject.ID == "42" && e.Scope.Tenant == 3
 	})
 }
 
@@ -1403,7 +1453,7 @@ func TestIdentityContract(t *testing.T) {
 |---|---|
 | SQLite single user | single store default; relay and workers run in-process; SQLite paths use the single-writer assumption |
 | PostgreSQL, many workers | deliveries claimed with `SKIP LOCKED`; jobs on Goravel queue (Redis or database driver); schedule `OnOneServer` |
-| Many organisations | no per-organisation goroutine or global list; walks are paged (`Organisations.After`); cache keys via `scope.CacheKey` |
+| Many tenants | no per-tenant goroutine or global list; walks are paged (`Tenants.After`); cache keys via `scope.CacheKey` |
 | Read replicas | Goravel connection `read`/`write` config; `database.Scoped` leaves it intact; `data.Source` may ask for a read connection |
 | Many nodes | no in-process state is authoritative: registry is rebuilt at boot from the same module list; sessions must use database or Redis (boot check refuses file sessions when `app.nodes > 1`) |
 | No global locks | only per-delivery row locks and Goravel cache locks with expiry |

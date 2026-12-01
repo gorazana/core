@@ -106,7 +106,7 @@ Counts are non-test uses in core / defender / tenancy / native.
 | File | Bindings | Class | Uses | Target |
 |---|---|---|---|---|
 | `access.go` | 5 `security.*`, 5 `access.*`, `directory.account_links` | Mixed | 154/381/64/1 | Keep a neutral `security` core; move SSO, sign-in options, member accounts, auto-accounts to defender |
-| `tenancy.go` | 9 `tenancy.*` | Mixed | 93/99/207/8 | Keep scope, stores, organisations; move licensing, platform site, snapshots, restores to tenancy |
+| `tenancy.go` | 9 `tenancy.*` | Mixed | 93/99/207/8 | Keep scope, stores, tenants; move licensing, platform site, snapshots, restores to tenancy |
 | `workspace.go` | 5 `workspace.*` | Shell | 209/45/22/0 | Split into `ui.Navigation`, settings, tenancy and security (ADR-15) |
 | `settings.go` | 3 `settings.*` | Neutral | 34/16/0/0 | Keep reader and definition; move organisation profile out |
 | `licensing.go` | `licensing.entitlements` | Neutral | 25/0/0/0 | Keep as a small optional `entitlement` port |
@@ -136,7 +136,7 @@ Design smells that recur (one example each):
 - Provider-owned interfaces: file headers say "implemented by Access" (`contracts/access.go:1`).
 - Fat interfaces: `ExternalIdentities` 11 methods (`contracts/access.go:348-362`), `Entitlements` 6 mixed concerns (`contracts/licensing.go:74-92`).
 - Six actor structs (`DataActor`, `ReadActor`, `SearchActor`, `WorkflowActor`, `HelpActor`, `APIActor`) plus raw `uint` user ids.
-- Nine subject-reference shapes, none with an organisation (section 4, G-050).
+- Nine subject-reference shapes, none with a tenant (section 4, G-060).
 - Optional capability by type assertion on the same binding (`PermissionBatch` `access.go:107`, ten on `directory.people`).
 - Whole payloads in memory: `FileStore.Open` returns `[]byte` (`files.go:95`), `ImportTarget.Apply(rows []ImportRow)` (`data.go:151`).
 - Logic in the contract package: `InviteAutomatically` (`access.go:647-686`).
@@ -153,7 +153,7 @@ Severity: **B** blocker (the goal cannot be met without it), **M** major, **m** 
 | G-001 | Two sources of truth for a package: `module.json` and `Definition.Catalogue`, plus a third literal in `new-package`. Drift is only checked by `module:check --stage=2`, not by `gorazana add` | `module/catalogue.go:29-44`; `console/moduletools/catalogue/manifest.go:27-119`; `cmd/gorazana/newpackage_manifest.go:18-73`; `internal/apppackages/manager.go:603-637` | M | Manifest v2 is the one declared source. The Go descriptor embeds it. Boot checks live registrations against it in non-production (R-05) |
 | G-002 | Version ranges exist only for `core` and the legacy `starter`. Bindings and contracts carry no version. `requires.modules` and `conflicts` are bare keys | `internal/corecompat/range.go:87-177`; `module/version.go:7`; `manifest.go` `Dependencies` | B | Capabilities carry a major.minor version. `requires` takes `{capability, range, optional}`. No module-key dependencies (R-04) |
 | G-003 | No install, upgrade, remove, enable or disable hook on a module. Lifecycle is CLI file surgery plus migrations | `module/registry.go:24-30`; `module/definition.go:11-33` | M | Optional lifecycle interfaces on the module (R-06) |
-| G-004 | Enable/disable per organisation is a query with no store, no command, no hook, no stand-in. Without a Licensing package everything is on | `module/entitlements.go:179-185`; `contracts/licensing.go:9-11,74-76` | M | Small `entitlement` port, core default "all on", `Activator` hook, stand-in (R-06, R-15) |
+| G-004 | Enable/disable per tenant or unit is a query with no store, no command, no hook, no stand-in. Without a Licensing package everything is on | `module/entitlements.go:179-185`; `contracts/licensing.go:9-11,74-76` | M | Small `entitlement` port, core default "all on", `Activator` hook, stand-in (R-06, R-15) |
 | G-005 | Two parallel install/remove/upgrade engines and three AST editors of `bootstrap/modules.go` | `internal/apppackages/manager.go:50-336` vs `console/moduletools/moduleops/add.go:200`, `remove.go:72`; `scaffold/composition.go:193`, `apppackages/composition.go:187`, `testbench/register.go:52` | M | One engine (`apppackages`). Retire `moduleops` and the starter wizard (R-19) |
 | G-006 | No package upgrade command in the Go-package engine; `upgrade` moves core only | `internal/appupgrade/upgrade.go:31-210` | M | `gorazana update <package>` on the same engine (R-19) |
 | G-007 | Migration and seeder order is phase then list order. Phases are named after modules (`IdentityMigrations`, `WorkspaceMigrations`, `AccountSeeds`). No order from dependencies. No down path | `module/registry.go:33-48,594-603`; `module/README.md:150` | M | Order = topological order of the capability graph, then file order. Drop the named phases (R-03) |
@@ -199,11 +199,11 @@ Severity: **B** blocker (the goal cannot be met without it), **M** major, **m** 
 | Id | Gap | Evidence | Sev | Recommended fix |
 |---|---|---|---|---|
 | G-050 | No event mechanism in core. `Outbox`, `OutboxEvent`, `DeliveredEvent`, `PendingOutbox` have no implementation and no caller | `contracts/jobs.go:153-204` | B | `events` mechanism in core (R-09) |
-| G-051 | The envelope lacks organisation (only tenant on delivery), actor, correlation, causation, occurred-at, idempotency key, subject | `contracts/jobs.go:153-157,178-185` | B | Standard envelope (R-09) |
+| G-051 | The envelope lacks a tenant at publish time (only on delivery), unit, actor, correlation, causation, occurred-at, idempotency key, subject | `contracts/jobs.go:153-157,178-185` | B | Standard envelope (R-09) |
 | G-052 | No domain vs integration distinction; no event catalogue; payload schema is `any` | `contracts/jobs.go:156`; `module/registry.go:76` | M | `core.events` catalogue point with typed payloads and versions (R-09) |
 | G-053 | Versioning is inconsistent: envelope version, payload version fields, separate constants | `contracts/finance/posting.go:60`; `finance/payments.go:13,20`; `hr/people.go:106` | m | One version, on the envelope, declared in the catalogue (R-09) |
 | G-054 | No inbox or idempotent consumption, no retry policy, no dead letters, no replay, no ordering rule | no code | B | Delivery table per listener with attempts, backoff, dead state, replay command; ordering per subject (R-09) |
-| G-055 | Publishing requires a tenant transaction; installation-wide events cannot be published | `contracts/jobs.go:162-175` | M | Publish takes the neutral scoped transaction; organisation may be empty (R-09) |
+| G-055 | Publishing requires a tenant transaction; installation-wide events cannot be published | `contracts/jobs.go:162-175` | M | Publish takes the neutral scoped transaction; tenant may be empty (R-09) |
 | G-056 | `core/outbox` is a second, unrelated "outbox": SQLite only, inline DDL, no claim, no attempts; a poison entry blocks the queue | `outbox/sqlite.go:50-52,66-78,134-145` | M | Move to the sync package, which becomes a listener on the event log (R-09, R-18) |
 | G-057 | Nobody uses Goravel Event or Queue. Core defines a parallel job contract with no engine | zero `facades.Event()`/`Queue()` calls; `contracts/jobs.go:54-128` | M | Sync listeners and async delivery run on Goravel event and queue (R-09, R-11) |
 | G-058 | No support for long processes | no code | m | Document the pattern (listener plus owned state); add `events.Process` only when a second user exists (R-09) |
@@ -226,11 +226,11 @@ Severity: **B** blocker (the goal cannot be met without it), **M** major, **m** 
 | G-072 | Core writes to defender's tables (`permissions`, `permission_role`, `permission_user`) | `authz/seed_permissions.go:115-124`; `authz/prune_permissions.go:74` | B | `security.catalogue` port; delete the SQL fallback (R-12) |
 | G-073 | Five `access.*` bindings and `directory.account_links` live in core contracts | `contracts/access.go:251,310,365,376,517`; `contracts/api.go:13` | M | Move to defender (R-01) |
 | G-074 | Identity is a raw `uint` with kind encoded in id ranges; six actor structs | `contracts/access.go:28-56,160`; `support.go:27`; `api.go:26` | M | `scope.Actor{ID, Kind}` everywhere (R-07) |
-| G-075 | Tenancy is assumed. `TenantDB` fails without the tenancy binding; scaffolds add tenancy bindings; manifest forces `tables.landlord/tenant` | `facades/tenant.go:41-79`; `cmd/gorazana/newpackage_manifest.go:45`; `manifest.go:89-92` | B | Neutral organisation scope with a built-in single-store resolver; tenancy replaces the resolver (R-08) |
-| G-076 | Vocabulary: 499 tenant/landlord lines in `contracts`, 392 in `console`, 150 in `http`, 131 in `module`, 93 in `database` | sibling audit counts | M | Core says "organisation" and "installation"; tenancy keeps its own words (R-08) |
-| G-077 | No record-level authorisation. Gate abilities ignore arguments; policies unused | `authz/permissions.go:44` | M | `Permissions.Allows(ctx, permission, subject...)` and Goravel policies for record checks (R-12) |
+| G-075 | Tenancy is assumed. `TenantDB` fails without the tenancy binding; scaffolds add tenancy bindings; manifest forces `tables.landlord/tenant` | `facades/tenant.go:41-79`; `cmd/gorazana/newpackage_manifest.go:45`; `manifest.go:89-92` | B | Neutral tenant scope with a built-in single store; tenancy replaces the resolver; `tenant_id` kept; organisations, departments and teams as units through `contracts/units` (R-08, ADR-18) |
+| G-076 | Vocabulary: 499 tenant/landlord lines in `contracts`, 392 in `console`, 150 in `http`, 131 in `module`, 93 in `database` | sibling audit counts | M | Core says tenant (isolation), unit (organisation, department, team inside a tenant) and installation; never landlord or member realm; tenancy keeps its own words (R-08, ADR-18) |
+| G-077 | No record-level or unit-level authorisation ("maths teachers of every school"). Gate abilities ignore arguments; policies unused | `authz/permissions.go:44` | M | `Permissions.Allows(ctx, permission, subject...)` and Goravel policies for record checks (R-12) |
 | G-078 | Isolation rule is enforced by convention (`TenantColumn` global scope) with no architecture test in the repo; comments cite a `tests/architecture` directory that does not exist | `database/tenant.go:26-43`; `contracts/finance/doc.go:24`; no `tests/` | M | Architecture tests (R-20) |
-| G-079 | native reads tenancy's config keys by string to learn the organisation mode | native `backend.go:68-72` | M | `tenancy.organisations` port exposes mode and default organisation (R-08) |
+| G-079 | native reads tenancy's config keys by string to learn the single-tenant mode | native `backend.go:68-72` | M | `tenancy.tenants` port exposes `Single()` (R-08) |
 | G-080 | No conformance suite for the security and tenancy ports; replaceability is proven only by a CI job with `fakeauth` | `contracts/security_bindings_test.go:5`; `.github/workflows/ci.yml:63` | M | Contract test suites packages can run (R-17) |
 
 ### 4.7 Settings, flags, jobs, cache, files, search, notifications, audit, API
@@ -238,11 +238,11 @@ Severity: **B** blocker (the goal cannot be met without it), **M** major, **m** 
 | Id | Gap | Evidence | Sev | Recommended fix |
 |---|---|---|---|---|
 | G-090 | Settings have definitions in core but no reader; helpers silently return the fallback | `settings/settings.go:16-26`; no `settings.reader` provider | M | Core default reader (definition default, then config); a settings package overrides it (R-15) |
-| G-091 | Scopes are `user|tenant|platform`; secrets port has no user; organisation profile (country, currency) is a domain concept in core | `contracts/settings.go:29-32,56-58,146` | m | Scopes `user|organisation|installation`; secrets flag on the definition; profile moves out (R-15) |
+| G-091 | Scopes are `user|tenant|platform`; secrets port has no user; organisation profile (country, currency) is a domain concept in core | `contracts/settings.go:29-32,56-58,146` | m | Levels installation → tenant → user, with unit levels inserted by the units provider (ADR-18); secrets flag on the definition; profile moves out (R-15) |
 | G-092 | Feature flags and quotas are mixed into one fat interface | `contracts/licensing.go:74-92` | m | Split: module activation, feature flag, quota (R-15) |
 | G-093 | Jobs: own contract, no engine, no stand-in; scope re-entry and idempotency are promised in comments only | `contracts/jobs.go:54-128`; `target/jobs.go:18-40` | B | Goravel queue plus `jobs.Dispatch`/`jobs.Handler` that carry scope and idempotency (R-11) |
 | G-094 | Scheduling: own `ScheduledTask` contract, no engine; nothing guards multi-node double runs | `contracts/jobs.go:130-147` | M | Goravel schedule with `OnOneServer()`; `core.schedule` point (R-11) |
-| G-095 | Cache: no organisation-safe key helper; one direct `facades.Cache()` use | `http/public_form.go:272` | m | `scope.CacheKey(ctx, parts...)` helper; rule in architecture tests (R-11) |
+| G-095 | Cache: no tenant-safe key helper; one direct `facades.Cache()` use | `http/public_form.go:272` | m | `scope.CacheKey(ctx, parts...)` helper; rule in architecture tests (R-11) |
 | G-096 | Files: no way to attach a file to a record. `FileStore` is unused, byte-slice based, owner is two strings | `contracts/files.go:45-46,89-101` | B | `files.Attachments` over `subject.Ref`, streaming, on Goravel disks (R-13) |
 | G-097 | Storage disks: no device disk; target only re-roots local and public | `target/configure.go:53-54` | m | Native registers a Goravel disk; core documents the rule (R-18) |
 | G-098 | Search, notifications, audit are ports with no provider and no default. Audit calls are silently dropped | `http/audit.go:75-76` | M | Keep 1-method ports; core default for audit writes a structured log line (R-13) |

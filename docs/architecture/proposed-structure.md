@@ -19,6 +19,7 @@ core/                                    core/
 ├── console/                             ├── contracts/              L1  ports core declares
 │   ├── moduletools/                     │   ├── security/   (+fake, contracttest)
 │   │   ├── catalogue/ moduleops/        │   ├── tenancy/    (+fake, contracttest)
+│   ├── units/      (+fake, contracttest)
 │   │   ├── purge/ scaffold/ setup/      │   ├── settings/   (+fake)
 │   └── supervise/                       │   ├── entitlement/(+fake)
 ├── contracts/        (36 files)         │   ├── audit/      (+fake)
@@ -84,17 +85,18 @@ Surface lists the exported identifiers a package author uses. Anything not liste
 |---|---|---|
 | `core` | Identify the module and embed publishable assets | `ModulePath`, `Version`, `Stubs`, `Resources` |
 | `kernel/errs` | One error type for every channel | `Kind` and constants, `Error`, `Field`, `New`, `Wrap`, `From`, `KindOf`, `CodeOf`, `Is` |
-| `kernel/scope` | Organisation, actor, correlation, locale in a context | `Scope`, `Actor`, `ActorKind`, `OrganisationID`, `ActorID`, `With`, `From`, `WithOrganisation`, `WithActor`, `Organisation`, `CacheKey` |
+| `kernel/scope` | Tenant, actor, correlation, locale in a context | `Scope`, `Actor`, `ActorKind`, `TenantID`, `ActorID`, `With`, `From`, `WithTenant`, `WithActor`, `Tenant`, `CacheKey` |
 | `kernel/subject` | Reference to any record of any module | `Ref`, `New`, `Parse`, `Type`, `Summary`, `Reference`, `Usage`, `Registry`, `Types`, `References` |
 | `blocks/money` | Money arithmetic in minor units | as today |
-| `blocks/labels` | Organisation vocabulary and plurals | as today, CLDR categories |
+| `blocks/labels` | Tenant vocabulary and plurals | as today, CLDR categories |
 | `blocks/rules` | Condition evaluation | as today |
 | `blocks/fields` | Custom form definitions and validation | as today |
 | `blocks/regional` | Server-side number, date and money formatting | `Regional`, `From`, `Valid` |
 | `contracts/security` | Identity and permission ports | `Identity`, `Permissions`, `Catalogue`, `Accounts`, `Permission`, `Account`, `Request`, 4 binding names, `PermissionsPoint` |
-| `contracts/tenancy` | Optional organisation scope ports | `Stores`, `Organisations`, `Store`, `Organisation`, 2 binding names |
+| `contracts/units` | Optional structure inside a tenant | `Directory`, `Unit`, `DirectoryBinding` |
+| `contracts/tenancy` | Optional tenant scope ports | `Stores`, `Tenants`, `Store`, `Tenant`, 2 binding names |
 | `contracts/settings` | Setting definitions, level chain, reading, writing, storage | `Definition`, `Level`, `Levels`, `Reader`, `Writer`, `Store`, `Value`, `Definitions`, `String`, `Int`, `Bool`, `Duration`, `JSON` |
-| `contracts/entitlement` | Module and feature switches per organisation | `Checker`, `Feature`, `Features` |
+| `contracts/entitlement` | Module and feature switches per tenant | `Checker`, `Feature`, `Features` |
 | `contracts/audit` | Record that something happened | `Recorder`, `Entry`, `Change`, `Outcome`, `Type`, `Types` |
 | `contracts/notify` | Tell people something happened | `Notifier`, `Notice`, `Type`, `Types` |
 | `contracts/search` | Find records across modules | `Provider`, `Providers`, `Searcher`, `Query`, `Hit` |
@@ -102,7 +104,7 @@ Surface lists the exported identifiers a package author uses. Anything not liste
 | `module` | Describe, order, validate and expose installed modules | `Module`, `New`, `Registry`, `For`, `Installer`, `Upgrader`, `Remover`, `Activator`, `Purger`, `PurgeReport`, `Version` |
 | `module/extension` | Typed extension points | `Point`, `Define`, `Options`, `Registrar`, `Source` |
 | `module/manifest` | Read and validate `module.json` | `Manifest`, `Capability`, `Requirement`, `Decode`, `Validate`, `Schema` |
-| `database` | Resilient connections and organisation-scoped access | `DB`, `Tx`, `Scoped`, `Installation`, `Owned`, `OrganisationColumn`, `Keyset`, `Page`, `Migrations`, `ScopedMigrations`, `Seeders`, driver and schema helpers as today |
+| `database` | Resilient connections and tenant-scoped access | `DB`, `Tx`, `Scoped`, `Installation`, `Owned`, `TenantKey`, `Keyset`, `Page`, `Migrations`, `ScopedMigrations`, `Seeders`, driver and schema helpers as today |
 | `events` | Integration events: publish, deliver, retry, replay | `Definition`, `Event`, `Envelope`, `Decode`, `Publisher`, `Listener`, `Mode`, `DeadPolicy`, `Deleted`, `Catalogue`, `Listeners` |
 | `jobs` | Scoped, idempotent jobs and schedule on Goravel | `Definition`, `Task`, `Options`, `Per`, `Dispatch`, `Handler`, `Jobs`, `Schedule` |
 | `data` | Named data sources and import targets at any volume | `Source`, `Target`, `Codec`, `Schema`, `Field`, `Type`, `Query`, `Filter`, `Op`, `Record`, `Value`, `Options`, `Mode`, `Summary`, `RowError`, `Run`, `Registry`, `Sources`, `Targets`, `Codecs`, `PageOf` |
@@ -131,7 +133,7 @@ Surface lists the exported identifiers a package author uses. Anything not liste
 | `console/{modules,events,data,make}` | Command groups | command types only |
 | `providers` | Compose core | `CoreProvider` |
 | `facades` | Core accessors | `Modules`, `Subjects`, `Events`, `Data`, `Permissions`, `Settings`, `Audit`, `Must`, `Optional` |
-| `testing/fakes` | In-memory stand-in for every port and mechanism | `App`, `Actor`, `Organisation`, one fake type per port |
+| `testing/fakes` | In-memory stand-in for every port and mechanism | `App`, `Actor`, `Tenant`, one fake type per port |
 | `testing/bench` | Disposable real host for a package | as `testbench` today |
 | `testing/archtest` | Architecture rules for core and for packages | `Core(t)`, `Package(t, opts)` |
 | `testing/featuretest`, `testing/inertiatest` | HTTP and Inertia test clients | neutral subset of today |
@@ -158,7 +160,7 @@ Surface lists the exported identifiers a package author uses. Anything not liste
 | Interface | noun or agent noun; no `I` prefix, no `Interface` suffix; ≤ 5 methods | `Publisher`, `Stores` |
 | Fake | `<port>/fake` or `testing/fakes`; type `Fake<Port>` | `fakes.Events` |
 | Contract test | `<pkg>/contracttest`, exported `func <Port>(t, factory)` | `securitytest.Identity` |
-| Words | core says **organisation** and **installation**; never tenant, landlord, platform, member, starter, access | — |
+| Words | core says **tenant** (isolation), **unit** (organisation, department, team … inside a tenant), **installation**; never landlord, platform, member realm, starter, access, or a unit kind | — |
 
 ## 4. Mapping of every current file and folder
 
@@ -183,7 +185,7 @@ Actions: **keep** (same place), **move** (new path, same content), **merge**, **
 | `outbox/*` | out → sync package | until it exists: native `internal/syncproof/outbox` | Device sync, not events |
 | `readsource/*` | merge | `data` | One data mechanism |
 | `fieldstore/*` | stage | `customfields` | No importer |
-| `brand/*` | split | brand values → organisation settings `ui.brand.*`; palette, tokens, contrast checks, stylesheet → out → ui-react (capability `ui.theme`) | Theme is presentation (ADR-15) |
+| `brand/*` | split | brand values → tenant settings `ui.brand.*`; palette, tokens, contrast checks, stylesheet → out → ui-react (capability `ui.theme`) | Theme is presentation (ADR-15) |
 | `support/qr` | out → defender | — | Sole user |
 | `support/media` | out → files package (until public: tenancy) | — | Sole user |
 | `support/xlsx` | out → data-xlsx codec (or stage) | — | No importer |
@@ -216,7 +218,7 @@ Actions: **keep** (same place), **move** (new path, same content), **merge**, **
 | `api_response.go` | merge | `http/respond` | Error model |
 | `api.go` | out → api package | — | External API |
 | `audit.go` | split | writer → `contracts/audit`; reader deleted | Reader unused |
-| `settings.go` | split | reader, definition → `contracts/settings`; organisation profile → stage `organisation-profile` | Domain data |
+| `settings.go` | split | reader, definition → `contracts/settings`; organisation profile → stage `organisation-profile` (owner: directory, as unit data) | Domain data |
 | `licensing.go` | move, slim | `contracts/entitlement` | Two questions only |
 | `jobs.go`, `job_runner.go` | delete | `jobs` (new shapes) | Goravel queue |
 | `notifications.go` | split | `Notifier`, `Notice` → `contracts/notify`; `Mailer` deleted; channels, guards, projectors → stage `notifications` | 1-method port |
@@ -264,7 +266,7 @@ Actions: **keep** (same place), **move** (new path, same content), **merge**, **
 
 | Current | Action | New place | Reason |
 |---|---|---|---|
-| `workspace/database/migrations` (`workspace_pins`, `workspace_visits`, `workspace_settings`) and `migrations/tenant` (`member_workspace_*`) | replace | setting definitions `ui.pins`, `ui.recent`, `ui.theme`, `ui.dock`, `ui.sidebar`, `ui.table.*`, `ui.home.layout` at user and organisation levels in `core_settings`; one-time migration copies rows, then drops the six tables at v1.0.0 | Preferences are settings |
+| `workspace/database/migrations` (`workspace_pins`, `workspace_visits`, `workspace_settings`) and `migrations/tenant` (`member_workspace_*`) | replace | setting definitions `ui.pins`, `ui.recent`, `ui.theme`, `ui.dock`, `ui.sidebar`, `ui.table.*`, `ui.home.layout` at user and tenant levels in `core_settings`; one-time migration copies rows, then drops the six tables at v1.0.0 | Preferences are settings |
 | `workspace/usecases/workspace.go` (home, apps, search fallback, pins, visits) | split | `ui/corepages` (pages) and `settings` (values) | — |
 | `workspace/http/controllers`, `workspace/providers/routes.go` | replace | routes of `ui/corepages`; preference writes go through `settings.Writer` | — |
 | `workspace/providers/help*.go`, `help_articles/` | move | `ui/corepages` (reader); articles stay as core's own `ui.Help` items | — |
@@ -307,7 +309,7 @@ Actions: **keep** (same place), **move** (new path, same content), **merge**, **
 | `entitlements.go` | keep | `http/middleware` | Module gate |
 | `i18n.go`, `i18n_catalogues.go`, `labels.go`, `presentation.go` | move | `i18n` | Not HTTP |
 | `inertia.go`, `frontend.go`, `client_routes.go` | split | neutral page render → `ui/transport`; shell framing → `ui` shells and areas | — |
-| `workspace.go`, `workspace_counter.go`, `help.go`, `app.go`, `public.go` | split | framing → `ui` shells; counters → `ui.ShellItem.Data`; help → `ui/corepages`; host-organisation view → tenancy | ADR-15 |
+| `workspace.go`, `workspace_counter.go`, `help.go`, `app.go`, `public.go` | split | framing → `ui` shells; counters → `ui.ShellItem.Data`; help → `ui/corepages`; host-tenant view → tenancy | ADR-15 |
 | `brand_icons.go` | out → ui-react | — | Presentation |
 | `support.go` | stage | `support` | Module-specific |
 | `register.go`, `register_query.go`, `calendar_setup.go` | stage | `directory`, `reference` | Module helpers |
@@ -350,4 +352,4 @@ Actions: **keep** (same place), **move** (new path, same content), **merge**, **
 4. No Go module (`go.mod`) and no compiled Go below `docs/`.
 5. Test helpers live under `testing/` or in a `fake`/`contracttest` sub-package of the thing they test.
 6. Every top-level directory has a `doc.go` with one sentence that states its single responsibility and its layer.
-7. No file in core contains the words tenant, landlord, defender, starter, payroll, finance, teaching, or a literal `/login`, outside `docs/` and the upgrade rules table.
+7. No file in core contains the words landlord, defender, starter, payroll, finance, teaching, or a literal `/login`, outside `docs/` and the upgrade rules table.

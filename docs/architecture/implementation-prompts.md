@@ -28,8 +28,8 @@ Rules:
 - One concern per PR; small PRs; main stays green (go vet, go test -race, architecture
   job, Windows job). Never skip, disable or loosen a test to get green.
 - Prefer Goravel's own facility; wrap it only to add scope, ownership, idempotency or safety.
-- Core never names a module (no tenant, landlord, defender, access.*, /login, business
-  words). Core says organisation, installation, actor.
+- Core never names a module (no landlord, defender, access.*, /login, business words,
+  unit kinds). Core says tenant (isolation), unit, installation, actor.
 - Every new port or mechanism ships with its fake (testing/fakes) and, where a provider
   implements it, a contract test suite.
 - Do not touch: cmd/gorazana, internal/app*, internal/packagemanager, .github (except
@@ -68,7 +68,7 @@ section 5 of architecture-tests.md, and no existing test changed behaviour.
 Branch: impl/b-kernel. Steps 4–7. R-07 (add only), R-03, R-04, R-05. ADR-02, 03, 04, 05, 09.
 
 4. Add kernel/errs, kernel/scope, kernel/subject exactly as target-architecture.md §3.
-   The HTTP pipeline also writes scope.Scope (organisation from the existing tenant
+   The HTTP pipeline also writes scope.Scope (tenant from the existing tenant
    scope, actor from the current identity, correlation id, locale) so old and new
    readers both work.
 5. Add module/extension (Point[T], Define, Options, Registrar, Source). Store all registry
@@ -113,7 +113,7 @@ Branch: impl/c-jobs-observe. Steps 9 and 11. R-11, R-14. ADR-10, ADR-12.
 
 9. jobs package (§6.3): definitions and tasks registered into Goravel queue and schedule;
    Dispatch and Handler carry scope and idempotency (table core_idempotency); errs kinds
-   map to ShouldRetry; EachOrganisation tasks page through organisations; every task
+   map to ShouldRetry; EachTenant tasks page through tenants; every task
    OnOneServer; target runs the Goravel worker as a runner when the mode has the
    background capability. Adapt contracts.JobDefinition and ScheduledTask registrations
    (defender access.sessions_prune and tenancy tenancy.database_transfer keep working).
@@ -162,7 +162,7 @@ Done when: architecture rule B-2 baseline has no /login or access.* entries outs
 deprecated code.
 ```
 
-### P-D2 Security and organisation scope (steps 14–16)
+### P-D2 Security and tenant scope (steps 14–16)
 
 ```text
 Branch: impl/d-security-scope. Steps 14–16. R-12, R-08, R-17. ADR-05, ADR-06.
@@ -172,15 +172,20 @@ Run together with P-X1, P-X2, P-X3; agree merge order with those lanes.
     when bound and falls back to the old five bindings; adapters in both directions;
     open mode with boot warning and explicit production switch; delete nothing yet,
     but stop writing to identity tables when security.catalogue is bound.
-15. contracts/tenancy (Stores, Organisations), database.Scoped, database.Owned,
-    single-store default, core runs scoped migrations; facades.TenantDB and
+15. contracts/tenancy (Stores, Tenants), database.Scoped, database.Owned (column stays
+    tenant_id), single-store default, core runs scoped migrations; contracts/units
+    (ADR-18: tenant is the only isolation wall, organisations/departments/teams are units),
+    Scope.Unit, Permissions.Where, subject.Type.UnitOf, database.InUnit and UnitFilter,
+    fake units directory with a tenant → 2 organisations → departments → cross-organisation
+    team fixture; facades.TenantDB and
     database.TenantColumn become deprecated wrappers; scaffold templates use the new names.
 16. testing/fakes for every port and mechanism so far; testing/bench uses them;
-    featuretest loses sign-in and organisation flows (they move to defender and tenancy
+    featuretest loses sign-in and tenant flows (they move to defender and tenancy
     helpers, see companion prompts).
 
 Done when: scenario 1 (core plus one plain package on SQLite, no identity package) and
-scenario 5 (fakeauth replacing defender) pass as integration tests, and defender and
+scenario 5 (fakeauth replacing defender) and scenario 3 variant A (one tenant, two
+organisations, a cross-organisation team) pass as integration tests, and defender and
 tenancy pass on both the old and the new bindings.
 ```
 
@@ -191,8 +196,8 @@ Branch: impl/e-ports-settings. Step 17. R-13, R-15, R-06. ADR-15 (settings part)
 
 contracts/{settings,entitlement,audit,notify,search,files} in the shapes of
 target-architecture.md §4.3, each with a core default and a fake. Settings: Reader,
-Writer, Store, level chain installation → organisation → user extensible through
-settings.Levels, table core_settings cached through Goravel cache, Personal and Secret
+Writer, Store, level chain installation → tenant → user extensible through
+settings.Levels (units providers insert their levels, ADR-18), table core_settings cached through Goravel cache, Personal and Secret
 flags (Secret encrypted with Goravel Crypt). Lifecycle interfaces (Installer, Upgrader,
 Remover, Activator, Purger) called through an Artisan command the engine can run.
 Deprecate and adapt the old contracts.
@@ -261,7 +266,7 @@ cmd/gorazana and internal/app* with lane C1.
     make:subject; readable scaffold templates on the new shapes; CLI to its own Go
     module if decision D-7 is yes.
 24. Delete everything deprecated, all forwarding packages and adapters; drop the six
-    workspace tables; rename columns if D-3 is yes; architecture tests enforcing with
+    workspace tables; architecture tests enforcing with
     empty baselines; API snapshot becomes the v1 baseline; freeze UI schema v1 and
     manifest schema 2; prepare (do not push) the v1.0.0 tag for the owner.
 
@@ -277,21 +282,22 @@ at version 1 and pass the core contract suites; keep serving the old five bindin
 core v1.0.0. Take into this repository: the access.* contracts and bindings, SSO,
 sign-in options, member and auto accounts, API permission catalogue, the permission
 seed and prune SQL, support/qr, and the sign-in test helpers removed from core
-featuretest. Repositories use database.Scoped. Set "protected": true. Pages declare an
+featuretest. Repositories use database.Scoped. Support role grants on a unit and
+implement Permissions.Where ("whole tenant" is a valid first answer). Set "protected": true. Pages declare an
 area; register route keys auth.login, auth.logout, auth.account; contribute the account
 menu as a ui.ShellItem.
 
 P-X2 tenancy (with P-D2, P-E2). Repository gorazana/tenancy, branch impl/core-v1.
-Provide tenancy.stores and tenancy.organisations (including Single() and paged After)
+Provide tenancy.stores and tenancy.tenants (including Single() and paged After)
 and pass the core contract suites; keep the old bindings until core v1.0.0. Take in:
 licensing tiers, platform site, snapshots, restores, URLs, module purges, retained-table
 inspection, LandlordPool, DetachAccountForeignKeys, the TENANT_* environment block and
-tenant e2e specs. Redirect by route key. Contribute the organisation switcher as a
+tenant e2e specs. Redirect by route key. Contribute the tenant switcher as a
 ui.ShellItem in region top_bar. Set "protected": true.
 
 P-X3 native (with P-D2, P-E3). Repository gorazana/native, branch impl/core-v1.
 Register the target through the module list (no init()); declare modes with
-capabilities; read organisation mode from tenancy.Organisations.Single() instead of
+capabilities; read tenant mode from tenancy.Tenants.Single() instead of
 tenancy config keys; read manifests with core/module/manifest instead of the tooling
 package; move core/outbox and the sync proof into internal/syncproof; register a device
 disk as a Goravel disk driver; expose device features as host capabilities.

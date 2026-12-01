@@ -8,7 +8,7 @@ One short record per significant choice of the phase 1 review. Status of all rec
 | [02](02-capabilities.md) | Versioned capabilities, owned by the consumer |
 | [03](03-extension-points.md) | One generic extension-point mechanism |
 | [04](04-manifest.md) | `module.json` v2 is the single declared source |
-| [05](05-scope-and-tenancy.md) | Neutral organisation scope; tenancy optional; numeric ids |
+| [05](05-scope-and-tenancy.md) | Neutral tenant scope; tenancy optional; numeric ids |
 | [06](06-security-ports.md) | Four realm-free security ports; open mode without identity |
 | [07](07-subject-references.md) | One subject reference and type registry |
 | [08](08-events.md) | Integration events on a transactional log with per-listener deliveries |
@@ -21,3 +21,4 @@ One short record per significant choice of the phase 1 review. Status of all rec
 | [15](15-shell.md) | No workspace package: preferences are settings, the look is the kit, the shell is configured per product |
 | [16](16-tooling.md) | One lifecycle engine |
 | [17](17-stability.md) | Public surface snapshot; breaking changes batched into v1.0.0 |
+| [18](18-units.md) | Tenant is the only isolation wall; organisations, departments and teams are units inside it |

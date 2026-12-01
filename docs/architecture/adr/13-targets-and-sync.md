@@ -21,4 +21,4 @@ Option 2.
 - Server and native use the same mechanisms; no module branches on a mode name.
 - Core gains no replication code.
 - Option 3 is rejected (YAGNI and scope): conflict resolution and transport are a product of their own.
-- native changes: register through the module list, declare capabilities, read organisation mode from `tenancy.organisations`, stop importing tooling packages.
+- native changes: register through the module list, declare capabilities, read tenant mode from `tenancy.tenants`, stop importing tooling packages.

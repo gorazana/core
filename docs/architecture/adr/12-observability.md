@@ -10,7 +10,7 @@ Core logs two fields (`correlation_id`, `tenant_id`). The correlation id is priv
 ## Decision
 Option 2.
 - Correlation and causation live in `scope.Scope` and are restored by the job adapter and the event relay.
-- `observe.Logger(ctx)` returns the Goravel logger with organisation, actor, correlation and module fields.
+- `observe.Logger(ctx)` returns the Goravel logger with tenant, actor, correlation and module fields.
 - Core emits spans and duration metrics for HTTP requests, job runs, event deliveries, data runs.
 - `observe.Checks` (`core.health`) feeds `/healthz` and `/readyz`; core registers database, queue and event-relay lag checks.
 - Client-supplied request ids are trusted only behind a configured proxy.

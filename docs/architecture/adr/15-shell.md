@@ -7,7 +7,7 @@ Status: proposed. **Revised** after owner review. The first version proposed ext
 
 | Part today | What it really is |
 |---|---|
-| `workspace_settings`, `member_workspace_settings` (theme, dock, sidebar, table page size and columns) | **Preferences**: setting values at user scope, with organisation defaults |
+| `workspace_settings`, `member_workspace_settings` (theme, dock, sidebar, table page size and columns) | **Preferences**: setting values at user scope, with tenant defaults |
 | `workspace_pins`, `workspace_visits` and their `member_*` copies | **Personal lists**: pins and recent items for one user |
 | Launcher, home dashboard, help reader, search fallback, placeholder apps | **Default pages** built only from core's own extension points |
 | `resources/js/layouts/shell/*`, `brand/`, `http/inertia.go` framing | **Presentation**: layout, look, theme |
@@ -26,11 +26,11 @@ Products also differ in shape: a school admin workspace, a parent portal, a poin
 ## Decision
 Option 3.
 
-1. **Settings store in core.** Core's settings mechanism gains a store (`core_settings`: level, level id, key, value) and a level chain installation → organisation → user, extensible through `settings.Levels` (a teams package can insert `team` without core knowing teams). All workspace preferences, pins, dashboard layouts and named desktops become setting definitions. A **settings package** stays optional: administration screens for every level, change history, import and export, external secret back ends. A **features package** provides the entitlement store; core keeps the port with "all enabled" as default.
-2. **Shells are a `ui` family.** `ui/std` defines `std.shell.workspace`, `std.shell.public` and `std.shell.focus`. Each has typed options and named regions (primary navigation, top bar, user menu, dock, banner, footer). Kits render them. Packages fill regions through `ui.ShellItems`: tenancy contributes the organisation switcher, identity the account menu, notifications the bell, core the search box.
+1. **Settings store in core.** Core's settings mechanism gains a store (`core_settings`: level, level id, key, value) and a level chain installation → tenant → user, extensible through `settings.Levels` (the units provider inserts organisation, department or other levels without core knowing them; ADR-18). All workspace preferences, pins, dashboard layouts and named desktops become setting definitions. A **settings package** stays optional: administration screens for every level, change history, import and export, external secret back ends. A **features package** provides the entitlement store; core keeps the port with "all enabled" as default.
+2. **Shells are a `ui` family.** `ui/std` defines `std.shell.workspace`, `std.shell.public` and `std.shell.focus`. Each has typed options and named regions (primary navigation, top bar, user menu, dock, banner, footer). Kits render them. Packages fill regions through `ui.ShellItems`: tenancy contributes the tenant switcher, identity the account menu, notifications the bell, core the search box.
 3. **Areas.** A page declares an area (`workspace` by default), never a layout. `config/ui.go` maps each area to a shell type, its options and its home page. The same module page renders in the school's admin shell and in another product's shell without change.
-4. **Three layers of configuration**, each limited by the shell type's options: product defaults in `config/ui.go`; organisation overrides as organisation settings (`ui.shell.<area>`, brand); user personalisation as user settings (sidebar, theme, dock order, pins, dashboard layout), only where an option is marked personal.
-5. **Default pages in core**, described with `std.*` only and switchable off: `core.home`, `core.apps`, `core.help`, `core.search`, `core.preferences` (user level). They need no tables beyond `core_settings`. Organisation and installation settings administration belongs to the settings package.
+4. **Three layers of configuration**, each limited by the shell type's options: product defaults in `config/ui.go`; tenant overrides as tenant settings (`ui.shell.<area>`, brand); user personalisation as user settings (sidebar, theme, dock order, pins, dashboard layout), only where an option is marked personal.
+5. **Default pages in core**, described with `std.*` only and switchable off: `core.home`, `core.apps`, `core.help`, `core.search`, `core.preferences` (user level). They need no tables beyond `core_settings`. Tenant and installation settings administration belongs to the settings package.
 6. **A product with a unique shell** ships a **product package** containing:
    - its shell type (`acme.shell.pos`, defined with `ui.DefineType`);
    - one renderer plugin per kit it supports;
@@ -38,7 +38,7 @@ Option 3.
    - optionally its own home pages.
 
    The install profile (today `profiles/*.json`) pins the product package together with its modules.
-7. **Theme.** Brand values (palette, logo, density) are organisation settings. The kit's Go package provides capability `ui.theme`, which turns them into a stylesheet. Core serves `/theme.css` by calling it. The token vocabulary belongs to the kit.
+7. **Theme.** Brand values (palette, logo, density) are tenant settings. The kit's Go package provides capability `ui.theme`, which turns them into a stylesheet. Core serves `/theme.css` by calling it. The token vocabulary belongs to the kit.
 
 ## What a "default page" is
 
@@ -75,7 +75,7 @@ Where these pages live:
 | A small separate package | Keeps core strictly page-free | One more package every app installs, for a few hundred lines that only read core data |
 | The kit | — | The kit only draws. It must not own routes, permissions or data loading, and a second kit would duplicate them |
 
-**Rule for growth.** As soon as one of these pages needs data of its own, that part becomes a package, and the core page keeps only what reads core data. Examples: an activity feed ("what changed in my organisation today") needs its own entries table; shared saved views need their own records, sharing rules and permissions.
+**Rule for growth.** As soon as one of these pages needs data of its own, that part becomes a package, and the core page keeps only what reads core data. Examples: an activity feed ("what changed in my tenant today") needs its own entries table; shared saved views need their own records, sharing rules and permissions.
 
 ## Consequences
 - Core gains one table (`core_settings`) and loses the six `workspace_*` and `member_workspace_*` tables. A one-time migration copies existing rows into settings.

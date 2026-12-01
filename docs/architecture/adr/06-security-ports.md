@@ -10,7 +10,7 @@ The five `security.*` bindings are proven replaceable at the binding level (fake
 
 ## Decision
 Option 2.
-- The realm is the organisation in scope; there is no landlord/tenant pair of ports.
+- The realm is the tenant in scope; there is no landlord/tenant pair of ports.
 - No secret crosses a port. Invitation is "create an account for this email"; the provider decides how the person proves identity.
 - `Permissions.Allows` takes an optional `subject.Ref` for record-level rules.
 - Sign-in, sign-out and account pages are found by route key (`auth.login` …), which exists today.

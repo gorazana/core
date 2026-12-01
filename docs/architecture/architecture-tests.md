@@ -34,12 +34,13 @@ Current violations these would report: `contracts → workspace/domain`, `module
 
 | Id | Rule | Check |
 |---|---|---|
-| B-1 | Forbidden words in Go identifiers, string literals and file names outside `docs/` and the upgrade rule table: `tenant`, `landlord`, `defender`, `starter`, `payroll`, `finance`, `teaching`, `cohort`, `invoice`, `hr` (as a path element) | AST and path scan, case-insensitive, word boundaries |
+| B-1 | Forbidden words in Go identifiers, string literals and file names outside `docs/` and the upgrade rule table: `landlord`, `defender`, `starter`, `payroll`, `finance`, `teaching`, `cohort`, `invoice`, `hr` (as a path element) | AST and path scan, case-insensitive, word boundaries |
 | B-2 | No string literal equal to another module's permission, binding, route or component: patterns `access.*`, `"/login"`, `"/logout"`, `"/account"`, `"/admin/…"`, `"<x>/auth/Login"` | String literal scan |
 | B-3 | Every binding-name constant in core starts with a reserved owner (`core.`, `security.`, `tenancy.`, `settings.`, `entitlement.`, `audit.`, `notify.`, `search.`, `files.`, `target.`, `ui.`) | Constant scan for `Binding` suffix |
 | B-4 | Core migrations create only tables named `core_*` or `sessions` | Parse migration files |
 | B-5 | No hard-coded module key lists (maps or slices of module keys) | AST: composite literals of string keys matching installed companion keys |
 | B-6 | `contracts/` has only the eight approved sub-packages and no Go file at its root | Directory listing |
+| B-7 | No unit kind (`organisation`, `department`, `team`, `campus`, `branch`) appears as an identifier or literal in core; core says unit | AST and literal scan |
 
 ### C. Consumer-owned interfaces and capability shape
 
@@ -51,7 +52,7 @@ Current violations these would report: `contracts → workspace/domain`, `module
 | C-4 | Every port package has a `fake` and (for provider-implemented ports) a `contracttest` sub-package, and the fake passes the contract test | Directory check plus running the suite |
 | C-5 | No type assertion from one port interface to another exported interface (optional behaviour must be a capability) | AST: `x.(pkg.Iface)` where both are in `contracts/*` |
 | C-6 | Core never implements a port for a specific provider and never issues SQL against a table it does not migrate | Scan for table names in string literals and `TableName()` methods against B-4's list |
-| C-7 | Identifiers for actors and organisations use `scope.ActorID` and `scope.OrganisationID`, never bare `uint`/`uint64` in exported signatures named `userID`, `tenantID`, `organisationID`, `actorID` | Signature scan |
+| C-7 | Identifiers for actors and tenants use `scope.ActorID` and `scope.TenantID`, never bare `uint`/`uint64` in exported signatures named `userID`, `tenantID`, `actorID`; units are subject reference strings | Signature scan |
 
 ### D. One mechanism each
 
@@ -142,8 +143,8 @@ func TestArchitecture(t *testing.T) { archtest.Package(t, archtest.Options{Key: 
 
 | Suite | Proves |
 |---|---|
-| `contracts/security/contracttest` | `Identity` returns `Unauthenticated` for no credentials; `Permissions` is deny-by-default, honours organisation scope, `AllowsEach` agrees with `Allows`; `Catalogue.Sync` is idempotent |
-| `contracts/tenancy/contracttest` | `Stores` isolates two organisations; `After` pages without gaps or repeats; `Single` is stable |
+| `contracts/security/contracttest` | `Identity` returns `Unauthenticated` for no credentials; `Permissions` is deny-by-default, honours tenant scope, `AllowsEach` agrees with `Allows`; `Catalogue.Sync` is idempotent |
+| `contracts/tenancy/contracttest` | `Stores` isolates two tenants; `After` pages without gaps or repeats; `Single` is stable |
 | `contracts/files/contracttest` | Attach, list, open round-trip as streams; access follows the subject; purge on delete |
 | `events/contracttest` | A listener is idempotent under double delivery; a source of events only publishes catalogued names with decodable payloads |
 | `data/contracttest` | A source streams in stable key order, resumes from a cursor, honours filters and projection, refuses without permission; a target is idempotent per `(RunID, firstLine)`, reports row errors, writes nothing on dry run |
@@ -154,7 +155,7 @@ func TestArchitecture(t *testing.T) { archtest.Package(t, archtest.Options{Key: 
 | Rule | Known violations today |
 |---|---|
 | A-1 | 6 import directions (table in `current-state.md`, section 2) |
-| B-1 | about 1,700 lines with tenant or landlord words across `contracts`, `console`, `http`, `module`, `workspace`, `database` |
+| B-1 | landlord and realm words (`landlord`, `member_*` realm, `platform`) across `contracts`, `console`, `http`, `module`, `workspace`, `database` |
 | B-2 | about 20 literals (`/login`, `access.dashboard.view`, `access/auth/Login`, reserved prefixes) |
 | B-3 | about 65 of 81 binding constants |
 | C-1 | at least 7 interfaces over 5 methods |

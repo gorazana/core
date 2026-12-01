@@ -21,7 +21,7 @@ Result key: **works**, **works with caveats**, **fails**.
 
 ## 1. Tiny single-user app (core + one plain package, SQLite)
 
-A freelancer's `invoices` package: list, create, post an invoice. No sign-in, no organisations.
+A freelancer's `invoices` package: list, create, post an invoice. No sign-in, no tenants.
 
 **Current**
 
@@ -40,7 +40,7 @@ Shortfalls: a single-user app must install an identity module (G-071, G-170 for 
 
 1. `module.go` is `module.New(manifestJSON, &providers.Provider{})`.
 2. The manifest requires nothing. With no `security.identity` provider and no declared `requires`, core runs in **open mode**: `scope.Actor{Kind: System}` for every request, `authz.Allows` true, and a boot warning. Declaring `requires: security.permissions` turns that into a boot error.
-3. `database.Scoped(ctx)` resolves the built-in single store: default connection, organisation 1.
+3. `database.Scoped(ctx)` resolves the built-in single store: default connection, tenant 1.
 4. Posting publishes `invoices.invoice.posted`; the relay and one queue worker run in-process on SQLite.
 5. `settings.String(ctx, "invoices.due_days")` returns the definition default or the config value.
 6. Pages are described with `std.*` types; whichever kit the app installed renders them.
@@ -64,7 +64,7 @@ Five packages: `people`, `cohorts`, `timetable`, `fees`, `documents`. Fees needs
 | Timetable reacts to "learner enrolled" | No event bus. `EventSubscriber` exists as a registry type with no engine | `contracts/jobs.go:190`; G-050 |
 | A country payroll pack for staff | Registered in **core's** registry | `module/area_registries.go:80-174` |
 | Navigation and dashboard | Launcher contributions through `WorkspaceRegistry` in core; works when defender is installed | `contracts/workspace.go:269-283` |
-| Test fees alone | The bench fakes identity and one organisation only. Cohorts, people and files must be real checkouts | `testbench/standins/config.go:34` |
+| Test fees alone | The bench fakes identity and one tenant only. Cohorts, people and files must be real checkouts | `testbench/standins/config.go:34` |
 
 Result: fails as a set of independent packages. It works only if core carries the school's contracts, which is exactly what the goal forbids.
 
@@ -86,39 +86,44 @@ Result: works. Core contains no school word.
 
 ---
 
-## 3. Multi-company group (many organisations, shared directory, consolidated reports, PostgreSQL, several workers)
+## 3. Multi-company group (one group, many organisations, cross-organisation teams, shared directory, consolidated reports, PostgreSQL, several workers)
 
-Forty companies, one shared people directory, group-level reports, four web nodes, six workers.
+The XYZ group: forty organisations (schools and a central office), each with departments; teams that cut across organisations (senior leadership, all maths teachers); one shared people directory; group-level reports; four web nodes; six workers.
 
 **Current**
 
 | Need | What happens | Evidence |
 |---|---|---|
-| Many organisations | Works with tenancy: row-level `tenant_id` and optional isolated connections | `database/tenant.go:26-43`; tenancy `database/storage/manager.go:117,243` |
-| Shared directory | Data is either "landlord" or "tenant". A table shared by some organisations has no model. `contracts/directory.go` sits in core with about 50 unused identifiers | `contracts/directory.go`; G-073 |
-| Consolidated report across organisations | `ReportSource.Rows` returns a slice with only `Limit`; `TenantOperations.Tenants` returns every id unless the optional paging assertion is implemented; each source must be entered tenant by tenant by hand | `contracts/reports.go:91-94`; `contracts/tenancy.go:119-129` |
+| Isolation of the group | Works with tenancy: row-level `tenant_id` and optional isolated connections | `database/tenant.go:26-43`; tenancy `database/storage/manager.go:117,243` |
+| Organisations inside the group | No model. The only levels are "landlord" and "tenant"; making each school a tenant breaks the shared directory and cross-school teams | `contracts/tenancy.go`; `manifest.go:89-92` |
+| Departments and teams | Shapes exist in `contracts/directory.go` (core, about 50 unused identifiers); nothing in permissions, settings or data uses them | `contracts/directory.go:135-143`; G-073 |
+| "Maths teachers of every school may edit marks" | Permissions take no record or unit; Gate arguments are ignored | `authz/permissions.go:44` |
+| Consolidated report | `ReportSource.Rows` returns a slice with only `Limit`; no streaming | `contracts/reports.go:91-94` |
 | Several workers | No job engine in the public packages. Sessions on file driver break on four nodes. Scheduled tasks have no single-run guard | G-093, G-094; `session/file.go:31` |
-| Module on for 12 companies only | `Entitlements.ModuleEnabled` exists; nothing implements it | `module/entitlements.go:179-185` |
-| Event to all companies' ledgers | No events | G-050 |
+| Module on for 12 schools only | `Entitlements.ModuleEnabled` answers per tenant only; nothing implements it | `module/entitlements.go:179-185` |
 | Observability across nodes | Correlation id in HTTP logs only; no metrics or traces | G-133, G-135 |
-| Runtime connection added on one node | Exists only in that process | `database/connections.go:12-14` |
 
-Result: fails for consolidated reporting, background work and operations at this size.
+Result: fails. The group can be isolated, but nothing below the tenant exists.
 
-**Target**
+**Target, variant A (default): one tenant, organisations as units**
 
 | Need | Mechanism |
 |---|---|
-| Many organisations, many databases | tenancy provides `tenancy.stores` and `tenancy.organisations`; core resolves the store per request and re-registers a connection on demand on any node |
-| Shared directory | The directory package stores people in **installation** tables with its own membership table (organisation ↔ person) and exposes `directory.people` as a data source and `people.person` as a subject type. Core needs no "shared" concept |
-| Consolidated report | A group report walks `Organisations.After` in pages, enters each organisation's scope, pulls `facades.Data().Read(…)` as a stream, and aggregates. Memory is one page. Actor must hold the permission in each organisation; the registry checks it |
-| Six workers | Goravel queue on Redis or the database driver; event deliveries claimed with `SKIP LOCKED`; schedule ticks use `OnOneServer` |
-| Four web nodes | Boot refuses file sessions when more than one node is configured; registry is identical on every node because it comes from the same module list |
-| Module per company | `entitlement.checker` provided by a licensing package; `Activator.Enable(ctx, org)` runs set-up per company |
-| Group-wide events | Events carry `Scope.Organisation`; a group ledger listener handles all organisations; ordering is per subject, so companies do not block each other |
+| Isolation | The XYZ group is one tenant; tenancy resolves its store |
+| Structure | The directory package provides `units.directory`: kinds organisation, department, team; departments have an organisation parent; teams have no parent and members from any organisation |
+| Working context | The unit switcher (a `ui.ShellItem` from directory) sets `Scope.Unit`; jobs and events carry it |
+| Permissions | defender grants "marks editor" on team "maths teachers". Editing a mark: `Allows(ctx, "assessment.marks.edit", markRef)` → `UnitOf(markRef)` = school XYZ2 → is XYZ2 within a unit where the actor holds the grant? Listing marks: `UnitFilter` with `Permissions.Where` gives the schools in one query |
+| Shared directory | People are tenant-wide records (no unit column); membership lives in the directory package |
+| Per-school records | Finance, admissions and timetable records carry `database.InUnit` with their school |
+| Settings | Levels installation → tenant → organisation → department → user (the last two inserted by directory) |
+| Consolidated report | Runs in the tenant scope with `Unit = ""`; needs the permission on the whole tenant; pulls `facades.Data().Read(…)` as a stream |
+| Module for 12 schools only | The entitlement checker answers per unit when a licensing package supports it; core passes the scope |
+| Six workers, four nodes | Goravel queue; deliveries claimed with `SKIP LOCKED`; `OnOneServer`; file sessions refused with more than one node |
 | Operations | `/readyz`, traces across HTTP → event → job through `Causation`, metrics per module |
 
-Result: works. Tenancy remains a package; core only knows `OrganisationID`.
+**Target, variant B: one tenant per company** (decision D-13). For groups that need legal or physical separation (separate databases per company). Each company is a tenant; there is no shared directory inside the database. A group report is an installation-level job that walks `Tenants.After` in pages, enters each tenant's scope and streams its data; the actor needs the permission in each tenant.
+
+Result: works in both variants. Core knows only tenant and unit; the kinds organisation, department and team belong to the directory package.
 
 ---
 
@@ -137,7 +142,7 @@ A field agent records visits on a laptop with no network, then syncs.
 | Server applies | A hand-written server in the proof compares `BaseRevision` for one hard-coded entity | native `syncproof/server.go:169`; `entity.go:40,49` |
 | Server → device | Not implemented | native `docs/sync-design.md:257-258` |
 | Background jobs on the device | Needs the optional `jobs.runner`; no provider | `target/jobs.go:18-40` |
-| Organisation on the device | native reads tenancy's config keys by string | native `backend.go:68-72` |
+| Tenant on the device | native reads tenancy's config keys by string | native `backend.go:68-72` |
 | Files | "separate transfer protocol", not implemented | native `docs/sync-design.md:221` |
 
 Result: fails. What exists is a headless proof of one slice.
@@ -150,7 +155,7 @@ Result: fails. What exists is a headless proof of one slice.
 4. Online, `sync.push` posts envelopes to the server. The server inserts them with `Publish` using the envelope id as idempotency key, so a repeated push is harmless.
 5. Server listeners (reports, notifications) run as for any event. A server-side `sync.apply` listener writes the visit through `data.Target "visits.visits"` in `Upsert` mode. Conflicts are an `errs.Conflict` from the target; the sync package's policy decides.
 6. Server → device uses the same log in the other direction: the device pulls envelopes after its last `Sequence`.
-7. Organisation: `tenancy.Organisations.Single()`.
+7. Tenant: `tenancy.Tenants.Single()`.
 8. Files travel as ordinary attachments once the files package supports a device disk.
 
 Result: works without any device-specific mechanism in core. Core supplies the event log, delivery state, upsert targets and target capabilities; the sync protocol and conflict policy live in a package.
@@ -166,12 +171,12 @@ Result: works without any device-specific mechanism in core. Core supplies the e
 | Provide the five `security.*` bindings | Works. `testdata/fakeauth` and the bench stand-in prove it | `contracts/security_bindings_test.go:5`; `.github/workflows/ci.yml:63` |
 | Declare the home permission | Core checks `access.dashboard.view`. A module keyed `oidc` cannot declare an `access.*` permission (`<module>.` prefix rule) | `http/workspace.go:22`; `authz/seed_permissions.go:49-55` |
 | Unauthenticated visit | Core redirects to the literal `/login`; tenancy does the same | `http/workspace.go:374`; `http/public.go:34`; tenancy `http/controllers/landlord_controller.go:51` |
-| Provision an organisation owner | The port returns a temporary password and takes a password | `contracts/access.go:180,193-203` |
+| Provision an tenant owner | The port returns a temporary password and takes a password | `contracts/access.go:180,193-203` |
 | Permission catalogue | Without the optional catalogue interface, core writes to tables `permissions`, `permission_role`, `permission_user` | `authz/seed_permissions.go:99-124`; `prune_permissions.go:74` |
 | Protection from removal | Only the key `access` is a kernel module | `module/base.go:8` |
 | Installer | `gorazana add access` resolves to defender | `internal/apppackages/spec.go:58-62` |
 | Tests | `featuretest` signs in with `/login` and `/api/login` | `http/featuretest/client.go:154-182` |
-| Realms | The provider must implement landlord and tenant account ports even with one organisation | `contracts/access.go:172,264` |
+| Realms | The provider must implement landlord and tenant account ports even with one tenant | `contracts/access.go:172,264` |
 
 Result: works at the binding level, breaks in eight named places.
 
@@ -231,7 +236,7 @@ A developer outside the team writes `github.com/acme/assets` (asset register wit
 | Publish "asset assigned" | No mechanism, no docs | G-050 |
 | Expose assets to a reports package | Must find `contracts.ReadSource` vs `ExportSource` vs `ReportSource`; no guide says which | G-040 |
 | Attach a photo | `contracts/files.go` exists; nothing implements `files.store` publicly | G-096 |
-| Test alone | Bench fakes identity and one organisation; nothing else | G-170 |
+| Test alone | Bench fakes identity and one tenant; nothing else | G-170 |
 | Check it follows the rules | No architecture test to run | G-172 |
 | Survive core v1.0.0 | `upgrade-package` rewrites import paths only and refuses a v1 target | `cmd/gorazana/upgradepackage.go:83` |
 | Know what is stable | No API surface statement; `contracts` exports 81 bindings, many dead | section 3 of `current-state.md` |
@@ -294,7 +299,7 @@ Attach a scanned contract to an employee (people), a receipt to an expense (expe
 
 | Step | What happens | Evidence |
 |---|---|---|
-| Reference the record | `Owner`, `OwnerRef` free strings; no organisation; no type registry | `contracts/files.go:45-46,73-74` |
+| Reference the record | `Owner`, `OwnerRef` free strings; no tenant; no type registry | `contracts/files.go:45-46,73-74` |
 | Who may read the file | `FilePolicy.CanRead` function registered per module, keyed by the owner string; no shared access check | `contracts/files.go:38-39`; `module/registry.go:78` |
 | Store bytes | `FileStore.Put` takes `Data []byte`; `Open` returns `[]byte` | `contracts/files.go:76,95` |
 | Implementation | None public. defender stores avatars in its own tables; tenancy stores logos through `core/filesystem` | sibling audit |
@@ -338,7 +343,7 @@ Result: fails. The chain can only be built as direct calls, which couples four m
 
 **Target**
 
-Timeline (one order, id 9001, organisation 3, correlation `c-77`):
+Timeline (one order, id 9001, tenant 3, correlation `c-77`):
 
 | t | Actor | Action | Stored state |
 |---|---|---|---|

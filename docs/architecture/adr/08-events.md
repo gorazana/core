@@ -1,7 +1,7 @@
 # ADR-08: Integration events on a transactional log with per-listener deliveries
 
 ## Context
-Core has an `Outbox` interface with no implementation and no caller, an `EventSubscriber` registry nobody reads, a second unrelated SQLite "outbox" for device sync, and no use of Goravel events or queue. The envelope lacks organisation, actor, correlation and subject. There is no inbox, retry, dead letter, ordering rule, catalogue or replay. Gaps: G-050 … G-059.
+Core has an `Outbox` interface with no implementation and no caller, an `EventSubscriber` registry nobody reads, a second unrelated SQLite "outbox" for device sync, and no use of Goravel events or queue. The envelope lacks tenant, actor, correlation and subject. There is no inbox, retry, dead letter, ordering rule, catalogue or replay. Gaps: G-050 … G-059.
 
 ## Options
 1. Goravel `facades.Event()` only (in-process, optionally queued).

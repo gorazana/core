@@ -1,7 +1,7 @@
 # ADR-07: One subject reference and type registry
 
 ## Context
-At least nine shapes point at "a record of another module": `{Kind, ID}` twice, `{Module, Ref}` three times, and flattened string pairs in files, audit, comments, workflow, search and notifications. None carries an organisation. There is no registry of record types, no shared access check, no check before delete. Gaps: G-060 … G-062.
+At least nine shapes point at "a record of another module": `{Kind, ID}` twice, `{Module, Ref}` three times, and flattened string pairs in files, audit, comments, workflow, search and notifications. None carries an tenant. There is no registry of record types, no shared access check, no check before delete. Gaps: G-060 … G-062.
 
 ## Options
 1. A string convention (`"module.type:id"`).
@@ -9,7 +9,7 @@ At least nine shapes point at "a record of another module": `{Kind, ID}` twice, 
 3. Database-level polymorphic foreign keys.
 
 ## Decision
-Option 2. `subject.Ref{Module, Type, ID, Organisation}` with a canonical string form. Modules register `subject.Type` (label, batch resolve, `CanView`). Modules that hold links register `subject.Reference` (count, purge). `Subjects().Guard(ref)` answers "is this record in use" before a delete. Cleanup happens through the standard `<module>.<type>.deleted` event.
+Option 2. `subject.Ref{Module, Type, ID, Tenant}` with a canonical string form. Modules register `subject.Type` (label, batch resolve, `CanView`). Modules that hold links register `subject.Reference` (count, purge). `Subjects().Guard(ref)` answers "is this record in use" before a delete. Cleanup happens through the standard `<module>.<type>.deleted` event.
 
 ## Consequences
 - Files, comments, tags, audit, notifications, timelines and search share one reference and one access rule: you can see the link if you can see the record.
