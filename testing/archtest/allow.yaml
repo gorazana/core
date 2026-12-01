@@ -50,6 +50,12 @@
   owner: C2
   removal_step: "24: regenerate snapshots after example compatibility aliases are removed"
 - rule: H-3
+  path: internal/clioutput/run.go
+  symbol: commandStream
+  reason: This process-local mutex serializes one child process's stdout and stderr writes to aliased destinations; it does not guard state shared across nodes.
+  owner: C2
+  removal_step: "24 (CLI module move)"
+- rule: H-3
   path: module/module.go
   symbol: registryCreation
   reason: Serializes process-local first creation of an application's in-memory module registry; it does not coordinate tenant, database, or cross-node state. Configured lookups do not acquire it.
