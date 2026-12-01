@@ -8,45 +8,57 @@ Build a Goravel application from independently versioned Go packages. Core suppl
 
 ## Set up your machine
 
-Install Go **1.26.11**, Node.js **22** with npm, and Git. For private repositories, sign in with a GitHub account that has read access to core and the packages you use. Go's `GOPRIVATE` setting keeps matching private module names away from the public module proxy and checksum database. [Go downloads](https://go.dev/dl/) · [Node.js 22 downloads](https://nodejs.org/download/release/latest-v22.x/) · [Git downloads](https://git-scm.com/downloads)
+Install Go **1.26.11**, Node.js **22** with npm, and Git. Gorazana's public repositories can be fetched anonymously through the normal Go module proxy. GitHub login and `GOPRIVATE` are only needed for private forks. [Go downloads](https://go.dev/dl/) · [Node.js 22 downloads](https://nodejs.org/download/release/latest-v22.x/) · [Git downloads](https://git-scm.com/downloads)
 
-On Linux or macOS, install GitHub CLI for the sign-in commands below. The setup preserves existing private-module patterns. [GitHub CLI installation](https://cli.github.com/)
+On Linux or macOS:
 
 ```bash
-gh auth login --hostname github.com --git-protocol https --web
-gh auth setup-git --hostname github.com
-private_patterns="$(go env GOPRIVATE)"
-export GOPRIVATE="${private_patterns:+$private_patterns,}github.com/gorazana/*"
-go env -w GOPRIVATE="$GOPRIVATE"
-
 go install github.com/gzuidhof/tygo@v0.2.21
 go install github.com/gorazana/core/cmd/gorazana@v0.6.0
 go_bin="$(go env GOBIN)"
 export PATH="${go_bin:-$(go env GOPATH)/bin}:$PATH"
-gorazana doctor
 ```
 
-Keep the Go bin directory on your shell's startup PATH. `doctor` checks the Go version, Node, npm, Git, tygo, private-module patterns and noninteractive access to the core repository. If Git reports “repository not found” for a private package, confirm the signed-in account can read that repository, then run `git ls-remote https://github.com/gorazana/core.git HEAD` in the same shell.
+Keep the Go bin directory on your shell's startup PATH. You can also run the released CLI directly with `go run github.com/gorazana/core/cmd/gorazana@latest new myapp`.
 
 ### Windows without winget or GitHub CLI
 
-1. Download the Go 1.26.11 MSI, the Node.js 22 Windows installer and Git for Windows. Include **Git Credential Manager** in the Git installation. Open a fresh PowerShell window. [Git for Windows](https://gitforwindows.org/) · [Git Credential Manager](https://github.com/git-ecosystem/git-credential-manager)
-2. Run the following commands. The first Git request opens the credential manager's GitHub sign-in flow when credentials are missing. Complete that browser sign-in with an account that can read the private repositories.
-3. Enable **Developer Mode** in Windows Settings to create local symbolic links. The bench uses a directory junction as its fallback for linked local package directories. Keep the Go bin directory in your user PATH for new terminals.
+1. Download the Go 1.26.11 MSI, the Node.js 22 Windows installer and Git for Windows, then open a fresh PowerShell window. Public Gorazana installs do not need a GitHub account. [Git for Windows](https://gitforwindows.org/)
+2. Run the following commands and keep the Go bin directory in your user PATH for new terminals.
+3. Enable **Developer Mode** in Windows Settings to create local symbolic links. The bench uses a directory junction as its fallback for linked local package directories.
 
 ```powershell
-git ls-remote https://github.com/gorazana/core.git HEAD
-$patterns = @((go env GOPRIVATE), 'github.com/gorazana/*') | Where-Object { $_ }
-go env -w "GOPRIVATE=$($patterns -join ',')"
 go install github.com/gzuidhof/tygo@v0.2.21
 go install github.com/gorazana/core/cmd/gorazana@v0.6.0
 $goBin = go env GOBIN
 if (-not $goBin) { $goBin = Join-Path (go env GOPATH) 'bin' }
 $env:Path = "$goBin;$env:Path"
-gorazana doctor
 ```
 
 If PowerShell's execution policy prevents running `npm.ps1`, use `npm.cmd` for interactive npm commands. The app and package workflows below also run in Git Bash.
+
+### Only for private forks
+
+For a private fork or private dependency, authenticate an account with read access and add that fork's module path to `GOPRIVATE`. This excludes only those private module names from the public proxy and checksum database. Replace `your-private-owner` below with the actual owner; preserve any existing private-module patterns. [GitHub CLI installation](https://cli.github.com/)
+
+```bash
+gh auth login --hostname github.com --git-protocol https --web
+gh auth setup-git --hostname github.com
+private_patterns="$(go env GOPRIVATE)"
+export GOPRIVATE="${private_patterns:+$private_patterns,}github.com/your-private-owner/*"
+go env -w GOPRIVATE="$GOPRIVATE"
+```
+
+In PowerShell, after the same `gh auth` commands:
+
+```powershell
+$patterns = @((go env GOPRIVATE), 'github.com/your-private-owner/*') | Where-Object { $_ }
+go env -w "GOPRIVATE=$($patterns -join ',')"
+```
+
+Without GitHub CLI, use Git Credential Manager or another Git HTTPS credential helper that can read the private fork. The first private Git request may open its sign-in flow. [Git Credential Manager](https://github.com/git-ecosystem/git-credential-manager)
+
+`gorazana doctor` checks tooling and repository access. The v0.6.0 diagnostic still treats the former private Gorazana pattern as required; an unset `GOPRIVATE` does not prevent public app creation. Do not add public repositories to `GOPRIVATE` just to satisfy that older diagnostic.
 
 ## Create and run an app
 

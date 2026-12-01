@@ -1,0 +1,40 @@
+name: Anonymous public installation
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  public_install:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    container: golang:1.26.11-bookworm
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Install the proof runner
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends python3 ca-certificates
+      - name: Verify the anonymous released consumer path
+        shell: bash
+        run: |
+          env -u GH_TOKEN -u GITHUB_TOKEN -u GOPRIVATE -u GONOPROXY -u GONOSUMDB \
+            python3 .github/scripts/verify-public-install.py \
+            --evidence-dir "$RUNNER_TEMP/public-install-evidence"
+      - name: Preserve public consumer evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: anonymous-public-install
+          path: ${{ runner.temp }}/public-install-evidence
+          if-no-files-found: error
+          retention-days: 14
