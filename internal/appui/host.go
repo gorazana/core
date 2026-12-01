@@ -43,6 +43,7 @@ func renderHost(root, modulePath string) (map[string][]byte, error) {
 	})
 	const resolver = "resolve: createPageResolver({ pages: pageIndex, isStandalone, defaultLayout: workspaceLayout }),"
 	if strings.Count(startup, resolver) != 1 || strings.Count(startup, "createInertiaApp({") != 1 {
+		//lint:ignore ST1005 React is the kit name; preserve the established diagnostic.
 		return nil, fmt.Errorf("React kit requires the supported Core Inertia bootstrap and page resolver; preserve custom startup and integrate it explicitly")
 	}
 	startup = strings.Replace(startup, resolver, "resolve: createPageResolver({ pages: pageIndex, isStandalone: name => name === 'kit/DescribedPage' || specialPages[name] !== undefined || isStandalone(name), defaultLayout: workspaceLayout }),", 1)
@@ -107,6 +108,7 @@ func splitHostBootstrap(source string) (string, string, error) {
 		end += len(line)
 	}
 	if end == 0 || !strings.Contains(source[:end], "createInertiaApp") || !strings.Contains(source[end:], "const pageIndex") {
+		//lint:ignore ST1005 React is the kit name; preserve the established diagnostic.
 		return "", "", fmt.Errorf("React kit cannot replace an unrecognized Core application bootstrap")
 	}
 	return source[:end], source[end:], nil

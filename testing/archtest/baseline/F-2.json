@@ -97,18 +97,6 @@
   },
   {
     "rule": "F-2",
-    "path": "docs/ui/phase0/proof/contract/contract.go",
-    "symbol": "file",
-    "detail": "Go file exceeds the maximum of 600 lines"
-  },
-  {
-    "rule": "F-2",
-    "path": "docs/ui/phase0/proof/contract/validate.go",
-    "symbol": "file",
-    "detail": "Go file exceeds the maximum of 600 lines"
-  },
-  {
-    "rule": "F-2",
     "path": "facades",
     "symbol": "package",
     "detail": "package directory exceeds the maximum of 15 non-test Go files"

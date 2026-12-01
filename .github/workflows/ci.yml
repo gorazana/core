@@ -143,10 +143,19 @@ jobs:
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
         with:
           go-version: '1.26.11'
-      - name: Run govulncheck
+      - name: Verify vulnerability exception enforcement
+        run: python3 -m unittest discover -s .github/scripts -p test_verify_vulnerabilities.py -v
+      - name: Run govulncheck with exact expiring exceptions
         run: |
           go install golang.org/x/vuln/cmd/govulncheck@v1.10.0
-          govulncheck ./...
+          python3 .github/scripts/verify-vulnerabilities.py
+      - name: Preserve the complete vulnerability report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: core-vulnerability-report
+          path: govulncheck.json
+          retention-days: 7
 
   packages:
     name: Linux packages (${{ matrix.proof }})

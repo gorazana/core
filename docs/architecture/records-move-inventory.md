@@ -1,8 +1,12 @@
 # Records move inventory
 
-Prepared for P-A step 3 from core `4147f37813923571c20eab1c8f309be4a41d7c80`.
+Inventoried for P-A step 3 at core `4147f37813923571c20eab1c8f309be4a41d7c80`; moved under the owner's subsequent D-12 authorization from core `a8f0dbfb2058114e74062fc8b6d88e7da58f7cca`.
 
-The owner will choose the records repository and move the following tracked records there. This inventory does not delete or relocate these documents. Preserve their relative directory structure, binary evidence, and accompanying reproduction files when archiving them.
+The canonical destination is [gorazana/records](https://github.com/gorazana/records/tree/main/core). The following **113 files / 1,685,601 bytes** retain their original relative layout under `core/`, including binary evidence and the isolated reproduction modules. The [complete index](https://github.com/gorazana/records/blob/main/core/README.md) links each destination to its immutable Core source; the [manifest](https://github.com/gorazana/records/blob/main/core/manifest.json) records Git blob identities, modes, sizes and SHA-256 checksums. [Core's records index](../records.md) points readers to each collection.
+
+The destination import is merged at [records `7c2bd1af1bf54b523ebc8203fa1547a62993365f`](https://github.com/gorazana/records/commit/7c2bd1af1bf54b523ebc8203fa1547a62993365f), tree `06fafa7d63d1745c79a4a3790adf0cd9c00ed49e`. Every imported remote blob identity, file mode and byte count matched its Core source before this cleanup.
+
+This move closes process-record gap **G-178**. The source copies are removed only after the destination import is published and verified; current architecture decisions and runnable Core fixtures remain in Core. No repository is archived.
 
 | Group | Tracked files |
 | --- | ---: |
@@ -152,21 +156,24 @@ Total: **113 tracked files**.
 
 ## Fixture migration
 
-The checkout-only fakeauth fixture moves as follows:
+The checkout-only fixtures have moved as follows:
 
 | Previous checkout path | New checkout path | Go module identity |
 | --- | --- | --- |
 | `testdata/fakeauth` | `testing/fixtures/fakeauth` | `github.com/gorazana/core/testdata/fakeauth` (unchanged) |
+| `testdata/core-v2` | `testing/fixtures/core-v2` | `github.com/gorazana/core/v2` (unchanged) |
 
 The independent-package verification script now uses the relocated fakeauth directory. The fakeauth README updates its checkout commands and the relative path used to verify against local core. Published dependency requirements, exported names, and nested module identities stay unchanged. No public deprecations or upgrade-table entries are added by these filesystem moves.
 
-## Blocked: core-v2 fixture relocation
+## Core-v2 fixture relocation
 
-`testdata/core-v2` remains at its original path because the protected CLI test `TestGeneratedPackageMigratesToSimulatedMajor` in `cmd/gorazana/upgradepackage_test.go` resolves it with `filepath.Join(root, "testdata", "core-v2")`. Moving only the fixture would break that real-build test. The owning CLI lane must coordinate the one-line consumer update to `filepath.Join(root, "testing", "fixtures", "core-v2")` with the directory move. This step does not modify the protected CLI test or introduce a platform-dependent symlink.
+All six files from `testdata/core-v2` now live under `testing/fixtures/core-v2`, with their original bytes and module identity intact. The real-build CLI test `TestGeneratedPackageMigratesToSimulatedMajor` resolves the new directory with `filepath.Join(root, "testing", "fixtures", "core-v2")`. Its build, vet, test commands and assertions are unchanged. The owner authorized C2 to make this C1 consumer update alongside the directory move.
 
-## Blocked: UI fixture relocation
+The repository-wide `testdata` directory is now empty and removed. Its F-6 and F-8 baseline records are removed with it; no new baseline or compatibility alias is needed for these checkout-only paths.
 
-P-A step 3 requests moving `ui/examples` into `testing/fixtures`, while the common preamble and owner decisions require preserving exported behavior until phase F. The UI move cannot currently be treated as a purely physical relocation: `ui/shape.go` includes each named Go type's `reflect.Type.PkgPath()` in the contract shape. Moving a definition and adding a legacy type alias changes that identity.
+## UI fixture relocation assigned to Phase F
+
+The owner explicitly assigned the `ui/examples` named-type relocation to the coordinated Phase F cutover. It is no longer a P-A step 3 blocker. Until that release, exported behavior and wire identities remain unchanged. The move cannot be treated as a purely physical relocation: `ui/shape.go` includes each named Go type's `reflect.Type.PkgPath()` in the contract shape. Moving a definition and adding a legacy type alias changes that identity.
 
 An isolated relocation candidate preserved all exported Go names and the command entrypaths. Typed catalogue forwarding also preserved reassignments of legacy `kit.Text`, `phone.Field`, and `editor.Page`. However, generating the relocated implementation changed every options fingerprint and consequently the client contract digest and schema IDs. A pre-move client manifest passed to the legacy `examples.Application` then failed compilation with `ui: invalid contract at client manifest: server/client contract mismatch`.
 
@@ -180,10 +187,8 @@ Concrete before/after evidence from that candidate:
 
 The UI relocation candidate is excluded from this change. The complete legacy UI implementation, assets, tests, and verification paths remain in their current locations and keep their original identities and fingerprints.
 
-### Owner question
+### Accepted owner decision
 
-May the UI fixture relocation move to phase F, when the owner permits breaking changes in a `v0.MINOR.0` release, with explicit upgrade rules for its package paths and generated contracts? If it must remain in step 3, the compatibility design needs to retain the original named type identities and explicitly inject legacy model/page declarations into relocated builders; simple aliases and variable forwarding are insufficient.
+The owner approved moving this relocation to Phase F. That cutover must ship as a `v0.MINOR.0` release with the applicable upgrade rules and companion updates. The general UI hash algorithm remains unchanged during the additive phases.
 
-That compatibility design would add work beyond a hygiene-only move: preserve old DTO and option identities, retain generated Go field assignability, inject the original typed model/page constructors, and verify existing manifests and schema IDs alongside mutable-variable behavior. Changing the general UI hash algorithm would affect other kits and is outside this step.
-
-Step 3 is therefore partial: the fakeauth checkout fixture and records inventory are ready. The core-v2 fixture move awaits the coordinated protected CLI test update, and the UI implementation relocation awaits the compatibility decision above.
+P-A step 3 is complete under the owner decisions: the records move closes G-178, and both fakeauth and core-v2 live under `testing/fixtures`. The UI named-type relocation remains part of the coordinated Phase F cutover.

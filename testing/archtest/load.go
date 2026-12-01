@@ -31,7 +31,7 @@ func loadAudit(opts Options, core bool) (*audit, error) {
 	mode := packages.LoadSyntax | packages.NeedModule | packages.NeedForTest
 	patterns := []string{"./..."}
 	if core {
-		for _, name := range []string{"queue", "schedule", "mail", "cache", "translation", "validation", "filesystem", "hash", "crypt", "console"} {
+		for _, name := range []string{"queue", "schedule", "mail", "cache", "translation", "validation", "filesystem", "hash", "crypt", "console", "http"} {
 			patterns = append(patterns, "github.com/goravel/framework/contracts/"+name)
 		}
 	}
