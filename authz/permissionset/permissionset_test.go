@@ -203,12 +203,13 @@ func TestCapKeepsAnswersCorrect(t *testing.T) {
 }
 
 func TestDerivedContextsShareTheCache(t *testing.T) {
+	type derivedContextKey struct{}
 	ctx := With(context.Background())
 	cache := From(ctx)
 	timeout, cancel := context.WithTimeout(ctx, time.Minute)
 	defer cancel()
 	for name, derived := range map[string]context.Context{
-		"value":   context.WithValue(ctx, struct{}{}, 1),
+		"value":   context.WithValue(ctx, derivedContextKey{}, 1),
 		"timeout": timeout,
 		"without": context.WithoutCancel(ctx),
 	} {
@@ -222,7 +223,8 @@ func TestDerivedContextsShareTheCache(t *testing.T) {
 }
 
 func TestNoCacheIsSafe(t *testing.T) {
-	if From(context.Background()) != nil || From(nil) != nil { //nolint:staticcheck // nil context on purpose
+	//lint:ignore SA1012 Verify the supported nil-context lookup without replacing the input.
+	if From(context.Background()) != nil || From(nil) != nil {
 		t.Fatal("unexpected cache")
 	}
 	Forget(context.Background())

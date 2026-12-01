@@ -77,6 +77,7 @@ func TestAbortedIsDecidedByTheCallersContext(t *testing.T) {
 	if Aborted(live, context.DeadlineExceeded) {
 		t.Fatal("provider deadline aborted the live request")
 	}
+	//lint:ignore SA1012 Verify that a nil context does not classify an error as an aborted request.
 	if Aborted(nil, context.Canceled) || Aborted(cancelled, nil) {
 		t.Fatal("nil context or error aborted")
 	}
@@ -102,6 +103,7 @@ func TestClassifyKeepsBothSentinels(t *testing.T) {
 
 func TestRequestFailuresFirstErrorWinsAndLogsOnce(t *testing.T) {
 	ctx, failures := WithRequestFailures(context.Background())
+	//lint:ignore SA1012 Verify the supported nil-context lookup returns no request failures.
 	if FailuresFrom(ctx) != failures || FailuresFrom(context.Background()) != nil || FailuresFrom(nil) != nil {
 		t.Fatal("FailuresFrom")
 	}

@@ -53,3 +53,24 @@ func TestFriendlyFailurePreservesApplicationResponses(t *testing.T) {
 		}
 	}
 }
+
+type closeNotifyRecorder struct {
+	*httptest.ResponseRecorder
+	notifications <-chan bool
+}
+
+func (w *closeNotifyRecorder) CloseNotify() <-chan bool { return w.notifications }
+
+func TestFriendlyFailurePreservesCloseNotifyChannel(t *testing.T) {
+	notifications := make(chan bool)
+	writer := &closeNotifyRecorder{ResponseRecorder: httptest.NewRecorder(), notifications: notifications}
+	friendlyFailures(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		notifier, ok := w.(interface{ CloseNotify() <-chan bool })
+		if !ok {
+			t.Fatal("failure wrapper removed the legacy close notification capability")
+		}
+		if notifier.CloseNotify() != notifications {
+			t.Fatal("failure wrapper replaced the underlying close notification channel")
+		}
+	}), "Product").ServeHTTP(writer, httptest.NewRequest(http.MethodGet, "/", nil))
+}
