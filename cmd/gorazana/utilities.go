@@ -205,10 +205,20 @@ func (c *console) diagnoseFor(run probe, goos, manager string, native bool) erro
 	tygo, ok := run("tygo")
 	check("tygo", tygo, "Run go install github.com/gzuidhof/tygo@v0.2.21 and add its Go bin directory to PATH.", ok)
 	private, ok := run("go", "env", "GOPRIVATE")
-	next := strings.Trim(strings.TrimSpace(private)+",github.com/gorazana/*", ",")
-	check("GOPRIVATE", private, fmt.Sprintf("Run go env -w GOPRIVATE=%q (or update the exported GOPRIVATE).", next), ok && module.MatchPrefixPatterns(private, "github.com/gorazana/core"))
+	privateDetail := private
+	if !ok {
+		privateDetail = "could not read Go environment"
+	} else if private == "" {
+		privateDetail = "unset (optional for public repositories)"
+	}
+	check("GOPRIVATE", privateDetail, "Run go env GOPRIVATE and resolve the reported Go environment error.", ok)
+	next := strings.Trim(strings.TrimSpace(private), ",")
+	if !module.MatchPrefixPatterns(next, "github.com/gorazana/core") {
+		next = strings.Trim(next+",github.com/gorazana/*", ",")
+	}
 	_, ok = run("git", "ls-remote", "--exit-code", "https://github.com/gorazana/core.git", "HEAD")
-	check("GitHub credentials", "private core repository access", "Run gh auth login --hostname github.com, then gh auth setup-git --hostname github.com; grant the account read access to gorazana/core. Without gh, use a Git HTTPS credential helper with a read-capable GitHub token.", ok)
+	accessFix := fmt.Sprintf("Check network access to github.com and your Git proxy settings. If the repository is private, run go env -w GOPRIVATE=%q (or update the exported GOPRIVATE), then gh auth login --hostname github.com and gh auth setup-git --hostname github.com with repository read access. For private access without gh, use a Git HTTPS credential helper with a read-capable GitHub token.", next)
+	check("Repository access", "github.com/gorazana/core", accessFix, ok)
 	if goos == "windows" {
 		result, ok := run("reg", "query", `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock`, "/v", "AllowDevelopmentWithoutDevLicense")
 		fields := strings.Fields(result)
