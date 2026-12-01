@@ -1,0 +1,134 @@
+[
+  {
+    "rule": "A-6",
+    "path": "cmd/gorazana/native_manager.go",
+    "symbol": "imports",
+    "detail": "runtime/tooling boundary crossed by import github.com/gorazana/core/console/supervise"
+  },
+  {
+    "rule": "A-6",
+    "path": "cmd/gorazana/newpackage.go",
+    "symbol": "imports",
+    "detail": "runtime/tooling boundary crossed by import github.com/gorazana/core/console/moduletools/scaffold"
+  },
+  {
+    "rule": "A-6",
+    "path": "cmd/gorazana/newpackage_manifest.go",
+    "symbol": "imports",
+    "detail": "runtime/tooling boundary crossed by import github.com/gorazana/core/console/moduletools/catalogue"
+  },
+  {
+    "rule": "A-6",
+    "path": "cmd/gorazana/run.go",
+    "symbol": "imports",
+    "detail": "runtime/tooling boundary crossed by import github.com/gorazana/core/console/supervise"
+  },
+  {
+    "rule": "A-6",
+    "path": "console/moduletools/catalogue/lock.go",
+    "symbol": "imports",
+    "detail": "runtime/tooling boundary crossed by import github.com/gorazana/core/internal/corepublication"
+  },
+  {
+    "rule": "A-6",
+    "path": "console/moduletools/catalogue/manifest.go",
+    "symbol": "imports",
+    "detail": "runtime/tooling boundary crossed by import github.com/gorazana/core/internal/corecompat"
+  },
+  {
+    "rule": "A-6",
+    "path": "console/moduletools/moduleops/merge.go",
+    "symbol": "imports",
+    "detail": "runtime/tooling boundary crossed by import github.com/gorazana/core/internal/filemerge"
+  },
+  {
+    "rule": "A-6",
+    "path": "installer/installer.go",
+    "symbol": "imports",
+    "detail": "runtime/tooling boundary crossed by import github.com/gorazana/core/console/moduletools/catalogue"
+  },
+  {
+    "rule": "A-6",
+    "path": "internal/appinit/storage.go",
+    "symbol": "imports",
+    "detail": "runtime/tooling boundary crossed by import github.com/gorazana/core/console/moduletools/setup"
+  },
+  {
+    "rule": "A-6",
+    "path": "internal/apppackages/manager.go",
+    "symbol": "imports",
+    "detail": "runtime/tooling boundary crossed by import github.com/gorazana/core/console/moduletools/catalogue"
+  },
+  {
+    "rule": "A-6",
+    "path": "internal/apppackages/package.go",
+    "symbol": "imports",
+    "detail": "runtime/tooling boundary crossed by import github.com/gorazana/core/console/moduletools/catalogue"
+  },
+  {
+    "rule": "A-6",
+    "path": "internal/apppackages/package_manifest.go",
+    "symbol": "imports",
+    "detail": "runtime/tooling boundary crossed by import github.com/gorazana/core/console/moduletools/catalogue"
+  },
+  {
+    "rule": "A-6",
+    "path": "internal/apppackages/retired.go",
+    "symbol": "imports",
+    "detail": "runtime/tooling boundary crossed by import github.com/gorazana/core/console/moduletools/catalogue"
+  },
+  {
+    "rule": "A-6",
+    "path": "internal/apppackages/spec.go",
+    "symbol": "imports",
+    "detail": "runtime/tooling boundary crossed by import github.com/gorazana/core/console/moduletools/catalogue"
+  },
+  {
+    "rule": "A-6",
+    "path": "internal/apppackages/state.go",
+    "symbol": "imports",
+    "detail": "runtime/tooling boundary crossed by import github.com/gorazana/core/console/moduletools/catalogue"
+  },
+  {
+    "rule": "A-6",
+    "path": "internal/apppackages/target_files.go",
+    "symbol": "imports",
+    "detail": "runtime/tooling boundary crossed by import github.com/gorazana/core/console/moduletools/catalogue"
+  },
+  {
+    "rule": "A-6",
+    "path": "internal/apppackages/target_references.go",
+    "symbol": "imports",
+    "detail": "runtime/tooling boundary crossed by import github.com/gorazana/core/console/moduletools/catalogue"
+  },
+  {
+    "rule": "A-6",
+    "path": "internal/appui/config.go",
+    "symbol": "imports",
+    "detail": "runtime/tooling boundary crossed by import github.com/gorazana/core/ui"
+  },
+  {
+    "rule": "A-6",
+    "path": "internal/appui/install.go",
+    "symbol": "imports",
+    "detail": "runtime/tooling boundary crossed by import github.com/gorazana/core/console/moduletools/catalogue"
+  },
+  {
+    "rule": "A-6",
+    "path": "internal/appui/lock.go",
+    "symbol": "imports",
+    "detail": "runtime/tooling boundary crossed by import github.com/gorazana/core/ui"
+  },
+  {
+    "rule": "A-6",
+    "path": "internal/appui/manifest.go",
+    "symbol": "imports",
+    "detail": "runtime/tooling boundary crossed by import github.com/gorazana/core/ui"
+  },
+  {
+    "rule": "A-6",
+    "path": "internal/appupgrade/upgrade.go",
+    "symbol": "imports",
+    "detail": "runtime/tooling boundary crossed by import github.com/gorazana/core/console/moduletools/catalogue"
+  }
+]

@@ -1,0 +1,2 @@
+package github.com/gorazana/core/resources/lang
+var Files embed.FS

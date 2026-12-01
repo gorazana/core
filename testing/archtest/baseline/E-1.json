@@ -1,0 +1,188 @@
+[
+  {
+    "rule": "E-1",
+    "path": "facades/app.go",
+    "symbol": "App",
+    "detail": "facade export is outside the approved core accessor list: App"
+  },
+  {
+    "rule": "E-1",
+    "path": "facades/artisan.go",
+    "symbol": "Artisan",
+    "detail": "facade export is outside the approved core accessor list: Artisan"
+  },
+  {
+    "rule": "E-1",
+    "path": "facades/auth.go",
+    "symbol": "Auth",
+    "detail": "facade export is outside the approved core accessor list: Auth"
+  },
+  {
+    "rule": "E-1",
+    "path": "facades/cache.go",
+    "symbol": "Cache",
+    "detail": "facade export is outside the approved core accessor list: Cache"
+  },
+  {
+    "rule": "E-1",
+    "path": "facades/config.go",
+    "symbol": "Config",
+    "detail": "facade export is outside the approved core accessor list: Config"
+  },
+  {
+    "rule": "E-1",
+    "path": "facades/config.go",
+    "symbol": "ConfigFor",
+    "detail": "facade export is outside the approved core accessor list: ConfigFor"
+  },
+  {
+    "rule": "E-1",
+    "path": "facades/config_guard.go",
+    "symbol": "GuardConfigWrites",
+    "detail": "facade export is outside the approved core accessor list: GuardConfigWrites"
+  },
+  {
+    "rule": "E-1",
+    "path": "facades/crypt.go",
+    "symbol": "Crypt",
+    "detail": "facade export is outside the approved core accessor list: Crypt"
+  },
+  {
+    "rule": "E-1",
+    "path": "facades/db.go",
+    "symbol": "DB",
+    "detail": "facade export is outside the approved core accessor list: DB"
+  },
+  {
+    "rule": "E-1",
+    "path": "facades/event.go",
+    "symbol": "Event",
+    "detail": "facade export is outside the approved core accessor list: Event"
+  },
+  {
+    "rule": "E-1",
+    "path": "facades/gate.go",
+    "symbol": "Gate",
+    "detail": "facade export is outside the approved core accessor list: Gate"
+  },
+  {
+    "rule": "E-1",
+    "path": "facades/hash.go",
+    "symbol": "Hash",
+    "detail": "facade export is outside the approved core accessor list: Hash"
+  },
+  {
+    "rule": "E-1",
+    "path": "facades/http.go",
+    "symbol": "Http",
+    "detail": "facade export is outside the approved core accessor list: Http"
+  },
+  {
+    "rule": "E-1",
+    "path": "facades/lang.go",
+    "symbol": "Lang",
+    "detail": "facade export is outside the approved core accessor list: Lang"
+  },
+  {
+    "rule": "E-1",
+    "path": "facades/log.go",
+    "symbol": "Log",
+    "detail": "facade export is outside the approved core accessor list: Log"
+  },
+  {
+    "rule": "E-1",
+    "path": "facades/mail.go",
+    "symbol": "Mail",
+    "detail": "facade export is outside the approved core accessor list: Mail"
+  },
+  {
+    "rule": "E-1",
+    "path": "facades/orm.go",
+    "symbol": "Orm",
+    "detail": "facade export is outside the approved core accessor list: Orm"
+  },
+  {
+    "rule": "E-1",
+    "path": "facades/process.go",
+    "symbol": "Process",
+    "detail": "facade export is outside the approved core accessor list: Process"
+  },
+  {
+    "rule": "E-1",
+    "path": "facades/queue.go",
+    "symbol": "Queue",
+    "detail": "facade export is outside the approved core accessor list: Queue"
+  },
+  {
+    "rule": "E-1",
+    "path": "facades/rate_limiter.go",
+    "symbol": "RateLimiter",
+    "detail": "facade export is outside the approved core accessor list: RateLimiter"
+  },
+  {
+    "rule": "E-1",
+    "path": "facades/resolve.go",
+    "symbol": "Resolve",
+    "detail": "facade export is outside the approved core accessor list: Resolve"
+  },
+  {
+    "rule": "E-1",
+    "path": "facades/route.go",
+    "symbol": "Route",
+    "detail": "facade export is outside the approved core accessor list: Route"
+  },
+  {
+    "rule": "E-1",
+    "path": "facades/schedule.go",
+    "symbol": "Schedule",
+    "detail": "facade export is outside the approved core accessor list: Schedule"
+  },
+  {
+    "rule": "E-1",
+    "path": "facades/schema.go",
+    "symbol": "Schema",
+    "detail": "facade export is outside the approved core accessor list: Schema"
+  },
+  {
+    "rule": "E-1",
+    "path": "facades/seeder.go",
+    "symbol": "Seeder",
+    "detail": "facade export is outside the approved core accessor list: Seeder"
+  },
+  {
+    "rule": "E-1",
+    "path": "facades/session.go",
+    "symbol": "Session",
+    "detail": "facade export is outside the approved core accessor list: Session"
+  },
+  {
+    "rule": "E-1",
+    "path": "facades/storage.go",
+    "symbol": "Storage",
+    "detail": "facade export is outside the approved core accessor list: Storage"
+  },
+  {
+    "rule": "E-1",
+    "path": "facades/tenant.go",
+    "symbol": "TenantDB",
+    "detail": "facade export is outside the approved core accessor list: TenantDB"
+  },
+  {
+    "rule": "E-1",
+    "path": "facades/testing.go",
+    "symbol": "Testing",
+    "detail": "facade export is outside the approved core accessor list: Testing"
+  },
+  {
+    "rule": "E-1",
+    "path": "facades/validation.go",
+    "symbol": "Validation",
+    "detail": "facade export is outside the approved core accessor list: Validation"
+  },
+  {
+    "rule": "E-1",
+    "path": "facades/view.go",
+    "symbol": "View",
+    "detail": "facade export is outside the approved core accessor list: View"
+  }
+]

@@ -1,0 +1,16 @@
+package github.com/gorazana/core/workspace/database/migrations
+field-order CreateWorkspacePreferencesTables:
+field-order CreateWorkspaceSettingsTable:
+field-order DetachWorkspaceAccounts:
+method *CreateWorkspacePreferencesTables.Down() error
+method *CreateWorkspacePreferencesTables.Signature() string
+method *CreateWorkspacePreferencesTables.Up() error
+method *CreateWorkspaceSettingsTable.Down() error
+method *CreateWorkspaceSettingsTable.Signature() string
+method *CreateWorkspaceSettingsTable.Up() error
+method *DetachWorkspaceAccounts.Down() error
+method *DetachWorkspaceAccounts.Signature() string
+method *DetachWorkspaceAccounts.Up() error
+type CreateWorkspacePreferencesTables struct
+type CreateWorkspaceSettingsTable struct
+type DetachWorkspaceAccounts struct

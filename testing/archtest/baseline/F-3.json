@@ -1,0 +1,14 @@
+[
+  {
+    "rule": "F-3",
+    "path": "resources/js/lib",
+    "symbol": "path",
+    "detail": "generic directory name is forbidden: lib"
+  },
+  {
+    "rule": "F-3",
+    "path": "support",
+    "symbol": "path",
+    "detail": "generic directory name is forbidden: support"
+  }
+]

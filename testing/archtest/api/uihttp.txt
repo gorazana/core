@@ -1,0 +1,50 @@
+package github.com/gorazana/core/uihttp
+const HeaderGeneration untyped string = "X-Gorazana-UI-Generation"
+const HeaderHistoryScope untyped string = "X-Gorazana-UI-History-Scope"
+const HeaderInstance untyped string = "X-Gorazana-UI-Instance"
+const HeaderRequest untyped string = "X-Gorazana-UI-Request"
+const InertiaProp untyped string = "ui"
+const SchemaPath untyped string = "/__gorazana/ui/schema/{page}"
+const SchemaRoute untyped string = "core.ui.schema"
+field Configuration.BuildID string
+field Configuration.ClientManifest github.com/gorazana/core/ui.Manifest
+field Configuration.Component string
+field Configuration.KitID string
+field Configuration.PublicPolicies []github.com/gorazana/core/uihttp.PublicPolicy
+field Configuration.Types []github.com/gorazana/core/ui.TypeDefinition
+field PublicEndpoint.Method string
+field PublicEndpoint.Page github.com/gorazana/core/ui.PageID
+field PublicEndpoint.Route github.com/gorazana/core/ui.RouteName
+field PublicPolicy.Authorize func(github.com/goravel/framework/contracts/http.Context, github.com/gorazana/core/uihttp.PublicEndpoint) (bool, error)
+field PublicPolicy.ID github.com/gorazana/core/ui.PublicPolicyID
+field PublicPolicy.Method string
+field PublicPolicy.Page github.com/gorazana/core/ui.PageID
+field PublicPolicy.Route github.com/gorazana/core/ui.RouteName
+field Selection.Page github.com/gorazana/core/ui.PageID
+field Selection.Variant github.com/gorazana/core/ui.VariantID
+field Selection.Version github.com/gorazana/core/ui.SchemaMajor
+field-order Adapter:
+field-order Configuration: KitID, BuildID, Types, ClientManifest, PublicPolicies, Component
+field-order PublicEndpoint: Page, Route, Method
+field-order PublicPolicy: ID, Page, Route, Method, Authorize
+field-order Selection: Page, Variant, Version
+func Configure(github.com/gorazana/core/uihttp.Configuration) error
+func Current() *github.com/gorazana/core/uihttp.Adapter
+func Finalize() error
+func New(github.com/gorazana/core/uihttp.Configuration) (*github.com/gorazana/core/uihttp.Adapter, error)
+func Reset()
+method *Adapter.Compile(*github.com/gorazana/core/module.Registry) error
+method *Adapter.Data(github.com/goravel/framework/contracts/http.Context, github.com/gorazana/core/uihttp.Selection, any, github.com/gorazana/core/ui.Controls, []github.com/gorazana/core/ui.FieldError) github.com/goravel/framework/contracts/http.Response
+method *Adapter.Page(github.com/goravel/framework/contracts/http.Context, github.com/gorazana/core/uihttp.Selection, any, github.com/gorazana/core/ui.Controls, []github.com/gorazana/core/ui.FieldError, *github.com/gorazana/core/http.Frame, ...github.com/gorazana/core/http.PageOptions) github.com/goravel/framework/contracts/http.Response
+method *Adapter.Prepare(github.com/goravel/framework/contracts/http.Context, github.com/gorazana/core/uihttp.Selection, any, github.com/gorazana/core/ui.Controls, []github.com/gorazana/core/ui.FieldError) (encoding/json.RawMessage, error)
+method *Adapter.Registry() *github.com/gorazana/core/ui.Registry
+method *Adapter.Schema(github.com/goravel/framework/contracts/http.Context, github.com/gorazana/core/uihttp.Selection) github.com/goravel/framework/contracts/http.Response
+method *Adapter.SchemaHandler(github.com/goravel/framework/contracts/http.Context) github.com/goravel/framework/contracts/http.Response
+type Adapter struct
+type Configuration struct
+type PublicEndpoint struct
+type PublicPolicy struct
+type Selection struct
+var ErrBadRequest error
+var ErrForbidden error
+var ErrUnavailable error

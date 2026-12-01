@@ -1,0 +1,28 @@
+package github.com/gorazana/core/outbox
+const Delete github.com/gorazana/core/outbox.Operation = "delete"
+const MaxPayloadBytes untyped int = 1048576
+const Upsert github.com/gorazana/core/outbox.Operation = "upsert"
+field Change.BaseRevision int64 `json:"base_revision"`
+field Change.Entity string `json:"entity"`
+field Change.ID string `json:"id"`
+field Change.Module string `json:"module"`
+field Change.Operation github.com/gorazana/core/outbox.Operation `json:"operation"`
+field Change.Payload encoding/json.RawMessage `json:"payload"`
+field Change.RecordID string `json:"record_id"`
+field Entry.Change github.com/gorazana/core/outbox.Change
+field Entry.Sequence int64
+field-order Change: ID, Module, Entity, RecordID, BaseRevision, Operation, Payload
+field-order Entry: Sequence, Change
+field-order SQLite:
+func NewSQLite(*database/sql.DB) (*github.com/gorazana/core/outbox.SQLite, error)
+func Validate(github.com/gorazana/core/outbox.Change) error
+method *SQLite.Acknowledge(context.Context, *database/sql.Tx, string) error
+method *SQLite.Append(context.Context, *database/sql.Tx, github.com/gorazana/core/outbox.Change) error
+method *SQLite.Migrate(context.Context) error
+method *SQLite.Pending(context.Context, int) ([]github.com/gorazana/core/outbox.Entry, error)
+type Change struct
+type Entry struct
+type Operation string
+type SQLite struct
+var ErrInvalidChange error
+var ErrTenantScope error

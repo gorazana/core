@@ -1,0 +1,314 @@
+[
+  {
+    "rule": "E-4",
+    "path": "console/demo_seed.go",
+    "symbol": "DemoSeed",
+    "detail": "Artisan command is not registered through console.Commands"
+  },
+  {
+    "rule": "E-4",
+    "path": "console/dev.go",
+    "symbol": "Dev",
+    "detail": "Artisan command is not registered through console.Commands"
+  },
+  {
+    "rule": "E-4",
+    "path": "console/make_module.go",
+    "symbol": "MakeModule",
+    "detail": "Artisan command is not registered through console.Commands"
+  },
+  {
+    "rule": "E-4",
+    "path": "console/module_catalogue.go",
+    "symbol": "moduleCatalogueCommand",
+    "detail": "Artisan command is not registered through console.Commands"
+  },
+  {
+    "rule": "E-4",
+    "path": "console/module_describe.go",
+    "symbol": "ModuleDescribe",
+    "detail": "Artisan command is not registered through console.Commands"
+  },
+  {
+    "rule": "E-4",
+    "path": "console/module_ops.go",
+    "symbol": "ModuleAdd",
+    "detail": "Artisan command is not registered through console.Commands"
+  },
+  {
+    "rule": "E-4",
+    "path": "console/module_ops.go",
+    "symbol": "ModuleMove",
+    "detail": "Artisan command is not registered through console.Commands"
+  },
+  {
+    "rule": "E-4",
+    "path": "console/module_ops.go",
+    "symbol": "ModuleRecover",
+    "detail": "Artisan command is not registered through console.Commands"
+  },
+  {
+    "rule": "E-4",
+    "path": "console/module_ops.go",
+    "symbol": "ModuleRemove",
+    "detail": "Artisan command is not registered through console.Commands"
+  },
+  {
+    "rule": "E-4",
+    "path": "console/module_purge.go",
+    "symbol": "ModulePurge",
+    "detail": "Artisan command is not registered through console.Commands"
+  },
+  {
+    "rule": "E-4",
+    "path": "console/module_upgrade.go",
+    "symbol": "ModuleDiff",
+    "detail": "Artisan command is not registered through console.Commands"
+  },
+  {
+    "rule": "E-4",
+    "path": "console/module_upgrade.go",
+    "symbol": "ModuleDocs",
+    "detail": "Artisan command is not registered through console.Commands"
+  },
+  {
+    "rule": "E-4",
+    "path": "console/module_upgrade.go",
+    "symbol": "ModuleStatus",
+    "detail": "Artisan command is not registered through console.Commands"
+  },
+  {
+    "rule": "E-4",
+    "path": "console/module_upgrade.go",
+    "symbol": "ModuleUpdate",
+    "detail": "Artisan command is not registered through console.Commands"
+  },
+  {
+    "rule": "E-4",
+    "path": "console/routes_generate.go",
+    "symbol": "RoutesGenerate",
+    "detail": "Artisan command is not registered through console.Commands"
+  },
+  {
+    "rule": "E-4",
+    "path": "console/starter_init.go",
+    "symbol": "StarterInit",
+    "detail": "Artisan command is not registered through console.Commands"
+  },
+  {
+    "rule": "E-4",
+    "path": "http/api_artifact.go",
+    "symbol": "protectAPIArtifact",
+    "detail": "Artisan command does not implement Goravel console.Command"
+  },
+  {
+    "rule": "E-4",
+    "path": "http/api_artifact.go",
+    "symbol": "protectAPIArtifact",
+    "detail": "Artisan command is not registered through console.Commands"
+  },
+  {
+    "rule": "E-4",
+    "path": "http/audit.go",
+    "symbol": "correlation",
+    "detail": "Artisan command does not implement Goravel console.Command"
+  },
+  {
+    "rule": "E-4",
+    "path": "http/audit.go",
+    "symbol": "correlation",
+    "detail": "Artisan command is not registered through console.Commands"
+  },
+  {
+    "rule": "E-4",
+    "path": "http/availability.go",
+    "symbol": "sessionUnavailable",
+    "detail": "Artisan command does not implement Goravel console.Command"
+  },
+  {
+    "rule": "E-4",
+    "path": "http/availability.go",
+    "symbol": "sessionUnavailable",
+    "detail": "Artisan command is not registered through console.Commands"
+  },
+  {
+    "rule": "E-4",
+    "path": "http/bearer.go",
+    "symbol": "bearerCSRF",
+    "detail": "Artisan command does not implement Goravel console.Command"
+  },
+  {
+    "rule": "E-4",
+    "path": "http/bearer.go",
+    "symbol": "bearerCSRF",
+    "detail": "Artisan command is not registered through console.Commands"
+  },
+  {
+    "rule": "E-4",
+    "path": "http/entitlements.go",
+    "symbol": "moduleRoutes",
+    "detail": "Artisan command does not implement Goravel console.Command"
+  },
+  {
+    "rule": "E-4",
+    "path": "http/entitlements.go",
+    "symbol": "moduleRoutes",
+    "detail": "Artisan command is not registered through console.Commands"
+  },
+  {
+    "rule": "E-4",
+    "path": "http/entitlements.go",
+    "symbol": "requireFeature",
+    "detail": "Artisan command does not implement Goravel console.Command"
+  },
+  {
+    "rule": "E-4",
+    "path": "http/entitlements.go",
+    "symbol": "requireFeature",
+    "detail": "Artisan command is not registered through console.Commands"
+  },
+  {
+    "rule": "E-4",
+    "path": "http/queryaudit.go",
+    "symbol": "queryAudit",
+    "detail": "Artisan command does not implement Goravel console.Command"
+  },
+  {
+    "rule": "E-4",
+    "path": "http/queryaudit.go",
+    "symbol": "queryAudit",
+    "detail": "Artisan command is not registered through console.Commands"
+  },
+  {
+    "rule": "E-4",
+    "path": "http/security.go",
+    "symbol": "assetRevalidation",
+    "detail": "Artisan command does not implement Goravel console.Command"
+  },
+  {
+    "rule": "E-4",
+    "path": "http/security.go",
+    "symbol": "assetRevalidation",
+    "detail": "Artisan command is not registered through console.Commands"
+  },
+  {
+    "rule": "E-4",
+    "path": "http/security.go",
+    "symbol": "baselineSecurityHeaders",
+    "detail": "Artisan command does not implement Goravel console.Command"
+  },
+  {
+    "rule": "E-4",
+    "path": "http/security.go",
+    "symbol": "baselineSecurityHeaders",
+    "detail": "Artisan command is not registered through console.Commands"
+  },
+  {
+    "rule": "E-4",
+    "path": "http/security.go",
+    "symbol": "expiredFormNotice",
+    "detail": "Artisan command does not implement Goravel console.Command"
+  },
+  {
+    "rule": "E-4",
+    "path": "http/security.go",
+    "symbol": "expiredFormNotice",
+    "detail": "Artisan command is not registered through console.Commands"
+  },
+  {
+    "rule": "E-4",
+    "path": "http/security.go",
+    "symbol": "maxBodyBytes",
+    "detail": "Artisan command does not implement Goravel console.Command"
+  },
+  {
+    "rule": "E-4",
+    "path": "http/security.go",
+    "symbol": "maxBodyBytes",
+    "detail": "Artisan command is not registered through console.Commands"
+  },
+  {
+    "rule": "E-4",
+    "path": "http/security.go",
+    "symbol": "sanitizeSessionCookie",
+    "detail": "Artisan command does not implement Goravel console.Command"
+  },
+  {
+    "rule": "E-4",
+    "path": "http/security.go",
+    "symbol": "sanitizeSessionCookie",
+    "detail": "Artisan command is not registered through console.Commands"
+  },
+  {
+    "rule": "E-4",
+    "path": "http/security.go",
+    "symbol": "securityHeaders",
+    "detail": "Artisan command does not implement Goravel console.Command"
+  },
+  {
+    "rule": "E-4",
+    "path": "http/security.go",
+    "symbol": "securityHeaders",
+    "detail": "Artisan command is not registered through console.Commands"
+  },
+  {
+    "rule": "E-4",
+    "path": "http/static.go",
+    "symbol": "unlessAnonymousRead",
+    "detail": "Artisan command does not implement Goravel console.Command"
+  },
+  {
+    "rule": "E-4",
+    "path": "http/static.go",
+    "symbol": "unlessAnonymousRead",
+    "detail": "Artisan command is not registered through console.Commands"
+  },
+  {
+    "rule": "E-4",
+    "path": "http/static.go",
+    "symbol": "unlessProbe",
+    "detail": "Artisan command does not implement Goravel console.Command"
+  },
+  {
+    "rule": "E-4",
+    "path": "http/static.go",
+    "symbol": "unlessProbe",
+    "detail": "Artisan command is not registered through console.Commands"
+  },
+  {
+    "rule": "E-4",
+    "path": "http/static.go",
+    "symbol": "unlessSignedEndpoint",
+    "detail": "Artisan command does not implement Goravel console.Command"
+  },
+  {
+    "rule": "E-4",
+    "path": "http/static.go",
+    "symbol": "unlessSignedEndpoint",
+    "detail": "Artisan command is not registered through console.Commands"
+  },
+  {
+    "rule": "E-4",
+    "path": "http/static.go",
+    "symbol": "unlessStaticAsset",
+    "detail": "Artisan command does not implement Goravel console.Command"
+  },
+  {
+    "rule": "E-4",
+    "path": "http/static.go",
+    "symbol": "unlessStaticAsset",
+    "detail": "Artisan command is not registered through console.Commands"
+  },
+  {
+    "rule": "E-4",
+    "path": "http/support.go",
+    "symbol": "supportReadOnly",
+    "detail": "Artisan command does not implement Goravel console.Command"
+  },
+  {
+    "rule": "E-4",
+    "path": "http/support.go",
+    "symbol": "supportReadOnly",
+    "detail": "Artisan command is not registered through console.Commands"
+  }
+]

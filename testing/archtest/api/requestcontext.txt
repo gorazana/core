@@ -1,0 +1,2 @@
+package github.com/gorazana/core/requestcontext
+func Detach(context.Context) context.Context

@@ -1,0 +1,631 @@
+package github.com/gorazana/core/http
+const CorrelationHeader untyped string = "X-Request-ID"
+const ErrorComponent untyped string = "core/workspace/Status"
+const FieldsNotice untyped string = "core.fields_notice"
+const FrontendNoticeFunc untyped string = "frontendNotice"
+const HomeAbility untyped string = "access.dashboard.view"
+const HomeUpdateLimit untyped int = 5
+const LogCorrelation github.com/gorazana/core/http.LogField = "correlation_id"
+const LogTenant github.com/gorazana/core/http.LogField = "tenant_id"
+const PublicFormAccepted untyped string = "accepted"
+const PublicFormCSRF untyped string = "csrf"
+const PublicFormInvalid untyped string = "invalid"
+const PublicFormNotFound untyped string = "not_found"
+const PublicFormThrottled untyped string = "throttled"
+const PublicFormUnavailable untyped string = "unavailable"
+const PublicPagesBinding untyped string = "public.pages"
+const RealmPlatform untyped string = "platform"
+const RealmTenant untyped string = "tenant"
+const RetryAfterSeconds untyped int = 5
+const SidebarCookie untyped string = "ui_sidebar"
+const TenantLabelPluralSetting untyped string = "core.product.tenant_label_plural"
+const TenantLabelSetting untyped string = "core.product.tenant_label"
+const ToneDanger untyped string = "danger"
+const ToneInfo untyped string = "info"
+const ToneSuccess untyped string = "success"
+const ToneWarning untyped string = "warning"
+field BrandView.Stylesheet string `json:"stylesheet"`
+field ClientRouteView.Method string `json:"method"`
+field ClientRouteView.Name string `json:"name"`
+field ClientRouteView.Path string `json:"path"`
+field Crumb.Glyph string `json:"glyph,omitempty"`
+field Crumb.Href string `json:"href,omitempty"`
+field Crumb.Label string `json:"label"`
+field FormState.Errors map[string]any
+field FormState.Message string
+field FormState.Old map[string]any
+field Frame.Crumbs []github.com/gorazana/core/http.Crumb
+field Frame.Form *github.com/gorazana/core/http.FormState
+field Frame.Shell *github.com/gorazana/core/http.WorkspaceShell
+field Frame.Title string
+field FrontendAssets.BuildDir string
+field FrontendAssets.DevURL string
+field FrontendAssets.HotFile string
+field FrontendAssets.PublicPath string
+field HelpArticleView.Feedback *bool `json:"feedback" tstype:"boolean | null,required"`
+field HelpArticleView.Guides []github.com/gorazana/core/http.HelpGuideView `json:"guides"`
+field HelpArticleView.HTML string `json:"html"`
+field HelpArticleView.Key string `json:"key"`
+field HelpArticleView.Summary string `json:"summary"`
+field HelpArticleView.TOC []github.com/gorazana/core/http.HelpHeadingView `json:"toc"`
+field HelpArticleView.Title string `json:"title"`
+field HelpChecklistView.Articles []string `json:"articles,omitempty"`
+field HelpChecklistView.Audience string `json:"audience"`
+field HelpChecklistView.Guides []github.com/gorazana/core/http.HelpGuideView `json:"guides"`
+field HelpChecklistView.Progress []github.com/gorazana/core/http.HelpProgressView `json:"progress"`
+field HelpChecklistView.Tasks []github.com/gorazana/core/http.HelpTaskView `json:"tasks"`
+field HelpGuideView.Key string `json:"key"`
+field HelpGuideView.Steps []github.com/gorazana/core/http.HelpStepView `json:"steps"`
+field HelpGuideView.Title string `json:"title"`
+field HelpHeadingView.ID string `json:"id"`
+field HelpHeadingView.Level int `json:"level"`
+field HelpHeadingView.Text string `json:"text"`
+field HelpProgressView.Feedback *bool `json:"feedback,omitempty"`
+field HelpProgressView.Key string `json:"key"`
+field HelpProgressView.Kind string `json:"kind"`
+field HelpProgressView.State string `json:"state"`
+field HelpProgressView.Step string `json:"step"`
+field HelpProgressView.UpdatedAt string `json:"updatedAt"`
+field HelpSearchResult.Href string `json:"href"`
+field HelpSearchResult.Key string `json:"key"`
+field HelpSearchResult.Summary string `json:"summary"`
+field HelpSearchResult.Title string `json:"title"`
+field HelpSearchView.Results []github.com/gorazana/core/http.HelpSearchResult `json:"results"`
+field HelpStepView.Advance string `json:"advance"`
+field HelpStepView.Body string `json:"body"`
+field HelpStepView.Key string `json:"key"`
+field HelpStepView.Path string `json:"path"`
+field HelpStepView.Placement string `json:"placement"`
+field HelpStepView.Title string `json:"title"`
+field HelpTaskView.Body string `json:"body"`
+field HelpTaskView.Done bool `json:"done"`
+field HelpTaskView.Error string `json:"error"`
+field HelpTaskView.Guide string `json:"guide"`
+field HelpTaskView.Href string `json:"href"`
+field HelpTaskView.Key string `json:"key"`
+field HelpTaskView.Order int `json:"order"`
+field HelpTaskView.Title string `json:"title"`
+field HostTenantView.LogoURL string `json:"logoUrl,omitempty"`
+field HostTenantView.Name string `json:"name"`
+field I18nView.DateFormat string `json:"dateFormat"`
+field I18nView.Locale string `json:"locale"`
+field I18nView.Locales []string `json:"locales"`
+field I18nView.Messages map[string]string `json:"messages"`
+field I18nView.NumberFormat string `json:"numberFormat"`
+field I18nView.TimeZone string `json:"timeZone"`
+field I18nView.WeekStart int `json:"weekStart"`
+field LabelForms.One string `json:"one"`
+field LabelForms.Other string `json:"other"`
+field NoticeView.ID string `json:"id"`
+field NoticeView.Message string `json:"message"`
+field NoticeView.Tone string `json:"tone"`
+field PageLink.Current bool `json:"current,omitempty"`
+field PageLink.Gap bool `json:"gap,omitempty"`
+field PageLink.Number int `json:"number,omitempty"`
+field PageLink.URL string `json:"url,omitempty"`
+field PageOptions.Form string
+field PageOptions.OwnerMessageKeys []string
+field PageOptions.Status int
+field PageSize.Label string `json:"label"`
+field PageSize.Selected bool `json:"selected"`
+field PageSize.Value int `json:"value"`
+field Pager.Count int64 `json:"count"`
+field Pager.Current int `json:"current"`
+field Pager.From int64 `json:"from"`
+field Pager.HasNext bool `json:"hasNext"`
+field Pager.HasPrevious bool `json:"hasPrevious"`
+field Pager.Hidden map[string]string `json:"hidden"`
+field Pager.NextURL string `json:"nextUrl,omitempty"`
+field Pager.Noun string `json:"noun"`
+field Pager.Pages []github.com/gorazana/core/http.PageLink `json:"pages"`
+field Pager.Path string `json:"path"`
+field Pager.PerPage int `json:"perPage"`
+field Pager.PreviousURL string `json:"previousUrl,omitempty"`
+field Pager.Sizes []github.com/gorazana/core/http.PageSize `json:"sizes"`
+field Pager.To int64 `json:"to"`
+field Pager.Total int `json:"total"`
+field ProductView.Name string `json:"name"`
+field ProductView.TenantLabel string `json:"tenantLabel"`
+field ProductView.TenantLabelPlural string `json:"tenantLabelPlural"`
+field PublicForm.Accept func(ctx context.Context, link github.com/gorazana/core/http.PublicFormLink, values github.com/gorazana/core/blocks/fields.Values) (string, error)
+field PublicForm.Limiter func(ctx context.Context, key string, max int, minutes int) (bool, error)
+field PublicForm.Limits github.com/gorazana/core/http.PublicFormLimits
+field PublicForm.Load func(ctx context.Context, link github.com/gorazana/core/http.PublicFormLink) (github.com/gorazana/core/blocks/fields.Form, bool, error)
+field PublicForm.Now func() time.Time
+field PublicForm.Secret []byte
+field PublicFormLimits.Minutes int
+field PublicFormLimits.PerLink int
+field PublicFormLimits.PerPeer int
+field PublicFormLink.Expires int64 `json:"e"`
+field PublicFormLink.Form string `json:"f"`
+field PublicFormLink.Nonce string `json:"n"`
+field PublicFormLink.Record string `json:"r,omitempty"`
+field PublicFormLink.Tenant uint `json:"t"`
+field PublicResult.Code string
+field PublicResult.Errors github.com/gorazana/core/blocks/fields.Errors
+field PublicResult.Link github.com/gorazana/core/http.PublicFormLink
+field PublicResult.Record string
+field PublicResult.Status int
+field PublicSubmission.CSRF bool
+field PublicSubmission.Input func(key string) string
+field PublicSubmission.Peer string
+field PublicSubmission.Token string
+field QueryAuditEntry.DurationMS float64 `json:"ms"`
+field QueryAuditEntry.Host string `json:"host"`
+field QueryAuditEntry.Inertia bool `json:"inertia,omitempty"`
+field QueryAuditEntry.Method string `json:"method"`
+field QueryAuditEntry.Path string `json:"path"`
+field QueryAuditEntry.QueryReport github.com/gorazana/core/database.QueryReport embedded
+field QueryAuditEntry.Status int `json:"status"`
+field RegisterColumn.Key string `json:"key"`
+field RegisterColumn.Kind string `json:"kind"`
+field RegisterColumn.Label string `json:"label"`
+field RegisterColumn.Options []github.com/gorazana/core/http.RegisterOption `json:"options,omitempty"`
+field RegisterOption.Label string `json:"label"`
+field RegisterOption.Value string `json:"value"`
+field RegisterView.Columns []github.com/gorazana/core/http.RegisterColumn `json:"columns"`
+field RegisterView.Desc bool `json:"desc"`
+field RegisterView.Params map[string]string `json:"params"`
+field RegisterView.Sort string `json:"sort"`
+field ResponseOptions.Component string
+field ResponseOptions.Errors map[string]string
+field ResponseOptions.Form string
+field ResponseOptions.Frame *github.com/gorazana/core/http.Frame
+field ResponseOptions.Namespace string
+field ResponseOptions.Old map[string]any
+field ResponseOptions.OwnerMessageKeys []string
+field ResponseOptions.Props any
+field ResponseOptions.Redirect string
+field ShellActorView.AvatarURL string `json:"avatarUrl,omitempty"`
+field ShellActorView.Email string `json:"email"`
+field ShellActorView.ID string `json:"id"`
+field ShellActorView.Initials string `json:"initials"`
+field ShellActorView.Name string `json:"name"`
+field ShellActorView.Roles []string `json:"roles,omitempty"`
+field ShellAppView.Badge int `json:"badge,omitempty"`
+field ShellAppView.Description string `json:"description,omitempty"`
+field ShellAppView.Group string `json:"group,omitempty"`
+field ShellAppView.GroupKey string `json:"groupKey,omitempty"`
+field ShellAppView.Href string `json:"href"`
+field ShellAppView.Icon string `json:"icon,omitempty"`
+field ShellAppView.Key string `json:"key"`
+field ShellAppView.Name string `json:"name"`
+field ShellAppView.Placeholder bool `json:"placeholder,omitempty"`
+field ShellAppView.Sections []github.com/gorazana/core/http.ShellCurrentSectionView `json:"sections,omitempty"`
+field ShellAppView.Tone string `json:"tone,omitempty"`
+field ShellAppView.Within string `json:"within,omitempty"`
+field ShellCurrentSectionView.Current bool `json:"current"`
+field ShellCurrentSectionView.Glyph string `json:"glyph"`
+field ShellCurrentSectionView.Href string `json:"href"`
+field ShellCurrentSectionView.Key string `json:"key"`
+field ShellCurrentSectionView.Kind string `json:"kind"`
+field ShellCurrentSectionView.Label string `json:"label"`
+field ShellGroupView.Key string `json:"key"`
+field ShellGroupView.Label string `json:"label"`
+field ShellInbox.URL string `json:"url"`
+field ShellInbox.Unread int `json:"unread"`
+field ShellSearch.API string `json:"api"`
+field ShellSearch.URL string `json:"url"`
+field ShellSettingsView.Arrange bool `json:"arrange"`
+field ShellSettingsView.Columns int `json:"columns"`
+field ShellSettingsView.Density string `json:"density"`
+field ShellSettingsView.DockApps int `json:"dockApps"`
+field ShellSettingsView.FocusOutline bool `json:"focusOutline,omitempty"`
+field ShellSettingsView.HighContrast bool `json:"highContrast,omitempty"`
+field ShellSettingsView.HomeApps int `json:"homeApps"`
+field ShellSettingsView.ReduceMotion bool `json:"reduceMotion"`
+field ShellSettingsView.ShowDock bool `json:"showDock"`
+field ShellSettingsView.ShowOverview bool `json:"showOverview"`
+field ShellSettingsView.ShowPinned bool `json:"showPinned"`
+field ShellSettingsView.ShowRecent bool `json:"showRecent"`
+field ShellSettingsView.ShowUpdates bool `json:"showUpdates"`
+field ShellSettingsView.TableColumns map[string][]string `json:"tableColumns,omitempty"`
+field ShellSettingsView.TablePageSizes map[string]int `json:"tablePageSizes,omitempty"`
+field ShellSettingsView.TextSize int `json:"textSize,omitempty"`
+field ShellSettingsView.Theme string `json:"theme"`
+field ShellSettingsView.TileLabels bool `json:"tileLabels"`
+field ShellSettingsView.TileSize string `json:"tileSize"`
+field ShellSettingsView.UnderlineLinks bool `json:"underlineLinks,omitempty"`
+field ShellSupport.EndURL string `json:"endUrl"`
+field ShellSupport.ExpiresAt string `json:"expiresAt"`
+field ShellSupport.Operator string `json:"operator"`
+field ShellSupport.ReadOnly bool `json:"readOnly"`
+field ShellSupport.SessionID string `json:"sessionId"`
+field ShellSupport.Tenant string `json:"tenant"`
+field ShellTenantView.Current bool `json:"current"`
+field ShellTenantView.Href string `json:"href,omitempty"`
+field ShellTenantView.ID string `json:"id"`
+field ShellTenantView.Name string `json:"name"`
+field ShellView.Active string `json:"active"`
+field ShellView.Actor *github.com/gorazana/core/http.ShellActorView `json:"actor"`
+field ShellView.Apps []github.com/gorazana/core/http.ShellAppView `json:"apps,omitempty"`
+field ShellView.CanSwitch bool `json:"canSwitch"`
+field ShellView.CanViewHome bool `json:"canViewHome"`
+field ShellView.Current *github.com/gorazana/core/http.ShellAppView `json:"current,omitempty"`
+field ShellView.Dock []github.com/gorazana/core/http.ShellAppView `json:"dock,omitempty"`
+field ShellView.Groups []github.com/gorazana/core/http.ShellGroupView `json:"groups,omitempty"`
+field ShellView.Inbox *github.com/gorazana/core/http.ShellInbox `json:"inbox,omitempty"`
+field ShellView.Pinned []github.com/gorazana/core/http.ShellAppView `json:"pinned,omitempty"`
+field ShellView.Primary []github.com/gorazana/core/http.ShellAppView `json:"primary,omitempty"`
+field ShellView.Realm string `json:"realm"`
+field ShellView.ReturnPath string `json:"returnPath"`
+field ShellView.Search *github.com/gorazana/core/http.ShellSearch `json:"search,omitempty"`
+field ShellView.Settings github.com/gorazana/core/http.ShellSettingsView `json:"settings"`
+field ShellView.SidebarCollapsed bool `json:"sidebarCollapsed"`
+field ShellView.Status string `json:"status,omitempty"`
+field ShellView.StatusTone string `json:"statusTone,omitempty"`
+field ShellView.Support *github.com/gorazana/core/http.ShellSupport `json:"support,omitempty"`
+field ShellView.Tenant *github.com/gorazana/core/http.ShellTenantView `json:"tenant,omitempty"`
+field ShellView.Tenants []github.com/gorazana/core/http.ShellTenantView `json:"tenants,omitempty"`
+field WorkspaceAppGroupView.Apps []github.com/gorazana/core/http.WorkspaceTileView `json:"apps"`
+field WorkspaceAppGroupView.Key string `json:"key"`
+field WorkspaceAppGroupView.Name string `json:"name"`
+field WorkspaceAppPreviewProps.App github.com/gorazana/core/http.WorkspaceTileView `json:"app"`
+field WorkspaceAppPreviewProps.Related []github.com/gorazana/core/http.WorkspaceTileView `json:"related"`
+field WorkspaceAppsProps.Groups []github.com/gorazana/core/http.WorkspaceAppGroupView `json:"groups"`
+field WorkspaceHomeProps.Arranging bool `json:"arranging"`
+field WorkspaceHomeProps.Inbox *github.com/gorazana/core/http.ShellInbox `json:"inbox,omitempty"`
+field WorkspaceHomeProps.Metrics []github.com/gorazana/core/http.WorkspaceMetricView `json:"metrics"`
+field WorkspaceHomeProps.MoreApps bool `json:"moreApps"`
+field WorkspaceHomeProps.Period string `json:"period,omitempty"`
+field WorkspaceHomeProps.Periods []github.com/gorazana/core/http.WorkspacePeriodView `json:"periods,omitempty"`
+field WorkspaceHomeProps.Tiles []github.com/gorazana/core/http.WorkspaceTileView `json:"tiles"`
+field WorkspaceHomeProps.Updates []github.com/gorazana/core/http.WorkspaceUpdateView `json:"updates"`
+field WorkspaceHomeProps.Visits []github.com/gorazana/core/http.WorkspaceVisitView `json:"visits"`
+field WorkspaceMetricView.Change string `json:"change,omitempty"`
+field WorkspaceMetricView.Hint string `json:"hint,omitempty"`
+field WorkspaceMetricView.Href string `json:"href,omitempty"`
+field WorkspaceMetricView.Icon string `json:"icon,omitempty"`
+field WorkspaceMetricView.Label string `json:"label"`
+field WorkspaceMetricView.Tone string `json:"tone,omitempty"`
+field WorkspaceMetricView.Trend string `json:"trend,omitempty"`
+field WorkspaceMetricView.Value string `json:"value"`
+field WorkspacePageOptions.Active string
+field WorkspacePageOptions.RecordVisit bool
+field WorkspacePageOptions.Section string
+field WorkspacePageOptions.Title string
+field WorkspacePeriodView.Default bool `json:"default,omitempty"`
+field WorkspacePeriodView.Key string `json:"key"`
+field WorkspacePeriodView.Label string `json:"label"`
+field WorkspaceSearchProps.Query string `json:"query"`
+field WorkspaceSearchProps.Results []github.com/gorazana/core/http.WorkspaceTileView `json:"results"`
+field WorkspaceSelectOption.Label string `json:"label"`
+field WorkspaceSelectOption.Selected bool `json:"selected"`
+field WorkspaceSelectOption.Value string `json:"value"`
+field WorkspaceSettingsData.Arrange bool `json:"arrange"`
+field WorkspaceSettingsData.Columns int `json:"columns"`
+field WorkspaceSettingsData.DateFormat string `json:"date_format"`
+field WorkspaceSettingsData.Density string `json:"density"`
+field WorkspaceSettingsData.DockApps int `json:"dock_apps"`
+field WorkspaceSettingsData.FocusOutline bool `json:"focus_outline,omitempty"`
+field WorkspaceSettingsData.HighContrast bool `json:"high_contrast,omitempty"`
+field WorkspaceSettingsData.HomeApps int `json:"home_apps"`
+field WorkspaceSettingsData.Language string `json:"language"`
+field WorkspaceSettingsData.NumberFormat string `json:"number_format"`
+field WorkspaceSettingsData.Order []string `json:"order,omitempty"`
+field WorkspaceSettingsData.ReduceMotion bool `json:"reduce_motion"`
+field WorkspaceSettingsData.ShowDock bool `json:"show_dock"`
+field WorkspaceSettingsData.ShowOverview bool `json:"show_overview"`
+field WorkspaceSettingsData.ShowPinned bool `json:"show_pinned"`
+field WorkspaceSettingsData.ShowRecent bool `json:"show_recent"`
+field WorkspaceSettingsData.ShowUpdates bool `json:"show_updates"`
+field WorkspaceSettingsData.TextSize int `json:"text_size,omitempty"`
+field WorkspaceSettingsData.Theme string `json:"theme"`
+field WorkspaceSettingsData.TileLabels bool `json:"tile_labels"`
+field WorkspaceSettingsData.TileSize string `json:"tile_size"`
+field WorkspaceSettingsData.TimeZone string `json:"time_zone"`
+field WorkspaceSettingsData.UnderlineLinks bool `json:"underline_links,omitempty"`
+field WorkspaceSettingsData.WeekStart int `json:"week_start"`
+field WorkspaceSettingsProps.Arranged bool `json:"arranged"`
+field WorkspaceSettingsProps.ColumnOptions []github.com/gorazana/core/http.WorkspaceSelectOption `json:"columnOptions"`
+field WorkspaceSettingsProps.Densities []github.com/gorazana/core/http.WorkspaceSelectOption `json:"densities"`
+field WorkspaceSettingsProps.MaxDockApps int `json:"maxDockApps"`
+field WorkspaceSettingsProps.MaxHomeApps int `json:"maxHomeApps"`
+field WorkspaceSettingsProps.MinHomeApps int `json:"minHomeApps"`
+field WorkspaceSettingsProps.Settings github.com/gorazana/core/http.WorkspaceSettingsData `json:"settings"`
+field WorkspaceSettingsProps.Themes []github.com/gorazana/core/http.WorkspaceThemeOption `json:"themes"`
+field WorkspaceSettingsProps.TileSizes []github.com/gorazana/core/http.WorkspaceSelectOption `json:"tileSizes"`
+field WorkspaceShell.Active string
+field WorkspaceShell.Actor *github.com/gorazana/core/contracts.WorkspaceActor
+field WorkspaceShell.CanSwitch bool
+field WorkspaceShell.CanViewHome bool
+field WorkspaceShell.Current *github.com/gorazana/core/workspace/usecases.Current
+field WorkspaceShell.GroupKeys map[string]string
+field WorkspaceShell.Groups []github.com/gorazana/core/http.ShellGroupView
+field WorkspaceShell.Inbox *github.com/gorazana/core/http.ShellInbox
+field WorkspaceShell.Realm string
+field WorkspaceShell.ReturnPath string
+field WorkspaceShell.Search *github.com/gorazana/core/http.ShellSearch
+field WorkspaceShell.Settings github.com/gorazana/core/workspace/domain.WorkspaceSettings
+field WorkspaceShell.Shell github.com/gorazana/core/workspace/usecases.Shell embedded
+field WorkspaceShell.SidebarCollapsed bool
+field WorkspaceShell.Status string
+field WorkspaceShell.StatusTone string
+field WorkspaceShell.Support *github.com/gorazana/core/http.ShellSupport
+field WorkspaceShell.Tenant *github.com/gorazana/core/contracts.WorkspaceTenant
+field WorkspaceShell.Tenants []github.com/gorazana/core/contracts.WorkspaceTenant
+field WorkspaceThemeOption.Glyph string `json:"glyph"`
+field WorkspaceThemeOption.Label string `json:"label"`
+field WorkspaceThemeOption.Selected bool `json:"selected"`
+field WorkspaceThemeOption.Value string `json:"value"`
+field WorkspaceTileView.Description string `json:"description,omitempty"`
+field WorkspaceTileView.Group string `json:"group,omitempty"`
+field WorkspaceTileView.Highlights []string `json:"highlights,omitempty"`
+field WorkspaceTileView.Icon string `json:"icon,omitempty"`
+field WorkspaceTileView.Key string `json:"key"`
+field WorkspaceTileView.Name string `json:"name"`
+field WorkspaceTileView.Placeholder bool `json:"placeholder,omitempty"`
+field WorkspaceTileView.Tone string `json:"tone,omitempty"`
+field WorkspaceTileView.URL string `json:"url"`
+field WorkspaceUpdateView.At string `json:"at"`
+field WorkspaceUpdateView.Fresh bool `json:"fresh,omitempty"`
+field WorkspaceUpdateView.Href string `json:"href,omitempty"`
+field WorkspaceUpdateView.Icon string `json:"icon,omitempty"`
+field WorkspaceUpdateView.Meta string `json:"meta,omitempty"`
+field WorkspaceUpdateView.Title string `json:"title"`
+field WorkspaceUpdateView.Unread bool `json:"unread,omitempty"`
+field WorkspaceVisitView.App github.com/gorazana/core/http.WorkspaceTileView `json:"app"`
+field WorkspaceVisitView.VisitedAt string `json:"visitedAt"`
+field-order BrandView: Stylesheet
+field-order ClientRouteView: Name, Method, Path
+field-order Crumb: Label, Href, Glyph
+field-order FormState: Message, Errors, Old
+field-order Frame: Title, Shell, Crumbs, Form
+field-order FrontendAssets: PublicPath, BuildDir, HotFile, DevURL
+field-order HelpArticleView: Feedback, Key, Title, Summary, HTML, TOC, Guides
+field-order HelpChecklistView: Articles, Audience, Tasks, Guides, Progress
+field-order HelpGuideView: Key, Title, Steps
+field-order HelpHeadingView: ID, Text, Level
+field-order HelpProgressView: Kind, Key, State, Step, Feedback, UpdatedAt
+field-order HelpSearchResult: Key, Title, Summary, Href
+field-order HelpSearchView: Results
+field-order HelpStepView: Key, Path, Title, Body, Placement, Advance
+field-order HelpTaskView: Key, Title, Body, Href, Guide, Order, Done, Error
+field-order HostTenantView: Name, LogoURL
+field-order I18nView: Locale, TimeZone, DateFormat, NumberFormat, WeekStart, Locales, Messages
+field-order LabelForms: One, Other
+field-order NoticeView: ID, Message, Tone
+field-order PageLink: Number, URL, Current, Gap
+field-order PageOptions: Status, Form, OwnerMessageKeys
+field-order PageSize: Value, Label, Selected
+field-order Pager: Noun, Total, Current, From, To, Count, PerPage, PreviousURL, NextURL, HasPrevious, HasNext, Pages, Sizes, Path, Hidden
+field-order ProductView: Name, TenantLabel, TenantLabelPlural
+field-order PublicForm: Secret, Limits, Limiter, Load, Accept, Now
+field-order PublicFormLimits: PerPeer, PerLink, Minutes
+field-order PublicFormLink: Tenant, Form, Record, Expires, Nonce
+field-order PublicResult: Status, Code, Link, Record, Errors
+field-order PublicSubmission: Token, Peer, CSRF, Input
+field-order QueryAuditEntry: Method, Host, Path, Status, Inertia, DurationMS, QueryReport
+field-order RegisterColumn: Key, Label, Kind, Options
+field-order RegisterOption: Value, Label
+field-order RegisterView: Columns, Params, Sort, Desc
+field-order ResponseOptions: OwnerMessageKeys, Component, Props, Frame, Redirect, Namespace, Form, Old, Errors
+field-order ShellActorView: ID, Name, Email, Initials, Roles, AvatarURL
+field-order ShellAppView: Key, Name, Description, Icon, Href, Group, Within, GroupKey, Tone, Placeholder, Sections, Badge
+field-order ShellCurrentSectionView: Kind, Key, Label, Glyph, Href, Current
+field-order ShellGroupView: Key, Label
+field-order ShellInbox: URL, Unread
+field-order ShellSearch: URL, API
+field-order ShellSettingsView: Theme, Density, TablePageSizes, TableColumns, ShowDock, ShowPinned, ReduceMotion, TextSize, HighContrast, FocusOutline, UnderlineLinks, DockApps, Columns, TileSize, TileLabels, HomeApps, Arrange, ShowOverview, ShowUpdates, ShowRecent
+field-order ShellSupport: SessionID, Tenant, Operator, ReadOnly, ExpiresAt, EndURL
+field-order ShellTenantView: ID, Name, Current, Href
+field-order ShellView: Actor, Realm, Tenants, Tenant, CanSwitch, CanViewHome, Active, Current, Apps, Primary, Pinned, Groups, Dock, Settings, SidebarCollapsed, ReturnPath, Status, StatusTone, Inbox, Search, Support
+field-order WorkspaceAppGroupView: Key, Name, Apps
+field-order WorkspaceAppPreviewProps: App, Related
+field-order WorkspaceAppsProps: Groups
+field-order WorkspaceHomeProps: Arranging, Tiles, MoreApps, Metrics, Periods, Period, Updates, Visits, Inbox
+field-order WorkspaceMetricView: Label, Value, Hint, Icon, Href, Change, Trend, Tone
+field-order WorkspacePageOptions: Title, Active, Section, RecordVisit
+field-order WorkspacePeriodView: Key, Label, Default
+field-order WorkspaceSearchProps: Query, Results
+field-order WorkspaceSelectOption: Value, Label, Selected
+field-order WorkspaceSettingsData: TileSize, TileLabels, Columns, HomeApps, Arrange, Order, ShowOverview, ShowUpdates, ShowRecent, ShowDock, DockApps, ShowPinned, Density, ReduceMotion, TextSize, HighContrast, FocusOutline, UnderlineLinks, Theme, Language, TimeZone, DateFormat, NumberFormat, WeekStart
+field-order WorkspaceSettingsProps: Settings, TileSizes, ColumnOptions, Themes, Densities, Arranged, MinHomeApps, MaxHomeApps, MaxDockApps
+field-order WorkspaceShell: Shell, Actor, Tenants, Tenant, CanSwitch, Active, CanViewHome, Status, StatusTone, ReturnPath, Current, Realm, SidebarCollapsed, Settings, Inbox, Search, Support, GroupKeys, Groups
+field-order WorkspaceThemeOption: Value, Label, Glyph, Selected
+field-order WorkspaceTileView: Key, Name, Description, Icon, URL, Tone, Group, Placeholder, Highlights
+field-order WorkspaceUpdateView: Title, Meta, Icon, Href, At, Fresh, Unread
+field-order WorkspaceVisitView: App, VisitedAt
+func AbortUnavailable(github.com/goravel/framework/contracts/http.Context)
+func AbsoluteURL(context.Context, string) string
+func Ago(time.Time, time.Time) string
+func AppName(context.Context, github.com/gorazana/core/contracts.WorkspaceApp) string
+func AssetRevalidation() github.com/goravel/framework/contracts/http.Middleware
+func Audit(context.Context, github.com/gorazana/core/contracts.AuditEvent)
+func Authorize(github.com/goravel/framework/contracts/http.Context) github.com/gorazana/core/workspace/usecases.Authorizer
+func BackWithNotice(github.com/goravel/framework/contracts/http.Context, string, string) bool
+func BaselineSecurityHeaders() github.com/goravel/framework/contracts/http.Middleware
+func BearerCSRF(github.com/goravel/framework/contracts/http.Middleware) github.com/goravel/framework/contracts/http.Middleware
+func BearerEligible(string, string, bool) bool
+func BearerIdentity(context.Context) (github.com/gorazana/core/contracts.APIActor, bool, error)
+func BearerPermission(context.Context, uint, string) (bool, bool, error)
+func BrandIconFS(string, []string) (net/http.FileSystem, error)
+func BrandIconFSWithResources(string, string, []string) (net/http.FileSystem, error)
+func BrandIconFiles(string, []string) (map[string][]byte, error)
+func BuildShellView(*github.com/gorazana/core/http.WorkspaceShell) *github.com/gorazana/core/http.ShellView
+func CSRFToken(github.com/goravel/framework/contracts/http.Context) string
+func CSVResponse(github.com/goravel/framework/contracts/http.Context, string, [][]string) github.com/goravel/framework/contracts/http.Response
+func CSVSafe(string) string
+func CalendarSetupURL(context.Context, bool) string
+func ClearHistoryAfterRedirect(github.com/goravel/framework/contracts/http.Context)
+func Correlation() github.com/goravel/framework/contracts/http.Middleware
+func CorrelationID(context.Context) string
+func CreatedResponse(github.com/goravel/framework/contracts/http.Context, any, ...github.com/gorazana/core/http.ResponseOptions) github.com/goravel/framework/contracts/http.Response
+func CurrentApp(context.Context) github.com/gorazana/core/http.ProductView
+func CurrentBrand(context.Context) github.com/gorazana/core/http.BrandView
+func CurrentBrandStylesheet(context.Context) string
+func CurrentHostTenant(context.Context) *github.com/gorazana/core/http.HostTenantView
+func CurrentSupport(github.com/goravel/framework/contracts/http.Context) (github.com/gorazana/core/contracts.SupportActor, bool)
+func Display(context.Context, string) string
+func DistinctCrumbs([]github.com/gorazana/core/http.Crumb) []github.com/gorazana/core/http.Crumb
+func ErrorPage(github.com/goravel/framework/contracts/http.Context, int, string) github.com/goravel/framework/contracts/http.Response
+func ErrorResponse(github.com/goravel/framework/contracts/http.Context, error, ...github.com/gorazana/core/http.ResponseOptions) github.com/goravel/framework/contracts/http.Response
+func ExpiredFormNotice(github.com/goravel/framework/contracts/http.Middleware) github.com/goravel/framework/contracts/http.Middleware
+func FailedResponse(github.com/goravel/framework/contracts/http.Context, int, string, ...github.com/gorazana/core/http.ResponseOptions) github.com/goravel/framework/contracts/http.Response
+func FallbackResponse(github.com/goravel/framework/contracts/http.Context) github.com/goravel/framework/contracts/http.Response
+func FlashForm(github.com/goravel/framework/contracts/http.Context, string, string, map[string]any, map[string]string)
+func FlashNotice(github.com/goravel/framework/contracts/http.Context, string, string)
+func FlashSecret(github.com/goravel/framework/contracts/http.Context, string, string)
+func FlashStatus(github.com/goravel/framework/contracts/http.Context, string)
+func ForbiddenResponse(github.com/goravel/framework/contracts/http.Context, ...github.com/gorazana/core/http.ResponseOptions) github.com/goravel/framework/contracts/http.Response
+func FrontendNotice(github.com/gorazana/core/http.FrontendAssets, bool, func(string)) func() html/template.HTML
+func Humanise(context.Context, string) string
+func Initials(string) string
+func InstallFrontendNotice()
+func IsAnonymousFallbackRead(string, string, bool) bool
+func IsOpenAPIArtifact(string) bool
+func IsProbeRequest(string, string, []string) bool
+func IsSignedEndpointRequest(string, string, []string) bool
+func IsStaticAssetRequest(string, string, []string) bool
+func Labels(context.Context, ...string) map[string]github.com/gorazana/core/http.LabelForms
+func LandlordUserID(context.Context) (uint, error)
+func ListPageSize(github.com/goravel/framework/contracts/http.Context) int
+func LocalPath(string, string) string
+func LocaliseApp(github.com/goravel/framework/contracts/http.Context, github.com/gorazana/core/contracts.WorkspaceApp) github.com/gorazana/core/contracts.WorkspaceApp
+func LocaliseHome(context.Context, github.com/gorazana/core/workspace/usecases.Home) github.com/gorazana/core/workspace/usecases.Home
+func Log(context.Context) github.com/goravel/framework/contracts/log.Log
+func LogContext(context.Context) context.Context
+func LogUnavailable(context.Context, string, error)
+func LogWith(github.com/goravel/framework/contracts/log.Log, context.Context) github.com/goravel/framework/contracts/log.Log
+func Lookup(context.Context, string, map[string]any) (string, bool)
+func MarkUnavailable(context.Context, error)
+func MaxBodyBytes(map[string]int64) github.com/goravel/framework/contracts/http.Middleware
+func MergeUpdates([]github.com/gorazana/core/contracts.InboxItem, []github.com/gorazana/core/workspace/usecases.Update, int) []github.com/gorazana/core/http.WorkspaceUpdateView
+func ModuleLabel(context.Context, string) string
+func ModuleRoutes() github.com/goravel/framework/contracts/http.Middleware
+func NewNotice(string, string) *github.com/gorazana/core/http.NoticeView
+func NoContentResponse(github.com/goravel/framework/contracts/http.Context) github.com/goravel/framework/contracts/http.Response
+func NotFoundResponse(github.com/goravel/framework/contracts/http.Context, ...github.com/gorazana/core/http.ResponseOptions) github.com/goravel/framework/contracts/http.Response
+func OpenPublicFormLink([]byte, string, time.Time) (github.com/gorazana/core/http.PublicFormLink, error)
+func Page(github.com/goravel/framework/contracts/http.Context, string, any, *github.com/gorazana/core/http.Frame, ...github.com/gorazana/core/http.PageOptions) github.com/goravel/framework/contracts/http.Response
+func PageNumber(github.com/goravel/framework/contracts/http.Context) int
+func Pagination(string, net/url.Values, int, int, int64, ...int) github.com/gorazana/core/http.Pager
+func ProductLabelParams(context.Context) map[string]any
+func ProjectCSVColumns([][]string, []string, string) [][]string
+func ProtectAPIArtifact() github.com/goravel/framework/contracts/http.Middleware
+func PullForm(github.com/goravel/framework/contracts/http.Context, string) github.com/gorazana/core/http.FormState
+func PullNotice(github.com/goravel/framework/contracts/http.Context) (string, string)
+func PullSecret(github.com/goravel/framework/contracts/http.Context, string) string
+func QueryAudit() github.com/goravel/framework/contracts/http.Middleware
+func QueryAuditRequested() bool
+func ReadRegister(github.com/goravel/framework/contracts/http.Context, []github.com/gorazana/core/http.RegisterColumn) github.com/gorazana/core/http.RegisterView
+func RegisterChoice(string, string, []github.com/gorazana/core/http.RegisterOption) github.com/gorazana/core/http.RegisterColumn
+func RegisterDate(string, string) github.com/gorazana/core/http.RegisterColumn
+func RegisterFields(context.Context, uint, []string) ([]string, map[string]map[string]string)
+func RegisterPage[T any](context.Context, github.com/gorazana/core/http.RegisterView, int, int, func(int, int) ([]T, int, error), func(T) map[string]string) ([]T, int, error)
+func RegisterPersonColumns(context.Context, []string) []github.com/gorazana/core/http.RegisterColumn
+func RegisterText(string, string) github.com/gorazana/core/http.RegisterColumn
+func RegisterValues(map[string]string, map[string]string) map[string]string
+func ReportFailure(context.Context, string, error) bool
+func RequestTimeoutSeconds(any) int
+func RequireFeature(string) github.com/goravel/framework/contracts/http.Middleware
+func Respond(github.com/goravel/framework/contracts/http.Context, int, any, string, ...github.com/gorazana/core/http.ResponseOptions) github.com/goravel/framework/contracts/http.Response
+func SanitizeSessionCookie() github.com/goravel/framework/contracts/http.Middleware
+func SecurityHeaders() github.com/goravel/framework/contracts/http.Middleware
+func Sentence(string) string
+func SessionAuthorizationContext(context.Context) context.Context
+func SessionUnavailable() github.com/goravel/framework/contracts/http.Middleware
+func ShowHostTenantOn(...string)
+func SignPublicFormLink([]byte, github.com/gorazana/core/http.PublicFormLink, time.Time) (string, error)
+func StatementFailureLog() github.com/gorazana/core/database.FailureLog
+func SuccessResponse(github.com/goravel/framework/contracts/http.Context, any, ...github.com/gorazana/core/http.ResponseOptions) github.com/goravel/framework/contracts/http.Response
+func SupportReadOnly() github.com/goravel/framework/contracts/http.Middleware
+func Text(context.Context, string, map[string]any) string
+func ToWorkspaceHomeProps(bool, []github.com/gorazana/core/contracts.WorkspaceApp, bool, github.com/gorazana/core/workspace/usecases.Home) github.com/gorazana/core/http.WorkspaceHomeProps
+func ToWorkspaceMetricViews([]github.com/gorazana/core/workspace/usecases.Metric) []github.com/gorazana/core/http.WorkspaceMetricView
+func ToWorkspacePeriodViews(github.com/gorazana/core/workspace/usecases.Home) ([]github.com/gorazana/core/http.WorkspacePeriodView, string)
+func ToWorkspaceSettingsData(github.com/gorazana/core/workspace/domain.WorkspaceSettings) github.com/gorazana/core/http.WorkspaceSettingsData
+func ToWorkspaceTileView(github.com/gorazana/core/contracts.WorkspaceApp) github.com/gorazana/core/http.WorkspaceTileView
+func ToWorkspaceTileViews([]github.com/gorazana/core/contracts.WorkspaceApp) []github.com/gorazana/core/http.WorkspaceTileView
+func UnauthorizedResponse(github.com/goravel/framework/contracts/http.Context, ...github.com/gorazana/core/http.ResponseOptions) github.com/goravel/framework/contracts/http.Response
+func Unavailable(context.Context) bool
+func UnavailableResponse(github.com/goravel/framework/contracts/http.Context) github.com/goravel/framework/contracts/http.Response
+func UnlessAnonymousRead(github.com/goravel/framework/contracts/http.Middleware) github.com/goravel/framework/contracts/http.Middleware
+func UnlessProbe([]string, github.com/goravel/framework/contracts/http.Middleware) github.com/goravel/framework/contracts/http.Middleware
+func UnlessSignedEndpoint([]string, github.com/goravel/framework/contracts/http.Middleware) github.com/goravel/framework/contracts/http.Middleware
+func UnlessStaticAsset([]string, github.com/goravel/framework/contracts/http.Middleware) github.com/goravel/framework/contracts/http.Middleware
+func UserID(context.Context) (uint, error)
+func ValidationMessages(context.Context, map[string]string) github.com/goravel/framework/contracts/validation.Option
+func ValidationResponse(github.com/goravel/framework/contracts/http.Context, ...github.com/gorazana/core/http.ResponseOptions) github.com/goravel/framework/contracts/http.Response
+func WantsJSON(github.com/goravel/framework/contracts/http.Context) bool
+func WithoutPlaceholders(string) string
+func WorkspaceFailure(github.com/goravel/framework/contracts/http.Context, error) github.com/goravel/framework/contracts/http.Response
+func WorkspacePage(github.com/goravel/framework/contracts/http.Context, github.com/gorazana/core/http.WorkspacePageOptions) (*github.com/gorazana/core/http.Frame, error)
+func WorkspaceService() (*github.com/gorazana/core/workspace/usecases.Workspace, error)
+method *Frame.AddCrumb(string, string)
+method FrontendAssets.Missing() bool
+method PublicForm.Handle(github.com/goravel/framework/contracts/http.Context) github.com/goravel/framework/contracts/http.Response
+method PublicForm.Submit(context.Context, github.com/gorazana/core/http.PublicSubmission) github.com/gorazana/core/http.PublicResult
+method RegisterView.Active() bool
+method RegisterView.Matches(map[string]string) bool
+method RegisterView.Query(net/url.Values) net/url.Values
+type BrandView struct
+type ClientRouteView struct
+type Crumb struct
+type FormState struct
+type Frame struct
+type FrontendAssets struct
+type HelpArticleView struct
+type HelpChecklistView struct
+type HelpGuideView struct
+type HelpHeadingView struct
+type HelpProgressView struct
+type HelpSearchResult struct
+type HelpSearchView struct
+type HelpStepView struct
+type HelpTaskView struct
+type HostTenantView struct
+type I18nView struct
+type LabelForms struct
+type LogField string
+type NoticeView struct
+type PageLink struct
+type PageOptions struct
+type PageSize struct
+type Pager struct
+type ProductView struct
+type PublicForm struct
+type PublicFormLimits struct
+type PublicFormLink struct
+type PublicPages interface{Serve(ctx github.com/goravel/framework/contracts/http.Context) (github.com/goravel/framework/contracts/http.Response, bool)}
+type PublicResult struct
+type PublicSubmission struct
+type QueryAuditEntry struct
+type RegisterColumn struct
+type RegisterOption struct
+type RegisterView struct
+type ResponseOptions struct
+type ShellActorView struct
+type ShellAppView struct
+type ShellCurrentSectionView struct
+type ShellGroupView struct
+type ShellInbox struct
+type ShellSearch struct
+type ShellSettingsView struct
+type ShellSupport struct
+type ShellTenantView struct
+type ShellView struct
+type WorkspaceAppGroupView struct
+type WorkspaceAppPreviewProps struct
+type WorkspaceAppsProps struct
+type WorkspaceHomeProps struct
+type WorkspaceMetricView struct
+type WorkspacePageOptions struct
+type WorkspacePeriodView struct
+type WorkspaceSearchProps struct
+type WorkspaceSelectOption struct
+type WorkspaceSettingsData struct
+type WorkspaceSettingsProps struct
+type WorkspaceShell struct
+type WorkspaceThemeOption struct
+type WorkspaceTileView struct
+type WorkspaceUpdateView struct
+type WorkspaceVisitView struct
+var CoreStaticAssets map[string]string
+var DefaultPublicFormLimits github.com/gorazana/core/http.PublicFormLimits
+var ErrPublicFormLink error
+var ErrUnauthenticated error
+var PageSizeChoices []int
+var PublicFormMaxLifetime time.Duration
+var SupportEndPaths map[string]bool
+var ValidationRules []string

@@ -1,0 +1,6 @@
+package github.com/gorazana/core/workspace/database/mappers
+func MemberWorkspacePinToEntity(uint, uint, string, time.Time) github.com/gorazana/core/workspace/database/entities.MemberWorkspacePin
+func MemberWorkspaceSettingToEntity(uint, uint, string, time.Time) github.com/gorazana/core/workspace/database/entities.MemberWorkspaceSetting
+func MemberWorkspaceVisitToDomain(github.com/gorazana/core/workspace/database/entities.MemberWorkspaceVisit) github.com/gorazana/core/workspace/domain.WorkspaceVisit
+func MemberWorkspaceVisitToEntity(uint, uint, string, time.Time) github.com/gorazana/core/workspace/database/entities.MemberWorkspaceVisit
+func WorkspaceVisitToDomain(github.com/gorazana/core/workspace/database/entities.WorkspaceVisit) github.com/gorazana/core/workspace/domain.WorkspaceVisit

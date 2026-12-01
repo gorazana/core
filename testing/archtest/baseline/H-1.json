@@ -1,0 +1,38 @@
+[
+  {
+    "rule": "H-1",
+    "path": "workspace/database/repositories/member_workspace_preferences.go",
+    "symbol": "tenantPinsIn",
+    "detail": "ORM collection read has no limit, pagination, chunk, cursor or keyset bound"
+  },
+  {
+    "rule": "H-1",
+    "path": "workspace/database/repositories/member_workspace_preferences.go",
+    "symbol": "tenantSettingsIn",
+    "detail": "ORM collection read has no limit, pagination, chunk, cursor or keyset bound"
+  },
+  {
+    "rule": "H-1",
+    "path": "workspace/database/repositories/member_workspace_preferences.go",
+    "symbol": "tenantVisits",
+    "detail": "ORM collection read has no limit, pagination, chunk, cursor or keyset bound"
+  },
+  {
+    "rule": "H-1",
+    "path": "workspace/database/repositories/pin_preferences.go",
+    "symbol": "updatePins",
+    "detail": "ORM collection read has no limit, pagination, chunk, cursor or keyset bound"
+  },
+  {
+    "rule": "H-1",
+    "path": "workspace/database/repositories/workspace_preferences.go",
+    "symbol": "*WorkspacePreferences.Pins",
+    "detail": "ORM collection read has no limit, pagination, chunk, cursor or keyset bound"
+  },
+  {
+    "rule": "H-1",
+    "path": "workspace/database/repositories/workspace_preferences.go",
+    "symbol": "landlordSettingsIn",
+    "detail": "ORM collection read has no limit, pagination, chunk, cursor or keyset bound"
+  }
+]

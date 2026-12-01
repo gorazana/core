@@ -1,0 +1,92 @@
+[
+  {
+    "rule": "C-3",
+    "path": "contracts/audit.go",
+    "symbol": "AuditChange",
+    "detail": "exported value field exposes an untyped payload"
+  },
+  {
+    "rule": "C-3",
+    "path": "contracts/audit.go",
+    "symbol": "AuditChange",
+    "detail": "exported value field exposes an untyped payload"
+  },
+  {
+    "rule": "C-3",
+    "path": "contracts/audit.go",
+    "symbol": "AuditEvent",
+    "detail": "exported value field exposes an untyped payload"
+  },
+  {
+    "rule": "C-3",
+    "path": "contracts/audit.go",
+    "symbol": "AuditReader",
+    "detail": "exported port signature exposes an untyped payload"
+  },
+  {
+    "rule": "C-3",
+    "path": "contracts/audit.go",
+    "symbol": "AuditReader",
+    "detail": "exported port signature exposes an untyped payload"
+  },
+  {
+    "rule": "C-3",
+    "path": "contracts/audit.go",
+    "symbol": "AuditWriter",
+    "detail": "exported port signature exposes an untyped payload"
+  },
+  {
+    "rule": "C-3",
+    "path": "contracts/jobs.go",
+    "symbol": "JobDispatcher",
+    "detail": "exported port signature exposes an untyped payload"
+  },
+  {
+    "rule": "C-3",
+    "path": "contracts/jobs.go",
+    "symbol": "JobRequest",
+    "detail": "exported value field exposes an untyped payload"
+  },
+  {
+    "rule": "C-3",
+    "path": "contracts/jobs.go",
+    "symbol": "JobRun",
+    "detail": "exported port signature exposes an untyped payload"
+  },
+  {
+    "rule": "C-3",
+    "path": "contracts/jobs.go",
+    "symbol": "Outbox",
+    "detail": "exported port signature exposes an untyped payload"
+  },
+  {
+    "rule": "C-3",
+    "path": "contracts/jobs.go",
+    "symbol": "OutboxEvent",
+    "detail": "exported value field exposes an untyped payload"
+  },
+  {
+    "rule": "C-3",
+    "path": "contracts/jobs.go",
+    "symbol": "TenantTransaction",
+    "detail": "exported port signature exposes an untyped payload"
+  },
+  {
+    "rule": "C-3",
+    "path": "contracts/localisation.go",
+    "symbol": "LabelResolver",
+    "detail": "exported port signature exposes an untyped payload"
+  },
+  {
+    "rule": "C-3",
+    "path": "contracts/localisation.go",
+    "symbol": "OptionalTranslator",
+    "detail": "exported port signature exposes an untyped payload"
+  },
+  {
+    "rule": "C-3",
+    "path": "contracts/localisation.go",
+    "symbol": "Translator",
+    "detail": "exported port signature exposes an untyped payload"
+  }
+]

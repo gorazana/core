@@ -1,0 +1,314 @@
+[
+  {
+    "rule": "C-7",
+    "path": "contracts/access.go",
+    "symbol": "PermissionChecker",
+    "detail": "identifier userID must use scope.ActorID"
+  },
+  {
+    "rule": "C-7",
+    "path": "contracts/access.go",
+    "symbol": "TenantTransactionPermissionChecker",
+    "detail": "identifier userID must use scope.ActorID"
+  },
+  {
+    "rule": "C-7",
+    "path": "contracts/backup.go",
+    "symbol": "TenantBackups",
+    "detail": "identifier tenantID must use scope.TenantID"
+  },
+  {
+    "rule": "C-7",
+    "path": "contracts/messages.go",
+    "symbol": "MessagesInbox",
+    "detail": "identifier userID must use scope.ActorID"
+  },
+  {
+    "rule": "C-7",
+    "path": "contracts/messages.go",
+    "symbol": "MessagesInbox",
+    "detail": "identifier userID must use scope.ActorID"
+  },
+  {
+    "rule": "C-7",
+    "path": "contracts/messages.go",
+    "symbol": "MessagesInbox",
+    "detail": "identifier userID must use scope.ActorID"
+  },
+  {
+    "rule": "C-7",
+    "path": "contracts/messages.go",
+    "symbol": "MessagesInbox",
+    "detail": "identifier userID must use scope.ActorID"
+  },
+  {
+    "rule": "C-7",
+    "path": "contracts/messages.go",
+    "symbol": "MessagesInbox",
+    "detail": "identifier userID must use scope.ActorID"
+  },
+  {
+    "rule": "C-7",
+    "path": "contracts/notifications.go",
+    "symbol": "Inbox",
+    "detail": "identifier userID must use scope.ActorID"
+  },
+  {
+    "rule": "C-7",
+    "path": "contracts/notifications.go",
+    "symbol": "InboxPreview",
+    "detail": "identifier userID must use scope.ActorID"
+  },
+  {
+    "rule": "C-7",
+    "path": "contracts/support.go",
+    "symbol": "SupportSessions",
+    "detail": "identifier actorID must use scope.ActorID"
+  },
+  {
+    "rule": "C-7",
+    "path": "contracts/tenancy.go",
+    "symbol": "TenantLicensing",
+    "detail": "identifier tenantID must use scope.TenantID"
+  },
+  {
+    "rule": "C-7",
+    "path": "contracts/tenancy.go",
+    "symbol": "TenantLicensing",
+    "detail": "identifier tenantID must use scope.TenantID"
+  },
+  {
+    "rule": "C-7",
+    "path": "contracts/tenancy.go",
+    "symbol": "TenantOperations",
+    "detail": "identifier tenantID must use scope.TenantID"
+  },
+  {
+    "rule": "C-7",
+    "path": "contracts/tenancy.go",
+    "symbol": "TenantSnapshots",
+    "detail": "identifier tenantID must use scope.TenantID"
+  },
+  {
+    "rule": "C-7",
+    "path": "contracts/workspace.go",
+    "symbol": "WorkspaceActors",
+    "detail": "identifier userID must use scope.ActorID"
+  },
+  {
+    "rule": "C-7",
+    "path": "contracts/workspace.go",
+    "symbol": "WorkspaceCounter",
+    "detail": "identifier userID must use scope.ActorID"
+  },
+  {
+    "rule": "C-7",
+    "path": "contracts/workspace.go",
+    "symbol": "WorkspacePinsUpdater",
+    "detail": "identifier userID must use scope.ActorID"
+  },
+  {
+    "rule": "C-7",
+    "path": "contracts/workspace.go",
+    "symbol": "WorkspacePreferences",
+    "detail": "identifier userID must use scope.ActorID"
+  },
+  {
+    "rule": "C-7",
+    "path": "contracts/workspace.go",
+    "symbol": "WorkspacePreferences",
+    "detail": "identifier userID must use scope.ActorID"
+  },
+  {
+    "rule": "C-7",
+    "path": "contracts/workspace.go",
+    "symbol": "WorkspacePreferences",
+    "detail": "identifier userID must use scope.ActorID"
+  },
+  {
+    "rule": "C-7",
+    "path": "contracts/workspace.go",
+    "symbol": "WorkspacePreferences",
+    "detail": "identifier userID must use scope.ActorID"
+  },
+  {
+    "rule": "C-7",
+    "path": "contracts/workspace.go",
+    "symbol": "WorkspacePreferences",
+    "detail": "identifier userID must use scope.ActorID"
+  },
+  {
+    "rule": "C-7",
+    "path": "contracts/workspace.go",
+    "symbol": "WorkspacePreferences",
+    "detail": "identifier userID must use scope.ActorID"
+  },
+  {
+    "rule": "C-7",
+    "path": "contracts/workspace.go",
+    "symbol": "WorkspacePreferences",
+    "detail": "identifier userID must use scope.ActorID"
+  },
+  {
+    "rule": "C-7",
+    "path": "contracts/workspace.go",
+    "symbol": "WorkspaceTablePreferences",
+    "detail": "identifier userID must use scope.ActorID"
+  },
+  {
+    "rule": "C-7",
+    "path": "contracts/workspace.go",
+    "symbol": "WorkspaceTablePreferences",
+    "detail": "identifier userID must use scope.ActorID"
+  },
+  {
+    "rule": "C-7",
+    "path": "contracts/workspace.go",
+    "symbol": "WorkspaceTenants",
+    "detail": "identifier tenantID must use scope.TenantID"
+  },
+  {
+    "rule": "C-7",
+    "path": "contracts/workspace.go",
+    "symbol": "WorkspaceTenants",
+    "detail": "identifier userID must use scope.ActorID"
+  },
+  {
+    "rule": "C-7",
+    "path": "contracts/workspace.go",
+    "symbol": "WorkspaceTenants",
+    "detail": "identifier userID must use scope.ActorID"
+  },
+  {
+    "rule": "C-7",
+    "path": "database/tenant.go",
+    "symbol": "NewTenantDB",
+    "detail": "identifier tenantID must use scope.TenantID"
+  },
+  {
+    "rule": "C-7",
+    "path": "http/bearer.go",
+    "symbol": "BearerPermission",
+    "detail": "identifier userID must use scope.ActorID"
+  },
+  {
+    "rule": "C-7",
+    "path": "workspace/database/mappers/workspace.go",
+    "symbol": "MemberWorkspacePinToEntity",
+    "detail": "identifier userID must use scope.ActorID"
+  },
+  {
+    "rule": "C-7",
+    "path": "workspace/database/mappers/workspace.go",
+    "symbol": "MemberWorkspaceSettingToEntity",
+    "detail": "identifier userID must use scope.ActorID"
+  },
+  {
+    "rule": "C-7",
+    "path": "workspace/database/mappers/workspace.go",
+    "symbol": "MemberWorkspaceVisitToEntity",
+    "detail": "identifier userID must use scope.ActorID"
+  },
+  {
+    "rule": "C-7",
+    "path": "workspace/database/repositories/workspace_preferences.go",
+    "symbol": "*WorkspacePreferences.Pin",
+    "detail": "identifier userID must use scope.ActorID"
+  },
+  {
+    "rule": "C-7",
+    "path": "workspace/database/repositories/workspace_preferences.go",
+    "symbol": "*WorkspacePreferences.Pins",
+    "detail": "identifier userID must use scope.ActorID"
+  },
+  {
+    "rule": "C-7",
+    "path": "workspace/database/repositories/workspace_preferences.go",
+    "symbol": "*WorkspacePreferences.RecentVisits",
+    "detail": "identifier userID must use scope.ActorID"
+  },
+  {
+    "rule": "C-7",
+    "path": "workspace/database/repositories/workspace_preferences.go",
+    "symbol": "*WorkspacePreferences.RecordVisit",
+    "detail": "identifier userID must use scope.ActorID"
+  },
+  {
+    "rule": "C-7",
+    "path": "workspace/database/repositories/workspace_preferences.go",
+    "symbol": "*WorkspacePreferences.SaveSettings",
+    "detail": "identifier userID must use scope.ActorID"
+  },
+  {
+    "rule": "C-7",
+    "path": "workspace/database/repositories/workspace_preferences.go",
+    "symbol": "*WorkspacePreferences.Settings",
+    "detail": "identifier userID must use scope.ActorID"
+  },
+  {
+    "rule": "C-7",
+    "path": "workspace/database/repositories/workspace_preferences.go",
+    "symbol": "*WorkspacePreferences.Unpin",
+    "detail": "identifier userID must use scope.ActorID"
+  },
+  {
+    "rule": "C-7",
+    "path": "workspace/usecases/workspace.go",
+    "symbol": "*Workspace.Arrange",
+    "detail": "identifier actorID must use scope.ActorID"
+  },
+  {
+    "rule": "C-7",
+    "path": "workspace/usecases/workspace.go",
+    "symbol": "*Workspace.Home",
+    "detail": "identifier actorID must use scope.ActorID"
+  },
+  {
+    "rule": "C-7",
+    "path": "workspace/usecases/workspace.go",
+    "symbol": "*Workspace.Move",
+    "detail": "identifier actorID must use scope.ActorID"
+  },
+  {
+    "rule": "C-7",
+    "path": "workspace/usecases/workspace.go",
+    "symbol": "*Workspace.Pin",
+    "detail": "identifier actorID must use scope.ActorID"
+  },
+  {
+    "rule": "C-7",
+    "path": "workspace/usecases/workspace.go",
+    "symbol": "*Workspace.SaveSettings",
+    "detail": "identifier actorID must use scope.ActorID"
+  },
+  {
+    "rule": "C-7",
+    "path": "workspace/usecases/workspace.go",
+    "symbol": "*Workspace.SetHomeVisible",
+    "detail": "identifier actorID must use scope.ActorID"
+  },
+  {
+    "rule": "C-7",
+    "path": "workspace/usecases/workspace.go",
+    "symbol": "*Workspace.Settings",
+    "detail": "identifier actorID must use scope.ActorID"
+  },
+  {
+    "rule": "C-7",
+    "path": "workspace/usecases/workspace.go",
+    "symbol": "*Workspace.Shell",
+    "detail": "identifier actorID must use scope.ActorID"
+  },
+  {
+    "rule": "C-7",
+    "path": "workspace/usecases/workspace.go",
+    "symbol": "*Workspace.Unpin",
+    "detail": "identifier actorID must use scope.ActorID"
+  },
+  {
+    "rule": "C-7",
+    "path": "workspace/usecases/workspace.go",
+    "symbol": "*Workspace.Visit",
+    "detail": "identifier actorID must use scope.ActorID"
+  }
+]

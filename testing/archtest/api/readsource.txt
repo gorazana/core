@@ -1,0 +1,19 @@
+package github.com/gorazana/core/readsource
+field ArtifactIdentity.ActorID uint `json:"actor_id"`
+field ArtifactIdentity.Fields []string `json:"fields"`
+field ArtifactIdentity.Refs []string `json:"refs"`
+field ArtifactIdentity.TenantID uint `json:"tenant_id"`
+field-order ArtifactIdentity: TenantID, ActorID, Refs, Fields
+field-order Registry:
+func DecodeArtifact(github.com/gorazana/core/contracts.ReadArtifactAccess, github.com/gorazana/core/contracts.ReadSourceSchema, int, any) error
+func New() *github.com/gorazana/core/readsource.Registry
+func NewArtifactIdentity(context.Context, github.com/gorazana/core/contracts.ReadActor, github.com/gorazana/core/contracts.ReadSourceSchema, []string, []string) (github.com/gorazana/core/readsource.ArtifactIdentity, error)
+func SealArtifact(github.com/gorazana/core/contracts.ReadSourceSchema, int, any) (github.com/gorazana/core/contracts.ReadArtifactAccess, error)
+func ValidateSchema(github.com/gorazana/core/contracts.DataSchema, bool) error
+func ValidateValue(github.com/gorazana/core/contracts.DataType, github.com/gorazana/core/contracts.DataValue, bool) error
+method *Registry.RegisterSource(github.com/gorazana/core/contracts.ReadSource) error
+method *Registry.Source(string) (github.com/gorazana/core/contracts.ReadSource, bool)
+method *Registry.Sources() []github.com/gorazana/core/contracts.ReadSource
+method ArtifactIdentity.Validate(context.Context, github.com/gorazana/core/contracts.ReadActor, github.com/gorazana/core/contracts.ReadSourceSchema) error
+type ArtifactIdentity struct
+type Registry struct

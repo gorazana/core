@@ -1,0 +1,23 @@
+package github.com/gorazana/core/console/supervise
+field ExitError.Err error
+field ExitError.Name string
+field Process.Command []string
+field Process.Dir string
+field Process.Env []string
+field Process.Name string
+field Supervisor.Colour bool
+field Supervisor.Force <-chan struct{}
+field Supervisor.Grace time.Duration
+field Supervisor.Out io.Writer
+field-order ExitError: Name, Err
+field-order Process: Name, Command, Env, Dir
+field-order Supervisor: Out, Colour, Grace, Force
+func ColourEnabled(*os.File, func(string) string) bool
+func Prefixes([]string, bool) []string
+func Synchronized(io.Writer) io.Writer
+method *ExitError.Error() string
+method *ExitError.Unwrap() error
+method *Supervisor.Run(context.Context, []github.com/gorazana/core/console/supervise.Process) error
+type ExitError struct
+type Process struct
+type Supervisor struct

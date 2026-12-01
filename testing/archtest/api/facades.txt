@@ -1,0 +1,32 @@
+package github.com/gorazana/core/facades
+func App() github.com/goravel/framework/contracts/foundation.Application
+func Artisan() github.com/goravel/framework/contracts/console.Artisan
+func Auth(...github.com/goravel/framework/contracts/http.Context) github.com/goravel/framework/contracts/auth.Auth
+func Cache() github.com/goravel/framework/contracts/cache.Cache
+func Config() github.com/goravel/framework/contracts/config.Config
+func ConfigFor(string) github.com/goravel/framework/contracts/config.Config
+func Crypt() github.com/goravel/framework/contracts/crypt.Crypt
+func DB() github.com/goravel/framework/contracts/database/db.DB
+func Event() github.com/goravel/framework/contracts/event.Instance
+func Gate(...github.com/goravel/framework/contracts/http.Context) github.com/goravel/framework/contracts/auth/access.Gate
+func GuardConfigWrites(func(owner string, key string) (claim string, err error))
+func Hash() github.com/goravel/framework/contracts/hash.Hash
+func Http() github.com/goravel/framework/contracts/http/client.Request
+func Lang(context.Context) github.com/goravel/framework/contracts/translation.Translator
+func Log() github.com/goravel/framework/contracts/log.Log
+func Mail() github.com/goravel/framework/contracts/mail.Mail
+func Orm() github.com/goravel/framework/contracts/database/orm.Orm
+func Process() github.com/goravel/framework/contracts/process.Process
+func Queue() github.com/goravel/framework/contracts/queue.Queue
+func RateLimiter() github.com/goravel/framework/contracts/http.RateLimiter
+func Resolve[T any](any) (T, error)
+func Route() github.com/goravel/framework/contracts/route.Route
+func Schedule() github.com/goravel/framework/contracts/schedule.Schedule
+func Schema() github.com/goravel/framework/contracts/database/schema.Schema
+func Seeder() github.com/goravel/framework/contracts/database/seeder.Facade
+func Session() github.com/goravel/framework/contracts/session.Manager
+func Storage() github.com/goravel/framework/contracts/filesystem.Storage
+func TenantDB(context.Context) (github.com/gorazana/core/database.TenantDB, error)
+func Testing() github.com/goravel/framework/contracts/testing.Testing
+func Validation() github.com/goravel/framework/contracts/validation.Validation
+func View() github.com/goravel/framework/contracts/view.View

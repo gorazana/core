@@ -1,0 +1,7 @@
+package github.com/gorazana/core/workspace/providers
+field-order WorkspaceProvider:
+func Routes()
+method *WorkspaceProvider.Boot(github.com/goravel/framework/contracts/foundation.Application)
+method *WorkspaceProvider.Register(github.com/goravel/framework/contracts/foundation.Application)
+method *WorkspaceProvider.Relationship() github.com/goravel/framework/contracts/binding.Relationship
+type WorkspaceProvider struct

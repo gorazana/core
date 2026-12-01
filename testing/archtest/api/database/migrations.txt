@@ -1,0 +1,12 @@
+package github.com/gorazana/core/database/migrations
+field-order CreateSessionsTable:
+field-order EnableSQLiteWAL:
+method *CreateSessionsTable.Connection() string
+method *CreateSessionsTable.Down() error
+method *CreateSessionsTable.Signature() string
+method *CreateSessionsTable.Up() error
+method *EnableSQLiteWAL.Down() error
+method *EnableSQLiteWAL.Signature() string
+method *EnableSQLiteWAL.Up() error
+type CreateSessionsTable struct
+type EnableSQLiteWAL struct

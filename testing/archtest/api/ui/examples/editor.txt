@@ -1,0 +1,5 @@
+package github.com/gorazana/core/ui/examples/editor
+field EditorOptions.Mode string `json:"mode" ui:"enum=article|template"`
+field-order EditorOptions: Mode
+type EditorOptions struct
+var Page github.com/gorazana/core/ui.Type[github.com/gorazana/core/ui/examples/editor.EditorOptions]

@@ -1,0 +1,80 @@
+package github.com/gorazana/core/workspace/usecases
+const HomeTileLimit untyped int = 17
+const PinLimit untyped int = 12
+const RecentVisitLimit untyped int = 5
+const SidebarPinLimit untyped int = 6
+const UpdateLimit untyped int = 5
+const VisitRefresh time.Duration = 300000000000
+field Current.App github.com/gorazana/core/contracts.WorkspaceApp
+field Current.Sections []github.com/gorazana/core/workspace/usecases.Section
+field Group.Apps []github.com/gorazana/core/contracts.WorkspaceApp
+field Group.Name string
+field Home.Metrics []github.com/gorazana/core/workspace/usecases.Metric
+field Home.Period github.com/gorazana/core/contracts.WorkspacePeriod
+field Home.Periods []github.com/gorazana/core/contracts.WorkspacePeriod
+field Home.Updates []github.com/gorazana/core/workspace/usecases.Update
+field Home.Visits []github.com/gorazana/core/workspace/usecases.Visit
+field Home.Warnings []error
+field Metric.Change string
+field Metric.Tone string
+field Metric.Trend string
+field Metric.WorkspaceMetric github.com/gorazana/core/contracts.WorkspaceMetric embedded
+field Section.Current bool
+field Section.WorkspaceSection github.com/gorazana/core/contracts.WorkspaceSection embedded
+field Shell.Apps []github.com/gorazana/core/contracts.WorkspaceApp
+field Shell.Badges map[string]int
+field Shell.Pinned []github.com/gorazana/core/contracts.WorkspaceApp
+field Shell.Primary []github.com/gorazana/core/contracts.WorkspaceApp
+field Shell.Warnings []error
+field Update.Fresh bool
+field Update.WorkspaceUpdate github.com/gorazana/core/contracts.WorkspaceUpdate embedded
+field Visit.App github.com/gorazana/core/contracts.WorkspaceApp
+field Visit.VisitedAt time.Time
+field-order Current: App, Sections
+field-order Group: Name, Apps
+field-order Home: Metrics, Updates, Visits, Warnings, Periods, Period
+field-order Metric: WorkspaceMetric, Trend, Tone, Change
+field-order Section: WorkspaceSection, Current
+field-order Shell: Apps, Primary, Pinned, Badges, Warnings
+field-order Update: WorkspaceUpdate, Fresh
+field-order Visit: App, VisitedAt
+field-order Workspace:
+func ArrangedTiles([]github.com/gorazana/core/contracts.WorkspaceApp, github.com/gorazana/core/workspace/domain.WorkspaceSettings) ([]github.com/gorazana/core/contracts.WorkspaceApp, bool)
+func Groups([]github.com/gorazana/core/contracts.WorkspaceApp) []github.com/gorazana/core/workspace/usecases.Group
+func HomeLauncher([]github.com/gorazana/core/contracts.WorkspaceApp, github.com/gorazana/core/workspace/domain.WorkspaceSettings) []github.com/gorazana/core/contracts.WorkspaceApp
+func IsPrimary(github.com/gorazana/core/contracts.WorkspaceApp) bool
+func Launcher([]github.com/gorazana/core/contracts.WorkspaceApp, []string) []github.com/gorazana/core/contracts.WorkspaceApp
+func NewWorkspace(github.com/gorazana/core/contracts.WorkspaceRegistry, github.com/gorazana/core/contracts.WorkspacePreferences, func() time.Time) *github.com/gorazana/core/workspace/usecases.Workspace
+func Search([]github.com/gorazana/core/contracts.WorkspaceApp, string) []github.com/gorazana/core/contracts.WorkspaceApp
+func Tiles([]github.com/gorazana/core/contracts.WorkspaceApp) ([]github.com/gorazana/core/contracts.WorkspaceApp, bool)
+method *Workspace.App(string, github.com/gorazana/core/workspace/usecases.Authorizer) (github.com/gorazana/core/contracts.WorkspaceApp, error)
+method *Workspace.Arrange(context.Context, uint, []string, github.com/gorazana/core/workspace/usecases.Authorizer) error
+method *Workspace.Current(string, string, github.com/gorazana/core/workspace/usecases.Authorizer) *github.com/gorazana/core/workspace/usecases.Current
+method *Workspace.Home(context.Context, uint, []github.com/gorazana/core/contracts.WorkspaceApp, github.com/gorazana/core/workspace/usecases.Authorizer) github.com/gorazana/core/workspace/usecases.Home
+method *Workspace.Move(context.Context, uint, string, bool, github.com/gorazana/core/workspace/usecases.Authorizer) error
+method *Workspace.Pin(context.Context, uint, string, github.com/gorazana/core/workspace/usecases.Authorizer) error
+method *Workspace.Registry() github.com/gorazana/core/contracts.WorkspaceRegistry
+method *Workspace.SaveSettings(context.Context, uint, github.com/gorazana/core/workspace/domain.WorkspaceSettings, bool) error
+method *Workspace.SelectPeriod(string) (github.com/gorazana/core/contracts.WorkspacePeriod, bool)
+method *Workspace.SetHomeVisible(context.Context, uint, string, bool, github.com/gorazana/core/workspace/usecases.Authorizer) error
+method *Workspace.Settings(context.Context, uint) (github.com/gorazana/core/workspace/domain.WorkspaceSettings, error)
+method *Workspace.Shell(context.Context, uint, github.com/gorazana/core/workspace/usecases.Authorizer) (github.com/gorazana/core/workspace/usecases.Shell, error)
+method *Workspace.TenantOnly(func(string) bool, func(string) bool, func(string) bool, github.com/gorazana/core/workspace/usecases.Authorizer) []github.com/gorazana/core/contracts.WorkspaceApp
+method *Workspace.Unpin(context.Context, uint, string, ...github.com/gorazana/core/workspace/usecases.Authorizer) error
+method *Workspace.Visible(github.com/gorazana/core/workspace/usecases.Authorizer) []github.com/gorazana/core/contracts.WorkspaceApp
+method *Workspace.Visit(context.Context, uint, string) error
+method Shell.Badge(string) (int, bool)
+method Shell.IsPinned(string) bool
+type Authorizer func(ability string) bool
+type Current struct
+type Group struct
+type Home struct
+type Metric struct
+type Section struct
+type Shell struct
+type Update struct
+type Visit struct
+type Workspace struct
+var ErrArrangeDisabled error
+var ErrPinLimit error
+var ErrWorkspaceAppUnavailable error

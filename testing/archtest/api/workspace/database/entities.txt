@@ -1,0 +1,41 @@
+package github.com/gorazana/core/workspace/database/entities
+field MemberWorkspacePin.AppKey string `gorm:"column:app_key;primaryKey"`
+field MemberWorkspacePin.Position int64 `gorm:"column:position"`
+field MemberWorkspacePin.TenantColumn github.com/gorazana/core/database.TenantColumn embedded
+field MemberWorkspacePin.UserID uint `gorm:"column:user_id;primaryKey;autoIncrement:false"`
+field MemberWorkspaceSetting.Settings string `gorm:"column:settings"`
+field MemberWorkspaceSetting.TenantColumn github.com/gorazana/core/database.TenantColumn embedded
+field MemberWorkspaceSetting.UpdatedAt int64 `gorm:"column:updated_at;autoUpdateTime:false"`
+field MemberWorkspaceSetting.UserID uint `gorm:"column:user_id;primaryKey;autoIncrement:false"`
+field MemberWorkspaceVisit.AppKey string `gorm:"column:app_key;primaryKey"`
+field MemberWorkspaceVisit.TenantColumn github.com/gorazana/core/database.TenantColumn embedded
+field MemberWorkspaceVisit.UserID uint `gorm:"column:user_id;primaryKey;autoIncrement:false"`
+field MemberWorkspaceVisit.VisitedAt int64 `gorm:"column:visited_at"`
+field WorkspacePin.AppKey string `gorm:"primaryKey"`
+field WorkspacePin.CreatedAt time.Time
+field WorkspacePin.Position int
+field WorkspacePin.UserID uint `gorm:"primaryKey"`
+field WorkspaceSetting.Settings string
+field WorkspaceSetting.UpdatedAt time.Time
+field WorkspaceSetting.UserID uint `gorm:"primaryKey"`
+field WorkspaceVisit.AppKey string `gorm:"primaryKey"`
+field WorkspaceVisit.UserID uint `gorm:"primaryKey"`
+field WorkspaceVisit.VisitedAt time.Time
+field-order MemberWorkspacePin: TenantColumn, UserID, AppKey, Position
+field-order MemberWorkspaceSetting: TenantColumn, UserID, Settings, UpdatedAt
+field-order MemberWorkspaceVisit: TenantColumn, UserID, AppKey, VisitedAt
+field-order WorkspacePin: UserID, AppKey, Position, CreatedAt
+field-order WorkspaceSetting: UserID, Settings, UpdatedAt
+field-order WorkspaceVisit: UserID, AppKey, VisitedAt
+method MemberWorkspacePin.TableName() string
+method MemberWorkspaceSetting.TableName() string
+method MemberWorkspaceVisit.TableName() string
+method WorkspacePin.TableName() string
+method WorkspaceSetting.TableName() string
+method WorkspaceVisit.TableName() string
+type MemberWorkspacePin struct
+type MemberWorkspaceSetting struct
+type MemberWorkspaceVisit struct
+type WorkspacePin struct
+type WorkspaceSetting struct
+type WorkspaceVisit struct

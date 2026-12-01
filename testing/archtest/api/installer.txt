@@ -1,0 +1,12 @@
+package github.com/gorazana/core/installer
+field Options.Dir string
+field Options.DryRun bool
+field Options.Out io.Writer
+field Options.Replace string
+field Options.SkipGoTidy bool
+field Options.Version string
+field-order Options: Dir, Version, Replace, DryRun, Out, SkipGoTidy
+func EnsureWebManifest(string) error
+func Install(github.com/gorazana/core/installer.Options) error
+type Options struct
+var Replaced []string

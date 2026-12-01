@@ -1,0 +1,180 @@
+package github.com/gorazana/core/console
+const DevBuiltEnv untyped string = "STARTER_DEV_BUILT"
+const DevStepsTotal untyped int = 5
+const RoutesFile untyped string = "routes.generated.ts"
+const WorkerCommand untyped string = "jobs:work"
+field DevOptions.Executable string
+field DevOptions.Port string
+field DevOptions.Root string
+field DevOptions.Vite bool
+field DevOptions.Worker bool
+field DevReadiness.Address string
+field DevReadiness.Dial func(ctx context.Context, address string) error
+field DevReadiness.Every time.Duration
+field DevReadiness.Now func() time.Time
+field DevReadiness.Sleep func(ctx context.Context, d time.Duration) bool
+field DevReadiness.SlowAfter time.Duration
+field DevReadiness.ViteURL func() string
+field DevReadiness.Waiting func(message string)
+field DevSteps.Colour bool
+field DevSteps.Out io.Writer
+field ModuleAdd.interruptible github.com/gorazana/core/console.interruptible embedded
+field ModuleMove.interruptible github.com/gorazana/core/console.interruptible embedded
+field ModuleRemove.interruptible github.com/gorazana/core/console.interruptible embedded
+field ModuleUpdate.interruptible github.com/gorazana/core/console.interruptible embedded
+field Prompter.Ctx github.com/goravel/framework/contracts/console.Context
+field Prompter.Run func(*github.com/charmbracelet/huh.Form) error
+field Prompter.Width int
+field StarterInit.Env func() string
+field StarterInit.Host github.com/gorazana/core/console/moduletools/setup.Host
+field StarterInit.Interactive func() bool
+field StarterInit.Root string
+field-order DemoSeed:
+field-order Dev:
+field-order DevOptions: Executable, Root, Port, Vite, Worker
+field-order DevReadiness: Address, Dial, ViteURL, Every, SlowAfter, Now, Sleep, Waiting
+field-order DevSteps: Out, Colour
+field-order Drain:
+field-order MakeModule:
+field-order ModuleAdd: interruptible
+field-order ModuleDescribe:
+field-order ModuleDiff:
+field-order ModuleDocs:
+field-order ModuleMove: interruptible
+field-order ModulePurge:
+field-order ModuleRecover:
+field-order ModuleRemove: interruptible
+field-order ModuleStatus:
+field-order ModuleUpdate: interruptible
+field-order Prompter: Ctx, Width, Run
+field-order RoutesGenerate:
+field-order StarterInit: Interactive, Host, Root, Env
+field-order interruptible:
+func Allowed([]string, string) bool
+func CommandsFilter(string, []string) []string
+func DevAddresses(string, string) (string, string)
+func DevPreflight(string, string, string, string, bool) error
+func DevProcesses(github.com/gorazana/core/console.DevOptions) []github.com/gorazana/core/console/supervise.Process
+func DevReadyMessage(string, string, bool) string
+func FreshCheckoutFilter([]string, bool) []string
+func GuardArtisan([]string, []string) error
+func LeftoverTarget(string) (github.com/gorazana/core/console/moduletools/purge.Target, bool, error)
+func MigrationSummary(string) string
+func ModuleCatalogueCommands() []github.com/goravel/framework/contracts/console.Command
+func ModuleOpsCommands() []github.com/goravel/framework/contracts/console.Command
+func NewDevSteps(io.Writer, bool, bool) *github.com/gorazana/core/console.DevSteps
+func PurgeDependencies(string) (github.com/gorazana/core/console/moduletools/purge.Dependencies, error)
+func PurgeTarget(string) (github.com/gorazana/core/console/moduletools/purge.Target, bool, error)
+func RenderRoutes(string, []github.com/gorazana/core/module.NamedRoute) (string, error)
+func RetiredPurgeTarget(github.com/gorazana/core/module.RetiredModule) github.com/gorazana/core/console/moduletools/purge.Target
+func SleepContext(context.Context, time.Duration) bool
+func TCPDial(context.Context, string) error
+func WatchDevSignals(<-chan os.Signal, <-chan struct{}, func(), func())
+func WriteRoutes(string, []github.com/gorazana/core/module.NamedRoute, bool) ([]string, error)
+method *DemoSeed.Description() string
+method *DemoSeed.Extend() github.com/goravel/framework/contracts/console/command.Extend
+method *DemoSeed.Handle(github.com/goravel/framework/contracts/console.Context) error
+method *DemoSeed.Signature() string
+method *Dev.Description() string
+method *Dev.Extend() github.com/goravel/framework/contracts/console/command.Extend
+method *Dev.Handle(github.com/goravel/framework/contracts/console.Context) error
+method *Dev.Shutdown(github.com/goravel/framework/contracts/console.Context) error
+method *Dev.Signature() string
+method *DevSteps.Line(string)
+method *DevSteps.Next(string)
+method *Drain.Shutdown(context.Context) error
+method *Drain.Start() (context.Context, context.Context, func())
+method *MakeModule.Description() string
+method *MakeModule.Extend() github.com/goravel/framework/contracts/console/command.Extend
+method *MakeModule.Handle(github.com/goravel/framework/contracts/console.Context) error
+method *MakeModule.Signature() string
+method *ModuleAdd.Description() string
+method *ModuleAdd.Extend() github.com/goravel/framework/contracts/console/command.Extend
+method *ModuleAdd.Handle(github.com/goravel/framework/contracts/console.Context) error
+method *ModuleAdd.Signature() string
+method *ModuleDescribe.Description() string
+method *ModuleDescribe.Extend() github.com/goravel/framework/contracts/console/command.Extend
+method *ModuleDescribe.Handle(github.com/goravel/framework/contracts/console.Context) error
+method *ModuleDescribe.Signature() string
+method *ModuleDiff.Description() string
+method *ModuleDiff.Extend() github.com/goravel/framework/contracts/console/command.Extend
+method *ModuleDiff.Handle(github.com/goravel/framework/contracts/console.Context) error
+method *ModuleDiff.Signature() string
+method *ModuleDocs.Description() string
+method *ModuleDocs.Extend() github.com/goravel/framework/contracts/console/command.Extend
+method *ModuleDocs.Handle(github.com/goravel/framework/contracts/console.Context) error
+method *ModuleDocs.Signature() string
+method *ModuleMove.Description() string
+method *ModuleMove.Extend() github.com/goravel/framework/contracts/console/command.Extend
+method *ModuleMove.Handle(github.com/goravel/framework/contracts/console.Context) error
+method *ModuleMove.Signature() string
+method *ModulePurge.Description() string
+method *ModulePurge.Extend() github.com/goravel/framework/contracts/console/command.Extend
+method *ModulePurge.Handle(github.com/goravel/framework/contracts/console.Context) error
+method *ModulePurge.Signature() string
+method *ModuleRecover.Description() string
+method *ModuleRecover.Extend() github.com/goravel/framework/contracts/console/command.Extend
+method *ModuleRecover.Handle(github.com/goravel/framework/contracts/console.Context) error
+method *ModuleRecover.Signature() string
+method *ModuleRemove.Description() string
+method *ModuleRemove.Extend() github.com/goravel/framework/contracts/console/command.Extend
+method *ModuleRemove.Handle(github.com/goravel/framework/contracts/console.Context) error
+method *ModuleRemove.Signature() string
+method *ModuleStatus.Description() string
+method *ModuleStatus.Extend() github.com/goravel/framework/contracts/console/command.Extend
+method *ModuleStatus.Handle(github.com/goravel/framework/contracts/console.Context) error
+method *ModuleStatus.Signature() string
+method *ModuleUpdate.Description() string
+method *ModuleUpdate.Extend() github.com/goravel/framework/contracts/console/command.Extend
+method *ModuleUpdate.Handle(github.com/goravel/framework/contracts/console.Context) error
+method *ModuleUpdate.Signature() string
+method *RoutesGenerate.Description() string
+method *RoutesGenerate.Extend() github.com/goravel/framework/contracts/console/command.Extend
+method *RoutesGenerate.Handle(github.com/goravel/framework/contracts/console.Context) error
+method *RoutesGenerate.Signature() string
+method *StarterInit.Description() string
+method *StarterInit.Extend() github.com/goravel/framework/contracts/console/command.Extend
+method *StarterInit.Handle(github.com/goravel/framework/contracts/console.Context) error
+method *StarterInit.Signature() string
+method *interruptible.Shutdown(github.com/goravel/framework/contracts/console.Context) error
+method DevReadiness.Wait(context.Context) (string, bool)
+method Prompter.Ask(github.com/gorazana/core/console/moduletools/setup.Prompt) (string, error)
+method Prompter.Banner(string, ...string)
+method Prompter.Check(bool, string, string)
+method Prompter.Choice(string, string, []github.com/gorazana/core/console/moduletools/setup.Option, string) (string, error)
+method Prompter.Confirm(string, string, bool) (bool, error)
+method Prompter.Detail(string, string)
+method Prompter.Divider()
+method Prompter.MultiSelect(string, string, []github.com/gorazana/core/console/moduletools/setup.Option, []string) ([]string, error)
+method Prompter.NewLine()
+method Prompter.Say(github.com/gorazana/core/console/moduletools/setup.Tone, string)
+method Prompter.Secret(github.com/gorazana/core/console/moduletools/setup.Prompt) (string, error)
+method Prompter.Spin(string, func() error) error
+method Prompter.Step(int, int, string)
+type DemoSeed struct
+type Dev struct
+type DevOptions struct
+type DevReadiness struct
+type DevSteps struct
+type Drain struct
+type MakeModule struct
+type ModuleAdd struct
+type ModuleDescribe struct
+type ModuleDiff struct
+type ModuleDocs struct
+type ModuleMove struct
+type ModulePurge struct
+type ModuleRecover struct
+type ModuleRemove struct
+type ModuleStatus struct
+type ModuleUpdate struct
+type Prompter struct
+type RoutesGenerate struct
+type StarterInit struct
+type interruptible struct
+var ErrDevInterrupted error
+var ErrNotDrained error
+var ProductionCatalogueCommands []string
+var ProductionDataCommands []string
+var ProductionFrameworkCommands []string
+var ProductionModuleCommands []string

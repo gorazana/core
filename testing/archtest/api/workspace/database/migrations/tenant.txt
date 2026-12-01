@@ -1,0 +1,4 @@
+package github.com/gorazana/core/workspace/database/migrations/tenant
+func CreateTenantWorkspacePreferences() github.com/gorazana/core/contracts.TenantMigration
+func CreateTenantWorkspaceSettings() github.com/gorazana/core/contracts.TenantMigration
+func DetachTenantWorkspaceAccounts() github.com/gorazana/core/contracts.TenantMigration

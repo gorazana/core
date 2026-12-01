@@ -1,0 +1,530 @@
+[
+  {
+    "rule": "H-4",
+    "path": "console/moduletools/setup/database.go",
+    "symbol": "System.CreateDatabase",
+    "detail": "SQL text concatenates non-constant input"
+  },
+  {
+    "rule": "H-4",
+    "path": "console/moduletools/setup/database.go",
+    "symbol": "System.InspectDatabase",
+    "detail": "SQL text concatenates non-constant input"
+  },
+  {
+    "rule": "H-4",
+    "path": "database/account_foreign_keys.go",
+    "symbol": "detachPostgresAccountForeignKeys",
+    "detail": "SQL argument contains non-constant string interpolation"
+  },
+  {
+    "rule": "H-4",
+    "path": "database/account_foreign_keys.go",
+    "symbol": "detachPostgresAccountForeignKeys",
+    "detail": "SQL text concatenates non-constant input"
+  },
+  {
+    "rule": "H-4",
+    "path": "database/account_foreign_keys.go",
+    "symbol": "detachPostgresAccountForeignKeys",
+    "detail": "SQL text concatenates non-constant input"
+  },
+  {
+    "rule": "H-4",
+    "path": "database/account_foreign_keys.go",
+    "symbol": "detachPostgresAccountForeignKeys",
+    "detail": "SQL text concatenates non-constant input"
+  },
+  {
+    "rule": "H-4",
+    "path": "database/account_foreign_keys.go",
+    "symbol": "detachPostgresAccountForeignKeys",
+    "detail": "SQL text concatenates non-constant input"
+  },
+  {
+    "rule": "H-4",
+    "path": "database/account_foreign_keys.go",
+    "symbol": "detachPostgresAccountForeignKeys",
+    "detail": "SQL text concatenates non-constant input"
+  },
+  {
+    "rule": "H-4",
+    "path": "database/account_foreign_keys.go",
+    "symbol": "detachPostgresAccountForeignKeys",
+    "detail": "SQL text concatenates non-constant input"
+  },
+  {
+    "rule": "H-4",
+    "path": "database/account_foreign_keys.go",
+    "symbol": "detachSQLiteAccountForeignKeys",
+    "detail": "SQL argument contains non-constant string interpolation"
+  },
+  {
+    "rule": "H-4",
+    "path": "database/account_foreign_keys.go",
+    "symbol": "detachSQLiteAccountForeignKeys",
+    "detail": "SQL argument contains non-constant string interpolation"
+  },
+  {
+    "rule": "H-4",
+    "path": "database/account_foreign_keys.go",
+    "symbol": "detachSQLiteAccountForeignKeys",
+    "detail": "SQL text concatenates non-constant input"
+  },
+  {
+    "rule": "H-4",
+    "path": "database/account_foreign_keys.go",
+    "symbol": "detachSQLiteAccountForeignKeys",
+    "detail": "SQL text concatenates non-constant input"
+  },
+  {
+    "rule": "H-4",
+    "path": "database/account_foreign_keys.go",
+    "symbol": "detachSQLiteAccountForeignKeys",
+    "detail": "SQL text concatenates non-constant input"
+  },
+  {
+    "rule": "H-4",
+    "path": "database/account_foreign_keys.go",
+    "symbol": "detachSQLiteAccountForeignKeys",
+    "detail": "SQL text concatenates non-constant input"
+  },
+  {
+    "rule": "H-4",
+    "path": "database/account_foreign_keys.go",
+    "symbol": "detachSQLiteAccountForeignKeys",
+    "detail": "SQL text concatenates non-constant input"
+  },
+  {
+    "rule": "H-4",
+    "path": "database/account_foreign_keys.go",
+    "symbol": "detachSQLiteAccountForeignKeys",
+    "detail": "SQL text concatenates non-constant input"
+  },
+  {
+    "rule": "H-4",
+    "path": "database/account_foreign_keys.go",
+    "symbol": "detachSQLiteAccountForeignKeys",
+    "detail": "SQL text concatenates non-constant input"
+  },
+  {
+    "rule": "H-4",
+    "path": "database/account_foreign_keys.go",
+    "symbol": "detachSQLiteAccountForeignKeys",
+    "detail": "SQL text concatenates non-constant input"
+  },
+  {
+    "rule": "H-4",
+    "path": "database/account_foreign_keys.go",
+    "symbol": "detachSQLiteAccountForeignKeys",
+    "detail": "SQL text concatenates non-constant input"
+  },
+  {
+    "rule": "H-4",
+    "path": "database/account_foreign_keys.go",
+    "symbol": "detachSQLiteAccountForeignKeys",
+    "detail": "SQL text concatenates non-constant input"
+  },
+  {
+    "rule": "H-4",
+    "path": "database/account_foreign_keys.go",
+    "symbol": "detachSQLiteAccountForeignKeys",
+    "detail": "SQL text concatenates non-constant input"
+  },
+  {
+    "rule": "H-4",
+    "path": "database/account_foreign_keys.go",
+    "symbol": "withoutAccountForeignKey",
+    "detail": "SQL text concatenates non-constant input"
+  },
+  {
+    "rule": "H-4",
+    "path": "database/account_foreign_keys.go",
+    "symbol": "withoutAccountForeignKey",
+    "detail": "SQL text concatenates non-constant input"
+  },
+  {
+    "rule": "H-4",
+    "path": "database/account_foreign_keys.go",
+    "symbol": "withoutAccountForeignKey",
+    "detail": "SQL text concatenates non-constant input"
+  },
+  {
+    "rule": "H-4",
+    "path": "database/account_foreign_keys.go",
+    "symbol": "withoutAccountForeignKey",
+    "detail": "SQL text concatenates non-constant input"
+  },
+  {
+    "rule": "H-4",
+    "path": "database/account_foreign_keys.go",
+    "symbol": "withoutAccountForeignKey",
+    "detail": "SQL text concatenates non-constant input"
+  },
+  {
+    "rule": "H-4",
+    "path": "database/migrations/20261116000100_enable_sqlite_wal.go",
+    "symbol": "journalMode",
+    "detail": "SQL argument contains non-constant string interpolation"
+  },
+  {
+    "rule": "H-4",
+    "path": "database/postgres_indexes.go",
+    "symbol": "dropPostgresIndexes",
+    "detail": "SQL text concatenates non-constant input"
+  },
+  {
+    "rule": "H-4",
+    "path": "database/postgres_indexes.go",
+    "symbol": "ensurePostgresIndexes",
+    "detail": "SQL text concatenates non-constant input"
+  },
+  {
+    "rule": "H-4",
+    "path": "database/postgres_indexes.go",
+    "symbol": "ensurePostgresIndexes",
+    "detail": "SQL text concatenates non-constant input"
+  },
+  {
+    "rule": "H-4",
+    "path": "database/postgres_indexes.go",
+    "symbol": "ensurePostgresIndexes",
+    "detail": "SQL text concatenates non-constant input"
+  },
+  {
+    "rule": "H-4",
+    "path": "database/postgres_indexes.go",
+    "symbol": "ensurePostgresIndexes",
+    "detail": "SQL text concatenates non-constant input"
+  },
+  {
+    "rule": "H-4",
+    "path": "database/postgres_indexes.go",
+    "symbol": "ensurePostgresIndexes",
+    "detail": "SQL text concatenates non-constant input"
+  },
+  {
+    "rule": "H-4",
+    "path": "database/postgres_indexes.go",
+    "symbol": "ensurePostgresIndexes",
+    "detail": "SQL text concatenates non-constant input"
+  },
+  {
+    "rule": "H-4",
+    "path": "database/postgres_indexes.go",
+    "symbol": "ensurePostgresIndexes",
+    "detail": "SQL text concatenates non-constant input"
+  },
+  {
+    "rule": "H-4",
+    "path": "database/tenant.go",
+    "symbol": "TenantDB.Table",
+    "detail": "SQL argument contains non-constant string interpolation"
+  },
+  {
+    "rule": "H-4",
+    "path": "fieldstore/store.go",
+    "symbol": "Store.Erase",
+    "detail": "SQL argument contains non-constant string interpolation"
+  },
+  {
+    "rule": "H-4",
+    "path": "fieldstore/store.go",
+    "symbol": "Store.Erase",
+    "detail": "SQL text concatenates non-constant input"
+  },
+  {
+    "rule": "H-4",
+    "path": "fieldstore/store.go",
+    "symbol": "Store.Erase",
+    "detail": "SQL text concatenates non-constant input"
+  },
+  {
+    "rule": "H-4",
+    "path": "fieldstore/store.go",
+    "symbol": "Store.Save",
+    "detail": "SQL argument contains non-constant string interpolation"
+  },
+  {
+    "rule": "H-4",
+    "path": "fieldstore/store.go",
+    "symbol": "Store.Save",
+    "detail": "SQL argument contains non-constant string interpolation"
+  },
+  {
+    "rule": "H-4",
+    "path": "fieldstore/store.go",
+    "symbol": "Store.Save",
+    "detail": "SQL text concatenates non-constant input"
+  },
+  {
+    "rule": "H-4",
+    "path": "fieldstore/store.go",
+    "symbol": "Store.Save",
+    "detail": "SQL text concatenates non-constant input"
+  },
+  {
+    "rule": "H-4",
+    "path": "fieldstore/store.go",
+    "symbol": "Store.Save",
+    "detail": "SQL text concatenates non-constant input"
+  },
+  {
+    "rule": "H-4",
+    "path": "fieldstore/store.go",
+    "symbol": "Store.Save",
+    "detail": "SQL text concatenates non-constant input"
+  },
+  {
+    "rule": "H-4",
+    "path": "fieldstore/store.go",
+    "symbol": "Store.Save",
+    "detail": "SQL text concatenates non-constant input"
+  },
+  {
+    "rule": "H-4",
+    "path": "fieldstore/store.go",
+    "symbol": "Store.Save",
+    "detail": "SQL text concatenates non-constant input"
+  },
+  {
+    "rule": "H-4",
+    "path": "fieldstore/store.go",
+    "symbol": "Store.SaveForm",
+    "detail": "SQL argument contains non-constant string interpolation"
+  },
+  {
+    "rule": "H-4",
+    "path": "fieldstore/store.go",
+    "symbol": "Store.SaveForm",
+    "detail": "SQL text concatenates non-constant input"
+  },
+  {
+    "rule": "H-4",
+    "path": "fieldstore/store.go",
+    "symbol": "Store.SaveForm",
+    "detail": "SQL text concatenates non-constant input"
+  },
+  {
+    "rule": "H-4",
+    "path": "fieldstore/store.go",
+    "symbol": "Store.Values",
+    "detail": "SQL argument contains non-constant string interpolation"
+  },
+  {
+    "rule": "H-4",
+    "path": "fieldstore/store.go",
+    "symbol": "Store.Values",
+    "detail": "SQL text concatenates non-constant input"
+  },
+  {
+    "rule": "H-4",
+    "path": "fieldstore/store.go",
+    "symbol": "Store.Values",
+    "detail": "SQL text concatenates non-constant input"
+  },
+  {
+    "rule": "H-4",
+    "path": "fieldstore/store.go",
+    "symbol": "Store.formWhere",
+    "detail": "SQL argument contains non-constant string interpolation"
+  },
+  {
+    "rule": "H-4",
+    "path": "fieldstore/store.go",
+    "symbol": "Store.formWhere",
+    "detail": "SQL text concatenates non-constant input"
+  },
+  {
+    "rule": "H-4",
+    "path": "fieldstore/store.go",
+    "symbol": "Store.formWhere",
+    "detail": "SQL text concatenates non-constant input"
+  },
+  {
+    "rule": "H-4",
+    "path": "fieldstore/store.go",
+    "symbol": "Store.formWhere",
+    "detail": "SQL text concatenates non-constant input"
+  },
+  {
+    "rule": "H-4",
+    "path": "fieldstore/store.go",
+    "symbol": "Store.formWhere",
+    "detail": "SQL text concatenates non-constant input"
+  },
+  {
+    "rule": "H-4",
+    "path": "http/register_query.go",
+    "symbol": "ReadRegister",
+    "detail": "SQL argument contains non-constant string interpolation"
+  },
+  {
+    "rule": "H-4",
+    "path": "http/register_query.go",
+    "symbol": "ReadRegister",
+    "detail": "SQL argument contains non-constant string interpolation"
+  },
+  {
+    "rule": "H-4",
+    "path": "workspace/database/repositories/member_workspace_preferences.go",
+    "symbol": "upsertTenantPin",
+    "detail": "SQL argument contains non-constant string interpolation"
+  },
+  {
+    "rule": "H-4",
+    "path": "workspace/database/repositories/member_workspace_preferences.go",
+    "symbol": "upsertTenantPin",
+    "detail": "SQL text concatenates non-constant input"
+  },
+  {
+    "rule": "H-4",
+    "path": "workspace/database/repositories/member_workspace_preferences.go",
+    "symbol": "upsertTenantPin",
+    "detail": "SQL text concatenates non-constant input"
+  },
+  {
+    "rule": "H-4",
+    "path": "workspace/database/repositories/member_workspace_preferences.go",
+    "symbol": "upsertTenantPin",
+    "detail": "SQL text concatenates non-constant input"
+  },
+  {
+    "rule": "H-4",
+    "path": "workspace/database/repositories/member_workspace_preferences.go",
+    "symbol": "upsertTenantSetting",
+    "detail": "SQL argument contains non-constant string interpolation"
+  },
+  {
+    "rule": "H-4",
+    "path": "workspace/database/repositories/member_workspace_preferences.go",
+    "symbol": "upsertTenantSetting",
+    "detail": "SQL text concatenates non-constant input"
+  },
+  {
+    "rule": "H-4",
+    "path": "workspace/database/repositories/member_workspace_preferences.go",
+    "symbol": "upsertTenantSetting",
+    "detail": "SQL text concatenates non-constant input"
+  },
+  {
+    "rule": "H-4",
+    "path": "workspace/database/repositories/member_workspace_preferences.go",
+    "symbol": "upsertTenantSetting",
+    "detail": "SQL text concatenates non-constant input"
+  },
+  {
+    "rule": "H-4",
+    "path": "workspace/database/repositories/member_workspace_preferences.go",
+    "symbol": "upsertTenantVisit",
+    "detail": "SQL argument contains non-constant string interpolation"
+  },
+  {
+    "rule": "H-4",
+    "path": "workspace/database/repositories/member_workspace_preferences.go",
+    "symbol": "upsertTenantVisit",
+    "detail": "SQL text concatenates non-constant input"
+  },
+  {
+    "rule": "H-4",
+    "path": "workspace/database/repositories/member_workspace_preferences.go",
+    "symbol": "upsertTenantVisit",
+    "detail": "SQL text concatenates non-constant input"
+  },
+  {
+    "rule": "H-4",
+    "path": "workspace/database/repositories/member_workspace_preferences.go",
+    "symbol": "upsertTenantVisit",
+    "detail": "SQL text concatenates non-constant input"
+  },
+  {
+    "rule": "H-4",
+    "path": "workspace/database/repositories/pin_preferences.go",
+    "symbol": "lockedSettings",
+    "detail": "SQL argument contains non-constant string interpolation"
+  },
+  {
+    "rule": "H-4",
+    "path": "workspace/database/repositories/pin_preferences.go",
+    "symbol": "lockedSettings",
+    "detail": "SQL text concatenates non-constant input"
+  },
+  {
+    "rule": "H-4",
+    "path": "workspace/database/repositories/pin_preferences.go",
+    "symbol": "lockedSettings",
+    "detail": "SQL text concatenates non-constant input"
+  },
+  {
+    "rule": "H-4",
+    "path": "workspace/database/repositories/pin_preferences.go",
+    "symbol": "lockedTenantSettings",
+    "detail": "SQL argument contains non-constant string interpolation"
+  },
+  {
+    "rule": "H-4",
+    "path": "workspace/database/repositories/pin_preferences.go",
+    "symbol": "lockedTenantSettings",
+    "detail": "SQL text concatenates non-constant input"
+  },
+  {
+    "rule": "H-4",
+    "path": "workspace/database/repositories/pin_preferences.go",
+    "symbol": "lockedTenantSettings",
+    "detail": "SQL text concatenates non-constant input"
+  },
+  {
+    "rule": "H-4",
+    "path": "workspace/database/repositories/pin_preferences.go",
+    "symbol": "updatePins",
+    "detail": "SQL argument contains non-constant string interpolation"
+  },
+  {
+    "rule": "H-4",
+    "path": "workspace/database/repositories/pin_preferences.go",
+    "symbol": "updatePins",
+    "detail": "SQL text concatenates non-constant input"
+  },
+  {
+    "rule": "H-4",
+    "path": "workspace/database/repositories/pin_preferences.go",
+    "symbol": "updatePins",
+    "detail": "SQL text concatenates non-constant input"
+  },
+  {
+    "rule": "H-4",
+    "path": "workspace/database/repositories/workspace_preferences.go",
+    "symbol": "upsertSetting",
+    "detail": "SQL argument contains non-constant string interpolation"
+  },
+  {
+    "rule": "H-4",
+    "path": "workspace/database/repositories/workspace_preferences.go",
+    "symbol": "upsertSetting",
+    "detail": "SQL text concatenates non-constant input"
+  },
+  {
+    "rule": "H-4",
+    "path": "workspace/database/repositories/workspace_preferences.go",
+    "symbol": "upsertSetting",
+    "detail": "SQL text concatenates non-constant input"
+  },
+  {
+    "rule": "H-4",
+    "path": "workspace/database/repositories/workspace_preferences.go",
+    "symbol": "upsertVisit",
+    "detail": "SQL argument contains non-constant string interpolation"
+  },
+  {
+    "rule": "H-4",
+    "path": "workspace/database/repositories/workspace_preferences.go",
+    "symbol": "upsertVisit",
+    "detail": "SQL text concatenates non-constant input"
+  },
+  {
+    "rule": "H-4",
+    "path": "workspace/database/repositories/workspace_preferences.go",
+    "symbol": "upsertVisit",
+    "detail": "SQL text concatenates non-constant input"
+  }
+]

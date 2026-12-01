@@ -1,0 +1,194 @@
+[
+  {
+    "rule": "F-2",
+    "path": "cmd/gorazana",
+    "symbol": "package",
+    "detail": "package directory exceeds the maximum of 15 non-test Go files"
+  },
+  {
+    "rule": "F-2",
+    "path": "console/moduletools/catalogue",
+    "symbol": "package",
+    "detail": "package directory exceeds the maximum of 15 non-test Go files"
+  },
+  {
+    "rule": "F-2",
+    "path": "console/moduletools/catalogue/command.go",
+    "symbol": "file",
+    "detail": "Go file exceeds the maximum of 600 lines"
+  },
+  {
+    "rule": "F-2",
+    "path": "console/moduletools/moduleops",
+    "symbol": "package",
+    "detail": "package directory exceeds the maximum of 15 non-test Go files"
+  },
+  {
+    "rule": "F-2",
+    "path": "console/moduletools/moduleops/add.go",
+    "symbol": "file",
+    "detail": "Go file exceeds the maximum of 600 lines"
+  },
+  {
+    "rule": "F-2",
+    "path": "console/moduletools/moduleops/upgrade.go",
+    "symbol": "file",
+    "detail": "Go file exceeds the maximum of 600 lines"
+  },
+  {
+    "rule": "F-2",
+    "path": "console/moduletools/moduleops/upgrade_test.go",
+    "symbol": "file",
+    "detail": "Go file exceeds the maximum of 600 lines"
+  },
+  {
+    "rule": "F-2",
+    "path": "console/moduletools/purge/purge.go",
+    "symbol": "file",
+    "detail": "Go file exceeds the maximum of 600 lines"
+  },
+  {
+    "rule": "F-2",
+    "path": "console/moduletools/purge/purge_test.go",
+    "symbol": "file",
+    "detail": "Go file exceeds the maximum of 600 lines"
+  },
+  {
+    "rule": "F-2",
+    "path": "console/moduletools/setup",
+    "symbol": "package",
+    "detail": "package directory exceeds the maximum of 15 non-test Go files"
+  },
+  {
+    "rule": "F-2",
+    "path": "console/moduletools/setup/wizard.go",
+    "symbol": "file",
+    "detail": "Go file exceeds the maximum of 600 lines"
+  },
+  {
+    "rule": "F-2",
+    "path": "console/moduletools/setup/wizard_test.go",
+    "symbol": "file",
+    "detail": "Go file exceeds the maximum of 600 lines"
+  },
+  {
+    "rule": "F-2",
+    "path": "console/starter_init.go",
+    "symbol": "file",
+    "detail": "Go file exceeds the maximum of 600 lines"
+  },
+  {
+    "rule": "F-2",
+    "path": "contracts",
+    "symbol": "package",
+    "detail": "package directory exceeds the maximum of 15 non-test Go files"
+  },
+  {
+    "rule": "F-2",
+    "path": "contracts/access.go",
+    "symbol": "file",
+    "detail": "Go file exceeds the maximum of 600 lines"
+  },
+  {
+    "rule": "F-2",
+    "path": "database",
+    "symbol": "package",
+    "detail": "package directory exceeds the maximum of 15 non-test Go files"
+  },
+  {
+    "rule": "F-2",
+    "path": "docs/ui/phase0/proof/contract/contract.go",
+    "symbol": "file",
+    "detail": "Go file exceeds the maximum of 600 lines"
+  },
+  {
+    "rule": "F-2",
+    "path": "docs/ui/phase0/proof/contract/validate.go",
+    "symbol": "file",
+    "detail": "Go file exceeds the maximum of 600 lines"
+  },
+  {
+    "rule": "F-2",
+    "path": "facades",
+    "symbol": "package",
+    "detail": "package directory exceeds the maximum of 15 non-test Go files"
+  },
+  {
+    "rule": "F-2",
+    "path": "http",
+    "symbol": "package",
+    "detail": "package directory exceeds the maximum of 15 non-test Go files"
+  },
+  {
+    "rule": "F-2",
+    "path": "http/inertia.go",
+    "symbol": "file",
+    "detail": "Go file exceeds the maximum of 600 lines"
+  },
+  {
+    "rule": "F-2",
+    "path": "internal/apppackages",
+    "symbol": "package",
+    "detail": "package directory exceeds the maximum of 15 non-test Go files"
+  },
+  {
+    "rule": "F-2",
+    "path": "internal/apppackages/manager.go",
+    "symbol": "file",
+    "detail": "Go file exceeds the maximum of 600 lines"
+  },
+  {
+    "rule": "F-2",
+    "path": "internal/appui/host_test.go",
+    "symbol": "file",
+    "detail": "Go file exceeds the maximum of 600 lines"
+  },
+  {
+    "rule": "F-2",
+    "path": "internal/appui/install.go",
+    "symbol": "file",
+    "detail": "Go file exceeds the maximum of 600 lines"
+  },
+  {
+    "rule": "F-2",
+    "path": "module",
+    "symbol": "package",
+    "detail": "package directory exceeds the maximum of 15 non-test Go files"
+  },
+  {
+    "rule": "F-2",
+    "path": "module/api_operations.go",
+    "symbol": "file",
+    "detail": "Go file exceeds the maximum of 600 lines"
+  },
+  {
+    "rule": "F-2",
+    "path": "module/api_operations_test.go",
+    "symbol": "file",
+    "detail": "Go file exceeds the maximum of 600 lines"
+  },
+  {
+    "rule": "F-2",
+    "path": "module/registry.go",
+    "symbol": "file",
+    "detail": "Go file exceeds the maximum of 600 lines"
+  },
+  {
+    "rule": "F-2",
+    "path": "ui/codegen/generate.go",
+    "symbol": "file",
+    "detail": "Go file exceeds the maximum of 600 lines"
+  },
+  {
+    "rule": "F-2",
+    "path": "ui/compile.go",
+    "symbol": "file",
+    "detail": "Go file exceeds the maximum of 600 lines"
+  },
+  {
+    "rule": "F-2",
+    "path": "workspace/usecases/workspace.go",
+    "symbol": "file",
+    "detail": "Go file exceeds the maximum of 600 lines"
+  }
+]

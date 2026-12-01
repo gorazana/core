@@ -1,0 +1,140 @@
+package github.com/gorazana/core/blocks/rules
+const And github.com/gorazana/core/blocks/rules.Join = "and"
+const DateLayout untyped string = "2006-01-02"
+const MaxConditions untyped int = 50
+const MaxDepth untyped int = 3
+const MaxRuleBytes untyped int = 65536
+const MaxValues untyped int = 100
+const Met github.com/gorazana/core/blocks/rules.State = "met"
+const OpAbsent github.com/gorazana/core/blocks/rules.Operator = "absent"
+const OpEq github.com/gorazana/core/blocks/rules.Operator = "eq"
+const OpGt github.com/gorazana/core/blocks/rules.Operator = "gt"
+const OpGte github.com/gorazana/core/blocks/rules.Operator = "gte"
+const OpIn github.com/gorazana/core/blocks/rules.Operator = "in"
+const OpLt github.com/gorazana/core/blocks/rules.Operator = "lt"
+const OpLte github.com/gorazana/core/blocks/rules.Operator = "lte"
+const OpNe github.com/gorazana/core/blocks/rules.Operator = "ne"
+const OpPresent github.com/gorazana/core/blocks/rules.Operator = "present"
+const Or github.com/gorazana/core/blocks/rules.Join = "or"
+const ProblemDepth untyped string = "too_deep"
+const ProblemEmptyGroup untyped string = "empty_group"
+const ProblemFactRequired untyped string = "fact_required"
+const ProblemFactUnknown untyped string = "fact_unavailable"
+const ProblemJoin untyped string = "join"
+const ProblemOperator untyped string = "operator"
+const ProblemOperatorType untyped string = "operator_type"
+const ProblemSubject untyped string = "subject"
+const ProblemTooMany untyped string = "too_many"
+const ProblemValueRequired untyped string = "value_required"
+const ProblemValueType untyped string = "value_type"
+const ProblemValueUnused untyped string = "value_unused"
+const ProblemValuesRequired untyped string = "values_required"
+const ProblemVersion untyped string = "version"
+const ReasonFactMissing untyped string = "fact_missing"
+const ReasonInvalid untyped string = "invalid"
+const ReasonMet untyped string = "met"
+const ReasonUnavailable untyped string = "fact_unavailable"
+const ReasonUnmet untyped string = "unmet"
+const ReasonValueType untyped string = "value_type"
+const TypeBool github.com/gorazana/core/blocks/rules.Type = "bool"
+const TypeChoice github.com/gorazana/core/blocks/rules.Type = "choice"
+const TypeDate github.com/gorazana/core/blocks/rules.Type = "date"
+const TypeNumber github.com/gorazana/core/blocks/rules.Type = "number"
+const TypeText github.com/gorazana/core/blocks/rules.Type = "text"
+const Unknown github.com/gorazana/core/blocks/rules.State = "unknown"
+const Unmet github.com/gorazana/core/blocks/rules.State = "unmet"
+const Version untyped int = 1
+field Condition.Fact string `json:"fact"`
+field Condition.Op github.com/gorazana/core/blocks/rules.Operator `json:"op"`
+field Condition.Value string `json:"value,omitempty"`
+field Condition.Values []string `json:"values,omitempty"`
+field Fact.Choices []string `json:"choices,omitempty"`
+field Fact.Description string `json:"description"`
+field Fact.Key string `json:"key"`
+field Fact.Subjects []string `json:"subjects,omitempty"`
+field Fact.Type github.com/gorazana/core/blocks/rules.Type `json:"type"`
+field Group.Conditions []github.com/gorazana/core/blocks/rules.Condition `json:"conditions,omitempty"`
+field Group.Groups []github.com/gorazana/core/blocks/rules.Group `json:"groups,omitempty"`
+field Group.Join github.com/gorazana/core/blocks/rules.Join `json:"join"`
+field Outcome.Reasons []github.com/gorazana/core/blocks/rules.Reason `json:"reasons"`
+field Outcome.State github.com/gorazana/core/blocks/rules.State `json:"state"`
+field Problem.Code string `json:"code"`
+field Problem.Fact string `json:"fact,omitempty"`
+field Problem.Path string `json:"path"`
+field Reason.Absent bool `json:"absent,omitempty"`
+field Reason.Code string `json:"code"`
+field Reason.Fact string `json:"fact"`
+field Reason.Op github.com/gorazana/core/blocks/rules.Operator `json:"op"`
+field Reason.Path string `json:"path"`
+field Reason.State github.com/gorazana/core/blocks/rules.State `json:"state"`
+field Reason.Value string `json:"value,omitempty"`
+field Rule.Version int `json:"version"`
+field Rule.When github.com/gorazana/core/blocks/rules.Group `json:"when"`
+field Subject.ID string `json:"id"`
+field Subject.Kind string `json:"kind"`
+field Value.Absent bool `json:"absent,omitempty"`
+field Value.Text string `json:"text,omitempty"`
+field-order Condition: Fact, Op, Value, Values
+field-order Fact: Key, Type, Description, Subjects, Choices
+field-order Group: Join, Conditions, Groups
+field-order Outcome: State, Reasons
+field-order Problem: Path, Fact, Code
+field-order Reason: Path, Fact, Op, State, Code, Value, Absent
+field-order Registry:
+field-order Rule: Version, When
+field-order Subject: Kind, ID
+field-order Value: Text, Absent
+func Absent() github.com/gorazana/core/blocks/rules.Value
+func All(...github.com/gorazana/core/blocks/rules.Condition) github.com/gorazana/core/blocks/rules.Rule
+func AnyOf(...github.com/gorazana/core/blocks/rules.Condition) github.com/gorazana/core/blocks/rules.Rule
+func Bool(bool) github.com/gorazana/core/blocks/rules.Value
+func Date(time.Time) github.com/gorazana/core/blocks/rules.Value
+func Evaluate(github.com/gorazana/core/blocks/rules.Rule, github.com/gorazana/core/blocks/rules.Lookup, github.com/gorazana/core/blocks/rules.Facts) github.com/gorazana/core/blocks/rules.Outcome
+func EvaluateGroup(github.com/gorazana/core/blocks/rules.Group, github.com/gorazana/core/blocks/rules.Lookup, github.com/gorazana/core/blocks/rules.Facts) github.com/gorazana/core/blocks/rules.Outcome
+func NewRegistry(...github.com/gorazana/core/blocks/rules.Fact) (*github.com/gorazana/core/blocks/rules.Registry, error)
+func Number(float64) github.com/gorazana/core/blocks/rules.Value
+func Operators() []github.com/gorazana/core/blocks/rules.Operator
+func OperatorsFor(github.com/gorazana/core/blocks/rules.Type) []github.com/gorazana/core/blocks/rules.Operator
+func Owner(string) string
+func Parse([]byte) (github.com/gorazana/core/blocks/rules.Rule, error)
+func Text(string) github.com/gorazana/core/blocks/rules.Value
+func Types() []github.com/gorazana/core/blocks/rules.Type
+func ValidFactKey(string) bool
+func Validate(github.com/gorazana/core/blocks/rules.Rule, github.com/gorazana/core/blocks/rules.Lookup, string) github.com/gorazana/core/blocks/rules.Problems
+func ValidateGroup(github.com/gorazana/core/blocks/rules.Group, github.com/gorazana/core/blocks/rules.Lookup, string) github.com/gorazana/core/blocks/rules.Problems
+method *Registry.Facts() []github.com/gorazana/core/blocks/rules.Fact
+method *Registry.ForSubject(string) []github.com/gorazana/core/blocks/rules.Fact
+method *Registry.Lookup(string) (github.com/gorazana/core/blocks/rules.Fact, bool)
+method *Registry.Register(github.com/gorazana/core/blocks/rules.Fact) error
+method Fact.AppliesTo(string) bool
+method Fact.Validate() error
+method Group.Empty() bool
+method Group.FactKeys() []string
+method Lookups.Lookup(string) (github.com/gorazana/core/blocks/rules.Fact, bool)
+method Outcome.Met() bool
+method Problem.Error() string
+method Problems.Err() error
+method Problems.Error() string
+method Problems.OnlyUnavailable() bool
+method Rule.FactKeys() []string
+method Rule.Marshal() ([]byte, error)
+method Subject.Valid() bool
+type Condition struct
+type Fact struct
+type Facts map[string]github.com/gorazana/core/blocks/rules.Value
+type Group struct
+type Join string
+type Lookup interface{Lookup(key string) (github.com/gorazana/core/blocks/rules.Fact, bool)}
+type Lookups []github.com/gorazana/core/blocks/rules.Lookup
+type Operator string
+type Outcome struct
+type Problem struct
+type Problems []github.com/gorazana/core/blocks/rules.Problem
+type Reason struct
+type Registry struct
+type Rule struct
+type State string
+type Subject struct
+type Type string
+type Value struct
+var ErrInvalidJSON error

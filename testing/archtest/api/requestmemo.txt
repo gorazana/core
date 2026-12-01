@@ -1,0 +1,17 @@
+package github.com/gorazana/core/requestmemo
+const MaxValues untyped int = 1024
+field Key.Extra string
+field Key.Name string
+field Key.User uint
+field-order Key: Name, User, Extra
+field-order Memo:
+func ContextKey() any
+func Forget(context.Context)
+func From(context.Context) *github.com/gorazana/core/requestmemo.Memo
+func KeyFor(context.Context, string, uint, string) github.com/gorazana/core/requestmemo.Key
+func Load[T any](context.Context, github.com/gorazana/core/requestmemo.Key, func(context.Context) (T, error)) (T, error)
+func New() *github.com/gorazana/core/requestmemo.Memo
+func With(context.Context) context.Context
+method *Memo.Forget()
+type Key struct
+type Memo struct

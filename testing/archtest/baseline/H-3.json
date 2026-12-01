@@ -1,0 +1,182 @@
+[
+  {
+    "rule": "H-3",
+    "path": "authz/permissionset/permissionset.go",
+    "symbol": "Cache",
+    "detail": "long-lived mutex has no documented process-local scope"
+  },
+  {
+    "rule": "H-3",
+    "path": "brand/previews.go",
+    "symbol": "Previews",
+    "detail": "long-lived mutex has no documented process-local scope"
+  },
+  {
+    "rule": "H-3",
+    "path": "console/drain.go",
+    "symbol": "Drain",
+    "detail": "long-lived mutex has no documented process-local scope"
+  },
+  {
+    "rule": "H-3",
+    "path": "console/module_ops.go",
+    "symbol": "interruptible",
+    "detail": "long-lived mutex has no documented process-local scope"
+  },
+  {
+    "rule": "H-3",
+    "path": "console/supervise/supervise.go",
+    "symbol": "lineWriter",
+    "detail": "long-lived mutex has no documented process-local scope"
+  },
+  {
+    "rule": "H-3",
+    "path": "console/supervise/supervise.go",
+    "symbol": "lockedWriter",
+    "detail": "long-lived mutex has no documented process-local scope"
+  },
+  {
+    "rule": "H-3",
+    "path": "contracts/finance/financetest/receivables.go",
+    "symbol": "Receivables",
+    "detail": "long-lived mutex has no documented process-local scope"
+  },
+  {
+    "rule": "H-3",
+    "path": "contracts/hr/hrtest/hrtest.go",
+    "symbol": "Workforce",
+    "detail": "long-lived mutex has no documented process-local scope"
+  },
+  {
+    "rule": "H-3",
+    "path": "contracts/pipelines/pipelinestest/pipelinestest.go",
+    "symbol": "Registry",
+    "detail": "long-lived mutex has no documented process-local scope"
+  },
+  {
+    "rule": "H-3",
+    "path": "contracts/pipelines/pipelinestest/pipelinestest.go",
+    "symbol": "Target",
+    "detail": "long-lived mutex has no documented process-local scope"
+  },
+  {
+    "rule": "H-3",
+    "path": "contracts/services/servicestest/servicestest.go",
+    "symbol": "Fees",
+    "detail": "long-lived mutex has no documented process-local scope"
+  },
+  {
+    "rule": "H-3",
+    "path": "contracts/services/servicestest/servicestest.go",
+    "symbol": "Participants",
+    "detail": "long-lived mutex has no documented process-local scope"
+  },
+  {
+    "rule": "H-3",
+    "path": "contracts/teaching/teachingtest/marks.go",
+    "symbol": "Marks",
+    "detail": "long-lived mutex has no documented process-local scope"
+  },
+  {
+    "rule": "H-3",
+    "path": "database/availability.go",
+    "symbol": "Limiter",
+    "detail": "long-lived mutex has no documented process-local scope"
+  },
+  {
+    "rule": "H-3",
+    "path": "database/orm.go",
+    "symbol": "connectionMu",
+    "detail": "package mutex has no documented process-local scope"
+  },
+  {
+    "rule": "H-3",
+    "path": "database/queryaudit.go",
+    "symbol": "QueryCounter",
+    "detail": "long-lived mutex has no documented process-local scope"
+  },
+  {
+    "rule": "H-3",
+    "path": "facades/config_guard.go",
+    "symbol": "configGuardCreation",
+    "detail": "package mutex has no documented process-local scope"
+  },
+  {
+    "rule": "H-3",
+    "path": "facades/config_guard.go",
+    "symbol": "configGuardHolder",
+    "detail": "long-lived mutex has no documented process-local scope"
+  },
+  {
+    "rule": "H-3",
+    "path": "facades/config_guard.go",
+    "symbol": "configWriteState",
+    "detail": "long-lived mutex has no documented process-local scope"
+  },
+  {
+    "rule": "H-3",
+    "path": "filesystem/disk.go",
+    "symbol": "resolving",
+    "detail": "package mutex has no documented process-local scope"
+  },
+  {
+    "rule": "H-3",
+    "path": "http/frontend.go",
+    "symbol": "frontendNoticeMu",
+    "detail": "package mutex has no documented process-local scope"
+  },
+  {
+    "rule": "H-3",
+    "path": "http/server/server.go",
+    "symbol": "ServerRunner",
+    "detail": "long-lived mutex has no documented process-local scope"
+  },
+  {
+    "rule": "H-3",
+    "path": "internal/clioutput/capture.go",
+    "symbol": "captureStream",
+    "detail": "long-lived mutex has no documented process-local scope"
+  },
+  {
+    "rule": "H-3",
+    "path": "internal/clioutput/run.go",
+    "symbol": "outputTail",
+    "detail": "long-lived mutex has no documented process-local scope"
+  },
+  {
+    "rule": "H-3",
+    "path": "module/frozen.go",
+    "symbol": "frozenLists",
+    "detail": "long-lived mutex has no documented process-local scope"
+  },
+  {
+    "rule": "H-3",
+    "path": "readsource/registry.go",
+    "symbol": "Registry",
+    "detail": "long-lived mutex has no documented process-local scope"
+  },
+  {
+    "rule": "H-3",
+    "path": "requestmemo/requestmemo.go",
+    "symbol": "Memo",
+    "detail": "long-lived mutex has no documented process-local scope"
+  },
+  {
+    "rule": "H-3",
+    "path": "target/jobs.go",
+    "symbol": "jobRunner",
+    "detail": "long-lived mutex has no documented process-local scope"
+  },
+  {
+    "rule": "H-3",
+    "path": "target/target.go",
+    "symbol": "Registry",
+    "detail": "long-lived mutex has no documented process-local scope"
+  },
+  {
+    "rule": "H-3",
+    "path": "workspace/registry.go",
+    "symbol": "Registry",
+    "detail": "long-lived mutex has no documented process-local scope"
+  }
+]

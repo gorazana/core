@@ -1,0 +1,44 @@
+[
+  {
+    "rule": "C-4",
+    "path": "contracts/facts/rule_facts.go",
+    "symbol": "file",
+    "detail": "port package has no fake implementation"
+  },
+  {
+    "rule": "C-4",
+    "path": "contracts/finance/receivables.go",
+    "symbol": "file",
+    "detail": "port package has no fake implementation"
+  },
+  {
+    "rule": "C-4",
+    "path": "contracts/hr/people.go",
+    "symbol": "file",
+    "detail": "port package has no fake implementation"
+  },
+  {
+    "rule": "C-4",
+    "path": "contracts/pipelines/targets.go",
+    "symbol": "file",
+    "detail": "port package has no fake implementation"
+  },
+  {
+    "rule": "C-4",
+    "path": "contracts/services/participants.go",
+    "symbol": "file",
+    "detail": "port package has no fake implementation"
+  },
+  {
+    "rule": "C-4",
+    "path": "contracts/teaching/results.go",
+    "symbol": "file",
+    "detail": "port package has no fake implementation"
+  },
+  {
+    "rule": "C-4",
+    "path": "contracts/workspace.go",
+    "symbol": "file",
+    "detail": "port package has no fake implementation"
+  }
+]

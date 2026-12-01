@@ -1,0 +1,60 @@
+package github.com/gorazana/core/blocks/money
+const Ceiling github.com/gorazana/core/blocks/money.Rounding = 6
+const Down github.com/gorazana/core/blocks/money.Rounding = 3
+const Floor github.com/gorazana/core/blocks/money.Rounding = 5
+const HalfDown github.com/gorazana/core/blocks/money.Rounding = 2
+const HalfEven github.com/gorazana/core/blocks/money.Rounding = 1
+const HalfUp github.com/gorazana/core/blocks/money.Rounding = 0
+const Up github.com/gorazana/core/blocks/money.Rounding = 4
+field Currency.Code string
+field Currency.Exponent int
+field FormatOptions.Code string
+field FormatOptions.Group string
+field FormatOptions.Point string
+field Money.Currency string
+field Money.Minor int64
+field-order Currency: Code, Exponent
+field-order FormatOptions: Point, Group, Code
+field-order Money: Minor, Currency
+func Currencies() []github.com/gorazana/core/blocks/money.Currency
+func Exponent(string) (int, bool)
+func FromMinor(int64, string) (github.com/gorazana/core/blocks/money.Money, error)
+func Known(string) bool
+func Lookup(string) (github.com/gorazana/core/blocks/money.Currency, bool)
+func MustFromMinor(int64, string) github.com/gorazana/core/blocks/money.Money
+func Parse(string, string) (github.com/gorazana/core/blocks/money.Money, error)
+func ParseRound(string, string, github.com/gorazana/core/blocks/money.Rounding) (github.com/gorazana/core/blocks/money.Money, error)
+func Sum(string, ...github.com/gorazana/core/blocks/money.Money) (github.com/gorazana/core/blocks/money.Money, error)
+func ValidCode(string) bool
+func Zero(string) (github.com/gorazana/core/blocks/money.Money, error)
+method *Money.UnmarshalJSON([]byte) error
+method Money.Abs() github.com/gorazana/core/blocks/money.Money
+method Money.Add(github.com/gorazana/core/blocks/money.Money) (github.com/gorazana/core/blocks/money.Money, error)
+method Money.Allocate(...int64) ([]github.com/gorazana/core/blocks/money.Money, error)
+method Money.Cmp(github.com/gorazana/core/blocks/money.Money) (int, error)
+method Money.Decimal() string
+method Money.Equal(github.com/gorazana/core/blocks/money.Money) bool
+method Money.Format(github.com/gorazana/core/blocks/money.FormatOptions) string
+method Money.GreaterThan(github.com/gorazana/core/blocks/money.Money) bool
+method Money.IsZero() bool
+method Money.LessThan(github.com/gorazana/core/blocks/money.Money) bool
+method Money.MarshalJSON() ([]byte, error)
+method Money.Mul(int64) (github.com/gorazana/core/blocks/money.Money, error)
+method Money.MulRatio(int64, int64, github.com/gorazana/core/blocks/money.Rounding) (github.com/gorazana/core/blocks/money.Money, error)
+method Money.Neg() github.com/gorazana/core/blocks/money.Money
+method Money.RoundToIncrement(int64, github.com/gorazana/core/blocks/money.Rounding) (github.com/gorazana/core/blocks/money.Money, error)
+method Money.Sign() int
+method Money.Split(int) ([]github.com/gorazana/core/blocks/money.Money, error)
+method Money.String() string
+method Money.Sub(github.com/gorazana/core/blocks/money.Money) (github.com/gorazana/core/blocks/money.Money, error)
+method Money.Valid() bool
+type Currency struct
+type FormatOptions struct
+type Money struct
+type Rounding int
+var ErrCurrencyMismatch error
+var ErrOverflow error
+var ErrPrecision error
+var ErrRatios error
+var ErrSyntax error
+var ErrUnknownCurrency error

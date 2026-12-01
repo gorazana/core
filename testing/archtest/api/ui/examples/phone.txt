@@ -1,0 +1,14 @@
+package github.com/gorazana/core/ui/examples/phone
+field PhoneOptions.International bool `json:"international"`
+field PhoneOptions.Region string `json:"region" ui:"pattern=^[A-Z]{2}$;minlen=2;maxlen=2"`
+field PhoneOptions.Regions *github.com/gorazana/core/ui/examples/phone.RegionOptions `json:"regions,omitempty"`
+field RegionOptions.Excluded []string `json:"excluded" ui:"minlen=0"`
+field RegionOptions.Preferred []string `json:"preferred,omitempty" ui:"minlen=1"`
+field RegionOptions.Recent []string `json:"recent"`
+field RegionOptions.Suggested *[]string `json:"suggested" ui:"minlen=1"`
+field RegionOptions.Supported []string `json:"supported" ui:"minlen=1"`
+field-order PhoneOptions: Region, International, Regions
+field-order RegionOptions: Supported, Suggested, Excluded, Recent, Preferred
+type PhoneOptions struct
+type RegionOptions struct
+var Field github.com/gorazana/core/ui.Type[github.com/gorazana/core/ui/examples/phone.PhoneOptions]

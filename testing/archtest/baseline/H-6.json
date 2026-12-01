@@ -1,0 +1,79 @@
+[
+  {
+    "rule": "H-6",
+    "path": "brand/previews.go",
+    "symbol": "*Previews.now",
+    "detail": "time.Now bypasses an injected clock",
+    "warning": true
+  },
+  {
+    "rule": "H-6",
+    "path": "fieldstore/store.go",
+    "symbol": "Store.now",
+    "detail": "time.Now bypasses an injected clock",
+    "warning": true
+  },
+  {
+    "rule": "H-6",
+    "path": "requestcontext/requestcontext.go",
+    "symbol": "*detached.Err",
+    "detail": "time.Now bypasses an injected clock",
+    "warning": true
+  },
+  {
+    "rule": "H-6",
+    "path": "session/database.go",
+    "symbol": "*Database.Gc",
+    "detail": "time.Now bypasses an injected clock",
+    "warning": true
+  },
+  {
+    "rule": "H-6",
+    "path": "session/database.go",
+    "symbol": "*Database.Read",
+    "detail": "time.Now bypasses an injected clock",
+    "warning": true
+  },
+  {
+    "rule": "H-6",
+    "path": "session/database.go",
+    "symbol": "*Database.Write",
+    "detail": "time.Now bypasses an injected clock",
+    "warning": true
+  },
+  {
+    "rule": "H-6",
+    "path": "workspace/database/repositories/pin_preferences.go",
+    "symbol": "lockedSettings",
+    "detail": "time.Now bypasses an injected clock",
+    "warning": true
+  },
+  {
+    "rule": "H-6",
+    "path": "workspace/database/repositories/pin_preferences.go",
+    "symbol": "lockedTenantSettings",
+    "detail": "time.Now bypasses an injected clock",
+    "warning": true
+  },
+  {
+    "rule": "H-6",
+    "path": "workspace/database/repositories/pin_preferences.go",
+    "symbol": "storeSettings",
+    "detail": "time.Now bypasses an injected clock",
+    "warning": true
+  },
+  {
+    "rule": "H-6",
+    "path": "workspace/database/repositories/pin_preferences.go",
+    "symbol": "storeTenantSettings",
+    "detail": "time.Now bypasses an injected clock",
+    "warning": true
+  },
+  {
+    "rule": "H-6",
+    "path": "workspace/database/repositories/pin_preferences.go",
+    "symbol": "updatePins",
+    "detail": "time.Now bypasses an injected clock",
+    "warning": true
+  }
+]

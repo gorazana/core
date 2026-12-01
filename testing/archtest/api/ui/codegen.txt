@@ -1,0 +1,13 @@
+package github.com/gorazana/core/ui/codegen
+field Output.Go []byte
+field Output.Manifest []byte
+field Output.TypeScript []byte
+field Spec.Package string
+field Spec.Registry *github.com/gorazana/core/ui.Registry
+field Spec.ResponseNames map[github.com/gorazana/core/ui.PageID]string
+field Spec.RuntimeImport string
+field-order Output: Go, TypeScript, Manifest
+field-order Spec: Package, RuntimeImport, Registry, ResponseNames
+func Generate(github.com/gorazana/core/ui/codegen.Spec) (github.com/gorazana/core/ui/codegen.Output, error)
+type Output struct
+type Spec struct

@@ -1,0 +1,113 @@
+package github.com/gorazana/core/blocks/fields
+const DefaultMaxText untyped int = 500
+const ErrChoice untyped string = "choice"
+const ErrDate untyped string = "date"
+const ErrEmail untyped string = "email"
+const ErrMax untyped string = "max"
+const ErrMin untyped string = "min"
+const ErrNumber untyped string = "number"
+const ErrPhone untyped string = "phone"
+const ErrRequired untyped string = "required"
+const ErrTooLong untyped string = "too_long"
+const ErrYesNo untyped string = "yesno"
+const FactPrefix untyped string = "form."
+const MaxChoices untyped int = 100
+const MaxFields untyped int = 200
+const MaxFormBytes untyped int = 262144
+const MaxHelp untyped int = 500
+const MaxLabel untyped int = 120
+const MaxSections untyped int = 30
+const MaxTextLength untyped int = 5000
+const ProblemChoices untyped string = "choices"
+const ProblemDuplicate untyped string = "duplicate"
+const ProblemHelp untyped string = "help"
+const ProblemKey untyped string = "key"
+const ProblemLabel untyped string = "label"
+const ProblemLength untyped string = "max_length"
+const ProblemPlacement untyped string = "placement"
+const ProblemRange untyped string = "range"
+const ProblemRequiredHide untyped string = "required_hidden"
+const ProblemSection untyped string = "section"
+const ProblemShowWhen untyped string = "show_when"
+const ProblemTooMany untyped string = "too_many"
+const ProblemType untyped string = "type"
+const ProblemVersion untyped string = "version"
+const Respondent github.com/gorazana/core/blocks/fields.Audience = "respondent"
+const RestrictedReader github.com/gorazana/core/blocks/fields.Audience = "restricted"
+const Staff github.com/gorazana/core/blocks/fields.Audience = "staff"
+const TypeChoice github.com/gorazana/core/blocks/fields.Type = "choice"
+const TypeDate github.com/gorazana/core/blocks/fields.Type = "date"
+const TypeEmail github.com/gorazana/core/blocks/fields.Type = "email"
+const TypeNumber github.com/gorazana/core/blocks/fields.Type = "number"
+const TypePhone github.com/gorazana/core/blocks/fields.Type = "phone"
+const TypeText github.com/gorazana/core/blocks/fields.Type = "text"
+const TypeYesNo github.com/gorazana/core/blocks/fields.Type = "yesno"
+const Version untyped int = 1
+field Choice.Label string `json:"label"`
+field Choice.Value string `json:"value"`
+field Field.Choices []github.com/gorazana/core/blocks/fields.Choice `json:"choices,omitempty"`
+field Field.Help string `json:"help,omitempty"`
+field Field.Key string `json:"key"`
+field Field.Label string `json:"label"`
+field Field.Max *float64 `json:"max,omitempty"`
+field Field.MaxLength int `json:"max_length,omitempty"`
+field Field.Min *float64 `json:"min,omitempty"`
+field Field.Public bool `json:"public,omitempty"`
+field Field.Required bool `json:"required,omitempty"`
+field Field.Restricted bool `json:"restricted,omitempty"`
+field Field.Sensitive bool `json:"sensitive,omitempty"`
+field Field.ShowWhen *github.com/gorazana/core/blocks/rules.Group `json:"show_when,omitempty"`
+field Field.Type github.com/gorazana/core/blocks/fields.Type `json:"type"`
+field Form.Fields []github.com/gorazana/core/blocks/fields.Field `json:"fields"`
+field Form.Sections []github.com/gorazana/core/blocks/fields.Section `json:"sections"`
+field Form.Version int `json:"version"`
+field Problem.Code string `json:"code"`
+field Problem.Detail string `json:"detail,omitempty"`
+field Problem.Path string `json:"path"`
+field Section.Fields []string `json:"fields"`
+field Section.Help string `json:"help,omitempty"`
+field Section.Key string `json:"key"`
+field Section.Restricted bool `json:"restricted,omitempty"`
+field Section.ShowWhen *github.com/gorazana/core/blocks/rules.Group `json:"show_when,omitempty"`
+field Section.Title string `json:"title"`
+field Target.Key string `json:"key"`
+field Target.Label string `json:"label"`
+field-order Choice: Value, Label
+field-order Field: Key, Type, Label, Help, Required, Public, Restricted, Sensitive, Choices, MaxLength, Min, Max, ShowWhen
+field-order Form: Version, Fields, Sections
+field-order Problem: Path, Code, Detail
+field-order Section: Key, Title, Help, Restricted, Fields, ShowWhen
+field-order Target: Key, Label
+func Parse([]byte) (github.com/gorazana/core/blocks/fields.Form, error)
+func Types() []github.com/gorazana/core/blocks/fields.Type
+func ValidAudience(github.com/gorazana/core/blocks/fields.Audience) bool
+method Field.CleanValue(string) (string, string)
+method Form.CanSee(string, github.com/gorazana/core/blocks/fields.Audience) bool
+method Form.Clean(map[string]string, github.com/gorazana/core/blocks/fields.Audience) (github.com/gorazana/core/blocks/fields.Values, github.com/gorazana/core/blocks/fields.Errors)
+method Form.FactValues(github.com/gorazana/core/blocks/fields.Values) github.com/gorazana/core/blocks/rules.Facts
+method Form.Facts() []github.com/gorazana/core/blocks/rules.Fact
+method Form.Field(string) (github.com/gorazana/core/blocks/fields.Field, bool)
+method Form.ForAudience(github.com/gorazana/core/blocks/fields.Audience) github.com/gorazana/core/blocks/fields.Form
+method Form.IsEncrypted(string) bool
+method Form.IsRestricted(string) bool
+method Form.Marshal() ([]byte, error)
+method Form.Ordered() []github.com/gorazana/core/blocks/fields.Field
+method Form.Validate() github.com/gorazana/core/blocks/fields.Problems
+method Form.Visible(github.com/gorazana/core/blocks/fields.Values, github.com/gorazana/core/blocks/fields.Audience) []string
+method Problem.Error() string
+method Problems.Err() error
+method Problems.Error() string
+method Target.Owner() string
+method Target.Validate() error
+type Audience string
+type Choice struct
+type Errors map[string]string
+type Field struct
+type Form struct
+type Problem struct
+type Problems []github.com/gorazana/core/blocks/fields.Problem
+type Section struct
+type Target struct
+type Type string
+type Values map[string]string
+var ErrInvalidJSON error

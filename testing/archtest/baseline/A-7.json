@@ -1,0 +1,86 @@
+[
+  {
+    "rule": "A-7",
+    "path": "contracts/finance/financetest/receivables.go",
+    "symbol": "imports",
+    "detail": "production code imports testing package testing"
+  },
+  {
+    "rule": "A-7",
+    "path": "contracts/hr/hrtest/hrtest.go",
+    "symbol": "imports",
+    "detail": "production code imports testing package testing"
+  },
+  {
+    "rule": "A-7",
+    "path": "contracts/pipelines/pipelinestest/pipelinestest.go",
+    "symbol": "imports",
+    "detail": "production code imports testing package testing"
+  },
+  {
+    "rule": "A-7",
+    "path": "contracts/services/servicestest/servicestest.go",
+    "symbol": "imports",
+    "detail": "production code imports testing package testing"
+  },
+  {
+    "rule": "A-7",
+    "path": "contracts/teaching/teachingtest/cohorts.go",
+    "symbol": "imports",
+    "detail": "production code imports testing package testing"
+  },
+  {
+    "rule": "A-7",
+    "path": "contracts/teaching/teachingtest/curriculum.go",
+    "symbol": "imports",
+    "detail": "production code imports testing package testing"
+  },
+  {
+    "rule": "A-7",
+    "path": "contracts/teaching/teachingtest/marks.go",
+    "symbol": "imports",
+    "detail": "production code imports testing package testing"
+  },
+  {
+    "rule": "A-7",
+    "path": "contracts/teaching/teachingtest/results.go",
+    "symbol": "imports",
+    "detail": "production code imports testing package testing"
+  },
+  {
+    "rule": "A-7",
+    "path": "facades/testing.go",
+    "symbol": "imports",
+    "detail": "production code imports testing package github.com/goravel/framework/contracts/testing"
+  },
+  {
+    "rule": "A-7",
+    "path": "http/featuretest/browser.go",
+    "symbol": "imports",
+    "detail": "production code imports testing package testing"
+  },
+  {
+    "rule": "A-7",
+    "path": "http/featuretest/client.go",
+    "symbol": "imports",
+    "detail": "production code imports testing package testing"
+  },
+  {
+    "rule": "A-7",
+    "path": "http/featuretest/vite.go",
+    "symbol": "imports",
+    "detail": "production code imports testing package testing"
+  },
+  {
+    "rule": "A-7",
+    "path": "http/inertiatest/inertiatest.go",
+    "symbol": "imports",
+    "detail": "production code imports testing package testing"
+  },
+  {
+    "rule": "A-7",
+    "path": "http/inertiatest/props_audit.go",
+    "symbol": "imports",
+    "detail": "production code imports testing package testing"
+  }
+]

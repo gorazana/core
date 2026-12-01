@@ -1,0 +1,19 @@
+package github.com/gorazana/core/authz/permissionset
+const MaxSets untyped int = 256
+field-order Cache:
+field-order Key:
+func ContextKey() any
+func Forget(context.Context)
+func From(context.Context) *github.com/gorazana/core/authz/permissionset.Cache
+func KeyFor(context.Context, uint) github.com/gorazana/core/authz/permissionset.Key
+func New() *github.com/gorazana/core/authz/permissionset.Cache
+func With(context.Context) context.Context
+method *Cache.Actor(context.Context, uint, github.com/gorazana/core/authz/permissionset.ActorLoader) (*github.com/gorazana/core/contracts.WorkspaceActor, error)
+method *Cache.Allows(context.Context, uint, string, github.com/gorazana/core/authz/permissionset.Loader) (bool, error)
+method *Cache.Forget()
+method *Cache.Generation() uint64
+method *Cache.Peek(context.Context, uint, string) (bool, bool)
+type ActorLoader func(ctx context.Context, user uint) (*github.com/gorazana/core/contracts.WorkspaceActor, error)
+type Cache struct
+type Key struct
+type Loader func(ctx context.Context, user uint) ([]string, error)

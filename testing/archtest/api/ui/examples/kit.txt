@@ -1,0 +1,35 @@
+package github.com/gorazana/core/ui/examples/kit
+field CommandOptions.Destructive bool `json:"destructive"`
+field NumberColumnOptions.MinimumFraction uint8 `json:"minimumFraction" ui:"min=0;max=6"`
+field OpenPageOptions.PreserveParent bool `json:"preserveParent"`
+field SearchOptions.MinimumLength uint8 `json:"minimumLength" ui:"min=0;max=20"`
+field SecretOptions.Purpose string `json:"purpose" ui:"enum=current_password|new_password"`
+field StatOptions.Value github.com/gorazana/core/ui.Binding `json:"value"`
+field TextColumnOptions.Truncate bool `json:"truncate"`
+field TextOptions.Maximum uint32 `json:"maximum" ui:"min=1;max=500"`
+field TextOptions.Purpose string `json:"purpose" ui:"enum=plain|email|recovery_code"`
+field-order CommandOptions: Destructive
+field-order NumberColumnOptions: MinimumFraction
+field-order OpenPageOptions: PreserveParent
+field-order SearchOptions: MinimumLength
+field-order SecretOptions: Purpose
+field-order StatOptions: Value
+field-order TextColumnOptions: Truncate
+field-order TextOptions: Purpose, Maximum
+func Types() []github.com/gorazana/core/ui.TypeDefinition
+type CommandOptions struct
+type NumberColumnOptions struct
+type OpenPageOptions struct
+type SearchOptions struct
+type SecretOptions struct
+type StatOptions struct
+type TextColumnOptions struct
+type TextOptions struct
+var Command github.com/gorazana/core/ui.Type[github.com/gorazana/core/ui/examples/kit.CommandOptions]
+var NumberColumn github.com/gorazana/core/ui.Type[github.com/gorazana/core/ui/examples/kit.NumberColumnOptions]
+var OpenPage github.com/gorazana/core/ui.Type[github.com/gorazana/core/ui/examples/kit.OpenPageOptions]
+var Search github.com/gorazana/core/ui.Type[github.com/gorazana/core/ui/examples/kit.SearchOptions]
+var Secret github.com/gorazana/core/ui.Type[github.com/gorazana/core/ui/examples/kit.SecretOptions]
+var Stat github.com/gorazana/core/ui.Type[github.com/gorazana/core/ui/examples/kit.StatOptions]
+var Text github.com/gorazana/core/ui.Type[github.com/gorazana/core/ui/examples/kit.TextOptions]
+var TextColumn github.com/gorazana/core/ui.Type[github.com/gorazana/core/ui/examples/kit.TextColumnOptions]

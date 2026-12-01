@@ -1,0 +1,38 @@
+[
+  {
+    "rule": "E-5",
+    "path": "console/commands_filter.go",
+    "symbol": "file",
+    "detail": "Goravel defect shim needs an allow.yaml entry with an upstream issue link"
+  },
+  {
+    "rule": "E-5",
+    "path": "database/driver.go",
+    "symbol": "file",
+    "detail": "Goravel defect shim needs an allow.yaml entry with an upstream issue link"
+  },
+  {
+    "rule": "E-5",
+    "path": "database/schema_columns.go",
+    "symbol": "file",
+    "detail": "Goravel defect shim needs an allow.yaml entry with an upstream issue link"
+  },
+  {
+    "rule": "E-5",
+    "path": "database/sqlite.go",
+    "symbol": "file",
+    "detail": "Goravel defect shim needs an allow.yaml entry with an upstream issue link"
+  },
+  {
+    "rule": "E-5",
+    "path": "database/statementlog.go",
+    "symbol": "file",
+    "detail": "Goravel defect shim needs an allow.yaml entry with an upstream issue link"
+  },
+  {
+    "rule": "E-5",
+    "path": "session/database.go",
+    "symbol": "file",
+    "detail": "Goravel defect shim needs an allow.yaml entry with an upstream issue link"
+  }
+]

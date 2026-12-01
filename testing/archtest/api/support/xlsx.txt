@@ -1,0 +1,28 @@
+package github.com/gorazana/core/support/xlsx
+const MaxCellText untyped int = 32767
+const MediaType untyped string = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+const Truncated untyped string = "… [truncated]"
+field Cell.Numeric bool
+field Cell.Value string
+field ReadLimits.CellBytes int
+field ReadLimits.Columns int
+field ReadLimits.Rows int
+field ReadRow.Number int
+field ReadRow.Values []string
+field Sheet.Name string
+field Sheet.Rows [][]github.com/gorazana/core/support/xlsx.Cell
+field-order Cell: Value, Numeric
+field-order ReadLimits: Rows, Columns, CellBytes
+field-order ReadRow: Number, Values
+field-order Sheet: Name, Rows
+func ColumnName(int) string
+func ReadFirst([]byte, github.com/gorazana/core/support/xlsx.ReadLimits) ([]github.com/gorazana/core/support/xlsx.ReadRow, error)
+func SheetName(string, string) string
+func Text(...string) []github.com/gorazana/core/support/xlsx.Cell
+func Write(string, [][]github.com/gorazana/core/support/xlsx.Cell) ([]byte, error)
+func WriteSheets([]github.com/gorazana/core/support/xlsx.Sheet) ([]byte, error)
+type Cell struct
+type ReadLimits struct
+type ReadRow struct
+type Sheet struct
+var ErrInvalidWorkbook error

@@ -1,0 +1,2882 @@
+[
+  {
+    "rule": "D-4",
+    "path": "authz/prune_permissions.go",
+    "symbol": "PrunablePermissions",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "authz/prune_permissions.go",
+    "symbol": "PrunePermissions",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "authz/seed_permissions.go",
+    "symbol": "SeedPermissions",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "brand/tokens.go",
+    "symbol": "*ValueError.Unwrap",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "brand/tokens.go",
+    "symbol": "Normalise",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "brand/tokens.go",
+    "symbol": "Parse",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "brand/tokens.go",
+    "symbol": "Parse",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "brand/tokens.go",
+    "symbol": "Parse",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "brand/tokens.go",
+    "symbol": "Parse",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "brand/tokens.go",
+    "symbol": "Parse",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "brand/tokens.go",
+    "symbol": "Parse",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/commands_filter.go",
+    "symbol": "GuardArtisan",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/demo_seed.go",
+    "symbol": "*DemoSeed.Handle",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/demo_seed.go",
+    "symbol": "*DemoSeed.Handle",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/demo_seed.go",
+    "symbol": "*DemoSeed.Handle",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/dev.go",
+    "symbol": "*Dev.Handle",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/dev.go",
+    "symbol": "*Dev.Handle",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/dev.go",
+    "symbol": "*Dev.Handle",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/dev.go",
+    "symbol": "*Dev.Shutdown",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/dev.go",
+    "symbol": "DevPreflight",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/dev.go",
+    "symbol": "DevPreflight",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/dev.go",
+    "symbol": "DevPreflight",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/dev.go",
+    "symbol": "DevPreflight",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/drain.go",
+    "symbol": "*Drain.Shutdown",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/make_module.go",
+    "symbol": "*MakeModule.Handle",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/module_describe.go",
+    "symbol": "*ModuleDescribe.Handle",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/module_describe.go",
+    "symbol": "*ModuleDescribe.Handle",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/module_describe.go",
+    "symbol": "*ModuleDescribe.Handle",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/module_ops.go",
+    "symbol": "*ModuleAdd.Handle",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/module_ops.go",
+    "symbol": "*ModuleMove.Handle",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/module_ops.go",
+    "symbol": "*ModuleRemove.Handle",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/module_ops.go",
+    "symbol": "*ModuleRemove.Handle",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/module_purge.go",
+    "symbol": "*ModulePurge.Handle",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/module_purge.go",
+    "symbol": "*ModulePurge.Handle",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/module_purge.go",
+    "symbol": "PurgeDependencies",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/module_purge.go",
+    "symbol": "landlordPurge.Drop",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/module_upgrade.go",
+    "symbol": "*ModuleDiff.Handle",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/module_upgrade.go",
+    "symbol": "*ModuleDiff.Handle",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/module_upgrade.go",
+    "symbol": "*ModuleStatus.Handle",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/module_upgrade.go",
+    "symbol": "*ModuleUpdate.Handle",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/base_hashes.go",
+    "symbol": "BaseSourceFiles",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/base_hashes.go",
+    "symbol": "RefreshBaseHashes",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/doctor.go",
+    "symbol": "LockUnavailable",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/doctor_wire.go",
+    "symbol": "ReadDatabaseDoctorRequest",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/export.go",
+    "symbol": "BuildManifests",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/export.go",
+    "symbol": "BuildManifests",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/export.go",
+    "symbol": "BuildManifests",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/hash.go",
+    "symbol": "HashFiles",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/hash.go",
+    "symbol": "HashFiles",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/hash.go",
+    "symbol": "HashFiles",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/hash.go",
+    "symbol": "HashFiles",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/hash.go",
+    "symbol": "HashFiles",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/hash.go",
+    "symbol": "HashFiles",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/hash.go",
+    "symbol": "HashFiles",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/hash.go",
+    "symbol": "HashFiles",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/index.go",
+    "symbol": "BuildIndex",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/index.go",
+    "symbol": "BuildIndex",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/index.go",
+    "symbol": "BuildIndex",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/index.go",
+    "symbol": "CheckIndex",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/index.go",
+    "symbol": "CheckIndex",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/index.go",
+    "symbol": "DecodeIndex",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/index.go",
+    "symbol": "DecodeIndex",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/index.go",
+    "symbol": "DecodeIndex",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/index.go",
+    "symbol": "DecodeIndex",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/index.go",
+    "symbol": "DecodeIndex",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/index.go",
+    "symbol": "DecodeIndex",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/index.go",
+    "symbol": "Index.Closure",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/inventory.go",
+    "symbol": "ReadInventory",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/live.go",
+    "symbol": "DecodeDescriptions",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/live.go",
+    "symbol": "DecodeDescriptions",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/live.go",
+    "symbol": "DecodeDescriptions",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/live.go",
+    "symbol": "DecodeDescriptions",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/live.go",
+    "symbol": "DescribeLive",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/live.go",
+    "symbol": "DescribeLive",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/lock.go",
+    "symbol": "DecodeLock",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/lock.go",
+    "symbol": "DecodeLock",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/lock.go",
+    "symbol": "DecodeLock",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/lock.go",
+    "symbol": "DecodeLock",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/lock.go",
+    "symbol": "Lock.Validate",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/manifest.go",
+    "symbol": "DecodeManifest",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/manifest.go",
+    "symbol": "DecodeManifest",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/manifest.go",
+    "symbol": "DecodeManifest",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/manifest.go",
+    "symbol": "DecodeManifest",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/manifest.go",
+    "symbol": "Manifest.Validate",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/modules_doc.go",
+    "symbol": "ModulesDoc",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/modules_doc.go",
+    "symbol": "RefreshModulesDoc",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/profile.go",
+    "symbol": "DecodeProfile",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/profile.go",
+    "symbol": "DecodeProfile",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/profile.go",
+    "symbol": "Profile.ResolveVariant",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/profile.go",
+    "symbol": "Profile.Validate",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/profile.go",
+    "symbol": "Profile.Validate",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/profile.go",
+    "symbol": "Profile.Validate",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/profile.go",
+    "symbol": "Profile.Validate",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/profile.go",
+    "symbol": "Profile.Validate",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/profile.go",
+    "symbol": "Profile.Validate",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/profile.go",
+    "symbol": "Profile.Validate",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/profile.go",
+    "symbol": "Profile.Validate",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/profile.go",
+    "symbol": "Profile.Validate",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/profile.go",
+    "symbol": "Profile.Validate",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/profile.go",
+    "symbol": "Profile.Validate",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/profile.go",
+    "symbol": "Profile.Validate",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/profile.go",
+    "symbol": "Profile.Validate",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/profile.go",
+    "symbol": "Profile.Validate",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/profile.go",
+    "symbol": "Profile.Validate",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/profile.go",
+    "symbol": "Profile.Validate",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/profile.go",
+    "symbol": "Profile.Validate",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/profile.go",
+    "symbol": "Profile.Validate",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/profile.go",
+    "symbol": "ReadProfile",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/profile.go",
+    "symbol": "ReadProfile",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/profile.go",
+    "symbol": "ReadProfile",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/profile.go",
+    "symbol": "ReadProfile",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/profile.go",
+    "symbol": "ReadProfile",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/retired.go",
+    "symbol": "CheckRetiredSource",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/retired.go",
+    "symbol": "CheckRetiredSource",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/retired.go",
+    "symbol": "CheckRetiredSource",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/retired.go",
+    "symbol": "RemoveRetired",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/retired.go",
+    "symbol": "RemoveRetired",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/retired.go",
+    "symbol": "RemoveRetired",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/retired.go",
+    "symbol": "RemoveRetired",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/retired.go",
+    "symbol": "RemoveRetired",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/source_metadata.go",
+    "symbol": "ReadCoreBindings",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/source_metadata.go",
+    "symbol": "ReadCoreBindings",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/source_metadata.go",
+    "symbol": "ReadCoreBindings",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/source_metadata.go",
+    "symbol": "ReadStarterVersion",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/source_metadata.go",
+    "symbol": "ReadStarterVersion",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/source_metadata.go",
+    "symbol": "ReadStarterVersion",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/source_metadata.go",
+    "symbol": "ReadStarterVersion",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/source_metadata.go",
+    "symbol": "ReadStarterVersion",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/target_sync.go",
+    "symbol": "ValidateTarget",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/target_sync.go",
+    "symbol": "ValidateTarget",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/target_sync.go",
+    "symbol": "ValidateTarget",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/target_sync.go",
+    "symbol": "ValidateTarget",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/target_sync.go",
+    "symbol": "ValidateTargetDestination",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/target_sync.go",
+    "symbol": "ValidateTargetDestination",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/target_sync.go",
+    "symbol": "ValidateTargetDestination",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/ui.go",
+    "symbol": "CheckUIFiles",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/ui.go",
+    "symbol": "CheckUIFiles",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/ui.go",
+    "symbol": "CheckUIFiles",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/ui.go",
+    "symbol": "CheckUIFiles",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/ui.go",
+    "symbol": "DecodeManifestUI",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/ui.go",
+    "symbol": "DecodeManifestUI",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/ui.go",
+    "symbol": "DecodeManifestUI",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/ui.go",
+    "symbol": "DecodeManifestUI",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/catalogue/ui.go",
+    "symbol": "DecodeManifestUI",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/add.go",
+    "symbol": "Add",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/add.go",
+    "symbol": "Add",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/add.go",
+    "symbol": "Add",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/add.go",
+    "symbol": "Add",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/add.go",
+    "symbol": "Add",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/add.go",
+    "symbol": "Add",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/add.go",
+    "symbol": "Add",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/add.go",
+    "symbol": "Add",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/add.go",
+    "symbol": "Add",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/add.go",
+    "symbol": "Add",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/add.go",
+    "symbol": "Add",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/add.go",
+    "symbol": "Add",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/add.go",
+    "symbol": "Add",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/add.go",
+    "symbol": "Add",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/add.go",
+    "symbol": "Add",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/add.go",
+    "symbol": "Add",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/add.go",
+    "symbol": "Add",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/add.go",
+    "symbol": "Add",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/add.go",
+    "symbol": "Add",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/add.go",
+    "symbol": "Add",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/add.go",
+    "symbol": "Add",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/fetch.go",
+    "symbol": "CatalogueRoot",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/fetch.go",
+    "symbol": "CatalogueRoot",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/fetch.go",
+    "symbol": "CatalogueRoot",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/fetch.go",
+    "symbol": "FetchCatalogue",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/fetch.go",
+    "symbol": "FetchCatalogue",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/fetch.go",
+    "symbol": "FetchCatalogue",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/fetch.go",
+    "symbol": "FetchCatalogue",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/fetch.go",
+    "symbol": "FetchCatalogue",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/journal.go",
+    "symbol": "Recover",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/move.go",
+    "symbol": "Move",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/move.go",
+    "symbol": "Move",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/move.go",
+    "symbol": "Move",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/move.go",
+    "symbol": "Move",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/move.go",
+    "symbol": "Move",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/move.go",
+    "symbol": "Move",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/move.go",
+    "symbol": "Move",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/move.go",
+    "symbol": "Move",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/prune.go",
+    "symbol": "Prune",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/prune.go",
+    "symbol": "Prune",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/prune.go",
+    "symbol": "Prune",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/prune.go",
+    "symbol": "Prune",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/prune.go",
+    "symbol": "Prune",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/prune.go",
+    "symbol": "Prune",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/prune.go",
+    "symbol": "Prune",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/prune.go",
+    "symbol": "Prune",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/prune.go",
+    "symbol": "Prune",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/prune.go",
+    "symbol": "Prune",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/prune.go",
+    "symbol": "Prune",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/prune.go",
+    "symbol": "Prune",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/prune.go",
+    "symbol": "Prune",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/prune.go",
+    "symbol": "Prune",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/prune.go",
+    "symbol": "Prune",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/prune.go",
+    "symbol": "Prune",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/prune.go",
+    "symbol": "Prune",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/remove.go",
+    "symbol": "Remove",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/remove.go",
+    "symbol": "Remove",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/remove.go",
+    "symbol": "Remove",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/remove.go",
+    "symbol": "Remove",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/remove.go",
+    "symbol": "Remove",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/remove.go",
+    "symbol": "Remove",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/remove.go",
+    "symbol": "Remove",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/remove.go",
+    "symbol": "Remove",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/remove.go",
+    "symbol": "Remove",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/remove.go",
+    "symbol": "Remove",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/remove.go",
+    "symbol": "Remove",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/remove.go",
+    "symbol": "Remove",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/remove.go",
+    "symbol": "Remove",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/remove.go",
+    "symbol": "Remove",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/remove.go",
+    "symbol": "Remove",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/remove.go",
+    "symbol": "Remove",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/remove.go",
+    "symbol": "Remove",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/toolchain.go",
+    "symbol": "Exec.Artisan",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/upgrade.go",
+    "symbol": "Diff",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/upgrade.go",
+    "symbol": "Diff",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/upgrade.go",
+    "symbol": "Docs",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/upgrade.go",
+    "symbol": "Status",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/upgrade.go",
+    "symbol": "Update",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/upgrade.go",
+    "symbol": "Update",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/upgrade.go",
+    "symbol": "Update",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/upgrade.go",
+    "symbol": "Update",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/upgrade.go",
+    "symbol": "Update",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/upgrade.go",
+    "symbol": "Update",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/upgrade.go",
+    "symbol": "Update",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/upgrade.go",
+    "symbol": "Update",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/upgrade.go",
+    "symbol": "Update",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/upgrade.go",
+    "symbol": "Update",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/upgrade.go",
+    "symbol": "Update",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/upgrade.go",
+    "symbol": "Update",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/moduleops/upgrade.go",
+    "symbol": "Update",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/purge/purge.go",
+    "symbol": "Run",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/purge/purge.go",
+    "symbol": "Run",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/purge/purge.go",
+    "symbol": "Run",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/purge/purge.go",
+    "symbol": "Run",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/purge/purge.go",
+    "symbol": "Run",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/purge/purge.go",
+    "symbol": "Run",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/scaffold/composition.go",
+    "symbol": "AddComposition",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/scaffold/composition.go",
+    "symbol": "AddComposition",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/scaffold/composition.go",
+    "symbol": "AddComposition",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/scaffold/composition.go",
+    "symbol": "MoveComposition",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/scaffold/composition.go",
+    "symbol": "MoveComposition",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/scaffold/composition.go",
+    "symbol": "RemoveComposition",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/scaffold/composition.go",
+    "symbol": "RemoveComposition",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/scaffold/composition.go",
+    "symbol": "RemoveComposition",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/scaffold/composition.go",
+    "symbol": "RemoveComposition",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/scaffold/composition.go",
+    "symbol": "RemoveComposition",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/scaffold/composition.go",
+    "symbol": "RemoveComposition",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/scaffold/composition.go",
+    "symbol": "RemoveComposition",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/scaffold/composition.go",
+    "symbol": "RemoveComposition",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/scaffold/generator.go",
+    "symbol": "RenderPackageStorage",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/scaffold/generator.go",
+    "symbol": "Sync",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/setup/cleanup.go",
+    "symbol": "StripStarterBlocks",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/setup/cleanup.go",
+    "symbol": "StripStarterBlocks",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/setup/cleanup.go",
+    "symbol": "StripStarterBlocks",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/setup/database.go",
+    "symbol": "System.InspectDatabase",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/setup/envfile.go",
+    "symbol": "ValidEnvSecret",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/setup/init.go",
+    "symbol": "CurrentModule",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/setup/init.go",
+    "symbol": "Options.Validate",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/setup/init.go",
+    "symbol": "Options.Validate",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/setup/init.go",
+    "symbol": "Options.Validate",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/setup/init.go",
+    "symbol": "Options.Validate",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/setup/init.go",
+    "symbol": "SyncModules",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/setup/modules.go",
+    "symbol": "*Selection.ApplyGroupFlags",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/setup/modules.go",
+    "symbol": "*Selection.ApplyGroupFlags",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/setup/modules.go",
+    "symbol": "*Selection.ApplyModulesFlag",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/setup/modules.go",
+    "symbol": "*Selection.ApplyModulesFlag",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/setup/modules.go",
+    "symbol": "*Selection.ApplyModulesFlag",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/setup/modules.go",
+    "symbol": "*Selection.SetGroup",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/setup/modules.go",
+    "symbol": "*Selection.SetGroup",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/setup/modules.go",
+    "symbol": "*Selection.SetGroup",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/setup/modules.go",
+    "symbol": "*Selection.Untick",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/setup/modules.go",
+    "symbol": "*Selection.Untick",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/setup/modules.go",
+    "symbol": "*Selection.Untick",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/setup/modules.go",
+    "symbol": "*Selection.UseProfile",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/setup/modules.go",
+    "symbol": "*Selection.UseProfile",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/setup/system.go",
+    "symbol": "System.Run",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/setup/system.go",
+    "symbol": "System.TestMail",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/setup/system.go",
+    "symbol": "System.TestRedis",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/setup/system.go",
+    "symbol": "System.TestRedis",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/setup/system_modules.go",
+    "symbol": "ResolveDatabase",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/setup/system_modules.go",
+    "symbol": "ResolveDatabase",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/setup/system_modules.go",
+    "symbol": "ResolveDatabase",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/setup/system_modules.go",
+    "symbol": "moduleTools.Artisan",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/setup/validate.go",
+    "symbol": "ValidDomains",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/setup/validate.go",
+    "symbol": "ValidDomains",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/setup/validate.go",
+    "symbol": "ValidEmail",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/setup/validate.go",
+    "symbol": "ValidHost",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/setup/validate.go",
+    "symbol": "ValidIdentifier",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/setup/validate.go",
+    "symbol": "ValidIdentifier",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/setup/validate.go",
+    "symbol": "ValidLabel",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/setup/validate.go",
+    "symbol": "ValidModule",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/setup/validate.go",
+    "symbol": "ValidName",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/setup/validate.go",
+    "symbol": "ValidPassword",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/setup/validate.go",
+    "symbol": "ValidPath",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/setup/validate.go",
+    "symbol": "ValidPersonName",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/setup/validate.go",
+    "symbol": "ValidPort",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/setup/validate.go",
+    "symbol": "ValidSlug",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/setup/validate.go",
+    "symbol": "ValidURL",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/moduletools/setup/wizard_modules.go",
+    "symbol": "SelectModules",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/routes_generate.go",
+    "symbol": "*RoutesGenerate.Handle",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/routes_generate.go",
+    "symbol": "RenderRoutes",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/routes_generate.go",
+    "symbol": "RenderRoutes",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/routes_generate.go",
+    "symbol": "RenderRoutes",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/routes_generate.go",
+    "symbol": "WriteRoutes",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/starter_init.go",
+    "symbol": "*StarterInit.Handle",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/starter_init.go",
+    "symbol": "*StarterInit.Handle",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/starter_init.go",
+    "symbol": "*StarterInit.Handle",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/supervise/supervise.go",
+    "symbol": "*Supervisor.Run",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "console/supervise/supervise.go",
+    "symbol": "*Supervisor.Run",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "database/account_foreign_keys.go",
+    "symbol": "DetachAccountForeignKeys",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "database/account_foreign_keys.go",
+    "symbol": "DetachAccountForeignKeys",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "database/availability.go",
+    "symbol": "Classify",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "database/schema_columns.go",
+    "symbol": "ColumnExists",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "database/schema_indexes.go",
+    "symbol": "IndexExists",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "database/tenant.go",
+    "symbol": "TenantDB.WithContext",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "database/tenant.go",
+    "symbol": "TenantDB.WithContext",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "facades/resolve.go",
+    "symbol": "Resolve",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "facades/tenant.go",
+    "symbol": "TenantDB",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "fieldstore/store.go",
+    "symbol": "Store.Erase",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "fieldstore/store.go",
+    "symbol": "Store.Save",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "fieldstore/store.go",
+    "symbol": "Store.Save",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "fieldstore/store.go",
+    "symbol": "Store.Save",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "fieldstore/store.go",
+    "symbol": "Store.Save",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "fieldstore/store.go",
+    "symbol": "Store.SaveForm",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "fieldstore/store.go",
+    "symbol": "Store.Values",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "fieldstore/store.go",
+    "symbol": "Store.Values",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "filesystem/object.go",
+    "symbol": "ObjectDisk",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "filesystem/object.go",
+    "symbol": "objectDisk.Delete",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "filesystem/object.go",
+    "symbol": "objectDisk.DeleteDirectory",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "http/brand_icons.go",
+    "symbol": "BrandIconFSWithResources",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "http/brand_icons.go",
+    "symbol": "BrandIconFSWithResources",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "http/identity.go",
+    "symbol": "LandlordUserID",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "http/public_form.go",
+    "symbol": "OpenPublicFormLink",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "http/public_form.go",
+    "symbol": "OpenPublicFormLink",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "http/public_form.go",
+    "symbol": "OpenPublicFormLink",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "http/public_form.go",
+    "symbol": "OpenPublicFormLink",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "http/public_form.go",
+    "symbol": "SignPublicFormLink",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "http/public_form.go",
+    "symbol": "SignPublicFormLink",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "http/server/server.go",
+    "symbol": "*ServerRunner.Shutdown",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "http/server/server.go",
+    "symbol": "Handler",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "http/server/server.go",
+    "symbol": "Handler",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "http/server/server.go",
+    "symbol": "Handler",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "outbox/sqlite.go",
+    "symbol": "*SQLite.Acknowledge",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "outbox/sqlite.go",
+    "symbol": "*SQLite.Append",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "outbox/sqlite.go",
+    "symbol": "*SQLite.Pending",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "outbox/sqlite.go",
+    "symbol": "NewSQLite",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "outbox/sqlite.go",
+    "symbol": "Validate",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "outbox/sqlite.go",
+    "symbol": "Validate",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "outbox/sqlite.go",
+    "symbol": "Validate",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "readsource/registry.go",
+    "symbol": "*Registry.RegisterSource",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "readsource/registry.go",
+    "symbol": "*Registry.RegisterSource",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "readsource/registry.go",
+    "symbol": "*Registry.RegisterSource",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "readsource/registry.go",
+    "symbol": "*Registry.RegisterSource",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "readsource/registry.go",
+    "symbol": "*Registry.RegisterSource",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "readsource/schema.go",
+    "symbol": "ValidateSchema",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "readsource/schema.go",
+    "symbol": "ValidateSchema",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "readsource/schema.go",
+    "symbol": "ValidateSchema",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "readsource/schema.go",
+    "symbol": "ValidateSchema",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "readsource/schema.go",
+    "symbol": "ValidateSchema",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "readsource/schema.go",
+    "symbol": "ValidateSchema",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "readsource/schema.go",
+    "symbol": "ValidateSchema",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "readsource/schema.go",
+    "symbol": "ValidateSchema",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "readsource/schema.go",
+    "symbol": "ValidateSchema",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "readsource/schema.go",
+    "symbol": "ValidateSchema",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "readsource/schema.go",
+    "symbol": "ValidateSchema",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "readsource/schema.go",
+    "symbol": "ValidateSchema",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "readsource/schema.go",
+    "symbol": "ValidateSchema",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "readsource/schema.go",
+    "symbol": "ValidateSchema",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "readsource/values.go",
+    "symbol": "ValidateValue",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "session/database.go",
+    "symbol": "*Database.Destroy",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "session/database.go",
+    "symbol": "*Database.Gc",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "session/database.go",
+    "symbol": "*Database.Gc",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "session/database.go",
+    "symbol": "*Database.Write",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "session/database.go",
+    "symbol": "NewDatabase",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "session/database.go",
+    "symbol": "NewDatabase",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "session/database.go",
+    "symbol": "NewDatabase",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "session/database.go",
+    "symbol": "NewDatabase",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "session/file.go",
+    "symbol": "*File.Read",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "session/file.go",
+    "symbol": "*File.Write",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "session/file.go",
+    "symbol": "NewFile",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "session/file.go",
+    "symbol": "NewFile",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "session/redis.go",
+    "symbol": "NewRedis",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "session/redis.go",
+    "symbol": "NewRedis",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "support/media/media.go",
+    "symbol": "Sanitize",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "support/media/media.go",
+    "symbol": "Sanitize",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "support/media/media.go",
+    "symbol": "Sanitize",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "support/media/media.go",
+    "symbol": "Sanitize",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "support/media/media.go",
+    "symbol": "Thumbnail",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "support/media/media.go",
+    "symbol": "Thumbnail",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "support/qr/qr.go",
+    "symbol": "Encode",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "support/xlsx/read.go",
+    "symbol": "ReadFirst",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "support/xlsx/read.go",
+    "symbol": "ReadFirst",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "support/xlsx/read.go",
+    "symbol": "ReadFirst",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "support/xlsx/read.go",
+    "symbol": "ReadFirst",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "support/xlsx/read.go",
+    "symbol": "ReadFirst",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "support/xlsx/read.go",
+    "symbol": "ReadFirst",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "support/xlsx/read.go",
+    "symbol": "ReadFirst",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "support/xlsx/read.go",
+    "symbol": "ReadFirst",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "support/xlsx/read.go",
+    "symbol": "ReadFirst",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "support/xlsx/read.go",
+    "symbol": "ReadFirst",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "support/xlsx/read.go",
+    "symbol": "ReadFirst",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "support/xlsx/read.go",
+    "symbol": "ReadFirst",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "support/xlsx/read.go",
+    "symbol": "ReadFirst",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "support/xlsx/read.go",
+    "symbol": "ReadFirst",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "support/xlsx/read.go",
+    "symbol": "ReadFirst",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "support/xlsx/read.go",
+    "symbol": "ReadFirst",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "support/xlsx/read.go",
+    "symbol": "ReadFirst",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "support/xlsx/read.go",
+    "symbol": "ReadFirst",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "support/xlsx/read.go",
+    "symbol": "ReadFirst",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "support/xlsx/read.go",
+    "symbol": "ReadFirst",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "support/xlsx/read.go",
+    "symbol": "ReadFirst",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "support/xlsx/read.go",
+    "symbol": "ReadFirst",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "support/xlsx/read.go",
+    "symbol": "ReadFirst",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "support/xlsx/read.go",
+    "symbol": "ReadFirst",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "support/xlsx/read.go",
+    "symbol": "ReadFirst",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "support/xlsx/read.go",
+    "symbol": "ReadFirst",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "support/xlsx/xlsx.go",
+    "symbol": "WriteSheets",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "support/xlsx/xlsx.go",
+    "symbol": "WriteSheets",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "target/configure.go",
+    "symbol": "Options.ApplyConfiguration",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "target/configure.go",
+    "symbol": "Options.ApplyConfiguration",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "target/configure.go",
+    "symbol": "Options.ApplyConfiguration",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "target/jobs.go",
+    "symbol": "JobRunners",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "target/jobs.go",
+    "symbol": "JobRunners",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "target/jobs.go",
+    "symbol": "JobRunners",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "target/jobs.go",
+    "symbol": "JobRunners",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "target/jobs.go",
+    "symbol": "JobRunners",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "target/run.go",
+    "symbol": "Run",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "target/run.go",
+    "symbol": "Run",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "target/run.go",
+    "symbol": "Run",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "target/run.go",
+    "symbol": "Run",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "target/run.go",
+    "symbol": "Run",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "target/run.go",
+    "symbol": "Run",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "target/target.go",
+    "symbol": "*Registry.Register",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "target/target.go",
+    "symbol": "*Registry.Register",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "target/target.go",
+    "symbol": "*Registry.Register",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "target/target.go",
+    "symbol": "*Registry.Register",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "target/target.go",
+    "symbol": "*Registry.Validate",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "target/target.go",
+    "symbol": "*Registry.Validate",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "target/target.go",
+    "symbol": "*Registry.Validate",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "ui/api.go",
+    "symbol": "Action.MarshalJSON",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "ui/api.go",
+    "symbol": "Resource.MarshalJSON",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "ui/codegen/generate.go",
+    "symbol": "Generate",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "ui/codegen/generate.go",
+    "symbol": "Generate",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "ui/codegen/generate.go",
+    "symbol": "Generate",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "ui/codegen/generate.go",
+    "symbol": "Generate",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "ui/codegen/generate.go",
+    "symbol": "Generate",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "ui/examples/fixtures.go",
+    "symbol": "Fixtures",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "ui/examples/fixtures.go",
+    "symbol": "Fixtures",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "ui/manifest.go",
+    "symbol": "BuildManifest",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "ui/registry.go",
+    "symbol": "*CompiledPage.Policies",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "ui/registry.go",
+    "symbol": "*CompiledPage.Schema",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "ui/registry.go",
+    "symbol": "*Registry.Page",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "ui/response.go",
+    "symbol": "*CompiledPage.ValidateResponseJSON",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "ui/shape.go",
+    "symbol": "CheckJSON",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "ui/version.go",
+    "symbol": "*CompiledPage.NegotiateSchema",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "uihttp/startup.go",
+    "symbol": "*Adapter.Compile",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "uihttp/startup.go",
+    "symbol": "*Adapter.Compile",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "uihttp/startup.go",
+    "symbol": "Configure",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "uihttp/startup.go",
+    "symbol": "Finalize",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "uihttp/startup.go",
+    "symbol": "New",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "uihttp/startup.go",
+    "symbol": "New",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "workspace/database/repositories/pin_preferences.go",
+    "symbol": "*WorkspacePreferences.SetTableColumns",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "workspace/database/repositories/pin_preferences.go",
+    "symbol": "*WorkspacePreferences.SetTableColumns",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "workspace/database/repositories/pin_preferences.go",
+    "symbol": "*WorkspacePreferences.SetTablePageSize",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "workspace/database/repositories/pin_preferences.go",
+    "symbol": "*WorkspacePreferences.SetTablePageSize",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "workspace/registry.go",
+    "symbol": "*Registry.AddPeriods",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "workspace/registry.go",
+    "symbol": "*Registry.AddPeriods",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "workspace/registry.go",
+    "symbol": "*Registry.AddPeriods",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "workspace/registry.go",
+    "symbol": "*Registry.Register",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "workspace/registry.go",
+    "symbol": "*Registry.Register",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "workspace/registry.go",
+    "symbol": "*Registry.Register",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "workspace/usecases/workspace.go",
+    "symbol": "*Workspace.App",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "workspace/usecases/workspace.go",
+    "symbol": "*Workspace.App",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "workspace/usecases/workspace.go",
+    "symbol": "*Workspace.Arrange",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "workspace/usecases/workspace.go",
+    "symbol": "*Workspace.Move",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  },
+  {
+    "rule": "D-4",
+    "path": "workspace/usecases/workspace.go",
+    "symbol": "*Workspace.SetHomeVisible",
+    "detail": "exported operation returns an error without kernel/errs wrapping"
+  }
+]

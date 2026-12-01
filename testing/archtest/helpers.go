@@ -1,0 +1,296 @@
+package archtest
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"go/ast"
+	"go/printer"
+	"go/token"
+	"go/types"
+	"os"
+	"path"
+	"path/filepath"
+	"sort"
+	"strconv"
+	"strings"
+)
+
+func (a *audit) rel(name string) string {
+	if !filepath.IsAbs(name) {
+		return filepath.ToSlash(name)
+	}
+	rel, err := filepath.Rel(a.root, name)
+	if err != nil {
+		return filepath.ToSlash(name)
+	}
+	return filepath.ToSlash(rel)
+}
+
+func (a *audit) layer(pkg string) int {
+	pkg = strings.TrimPrefix(strings.TrimPrefix(pkg, a.modulePath), "/")
+	best, result := -1, -1
+	for prefix, layer := range a.layers.Packages {
+		if pkg == prefix || strings.HasPrefix(pkg, prefix+"/") {
+			if len(prefix) > best {
+				best, result = len(prefix), layer
+			}
+		}
+	}
+	return result
+}
+
+func (a *audit) report(rule, filename, symbol, detail string) {
+	a.findings = append(a.findings, finding{Rule: rule, Path: a.rel(filename), Symbol: symbol, Detail: detail})
+}
+
+func (a *audit) add(rule string, f *sourceFile, node ast.Node, detail string) {
+	symbol := "file"
+	if node != nil {
+		for _, decl := range f.ast.Decls {
+			if node.Pos() < decl.Pos() || node.End() > decl.End() {
+				continue
+			}
+			switch d := decl.(type) {
+			case *ast.FuncDecl:
+				symbol = d.Name.Name
+				if d.Recv != nil && len(d.Recv.List) > 0 {
+					symbol = nodeText(f, d.Recv.List[0].Type) + "." + symbol
+				}
+			case *ast.GenDecl:
+				for _, spec := range d.Specs {
+					if node.Pos() < spec.Pos() || node.End() > spec.End() {
+						continue
+					}
+					switch s := spec.(type) {
+					case *ast.TypeSpec:
+						symbol = s.Name.Name
+					case *ast.ValueSpec:
+						var names []string
+						for _, name := range s.Names {
+							names = append(names, name.Name)
+						}
+						symbol = strings.Join(names, ",")
+					case *ast.ImportSpec:
+						symbol = "imports"
+					}
+				}
+			}
+			break
+		}
+	}
+	line := 0
+	if node != nil && f.pkg != nil && f.pkg.Fset != nil {
+		line = f.pkg.Fset.Position(node.Pos()).Line
+	}
+	a.findings = append(a.findings, finding{Rule: rule, Path: f.path, Symbol: symbol, Detail: detail, Line: line})
+}
+
+func (a *audit) warn(rule string, f *sourceFile, node ast.Node, detail string) {
+	a.add(rule, f, node, detail)
+	a.findings[len(a.findings)-1].Warning = true
+}
+
+func (a *audit) requireProof(pattern string) {
+	for _, existing := range a.proofs {
+		if existing == pattern {
+			return
+		}
+	}
+	a.proofs = append(a.proofs, pattern)
+}
+
+func (a *audit) requireProofTest(pattern, test string) { a.requireProof(pattern + "#" + test) }
+
+func stringValue(expr ast.Expr) (string, bool) {
+	literal, ok := expr.(*ast.BasicLit)
+	if !ok || literal.Kind != token.STRING {
+		return "", false
+	}
+	value, err := strconv.Unquote(literal.Value)
+	return value, err == nil
+}
+
+func callName(f *sourceFile, call *ast.CallExpr) string {
+	expr := call.Fun
+	switch x := expr.(type) {
+	case *ast.IndexExpr:
+		expr = x.X
+	case *ast.IndexListExpr:
+		expr = x.X
+	}
+	var id *ast.Ident
+	switch x := expr.(type) {
+	case *ast.Ident:
+		id = x
+	case *ast.SelectorExpr:
+		id = x.Sel
+		if recv, ok := x.X.(*ast.Ident); ok {
+			for _, imp := range f.ast.Imports {
+				name, _ := strconv.Unquote(imp.Path.Value)
+				alias := path.Base(name)
+				if imp.Name != nil {
+					alias = imp.Name.Name
+				}
+				if alias == recv.Name {
+					return name + "." + x.Sel.Name
+				}
+			}
+		}
+	}
+	if id != nil && f.pkg != nil && f.pkg.TypesInfo != nil {
+		if obj := f.pkg.TypesInfo.ObjectOf(id); obj != nil {
+			if fun, ok := obj.(*types.Func); ok {
+				sig, _ := fun.Type().(*types.Signature)
+				if sig != nil && sig.Recv() != nil {
+					return typeString(sig.Recv().Type()) + "." + obj.Name()
+				}
+			}
+			if obj.Pkg() != nil {
+				return obj.Pkg().Path() + "." + obj.Name()
+			}
+			return obj.Name()
+		}
+	}
+	if id != nil {
+		return id.Name
+	}
+	return nodeText(f, expr)
+}
+
+func nodeText(f *sourceFile, node ast.Node) string {
+	var buf bytes.Buffer
+	fset := token.NewFileSet()
+	if f != nil && f.pkg != nil && f.pkg.Fset != nil {
+		fset = f.pkg.Fset
+	}
+	_ = printer.Fprint(&buf, fset, node)
+	return buf.String()
+}
+
+func typeString(t types.Type) string {
+	return types.TypeString(t, func(p *types.Package) string { return p.Path() })
+}
+
+func (a *audit) exempt(item finding) bool {
+	for _, e := range a.allow {
+		if e.Rule != item.Rule {
+			continue
+		}
+		matches, _ := path.Match(e.Path, item.Path)
+		if !matches && strings.HasSuffix(e.Path, "/**") {
+			matches = strings.HasPrefix(item.Path, strings.TrimSuffix(e.Path, "**"))
+		}
+		if matches && (e.Symbol == "" || e.Symbol == item.Symbol) {
+			return true
+		}
+	}
+	return false
+}
+
+func identity(item finding) string {
+	return strings.Join([]string{item.Rule, item.Path, item.Symbol, item.Detail, strconv.FormatBool(item.Warning)}, "\x00")
+}
+
+func unbaselined(current, baseline []finding) []finding {
+	counts := make(map[string]int, len(baseline))
+	for _, item := range baseline {
+		counts[identity(item)]++
+	}
+	var result []finding
+	for _, item := range current {
+		key := identity(item)
+		if counts[key] > 0 {
+			counts[key]--
+			continue
+		}
+		result = append(result, item)
+	}
+	return result
+}
+
+func ruleIDs() []string {
+	var result []string
+	for _, group := range []struct {
+		name string
+		n    int
+	}{{"A", 8}, {"B", 7}, {"C", 7}, {"D", 8}, {"E", 5}, {"F", 8}, {"G", 5}, {"H", 6}, {"P", 9}} {
+		for i := 1; i <= group.n; i++ {
+			result = append(result, fmt.Sprintf("%s-%d", group.name, i))
+		}
+	}
+	return result
+}
+
+func validRule(rule string) bool {
+	for _, id := range ruleIDs() {
+		if id == rule {
+			return true
+		}
+	}
+	return false
+}
+
+func validateException(e exception) error {
+	if !validRule(e.Rule) || e.Path == "" || strings.TrimSpace(e.Reason) == "" || strings.TrimSpace(e.Owner) == "" || strings.TrimSpace(e.RemovalStep) == "" {
+		return fmt.Errorf("exception %s %s requires a known rule, path, reason, owner and removal step", e.Rule, e.Path)
+	}
+	if filepath.IsAbs(e.Path) || strings.Contains(e.Path, "..") {
+		return fmt.Errorf("exception path must be module-relative: %s", e.Path)
+	}
+	if _, err := path.Match(e.Path, "test"); err != nil {
+		return fmt.Errorf("exception path: %w", err)
+	}
+	if e.Rule == "E-5" && !strings.HasPrefix(e.Upstream, "https://") {
+		return fmt.Errorf("shim exception %s needs an upstream issue URL", e.Path)
+	}
+	return nil
+}
+
+func readBaselines(dir string) ([]finding, error) {
+	var result []finding
+	for _, rule := range ruleIDs() {
+		raw, err := os.ReadFile(filepath.Join(dir, rule+".json"))
+		if os.IsNotExist(err) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		var entries []finding
+		if err = json.Unmarshal(raw, &entries); err != nil {
+			return nil, fmt.Errorf("baseline %s: %w", rule, err)
+		}
+		for _, item := range entries {
+			if item.Rule != rule || item.Path == "" || item.Detail == "" {
+				return nil, fmt.Errorf("invalid %s baseline entry", rule)
+			}
+		}
+		result = append(result, entries...)
+	}
+	return result, nil
+}
+
+func writeBaselines(dir string, entries []finding) error {
+	if err := os.MkdirAll(dir, 0755); err != nil {
+		return err
+	}
+	for _, rule := range ruleIDs() {
+		group := make([]finding, 0)
+		for _, item := range entries {
+			if item.Rule == rule {
+				item.Line = 0
+				group = append(group, item)
+			}
+		}
+		sort.SliceStable(group, func(i, j int) bool { return identity(group[i]) < identity(group[j]) })
+		raw, err := json.MarshalIndent(group, "", "  ")
+		if err != nil {
+			return err
+		}
+		if err = os.WriteFile(filepath.Join(dir, rule+".json"), append(raw, '\n'), 0644); err != nil {
+			return err
+		}
+	}
+	return nil
+}

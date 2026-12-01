@@ -1,0 +1,37 @@
+package github.com/gorazana/core/http/server
+const DefaultIdleTimeout time.Duration = 120000000000
+const DefaultReadHeaderTimeout time.Duration = 10000000000
+field ServerSettings.Cert string
+field ServerSettings.Enabled bool
+field ServerSettings.HeaderBytes int
+field ServerSettings.Host string
+field ServerSettings.Key string
+field ServerSettings.Port string
+field ServerSettings.Product string
+field ServerSettings.TLSHost string
+field ServerSettings.TLSPort string
+field ServerSettings.Timeouts github.com/gorazana/core/http/server.ServerTimeouts
+field ServerSettings.URL string
+field ServerTimeouts.Idle time.Duration
+field ServerTimeouts.Read time.Duration
+field ServerTimeouts.ReadHeader time.Duration
+field ServerTimeouts.Write time.Duration
+field ServiceProvider.ServiceProvider github.com/goravel/framework/http.ServiceProvider embedded
+field-order ServerRunner:
+field-order ServerSettings: Enabled, Host, Port, TLSHost, TLSPort, Cert, Key, HeaderBytes, Timeouts, URL, Product
+field-order ServerTimeouts: ReadHeader, Read, Write, Idle
+field-order ServiceProvider: ServiceProvider
+func Handler(github.com/goravel/framework/contracts/foundation.Application) (net/http.Handler, error)
+func InsecureContextWarning(string) string
+func NewServerRunner(github.com/gorazana/core/http/server.ServerSettings, net/http.Handler) *github.com/gorazana/core/http/server.ServerRunner
+func ServerTimeoutsFrom(github.com/goravel/framework/contracts/config.Config) github.com/gorazana/core/http/server.ServerTimeouts
+method *ServerRunner.Run() error
+method *ServerRunner.ShouldRun() bool
+method *ServerRunner.Shutdown() error
+method *ServerRunner.Signature() string
+method *ServiceProvider.Relationship() github.com/goravel/framework/contracts/binding.Relationship
+method *ServiceProvider.Runners(github.com/goravel/framework/contracts/foundation.Application) []github.com/goravel/framework/contracts/foundation.Runner
+type ServerRunner struct
+type ServerSettings struct
+type ServerTimeouts struct
+type ServiceProvider struct

@@ -1,0 +1,98 @@
+[
+  {
+    "rule": "A-3",
+    "path": "contracts/finance/financetest/receivables.go",
+    "symbol": "imports",
+    "detail": "port dependency is outside L0: github.com/gorazana/core/contracts/finance"
+  },
+  {
+    "rule": "A-3",
+    "path": "contracts/hr/hrtest/hrtest.go",
+    "symbol": "imports",
+    "detail": "port dependency is outside L0: github.com/gorazana/core/contracts/hr"
+  },
+  {
+    "rule": "A-3",
+    "path": "contracts/job_runner.go",
+    "symbol": "ContextJobRunner",
+    "detail": "exported port declaration exposes a Goravel type: ContextJobRunner"
+  },
+  {
+    "rule": "A-3",
+    "path": "contracts/job_runner.go",
+    "symbol": "JobRunner",
+    "detail": "exported port declaration exposes a Goravel type: JobRunner"
+  },
+  {
+    "rule": "A-3",
+    "path": "contracts/job_runner.go",
+    "symbol": "imports",
+    "detail": "port dependency is outside L0: github.com/goravel/framework/contracts/foundation"
+  },
+  {
+    "rule": "A-3",
+    "path": "contracts/pipelines/pipelinestest/pipelinestest.go",
+    "symbol": "imports",
+    "detail": "port dependency is outside L0: github.com/gorazana/core/contracts/pipelines"
+  },
+  {
+    "rule": "A-3",
+    "path": "contracts/services/fees.go",
+    "symbol": "imports",
+    "detail": "port dependency is outside L0: github.com/gorazana/core/contracts/finance"
+  },
+  {
+    "rule": "A-3",
+    "path": "contracts/services/servicestest/servicestest.go",
+    "symbol": "imports",
+    "detail": "port dependency is outside L0: github.com/gorazana/core/contracts/finance"
+  },
+  {
+    "rule": "A-3",
+    "path": "contracts/services/servicestest/servicestest.go",
+    "symbol": "imports",
+    "detail": "port dependency is outside L0: github.com/gorazana/core/contracts/services"
+  },
+  {
+    "rule": "A-3",
+    "path": "contracts/teaching/teachingtest/cohorts.go",
+    "symbol": "imports",
+    "detail": "port dependency is outside L0: github.com/gorazana/core/contracts/teaching"
+  },
+  {
+    "rule": "A-3",
+    "path": "contracts/teaching/teachingtest/curriculum.go",
+    "symbol": "imports",
+    "detail": "port dependency is outside L0: github.com/gorazana/core/contracts/teaching"
+  },
+  {
+    "rule": "A-3",
+    "path": "contracts/teaching/teachingtest/marks.go",
+    "symbol": "imports",
+    "detail": "port dependency is outside L0: github.com/gorazana/core/contracts/teaching"
+  },
+  {
+    "rule": "A-3",
+    "path": "contracts/teaching/teachingtest/results.go",
+    "symbol": "imports",
+    "detail": "port dependency is outside L0: github.com/gorazana/core/contracts/teaching"
+  },
+  {
+    "rule": "A-3",
+    "path": "contracts/tenancy.go",
+    "symbol": "TenantMigration",
+    "detail": "exported port declaration exposes a Goravel type: TenantMigration"
+  },
+  {
+    "rule": "A-3",
+    "path": "contracts/tenancy.go",
+    "symbol": "imports",
+    "detail": "port dependency is outside L0: github.com/goravel/framework/contracts/database/schema"
+  },
+  {
+    "rule": "A-3",
+    "path": "contracts/workspace.go",
+    "symbol": "imports",
+    "detail": "port dependency is outside L0: github.com/gorazana/core/workspace/domain"
+  }
+]

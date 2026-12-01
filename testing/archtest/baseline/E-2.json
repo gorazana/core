@@ -1,0 +1,26 @@
+[
+  {
+    "rule": "E-2",
+    "path": "contracts/jobs.go",
+    "symbol": "JobDispatcher",
+    "detail": "interface duplicates Goravel contract methods from github.com/goravel/framework/contracts/queue.PendingJob"
+  },
+  {
+    "rule": "E-2",
+    "path": "contracts/jobs.go",
+    "symbol": "TenantTransaction",
+    "detail": "interface duplicates Goravel contract methods from github.com/goravel/framework/contracts/queue.DriverCreator"
+  },
+  {
+    "rule": "E-2",
+    "path": "contracts/notifications.go",
+    "symbol": "Mailer",
+    "detail": "interface duplicates Goravel contract methods from github.com/goravel/framework/contracts/mail.Mail"
+  },
+  {
+    "rule": "E-2",
+    "path": "fieldstore/store.go",
+    "symbol": "Cipher",
+    "detail": "interface duplicates Goravel contract methods from github.com/goravel/framework/contracts/crypt.Crypt"
+  }
+]

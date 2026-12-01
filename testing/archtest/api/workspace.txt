@@ -1,0 +1,36 @@
+package github.com/gorazana/core/workspace
+const GroupContent untyped string = "content"
+const GroupData untyped string = "data"
+const GroupOrganisation untyped string = "organisation"
+const GroupOversight untyped string = "oversight"
+const GroupPlatform untyped string = "platform"
+const GroupWork untyped string = "work"
+const MaxDecimals untyped int = 6
+const PlaceholderAbility untyped string = "access.dashboard.view"
+const SectionPrimary untyped string = "primary"
+field-order Registry:
+func Compare(float64, float64, int) *github.com/gorazana/core/contracts.WorkspaceComparison
+func CompareCounts(int64, int64) *github.com/gorazana/core/contracts.WorkspaceComparison
+func Delta(github.com/gorazana/core/contracts.WorkspaceComparison) float64
+func Direction(github.com/gorazana/core/contracts.WorkspaceComparison) string
+func FormatChange(string, github.com/gorazana/core/contracts.WorkspaceComparison) string
+func FormatNumber(string, float64, int) string
+func GroupLabel(string) string
+func GroupOf(github.com/gorazana/core/contracts.WorkspaceApp) string
+func IsGroup(string) bool
+func NewRegistry() *github.com/gorazana/core/workspace.Registry
+func NewRegistryWithValidation(func(github.com/gorazana/core/contracts.WorkspaceApp) error) *github.com/gorazana/core/workspace.Registry
+func SelectPeriod([]github.com/gorazana/core/contracts.WorkspacePeriod, string) (github.com/gorazana/core/contracts.WorkspacePeriod, bool)
+func Tone(string, string) string
+method *Registry.AddCounter(string, string, github.com/gorazana/core/contracts.WorkspaceCounter)
+method *Registry.AddInsights(string, github.com/gorazana/core/contracts.WorkspaceInsights)
+method *Registry.AddPeriods(...github.com/gorazana/core/contracts.WorkspacePeriod) error
+method *Registry.App(string) (github.com/gorazana/core/contracts.WorkspaceApp, bool)
+method *Registry.Apps() []github.com/gorazana/core/contracts.WorkspaceApp
+method *Registry.Counters() []github.com/gorazana/core/contracts.WorkspaceCounterSource
+method *Registry.Insights() []github.com/gorazana/core/contracts.WorkspaceInsightSource
+method *Registry.Periods() []github.com/gorazana/core/contracts.WorkspacePeriod
+method *Registry.Register(...github.com/gorazana/core/contracts.WorkspaceApp) error
+method *Registry.Reserve(...github.com/gorazana/core/contracts.WorkspaceApp) error
+type Registry struct
+var Groups []string

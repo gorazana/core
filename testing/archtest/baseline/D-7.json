@@ -1,0 +1,8 @@
+[
+  {
+    "rule": "D-7",
+    "path": "http/public_form.go",
+    "symbol": "storeLimiter",
+    "detail": "scoped cache key is not constructed by scope.CacheKey"
+  }
+]

@@ -1,0 +1,98 @@
+[
+  {
+    "rule": "F-6",
+    "path": "brand",
+    "symbol": "path",
+    "detail": "unapproved top-level directory: brand"
+  },
+  {
+    "rule": "F-6",
+    "path": "domain",
+    "symbol": "path",
+    "detail": "unapproved top-level directory: domain"
+  },
+  {
+    "rule": "F-6",
+    "path": "fieldstore",
+    "symbol": "path",
+    "detail": "unapproved top-level directory: fieldstore"
+  },
+  {
+    "rule": "F-6",
+    "path": "filesystem",
+    "symbol": "path",
+    "detail": "unapproved top-level directory: filesystem"
+  },
+  {
+    "rule": "F-6",
+    "path": "installer",
+    "symbol": "path",
+    "detail": "unapproved top-level directory: installer"
+  },
+  {
+    "rule": "F-6",
+    "path": "outbox",
+    "symbol": "path",
+    "detail": "unapproved top-level directory: outbox"
+  },
+  {
+    "rule": "F-6",
+    "path": "profiles",
+    "symbol": "path",
+    "detail": "unapproved top-level directory: profiles"
+  },
+  {
+    "rule": "F-6",
+    "path": "readsource",
+    "symbol": "path",
+    "detail": "unapproved top-level directory: readsource"
+  },
+  {
+    "rule": "F-6",
+    "path": "routes",
+    "symbol": "path",
+    "detail": "unapproved top-level directory: routes"
+  },
+  {
+    "rule": "F-6",
+    "path": "session",
+    "symbol": "path",
+    "detail": "unapproved top-level directory: session"
+  },
+  {
+    "rule": "F-6",
+    "path": "settings",
+    "symbol": "path",
+    "detail": "unapproved top-level directory: settings"
+  },
+  {
+    "rule": "F-6",
+    "path": "support",
+    "symbol": "path",
+    "detail": "unapproved top-level directory: support"
+  },
+  {
+    "rule": "F-6",
+    "path": "testbench",
+    "symbol": "path",
+    "detail": "unapproved top-level directory: testbench"
+  },
+  {
+    "rule": "F-6",
+    "path": "testdata",
+    "symbol": "path",
+    "detail": "unapproved top-level directory: testdata"
+  },
+  {
+    "rule": "F-6",
+    "path": "uihttp",
+    "symbol": "path",
+    "detail": "unapproved top-level directory: uihttp"
+  },
+  {
+    "rule": "F-6",
+    "path": "workspace",
+    "symbol": "path",
+    "detail": "unapproved top-level directory: workspace"
+  }
+]

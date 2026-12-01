@@ -1,0 +1,8 @@
+package github.com/gorazana/core/testing/archtest
+field Options.BaselineDir string
+field Options.Dir string
+field Options.Key string
+field-order Options: Key, Dir, BaselineDir
+func Core(*testing.T)
+func Package(*testing.T, github.com/gorazana/core/testing/archtest.Options)
+type Options struct

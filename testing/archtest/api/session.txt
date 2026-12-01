@@ -1,0 +1,23 @@
+package github.com/gorazana/core/session
+const UnavailableKey untyped string = "_ui_session_unavailable"
+field-order Database:
+field-order File:
+func CookieName(string, bool) string
+func NewDatabase(github.com/goravel/framework/contracts/database/orm.Orm, time.Duration) (*github.com/gorazana/core/session.Database, error)
+func NewFile(string, time.Duration) (*github.com/gorazana/core/session.File, error)
+func NewRedis(github.com/goravel/framework/contracts/config.Config) (github.com/goravel/framework/contracts/session.Driver, error)
+func ValidID(string) bool
+method *Database.Close() error
+method *Database.Destroy(string) error
+method *Database.Gc(int) error
+method *Database.Open(string, string) error
+method *Database.Read(string) (string, error)
+method *Database.Write(string, string) error
+method *File.Close() error
+method *File.Destroy(string) error
+method *File.Gc(int) error
+method *File.Open(string, string) error
+method *File.Read(string) (string, error)
+method *File.Write(string, string) error
+type Database struct
+type File struct

@@ -1,0 +1,36 @@
+package github.com/gorazana/core/target
+const Client github.com/gorazana/core/target.Mode = "client"
+const HTTPRunner untyped string = "goravel:http"
+const Local github.com/gorazana/core/target.Mode = "local"
+const RemoteDB github.com/gorazana/core/target.Mode = "remote-db"
+const Synced github.com/gorazana/core/target.Mode = "synced"
+field Definition.Modes []github.com/gorazana/core/target.Mode
+field Definition.Name string
+field Options.Configure func(github.com/goravel/framework/contracts/config.Config) error
+field Options.Mode github.com/gorazana/core/target.Mode
+field Options.Name string
+field Options.Paths github.com/gorazana/core/target.Paths
+field Paths.Public string
+field Paths.Resources string
+field Paths.Storage string
+field-order Definition: Name, Modes
+field-order Options: Name, Mode, Paths, Configure
+field-order Paths: Storage, Public, Resources
+field-order Registry:
+func JobRunners(github.com/goravel/framework/contracts/foundation.Application) ([]github.com/goravel/framework/contracts/foundation.Runner, error)
+func Lookup(string) (github.com/gorazana/core/target.Definition, bool)
+func NewRegistry() *github.com/gorazana/core/target.Registry
+func Register(github.com/gorazana/core/target.Definition) error
+func Run(context.Context, github.com/goravel/framework/contracts/foundation.Application) error
+method *Registry.Lookup(string) (github.com/gorazana/core/target.Definition, bool)
+method *Registry.Register(github.com/gorazana/core/target.Definition) error
+method *Registry.Validate(github.com/gorazana/core/target.Options) error
+method Options.ApplyConfiguration(github.com/goravel/framework/contracts/config.Config) error
+method Options.ApplyPaths(github.com/goravel/framework/contracts/foundation/configuration.Paths) error
+method Options.IsWeb() bool
+method Options.Validate() error
+type Definition struct
+type Mode string
+type Options struct
+type Paths struct
+type Registry struct

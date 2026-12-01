@@ -1,0 +1,301 @@
+package archtest
+
+import (
+	"fmt"
+	"go/ast"
+	"go/constant"
+	"go/token"
+	"go/types"
+	"path"
+	"regexp"
+	"strings"
+	"unicode"
+)
+
+var abfCreateTable = regexp.MustCompile(`(?i)\bcreate\s+(?:(?:temporary|temp)\s+)?table\s+(?:if\s+not\s+exists\s+)?([^\s(]+)`)
+var abfTableIdentifier = regexp.MustCompile(`^[a-zA-Z_][a-zA-Z0-9_]*$`)
+
+func (a *audit) checkNames() {
+	if !a.core {
+		return
+	}
+	for _, filename := range a.allFiles {
+		if abfNameExcluded(filename) {
+			continue
+		}
+		for _, word := range abfWords(filename) {
+			if abfBusinessWord(word) {
+				a.report("B-1", filename, "path", "module-specific word in path: "+word)
+			}
+		}
+		for _, part := range strings.Split(filename, "/") {
+			if strings.EqualFold(part, "hr") {
+				a.report("B-1", filename, "path", "module-specific path element: hr")
+			}
+		}
+		if strings.HasPrefix(filename, "contracts/") && strings.HasSuffix(filename, ".go") {
+			parts := strings.Split(filename, "/")
+			if len(parts) == 2 {
+				a.report("B-6", filename, "path", "Go source remains at the contracts root")
+			} else if !abfApprovedPort(parts[1]) {
+				a.report("B-6", filename, "path", "unapproved contracts subpackage: "+parts[1])
+			}
+		}
+	}
+	for _, f := range a.files {
+		if !f.production || abfNameExcluded(f.path) {
+			continue
+		}
+		a.abfBindingConstants(f)
+		ast.Inspect(f.ast, func(node ast.Node) bool {
+			switch item := node.(type) {
+			case *ast.Ident:
+				for _, word := range abfWords(item.Name) {
+					if abfBusinessWord(word) {
+						a.add("B-1", f, item, "module-specific identifier: "+item.Name)
+					}
+					if abfUnitWord(word) {
+						a.add("B-7", f, item, "unit-kind identifier: "+item.Name)
+					}
+				}
+			case *ast.BasicLit:
+				value, ok := stringValue(item)
+				if !ok {
+					return true
+				}
+				for _, word := range abfWords(value) {
+					if abfBusinessWord(word) {
+						a.add("B-1", f, item, "module-specific literal word: "+word)
+					}
+					if abfUnitWord(word) {
+						a.add("B-7", f, item, "unit-kind literal word: "+word)
+					}
+				}
+				if abfForeignLiteral(value) {
+					a.add("B-2", f, item, "foreign binding, permission or route literal: "+value)
+				}
+				if abfMigrationFile(f.path) {
+					for _, match := range abfCreateTable.FindAllStringSubmatch(value, -1) {
+						parts := strings.Split(match[1], ".")
+						name := strings.Trim(parts[len(parts)-1], "\"`[]")
+						if !abfTableIdentifier.MatchString(name) {
+							a.add("B-4", f, item, "migration SQL table name is not a static identifier: "+match[1])
+						} else {
+							a.abfTableName(f, item, name)
+						}
+					}
+				}
+			case *ast.CallExpr:
+				if !abfMigrationFile(f.path) || len(item.Args) < 2 {
+					return true
+				}
+				selector, ok := item.Fun.(*ast.SelectorExpr)
+				if !ok || (selector.Sel.Name != "Create" && selector.Sel.Name != "CreateIfNotExists") {
+					return true
+				}
+				if name, ok := abfConstantString(f, item.Args[0]); ok {
+					a.abfTableName(f, item, name)
+				} else {
+					a.add("B-4", f, item, "migration creates a table with a nonconstant name")
+				}
+			case *ast.CompositeLit:
+				a.abfModuleKeyList(f, item)
+			}
+			return true
+		})
+	}
+}
+
+func abfNameExcluded(filename string) bool {
+	return abfPrefix(filename, "docs") || abfPrefix(filename, "internal/upgradepkg/rules") || filename == "internal/upgradepkg/rules.go"
+}
+
+func abfBusinessWord(word string) bool {
+	switch word {
+	case "landlord", "defender", "starter", "payroll", "finance", "teaching", "cohort", "invoice":
+		return true
+	}
+	return false
+}
+
+func abfUnitWord(word string) bool {
+	switch word {
+	case "organisation", "department", "team", "campus", "branch":
+		return true
+	}
+	return false
+}
+
+// Tokenize snake case, paths and CamelCase without matching substrings such as
+// "enforcement" or "branching". The acronym boundary keeps ActorID one word ID.
+func abfWords(value string) []string {
+	runes := []rune(value)
+	var words []string
+	start := -1
+	flush := func(end int) {
+		if start >= 0 {
+			words = append(words, strings.ToLower(string(runes[start:end])))
+			start = -1
+		}
+	}
+	for i, r := range runes {
+		if !unicode.IsLetter(r) && !unicode.IsDigit(r) {
+			flush(i)
+			continue
+		}
+		if start < 0 {
+			start = i
+			continue
+		}
+		if unicode.IsUpper(r) && (unicode.IsLower(runes[i-1]) || unicode.IsDigit(runes[i-1]) || unicode.IsUpper(runes[i-1]) && i+1 < len(runes) && unicode.IsLower(runes[i+1])) {
+			flush(i)
+			start = i
+		}
+	}
+	flush(len(runes))
+	return words
+}
+
+func abfForeignLiteral(value string) bool {
+	if strings.HasPrefix(value, "access.") || value == "/login" || value == "/logout" || value == "/account" || strings.HasPrefix(value, "/admin/") {
+		return true
+	}
+	return strings.HasSuffix(value, "/auth/Login") && len(value) > len("/auth/Login")
+}
+
+func abfApprovedPort(name string) bool {
+	// ADR-18 adds units to the older eight-port table.
+	switch name {
+	case "security", "tenancy", "units", "settings", "entitlement", "audit", "notify", "search", "files":
+		return true
+	}
+	return false
+}
+
+func abfBindingOwner(value string) bool {
+	owner, name, found := strings.Cut(value, ".")
+	if !found || name == "" {
+		return false
+	}
+	switch owner {
+	case "core", "security", "tenancy", "settings", "entitlement", "audit", "notify", "search", "files", "target", "ui":
+		return true
+	}
+	return false
+}
+
+func (a *audit) abfBindingConstants(f *sourceFile) {
+	for _, decl := range f.ast.Decls {
+		group, ok := decl.(*ast.GenDecl)
+		if !ok || group.Tok != token.CONST {
+			continue
+		}
+		var previous []ast.Expr
+		for _, spec := range group.Specs {
+			item := spec.(*ast.ValueSpec)
+			values := item.Values
+			if len(values) == 0 {
+				values = previous
+			} else {
+				previous = values
+			}
+			for i, name := range item.Names {
+				if !strings.HasSuffix(name.Name, "Binding") {
+					continue
+				}
+				value, found := "", false
+				if f.pkg.TypesInfo != nil {
+					if obj, ok := f.pkg.TypesInfo.ObjectOf(name).(*types.Const); ok && obj.Val().Kind() == constant.String {
+						value, found = constant.StringVal(obj.Val()), true
+					}
+				}
+				if !found && i < len(values) {
+					value, found = abfConstantString(f, values[i])
+				}
+				if !found {
+					a.add("B-3", f, name, "binding constant does not resolve to a string: "+name.Name)
+				} else if !abfBindingOwner(value) {
+					a.add("B-3", f, name, "binding has no reserved owner prefix: "+value)
+				}
+			}
+		}
+	}
+}
+
+func abfConstantString(f *sourceFile, expr ast.Expr) (string, bool) {
+	if f.pkg.TypesInfo != nil {
+		if value := f.pkg.TypesInfo.Types[expr].Value; value != nil && value.Kind() == constant.String {
+			return constant.StringVal(value), true
+		}
+	}
+	if value, ok := stringValue(expr); ok {
+		return value, true
+	}
+	if binary, ok := expr.(*ast.BinaryExpr); ok && binary.Op == token.ADD {
+		left, lok := abfConstantString(f, binary.X)
+		right, rok := abfConstantString(f, binary.Y)
+		return left + right, lok && rok
+	}
+	return "", false
+}
+
+func abfMigrationFile(filename string) bool {
+	for _, part := range strings.Split(path.Dir(filename), "/") {
+		if part == "migrations" {
+			return true
+		}
+	}
+	return false
+}
+
+func (a *audit) abfTableName(f *sourceFile, node ast.Node, name string) {
+	if name != "sessions" && !strings.HasPrefix(name, "core_") {
+		a.add("B-4", f, node, "migration creates a non-core table: "+name)
+	}
+}
+
+func (a *audit) abfModuleKeyList(f *sourceFile, list *ast.CompositeLit) {
+	collection := false
+	switch t := list.Type.(type) {
+	case *ast.ArrayType:
+		id, ok := t.Elt.(*ast.Ident)
+		collection = ok && id.Name == "string"
+	case *ast.MapType:
+		id, ok := t.Key.(*ast.Ident)
+		collection = ok && id.Name == "string"
+	}
+	if !collection && f.pkg.TypesInfo != nil {
+		if t := f.pkg.TypesInfo.TypeOf(list); t != nil {
+			switch t := t.Underlying().(type) {
+			case *types.Slice:
+				collection = abfStringType(t.Elem())
+			case *types.Array:
+				collection = abfStringType(t.Elem())
+			case *types.Map:
+				collection = abfStringType(t.Key())
+			}
+		}
+	}
+	if !collection {
+		return
+	}
+	for _, element := range list.Elts {
+		expr := element
+		if item, ok := element.(*ast.KeyValueExpr); ok {
+			expr = item.Key
+		}
+		name, ok := abfConstantString(f, expr)
+		if !ok {
+			continue
+		}
+		switch name {
+		case "access", "defender", "tenancy", "native", "ui-react":
+			a.add("B-5", f, expr, fmt.Sprintf("hard-coded companion module key %q in collection", name))
+		}
+	}
+}
+
+func abfStringType(t types.Type) bool {
+	b, ok := t.Underlying().(*types.Basic)
+	return ok && b.Kind() == types.String
+}

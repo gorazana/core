@@ -1,0 +1,108 @@
+package github.com/gorazana/core/contracts/teaching
+const CohortRostersBinding untyped string = "cohorts.roster"
+const CurriculumCatalogueBinding untyped string = "curriculum.catalogue"
+const LearnerResultsBinding untyped string = "assessment.results"
+const LevelCourseCore untyped string = "core"
+const LevelCourseOption untyped string = "option"
+const MarkSinkBinding untyped string = "assessment.marks"
+const MarkStateAbsent untyped string = "absent"
+const MarkStateExempt untyped string = "exempt"
+const MarkStateMarked untyped string = "marked"
+const MaxPublishedBatch untyped int = 500
+const OverallCoefficientAverage untyped string = "coefficient_average"
+const OverallCompetencySummary untyped string = "competency_summary"
+const OverallCreditGPA untyped string = "credit_gpa"
+const OverallNone untyped string = "none"
+const OverallSimpleAverage untyped string = "simple_average"
+field CohortFact.Capacity int
+field CohortFact.CourseID string
+field CohortFact.ID string
+field CohortFact.KindCode string
+field CohortFact.LevelCode string
+field CohortFact.PeriodCode string
+field CohortFact.SiteID string
+field CohortFact.SourceGroupID string
+field CohortFact.VersionID string
+field CourseFact.AreaCode string
+field CourseFact.Code string
+field CourseFact.ID string
+field CourseFact.OwnerUnitID string
+field CourseFact.PeriodCode string
+field CourseFact.Title string
+field CourseFact.VersionID string
+field CourseFilter.AreaCode string
+field CourseFilter.LevelCode string
+field CourseFilter.VersionID string
+field CourseResultFact.AverageBasis string
+field CourseResultFact.Coefficient string
+field CourseResultFact.CohortID string
+field CourseResultFact.CourseID string
+field CourseResultFact.Credits string
+field CourseResultFact.Grade string
+field CourseResultFact.GradePoints string
+field CourseResultFact.Passed bool
+field CourseResultFact.PeriodCode string
+field CourseResultFact.ScaleCode string
+field CourseUnitFact.CourseID string
+field CourseUnitFact.ID string
+field CourseUnitFact.Position int
+field CourseUnitFact.Title string
+field FacilitatorFact.PersonID string
+field FacilitatorFact.Role string
+field LevelCourseFact.Coefficient string
+field LevelCourseFact.Course github.com/gorazana/core/contracts/teaching.CourseFact
+field LevelCourseFact.Credits string
+field LevelCourseFact.Kind string
+field LevelCourseFact.LevelCode string
+field LevelCourseFact.WeeklyHours string
+field MarkInput.AssessmentID string
+field MarkInput.Band string
+field MarkInput.Comment string
+field MarkInput.MarkedBy string
+field MarkInput.PersonID string
+field MarkInput.Score string
+field MarkInput.Source string
+field MarkInput.SourceRef string
+field MarkInput.State string
+field OverallResultFact.AverageBasis string
+field OverallResultFact.CompetencyCounts map[string]int
+field OverallResultFact.CreditsAttempted string
+field OverallResultFact.CreditsEarned string
+field OverallResultFact.GPA string
+field OverallResultFact.GroupRank int
+field OverallResultFact.LevelRank int
+field OverallResultFact.Method string
+field PublishedResults.Courses []github.com/gorazana/core/contracts/teaching.CourseResultFact
+field PublishedResults.Overall github.com/gorazana/core/contracts/teaching.OverallResultFact
+field PublishedResults.PeriodCode string
+field PublishedResults.PersonID string
+field-order CohortFact: ID, CourseID, LevelCode, VersionID, PeriodCode, KindCode, SiteID, SourceGroupID, Capacity
+field-order CourseFact: ID, VersionID, PeriodCode, Code, Title, AreaCode, OwnerUnitID
+field-order CourseFilter: VersionID, LevelCode, AreaCode
+field-order CourseResultFact: CourseID, CohortID, PeriodCode, ScaleCode, AverageBasis, Grade, Coefficient, Credits, GradePoints, Passed
+field-order CourseUnitFact: ID, CourseID, Title, Position
+field-order FacilitatorFact: PersonID, Role
+field-order LevelCourseFact: Course, LevelCode, Kind, Coefficient, Credits, WeeklyHours
+field-order MarkInput: Source, SourceRef, AssessmentID, PersonID, Score, Band, State, Comment, MarkedBy
+field-order OverallResultFact: Method, AverageBasis, GPA, CreditsAttempted, CreditsEarned, CompetencyCounts, LevelRank, GroupRank
+field-order PublishedResults: PersonID, PeriodCode, Courses, Overall
+method MarkInput.Validate() error
+type CohortFact struct
+type CohortReversalEvidence interface{HasAssessmentDependencies(ctx context.Context, cohortIDs []string) (bool, error)}
+type CohortRosters interface{ByCourseLevel(ctx context.Context, courseID string, levelCode string, periodCode string) ([]github.com/gorazana/core/contracts/teaching.CohortFact, error); Cohort(ctx context.Context, cohortID string) (github.com/gorazana/core/contracts/teaching.CohortFact, bool, error); CohortsOf(ctx context.Context, personID string, asOf time.Time) ([]github.com/gorazana/core/contracts/teaching.CohortFact, error); Facilitators(ctx context.Context, cohortID string, asOf time.Time) ([]github.com/gorazana/core/contracts/teaching.FacilitatorFact, error); Members(ctx context.Context, cohortID string, asOf time.Time) ([]string, error); TaughtBy(ctx context.Context, personID string, asOf time.Time) ([]string, error)}
+type CourseFact struct
+type CourseFilter struct
+type CourseResultFact struct
+type CourseUnitCatalogue interface{Units(ctx context.Context, courseID string) ([]github.com/gorazana/core/contracts/teaching.CourseUnitFact, error)}
+type CourseUnitFact struct
+type CurriculumCatalogue interface{Course(ctx context.Context, courseID string) (github.com/gorazana/core/contracts/teaching.CourseFact, bool, error); Courses(ctx context.Context, filter github.com/gorazana/core/contracts/teaching.CourseFilter) ([]github.com/gorazana/core/contracts/teaching.CourseFact, error); LevelCourses(ctx context.Context, levelCode string, versionID string) ([]github.com/gorazana/core/contracts/teaching.LevelCourseFact, error)}
+type FacilitatorFact struct
+type LearnerResults interface{Published(ctx context.Context, personID string, periodCode string) (github.com/gorazana/core/contracts/teaching.PublishedResults, error); PublishedMany(ctx context.Context, personIDs []string, periodCode string) ([]github.com/gorazana/core/contracts/teaching.PublishedResults, error)}
+type LevelCourseFact struct
+type MarkInput struct
+type MarkSink interface{Submit(ctx context.Context, input github.com/gorazana/core/contracts/teaching.MarkInput) error; Withdraw(ctx context.Context, source string, sourceRef string) error}
+type OverallResultFact struct
+type PublishedResults struct
+var ErrInvalidMark error
+var ErrMarkSourceConflict error
+var ErrPublishedBatchLimit error

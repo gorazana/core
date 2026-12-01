@@ -1,0 +1,15 @@
+package github.com/gorazana/core/http/inertiatest
+field Page.Component string `json:"component"`
+field Page.Props map[string]any `json:"props"`
+field Page.URL string `json:"url"`
+field Page.Version string `json:"version"`
+field-order Page: Component, Props, URL, Version
+func AssertSafeProps(*testing.T, string, map[string]any)
+func AuditProps(any) []string
+func Client(github.com/gorazana/core/http/inertiatest.RouteTester) github.com/gorazana/core/http/inertiatest.Doer
+func Visit(*testing.T, github.com/gorazana/core/http/inertiatest.Doer, string, string) github.com/gorazana/core/http/inertiatest.Page
+method DoerFunc.Do(*net/http.Request) (*net/http.Response, error)
+type Doer interface{Do(req *net/http.Request) (*net/http.Response, error)}
+type DoerFunc func(req *net/http.Request) (*net/http.Response, error)
+type Page struct
+type RouteTester interface{Test(req *net/http.Request) (*net/http.Response, error)}

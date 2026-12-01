@@ -1,0 +1,11 @@
+package github.com/gorazana/core/contracts/finance/financetest
+field-order Receivables:
+func NewReceivables() *github.com/gorazana/core/contracts/finance/financetest.Receivables
+func ReceivablesPostingContract(*testing.T, context.Context, github.com/gorazana/core/contracts/finance.ReceivablesPosting, string, string)
+method *Receivables.Credit(context.Context, github.com/gorazana/core/contracts/finance.Credit) (github.com/gorazana/core/contracts/finance.Posted, error)
+method *Receivables.IssueBatch(context.Context, github.com/gorazana/core/contracts/finance.SourceRef) (github.com/gorazana/core/contracts/finance.BatchIssued, error)
+method *Receivables.Item(context.Context, github.com/gorazana/core/contracts/finance.SourceRef) (github.com/gorazana/core/contracts/finance.ItemFact, bool, error)
+method *Receivables.OnAccount(string) int64
+method *Receivables.Pay(string)
+method *Receivables.Raise(context.Context, github.com/gorazana/core/contracts/finance.Charge) (github.com/gorazana/core/contracts/finance.Posted, error)
+type Receivables struct

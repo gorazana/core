@@ -1,0 +1,16 @@
+{
+  "phase": "additive",
+  "freeze_ref": "",
+  "budgets": {
+    "L-1": 7,
+    "L-2": 11,
+    "L-3": 63,
+    "L0": 378,
+    "L1": 3028,
+    "L2": 456,
+    "L3": 1438,
+    "L4": 1877,
+    "L5": 44
+  },
+  "upgrade_rules": "internal/upgradepkg/rules.json"
+}
