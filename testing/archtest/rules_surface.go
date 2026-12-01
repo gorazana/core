@@ -142,8 +142,11 @@ func (a *audit) enforceSurfacePolicy(base string, current surfacePolicy) (surfac
 }
 
 func snapshotsChanged(old, current map[string]string) bool {
-	// The initial guardrails snapshot has no earlier snapshot to compare. Later
-	// updates always compare the actual historical types, not editable text alone.
+	// Releases before guardrails have no saved snapshot. Their actual types still
+	// form the accepted API, so a first snapshot cannot bypass semantic comparison.
+	if len(old) == 0 {
+		return true
+	}
 	for name, content := range old {
 		if current[name] != content {
 			return true

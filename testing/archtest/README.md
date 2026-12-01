@@ -72,8 +72,10 @@ the real compiler. Typed constant expressions and elided table declarations are
 included; unrelated methods named `Create` are not treated as migrations.
 
 CI sets `GORAZANA_ARCHTEST_BASE` to the PR base SHA (or the preceding branch push).
-Locally, it defaults to the merge base with `origin/main`. Missing history fails
-closed. The policy file starts in the `additive` phase. Phase F and the later
+Manual and tag runs select the latest earlier reachable v0 release, excluding
+every tag on the candidate commit. Historical types are compared even when that
+release predates architecture snapshots. Locally, the base defaults to the merge
+base with `origin/main`. Missing history fails closed. The policy file starts in the `additive` phase. Phase F and the later
 freeze must use the owner-authorized upgrade table and an explicit v0 release;
 they cannot be activated by a v1 tag. Budget enforcement belongs to that cutover,
 not to the initial legacy baseline.

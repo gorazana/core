@@ -26,12 +26,15 @@ jobs:
       GOWORK: 'off'
       GOMAXPROCS: '2'
       GOFLAGS: '-p=2'
-      GORAZANA_ARCHTEST_BASE: ${{ github.event.pull_request.base.sha || (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/') && github.event.before != '0000000000000000000000000000000000000000' && github.event.before) || github.sha }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
           fetch-depth: 0
+      - name: Verify architecture base selection
+        run: python3 .github/scripts/test_architecture_base.py
+      - name: Select architecture comparison base
+        run: python3 .github/scripts/architecture-base.py
       - name: Configure private Go module access
         if: env.GH_TOKEN != ''
         run: gh auth setup-git --hostname github.com
@@ -144,12 +147,13 @@ jobs:
       GOTOOLCHAIN: local
       GOMAXPROCS: '2'
       GOFLAGS: '-p=2'
-      GORAZANA_ARCHTEST_BASE: ${{ github.event.pull_request.base.sha || (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/') && github.event.before != '0000000000000000000000000000000000000000' && github.event.before) || github.sha }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
           fetch-depth: 0
+      - name: Select architecture comparison base
+        run: python .github/scripts/architecture-base.py
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
         with:
           go-version: '1.26.11'
