@@ -418,8 +418,7 @@ func TestAPIOperationOwnershipFreezeResetAndSnapshot(t *testing.T) {
 	if r.Validate() == nil {
 		t.Fatal("late registration accepted")
 	}
-	previous := Current()
-	t.Cleanup(func() { current = previous })
+	registryTestApplication(t)
 	Reset("items")
 	APIOperations("items", apiTestOperation())
 	Reset("items")

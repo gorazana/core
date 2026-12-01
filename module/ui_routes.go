@@ -23,7 +23,7 @@ func (r *Registry) UIRoutes(owner string, links ...UIRoute) {
 	}
 }
 
-func UIRoutes(owner string, links ...UIRoute) { current.UIRoutes(owner, links...) }
+func UIRoutes(owner string, links ...UIRoute) { Current().UIRoutes(owner, links...) }
 
 func (r *Registry) resolveUIRoutes() error {
 	r.clientRoutes = map[string]NamedRoute{}
@@ -70,4 +70,4 @@ func (r *Registry) ClientRoutes() map[string]NamedRoute {
 	return out
 }
 
-func ClientRoutes() map[string]NamedRoute { return current.ClientRoutes() }
+func ClientRoutes() map[string]NamedRoute { return Current().ClientRoutes() }

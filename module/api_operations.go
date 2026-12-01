@@ -3,11 +3,11 @@ package module
 import (
 	"encoding/json"
 	"fmt"
+	corecontracts "github.com/gorazana/core/contracts"
 	"net/http"
 	"reflect"
 	"regexp"
 	"sort"
-	corecontracts "github.com/gorazana/core/contracts"
 	"strconv"
 	"strings"
 	"time"
@@ -64,7 +64,7 @@ type APIRoute struct{ Method, Path string }
 
 // APIOperations registers module-owned, code-first endpoint metadata.
 func APIOperations(owner string, operations ...APIOperation) {
-	current.APIOperations(owner, operations...)
+	Current().APIOperations(owner, operations...)
 }
 
 func (r *Registry) APIOperations(owner string, operations ...APIOperation) {
@@ -81,7 +81,7 @@ func (r *Registry) APIOperations(owner string, operations ...APIOperation) {
 // written with Gin (":name") or OpenAPI ("{name}") parameters. HEAD falls back
 // to its GET, as the router does. The registry is immutable after boot.
 func APIOperationFor(method, pattern string) (APIOperation, bool) {
-	return current.APIOperationFor(method, pattern)
+	return Current().APIOperationFor(method, pattern)
 }
 
 func (r *Registry) APIOperationFor(method, pattern string) (APIOperation, bool) {

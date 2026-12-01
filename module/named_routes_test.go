@@ -69,10 +69,9 @@ func TestNamedRoutesRejectForeignOrInvalidNames(t *testing.T) {
 }
 
 func TestURLPanicsOnUnknownName(t *testing.T) {
-	saved := current
-	defer func() { current = saved }()
-	current = New("core")
-	current.named = map[string]NamedRoute{"core.home": {Name: "core.home", Owner: "core", Method: "GET", Path: "/", Params: []string{}}}
+	registryTestApplication(t)
+	Reset("core")
+	Current().named = map[string]NamedRoute{"core.home": {Name: "core.home", Owner: "core", Method: "GET", Path: "/", Params: []string{}}}
 	if URL("core.home", nil) != "/" || URLWithQuery("core.home", nil, url.Values{"q": {"a&b"}}) != "/?q=a%26b" {
 		t.Fatal("URL")
 	}

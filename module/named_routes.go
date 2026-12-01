@@ -183,7 +183,7 @@ func URL(name string, params Params) string {
 
 // URLWithQuery is URL with a query string.
 func URLWithQuery(name string, params Params, query url.Values) string {
-	n, ok := current.NamedRoute(name)
+	n, ok := Current().NamedRoute(name)
 	if !ok {
 		panic(fmt.Sprintf("unknown route name %q", name))
 	}
@@ -195,4 +195,4 @@ func URLWithQuery(name string, params Params, query url.Values) string {
 }
 
 // NamedRoutes lists the application's named routes (after RegisterRoutes).
-func NamedRoutes() []NamedRoute { return current.NamedRoutes() }
+func NamedRoutes() []NamedRoute { return Current().NamedRoutes() }

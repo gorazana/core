@@ -18,6 +18,7 @@ cms.content_links
 cms.public_sites
 cohorts.roster
 comments.discussions
+core.modules
 curriculum.catalogue
 data.registry
 directory.account_links

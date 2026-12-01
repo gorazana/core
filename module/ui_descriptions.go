@@ -34,7 +34,9 @@ func (r *Registry) UIDescriptions(owner string, description ui.Module) {
 	r.uiDescriptions = append(r.uiDescriptions, entry[ui.Module]{owner: owner, value: description})
 }
 
-func UIDescriptions(owner string, description ui.Module) { current.UIDescriptions(owner, description) }
+func UIDescriptions(owner string, description ui.Module) {
+	Current().UIDescriptions(owner, description)
+}
 
 // CollectUIDescriptions reads explicit module contributions. Legacy module
 // descriptors need not implement UIDescriptionProvider.

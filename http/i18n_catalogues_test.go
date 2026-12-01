@@ -30,11 +30,20 @@ func catalogueTestFiles(pairs ...string) fstest.MapFS {
 	return files
 }
 
+func catalogueRegistryContainer(app *mocksfoundation.Application) {
+	container := foundation.NewContainer()
+	app.EXPECT().Make("core.modules").RunAndReturn(container.Make).Maybe()
+	app.EXPECT().Instance("core.modules", mock.Anything).Run(container.Instance).Maybe()
+	app.EXPECT().Fresh("core.modules").Run(container.Fresh).Maybe()
+	app.EXPECT().Bindings().RunAndReturn(container.Bindings).Maybe()
+}
+
 // These tests replace the process container and registry, so they must remain serial.
 func catalogueTestApp(t *testing.T, translator contracts.Translator, resolver contracts.LocaleResolver) *mocksfoundation.Application {
 	t.Helper()
 	original := foundation.App
 	app := mocksfoundation.NewApplication(t)
+	catalogueRegistryContainer(app)
 	foundation.App = app
 	t.Cleanup(func() {
 		foundation.App = original
@@ -96,6 +105,7 @@ func TestCatalogueFallbackReadsCoreAndRegisteredModuleText(t *testing.T) {
 func TestCatalogueFallbackMissDoesNotResolveLocaleWithoutCatalogues(t *testing.T) {
 	original := foundation.App
 	app := mocksfoundation.NewApplication(t)
+	catalogueRegistryContainer(app)
 	foundation.App = app
 	module.Reset("core")
 	t.Cleanup(func() {

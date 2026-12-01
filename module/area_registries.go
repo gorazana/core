@@ -162,7 +162,7 @@ func PayrollRulesFor(ctx context.Context) (hr.PayrollRules, error) {
 		}
 		country = profile.Country
 	}
-	packs, err := current.PayrollPackReader()
+	packs, err := Current().PayrollPackReader()
 	if err != nil {
 		return nil, err
 	}
@@ -176,9 +176,9 @@ func PayrollRulesFor(ctx context.Context) (hr.PayrollRules, error) {
 // ConversionTargets declares an owner's conversion targets in the current
 // registry.
 func ConversionTargets(owner string, targets ...pipelines.ConversionTarget) {
-	current.ConversionTargets(owner, targets...)
+	Current().ConversionTargets(owner, targets...)
 }
 
 // PayrollPacks declares an owner's payroll rules packs in the current
 // registry.
-func PayrollPacks(owner string, packs ...hr.PayrollRules) { current.PayrollPacks(owner, packs...) }
+func PayrollPacks(owner string, packs ...hr.PayrollRules) { Current().PayrollPacks(owner, packs...) }

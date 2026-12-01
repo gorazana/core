@@ -4,10 +4,10 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	c "github.com/gorazana/core/contracts"
 	"io"
 	"io/fs"
 	"regexp"
-	c "github.com/gorazana/core/contracts"
 	"strings"
 	"time"
 )
@@ -16,7 +16,7 @@ var helpKey = regexp.MustCompile(`^[a-z][a-z0-9_]{0,31}\.[a-z][a-z0-9_]{0,62}$`)
 var helpAbility = regexp.MustCompile(`^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$`)
 var helpStepKey = regexp.MustCompile(`^[a-z][a-z0-9_]{0,40}$`)
 
-func Help(owner string, d c.HelpDefinitions) { current.Help(owner, d) }
+func Help(owner string, d c.HelpDefinitions) { Current().Help(owner, d) }
 func (r *Registry) Help(owner string, d c.HelpDefinitions) {
 	appendItems(r, &r.help, owner, 0, []c.HelpDefinitions{cloneHelp(d)})
 }

@@ -1,81 +1,152 @@
 package module
 
 import (
+	"errors"
+	"fmt"
+	"io/fs"
+	"sync"
+	"sync/atomic"
+
 	"github.com/goravel/framework/contracts/console"
 	"github.com/goravel/framework/contracts/database/schema"
 	"github.com/goravel/framework/contracts/database/seeder"
-	"io/fs"
+	frameworkfoundation "github.com/goravel/framework/foundation"
 	"github.com/gorazana/core/contracts"
-	"github.com/gorazana/core/facades"
 )
 
+const modulesBinding = "core.modules"
+
+// current is only the compatibility registry for callers that have not yet
+// configured an application. Configured applications own their bound registry.
 var current = New("core")
+var currentConsumed atomic.Bool
+
+// registryCreation serializes only process-local first binding creation. Bound
+// registry reads do not acquire it; no cross-node state is guarded here.
+var registryCreation sync.Mutex
 
 // Reset belongs in the pre-provider config callback, including application Refresh.
-func Reset(owners ...string) { current = New(owners...) }
-func Current() *Registry     { return current }
+func Reset(owners ...string) {
+	registry := New(owners...)
+	app := frameworkfoundation.App
+	if nilValue(app) {
+		current = registry
+		currentConsumed.Store(false)
+		return
+	}
+	app.Instance(modulesBinding, registry)
+	// Goravel retains resolved instances independently of binding replacement.
+	app.Fresh(modulesBinding)
+}
+
+func Current() *Registry {
+	app := frameworkfoundation.App
+	if nilValue(app) {
+		return current
+	}
+	value, err := app.Make(modulesBinding)
+	if err != nil {
+		var missing *frameworkfoundation.BindingNotFoundError
+		if errors.As(err, &missing) && missing != nil && missing.Key == modulesBinding {
+			registryCreation.Lock()
+			defer registryCreation.Unlock()
+			// Another reader may have installed the binding after our initial
+			// miss. Resolve again before inspecting or creating its value.
+			value, err = app.Make(modulesBinding)
+			missing = nil
+			if errors.As(err, &missing) && missing != nil && missing.Key == modulesBinding && !hasRegistryBinding(app.Bindings()) {
+				registry := New("core")
+				if !currentConsumed.Swap(true) {
+					registry = current
+				}
+				// Adopt standalone preconfiguration once. Later applications get
+				// their own stable instance, never an already adopted fallback.
+				app.Instance(modulesBinding, registry)
+				app.Fresh(modulesBinding)
+				return registry
+			}
+		}
+	}
+	if err != nil {
+		must(fmt.Errorf("resolve %s: %w", modulesBinding, err))
+	}
+	registry, ok := value.(*Registry)
+	if !ok || registry == nil {
+		must(fmt.Errorf("invalid %s binding: expected *module.Registry, got %T", modulesBinding, value))
+	}
+	return registry
+}
+
+func hasRegistryBinding(bindings []any) bool {
+	for _, binding := range bindings {
+		if key, ok := binding.(string); ok && key == modulesBinding {
+			return true
+		}
+	}
+	return false
+}
 func must(err error) {
 	if err != nil {
 		panic(err)
 	}
 }
-func Routes(owner string, items ...func()) { current.Routes(owner, items...) }
+func Routes(owner string, items ...func()) { Current().Routes(owner, items...) }
 func Migrations(owner string, phase MigrationPhase, items ...schema.Migration) {
-	current.Migrations(owner, phase, items...)
+	Current().Migrations(owner, phase, items...)
 }
 func TenantMigrations(owner string, phase MigrationPhase, items ...contracts.TenantMigration) {
-	current.TenantMigrations(owner, phase, items...)
+	Current().TenantMigrations(owner, phase, items...)
 }
 func Seeders(owner string, phase SeedPhase, items ...seeder.Seeder) {
-	current.Seeders(owner, phase, items...)
+	Current().Seeders(owner, phase, items...)
 }
-func Commands(owner string, items ...console.Command) { current.Commands(owner, items...) }
-func HasCommand(signature string) bool                { return current.HasCommand(signature) }
+func Commands(owner string, items ...console.Command) { Current().Commands(owner, items...) }
+func HasCommand(signature string) bool                { return Current().HasCommand(signature) }
 func Catalogues(owner, namespace string, files fs.FS) {
-	current.Catalogues(owner, namespace, files)
+	Current().Catalogues(owner, namespace, files)
 }
 func AuditTypes(owner string, types ...contracts.AuditEventType) {
-	current.AuditTypes(owner, types...)
+	Current().AuditTypes(owner, types...)
 }
 func ScheduledTasks(owner string, tasks ...contracts.ScheduledTask) {
-	current.ScheduledTasks(owner, tasks...)
+	Current().ScheduledTasks(owner, tasks...)
 }
 func NotificationTypes(owner string, types ...contracts.NotificationType) {
-	current.NotificationTypes(owner, types...)
+	Current().NotificationTypes(owner, types...)
 }
 func NotificationResolvers(owner string, resolvers ...contracts.NotificationResolver) {
-	current.NotificationResolvers(owner, resolvers...)
+	Current().NotificationResolvers(owner, resolvers...)
 }
 func FilePolicies(owner string, policies ...contracts.FilePolicy) {
-	current.FilePolicies(owner, policies...)
+	Current().FilePolicies(owner, policies...)
 }
 func SearchProviders(owner string, providers ...contracts.SearchProvider) {
-	current.SearchProviders(owner, providers...)
+	Current().SearchProviders(owner, providers...)
 }
 func Settings(owner string, definitions ...contracts.SettingDefinition) {
-	current.Settings(owner, definitions...)
+	Current().Settings(owner, definitions...)
 }
 func EventSubscribers(owner string, subscribers ...contracts.EventSubscriber) {
-	current.EventSubscribers(owner, subscribers...)
+	Current().EventSubscribers(owner, subscribers...)
 }
 func Sequences(owner string, definitions ...contracts.SequenceDefinition) {
-	current.Sequences(owner, definitions...)
+	Current().Sequences(owner, definitions...)
 }
-func Features(owner string, features ...contracts.Feature) { current.Features(owner, features...) }
-func LandlordTables(owner string, names ...string)         { current.LandlordTables(owner, names...) }
+func Features(owner string, features ...contracts.Feature) { Current().Features(owner, features...) }
+func LandlordTables(owner string, names ...string)         { Current().LandlordTables(owner, names...) }
 func TenantPermissions(owner string, definitions ...contracts.PermissionDefinition) {
-	current.TenantPermissions(owner, definitions...)
+	Current().TenantPermissions(owner, definitions...)
 }
-func RolePresets(owner string, presets map[string][]string) { current.RolePresets(owner, presets) }
+func RolePresets(owner string, presets map[string][]string) { Current().RolePresets(owner, presets) }
 func JobTypes(owner string, types ...contracts.JobDefinition) {
-	current.JobTypes(owner, types...)
+	Current().JobTypes(owner, types...)
 }
 
 func PurgeHandlers(owner string, purgers ...contracts.ModulePurger) {
-	current.PurgeHandlers(owner, purgers...)
+	Current().PurgeHandlers(owner, purgers...)
 }
 
 // RetiredTables records retained data of removed modules (bootstrap/retired.go).
-func RetiredTables(items ...RetiredModule) { current.RetiredTables(items...) }
-func RegisterRoutes()                      { must(current.RegisterRoutes(facades.App())) }
-func Finalize()                            { must(current.Finalize(facades.App())) }
+func RetiredTables(items ...RetiredModule) { Current().RetiredTables(items...) }
+func RegisterRoutes()                      { must(Current().RegisterRoutes(frameworkfoundation.App)) }
+func Finalize()                            { must(Current().Finalize(frameworkfoundation.App)) }

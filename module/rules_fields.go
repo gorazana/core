@@ -232,8 +232,8 @@ func (r *Registry) CustomFieldTarget(key string) (fields.Target, bool) {
 }
 
 // RuleFacts declares an owner's facts in the current registry.
-func RuleFacts(owner string, source RuleFactSource) { current.RuleFacts(owner, source) }
+func RuleFacts(owner string, source RuleFactSource) { Current().RuleFacts(owner, source) }
 
 // CustomFields declares an owner's custom-field record types in the
 // current registry.
-func CustomFields(owner string, targets ...fields.Target) { current.CustomFields(owner, targets...) }
+func CustomFields(owner string, targets ...fields.Target) { Current().CustomFields(owner, targets...) }

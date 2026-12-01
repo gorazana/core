@@ -190,7 +190,7 @@ func Allows(ctx context.Context, feature string) bool {
 	if service, ok := EntitlementsService(); ok {
 		return service.Allows(ctx, feature)
 	}
-	f, ok := current.Feature(feature)
+	f, ok := Current().Feature(feature)
 	if !ok {
 		return false
 	}
@@ -205,5 +205,5 @@ func OwnerOf(key string) string {
 
 // RouteModule returns the owner of the request's matched route.
 func RouteModule(ctx contractshttp.Context) string {
-	return current.RouteOwner(ctx.Request().OriginPath())
+	return Current().RouteOwner(ctx.Request().OriginPath())
 }

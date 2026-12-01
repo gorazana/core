@@ -49,3 +49,9 @@
   reason: This is the API snapshot of existing examples, not a fixture location; the callable aliases remain until Phase F.
   owner: C2
   removal_step: "24: regenerate snapshots after example compatibility aliases are removed"
+- rule: H-3
+  path: module/module.go
+  symbol: registryCreation
+  reason: Serializes process-local first creation of an application's in-memory module registry; it does not coordinate tenant, database, or cross-node state. Configured lookups do not acquire it.
+  owner: B3
+  removal_step: "24: remove with the unconfigured legacy fallback after app-explicit registration is available"
