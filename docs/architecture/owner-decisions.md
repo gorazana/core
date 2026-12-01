@@ -24,3 +24,32 @@ Every lane reads this file before each step.
 3. The **1.x line** starts only when real products are built and run in production on the
    core; 1.x is for fixes and additions found in actual use and after production.
 4. Companion packages follow the same tag format (`vX.Y.Z`) and stay green at every core step.
+
+## P-A continuation decisions (2026-12-01)
+
+These decisions supersede the earlier P-A blockers and inventory-only instructions.
+
+1. **Staticcheck:** fix the existing findings in core with behavior-preserving changes,
+   one concern per PR. False positives may use a narrow `//lint:ignore` with its reason;
+   no blanket disabling. The gate remains strict.
+2. **Vulnerabilities:** update OpenTelemetry and every other flagged module to patched
+   versions in `go.mod` while Goravel remains exactly **v1.18.0**. Prove that Goravel
+   still builds and that the tests pass. If fixing an advisory requires changing
+   Goravel itself, record the advisory, evidence explaining why it is unreachable or
+   unfixable under the exact pin, and an expiry date in
+   `docs/security/vuln-exceptions.md`. The gate may allow only the listed exceptions.
+3. **Records:** the owner created the public `gorazana/records` repository. Move the
+   evidence, historical phase proofs and lead notices listed in the step 3 inventory
+   there, with a README index and links back to their original core source. Then
+   complete the remaining fixture relocations.
+4. **Lane ownership:** C2 also owns the C1 changes needed for this P-A work. The CLI/app
+   lint fixes and fixture-consumer updates need no separate C1 coordination.
+5. **UI relocation:** move the `ui/examples` named-type relocation to the coordinated
+   **Phase F** cutover. Its current package identities and client contract hashes stay
+   intact during P-A. This relocation is no longer a P-A completion prerequisite;
+   Phase F must include its package-path upgrade rules and companion contract updates.
+6. **P-C2:** steps 9 and 11 still start only after P-A is complete and B3's step 5 is
+   on `main`. A test-only B3 prerequisite fix does not satisfy step 5.
+
+All release rules above remain in force: full three-number tags on the 0.x line,
+no v1.x tag, and no force-push.
