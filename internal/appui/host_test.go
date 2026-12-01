@@ -3,6 +3,7 @@ package appui
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"go/parser"
 	"go/token"
 	"os"
@@ -228,13 +229,23 @@ func TestGeneratedHostContractsCompileAndDecodeRealApplication(t *testing.T) {
 	if testing.Short() {
 		t.Skip("generated application subprocess verification")
 	}
+	for _, version := range []string{"current", "v0.3.0"} {
+		t.Run(version, func(t *testing.T) {
+			testGeneratedHostContracts(t, version)
+		})
+	}
+}
+
+func testGeneratedHostContracts(t *testing.T, coreVersion string) {
+	t.Helper()
 	root := hostFixture(t)
 	files, err := renderHost(root, "example.test/uiapp")
 	if err != nil {
 		t.Fatal(err)
 	}
 	writeHostTestFile(t, root, "tools/gorazana-ui/main.go", files["tools/gorazana-ui/main.go"])
-	writeHostTestFile(t, root, "tools/gorazana-ui/main_test.go", []byte(generatedHostContractTest))
+	variantTest := strings.ReplaceAll(generatedHostVariantContractTest, "__EXPECT_NAMED_VARIANTS__", strconv.FormatBool(coreVersion == "current"))
+	writeHostTestFile(t, root, "tools/gorazana-ui/main_test.go", []byte(generatedHostContractTest+variantTest))
 	writeHostTestFile(t, root, "bootstrap/app.go", []byte("package bootstrap\nimport foundation \"github.com/goravel/framework/contracts/foundation\"\nfunc Setup() foundation.ApplicationBuilder { return nil }\n"))
 	core, err := filepath.Abs(filepath.Join("..", ".."))
 	if err != nil {
@@ -245,7 +256,11 @@ func TestGeneratedHostContractsCompileAndDecodeRealApplication(t *testing.T) {
 		t.Fatal(err)
 	}
 	mod = bytes.Replace(mod, []byte("module github.com/gorazana/core"), []byte("module example.test/uiapp"), 1)
-	mod = append(mod, []byte("\nrequire github.com/gorazana/core v0.0.0\nreplace github.com/gorazana/core => "+strconv.Quote(core)+"\n")...)
+	if coreVersion == "current" {
+		mod = append(mod, []byte("\nrequire github.com/gorazana/core v0.0.0\nreplace github.com/gorazana/core => "+strconv.Quote(core)+"\n")...)
+	} else {
+		mod = append(mod, []byte("\nrequire github.com/gorazana/core "+coreVersion+"\n")...)
+	}
 	fixtureRoot := filepath.Join(core, "internal", "appui", "testdata", "react-go")
 	mod = append(mod, []byte("require github.com/gorazana/ui-react v0.0.0\nreplace github.com/gorazana/ui-react => "+strconv.Quote(filepath.Join(fixtureRoot, "kit"))+"\n")...)
 	mod = append(mod, []byte("require github.com/gorazana/ui-react/fixtures/described-module v0.0.0\nreplace github.com/gorazana/ui-react/fixtures/described-module => "+strconv.Quote(filepath.Join(fixtureRoot, "fixture"))+"\n")...)
@@ -259,17 +274,39 @@ func TestGeneratedHostContractsCompileAndDecodeRealApplication(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		goTool += ".exe"
 	}
-	for _, pkg := range []string{"./tools/gorazana-ui", "./internal/uiassets/wire", "./react-proof/internal/uiassets/wire"} {
+
+	for _, pkg := range []string{"./tools/gorazana-ui", "./internal/uiassets/wire", "./react-proof/internal/uiassets/wire", "./variant-proof/legacy-default/internal/uiassets/wire", "./variant-proof/modern-default/internal/uiassets/wire"} {
 		cmd := exec.Command(goTool, "test", "-mod=mod", "-count=1", pkg)
 		cmd.Dir, cmd.Env = root, append(os.Environ(), "GOWORK=off", "GOTOOLCHAIN=local")
 		if output, err := cmd.CombinedOutput(); err != nil {
 			t.Fatalf("generated Go %s: %v\n%s", pkg, err, output)
 		}
 	}
+	if coreVersion != "current" {
+		cmd := exec.Command(goTool, "list", "-mod=mod", "-m", "-json", "github.com/gorazana/core")
+		cmd.Dir, cmd.Env = root, append(os.Environ(), "GOWORK=off", "GOTOOLCHAIN=local")
+		var diagnostics bytes.Buffer
+		cmd.Stderr = &diagnostics
+		output, err := cmd.Output()
+		if err != nil {
+			t.Fatalf("resolve released Core compatibility fixture: %v\n%s", err, diagnostics.Bytes())
+		}
+		var selected struct {
+			Path    string
+			Version string
+			Replace any
+		}
+		if err := json.Unmarshal(output, &selected); err != nil {
+			t.Fatal(err)
+		}
+		if selected.Path != "github.com/gorazana/core" || selected.Version != coreVersion || selected.Replace != nil {
+			t.Fatalf("compatibility fixture selected a different Core: %+v", selected)
+		}
+	}
 	// Keep the original generated imports when exporting a fixture for an actual
 	// packed-kit TypeScript/Vite check; the Node decoder proof below changes them
 	// only so Node can execute TypeScript without a bundler.
-	if destination := os.Getenv("GORAZANA_UI_HOST_EXPORT"); destination != "" {
+	if destination := os.Getenv("GORAZANA_UI_HOST_EXPORT"); destination != "" && coreVersion == "current" {
 		if !filepath.IsAbs(destination) {
 			t.Fatal("GORAZANA_UI_HOST_EXPORT must be an absolute, new directory")
 		}
@@ -298,7 +335,7 @@ func TestGeneratedHostContractsCompileAndDecodeRealApplication(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, proof := range []string{root, filepath.Join(root, "react-proof")} {
+	for _, proof := range []string{root, filepath.Join(root, "react-proof"), filepath.Join(root, "variant-proof", "legacy-default"), filepath.Join(root, "variant-proof", "modern-default")} {
 		wire, err := os.ReadFile(filepath.Join(proof, "ui/generated/wire.ts"))
 		if err != nil {
 			t.Fatal(err)
@@ -311,7 +348,11 @@ func TestGeneratedHostContractsCompileAndDecodeRealApplication(t *testing.T) {
 		writeHostTestFile(t, proof, "ui/generated/registry.ts", bytes.ReplaceAll(raw, []byte("'./wire'"), []byte("'./wire.ts'")))
 		writeHostTestFile(t, proof, "ui/generated/contract-runtime.ts", runtimeSource)
 		writeHostTestFile(t, proof, "package.json", []byte("{\"type\":\"module\"}\n"))
-		writeHostTestFile(t, proof, "verify-contracts.mjs", []byte(generatedHostRuntimeTest))
+		runtimeTest := generatedHostRuntimeTest
+		if _, err := os.Stat(filepath.Join(proof, "variant-fixtures.json")); err == nil {
+			runtimeTest = generatedHostVariantRuntimeTest
+		}
+		writeHostTestFile(t, proof, "verify-contracts.mjs", []byte(runtimeTest))
 		cmd := exec.Command(node, "--experimental-strip-types", "verify-contracts.mjs")
 		cmd.Dir = proof
 		if output, err := cmd.CombinedOutput(); err != nil {
@@ -335,6 +376,8 @@ const generatedHostContractTest = `package main
 import (
  "bytes"
  "encoding/json"
+ "errors"
+ "fmt"
  "os"
  "path/filepath"
  "testing"
@@ -458,4 +501,127 @@ if (fixtures['described_fixture.records.list']) {
   assert.deepEqual(listRequest(emptyDocument, emptyState.query), {route:pageID, parameters:{q:'', page:'1', format:'data'}})
 }
 console.log('Generated schema lookup and concrete decoders verified against real compiled Core application fixtures')
+`
+
+// Both fixtures use real compiled pages. The named modern variant requires v2;
+// the second fixture also keeps a v1-capable named default beside a v2-only base.
+const generatedHostVariantContractTest = `
+func TestNamedVariantContracts(t *testing.T) {
+ const expectNamedVariants = __EXPECT_NAMED_VARIANTS__
+ for _, modernDefault := range []bool{false, true} {
+  name := "legacy-default"
+  if modernDefault { name = "modern-default" }
+  t.Run(name, func(t *testing.T) {
+   baseline, err := examples.Candidate()
+   if err != nil { t.Fatal(err) }
+   original, err := baseline.Page("access.members.index")
+   if err != nil { t.Fatal(err) }
+   _, hasVariants := any(original).(interface { Variants() []ui.VariantID })
+   if hasVariants != expectNamedVariants { t.Fatalf("named variant capability = %v, want %v", hasVariants, expectNamedVariants) }
+   document, err := original.Schema("", ui.SchemaV2)
+   if err != nil { t.Fatal(err) }
+   legacy := document.Schema().Page
+   legacy.List.Accessories = nil
+   modern := document.Schema().Page
+   modern.Title = ui.Message{Key:"access.members.modern"}
+   namedDefault := legacy
+   namedDefault.Title = ui.Message{Key:"access.members.named_default"}
+   base := legacy
+   if modernDefault { base = modern }
+   specification := examples.Application(baseline.Manifest())
+   // The example's drawer action requires v2 on every variant; remove those
+   // actions so this fixture isolates per-variant presentation capabilities.
+   specification.Modules[0].Resources[0].Actions = nil
+   specification.Modules[0].Resources[0].Pages[0] = ui.DefinePage[examples.MemberListData](ui.PageSpec{
+    Page:base, Route:original.Route(), Policy:original.Policy(),
+    Variants:[]ui.VariantSpec{
+     {ID:"modern", Page:modern, Policy:original.Policy()},
+     {ID:"default", Page:namedDefault, Policy:original.Policy()},
+    },
+   }, original.ModelSlots()...)
+   registry, err := ui.Compile(specification)
+   if err != nil { t.Fatal(err) }
+   page, err := registry.Page(original.ID())
+   if err != nil { t.Fatal(err) }
+   inputs := module.UIInputs{Routes:specification.Routes}
+   var routes []module.NamedRoute
+   for _, declared := range specification.Routes {
+    routes = append(routes, module.NamedRoute{Name:string(declared.Name), Owner:string(declared.Owner), Method:declared.Method, Path:"/fixture/"+string(declared.Name), Params:declared.Parameters})
+   }
+   files, err := buildContracts(registry, inputs, routes)
+   if err != nil { t.Fatal(err) }
+   again, err := buildContracts(registry, inputs, routes)
+   if err != nil { t.Fatal(err) }
+   root := filepath.Join("..", "..", "variant-proof", name)
+   for path, raw := range files {
+    if !bytes.Equal(raw, again[path]) { t.Fatalf("nondeterministic named contracts %s", path) }
+    destination := filepath.Join(root, path)
+    if err := os.MkdirAll(filepath.Dir(destination), 0755); err != nil { t.Fatal(err) }
+    if err := os.WriteFile(destination, raw, 0644); err != nil { t.Fatal(err) }
+   }
+   baseFixtures, err := examples.Fixtures(registry)
+   if err != nil { t.Fatal(err) }
+   var response ui.Response[examples.MemberListData]
+   if err := json.Unmarshal(baseFixtures[page.ID()].Response, &response); err != nil { t.Fatal(err) }
+   type selection struct {
+    Variant ui.VariantID "json:\"variant\""
+    Schema json.RawMessage "json:\"schema\""
+    Response json.RawMessage "json:\"response\""
+    Present bool "json:\"present\""
+    URL string "json:\"url\""
+   }
+   var selections []selection
+   for _, variant := range []ui.VariantID{"", "default", "modern"} {
+    for _, major := range []ui.SchemaMajor{ui.SchemaV1, ui.SchemaV2} {
+     document, err := page.Schema(variant, major)
+     if major == ui.SchemaV1 && (variant == "modern" || (variant == "" && modernDefault)) {
+      if !errors.Is(err, ui.ErrUnrepresentable) { t.Fatalf("fixture variant %q unexpectedly supports v1: %v", variant, err) }
+      continue
+     }
+     if err != nil { t.Fatal(err) }
+     query := ""
+     if variant == "default" { query = "variant=default&" }
+     if variant == "modern" { query = "variant=modern&" }
+     location := "/__gorazana/ui/schema/access.members.index?" + query + fmt.Sprintf("version=%d", major)
+     response.SchemaRef = document.Ref()
+     raw, err := json.Marshal(response)
+     if err != nil { t.Fatal(err) }
+     if err := page.ValidateResponseJSON(variant, raw); err != nil { t.Fatal(err) }
+     selections = append(selections, selection{Variant:variant, Schema:document.Bytes(), Response:raw, Present:variant == "" || expectNamedVariants, URL:location})
+    }
+   }
+   raw, err := json.Marshal(selections)
+   if err != nil { t.Fatal(err) }
+   if err := os.WriteFile(filepath.Join(root, "variant-fixtures.json"), raw, 0644); err != nil { t.Fatal(err) }
+  })
+ }
+}
+`
+
+const generatedHostVariantRuntimeTest = `import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { decodeSchema, decodeResponse, schemaEntry } from './ui/generated/registry.ts'
+const selections = JSON.parse(readFileSync('variant-fixtures.json', 'utf8'))
+for (const selection of selections) {
+  const {schema, response, variant, present, url} = selection
+  const ref = response.schemaRef
+  const pageID = 'access.members.index'
+  if (!present) {
+    assert.throws(() => schemaEntry(ref), /Unknown UI schema or unsupported named variant/)
+    assert.throws(() => decodeSchema(JSON.stringify(schema)), /Unknown UI schema or unsupported named variant/)
+    assert.throws(() => decodeResponse(JSON.stringify(response), pageID), /Unknown UI schema or unsupported named variant/)
+    continue
+  }
+  assert.deepEqual(schemaEntry(ref), {pageID, variant, url})
+  const decoded = decodeSchema(JSON.stringify(schema))
+  assert.equal(decoded.page.id, pageID)
+  assert.deepEqual({...decoded.ref}, ref)
+  assert.deepEqual({...decodeResponse(JSON.stringify(response), pageID).schemaRef}, ref)
+  const endpoint = new URL(schemaEntry(ref).url, 'https://fixture.invalid')
+  assert.equal(endpoint.pathname, '/__gorazana/ui/schema/access.members.index')
+  assert.equal(endpoint.searchParams.get('version'), String(ref.version))
+  assert.equal(endpoint.searchParams.get('variant'), variant === '' ? null : variant)
+  assert.deepEqual([...endpoint.searchParams.keys()].sort(), variant === '' ? ['version'] : ['variant', 'version'])
+}
+console.log('Generated default and named variant contracts verified, including legacy-Core fail-closed lookup')
 `

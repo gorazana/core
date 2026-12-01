@@ -73,17 +73,23 @@ func buildContracts(registry *ui.Registry, inputs module.UIInputs, namedRoutes [
 	for index, page := range registry.Pages() {
 		name := fmt.Sprintf("ApplicationPage%03dResponse", index+1)
 		names[page.ID()] = name
-		// The current Core API exposes Schema(variant, major), but no variant
-		// enumeration. Only the default variant is generated. Unknown schema
-		// references fail closed; named variants need Core's explicit accessor.
-		for _, major := range []ui.SchemaMajor{ui.SchemaV1, ui.SchemaV2} {
-			document, err := page.Schema("", major)
-			if errors.Is(err, ui.ErrUnrepresentable) { continue }
-			if err != nil { return nil, err }
-			ref := document.Ref()
-			query := url.Values{"version": []string{fmt.Sprint(major)}}
-			path := strings.Replace(uihttp.SchemaPath, "{page}", url.PathEscape(string(page.ID())), 1)
-			schemas[fmt.Sprintf("%s@%d", ref.ID, ref.Version)] = schemaLocation{PageID: string(page.ID()), Variant: "", URL: path + "?" + query.Encode()}
+		// The optional accessor keeps generated tools compatible with older
+		// cores, whose lookup remains default-only and fails closed for names.
+		variants := []ui.VariantID{""}
+		if named, ok := any(page).(interface { Variants() []ui.VariantID }); ok {
+			variants = append(variants, named.Variants()...)
+		}
+		for _, variant := range variants {
+			for _, major := range []ui.SchemaMajor{ui.SchemaV1, ui.SchemaV2} {
+				document, err := page.Schema(variant, major)
+				if errors.Is(err, ui.ErrUnrepresentable) { continue }
+				if err != nil { return nil, err }
+				ref := document.Ref()
+				query := url.Values{"version": []string{fmt.Sprint(major)}}
+				if variant != "" { query.Set("variant", string(variant)) }
+				path := strings.Replace(uihttp.SchemaPath, "{page}", url.PathEscape(string(page.ID())), 1)
+				schemas[fmt.Sprintf("%s@%d", ref.ID, ref.Version)] = schemaLocation{PageID: string(page.ID()), Variant: string(variant), URL: path + "?" + query.Encode()}
+			}
 		}
 		if page.ID() == "described_fixture.records.list" {
 			if page.DataType().PkgPath() != "github.com/gorazana/ui-react/fixtures/described-module" || page.DataType().Name() != "ListData" {

@@ -117,6 +117,28 @@ func (p *CompiledPage) Actions() []Action {
 	}
 	return result
 }
+
+// Variants returns all compiled named variant IDs in lexical order in a fresh
+// slice owned by the caller. The unnamed default ("") is excluded; a named
+// variant called "default" is included. A nil page, zero page, or page without
+// named variants returns nil.
+//
+// Listing a variant grants no authorization and does not guarantee support for
+// a schema major. Policies and Schema remain authoritative for those decisions.
+func (p *CompiledPage) Variants() []VariantID {
+	if p == nil {
+		return nil
+	}
+	var ids []VariantID
+	for id := range p.variants {
+		if id != "" {
+			ids = append(ids, id)
+		}
+	}
+	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
+	return ids
+}
+
 func (p *CompiledPage) Policies(variant VariantID) ([]Policy, error) {
 	result := []Policy{p.policy}
 	if variant == "" {
