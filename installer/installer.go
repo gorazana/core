@@ -220,6 +220,7 @@ func goravelReplacement(appModule *modfile.File, version string) *modfile.Replac
 }
 
 func goravelCompatibilityError(used string) error {
+	//lint:ignore ST1005 Gorazana is a proper name; retain the diagnostic prefix asserted by installer tests.
 	return fmt.Errorf("Gorazana core %s supports Goravel %s; this app uses %s", coreVersion(), supportedGoravelMinor, used)
 }
 

@@ -24,7 +24,6 @@ type CompiledPage struct {
 	actions          []Action
 	variants         map[VariantID]Policy
 	documents        map[VariantID]map[SchemaMajor]SchemaDocument
-	definition       PageDeclaration
 	fields           map[VariantID]map[NodeID]Field
 	types            map[TypeRef]TypeDefinition
 	modelIndex       map[ModelID]ModelMetadata

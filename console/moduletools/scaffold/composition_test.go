@@ -131,7 +131,7 @@ func TestMoveCompositionGolden(t *testing.T) {
 	if strings.Contains(string(out), "records/numbering") || !strings.Contains(string(out), `numberingmodule "example.test/starter/modules/finance/numbering"`) {
 		t.Fatalf("import not moved:\n%s", out)
 	}
-	if strings.Index(string(out), "commentsmodule.Module(),\n\t\tnumberingmodule.Module(),") < 0 {
+	if !strings.Contains(string(out), "commentsmodule.Module(),\n\t\tnumberingmodule.Module(),") {
 		t.Fatal("descriptor line moved")
 	}
 	if _, err := MoveComposition(source, compositionBase+"records/numbering", compositionBase+"records/reference"); err == nil {

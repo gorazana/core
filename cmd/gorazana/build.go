@@ -104,6 +104,7 @@ func (c *console) buildCommands(root *cobra.Command) {
 			return fmt.Errorf("no Dockerfile in the application; add one before running gorazana build docker")
 		}
 		if _, ok := systemProbeIn(cmd.Context(), dir)("docker", "info", "--format", "{{.ServerVersion}}"); !ok {
+			//lint:ignore ST1005 Docker is the product name; preserve the established diagnostic.
 			return fmt.Errorf("Docker is unavailable; install Docker and start its daemon")
 		}
 		return c.buildDocker(cmd.Context(), dir)
@@ -150,6 +151,7 @@ func appBinaryName(dir string) (string, error) {
 	}
 	name := filepath.Base(modfile.ModulePath(raw))
 	if !safeArtifactName(name) || strings.EqualFold(name, "SHA256SUMS") {
+		//lint:ignore ST1005 Go is the language and toolchain name; preserve the established diagnostic.
 		return "", fmt.Errorf("Go module basename %q is not a safe output name; use letters, digits, dots, underscores or hyphens, starting with a letter or digit, and avoid reserved filenames", name)
 	}
 	return name, nil

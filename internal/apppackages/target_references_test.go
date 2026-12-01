@@ -203,6 +203,36 @@ func TestTargetReferencesProtectRetainedOtherOwnerGoSibling(t *testing.T) {
 	}
 }
 
+func TestTargetReferencesReportFirstChangedOwnerForRetainedSibling(t *testing.T) {
+	for _, retainedOwner := range []string{"", "keeper"} {
+		t.Run("owner="+retainedOwner, func(t *testing.T) {
+			root := t.TempDir()
+			owned := map[string]map[string]string{}
+			// Owner order differs from filename order; diagnostics use the first owner.
+			for owner, name := range map[string]string{"alpha": "internal/shared/zeta.go", "omega": "internal/shared/alpha.go"} {
+				body := "package shared\nvar " + owner + " = 1\n"
+				referenceFile(t, root, name, body)
+				owned[owner] = map[string]string{name: targetHash([]byte(body))}
+			}
+			const name = "internal/shared/retained.go"
+			const body = "package shared\nfunc Retained() {}\n"
+			referenceFile(t, root, name, body)
+			want := name + " is host-owned Go source in the package of changed target internal/shared/zeta.go; reconcile the host source before changing or removing that target"
+			if retainedOwner != "" {
+				owned[retainedOwner] = map[string]string{name: targetHash([]byte(body))}
+				want = name + " is retained Go source owned by unplanned target keeper in the package of changed target internal/shared/zeta.go; reconcile both target plans before changing shared declarations"
+			}
+			err := checkTargetReferences(root, "example.com/app", owned, map[string][]targetFile{"alpha": nil, "omega": nil})
+			if err == nil || err.Error() != want {
+				t.Fatalf("changed diagnostic: got %v, want %q", err, want)
+			}
+			if got, err := os.ReadFile(filepath.Join(root, name)); err != nil || string(got) != body {
+				t.Fatalf("read-only guard changed retained source: %q, %v", got, err)
+			}
+		})
+	}
+}
+
 func TestTargetReferencesAllowCoordinatedOwnedSiblingChanges(t *testing.T) {
 	root := t.TempDir()
 	owned := ownedReference(t, root, "internal/shared/native.go", "package shared\nvar Prepared = 1\n")

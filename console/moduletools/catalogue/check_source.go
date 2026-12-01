@@ -149,7 +149,7 @@ func CheckSourceFiles(root string, entries []InventoryEntry) ([]Diagnostic, []st
 
 var (
 	roleName          = regexp.MustCompile("^[a-z][a-z0-9_-]*$")
-	sourcePlaceholder = regexp.MustCompile("\\{[^{}]+\\}")
+	sourcePlaceholder = regexp.MustCompile(`\{[^{}]+\}`)
 )
 
 func readSourceCatalogue(root, file string) (map[string]string, error) {

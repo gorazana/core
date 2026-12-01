@@ -69,6 +69,7 @@ func validateInstallation(app string, p localPackage) error {
 		return fmt.Errorf("resolve Go replacement for %s: %w", p.mod, err)
 	}
 	if target != p.dir {
+		//lint:ignore ST1005 Go is the proper name of the module system in this diagnostic.
 		return fmt.Errorf("Go replacement for %s points to %s, not the selected checkout %s", p.mod, target, p.dir)
 	}
 	return nil

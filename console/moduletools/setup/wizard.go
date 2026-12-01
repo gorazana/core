@@ -529,6 +529,7 @@ func (w *Wizard) identity() error {
 		}
 	}
 	if old := w.facts.Values["TENANT_ORGANISATION_MODE"]; old != "" && old != w.answers.OrganisationMode {
+		//lint:ignore ST1005 Preserve the established CLI diagnostic text for compatible setup failures.
 		return errors.New("Changing organisation mode requires a separate migration.")
 	}
 	previousName := id.Name
@@ -1110,6 +1111,7 @@ func (w *Wizard) guardDatabase(ctx context.Context) error {
 		return stop(err)
 	}
 	if w.answers.OrganisationMode == "single" && (state.TenantCount > 1 || state.TenantCount > 0 && w.facts.Values["TENANT_ORGANISATION_MODE"] != "single") {
+		//lint:ignore ST1005 Preserve the established CLI diagnostic spelling and punctuation asserted by setup tests.
 		return stop(errors.New("Single organisation mode requires a fresh installation or its own retry."))
 	}
 	if state.Missing && !w.DryRun {
@@ -1182,6 +1184,7 @@ func (w *Wizard) organisationDetails() error {
 	if err == nil && a.OrganisationMode == "single" {
 		for k, v := range map[string]string{"TENANT_DEFAULT_NAME": a.TenantName, "TENANT_DEFAULT_HOST": strings.ToLower(a.TenantDomain), "TENANT_DEFAULT_OWNER_EMAIL": a.AdminEmail} {
 			if old := w.facts.Values[k]; old != "" && old != v {
+				//lint:ignore ST1005 Preserve the established CLI diagnostic text for compatible installation retries.
 				return errors.New("Default organisation configuration cannot be changed during an installation retry.")
 			}
 		}

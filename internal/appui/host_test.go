@@ -9,7 +9,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strconv"
 	"strings"
 	"testing"
@@ -180,9 +179,9 @@ func TestGeneratedHostRunsRealBootstrapWithoutStorage(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(root, "storage")); !os.IsNotExist(err) {
 		t.Fatalf("bootstrap proof must begin without storage: %v", err)
 	}
-	goTool := filepath.Join(runtime.GOROOT(), "bin", "go")
-	if runtime.GOOS == "windows" {
-		goTool += ".exe"
+	goTool, err := exec.LookPath("go")
+	if err != nil {
+		t.Fatalf("find Go compiler for the real bootstrap: %v", err)
 	}
 	// The published bootstrap imports providers that the core tests do not build.
 	// Prepare the fixture's complete pinned module graph before checking that its
@@ -270,9 +269,9 @@ func testGeneratedHostContracts(t *testing.T, coreVersion string) {
 		t.Fatal(err)
 	}
 	writeHostTestFile(t, root, "go.sum", sums)
-	goTool := filepath.Join(runtime.GOROOT(), "bin", "go")
-	if runtime.GOOS == "windows" {
-		goTool += ".exe"
+	goTool, err := exec.LookPath("go")
+	if err != nil {
+		t.Fatalf("find Go compiler for generated contracts: %v", err)
 	}
 
 	for _, pkg := range []string{"./tools/gorazana-ui", "./internal/uiassets/wire", "./react-proof/internal/uiassets/wire", "./variant-proof/legacy-default/internal/uiassets/wire", "./variant-proof/modern-default/internal/uiassets/wire"} {
