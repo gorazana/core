@@ -1,0 +1,185 @@
+// Generated Gorazana UI contract command. Run from the application root.
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/url"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+
+	contractsfoundation "github.com/goravel/framework/contracts/foundation"
+	"github.com/gorazana/core/module"
+	"github.com/gorazana/core/ui"
+	"github.com/gorazana/core/ui/codegen"
+	"github.com/gorazana/core/uihttp"
+
+	__BOOTSTRAP_IMPORT__
+)
+
+func main() {
+	if err := run(); err != nil { fmt.Fprintln(os.Stderr, err); os.Exit(1) }
+}
+
+func run() error {
+	if os.Getenv("APP_ENV") == "" {
+		if err := os.Setenv("APP_ENV", "local"); err != nil { return err }
+	}
+	app := bootstrap.Setup().WithRunners(func() []contractsfoundation.Runner { return nil }).Create()
+	defer app.Shutdown()
+	registry := uihttp.Current().Registry()
+	if registry == nil { return fmt.Errorf("select and configure a UI kit before generating its application contracts") }
+	inputs, err := module.Current().UIInputs()
+	if err != nil { return err }
+	files, err := buildContracts(registry, inputs, module.Current().NamedRoutes())
+	if err != nil { return err }
+	paths := make([]string, 0, len(files))
+	for path := range files { paths = append(paths, path) }
+	sort.Strings(paths)
+	outputRoot := os.Getenv("GORAZANA_UI_OUTPUT_DIR")
+	if outputRoot == "" { outputRoot = "." }
+	for _, path := range paths {
+		destination := filepath.Join(outputRoot, filepath.FromSlash(path))
+		if err := os.MkdirAll(filepath.Dir(destination), 0755); err != nil { return err }
+		if err := os.WriteFile(destination, files[path], 0644); err != nil { return err }
+	}
+	fmt.Printf("Generated concrete UI contracts for %d application pages\n", len(registry.Pages()))
+	return nil
+}
+
+type schemaLocation struct {
+	PageID string `json:"pageID"`
+	Variant string `json:"variant"`
+	URL string `json:"url"`
+}
+
+type routeLocation struct {
+	Method string `json:"method"`
+	Path string `json:"path"`
+	Parameters []string `json:"parameters"`
+}
+
+// buildContracts receives the compiled application, never a fabricated client
+// manifest or a scan of Go source files. All outputs are computed before writes.
+func buildContracts(registry *ui.Registry, inputs module.UIInputs, namedRoutes []module.NamedRoute) (map[string][]byte, error) {
+	if registry == nil { return nil, fmt.Errorf("UI application registry is required") }
+	names := map[ui.PageID]string{}
+	schemas := map[string]schemaLocation{}
+	fixtureDecoder, fixtureRoute := "", ""
+	for index, page := range registry.Pages() {
+		name := fmt.Sprintf("ApplicationPage%03dResponse", index+1)
+		names[page.ID()] = name
+		// The current Core API exposes Schema(variant, major), but no variant
+		// enumeration. Only the default variant is generated. Unknown schema
+		// references fail closed; named variants need Core's explicit accessor.
+		for _, major := range []ui.SchemaMajor{ui.SchemaV1, ui.SchemaV2} {
+			document, err := page.Schema("", major)
+			if errors.Is(err, ui.ErrUnrepresentable) { continue }
+			if err != nil { return nil, err }
+			ref := document.Ref()
+			query := url.Values{"version": []string{fmt.Sprint(major)}}
+			path := strings.Replace(uihttp.SchemaPath, "{page}", url.PathEscape(string(page.ID())), 1)
+			schemas[fmt.Sprintf("%s@%d", ref.ID, ref.Version)] = schemaLocation{PageID: string(page.ID()), Variant: "", URL: path + "?" + query.Encode()}
+		}
+		if page.ID() == "described_fixture.records.list" {
+			if page.DataType().PkgPath() != "github.com/gorazana/ui-react/fixtures/described-module" || page.DataType().Name() != "ListData" {
+				return nil, fmt.Errorf("described fixture adapter requires the published described-module ListData contract")
+			}
+			fixtureDecoder, fixtureRoute = name, string(page.Route())
+		}
+	}
+	output, err := codegen.Generate(codegen.Spec{
+		Package: "wire", RuntimeImport: "../../core/resources/js/lib/ui/contract",
+		Registry: registry, ResponseNames: names,
+	})
+	if err != nil { return nil, err }
+	exposed := map[string]ui.RouteDefinition{}
+	for _, route := range inputs.Routes { if route.Exposed { exposed[string(route.Name)] = route } }
+	routes := map[string]routeLocation{}
+	for _, named := range namedRoutes {
+		definition, ok := exposed[named.Name]
+		if !ok { continue }
+		if definition.Method != named.Method { return nil, fmt.Errorf("UI route method changed during generation: %s", named.Name) }
+		method := strings.ToLower(named.Method)
+		switch method { case "get", "post", "put", "patch", "delete": default: return nil, fmt.Errorf("unsupported exposed UI route method %s", named.Method) }
+		routes[named.Name] = routeLocation{Method: method, Path: named.Path, Parameters: append([]string{}, named.Params...)}
+	}
+	for name := range exposed {
+		if _, ok := routes[name]; !ok { return nil, fmt.Errorf("exposed UI route has no finalized path: %s", name) }
+	}
+	schemaJSON, err := json.MarshalIndent(schemas, "", "  ")
+	if err != nil { return nil, err }
+	routeJSON, err := json.MarshalIndent(routes, "", "  ")
+	if err != nil { return nil, err }
+	var source bytes.Buffer
+	source.WriteString("// Code generated from the compiled Gorazana application. DO NOT EDIT.\n")
+	source.WriteString("import * as wire from './wire'\nimport type { RendererDocument, RendererResponse, SchemaRef, ListPresentation, ListQuery } from '@gorazana/ui-react/renderers'\n\n")
+	source.WriteString("export interface SchemaLocation { pageID: string; variant: string; url: string }\n")
+	source.WriteString("export interface RouteLocation { method: 'get' | 'post' | 'put' | 'patch' | 'delete'; path: string; parameters: readonly string[] }\n")
+	fmt.Fprintf(&source, "const schemaLocations: Readonly<Record<string, SchemaLocation>> = %s\n", schemaJSON)
+	fmt.Fprintf(&source, "const routeLocations: Readonly<Record<string, RouteLocation>> = %s\n", routeJSON)
+	source.WriteString("const schemas = new Map(Object.entries(schemaLocations))\nexport const routes = new Map(Object.entries(routeLocations))\n")
+	source.WriteString("const decoders = new Map<string, (raw: string) => RendererResponse>([\n")
+	for _, page := range registry.Pages() { fmt.Fprintf(&source, "  [%q, wire.decode%s],\n", page.ID(), names[page.ID()]) }
+	source.WriteString("])\n")
+	source.WriteString(`
+export function schemaEntry(ref: SchemaRef): SchemaLocation {
+  const selected = schemas.get(ref.id + '@' + ref.version)
+  if (!selected) throw new Error('Unknown UI schema or unsupported named variant; regenerate application contracts for this selection.')
+  return selected
+}
+
+export function decodeSchema(raw: string) {
+  const schema = wire.decodePageSchema(raw)
+  if (schemaEntry(schema.ref).pageID !== schema.page.id) throw new Error('UI schema/page identity mismatch')
+  return schema
+}
+
+export function decodeResponse(raw: string, pageID: string): RendererResponse {
+  const decode = decoders.get(pageID)
+  if (!decode) throw new Error('No generated response decoder for UI page ' + pageID)
+  const response = decode(raw)
+  if (schemaEntry(response.schemaRef).pageID !== pageID) throw new Error('UI response/schema identity mismatch')
+  return response
+}
+
+export function listState(document: RendererDocument): ListPresentation {
+`)
+	if fixtureDecoder != "" {
+		fmt.Fprintf(&source, `  if (document.schema.page.id === 'described_fixture.records.list') {
+    const response = wire.decode%s(JSON.stringify(document.response))
+    if (schemaEntry(response.schemaRef).pageID !== document.schema.page.id) throw new Error('List response/schema identity mismatch')
+    const data = response.data
+    const pagination = data.state.pagination
+    const page = pagination.page ?? 1
+    return {
+      query: { search: data.query.search, filters: [], sort: data.state.sort ?? [], page, limit: pagination.limit, columns: data.state.visibleColumns ?? [] },
+      pagination: { mode: pagination.mode, limit: pagination.limit, page, nextCursor: pagination.nextCursor ?? null, total: pagination.total ?? undefined },
+      views: [],
+    }
+  }
+`, fixtureDecoder)
+	}
+	source.WriteString("  throw new Error('This list requires an explicit typed application adapter; the neutral contract does not identify its pagination DTO.')\n}\n")
+	source.WriteString("\nexport function listRequest(document: RendererDocument, query: ListQuery): { route: string; parameters: Readonly<Record<string, string>> } {\n")
+	if fixtureDecoder != "" {
+		fmt.Fprintf(&source, `  if (document.schema.page.id === 'described_fixture.records.list') {
+    const state = listState(document)
+    if (!Number.isSafeInteger(query.page) || query.page < 1 || [...query.search].length > 100 || query.filters.length || query.sort.length || query.cursor || query.limit !== state.query.limit || query.columns.join('\0') !== state.query.columns.join('\0')) {
+      throw new Error('Unsupported described-fixture list query')
+    }
+    return { route: %q, parameters: { q: query.search, page: String(query.page), format: 'data' } }
+  }
+`, fixtureRoute)
+	}
+	source.WriteString("  throw new Error('This list requires an explicit application query adapter.')\n}\n")
+	return map[string][]byte{
+		"ui/generated/wire.ts": output.TypeScript,
+		"ui/generated/registry.ts": source.Bytes(),
+		"internal/uiassets/wire/wire_gen.go": output.Go,
+	}, nil
+}

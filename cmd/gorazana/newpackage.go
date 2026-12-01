@@ -95,7 +95,9 @@ func newPackage(args []string) error {
 func setPackageCoreVersion(files map[string][]byte, importPath, coreVersion string) {
 	files["go.mod"] = []byte(fmt.Sprintf("module %s\n\ngo 1.26.11\n\nrequire (\n\tgithub.com/goravel/framework v1.18.0\n\tgithub.com/gorazana/core %s\n)\n", importPath, coreVersion))
 	files[".github/workflows/ci.yml"] = []byte(strings.ReplaceAll(ciWorkflow, "__GORAZANA_CORE_VERSION__", coreVersion))
-	files["README.md"] = bytes.ReplaceAll(files["README.md"], []byte("\ngorazana testbench init\n"), []byte("\ngorazana testbench init --version "+coreVersion+"\n"))
+	// Embedded Markdown retains the checkout's line endings on Windows.
+	readme := bytes.ReplaceAll(files["README.md"], []byte("\r\n"), []byte("\n"))
+	files["README.md"] = bytes.ReplaceAll(readme, []byte("\ngorazana testbench init\n"), []byte("\ngorazana testbench init --version "+coreVersion+"\n"))
 }
 
 const ciWorkflow = `name: ci

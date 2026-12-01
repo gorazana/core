@@ -18,6 +18,7 @@ import (
 
 	"github.com/gorazana/core/console/moduletools/catalogue"
 	"github.com/gorazana/core/internal/corepublication"
+	"github.com/gorazana/core/internal/packagemanager"
 	"golang.org/x/mod/semver"
 )
 
@@ -38,6 +39,9 @@ func Run(ctx context.Context, opts Options) error {
 func upgrade(ctx context.Context, o Options, s services) error {
 	root, err := filepath.Abs(o.Root)
 	if err != nil {
+		return err
+	}
+	if _, err := packagemanager.Name(root); err != nil {
 		return err
 	}
 	if o.Out == nil {
@@ -90,7 +94,11 @@ func upgrade(ctx context.Context, o Options, s services) error {
 	}
 	fmt.Fprintf(o.Out, "Core %s → %s\n", current.version, target.version)
 	if implicit && semver.Major(current.version) != semver.Major(target.version) {
-		return fmt.Errorf("crossing a core major requires an explicit gorazana upgrade --to %s", target.version)
+		s.changelog(ctx, current, target, o.Out)
+		return errors.Join(
+			fmt.Errorf("crossing a core major requires an explicit gorazana upgrade --to %s", target.version),
+			checkInstalled(root, lock, target.version, o.Check),
+		)
 	}
 	if semver.Compare(target.version, current.version) < 0 {
 		return fmt.Errorf("target %s is older than installed core %s", target.version, current.version)
@@ -149,6 +157,13 @@ func upgrade(ctx context.Context, o Options, s services) error {
 	p, err := prepare(ctx, root, base, old, next, conflicts.Files)
 	if err != nil {
 		return err
+	}
+	// A conflicted plan writes sidecars only. Reconcile shared UI ownership
+	// once its actual source merges are ready, including during a dry run.
+	if len(p.conflicts) == 0 {
+		if err := reconcileUIOwnership(root, &p, o.Out); err != nil {
+			return err
+		}
 	}
 	for _, group := range []struct {
 		label string
@@ -238,14 +253,18 @@ func saveLock(root string, lock *catalogue.Lock) error {
 	return write(root, "modules.lock.json", appFile{append(raw, '\n'), 0644})
 }
 func finish(ctx context.Context, root string, out io.Writer, lock *catalogue.Lock, s services) error {
+	manager, err := packagemanager.Name(root)
+	if err != nil {
+		return err
+	}
 	type action struct {
 		name string
 		cmd  []string
 	}
 	actions := []action{
-		{"types", []string{"npm", "run", "types"}},
-		{"glyphs", []string{"npm", "run", "glyphs"}},
-		{"build", []string{"npm", "run", "build"}},
+		{"types", []string{manager, "run", "types"}},
+		{"glyphs", []string{manager, "run", "glyphs"}},
+		{"build", []string{manager, "run", "build"}},
 		{"migrate", []string{"go", "run", ".", "artisan", "migrate"}},
 	}
 	i := slices.IndexFunc(actions, func(a action) bool { return a.name == lock.Publication.Pending })

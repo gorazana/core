@@ -1,0 +1,9 @@
+{
+  "title": "Described fixture",
+  "description": "Synthetic records list for testing a described React application.",
+  "records.title": "Described fixture records",
+  "records.name": "Name",
+  "records.category": "Category",
+  "records.empty_title": "No records found",
+  "records.empty_description": "Change your search to see more records."
+}

@@ -424,7 +424,7 @@ func (f *packageFixture) options() Options {
 	return Options{Dir: f.app, Run: f.run, Output: &bytes.Buffer{}}
 }
 func (f *packageFixture) run(cmd *exec.Cmd) error {
-	call := strings.Join(cmd.Args, " ")
+	call := strings.Join(fixtureArgs(cmd.Args), " ")
 	f.calls = append(f.calls, call)
 	if len(cmd.Args) >= 5 && strings.Join(cmd.Args[1:4], " ") == "list -m -json" {
 		value, ok := f.selected[cmd.Args[4]]
@@ -549,4 +549,13 @@ func commandEnvValue(cmd *exec.Cmd, key string) string {
 		}
 	}
 	return value
+}
+
+// Keep fake package effects independent of the platform's launcher. The
+// package-manager execution tests exercise the actual Windows shim.
+func fixtureArgs(args []string) []string {
+	if len(args) >= 5 && strings.EqualFold(filepath.Base(args[0]), "cmd.exe") && args[1] == "/d" && args[2] == "/v:off" && args[3] == "/c" {
+		return args[4:]
+	}
+	return args
 }

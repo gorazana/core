@@ -166,3 +166,14 @@ func TestPackageCoreVersionKeepsDependencyWorkflowAndREADMEAligned(t *testing.T)
 		})
 	}
 }
+
+func TestPackageCoreVersionPinsCRLFREADME(t *testing.T) {
+	files := map[string][]byte{
+		"README.md": []byte("# Inventory\r\n\r\n```sh\r\ngorazana testbench init\r\ngorazana testbench add inventory\r\n```\r\n"),
+	}
+	setPackageCoreVersion(files, "github.com/example/inventory", "v0.2.1-0.20261130010203-abcdef012345")
+	want := "# Inventory\n\n```sh\ngorazana testbench init --version v0.2.1-0.20261130010203-abcdef012345\ngorazana testbench add inventory\n```\n"
+	if got := string(files["README.md"]); got != want {
+		t.Errorf("generated README must pin core even when the template uses CRLF: got %q, want %q", got, want)
+	}
+}

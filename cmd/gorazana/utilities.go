@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"runtime/debug"
 	"strings"
 	"time"
 
@@ -21,9 +22,11 @@ const cliPath = "github.com/gorazana/core/cmd/gorazana"
 
 func (c *console) utilities(root *cobra.Command) {
 	command(root, "self", "version", "Print the CLI, core and Goravel versions", "", []string{"version", "version --no-ansi"}, cobra.NoArgs, func(*cobra.Command, []string) error { fmt.Fprintln(c.out, c.title()); return nil })
-	command(root, "self", "doctor", "Check build tools and private module access", "", []string{"doctor", "doctor --no-ansi"}, cobra.NoArgs, func(cmd *cobra.Command, args []string) error {
-		return c.diagnose(systemProbe(cmd.Context()), runtime.GOOS)
+	doctor := command(root, "self", "doctor", "Check build tools and private module access", "", []string{"doctor", "doctor --no-ansi"}, cobra.NoArgs, func(cmd *cobra.Command, args []string) error {
+		dir, _ := cmd.Flags().GetString("dir")
+		return c.doctorFor(cmd.Context(), dir)
 	})
+	doctor.Flags().String("dir", ".", "Application directory to inspect")
 	update := command(root, "self", "self-update [version]", "Install the latest or selected Gorazana CLI", "version   Published semantic version or latest (default latest)", []string{"self-update", "self-update v0.6.0"}, cobra.MaximumNArgs(1), func(cmd *cobra.Command, args []string) error {
 		target, _ := cmd.Flags().GetString("to")
 		if len(args) == 1 {
@@ -47,10 +50,9 @@ func (c *console) utilities(root *cobra.Command) {
 			} else if !os.IsNotExist(err) {
 				return err
 			}
-			child := exec.CommandContext(cmd.Context(), "go", "install", cliPath+"@"+target)
+			child := clioutput.CommandContext(cmd.Context(), "go", "install", cliPath+"@"+target)
 			child.Env = append(os.Environ(), "GOBIN="+filepath.Dir(binary))
-			clioutput.Child(child)
-			if err := child.Run(); err != nil {
+			if err := clioutput.Run(child); err != nil {
 				return fmt.Errorf("go install %s@%s: %w", cliPath, target, err)
 			}
 			v, err := installedVersion(binary)
@@ -119,7 +121,7 @@ func installationTarget(ctx context.Context) (string, error) {
 		}
 		return path, nil
 	}
-	data, err := exec.CommandContext(ctx, "go", "env", "GOBIN", "GOPATH").Output()
+	data, err := clioutput.CommandContext(ctx, "go", "env", "GOBIN", "GOPATH").Output()
 	if err != nil {
 		return "", fmt.Errorf("locate Go installation directory: %w", err)
 	}
@@ -137,6 +139,12 @@ func installationTarget(ctx context.Context) (string, error) {
 type probe func(name string, args ...string) (string, bool)
 
 func systemProbe(ctx context.Context) probe {
+	return systemProbeIn(ctx, "")
+}
+
+// The Go command selects a toolchain from its working directory. Probe in the
+// same application directory that the subsequent build will use.
+func systemProbeIn(ctx context.Context, dir string) probe {
 	return func(name string, args ...string) (string, bool) {
 		if len(args) == 0 {
 			path, err := exec.LookPath(name)
@@ -144,13 +152,22 @@ func systemProbe(ctx context.Context) probe {
 		}
 		ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 		defer cancel()
-		cmd := exec.CommandContext(ctx, name, args...)
-		cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0", "GCM_INTERACTIVE=never", "GH_PROMPT_DISABLED=1")
+		argv := append([]string{name}, args...)
+		if name == "npm" || name == "pnpm" {
+			argv = managerArgv(name, args...)
+		}
+		cmd := clioutput.CommandContext(ctx, argv[0], argv[1:]...)
+		cmd.Dir = dir
+		cmd.Env = append(cmd.Environ(), "GIT_TERMINAL_PROMPT=0", "GCM_INTERACTIVE=never", "GH_PROMPT_DISABLED=1")
 		data, err := cmd.Output()
 		return strings.TrimSpace(string(data)), err == nil
 	}
 }
 func (c *console) diagnose(run probe, goos string) error {
+	return c.diagnoseFor(run, goos, "npm", false)
+}
+
+func (c *console) diagnoseFor(run probe, goos, manager string, native bool) error {
 	failures := 0
 	check := func(name, detail, fix string, ok bool) {
 		if ok {
@@ -164,17 +181,44 @@ func (c *console) diagnose(run probe, goos string) error {
 	check("Go", goVersion, "Install Go 1.26.11 and place its bin first on PATH.", ok && goVersion == "go1.26.11")
 	node, ok := run("node", "--version")
 	check("Node.js", node, "Install Node.js 22 and select it on PATH.", ok && strings.HasPrefix(node, "v22."))
-	npm, ok := run("npm", "--version")
-	check("npm", npm, "Install npm with Node.js 22 and add its installation directory to PATH.", ok && npm != "")
+	pmVersion, ok := run(manager, "--version")
+	pmFix := "Install npm with Node.js 22 and add its installation directory to PATH."
+	if manager == "pnpm" {
+		pmFix = "Install pnpm for Node.js 22 (corepack enable or npm install -g pnpm) and add it to PATH."
+	}
+	check(manager, pmVersion, pmFix, ok && pmVersion != "")
+	if native {
+		wailsPath, found := run("wails3")
+		info, read := run("go", "version", "-m", wailsPath)
+		check("Wails", "required v3.0.0", "Run go install github.com/wailsapp/wails/v3/cmd/wails3@v3.0.0 and add its Go bin directory to PATH.", found && read && pinnedWails(info))
+		if goos == "linux" {
+			cgo, ok := run("go", "env", "CGO_ENABLED")
+			check("CGO", cgo, "Enable CGO_ENABLED=1 and install a C compiler (build-essential on Debian/Ubuntu).", ok && cgo == "1")
+			gtk, ok := run("pkg-config", "--modversion", "gtk4")
+			check("GTK 4", gtk, "Install pkg-config and libgtk-4-dev (Debian/Ubuntu), or the GTK 4 development package for your distribution.", ok && gtk != "")
+			webkit, ok := run("pkg-config", "--modversion", "webkitgtk-6.0")
+			check("WebKitGTK 6", webkit, "Install pkg-config and libwebkitgtk-6.0-dev (Debian/Ubuntu), or the WebKitGTK 6 development package for your distribution.", ok && webkit != "")
+		}
+	}
 	git, ok := run("git", "--version")
 	check("Git", git, "Install Git and add git to PATH.", ok && git != "")
 	tygo, ok := run("tygo")
 	check("tygo", tygo, "Run go install github.com/gzuidhof/tygo@v0.2.21 and add its Go bin directory to PATH.", ok)
 	private, ok := run("go", "env", "GOPRIVATE")
-	next := strings.Trim(strings.TrimSpace(private)+",github.com/gorazana/*", ",")
-	check("GOPRIVATE", private, fmt.Sprintf("Run go env -w GOPRIVATE=%q (or update the exported GOPRIVATE).", next), ok && module.MatchPrefixPatterns(private, "github.com/gorazana/core"))
+	privateDetail := private
+	if !ok {
+		privateDetail = "could not read Go environment"
+	} else if private == "" {
+		privateDetail = "unset (optional for public repositories)"
+	}
+	check("GOPRIVATE", privateDetail, "Run go env GOPRIVATE and resolve the reported Go environment error.", ok)
+	next := strings.Trim(strings.TrimSpace(private), ",")
+	if !module.MatchPrefixPatterns(next, "github.com/gorazana/core") {
+		next = strings.Trim(next+",github.com/gorazana/*", ",")
+	}
 	_, ok = run("git", "ls-remote", "--exit-code", "https://github.com/gorazana/core.git", "HEAD")
-	check("GitHub credentials", "private core repository access", "Run gh auth login --hostname github.com, then gh auth setup-git --hostname github.com; grant the account read access to gorazana/core. Without gh, use a Git HTTPS credential helper with a read-capable GitHub token.", ok)
+	accessFix := fmt.Sprintf("Check network access to github.com and your Git proxy settings. If the repository is private, run go env -w GOPRIVATE=%q (or update the exported GOPRIVATE), then gh auth login --hostname github.com and gh auth setup-git --hostname github.com with repository read access. For private access without gh, use a Git HTTPS credential helper with a read-capable GitHub token.", next)
+	check("Repository access", "github.com/gorazana/core", accessFix, ok)
 	if goos == "windows" {
 		result, ok := run("reg", "query", `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock`, "/v", "AllowDevelopmentWithoutDevLicense")
 		fields := strings.Fields(result)
@@ -184,6 +228,59 @@ func (c *console) diagnose(run probe, goos string) error {
 		return fmt.Errorf("%d environment checks require attention", failures)
 	}
 	return nil
+}
+
+// Native is a Go-installed tool: require the actual Wails CLI command from
+// the exact release, not another command or a locally replaced module.
+func pinnedWails(info string) bool {
+	var metadata strings.Builder
+	for _, line := range strings.Split(info, "\n") {
+		// go version -m indents BuildInfo.String's lines. Preserve trailing
+		// tabs: a local replacement has an empty checksum column.
+		metadata.WriteString(strings.TrimLeft(strings.TrimSuffix(line, "\r"), "\t "))
+		metadata.WriteByte('\n')
+	}
+	parsed, err := debug.ParseBuildInfo(metadata.String())
+	return err == nil && parsed.Path == "github.com/wailsapp/wails/v3/cmd/wails3" &&
+		parsed.Main.Path == "github.com/wailsapp/wails/v3" && parsed.Main.Version == "v3.0.0" && parsed.Main.Replace == nil
+}
+
+func (c *console) doctorFor(ctx context.Context, dir string) error {
+	dir, err := filepath.Abs(dir)
+	if err != nil {
+		return err
+	}
+	if info, err := os.Stat(dir); err != nil {
+		return fmt.Errorf("inspect application directory: %w", err)
+	} else if !info.IsDir() {
+		return fmt.Errorf("application directory %s is not a directory", dir)
+	}
+	manager := "npm"
+	if _, err := os.Stat(filepath.Join(dir, "package.json")); err == nil {
+		var err error
+		manager, err = appManager(dir)
+		if err != nil {
+			return err
+		}
+	} else if !os.IsNotExist(err) {
+		return err
+	}
+	_, nativeErr := os.Stat(filepath.Join(dir, "Taskfile.native.yml"))
+	if nativeErr != nil && !os.IsNotExist(nativeErr) {
+		return nativeErr
+	}
+	return c.diagnoseFor(systemProbeIn(ctx, dir), runtime.GOOS, manager, nativeErr == nil)
+}
+
+func (c *console) nativePreflight(ctx context.Context, dir string) error {
+	info, err := os.Stat(filepath.Join(dir, "Taskfile.native.yml"))
+	if os.IsNotExist(err) || err == nil && !info.Mode().IsRegular() {
+		return fmt.Errorf("native target is not installed; run gorazana add native")
+	}
+	if err != nil {
+		return fmt.Errorf("read native taskfile: %w", err)
+	}
+	return c.doctorFor(ctx, dir)
 }
 
 func installedVersion(path string) (string, error) {

@@ -1,0 +1,29 @@
+package uiassets
+
+import (
+	"bytes"
+	_ "embed"
+	"encoding/json"
+	"fmt"
+	"io"
+
+	"github.com/gorazana/core/ui"
+)
+
+//go:embed client-manifest.json
+var clientManifest []byte
+
+func ClientManifest() (ui.Manifest, error) {
+	var manifest ui.Manifest
+	decoder := json.NewDecoder(bytes.NewReader(clientManifest))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&manifest); err != nil {
+		return ui.Manifest{}, fmt.Errorf("decode React kit client manifest: %w", err)
+	}
+	var trailing json.RawMessage
+	if err := decoder.Decode(&trailing); err != io.EOF {
+		return ui.Manifest{}, fmt.Errorf("React kit client manifest must contain one JSON document")
+	}
+	return manifest, nil
+}
+

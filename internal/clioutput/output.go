@@ -3,6 +3,7 @@
 package clioutput
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"os"
@@ -11,6 +12,7 @@ import (
 )
 
 type Settings struct {
+	Context                       context.Context
 	Out, Err                      io.Writer
 	Quiet, NoColor, NoInteraction bool
 	Verbosity                     int
@@ -19,7 +21,26 @@ type Settings struct {
 // The CLI configures output once before dispatching any command.
 var current *Settings
 
-func Configure(options *Settings) { current = options }
+func Configure(options *Settings) {
+	if options != nil {
+		if options.Out == nil {
+			options.Out = os.Stdout
+		}
+		if options.Err == nil {
+			options.Err = os.Stderr
+		}
+	}
+	current = options
+}
+
+// Context is the active command's cancellation scope. Library callers may
+// supply their own scope directly through CommandContext.
+func Context() context.Context {
+	if current != nil && current.Context != nil {
+		return current.Context
+	}
+	return context.Background()
+}
 
 func Progress(label string) {
 	if current == nil {

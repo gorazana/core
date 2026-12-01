@@ -1,0 +1,23 @@
+package bootstrap
+
+import (
+	"github.com/gorazana/core/uihttp"
+	"github.com/gorazana/ui-react/contract"
+
+	"{{ .ModulePath }}/internal/uiassets"
+)
+
+func configureUI() error {
+	client, err := uiassets.ClientManifest()
+	if err != nil {
+		return err
+	}
+	return uihttp.Configure(uihttp.Configuration{
+		KitID:          contract.KitID,
+		BuildID:        contract.BuildID,
+		Types:          contract.Types(),
+		ClientManifest: client,
+		Component:      "kit/DescribedPage",
+	})
+}
+

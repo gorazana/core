@@ -78,7 +78,7 @@ func prepare(ctx context.Context, root string, baseline corepublication.Baseline
 	for _, name := range slices.Sorted(maps.Keys(names)) {
 		first, _, _ := strings.Cut(strings.ToLower(name), "/")
 		switch first {
-		case ".git", ".env", ".gorazana", ".gorazana-packages.lock", "modules.lock.json", "go.mod", "go.sum", "go.work", "go.work.sum", "node_modules":
+		case ".git", ".env", ".gorazana", ".gorazana-packages.lock", "modules.lock.json", "gorazana.ui.lock.json", "go.mod", "go.sum", "go.work", "go.work.sum", "node_modules":
 			return p, fmt.Errorf("protected app path %s in core publication", name)
 		}
 		local, err := read(root, name)

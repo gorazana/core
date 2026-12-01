@@ -10,7 +10,6 @@ import (
 	"go/token"
 	"io/fs"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -161,14 +160,28 @@ func migratePackage(root, target string) error {
 		}
 	}
 	var failures []error
+	ctx := clioutput.Context()
 	for _, stage := range []string{"build", "vet", "test"} {
-		cmd := exec.Command("go", stage, "-mod=mod", "./...")
+		if err := ctx.Err(); err != nil {
+			failures = append(failures, err)
+			break
+		}
+		cmd := clioutput.CommandContext(ctx, "go", stage, "-mod=mod", "./...")
 		cmd.Dir = root
 		cmd.Stdout = os.Stdout
 		cmd.Stderr = os.Stderr
-		clioutput.Child(cmd)
-		if err := cmd.Run(); err != nil {
+		err := clioutput.Run(cmd)
+		// A cancelled process reports its exit status; retain the initiating
+		// context error too so callers can distinguish interruption from an
+		// API incompatibility in the migrated package.
+		if cause := ctx.Err(); cause != nil {
+			err = errors.Join(err, cause)
+		}
+		if err != nil {
 			failures = append(failures, fmt.Errorf("go %s: %w", stage, err))
+		}
+		if ctx.Err() != nil {
+			break
 		}
 	}
 	if err := errors.Join(failures...); err != nil {

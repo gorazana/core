@@ -30,6 +30,9 @@ func TestCLIHelpGolden(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		// Git may check fixtures out with CRLF on Windows; fmt writes LF.
+		// Normalize only expected line endings, preserving every other byte.
+		want = bytes.ReplaceAll(want, []byte("\r\n"), []byte("\n"))
 		for _, mode := range []string{"pipe", "flag", "environment"} {
 			t.Run(name+"/"+mode, func(t *testing.T) {
 				argv := append([]string(nil), args...)
@@ -52,7 +55,7 @@ func TestCLIHelpGolden(t *testing.T) {
 }
 
 func TestCLIGlobalVersionAndCompletion(t *testing.T) {
-	for _, args := range [][]string{{"-V"}, {"install", "-V"}, {"new", "-V"}, {"testbench", "init", "-V"}, {"version", "-vvv"}} {
+	for _, args := range [][]string{{"-V"}, {"install", "-V"}, {"new", "-V"}, {"testbench", "init", "-V"}, {"version", "-vvv"}, {"-V", "install"}, {"--version", "install"}, {"-V", "testbench", "init"}, {"-V", "new"}, {"-V", "artisan", "migrate"}, {"-V", "build", "server"}} {
 		out, err := executeCLI(t, "", false, args...)
 		if err != nil || !strings.HasPrefix(out, "Gorazana CLI v0.6.0") {
 			t.Fatalf("%v: %q, %v", args, out, err)
@@ -77,8 +80,8 @@ func TestCLINewPromptsOnlyOnAnUnflaggedTerminal(t *testing.T) {
 	if err == nil || got != "" {
 		t.Fatalf("piped new: %q %v", got, err)
 	}
-	got, err = executeCLI(t, "example\nbare\ninvalid\nskip\n\n", true, "new")
-	for _, p := range []string{"Application directory", "Package profile", "Database", "Frontend", "Additional packages"} {
+	got, err = executeCLI(t, "example\nbare\ninvalid\nskip\n\n\n", true, "new")
+	for _, p := range []string{"Application directory", "Package profile", "Database", "Frontend", "Package manager", "Additional packages"} {
 		if !strings.Contains(got, p) {
 			t.Fatalf("missing prompt %s", p)
 		}
@@ -86,7 +89,7 @@ func TestCLINewPromptsOnlyOnAnUnflaggedTerminal(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "sqlite or postgres") {
 		t.Fatalf("wizard selection: %v", err)
 	}
-	for _, args := range [][]string{{"new", "one", "two"}, {"new", "app", "--core="}, {"new", "--core", "--skip-frontend", "demo"}, {"new", "app", "--unknown"}, {"new", "app", "--frontend", "build", "--skip-frontend"}} {
+	for _, args := range [][]string{{"new", "one", "two"}, {"new", "app", "--core="}, {"new", "--core", "--skip-frontend", "demo"}, {"new", "app", "--unknown"}, {"new", "app", "--pm", "bun"}, {"new", "app", "--frontend", "build", "--skip-frontend"}} {
 		if _, err := executeCLI(t, "", false, args...); err == nil {
 			t.Fatalf("accepted %q", args)
 		}
@@ -125,13 +128,78 @@ func TestCLIDoctorDiagnostics(t *testing.T) {
 	delete(values, "tygo")
 	delete(values, "git ls-remote --exit-code https://github.com/gorazana/core.git HEAD")
 	err := c.diagnose(run, "linux")
-	if err == nil || !strings.Contains(err.Error(), "5 environment checks") {
+	if err == nil || !strings.Contains(err.Error(), "4 environment checks") {
 		t.Fatalf("expected failures: %v\n%s", err, &out)
 	}
 	for _, fix := range []string{"Install Go 1.26.11", "Node.js 22", "go install github.com/gzuidhof/tygo@v0.2.21", `GOPRIVATE="corp.invalid/*,github.com/gorazana/*"`, "gh auth setup-git"} {
 		if !strings.Contains(out.String(), fix) {
 			t.Errorf("missing fix %q in %s", fix, &out)
 		}
+	}
+}
+
+func TestCLIDoctorRepositoryAccess(t *testing.T) {
+	for _, test := range []struct {
+		name      string
+		private   string
+		envOK     bool
+		accessOK  bool
+		wantFixes []string
+	}{
+		{name: "public repository with unset GOPRIVATE", envOK: true, accessOK: true},
+		{name: "public repository with unrelated GOPRIVATE", private: "corp.invalid/*", envOK: true, accessOK: true},
+		{name: "configured private access", private: "corp.invalid/*,github.com/gorazana/*", envOK: true, accessOK: true},
+		{name: "inaccessible repository", envOK: true, wantFixes: []string{"network", "If the repository is private", `GOPRIVATE="github.com/gorazana/*"`, "gh auth setup-git"}},
+		{name: "inaccessible repository preserves private patterns", private: "corp.invalid/*", envOK: true, wantFixes: []string{"network", "If the repository is private", `GOPRIVATE="corp.invalid/*,github.com/gorazana/*"`, "gh auth setup-git"}},
+		{name: "inaccessible repository retains matching pattern", private: "corp.invalid/*,github.com/gorazana/*", envOK: true, wantFixes: []string{`GOPRIVATE="corp.invalid/*,github.com/gorazana/*"`}},
+		{name: "Go environment cannot be read", accessOK: true, wantFixes: []string{"go env GOPRIVATE"}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			values := map[string]string{
+				"go env GOVERSION": "go1.26.11", "node --version": "v22.23.5", "npm --version": "10.9.4",
+				"git --version": "git version 2.45", "tygo": "/tools/tygo",
+			}
+			run := func(name string, args ...string) (string, bool) {
+				key := strings.Join(append([]string{name}, args...), " ")
+				switch key {
+				case "go env GOPRIVATE":
+					return test.private, test.envOK
+				case "git ls-remote --exit-code https://github.com/gorazana/core.git HEAD":
+					return "repository response", test.accessOK
+				default:
+					value, ok := values[key]
+					return value, ok
+				}
+			}
+			var out bytes.Buffer
+			c := console{out: &out}
+			err := c.diagnose(run, "linux")
+			if len(test.wantFixes) == 0 {
+				if err != nil || strings.Contains(out.String(), "Fix:") {
+					t.Fatalf("working repository access must pass: %v\n%s", err, &out)
+				}
+				if test.private == "" && !strings.Contains(out.String(), "optional for public repositories") {
+					t.Fatalf("unset GOPRIVATE must be explained as optional: %s", &out)
+				}
+			} else {
+				if err == nil || !strings.Contains(err.Error(), "1 environment checks") {
+					t.Fatalf("expected one failed environment check: %v\n%s", err, &out)
+				}
+				for _, fix := range test.wantFixes {
+					if !strings.Contains(out.String(), fix) {
+						t.Errorf("missing fix %q in %s", fix, &out)
+					}
+				}
+			}
+			if !strings.Contains(out.String(), "Repository access") || !strings.Contains(out.String(), "github.com/gorazana/core") {
+				t.Errorf("repository access is not identified: %s", &out)
+			}
+			for _, stale := range []string{"GitHub credentials", "private core repository access", "repository response"} {
+				if strings.Contains(out.String(), stale) {
+					t.Errorf("unexpected access detail %q in %s", stale, &out)
+				}
+			}
+		})
 	}
 }
 

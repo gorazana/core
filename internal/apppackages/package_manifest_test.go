@@ -184,6 +184,7 @@ func manifestPackageDirectory(t *testing.T, raw []byte, path, name string) strin
 
 func plainManifestFixture(t *testing.T, raw []byte, path string) []byte {
 	t.Helper()
+	raw = bytes.ReplaceAll(raw, []byte("\r\n"), []byte("\n"))
 	suffix := []byte(",\n  \"package\": \"" + path + "\"\n}")
 	if !bytes.Contains(raw, suffix) {
 		t.Fatal("published fixture identity layout changed")

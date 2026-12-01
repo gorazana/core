@@ -3,7 +3,6 @@ package main
 import (
 	"fmt"
 	"io"
-	"os/exec"
 	"strings"
 
 	"github.com/gorazana/core/installer"
@@ -29,14 +28,22 @@ func (c *console) operations(root *cobra.Command) {
 	newCmd.Flags().String("storage", "sqlite", "Application database (sqlite or postgres)")
 	newCmd.Flags().String("frontend", "build", "Build frontend assets now or defer (build or skip)")
 	newCmd.Flags().String("packages", "", "Additional comma-separated package references")
+	newCmd.Flags().String("pm", "npm", "Frontend package manager (npm or pnpm)")
+	newCmd.Flags().String("ui", "", "UI kit to prepare (available: react)")
 	newCmd.Flags().Bool("skip-frontend", false, "Defer frontend installation and build")
+	c.uiCommands(root)
 	opts := installer.Options{}
 	install := command(root, "app", "install", "Install core into an existing Goravel application", "", []string{"install --dry-run", "install --dir ./store --version v0.6.0"}, cobra.NoArgs, func(cmd *cobra.Command, args []string) error {
 		opts.Out = io.Discard
 		if opts.DryRun || c.verbose > 0 && !c.quiet {
 			opts.Out = clioutput.Stream(c.out)
 		}
-		return c.step("Installing core", func() error { return installer.Install(opts) })
+		return c.step("Installing core", func() error {
+			return clioutput.Capture(opts.Out, func(out io.Writer) error {
+				opts.Out = out
+				return installer.Install(opts)
+			})
+		})
 	})
 	f := install.Flags()
 	f.StringVar(&opts.Dir, "dir", ".", "Application directory")
@@ -55,6 +62,7 @@ func (c *console) operations(root *cobra.Command) {
 	}
 	up := command(root, "app", "upgrade", "Upgrade the application's core dependency and published files", "", []string{"upgrade --to v0.6.0 --dry-run", "upgrade --to v0.6.0"}, cobra.NoArgs, step("Upgrading application", upgradeApp))
 	up.Flags().String("to", "", "Target core version")
+	up.Flags().String("dir", ".", "Application directory")
 	up.Flags().Bool("dry-run", false, "Show the upgrade plan")
 	pkg := command(root, "packages", "new-package <key>", "Scaffold a standalone module package", "key   New package key", []string{"new-package notes --group records", "new-package invoices --group records --storage tenant"}, cobra.ExactArgs(1), step("Creating package", newPackage))
 	f = pkg.Flags()
@@ -87,18 +95,15 @@ func (c *console) operations(root *cobra.Command) {
 		name, desc string
 		commands   [][]string
 	}{
-		{"serve", "Serve the current application", [][]string{{"go", "run", "."}}},
-		{"build", "Generate frontend types and glyphs and build assets", [][]string{{"npm", "run", "types"}, {"npm", "run", "glyphs"}, {"npm", "run", "build"}}},
 		{"migrate", "Run pending application migrations", [][]string{{"go", "run", ".", "artisan", "migrate"}}},
 	} {
 		cmd := command(root, "app", spec.name, spec.desc, "", []string{spec.name, spec.name + " --dir ./store"}, cobra.NoArgs, func(cmd *cobra.Command, args []string) error {
 			dir, _ := cmd.Flags().GetString("dir")
 			for _, argv := range spec.commands {
 				err := c.step(strings.Join(argv, " "), func() error {
-					child := exec.CommandContext(cmd.Context(), argv[0], argv[1:]...)
+					child := clioutput.CommandContext(cmd.Context(), argv[0], argv[1:]...)
 					child.Dir = dir
-					clioutput.Child(child)
-					if err := child.Run(); err != nil {
+					if err := clioutput.Run(child); err != nil {
 						return fmt.Errorf("%s: %w", strings.Join(argv, " "), err)
 					}
 					return nil
@@ -110,5 +115,6 @@ func (c *console) operations(root *cobra.Command) {
 			return nil
 		})
 		cmd.Flags().String("dir", ".", "Application directory")
+		cmd.Hidden = true
 	}
 }

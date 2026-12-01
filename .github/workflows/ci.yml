@@ -3,8 +3,14 @@ name: core verification
 on:
   push:
     branches: [main, 'work/core-v020-*', 'a1/ui-phase1']
+    tags: ['**']
   pull_request:
   workflow_dispatch:
+    inputs:
+      release_minor:
+        description: Create the approved minor tag on main after all verification succeeds
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -15,7 +21,7 @@ jobs:
     timeout-minutes: 30
     env:
       GOPRIVATE: github.com/gorazana/*
-      GH_TOKEN: ${{ secrets.GORAZANA_CI_TOKEN || secrets.GORAZANA_READ_TOKEN }}
+      GH_TOKEN: ${{ github.event.repository.private && (secrets.GORAZANA_CI_TOKEN || secrets.GORAZANA_READ_TOKEN) || '' }}
       GIT_TERMINAL_PROMPT: '0'
       GOWORK: 'off'
       GOMAXPROCS: '2'
@@ -63,7 +69,7 @@ jobs:
         proof: [lifecycle, generated, defender-signin, fakeauth-tenancy, profiles]
     env:
       GOPRIVATE: github.com/gorazana/*
-      GH_TOKEN: ${{ secrets.GORAZANA_CI_TOKEN || secrets.GORAZANA_READ_TOKEN }}
+      GH_TOKEN: ${{ github.event.repository.private && (secrets.GORAZANA_CI_TOKEN || secrets.GORAZANA_READ_TOKEN) || '' }}
       GIT_TERMINAL_PROMPT: '0'
       GOWORK: 'off'
       GOTOOLCHAIN: local
@@ -74,9 +80,8 @@ jobs:
         with:
           persist-credentials: false
       - name: Configure private package access
-        run: |
-          test -n "$GH_TOKEN" || { echo 'GORAZANA_CI_TOKEN or GORAZANA_READ_TOKEN must be available to this repository to verify real private packages.' >&2; exit 1; }
-          gh auth setup-git --hostname github.com
+        if: env.GH_TOKEN != ''
+        run: gh auth setup-git --hostname github.com
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
         with:
           go-version: '1.26.11'
@@ -91,7 +96,7 @@ jobs:
         with:
           repository: gorazana/defender
           ref: e3d122c7c962aa72199cc23bf99081a5ac3ae621
-          token: ${{ env.GH_TOKEN }}
+          token: ${{ env.GH_TOKEN || github.token }}
           path: .proof-sources/defender
           persist-credentials: false
       - name: Check out the selected Tenancy candidate
@@ -100,7 +105,7 @@ jobs:
         with:
           repository: gorazana/tenancy
           ref: 06a3fd2c9f545eec733a1e0eac2fb164bafd93fd
-          token: ${{ env.GH_TOKEN }}
+          token: ${{ env.GH_TOKEN || github.token }}
           path: .proof-sources/tenancy
           persist-credentials: false
       - name: Verify independent package composition
@@ -126,11 +131,12 @@ jobs:
           retention-days: 7
 
   windows:
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')
     runs-on: windows-latest
     timeout-minutes: 90
     env:
       GOPRIVATE: github.com/gorazana/*
-      GH_TOKEN: ${{ secrets.GORAZANA_CI_TOKEN || secrets.GORAZANA_READ_TOKEN }}
+      GH_TOKEN: ${{ github.event.repository.private && (secrets.GORAZANA_CI_TOKEN || secrets.GORAZANA_READ_TOKEN) || '' }}
       GIT_TERMINAL_PROMPT: '0'
       GOWORK: 'off'
       GOTOOLCHAIN: local
@@ -147,10 +153,9 @@ jobs:
         with:
           node-version: '22'
       - name: Configure private Go module access
+        if: env.GH_TOKEN != ''
         shell: pwsh
-        run: |
-          if (-not $env:GH_TOKEN) { throw "Set GORAZANA_CI_TOKEN or GORAZANA_READ_TOKEN with private repository read access." }
-          gh auth setup-git --hostname github.com
+        run: gh auth setup-git --hostname github.com
       - run: go install github.com/gzuidhof/tygo@v0.2.21
       - name: Test the complete Go suite
         run: python .github/scripts/verify-go.py
@@ -171,7 +176,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
-      GH_TOKEN: ${{ secrets.GORAZANA_CI_TOKEN || secrets.GORAZANA_READ_TOKEN }}
+      GH_TOKEN: ${{ github.event.repository.private && (secrets.GORAZANA_CI_TOKEN || secrets.GORAZANA_READ_TOKEN) || '' }}
       GOTOOLCHAIN: local
       GOWORK: 'off'
       GOMAXPROCS: '2'
@@ -193,17 +198,27 @@ jobs:
       - name: Verify concrete UI contracts and response adoption
         run: bash .github/scripts/verify-ui-contract.sh
 
-  # Minor releases require an explicit [release:next-minor] main commit.
-  # All verification jobs must pass for that exact commit before tagging.
+  # The same-commit reusable workflow includes both Windows package managers and
+  # the real Native acceptance job. Push/PR runs retain their separate Linux jobs.
+  cli_acceptance:
+    if: github.event_name == 'workflow_dispatch'
+    uses: ./.github/workflows/cli.yml
+    with:
+      native: true
+    secrets: inherit
+
+  # Minor releases require manual opt-in and an actual [release:next-minor] main commit.
+  # Every verification job, including the Windows CLI acceptance, must pass.
   tag_minor_release:
-    needs: [go, packages, windows, ui_contract]
+    needs: [go, packages, windows, ui_contract, cli_acceptance]
     if: >-
-      github.event_name == 'push' &&
+      always() && !cancelled() &&
+      github.event_name == 'workflow_dispatch' && inputs.release_minor &&
       github.repository == 'gorazana/core' &&
       github.ref == 'refs/heads/main' &&
-      contains(github.event.head_commit.message, '[release:next-minor]') &&
       needs.go.result == 'success' && needs.packages.result == 'success' &&
-      needs.windows.result == 'success' && needs.ui_contract.result == 'success'
+      needs.windows.result == 'success' &&
+      needs.ui_contract.result == 'success' && needs.cli_acceptance.result == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

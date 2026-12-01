@@ -10,6 +10,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+
+	"github.com/gorazana/core/internal/packagemanager"
 )
 
 const (
@@ -19,14 +21,20 @@ const (
 )
 
 type Options struct {
-	Dir, Core, Version, Storage string
-	SkipFrontend, Testbench     bool
+	Dir, Core, Version, Storage, PackageManager string
+	SkipFrontend, Testbench                     bool
 }
 
 // Command runs application tools in the requested directory and defaults
 // artisan to local mode without overriding the caller's explicit environment.
 func Command(dir, name string, args ...string) *exec.Cmd {
-	cmd := exec.Command(name, args...)
+	argv, err := packagemanager.Resolve(dir, name, args...)
+	if err != nil {
+		cmd := clioutput.CommandContext(clioutput.Context(), name, args...)
+		cmd.Err = err
+		return cmd
+	}
+	cmd := clioutput.CommandContext(clioutput.Context(), argv[0], argv[1:]...)
 	cmd.Dir = dir
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
 	cmd.Env = cmd.Environ()
@@ -42,6 +50,11 @@ func Command(dir, name string, args ...string) *exec.Cmd {
 func Create(o Options) error { return create(o, (*exec.Cmd).Run) }
 
 func create(o Options, execute func(*exec.Cmd) error) (result error) {
+	if o.PackageManager != "" {
+		if err := packagemanager.ValidateDeclaration(o.PackageManager); err != nil {
+			return err
+		}
+	}
 	values, err := databaseValues(o.Storage)
 	if err != nil {
 		return err
@@ -154,6 +167,32 @@ func create(o Options, execute func(*exec.Cmd) error) (result error) {
 	if err != nil {
 		return err
 	}
+	manager := "npm"
+	if o.PackageManager != "" {
+		if err := packagemanager.Record(app, o.PackageManager); err != nil {
+			return err
+		}
+		manager, err = packagemanager.Name(app)
+		if err != nil {
+			return err
+		}
+		if manager == "pnpm" {
+			if err = run("Generating pnpm lockfile", app, manager, "import"); err != nil {
+				return err
+			}
+			if info, err := os.Stat(filepath.Join(app, "pnpm-lock.yaml")); err != nil || !info.Mode().IsRegular() {
+				return fmt.Errorf("pnpm import did not create pnpm-lock.yaml; rerun gorazana new with a working pnpm installation")
+			}
+			if err := os.Remove(filepath.Join(app, "package-lock.json")); err != nil && !os.IsNotExist(err) {
+				return err
+			}
+		}
+	}
+	if !o.Testbench {
+		if err := writeFrontendCI(app, o.PackageManager); err != nil {
+			return err
+		}
+	}
 	if o.Testbench {
 		if err := EnsureTestbenchAssets(app); err != nil {
 			return err
@@ -190,8 +229,8 @@ func create(o Options, execute func(*exec.Cmd) error) (result error) {
 	}
 	if !o.SkipFrontend {
 		labels := []string{"Installing frontend dependencies", "Generating frontend types", "Generating glyphs", "Building frontend"}
-		for i, args := range [][]string{{"ci", "--no-audit", "--no-fund"}, {"run", "types"}, {"run", "glyphs"}, {"run", "build"}} {
-			if err = run(labels[i], app, "npm", args...); err != nil {
+		for i, args := range [][]string{packagemanager.InstallArgs(manager), {"run", "types"}, {"run", "glyphs"}, {"run", "build"}} {
+			if err = run(labels[i], app, manager, args...); err != nil {
 				return err
 			}
 		}
