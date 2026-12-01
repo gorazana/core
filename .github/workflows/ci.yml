@@ -198,10 +198,19 @@ jobs:
       - name: Verify concrete UI contracts and response adoption
         run: bash .github/scripts/verify-ui-contract.sh
 
+  # The same-commit reusable workflow includes both Windows package managers and
+  # the real Native acceptance job. Push/PR runs retain their separate Linux jobs.
+  cli_acceptance:
+    if: github.event_name == 'workflow_dispatch'
+    uses: ./.github/workflows/cli.yml
+    with:
+      native: true
+    secrets: inherit
+
   # Minor releases require manual opt-in and an actual [release:next-minor] main commit.
-  # Every verification job, including Windows, must pass for that exact commit.
+  # Every verification job, including the Windows CLI acceptance, must pass.
   tag_minor_release:
-    needs: [go, packages, windows, ui_contract]
+    needs: [go, packages, windows, ui_contract, cli_acceptance]
     if: >-
       always() && !cancelled() &&
       github.event_name == 'workflow_dispatch' && inputs.release_minor &&
@@ -209,7 +218,7 @@ jobs:
       github.ref == 'refs/heads/main' &&
       needs.go.result == 'success' && needs.packages.result == 'success' &&
       needs.windows.result == 'success' &&
-      needs.ui_contract.result == 'success'
+      needs.ui_contract.result == 'success' && needs.cli_acceptance.result == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

@@ -12,6 +12,17 @@ on:
         description: Verify a real installed Native target headlessly (automatic for pushes and pull requests)
         type: boolean
         default: false
+  workflow_call:
+    inputs:
+      native:
+        description: Verify the installed Native target in the caller's release gate
+        type: boolean
+        default: true
+    secrets:
+      GORAZANA_CI_TOKEN:
+        required: false
+      GORAZANA_READ_TOKEN:
+        required: false
 
 permissions:
   contents: read
