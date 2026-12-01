@@ -17,6 +17,7 @@ import (
 type preparedResponse struct {
 	body    json.RawMessage
 	context ui.ResponseContext
+	owner   ui.ModuleID
 }
 
 // Prepare creates a complete request-local snapshot. Data must be exactly the
@@ -73,7 +74,7 @@ func (a *Adapter) prepare(ctx contractshttp.Context, selected Selection, data an
 	if err := requestAvailable(ctx); err != nil {
 		return preparedResponse{}, err
 	}
-	return preparedResponse{body: json.RawMessage(encoded), context: context}, nil
+	return preparedResponse{body: json.RawMessage(encoded), context: context, owner: page.Owner()}, nil
 }
 
 // Data serves the same four-field snapshot for a kit's guarded async reader.
@@ -110,7 +111,14 @@ func (a *Adapter) Page(ctx contractshttp.Context, selected Selection, data any, 
 	ctx.Response().Header("Cache-Control", "no-store")
 	// Core prepares shell/CSRF/history first. If that discovers unavailable
 	// storage, do not attach a successful UI snapshot to its error page.
-	response := a.page(ctx, a.config.Component, map[string]any{}, frame, options...)
+	var pageOptions corehttp.PageOptions
+	if len(options) > 0 {
+		pageOptions = options[0]
+	}
+	// The owner comes from the same authorized compilation as the response,
+	// never from the shared kit component, request input, or caller options.
+	pageOptions.MessageOwner = string(prepared.owner)
+	response := a.page(ctx, a.config.Component, map[string]any{}, frame, pageOptions)
 	if err := requestAvailable(ctx); err != nil {
 		return failure(ctx, err)
 	}

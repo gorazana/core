@@ -104,6 +104,7 @@ field PageLink.Gap bool `json:"gap,omitempty"`
 field PageLink.Number int `json:"number,omitempty"`
 field PageLink.URL string `json:"url,omitempty"`
 field PageOptions.Form string
+field PageOptions.MessageOwner string
 field PageOptions.OwnerMessageKeys []string
 field PageOptions.Status int
 field PageSize.Label string `json:"label"`
@@ -386,7 +387,7 @@ field-order I18nView: Locale, TimeZone, DateFormat, NumberFormat, WeekStart, Loc
 field-order LabelForms: One, Other
 field-order NoticeView: ID, Message, Tone
 field-order PageLink: Number, URL, Current, Gap
-field-order PageOptions: Status, Form, OwnerMessageKeys
+field-order PageOptions: Status, Form, OwnerMessageKeys, MessageOwner
 field-order PageSize: Value, Label, Selected
 field-order Pager: Noun, Total, Current, From, To, Count, PerPage, PreviousURL, NextURL, HasPrevious, HasNext, Pages, Sizes, Path, Hidden
 field-order ProductView: Name, TenantLabel, TenantLabelPlural
