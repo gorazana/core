@@ -49,3 +49,9 @@
   reason: This is the API snapshot of existing examples, not a fixture location; the callable aliases remain until Phase F.
   owner: C2
   removal_step: "24: regenerate snapshots after example compatibility aliases are removed"
+- rule: H-3
+  path: internal/clioutput/run.go
+  symbol: commandStream
+  reason: This process-local mutex serializes one child process's stdout and stderr writes to aliased destinations; it does not guard state shared across nodes.
+  owner: C2
+  removal_step: "24 (CLI module move)"
