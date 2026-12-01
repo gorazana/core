@@ -1,13 +1,13 @@
 package appui
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"io/fs"
 	"maps"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 
 	"github.com/gorazana/core/internal/corepublication"
@@ -19,29 +19,30 @@ type publicationOperations struct {
 	write  func(string, string, []byte, fs.FileMode) error
 }
 
-type publicationLink struct {
+type publicationReplacement struct {
 	name, originalTarget, target string
 	original                     fs.FileInfo
+	originalData, data           []byte
 	directory                    bool
 	next, saved, nextTarget      string
 	prepared                     fs.FileInfo
 	moved                        bool
 }
 
-type publicationLinks struct {
-	root    string
-	entries []publicationLink
+type publicationReplacements struct {
+	root, destination string
+	entries           []publicationReplacement
 }
 
-func planPublicationLinks(root, stage string, dirs []string, publishedSources map[string]string) (*publicationLinks, error) {
-	plan := &publicationLinks{}
+func planPublicationLinks(root, stage string, dirs []string, publishedSources map[string]string) (*publicationReplacements, error) {
+	plan := &publicationReplacements{}
 	if len(dirs) == 0 {
 		return plan, nil
 	}
 	var err error
-	root, err = filepath.Abs(root)
+	plan.destination, err = filepath.Abs(root)
 	if err == nil {
-		root, err = canonicalArtifactPath(root)
+		root, err = canonicalPublicationDestination(plan.destination)
 	}
 	if err != nil {
 		return nil, err
@@ -77,25 +78,41 @@ func planPublicationLinks(root, stage string, dirs []string, publishedSources ma
 				absolute = filepath.Join(filepath.Dir(path), absolute)
 			}
 			rel, inside, err := publicationStageTarget(stage, stageInfo, absolute)
-			if err != nil || !inside {
+			if err != nil {
 				return err
-			}
-			published := slices.ContainsFunc(dirs, func(dir string) bool {
-				within, err := filepath.Rel(filepath.FromSlash(dir), rel)
-				return err == nil && filepath.IsLocal(within)
-			})
-			if !published {
-				if err := verifyPublicationSourceTarget(root, stage, rel, publishedSources); err != nil {
-					return fmt.Errorf("prepared UI link %s refers to unpublished staging source: %w", path, err)
-				}
 			}
 			name, err := filepath.Rel(stage, path)
 			if err != nil {
 				return err
 			}
 			next := filepath.Join(root, rel)
-			if !filepath.IsAbs(target) && filepath.Join(root, filepath.Dir(name), target) == next {
-				return nil // The relative link already survives the directory move.
+			if inside {
+				if !publicationIncludes(dirs, rel) {
+					if err := verifyPublicationSourceTarget(root, stage, rel, publishedSources); err != nil {
+						return fmt.Errorf("prepared UI link %s refers to unpublished staging source: %w", path, err)
+					}
+				}
+				if !filepath.IsAbs(target) && filepath.Join(root, filepath.Dir(name), target) == next {
+					return nil // The relative link already survives the directory move.
+				}
+			} else {
+				if filepath.IsAbs(target) {
+					return nil
+				}
+				// An outer new-app move can change the depth of a relative
+				// external link even though neither target is in the app.
+				external, err := canonicalArtifactPath(absolute)
+				if err != nil {
+					return err
+				}
+				finalDirectory := filepath.Join(root, filepath.Dir(name))
+				if resolved, err := canonicalArtifactPath(filepath.Join(finalDirectory, target)); err == nil && resolved == external {
+					return nil
+				}
+				next, err = filepath.Rel(finalDirectory, external)
+				if err != nil {
+					return err
+				}
 			}
 			info, err := entry.Info()
 			if err != nil {
@@ -109,7 +126,7 @@ func planPublicationLinks(root, stage string, dirs []string, publishedSources ma
 			if err != nil {
 				return err
 			}
-			plan.entries = append(plan.entries, publicationLink{name: name, originalTarget: target, target: next, original: info, directory: targetInfo.IsDir()})
+			plan.entries = append(plan.entries, publicationReplacement{name: name, originalTarget: target, target: next, original: info, directory: targetInfo.IsDir()})
 			return nil
 		})
 		if err != nil {
@@ -182,7 +199,20 @@ func publicationStageTarget(stage string, stageInfo fs.FileInfo, target string) 
 	return rel, err == nil && filepath.IsLocal(rel), nil
 }
 
-func (plan *publicationLinks) prepare(backup string, create func(string, string, bool) error) error {
+func canonicalPublicationDestination(path string) (string, error) {
+	absolute, err := filepath.Abs(path)
+	if err != nil {
+		return "", err
+	}
+	resolved, err := canonicalArtifactPath(absolute)
+	if err == nil || !errors.Is(err, os.ErrNotExist) {
+		return resolved, err
+	}
+	parent, err := canonicalArtifactPath(filepath.Dir(absolute))
+	return filepath.Join(parent, filepath.Base(absolute)), err
+}
+
+func (plan *publicationReplacements) prepare(backup string, operations publicationOperations) error {
 	if len(plan.entries) == 0 {
 		return nil
 	}
@@ -193,8 +223,13 @@ func (plan *publicationLinks) prepare(backup string, create func(string, string,
 	for i := range plan.entries {
 		link := &plan.entries[i]
 		link.next, link.saved = filepath.Join(dir, fmt.Sprintf("%d.next", i)), filepath.Join(dir, fmt.Sprintf("%d.original", i))
-		if err := create(link.target, link.next, link.directory); err != nil {
-			return fmt.Errorf("prepare relocated UI link %s: %w", link.name, err)
+		if link.target != "" {
+			err = operations.link(link.target, link.next, link.directory)
+		} else {
+			err = operations.write(dir, filepath.Base(link.next), link.data, link.original.Mode().Perm())
+		}
+		if err != nil {
+			return fmt.Errorf("prepare relocated UI artifact %s: %w", link.name, err)
 		}
 		link.prepared, err = os.Lstat(link.next)
 		if err != nil {
@@ -203,25 +238,22 @@ func (plan *publicationLinks) prepare(backup string, create func(string, string,
 		if !os.SameFile(link.prepared, link.prepared) {
 			return fmt.Errorf("cannot identify relocated UI link %s", link.name)
 		}
-		link.nextTarget, err = os.Readlink(link.next)
-		if err != nil {
-			return err
+		if link.target != "" {
+			link.nextTarget, err = os.Readlink(link.next)
+			if err != nil {
+				return err
+			}
 		}
 	}
 	return nil
 }
 
-func (plan *publicationLinks) apply(rename func(string, string) error) error {
+func (plan *publicationReplacements) apply(rename func(string, string) error) error {
 	for i := range plan.entries {
 		link := &plan.entries[i]
 		path := filepath.Join(plan.root, link.name)
-		info, err := os.Lstat(path)
-		if err != nil {
+		if err := checkPublicationReplacement(path, link.original, link.originalTarget, link.originalData); err != nil {
 			return err
-		}
-		target, err := os.Readlink(path)
-		if err != nil || !os.SameFile(link.original, info) || target != link.originalTarget {
-			return fmt.Errorf("prepared UI link changed during publication: %s", path)
 		}
 		if err := rename(path, link.saved); err != nil {
 			return err
@@ -234,7 +266,7 @@ func (plan *publicationLinks) apply(rename func(string, string) error) error {
 	return nil
 }
 
-func (plan *publicationLinks) restore(rename func(string, string) error) error {
+func (plan *publicationReplacements) restore(rename func(string, string) error) error {
 	var failures []error
 	for i := len(plan.entries) - 1; i >= 0; i-- {
 		link := &plan.entries[i]
@@ -242,14 +274,9 @@ func (plan *publicationLinks) restore(rename func(string, string) error) error {
 			continue
 		}
 		path := filepath.Join(plan.root, link.name)
-		info, err := os.Lstat(path)
+		err := checkPublicationReplacement(path, link.prepared, link.nextTarget, link.data)
 		if err == nil {
-			target, readErr := os.Readlink(path)
-			if readErr != nil || !os.SameFile(link.prepared, info) || target != link.nextTarget {
-				failures = append(failures, fmt.Errorf("UI link changed after publication: %s", path))
-				continue
-			}
-			err = os.Remove(path)
+			err = rename(path, link.next)
 		}
 		if err == nil || errors.Is(err, os.ErrNotExist) {
 			err = rename(link.saved, path)
@@ -259,4 +286,26 @@ func (plan *publicationLinks) restore(rename func(string, string) error) error {
 		}
 	}
 	return errors.Join(failures...)
+}
+
+func checkPublicationReplacement(path string, expected fs.FileInfo, target string, data []byte) error {
+	info, err := os.Lstat(path)
+	if err != nil {
+		return err
+	}
+	if !os.SameFile(expected, info) || expected.Mode() != info.Mode() {
+		return fmt.Errorf("UI artifact changed during publication: %s", path)
+	}
+	if target != "" {
+		got, err := os.Readlink(path)
+		if err != nil || got != target {
+			return fmt.Errorf("UI link changed during publication: %s", path)
+		}
+	} else {
+		got, err := os.ReadFile(path)
+		if err != nil || !bytes.Equal(got, data) {
+			return fmt.Errorf("UI metadata changed during publication: %s", path)
+		}
+	}
+	return nil
 }

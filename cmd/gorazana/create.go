@@ -165,13 +165,8 @@ func (c *console) create(cmd *cobra.Command, args []string) error {
 		}); err != nil {
 			return err
 		}
-		if _, err = os.Lstat(destination); err == nil {
-			return fmt.Errorf("application destination appeared during UI preparation: %s", destination)
-		} else if !os.IsNotExist(err) {
+		if err = publishNewUIApplication(o.Dir, destination); err != nil {
 			return err
-		}
-		if err = os.Rename(o.Dir, destination); err != nil {
-			return fmt.Errorf("publish prepared application: %w", err)
 		}
 	}
 	fmt.Fprintf(c.out, "Application ready in %s.\n", dir)
@@ -180,4 +175,21 @@ func (c *console) create(cmd *cobra.Command, args []string) error {
 	}
 	fmt.Fprintln(c.out, "Start the application with gorazana serve from its directory.")
 	return nil
+}
+
+func publishNewUIApplication(source, destination string) error {
+	// The UI transaction has already published into our hidden new-app stage.
+	// Relocate its prepared artifacts once more for the final app directory,
+	// using the same plan/rollback logic as installation into an existing app.
+	return appui.PublishPreparedApplication(source, destination, func() error {
+		if _, err := os.Lstat(destination); err == nil {
+			return fmt.Errorf("application destination appeared during UI preparation: %s", destination)
+		} else if !os.IsNotExist(err) {
+			return err
+		}
+		if err := os.Rename(source, destination); err != nil {
+			return fmt.Errorf("publish prepared application: %w", err)
+		}
+		return nil
+	})
 }

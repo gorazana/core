@@ -209,6 +209,9 @@ func publishWithOperations(root, stage string, before map[string]string, files, 
 	if err != nil {
 		return err
 	}
+	if err := links.planPnpmFiles(stage, dirs); err != nil {
+		return err
+	}
 	backup, err := os.MkdirTemp(filepath.Dir(root), ".gorazana-ui-recovery-")
 	if err != nil {
 		return err
@@ -226,7 +229,7 @@ func publishWithOperations(root, stage string, before map[string]string, files, 
 			}
 		}
 	}
-	if err := links.prepare(backup, operations.link); err != nil {
+	if err := links.prepare(backup, operations); err != nil {
 		return err
 	}
 	type movedDir struct {

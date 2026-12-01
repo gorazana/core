@@ -5,7 +5,7 @@ on:
     branches: ['**']
     tags: ['**']
   pull_request:
-    paths: ['cmd/gorazana/**', 'internal/clioutput/**', 'console/supervise/**', 'internal/packagemanager/**', 'internal/appinit/**', 'internal/apppackages/**', 'internal/appupgrade/**', 'internal/appui/**', '.github/workflows/cli.yml']
+    paths: ['cmd/gorazana/**', 'internal/clioutput/**', 'console/supervise/**', 'internal/packagemanager/**', 'internal/appinit/**', 'internal/apppackages/**', 'internal/appupgrade/**', 'internal/appui/**', '.github/workflows/cli.yml', '.github/scripts/verify-ui-publication.mjs']
   workflow_dispatch:
     inputs:
       native:
@@ -165,6 +165,24 @@ jobs:
             if ($identity.packageManager -ne $env:GORAZANA_TEST_PM) { throw 'UI install changed the selected package manager.' }
             if ($identity.npm.commit -ne '721d35bad219275f3689dadbcb191befec805d87' -or $identity.go.commit -ne $identity.npm.commit) { throw 'UI npm and Go identities diverged.' }
             if (-not (Test-Path -LiteralPath (Join-Path $root 'public/build/.vite/manifest.json'))) { throw 'UI frontend build manifest is missing.' }
+          }
+      - name: Reuse the published pnpm dependency tree
+        if: matrix.pm == 'pnpm'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          foreach ($name in @('cli-build-pnpm', 'cli-ui-new-pnpm')) {
+            $app = Join-Path $env:RUNNER_TEMP $name
+            $before = & node .github/scripts/verify-ui-publication.mjs $app
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            $installOutput = & pnpm --dir $app install --frozen-lockfile --offline 2>&1
+            $installCode = $LASTEXITCODE
+            $installOutput | Write-Output
+            if ($installCode -ne 0) { exit $installCode }
+            if (($installOutput -join "`n") -match '\bRecreating\b') { throw 'Published dependencies required recreation.' }
+            $after = & node .github/scripts/verify-ui-publication.mjs $app
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            if ($after -ne $before) { throw 'A frozen follow-up install replaced the verified React package.' }
           }
       - name: Bash help transcript
         if: runner.os == 'Linux'
