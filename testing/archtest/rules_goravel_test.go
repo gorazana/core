@@ -3,6 +3,8 @@ package archtest
 import (
 	"go/token"
 	"go/types"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"golang.org/x/tools/go/packages"
@@ -102,6 +104,79 @@ func TestArtisanCommandsNeedContractAndPointRegistration(t *testing.T) {
 	b.goravel = []*packages.Package{contract}
 	b.checkGoravel()
 	assertRuleFinding(t, b, "E-4", false)
+}
+
+func TestArtisanClassificationUsesGoravelMiddlewareTypes(t *testing.T) {
+	loaderOfflineEnvironment(t)
+	root, err := moduleRoot("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	files := map[string]string{"http/handlers.go": `package http
+
+import (
+	console "github.com/goravel/framework/contracts/console"
+	"github.com/goravel/framework/contracts/console/command"
+	http "github.com/goravel/framework/contracts/http"
+)
+
+type requestScope struct{}
+func (*requestScope) Signature() string { return "core.request_scope" }
+func (*requestScope) Handle(http.Context) {}
+var _ http.Middleware = (*requestScope)(nil)
+
+type valueMiddleware struct{}
+func (valueMiddleware) Signature() string { return "core.value" }
+func (valueMiddleware) Handle(http.Context) {}
+var _ http.Middleware = valueMiddleware{}
+
+// A real command in the same package still needs point registration.
+type rawCommand struct{}
+func (*rawCommand) Signature() string { return "core:raw" }
+func (*rawCommand) Description() string { return "raw command" }
+func (*rawCommand) Extend() command.Extend { return command.Extend{} }
+func (*rawCommand) Handle(console.Context) error { return nil }
+var _ console.Command = (*rawCommand)(nil)
+
+// An incomplete command must still fail both E-4 requirements.
+type incompleteCommand struct{}
+func (*incompleteCommand) Signature() string { return "core:incomplete" }
+func (*incompleteCommand) Handle(console.Context) error { return nil }
+`}
+	// Reuse the pinned dependencies, loading fixture and contracts in one type
+	// universe. A method-name-only fixture cannot distinguish these contracts.
+	for _, name := range []string{"go.mod", "go.sum"} {
+		contents, err := os.ReadFile(filepath.Join(root, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		files[name] = string(contents)
+	}
+	dir := writeLoaderModule(t, t.TempDir(), files)
+	a, err := loadAudit(Options{Dir: dir, Key: "core"}, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.checkGoravel()
+	got := map[string]int{}
+	for _, finding := range a.findings {
+		if finding.Rule == "E-4" {
+			got[finding.Symbol]++
+		}
+	}
+	for _, tc := range []struct {
+		symbol string
+		want   int
+	}{
+		{"requestScope", 0},
+		{"valueMiddleware", 0},
+		{"rawCommand", 1},
+		{"incompleteCommand", 2},
+	} {
+		if got[tc.symbol] != tc.want {
+			t.Errorf("%s: got %d E-4 findings, want %d; all findings: %+v", tc.symbol, got[tc.symbol], tc.want, a.findings)
+		}
+	}
 }
 
 func TestGoravelDefectShimsRequireUpstreamIssue(t *testing.T) {
