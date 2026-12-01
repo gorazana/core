@@ -40,6 +40,43 @@ Option 3.
    The install profile (today `profiles/*.json`) pins the product package together with its modules.
 7. **Theme.** Brand values (palette, logo, density) are organisation settings. The kit's Go package provides capability `ui.theme`, which turns them into a stylesheet. Core serves `/theme.css` by calling it. The token vocabulary belongs to the kit.
 
+## What a "default page" is
+
+No React, Vue or other visual file stays in core. Today's `resources/js/pages/core/workspace/*.tsx` (Home, Apps, Help, Search, Settings, AppPreview, Status) all move to the kit. A default page in core is three pieces of Go:
+
+1. **A description** written with the `ui` contract, using `std.*` types only:
+
+```go
+ui.Dashboard("core.home", ui.DashboardPage{Area: "workspace"})          // widgets come from ui.Widgets
+ui.List("core.apps", ui.ListPage{Columns: []ui.Column{
+	ui.NewColumn(std.TextColumn, "label", ui.Msg("core.apps.name")),
+}})
+```
+
+2. **A route and a small handler** that gathers the data:
+
+| Page | Data source |
+|---|---|
+| `core.home` | widget data from `ui.Widgets` sources the actor may see |
+| `core.apps` | `ui.Navigation` items the actor may see |
+| `core.help` | `ui.Help` items |
+| `core.search` | `search.Providers` |
+| `core.preferences` | user-level setting definitions marked `Personal` |
+
+3. **Nothing visual.** The kit receives "a dashboard with these `std.widget.stat` widgets" or "a list with these `std.column.text` columns" and draws it.
+
+The description is compiled once at boot (`ui.Compile`). Per-user and per-request parts travel as data in each response, never inside the description: the arrangement from setting `ui.home.layout`, widget figures, and which items are visible.
+
+Where these pages live:
+
+| Option | For | Against |
+|---|---|---|
+| **Core** (chosen) | They read only core's own things: navigation, widgets, help, search and settings. A bare app gets a usable home, app list and preferences screen with no extra package. No tables, no visual code | Core owns a few pages, close to the line "core owns mechanisms, not subjects" |
+| A small separate package | Keeps core strictly page-free | One more package every app installs, for a few hundred lines that only read core data |
+| The kit | — | The kit only draws. It must not own routes, permissions or data loading, and a second kit would duplicate them |
+
+**Rule for growth.** As soon as one of these pages needs data of its own, that part becomes a package, and the core page keeps only what reads core data. Examples: an activity feed ("what changed in my organisation today") needs its own entries table; shared saved views need their own records, sharing rules and permissions.
+
 ## Consequences
 - Core gains one table (`core_settings`) and loses the six `workspace_*` and `member_workspace_*` tables. A one-time migration copies existing rows into settings.
 - No `gorazana/workspace` package is created. D-2 and D-10 change accordingly.

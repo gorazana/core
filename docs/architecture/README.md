@@ -13,4 +13,5 @@ Read in this order:
 | [scenarios.md](scenarios.md) | Ten scenarios walked through: current result and target result |
 | [migration-plan.md](migration-plan.md) | Ordered, reversible steps; companion changes; the v1.0.0 batch and `upgrade-package` |
 | [architecture-tests.md](architecture-tests.md) | Rules to enforce automatically |
+| [implementation-prompts.md](implementation-prompts.md) | Ready-to-paste prompts for the implementation lanes, one per work package |
 | [adr/](adr/README.md) | Seventeen decision records |

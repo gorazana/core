@@ -2,6 +2,19 @@
 
 Ordered steps for the implementation lane. Each step is small, leaves `main` green, and can be reverted by reverting its own commits. Recommendation ids (R-nn) are in `recommendations.md`; shapes in `target-architecture.md`; file moves in `proposed-structure.md`.
 
+## 0. Starting the work
+
+Implementation starts when the lanes are free. Each lane receives one prompt from [`implementation-prompts.md`](implementation-prompts.md), copied as it is. A prompt names its steps from section 3, the repositories it may change, what it must not touch, and when it is done. Prompts in the same phase can run in parallel; the next phase starts when the previous one is merged to `main`.
+
+| Phase | Prompt | Steps | Can run in parallel with |
+|---|---|---|---|
+| A | P-A Guardrails | 1–3 | — |
+| B | P-B Kernel and module kernel | 4–7 | — |
+| C | P-C1 Events · P-C2 Jobs and observability · P-C3 Data | 8 · 9, 11 · 10 | each other |
+| D | P-D1 Neutral core · P-D2 Security and scope, with P-X1 defender, P-X2 tenancy, P-X3 native | 12–13 · 14–16 | P-D1 first, then P-D2 with companions |
+| E | P-E1 Ports and settings · P-E2 UI, shells and default pages, with P-X4 ui-react · P-E3 HTTP, targets, facades, API | 17 · 18–20 · 21 | P-E1 before P-E2; P-E3 in parallel |
+| F | P-F v1.0.0 (after core PR #3 merges) | 22–24 | — |
+
 ## 1. Rules for every step
 
 1. **Additive until v1.0.0.** A v0.x minor never removes or changes an exported name. New shapes are added; old names delegate to them and get `// Deprecated: use X` comments.
@@ -65,7 +78,7 @@ Ordered steps for the implementation lane. Each step is small, leaves `main` gre
 | 17 | Small ports (R-13, R-15, R-06) | `contracts/{settings,entitlement,audit,notify,search,files}` in the new shapes with defaults and fakes; settings reader, writer, level chain and the `core_settings` store; old contracts deprecated and adapted; lifecycle interfaces called by the engine | defender, tenancy: switch audit and notify calls (mechanical) | revert |
 | 18 | UI vocabulary and conformance (R-21, part 1) | `ui/std`, `ui/conformance`; `uihttp` moved to `ui/transport` with a forwarding package; owner catalogue fix (G-114); host capabilities; kit selected by `config/ui.go`; `DefaultUIKit` deprecated | **ui-react 0.3**: implement `std.*` (aliases for its `react.*` common types), run conformance, track core v0.9, own tokens and icons, publish components and layouts as the only source | revert |
 | 19 | i18n and regional (R-24) | Catalogues into Goravel Lang; `i18n` package; CLDR plurals; `blocks/regional`; `http/i18n*.go` forward | none | revert |
-| 20 | Shells, areas, default pages (R-22, ADR-15) | `ui.ShellFamily`, `std.shell.{workspace,public,focus}`, `ui.Areas`, `ui.ShellItems`, `config/ui.go` areas; `ui/corepages` (home, apps, help, search, preferences) built from `core/workspace` use cases; workspace preferences, pins and visits registered as settings and a migration copying the six `workspace_*`/`member_workspace_*` tables into `core_settings`; `/theme.css` through kit capability `ui.theme`; `corehttp.WorkspacePage/Frame` become forwarding shims | defender, tenancy: pages declare an area; tenancy contributes the organisation switcher as a `ui.ShellItem`. **ui-react**: render `std.shell.*`, provide `ui.theme`, open its plugin model to product packages | revert; shims become primary; tables untouched until step 24 |
+| 20 | Shells, areas, default pages (R-22, ADR-15) | `ui.ShellFamily`, `std.shell.{workspace,public,focus}`, `ui.Areas`, `ui.ShellItems`, `config/ui.go` areas; `ui/corepages` (home, apps, help, search, preferences: Go descriptions and handlers only; the `.tsx` pages move to ui-react) built from `core/workspace` use cases; workspace preferences, pins and visits registered as settings and a migration copying the six `workspace_*`/`member_workspace_*` tables into `core_settings`; `/theme.css` through kit capability `ui.theme`; `corehttp.WorkspacePage/Frame` become forwarding shims | defender, tenancy: pages declare an area; tenancy contributes the organisation switcher as a `ui.ShellItem`. **ui-react**: render `std.shell.*`, provide `ui.theme`, open its plugin model to product packages | revert; shims become primary; tables untouched until step 24 |
 | 21 | HTTP split, targets, facades (R-23, R-18, R-28, R-16) | `http/{respond,middleware,form,session}` with forwarding from `http`; `target.Capability`, targets via module list; verify and install ORM and config wrappers as bindings, deprecate facade re-exports; publish `gorazana/api` from `http/bearer.go`, `contracts/api.go`, `module/api_operations.go` | **native 0.2**: capabilities, module-list registration, `module/manifest` instead of the tooling package, proof outbox moved in. defender: use `gorazana/api` for tokens if it keeps them | revert |
 
 ### Phase F — v1.0.0

@@ -1274,7 +1274,7 @@ A product with its own shell ships a product package: it defines the type, ships
 var ParentPortal = ui.DefineType(ui.TypeSpec[PortalOptions]{ID: "school.shell.parent_portal", Version: 1, Family: ui.ShellFamily})
 ```
 
-Default pages, described with `std.*` only, are registered by core and can be turned off (`ui.default_pages=false`): `core.home` (widgets from `ui.Widgets`, layout from setting `ui.home.layout`), `core.apps` (from `ui.Navigation`), `core.help` (from `ui.Help`), `core.search` (from `search.Providers`), `core.preferences` (user-level settings marked `Personal`).
+Default pages contain no visual code: each is a Go description, a route and a handler (ADR-15, "What a default page is"). The description is compiled once at boot; per-user arrangement and figures travel as response data. They are described with `std.*` only, registered by core, and can be turned off (`ui.default_pages=false`): `core.home` (widgets from `ui.Widgets`, layout from setting `ui.home.layout`), `core.apps` (from `ui.Navigation`), `core.help` (from `ui.Help`), `core.search` (from `search.Providers`), `core.preferences` (user-level settings marked `Personal`).
 
 Theme: brand values are organisation settings (`ui.brand.*`). The kit's Go package provides capability `ui.theme` (`func(ctx, brand map[string]settings.Value) ([]byte, error)`), and core serves `/theme.css` from it under the strict CSP. Token names belong to the kit.
 
