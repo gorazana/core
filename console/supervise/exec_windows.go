@@ -22,14 +22,15 @@ import (
 const procThreadAttributeJobList = 0x0002000d
 
 func startProcess(cmd *exec.Cmd) (*processTree, error) {
-	return startWindowsProcess(cmd, nil)
+	return startWindowsProcess(cmd, nil, nil)
 }
 
 // Supervisor supplies a plain exec.Cmd, with no input or custom process
 // attributes. Keep that contract explicit instead of partially honoring
-// unsupported exec.Cmd configurations. created is a per-call test seam at
-// the kernel creation boundary, before any Go process bookkeeping.
-func startWindowsProcess(cmd *exec.Cmd, created func(uint32)) (_ *processTree, result error) {
+// unsupported exec.Cmd configurations. The per-call test hooks observe owned
+// handles before creation and the child immediately after kernel creation,
+// before any Go process bookkeeping. Production callers supply nil hooks.
+func startWindowsProcess(cmd *exec.Cmd, created func(uint32), prepared func(*processTree, []windows.Handle) error) (_ *processTree, result error) {
 	if cmd.Err != nil {
 		return nil, cmd.Err
 	}
@@ -113,6 +114,11 @@ func startWindowsProcess(cmd *exec.Cmd, created func(uint32)) (_ *processTree, r
 	startup.Flags = windows.STARTF_USESTDHANDLES
 	startup.StdInput, startup.StdOutput, startup.StdErr = handles[0], handles[1], handles[2]
 	flags := uint32(windows.CREATE_SUSPENDED | windows.CREATE_NEW_PROCESS_GROUP | windows.CREATE_UNICODE_ENVIRONMENT | windows.EXTENDED_STARTUPINFO_PRESENT)
+	if prepared != nil {
+		if err := prepared(tree, handles); err != nil {
+			return nil, err
+		}
+	}
 	// Job assignment is part of CreateProcess. A parent death immediately
 	// after this call closes the job and terminates even a suspended child.
 	// https://devblogs.microsoft.com/oldnewthing/20230209-00/?p=107812

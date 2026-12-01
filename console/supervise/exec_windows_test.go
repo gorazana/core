@@ -3,14 +3,15 @@ package supervise
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
-	"unsafe"
 
 	"golang.org/x/sys/windows"
 )
@@ -191,29 +192,89 @@ func TestWindowsCommandFailureClosesHandles(t *testing.T) {
 	if err := os.WriteFile(badExecutable, []byte("not an executable"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	getCount := windows.NewLazySystemDLL("kernel32.dll").NewProc("GetProcessHandleCount")
-	countHandles := func() uint32 {
-		var count uint32
-		ok, _, err := getCount.Call(uintptr(windows.CurrentProcess()), uintptr(unsafe.Pointer(&count)))
-		if ok == 0 {
-			t.Fatal(err)
-		}
-		return count
+	compare := windows.NewLazySystemDLL("kernelbase.dll").NewProc("CompareObjectHandles")
+	if err := compare.Find(); err != nil {
+		t.Fatal(err)
 	}
-	failCreation := func() {
-		cmd := exec.Command(badExecutable)
-		cmd.Stdout, cmd.Stderr = io.Discard, io.Discard
-		if _, err := startProcess(cmd); err == nil || cmd.Process != nil {
-			t.Fatalf("invalid executable started: %v", err)
-		}
+	sameObject := func(a, b windows.Handle) bool {
+		same, _, _ := compare.Call(uintptr(a), uintptr(b))
+		return same != 0
 	}
-	// Let the runtime initialize syscall/thread resources before measuring
-	// process-wide handle counts; a second failed launch must release its own.
-	failCreation()
-	before := countHandles()
-	failCreation()
-	if after := countHandles(); after > before {
-		t.Fatalf("failed process creation leaked handles: before=%d after=%d", before, after)
+	for _, separate := range []bool{false, true} {
+		t.Run(fmt.Sprintf("separate_streams=%v", separate), func(t *testing.T) {
+			cmd := exec.Command(badExecutable)
+			cmd.Stdout, cmd.Stderr = io.Discard, io.Discard
+			if separate {
+				cmd.Stderr = new(bytes.Buffer)
+			}
+			type observedHandle struct {
+				name            string
+				original, probe windows.Handle
+			}
+			var observed []observedHandle
+			var owners []*os.File
+			capture := func(name string, original windows.Handle) error {
+				var probe windows.Handle
+				if err := windows.DuplicateHandle(windows.CurrentProcess(), original, windows.CurrentProcess(), &probe, 0, false, windows.DUPLICATE_SAME_ACCESS); err != nil {
+					return fmt.Errorf("retain %s identity: %w", name, err)
+				}
+				t.Cleanup(func() {
+					if err := windows.CloseHandle(probe); err != nil {
+						t.Errorf("close %s probe: %v", name, err)
+					}
+				})
+				if !sameObject(original, probe) {
+					return fmt.Errorf("invalid identity probe for %s", name)
+				}
+				observed = append(observed, observedHandle{name, original, probe})
+				return nil
+			}
+			_, err := startWindowsProcess(cmd, nil, func(tree *processTree, inherited []windows.Handle) error {
+				// Unrelated runtime/thread handles can appear during startup.
+				// Keep one unrelated event open across the cleanup assertion;
+				// it must not be mistaken for a launcher-owned handle leak.
+				ambient, err := windows.CreateEvent(nil, 0, 0, nil)
+				if err != nil {
+					return err
+				}
+				t.Cleanup(func() { _ = windows.CloseHandle(ambient) })
+				owners = append(owners, tree.output.childFiles...)
+				owners = append(owners, tree.output.readers...)
+				if err := capture("job", tree.job); err != nil {
+					return err
+				}
+				for index, file := range owners {
+					if err := capture(fmt.Sprintf("stream file %d", index), windows.Handle(file.Fd())); err != nil {
+						return err
+					}
+				}
+				for index, handle := range inherited {
+					if err := capture(fmt.Sprintf("inherited stream %d", index), handle); err != nil {
+						return err
+					}
+				}
+				return nil
+			})
+			var creationError *os.PathError
+			if !errors.As(err, &creationError) || creationError.Op != "create process" || cmd.Process != nil {
+				t.Errorf("invalid executable did not reach failed CreateProcess: %v, process=%v", err, cmd.Process)
+			}
+			want := 7 // job, NUL, pipe pair, and three inheritable duplicates.
+			if separate {
+				want += 2
+			}
+			if len(observed) != want {
+				t.Errorf("observed %d owned handles, want %d", len(observed), want)
+			}
+			for _, handle := range observed {
+				if sameObject(handle.original, handle.probe) {
+					t.Errorf("failed process creation retained its %s handle", handle.name)
+				}
+			}
+			// File finalizers must not conceal a missing explicit close. Keep
+			// the original owners alive until every identity assertion is done.
+			runtime.KeepAlive(owners)
+		})
 	}
 	cmd := exec.Command(os.Args[0])
 	cmd.Env = []string{"REJECT=contains\x00nul"}
