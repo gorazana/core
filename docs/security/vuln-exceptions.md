@@ -6,9 +6,11 @@ These exceptions accept known vulnerabilities that cannot be fixed while the pub
 
 Every exception expires at **2026-12-15 00:00 UTC**. CI must fail from that instant. Remove an exception as soon as its exact finding disappears; an expiry extension or a framework migration requires a new owner decision. A new advisory, module or version is outside this list.
 
+The [immutable evidence index](https://github.com/gorazana/records/blob/5f781c5192eef7a5ce539e61e86bbfaf46b3a24e/core/architecture/phase-a/security-2026-12-01/README.md) preserves the exact module graphs, compiler outcomes, scan, endpoint probes and telemetry result events used below. Those prerequisite commands ran against core `df67fb79977a2df5be03bb57c117822d227dd3f0` with the archived modified module files; the records do not claim a later integration head was tested.
+
 ## Compatible dependency updates
 
-Go remains exactly **1.26.11**. All seven Goravel modules remain **v1.18.0**. OTel tracing and metrics APIs, SDKs and exporters advance from **v1.44.0 to v1.46.0**; the logging API, SDK and exporters remain **v0.20.0**. gRPC advances to **v1.83.2** and `golang.org/x/net` to **v0.62.0**. Their required transitive updates are recorded in `go.mod` and `go.sum`.
+Go remains exactly **1.26.11**. All seven Goravel modules remain **v1.18.0**. OTel tracing and metrics APIs, SDKs and exporters advance from **v1.44.0 to v1.46.0**; the logging API, SDK and exporters remain **v0.20.0**. pgx advances from **v5.7.2 to v5.9.2**, gRPC to **v1.83.2** and `golang.org/x/net` to **v0.62.0**. Their required transitive updates are recorded in `go.mod` and `go.sum`.
 
 The completed source scan no longer reports [GO-2026-6505](https://pkg.go.dev/vuln/GO-2026-6505), [GO-2026-6443](https://pkg.go.dev/vuln/GO-2026-6443), [GO-2026-6866](https://pkg.go.dev/vuln/GO-2026-6866) or [GO-2026-6860](https://pkg.go.dev/vuln/GO-2026-6860). The remaining four advisories produce six exact module/version scopes:
 
@@ -41,7 +43,7 @@ telemetry/instrumentation/log/handler.go:80:33: undefined: otellog.String
 
 The [Goravel mapper](https://github.com/goravel/framework/blob/v1.18.0/telemetry/instrumentation/log/mapper.go) and [handler](https://github.com/goravel/framework/blob/v1.18.0/telemetry/instrumentation/log/handler.go) call these APIs directly. SDK v1.47.0 and trace v1.47.0 require root OTel v1.47.0, whose module graph now requires log v1.47.0. Independently raising the tracing SDK to the fixed version therefore also selects the incompatible logging API. The exact upstream module manifests are recorded per exception below.
 
-The preserved review evidence is named `full-otel-get.log`, `full-otel-log-build.log`, `minimum-fixed-log-get.log`, `minimum-fixed-log-build.stderr` and their adjacent command/status JSON files. These are compiler failures after successful resolution, not missing-checksum or disk-space failures.
+The preserved evidence includes [full graph resolution](https://github.com/gorazana/records/blob/5f781c5192eef7a5ce539e61e86bbfaf46b3a24e/core/architecture/phase-a/security-2026-12-01/full-otel-get.log), [full graph compiler failure](https://github.com/gorazana/records/blob/5f781c5192eef7a5ce539e61e86bbfaf46b3a24e/core/architecture/phase-a/security-2026-12-01/full-otel-log-build.log), [minimum fixed graph resolution](https://github.com/gorazana/records/blob/5f781c5192eef7a5ce539e61e86bbfaf46b3a24e/core/architecture/phase-a/security-2026-12-01/minimum-fixed-log-get.log), [minimum fixed graph compiler failure](https://github.com/gorazana/records/blob/5f781c5192eef7a5ce539e61e86bbfaf46b3a24e/core/architecture/phase-a/security-2026-12-01/minimum-fixed-log-build.stderr) and their adjacent command/status JSON files. These are compiler failures after successful resolution, not missing-checksum or disk-space failures.
 
 ## Verification
 
@@ -56,9 +58,9 @@ Local verification used the official checksum-verified Go 1.26.11 toolchain and 
 | Source scan `govulncheck -json ./...` | Completed, exit 0; six exact finding scopes remain |
 | Convert that same JSON with `govulncheck -mode=convert -show=verbose,traces` | Exit 3; known vulnerabilities remain as listed |
 
-`-buildvcs=false` was necessary only because this local isolated worktree cannot obtain VCS stamping through the environment's Git adapter. No repository build default was changed. Upstream telemetry tests ran against a copied module file with the same `go.mod` bytes, allowing test-only checksums in the external copy. The host's `OTEL_RESOURCE_ATTRIBUTES`, `OTEL_TRACES_SAMPLER` and `OTEL_TRACES_SAMPLER_ARG` were removed only from that subprocess because they changed the tests' expected resource values and sampled away 99% of test spans. The original contaminated run is retained alongside the passing clean-environment run; no upstream tests or source were modified.
+`-buildvcs=false` was necessary only because this local isolated worktree cannot obtain VCS stamping through the environment's Git adapter. No repository build default was changed. Upstream telemetry tests ran against a copied module file with the same `go.mod` bytes, allowing test-only checksums in the external copy. The host's `OTEL_RESOURCE_ATTRIBUTES`, `OTEL_TRACES_SAMPLER` and `OTEL_TRACES_SAMPLER_ARG` were removed only from that subprocess because they changed the tests' expected resource values and sampled away 99% of test spans. The archive preserves all [non-output test result events](https://github.com/gorazana/records/blob/5f781c5192eef7a5ce539e61e86bbfaf46b3a24e/core/architecture/phase-a/security-2026-12-01/telemetry-tests-clean-env.results.jsonl) from the passing run and its original full-log hash. Host resource output and inherited environment values are excluded from the public record; no upstream tests or source were modified.
 
-The raw scan is `govulncheck.json`; its converted full report is `govulncheck.txt`, with exit codes in the adjacent `.status.json` files. The plain report was converted from the captured JSON rather than produced by a second scan. Final integration still requires the normal core test and CI gates; these local results do not claim those later gates have passed.
+The [raw scan](https://github.com/gorazana/records/blob/5f781c5192eef7a5ce539e61e86bbfaf46b3a24e/core/architecture/phase-a/security-2026-12-01/govulncheck.json) and [converted full report](https://github.com/gorazana/records/blob/5f781c5192eef7a5ce539e61e86bbfaf46b3a24e/core/architecture/phase-a/security-2026-12-01/govulncheck.txt) have their exit codes recorded in the adjacent `.status.json` files. The plain report was converted from the captured JSON rather than produced by a second scan. Final integration still requires the normal core test and CI gates; these local results do not claim those later gates have passed.
 
 ## HTTP exporter compatibility
 
@@ -74,7 +76,7 @@ The patched tracing/metrics SDK changes how `WithEndpointURL` treats a scheme-be
 
 [Goravel v1.18.0 forwards scheme-bearing endpoints to `WithEndpointURL`](https://github.com/goravel/framework/blob/v1.18.0/telemetry/otlp.go). Applications that opt into its HTTP tracing or metrics exporters should use explicit signal paths, such as `https://collector.example/v1/traces` and `https://collector.example/v1/metrics`, to preserve their previous destination. Bare-host configurations continue to use the default signal paths. Core's generated logging configuration does not register the telemetry provider, so its default file logging configuration is unchanged. The comparison is an SDK runtime probe combined with the immutable Goravel forwarding source; it is not a full application deployment test.
 
-Evidence: `endpoint_probe.go`, `endpoint-before.log`, `endpoint-after.log` and their adjacent module/status files. Both probes exited 0. No Goravel source or core public API was changed to restore the old pathless behavior.
+Evidence: [probe source](https://github.com/gorazana/records/blob/5f781c5192eef7a5ce539e61e86bbfaf46b3a24e/core/architecture/phase-a/security-2026-12-01/endpoint_probe.go), [before results](https://github.com/gorazana/records/blob/5f781c5192eef7a5ce539e61e86bbfaf46b3a24e/core/architecture/phase-a/security-2026-12-01/endpoint-before.log), [after results](https://github.com/gorazana/records/blob/5f781c5192eef7a5ce539e61e86bbfaf46b3a24e/core/architecture/phase-a/security-2026-12-01/endpoint-after.log) and their adjacent module/status files. Both probes exited 0. No Goravel source or core public API was changed to restore the old pathless behavior.
 
 ## Machine-readable exceptions
 
@@ -95,7 +97,8 @@ The gate must match the exact `(id, module, version)` tuple, validate the expiry
         "https://pkg.go.dev/vuln/GO-2026-6508",
         "https://proxy.golang.org/go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploggrpc/@v/v0.21.0.mod",
         "https://github.com/goravel/framework/blob/v1.18.0/telemetry/instrumentation/log/handler.go",
-        "docs/security/vuln-exceptions.md#compile-evidence"
+        "docs/security/vuln-exceptions.md#compile-evidence",
+        "https://github.com/gorazana/records/blob/5f781c5192eef7a5ce539e61e86bbfaf46b3a24e/core/architecture/phase-a/security-2026-12-01/minimum-fixed-log-build.stderr"
       ]
     },
     {
@@ -108,7 +111,8 @@ The gate must match the exact `(id, module, version)` tuple, validate the expiry
         "https://pkg.go.dev/vuln/GO-2026-6615",
         "https://proxy.golang.org/go.opentelemetry.io/otel/sdk/log/@v/v0.21.0.mod",
         "https://github.com/goravel/framework/blob/v1.18.0/telemetry/instrumentation/log/mapper.go",
-        "docs/security/vuln-exceptions.md#compile-evidence"
+        "docs/security/vuln-exceptions.md#compile-evidence",
+        "https://github.com/gorazana/records/blob/5f781c5192eef7a5ce539e61e86bbfaf46b3a24e/core/architecture/phase-a/security-2026-12-01/minimum-fixed-log-build.stderr"
       ]
     },
     {
@@ -122,7 +126,8 @@ The gate must match the exact `(id, module, version)` tuple, validate the expiry
         "https://proxy.golang.org/go.opentelemetry.io/otel/sdk/@v/v1.47.0.mod",
         "https://proxy.golang.org/go.opentelemetry.io/otel/@v/v1.47.0.mod",
         "https://github.com/goravel/framework/blob/v1.18.0/telemetry/instrumentation/log/mapper.go",
-        "docs/security/vuln-exceptions.md#compile-evidence"
+        "docs/security/vuln-exceptions.md#compile-evidence",
+        "https://github.com/gorazana/records/blob/5f781c5192eef7a5ce539e61e86bbfaf46b3a24e/core/architecture/phase-a/security-2026-12-01/full-otel-log-build.log"
       ]
     },
     {
@@ -135,7 +140,8 @@ The gate must match the exact `(id, module, version)` tuple, validate the expiry
         "https://pkg.go.dev/vuln/GO-2026-6974",
         "https://proxy.golang.org/go.opentelemetry.io/otel/sdk/log/@v/v1.47.0.mod",
         "https://github.com/goravel/framework/blob/v1.18.0/telemetry/instrumentation/log/handler.go",
-        "docs/security/vuln-exceptions.md#compile-evidence"
+        "docs/security/vuln-exceptions.md#compile-evidence",
+        "https://github.com/gorazana/records/blob/5f781c5192eef7a5ce539e61e86bbfaf46b3a24e/core/architecture/phase-a/security-2026-12-01/full-otel-log-build.log"
       ]
     },
     {
@@ -149,7 +155,8 @@ The gate must match the exact `(id, module, version)` tuple, validate the expiry
         "https://proxy.golang.org/go.opentelemetry.io/otel/trace/@v/v1.47.0.mod",
         "https://proxy.golang.org/go.opentelemetry.io/otel/@v/v1.47.0.mod",
         "https://github.com/goravel/framework/blob/v1.18.0/telemetry/instrumentation/log/mapper.go",
-        "docs/security/vuln-exceptions.md#compile-evidence"
+        "docs/security/vuln-exceptions.md#compile-evidence",
+        "https://github.com/gorazana/records/blob/5f781c5192eef7a5ce539e61e86bbfaf46b3a24e/core/architecture/phase-a/security-2026-12-01/full-otel-log-build.log"
       ]
     },
     {
@@ -162,7 +169,8 @@ The gate must match the exact `(id, module, version)` tuple, validate the expiry
         "https://pkg.go.dev/vuln/GO-2026-6975",
         "https://proxy.golang.org/go.opentelemetry.io/otel/@v/v1.47.0.mod",
         "https://github.com/goravel/framework/blob/v1.18.0/telemetry/instrumentation/log/handler.go",
-        "docs/security/vuln-exceptions.md#compile-evidence"
+        "docs/security/vuln-exceptions.md#compile-evidence",
+        "https://github.com/gorazana/records/blob/5f781c5192eef7a5ce539e61e86bbfaf46b3a24e/core/architecture/phase-a/security-2026-12-01/full-otel-log-build.log"
       ]
     }
   ]
