@@ -263,5 +263,5 @@ For the current Bash session use `source <(gorazana completion bash)`. In PowerS
 ## Additional references
 
 - **Translations.** Core uses registered modules' embedded catalogues with regional locale, language and English fallback. An installed translator or locale resolver owns its binding. The page payload includes shared and page-owner messages.
-- **Identity providers.** Core requires one selected provider for a binding. Tenancy consumes the neutral landlord accounts, tenant accounts, current identity, permission checker and tenant permissions contracts. [Contract verification](docs/development/auth-contracts-verification.md)
+- **Identity providers.** Core requires one selected provider for a binding. Tenancy consumes the neutral landlord accounts, tenant accounts, current identity, permission checker and tenant permissions contracts. [Contract verification](https://github.com/gorazana/records/blob/main/core/docs/development/auth-contracts-verification.md)
 - **Source layout.** `module/` owns lifecycle and registry, `contracts/` and `blocks/` own shared ports and types, `facades/`, `database/`, `http/` and `authz/` contain adapters, `workspace/` builds workspace views, and `console/` hosts app tooling. The installer publishes `stubs/` and `resources/`; `testbench/` manages disposable hosts.
