@@ -2,7 +2,6 @@ package appui
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -88,9 +87,8 @@ func packageRootDirectoryLink(t *testing.T, target, link string) {
 	}
 	if runtime.GOOS == "windows" {
 		// Directory junctions do not require the Developer Mode used for symlinks.
-		output, err := exec.Command("cmd.exe", "/c", "mklink", "/J", link, target).CombinedOutput()
-		if err != nil {
-			t.Fatalf("create directory junction: %v\n%s", err, output)
+		if err := createPublicationLink(target, link, true); err != nil {
+			t.Fatalf("create directory junction: %v", err)
 		}
 		return
 	}

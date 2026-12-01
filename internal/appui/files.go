@@ -148,6 +148,10 @@ func writeSource(root, name string, data []byte, mode fs.FileMode) error {
 // the verified dependency/build trees themselves, so the installed client bytes
 // are the exact prepared bytes that passed validation in the staging tree.
 func publish(root, stage string, before map[string]string, files, dirs []string) (result error) {
+	return publishWithOperations(root, stage, before, files, dirs, publicationOperations{rename: os.Rename, link: createPublicationLink, write: writeSource})
+}
+
+func publishWithOperations(root, stage string, before map[string]string, files, dirs []string, operations publicationOperations) (result error) {
 	current, err := sourceTree(root, nil)
 	if err != nil {
 		return err
@@ -165,6 +169,7 @@ func publish(root, stage string, before map[string]string, files, dirs []string)
 		oldMode, nextMode fs.FileMode
 	}
 	changes := []change{}
+	publishedSources := maps.Clone(before)
 	for _, name := range slices.Sorted(slices.Values(files)) {
 		old, oldMode, err := readSource(root, name)
 		if err != nil {
@@ -173,6 +178,11 @@ func publish(root, stage string, before map[string]string, files, dirs []string)
 		next, nextMode, err := readSource(stage, name)
 		if err != nil {
 			return err
+		}
+		if next == nil {
+			delete(publishedSources, name)
+		} else {
+			publishedSources[name] = corepublication.Digest(next)
 		}
 		if corepublication.Digest(old) == corepublication.Digest(next) && (old == nil) == (next == nil) {
 			continue
@@ -195,6 +205,10 @@ func publish(root, stage string, before map[string]string, files, dirs []string)
 			return fmt.Errorf("prepared UI artifact directory %s is missing", name)
 		}
 	}
+	links, err := planPublicationLinks(root, stage, dirs, publishedSources)
+	if err != nil {
+		return err
+	}
 	backup, err := os.MkdirTemp(filepath.Dir(root), ".gorazana-ui-recovery-")
 	if err != nil {
 		return err
@@ -212,6 +226,9 @@ func publish(root, stage string, before map[string]string, files, dirs []string)
 			}
 		}
 	}
+	if err := links.prepare(backup, operations.link); err != nil {
+		return err
+	}
 	type movedDir struct {
 		name    string
 		existed bool
@@ -226,20 +243,23 @@ func publish(root, stage string, before map[string]string, files, dirs []string)
 				err = fmt.Errorf("%s changed after UI publication; recovery preserved at %s", c.name, backup)
 			}
 			if err == nil {
-				err = writeSource(root, c.name, c.old, c.oldMode)
+				err = operations.write(root, c.name, c.old, c.oldMode)
 			}
 			if err != nil {
 				failures = append(failures, err)
 			}
 		}
+		if err := links.restore(operations.rename); err != nil {
+			failures = append(failures, err)
+		}
 		for _, d := range slices.Backward(moved) {
 			target := filepath.Join(root, filepath.FromSlash(d.name))
-			if err := os.Rename(target, filepath.Join(stage, filepath.FromSlash(d.name))); err != nil {
+			if err := operations.rename(target, filepath.Join(stage, filepath.FromSlash(d.name))); err != nil {
 				failures = append(failures, err)
 				continue
 			}
 			if d.existed {
-				if err := os.Rename(filepath.Join(backup, filepath.FromSlash(d.name)), target); err != nil {
+				if err := operations.rename(filepath.Join(backup, filepath.FromSlash(d.name)), target); err != nil {
 					failures = append(failures, err)
 				}
 			}
@@ -265,16 +285,16 @@ func publish(root, stage string, before map[string]string, files, dirs []string)
 			if err = os.MkdirAll(filepath.Dir(old), 0700); err != nil {
 				return err
 			}
-			if err = os.Rename(target, old); err != nil {
+			if err = operations.rename(target, old); err != nil {
 				return err
 			}
 			existed = true
 		} else if !os.IsNotExist(err) {
 			return err
 		}
-		if err = os.Rename(filepath.Join(stage, filepath.FromSlash(name)), target); err != nil {
+		if err = operations.rename(filepath.Join(stage, filepath.FromSlash(name)), target); err != nil {
 			if existed {
-				if restore := os.Rename(old, target); restore != nil {
+				if restore := operations.rename(old, target); restore != nil {
 					keepBackup = true
 					return errors.Join(err, fmt.Errorf("restore %s from %s: %w", name, backup, restore))
 				}
@@ -282,6 +302,9 @@ func publish(root, stage string, before map[string]string, files, dirs []string)
 			return err
 		}
 		moved = append(moved, movedDir{name, existed})
+	}
+	if err := links.apply(operations.rename); err != nil {
+		return err
 	}
 	for _, c := range changes {
 		info, err := os.Stat(root)
@@ -295,7 +318,7 @@ func publish(root, stage string, before map[string]string, files, dirs []string)
 		if corepublication.Digest(now) != corepublication.Digest(c.old) || (now == nil) != (c.old == nil) {
 			return fmt.Errorf("%s changed during UI publication", c.name)
 		}
-		if err = writeSource(root, c.name, c.next, c.nextMode); err != nil {
+		if err = operations.write(root, c.name, c.next, c.nextMode); err != nil {
 			return err
 		}
 		done = append(done, c)

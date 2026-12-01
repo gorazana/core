@@ -591,11 +591,11 @@ func installedPackageRoot(root, name string) (string, error) {
 		return "", fmt.Errorf("prepared node_modules must be a regular directory")
 	}
 	// Resolve ancestor aliases on both sides of the containment check.
-	modules, err = filepath.EvalSymlinks(modules)
+	modules, err = canonicalArtifactPath(modules)
 	if err != nil {
 		return "", fmt.Errorf("resolve prepared node_modules: %w", err)
 	}
-	resolved, err := filepath.EvalSymlinks(filepath.Join(modules, filepath.FromSlash(name)))
+	resolved, err := canonicalArtifactPath(filepath.Join(modules, filepath.FromSlash(name)))
 	if err != nil {
 		return "", fmt.Errorf("prepared dependency %s is unavailable: %w", name, err)
 	}
