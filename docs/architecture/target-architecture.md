@@ -615,7 +615,7 @@ type Activator interface {
 	Enable(ctx context.Context, tenant scope.TenantID) error
 	Disable(ctx context.Context, tenant scope.TenantID) error
 }
-type Purger interface{ Purge(ctx context.Context, org scope.TenantID, apply bool) (PurgeReport, error) }
+type Purger interface{ Purge(ctx context.Context, tenant scope.TenantID, apply bool) (PurgeReport, error) }
 ```
 
 Manifest v2 (`module/manifest`, stdlib only, importable by tooling and by native):
