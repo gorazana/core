@@ -117,7 +117,7 @@ func TestCatalogueFallbackMissDoesNotResolveLocaleWithoutCatalogues(t *testing.T
 func TestCatalogueFallbackPageMessagesStayRawAndOwnerScoped(t *testing.T) {
 	catalogueTestApp(t, nil, nil)
 	ctx := catalogueTestRequest(t, "", "")
-	page := pageI18n(ctx, "access/auth/Login", []string{"hello", "intro", "labels.member"})
+	page := pageI18n(ctx, "access/auth/Login", "", []string{"hello", "intro", "labels.member"})
 	if page == nil {
 		t.Fatal("a page without Localisation has no catalogue messages")
 	}
@@ -136,17 +136,36 @@ func TestCatalogueFallbackPageMessagesStayRawAndOwnerScoped(t *testing.T) {
 	}
 	page.Messages["core.cancel"] = "caller mutation"
 	page.Locales[0] = "invalid"
-	all := pageI18n(ctx, "access/auth/Login", nil)
+	all := pageI18n(ctx, "access/auth/Login", "", nil)
 	if all == nil || all.Messages["core.cancel"] != "Cancel" || all.Messages["access.title"] != "Access" || all.Locales[0] != "en" {
 		t.Fatalf("one page changed the next page's catalogue: %#v", all)
 	}
-	shared := pageI18n(ctx, "access/auth/Login", []string{})
+	shared := pageI18n(ctx, "access/auth/Login", "", []string{})
 	if shared == nil || shared.Messages["core.cancel"] != "Cancel" {
 		t.Fatal("explicit empty owner selection lost shared messages")
 	}
 	for key := range shared.Messages {
 		if len(key) >= len("access.") && key[:len("access.")] == "access." {
 			t.Fatalf("explicit empty owner selection retained %q", key)
+		}
+	}
+}
+
+func TestCatalogueFallbackSharedRendererUsesDeclaredOwner(t *testing.T) {
+	catalogueTestApp(t, nil, nil)
+	ctx := catalogueTestRequest(t, "", "")
+	page := pageI18n(ctx, "kit/DescribedPage", "access", []string{"hello", "labels.member"})
+	if page.Messages["core.cancel"] != "Cancel" || page.Messages["access.hello"] != "Hello {name}" {
+		t.Fatalf("shared renderer lost the declared owner's catalogue: %v", page.Messages)
+	}
+	for _, key := range []string{"access.labels.member.one", "access.labels.member.other", "access.labels.member.few"} {
+		if page.Messages[key] == "" {
+			t.Errorf("selected owner plural %q was omitted", key)
+		}
+	}
+	for _, key := range []string{"access.title", "other.private"} {
+		if _, present := page.Messages[key]; present {
+			t.Errorf("unselected message %q leaked into the shared renderer", key)
 		}
 	}
 }
@@ -163,7 +182,7 @@ func TestCatalogueFallbackMatchesExplicitAndWeightedBrowserLocales(t *testing.T)
 		{"", "de,ja", "en"},
 	} {
 		ctx := catalogueTestRequest(t, test.chosen, test.accepted)
-		page := pageI18n(ctx, "access/auth/Login", nil)
+		page := pageI18n(ctx, "access/auth/Login", "", nil)
 		if page == nil || page.Locale != test.want || page.NumberFormat != test.want || page.TimeZone != "UTC" || page.DateFormat != "medium" || page.WeekStart != 1 {
 			t.Fatalf("chosen=%q accepted=%q: regional page = %#v", test.chosen, test.accepted, page)
 		}
@@ -205,7 +224,7 @@ func TestCatalogueFallbackUsesExactThenLanguageThenBaseCatalogue(t *testing.T) {
 		{"", "en;q=0.2,fr-CA;q=0.9"},
 	} {
 		ctx := catalogueTestRequest(t, test.chosen, test.accepted)
-		page := pageI18n(ctx, "late/Welcome", nil)
+		page := pageI18n(ctx, "late/Welcome", "", nil)
 		if page == nil || page.Locale != "fr-CA" {
 			t.Fatalf("chosen=%q accepted=%q: exact regional page = %#v", test.chosen, test.accepted, page)
 		}
@@ -316,7 +335,7 @@ func TestCatalogueFallbackPreservesEachInstalledServiceIndependently(t *testing.
 			}
 			catalogueTestApp(t, translator, resolver)
 			ctx := catalogueTestRequest(t, "", "")
-			page := pageI18n(ctx, "access/auth/Login", nil)
+			page := pageI18n(ctx, "access/auth/Login", "", nil)
 			if page == nil {
 				t.Fatal("partial service installation suppressed the whole i18n prop")
 			}
