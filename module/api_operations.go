@@ -2,12 +2,13 @@ package module
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
+	corecontracts "github.com/gorazana/core/contracts"
 	"net/http"
 	"reflect"
 	"regexp"
 	"sort"
-	corecontracts "github.com/gorazana/core/contracts"
 	"strconv"
 	"strings"
 	"time"
@@ -121,47 +122,48 @@ func apiStatus(operation APIOperation) int {
 }
 
 func (r *Registry) validateAPIOperations() error {
+	var problems []error
 	ids, routes := map[string]bool{}, map[string]bool{}
 	for _, item := range r.apiOperations {
 		o := item.value
 		key := apiRouteKey(o.Method, o.Path)
 		if !strings.HasPrefix(o.Path, "/api/") || strings.ContainsAny(o.Path, "?# ") || strings.Contains(o.Path, "//") || strings.ContainsAny(apiPathParameter.ReplaceAllString(o.Path, ""), "{}") {
-			return fmt.Errorf("invalid API path %q", o.Path)
+			problems = append(problems, fmt.Errorf("invalid API path %q", o.Path))
 		}
 		switch o.Method {
 		case "GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS", "TRACE":
 		default:
-			return fmt.Errorf("invalid API method %q", o.Method)
+			problems = append(problems, fmt.Errorf("invalid API method %q", o.Method))
 		}
 		if !apiOperationID.MatchString(o.OperationID) || strings.TrimSpace(o.Summary) == "" {
-			return fmt.Errorf("missing or invalid API metadata for %s", key)
+			problems = append(problems, fmt.Errorf("missing or invalid API metadata for %s", key))
 		}
 		if o.AnyPrincipal && (o.Public || o.Ability != "") {
-			return fmt.Errorf("AnyPrincipal excludes Public and Ability for %s", key)
+			problems = append(problems, fmt.Errorf("AnyPrincipal excludes Public and Ability for %s", key))
 		}
 		if ids[o.OperationID] {
-			return fmt.Errorf("duplicate API operation ID %q", o.OperationID)
+			problems = append(problems, fmt.Errorf("duplicate API operation ID %q", o.OperationID))
 		}
 		ids[o.OperationID] = true
 		if routes[key] {
-			return fmt.Errorf("duplicate API metadata for %s", key)
+			problems = append(problems, fmt.Errorf("duplicate API metadata for %s", key))
 		}
 		routes[key] = true
 		status := apiStatus(o)
 		if status < 200 || status > 299 || (status != 204 && apiType(o.Response) == nil) || (status == 204 && apiType(o.Response) != nil) {
-			return fmt.Errorf("invalid response metadata for %s", key)
+			problems = append(problems, fmt.Errorf("invalid response metadata for %s", key))
 		}
 		errors := map[int]bool{}
 		successes := map[int]bool{status: true}
 		for _, response := range o.Responses {
 			if response.Status < 200 || response.Status > 299 || successes[response.Status] || strings.TrimSpace(response.Description) == "" || (response.Status != 204 && apiType(response.Response) == nil) || (response.Status == 204 && apiType(response.Response) != nil) {
-				return fmt.Errorf("invalid or duplicate success response %d for %s", response.Status, key)
+				problems = append(problems, fmt.Errorf("invalid or duplicate success response %d for %s", response.Status, key))
 			}
 			successes[response.Status] = true
 		}
 		for _, e := range o.Errors {
 			if e.Status < 400 || e.Status > 599 || strings.TrimSpace(e.Description) == "" || errors[e.Status] {
-				return fmt.Errorf("invalid or duplicate API error %d for %s", e.Status, key)
+				problems = append(problems, fmt.Errorf("invalid or duplicate API error %d for %s", e.Status, key))
 			}
 			errors[e.Status] = true
 		}
@@ -169,21 +171,21 @@ func (r *Registry) validateAPIOperations() error {
 		for _, p := range o.Parameters {
 			pk := p.In + " " + p.Name
 			if p.Name == "" || apiType(p.Type) == nil || parameters[pk] {
-				return fmt.Errorf("invalid or duplicate API parameter %q for %s", pk, key)
+				problems = append(problems, fmt.Errorf("invalid or duplicate API parameter %q for %s", pk, key))
 			}
 			switch p.In {
 			case "path":
 				if !p.Required || !strings.Contains(o.Path, "{"+p.Name+"}") {
-					return fmt.Errorf("invalid path parameter %q", p.Name)
+					problems = append(problems, fmt.Errorf("invalid path parameter %q", p.Name))
 				}
 			case "query", "header", "cookie":
 			default:
-				return fmt.Errorf("invalid parameter location %q", p.In)
+				problems = append(problems, fmt.Errorf("invalid parameter location %q", p.In))
 			}
 			parameters[pk] = true
 		}
 	}
-	return nil
+	return errors.Join(problems...)
 }
 
 // APIOperationList returns a defensive snapshot, sorted by path and method.

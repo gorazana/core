@@ -25,6 +25,18 @@ func ownershipJob(key string) corecontracts.JobDefinition {
 		Handle: func(context.Context, corecontracts.JobRun) error { return nil }}
 }
 
+func TestValidateCollectsTableAndMigrationErrors(t *testing.T) {
+	r := ownershipRegistry()
+	r.LandlordTables("alpha", "other_first", "other_second")
+	r.TenantMigrations("alpha", MigrationPhase(7),
+		corecontracts.TenantMigration{Signature: "first", Tables: []corecontracts.TenantTableDefinition{{Name: "other_third"}, {Name: "alpha_repeated"}, {Name: "alpha_repeated"}}},
+		corecontracts.TenantMigration{Signature: "second", Tables: []corecontracts.TenantTableDefinition{{Name: "other_fourth"}}},
+	)
+	requireValidationMessages(t, r.Validate(), `"other_first"`, `"other_second"`, `"other_third"`, `"other_fourth"`,
+		`invalid tenant phase 7`, `tenant migration first has no Up`, `tenant migration second has no Up`,
+		`duplicate tenant table "alpha_repeated"`)
+}
+
 func TestRegistryRequiresOwnerNamespaces(t *testing.T) {
 	for name, register := range map[string]func(*Registry){
 		"catalogue": func(r *Registry) {

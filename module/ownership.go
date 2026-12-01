@@ -1,6 +1,7 @@
 package module
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"sort"
@@ -69,30 +70,33 @@ func (r *Registry) descriptorOwners() []string {
 
 func (r *Registry) validateDescriptorOwnership() error {
 	bindings, launchers := map[string]string{}, map[string]string{}
+	var problems []error
 	for _, owner := range r.descriptorOwners() {
 		d := r.descriptors[owner]
 		for _, provider := range d.Providers {
 			for _, binding := range provider.Bindings {
 				if !corecontracts.IsSecurityBinding(binding) && !r.ownsName(owner, binding, ".") {
-					return fmt.Errorf("binding %q provided by %s must use its owner namespace", binding, owner)
+					problems = append(problems, fmt.Errorf("binding %q provided by %s must use its owner namespace", binding, owner))
 				}
 				if previous, exists := bindings[binding]; exists {
-					return fmt.Errorf("duplicate binding %q provided by %s and %s", binding, previous, owner)
+					problems = append(problems, fmt.Errorf("duplicate binding %q provided by %s and %s", binding, previous, owner))
+				} else {
+					bindings[binding] = owner
 				}
-				bindings[binding] = owner
 			}
 		}
 		for _, key := range d.Metadata.Launcher {
 			if key != owner && !r.ownsName(owner, key, "-") {
-				return fmt.Errorf("launcher %q declared by %s must use its owner namespace", key, owner)
+				problems = append(problems, fmt.Errorf("launcher %q declared by %s must use its owner namespace", key, owner))
 			}
 			if previous, exists := launchers[key]; exists {
-				return fmt.Errorf("duplicate launcher %q declared by %s and %s", key, previous, owner)
+				problems = append(problems, fmt.Errorf("duplicate launcher %q declared by %s and %s", key, previous, owner))
+			} else {
+				launchers[key] = owner
 			}
-			launchers[key] = owner
 		}
 	}
-	return nil
+	return errors.Join(problems...)
 }
 
 // CoreLandlordTables declares core's complete central table inventory for
@@ -103,6 +107,7 @@ func (r *Registry) CoreLandlordTables(names ...string) {
 
 func (r *Registry) validateTableOwnership() error {
 	landlord := map[string]string{}
+	var problems []error
 	claim := func(owner, table string, repeated bool) error {
 		if table == "" || !r.ownsName(owner, table, "_") {
 			return fmt.Errorf("landlord table %q declared by %s must use its owner namespace", table, owner)
@@ -114,35 +119,29 @@ func (r *Registry) validateTableOwnership() error {
 		return nil
 	}
 	for _, e := range r.coreLandlordTables {
-		if err := claim(e.owner, e.value, false); err != nil {
-			return err
-		}
+		problems = append(problems, claim(e.owner, e.value, false))
 	}
 	for _, owner := range r.descriptorOwners() {
 		for _, table := range r.descriptors[owner].Metadata.LandlordTables {
-			if err := claim(owner, table, false); err != nil {
-				return err
-			}
+			problems = append(problems, claim(owner, table, false))
 		}
 	}
 	for _, e := range r.landlordTables {
 		// Metadata and the transfer-exclusion list can name the same table
 		// for the same owner. A second owner can never acquire that claim.
-		if err := claim(e.owner, e.value, true); err != nil {
-			return err
-		}
+		problems = append(problems, claim(e.owner, e.value, true))
 	}
 	for _, e := range r.tenants {
 		for _, table := range e.value.Tables {
 			if !r.ownsName(e.owner, table.Name, "_") {
-				return fmt.Errorf("tenant table %q declared by %s must use its owner namespace", table.Name, e.owner)
+				problems = append(problems, fmt.Errorf("tenant table %q declared by %s must use its owner namespace", table.Name, e.owner))
 			}
 			if owner, exists := landlord[table.Name]; exists {
-				return fmt.Errorf("tenant table %q declared by %s collides with landlord table owned by %s", table.Name, e.owner, owner)
+				problems = append(problems, fmt.Errorf("tenant table %q declared by %s collides with landlord table owned by %s", table.Name, e.owner, owner))
 			}
 		}
 	}
-	return r.validateRetired(landlord)
+	return errors.Join(append(problems, r.validateRetired(landlord))...)
 }
 
 // ConfigWriteClaim validates the writer and returns the namespace whose writes

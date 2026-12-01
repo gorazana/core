@@ -2,12 +2,77 @@ package module
 
 import (
 	"context"
+	"errors"
 	"fmt"
-	"io/fs"
 	c "github.com/gorazana/core/contracts"
+	"io/fs"
+	"strings"
 	"testing"
 	"testing/fstest"
 )
+
+func TestValidateCollectsHelpRegistrationAndStructuralErrors(t *testing.T) {
+	r, d := helpFixture()
+	owner := d.Guides[0].Module
+	d.Guides[0].Title = "missing"
+	r.Help(owner, d)
+	sentinel := errors.New("stored registration failure")
+	r.errors = append(r.errors, sentinel)
+	r.Migrations(owner, MigrationPhase(7), migration("first"))
+
+	err := r.Validate()
+	requireValidationMessages(t, err,
+		fmt.Sprintf("invalid help guide %s from %s", d.Guides[0].Key, owner),
+		"invalid migration phase 7",
+	)
+	if !errors.Is(err, sentinel) {
+		t.Error("help validation prevented the registration cause from being returned")
+	}
+}
+
+func TestHelpValidationCollectsIndependentProblems(t *testing.T) {
+	r, d := helpFixture()
+	d.Guides[0].Title = "missing"
+	d.Guides[0].Steps[0].Path = "invalid"
+	second := d.Guides[0].Steps[0]
+	second.Key = "continue"
+	d.Guides[0].Steps = append(d.Guides[0].Steps, second)
+	d.Tasks[0].Done = nil
+	d.Articles[0].Body = nil
+	article := d.Articles[0]
+	article.Key = article.Module + ".second"
+	article.Body = fstest.MapFS{}
+	d.Articles = append(d.Articles, article)
+	r.Help(d.Guides[0].Module, d)
+	want := strings.Join([]string{
+		fmt.Sprintf("invalid help guide %s from %s", d.Guides[0].Key, d.Guides[0].Module),
+		fmt.Sprintf("invalid help step %s.open", d.Guides[0].Key),
+		fmt.Sprintf("invalid help step %s.continue", d.Guides[0].Key),
+		fmt.Sprintf("invalid help task %s from %s", d.Tasks[0].Key, d.Guides[0].Module),
+		fmt.Sprintf("invalid help article %s from %s", d.Articles[0].Key, d.Articles[0].Module),
+		fmt.Sprintf("invalid help article file %s/en", article.Key),
+		fmt.Sprintf("invalid help article file %s/fr", article.Key),
+	}, "\n")
+	for range 3 {
+		err := r.validateHelp()
+		if err == nil || err.Error() != want {
+			t.Fatalf("help errors = %v; want %s", err, want)
+		}
+	}
+	if len(r.errors) != 0 {
+		t.Fatal("validation added errors to registration state")
+	}
+}
+
+func TestHelpValidationKeepsSingleProblemDiagnostic(t *testing.T) {
+	r, d := helpFixture()
+	d.Guides[0].Steps[0].Path = "invalid"
+	r.Help(d.Guides[0].Module, d)
+	want := fmt.Sprintf("invalid help step %s.open", d.Guides[0].Key)
+	if err := r.validateHelp(); err == nil || err.Error() != want {
+		t.Fatalf("single help error = %v; want %s", err, want)
+	}
+}
 
 func helpFixture() (*Registry, c.HelpDefinitions) {
 	r := New("access")

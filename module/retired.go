@@ -1,6 +1,7 @@
 package module
 
 import (
+	"errors"
 	"fmt"
 	"regexp"
 	"slices"
@@ -124,6 +125,7 @@ func (r *Registry) validateRetired(landlord map[string]string) error {
 	keys := map[string]bool{}
 	tables := map[string]string{}
 	active := map[string]string{}
+	var problems []error
 	for _, e := range r.tenants {
 		for _, table := range e.value.Tables {
 			active[table.Name] = e.owner
@@ -131,32 +133,33 @@ func (r *Registry) validateRetired(landlord map[string]string) error {
 	}
 	for _, item := range r.retired {
 		if err := ValidateKey(item.Key); err != nil {
-			return fmt.Errorf("retired module: %w", err)
+			problems = append(problems, fmt.Errorf("retired module: %w", err))
 		}
 		if Base(item.Key) {
-			return fmt.Errorf("retired module %q is a base module: base modules are never removed or retired", item.Key)
+			problems = append(problems, fmt.Errorf("retired module %q is a base module: base modules are never removed or retired", item.Key))
 		}
 		if keys[item.Key] {
-			return fmt.Errorf("retired module %q is recorded twice", item.Key)
+			problems = append(problems, fmt.Errorf("retired module %q is recorded twice", item.Key))
 		}
 		keys[item.Key] = true
 		if _, installed := r.owners[item.Key]; installed && !item.Leftover {
-			return fmt.Errorf("retired module %q is also installed", item.Key)
+			problems = append(problems, fmt.Errorf("retired module %q is also installed", item.Key))
 		}
 		for _, list := range [][]string{item.Tables.Landlord, item.Tables.Tenant} {
 			for _, table := range list {
 				if !retiredTablePattern.MatchString(table) {
-					return fmt.Errorf("retired module %q records invalid table %q", item.Key, table)
+					problems = append(problems, fmt.Errorf("retired module %q records invalid table %q", item.Key, table))
 				}
 				if previous, exists := tables[table]; exists {
-					return fmt.Errorf("retired table %q is recorded by %s and %s", table, previous, item.Key)
+					problems = append(problems, fmt.Errorf("retired table %q is recorded by %s and %s", table, previous, item.Key))
+				} else {
+					tables[table] = item.Key
 				}
-				tables[table] = item.Key
 				if owner, exists := active[table]; exists {
-					return fmt.Errorf("retired table %q of %s is a tenant table registered by %s", table, item.Key, owner)
+					problems = append(problems, fmt.Errorf("retired table %q of %s is a tenant table registered by %s", table, item.Key, owner))
 				}
 				if owner, exists := landlord[table]; exists {
-					return fmt.Errorf("retired table %q of %s is a landlord table owned by %s", table, item.Key, owner)
+					problems = append(problems, fmt.Errorf("retired table %q of %s is a landlord table owned by %s", table, item.Key, owner))
 				}
 			}
 		}
@@ -164,7 +167,7 @@ func (r *Registry) validateRetired(landlord map[string]string) error {
 			seen := map[string]bool{}
 			for _, signature := range list {
 				if signature == "" || seen[signature] {
-					return fmt.Errorf("retired module %q records an empty or repeated migration %q", item.Key, signature)
+					problems = append(problems, fmt.Errorf("retired module %q records an empty or repeated migration %q", item.Key, signature))
 				}
 				seen[signature] = true
 			}
@@ -172,7 +175,7 @@ func (r *Registry) validateRetired(landlord map[string]string) error {
 		seen := map[string]bool{}
 		for _, name := range item.Names {
 			if name == "" || strings.TrimSpace(name) != name || seen[name] {
-				return fmt.Errorf("retired module %q records an empty or repeated registry name %q", item.Key, name)
+				problems = append(problems, fmt.Errorf("retired module %q records an empty or repeated registry name %q", item.Key, name))
 			}
 			seen[name] = true
 		}
@@ -182,18 +185,18 @@ func (r *Registry) validateRetired(landlord map[string]string) error {
 	purged := map[string]bool{}
 	for _, table := range r.purged {
 		if !retiredTablePattern.MatchString(table) || purged[table] {
-			return fmt.Errorf("invalid or repeated purged table %q", table)
+			problems = append(problems, fmt.Errorf("invalid or repeated purged table %q", table))
 		}
 		purged[table] = true
 		if key, exists := tables[table]; exists {
-			return fmt.Errorf("purged table %q is still recorded as retired by %s", table, key)
+			problems = append(problems, fmt.Errorf("purged table %q is still recorded as retired by %s", table, key))
 		}
 		if owner, exists := active[table]; exists {
-			return fmt.Errorf("purged table %q is a tenant table registered by %s", table, owner)
+			problems = append(problems, fmt.Errorf("purged table %q is a tenant table registered by %s", table, owner))
 		}
 		if owner, exists := landlord[table]; exists {
-			return fmt.Errorf("purged table %q is a landlord table owned by %s", table, owner)
+			problems = append(problems, fmt.Errorf("purged table %q is a landlord table owned by %s", table, owner))
 		}
 	}
-	return nil
+	return errors.Join(problems...)
 }

@@ -7,6 +7,36 @@ import (
 	corecontracts "github.com/gorazana/core/contracts"
 )
 
+func TestRolePresetValidationCollectsIndependentProblems(t *testing.T) {
+	r := New("alpha")
+	r.TenantPermissions("alpha",
+		corecontracts.PermissionDefinition{Name: "alpha.one.view", Module: "alpha", Description: "Read one"},
+		corecontracts.PermissionDefinition{Name: "alpha.one.manage", Module: "alpha", Description: "Manage one"},
+		corecontracts.PermissionDefinition{Name: "alpha.two.view", Module: "alpha", Description: "Read two"},
+		corecontracts.PermissionDefinition{Name: "alpha.two.manage", Module: "alpha", Description: "Manage two"},
+	)
+	r.RolePresets("alpha", map[string][]string{
+		"approver":  {"alpha.one.manage", "alpha.two.manage", "alpha.missing.first", "alpha.missing.second"},
+		"cash_desk": {"alpha.other.one", "alpha.other.two"},
+	})
+	want := strings.Join([]string{
+		"role preset alpha/approver references undeclared permission alpha.missing.first",
+		"role preset alpha/approver references undeclared permission alpha.missing.second",
+		"role preset alpha/approver must include alpha.one.view with alpha.one.manage",
+		"role preset alpha/approver must include alpha.two.view with alpha.two.manage",
+		"role preset alpha/cash_desk references undeclared permission alpha.other.one",
+		"role preset alpha/cash_desk references undeclared permission alpha.other.two",
+	}, "\n")
+	for range 10 {
+		if err := r.validateRolePresets(); err == nil || err.Error() != want {
+			t.Fatalf("preset errors = %v; want %s", err, want)
+		}
+	}
+	if len(r.errors) != 0 {
+		t.Fatal("validation added errors to registration state")
+	}
+}
+
 func TestRolePresetsAreExplicitAndIsolated(t *testing.T) {
 	r := New("access", "ledger")
 	r.TenantPermissions("access",

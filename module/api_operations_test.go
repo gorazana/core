@@ -10,6 +10,50 @@ import (
 	"time"
 )
 
+func TestAPIOperationValidationCollectsIndependentProblems(t *testing.T) {
+	r := New("items")
+	first := apiTestOperation()
+	first.Method = "BROKEN"
+	first.Summary = ""
+	first.Responses = []APIResponse{{Status: 201, Response: apiTestItem{}}, {Status: 202, Response: apiTestItem{}}}
+	first.Errors = []APIError{{Status: 100, Description: "First"}, {Status: 101, Description: "Second"}}
+	first.Parameters = []APIParameter{{Name: "id", In: "path", Type: ""}, {Name: "payload", In: "body", Type: ""}}
+	second := apiTestOperation()
+	second.Path = "/items"
+	second.OperationID = "items.other"
+	r.APIOperations("items", first, second)
+	want := strings.Join([]string{
+		`invalid API method "BROKEN"`,
+		"missing or invalid API metadata for BROKEN /api/items/{id}",
+		"invalid or duplicate success response 201 for BROKEN /api/items/{id}",
+		"invalid or duplicate success response 202 for BROKEN /api/items/{id}",
+		"invalid or duplicate API error 100 for BROKEN /api/items/{id}",
+		"invalid or duplicate API error 101 for BROKEN /api/items/{id}",
+		`invalid path parameter "id"`,
+		`invalid parameter location "body"`,
+		`invalid API path "/items"`,
+	}, "\n")
+	for range 3 {
+		if err := r.validateAPIOperations(); err == nil || err.Error() != want {
+			t.Fatalf("API errors = %v; want %s", err, want)
+		}
+	}
+	if len(r.errors) != 0 {
+		t.Fatal("validation added errors to registration state")
+	}
+}
+
+func TestAPIOperationValidationKeepsSingleProblemDiagnostic(t *testing.T) {
+	r := New("items")
+	operation := apiTestOperation()
+	operation.Summary = ""
+	r.APIOperations("items", operation)
+	want := "missing or invalid API metadata for POST /api/items/{id}"
+	if err := r.validateAPIOperations(); err == nil || err.Error() != want {
+		t.Fatalf("single API error = %v; want %s", err, want)
+	}
+}
+
 type apiTestItem struct {
 	ID       string         `json:"id"`
 	Name     string         `json:"name"`

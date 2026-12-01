@@ -3,6 +3,7 @@ package module
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io/fs"
 	"reflect"
@@ -614,80 +615,59 @@ func ordered[T any](r *Registry, entries []entry[T]) []T {
 }
 func unique[T any](kind string, items []T, key func(T) string) error {
 	seen := map[string]bool{}
+	var problems []error
 	for _, v := range items {
 		s := key(v)
 		if s == "" || seen[s] {
-			return fmt.Errorf("empty or duplicate %s signature %q", kind, s)
+			problems = append(problems, fmt.Errorf("empty or duplicate %s signature %q", kind, s))
 		}
 		seen[s] = true
 	}
-	return nil
+	return errors.Join(problems...)
 }
 func (r *Registry) Validate() error {
 	if r.finalized {
 		// Finalize validated it and nothing can change afterwards (PERF-F6).
 		return nil
 	}
-	if err := r.validateHelp(); err != nil {
-		return err
-	}
-	if len(r.errors) > 0 {
-		return r.errors[0]
-	}
-	if err := r.validateRolePresets(); err != nil {
-		return err
-	}
-	if err := r.validateDescriptorOwnership(); err != nil {
-		return err
-	}
-	if err := r.validateTableOwnership(); err != nil {
-		return err
-	}
-	if err := r.validateRouteOwnership(); err != nil {
-		return err
-	}
-	if err := r.validateAPIOperations(); err != nil {
-		return err
-	}
+	problems := []error{r.validateHelp()}
+	problems = append(problems, r.errors...)
+	problems = append(problems, r.validateRolePresets(), r.validateDescriptorOwnership(),
+		r.validateTableOwnership(), r.validateRouteOwnership(), r.validateAPIOperations())
 	for _, e := range r.migrations {
 		if e.phase != 10 && e.phase != 20 && e.phase != 30 && e.phase != 40 {
-			return fmt.Errorf("invalid migration phase %d", e.phase)
+			problems = append(problems, fmt.Errorf("invalid migration phase %d", e.phase))
 		}
 	}
 	for _, e := range r.tenants {
 		if e.phase != 10 && e.phase != 20 && e.phase != 30 && e.phase != 40 {
-			return fmt.Errorf("invalid tenant phase %d", e.phase)
+			problems = append(problems, fmt.Errorf("invalid tenant phase %d", e.phase))
 		}
 	}
 	for _, e := range r.seeds {
 		if e.phase != 10 && e.phase != 20 && e.phase != 30 && e.phase != 40 {
-			return fmt.Errorf("invalid seed phase %d", e.phase)
+			problems = append(problems, fmt.Errorf("invalid seed phase %d", e.phase))
 		}
 	}
-	checks := []error{
+	problems = append(problems,
 		unique("migration", ordered(r, r.migrations), func(v schema.Migration) string { return v.Signature() }),
 		unique("tenant migration", ordered(r, r.tenants), func(v corecontracts.TenantMigration) string { return v.Signature }),
 		unique("seeder", ordered(r, r.seeds), func(v seeder.Seeder) string { return v.Signature() }),
 		unique("command", ordered(r, r.commands), func(v console.Command) string { return v.Signature() }),
-	}
-	for _, err := range checks {
-		if err != nil {
-			return err
-		}
-	}
+	)
 	tables := map[string]bool{}
 	for _, m := range ordered(r, r.tenants) {
 		if m.Up == nil {
-			return fmt.Errorf("tenant migration %s has no Up", m.Signature)
+			problems = append(problems, fmt.Errorf("tenant migration %s has no Up", m.Signature))
 		}
 		for _, t := range m.Tables {
 			if t.Name == "" || tables[t.Name] {
-				return fmt.Errorf("duplicate tenant table %q", t.Name)
+				problems = append(problems, fmt.Errorf("duplicate tenant table %q", t.Name))
 			}
 			tables[t.Name] = true
 		}
 	}
-	return nil
+	return errors.Join(problems...)
 }
 func (r *Registry) MigrationList() ([]schema.Migration, error) {
 	if err := r.Validate(); err != nil {

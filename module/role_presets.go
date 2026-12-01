@@ -1,6 +1,7 @@
 package module
 
 import (
+	"errors"
 	"fmt"
 	"sort"
 	"strings"
@@ -72,6 +73,7 @@ func (r *Registry) RolePresets(owner string, presets map[string][]string) {
 // Manage permission requires its corresponding view permission in the preset;
 // approvals never carry the permission to create the record they approve.
 func (r *Registry) validateRolePresets() error {
+	var problems []error
 	declared := map[string]string{}
 	for _, item := range r.tenantPermissions {
 		declared[item.value.Name] = item.owner
@@ -83,26 +85,30 @@ func (r *Registry) validateRolePresets() error {
 	for _, item := range r.rolePresets {
 		key := item.owner + "/" + item.value.Key
 		if seenByOwner[key] {
-			return fmt.Errorf("role preset %s registered twice", key)
+			problems = append(problems, fmt.Errorf("role preset %s registered twice", key))
 		}
 		seenByOwner[key] = true
 		names := map[string]bool{}
+		var orderedNames []string
 		for _, name := range item.value.Permissions {
 			if declared[name] != item.owner {
-				return fmt.Errorf("role preset %s references undeclared permission %s", key, name)
+				problems = append(problems, fmt.Errorf("role preset %s references undeclared permission %s", key, name))
+			}
+			if !names[name] {
+				orderedNames = append(orderedNames, name)
 			}
 			names[name] = true
 		}
-		for name := range names {
+		for _, name := range orderedNames {
 			if strings.HasSuffix(name, ".manage") {
 				view := strings.TrimSuffix(name, ".manage") + ".view"
 				if declared[view] == item.owner && !names[view] {
-					return fmt.Errorf("role preset %s must include %s with %s", key, view, name)
+					problems = append(problems, fmt.Errorf("role preset %s must include %s with %s", key, view, name))
 				}
 			}
 		}
 	}
-	return nil
+	return errors.Join(problems...)
 }
 
 // RolePresetList returns one merged, deterministic suggestion for each key.

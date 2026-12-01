@@ -3,11 +3,12 @@ package module
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
+	c "github.com/gorazana/core/contracts"
 	"io"
 	"io/fs"
 	"regexp"
-	c "github.com/gorazana/core/contracts"
 	"strings"
 	"time"
 )
@@ -98,6 +99,7 @@ func helpPath(s string) bool {
 	return len(s) > 0 && len(s) <= 256 && strings.HasPrefix(s, "/") && !strings.HasPrefix(s, "//") && !strings.ContainsAny(s, "\\\r\n\t\x00") && !strings.Contains(s, "://")
 }
 func (r *Registry) validateHelp() error {
+	var problems []error
 	if len(r.help) == 0 {
 		return nil
 	}
@@ -145,42 +147,47 @@ func (r *Registry) validateHelp() error {
 	for _, e := range r.help {
 		for _, g := range e.value.Guides {
 			if !check("guide", e.owner, g.Key, g.Ability, g.Self, g.RequiresAbilities) || g.Module != e.owner || !helpRealm(g.Realm, g.Audience) || !text(g.Title) || len(g.Steps) == 0 || len(g.Steps) > 30 {
-				return fmt.Errorf("invalid help guide %s from %s", g.Key, e.owner)
+				problems = append(problems, fmt.Errorf("invalid help guide %s from %s", g.Key, e.owner))
 			}
 			steps := map[string]bool{}
 			for _, s := range g.Steps {
 				if !helpStepKey.MatchString(s.Key) || steps[s.Key] || !helpPath(s.Path) || !text(s.Title) || !text(s.Body) || !oneOf(s.Placement, "auto", "top", "bottom", "start", "end") || !oneOf(s.Advance, "next", "click", "submit", "navigate") {
-					return fmt.Errorf("invalid help step %s.%s", g.Key, s.Key)
+					problems = append(problems, fmt.Errorf("invalid help step %s.%s", g.Key, s.Key))
 				}
 				steps[s.Key] = true
 			}
+			// A declared guide remains a reference target even when its content
+			// has errors, so one defect does not create a dependent task error.
 			guides[g.Key] = true
 		}
 	}
 	for _, e := range r.help {
 		for _, t := range e.value.Tasks {
 			if !check("task", e.owner, t.Key, t.Ability, t.Self, t.RequiresAbilities) || !helpAudience(t.Audience) || !text(t.Title) || !text(t.Body) || !helpPath(t.Href) || t.Done == nil || (t.Guide != "" && (!guides[t.Guide] || OwnerOf(t.Guide) != e.owner)) {
-				return fmt.Errorf("invalid help task %s from %s", t.Key, e.owner)
+				problems = append(problems, fmt.Errorf("invalid help task %s from %s", t.Key, e.owner))
 			}
 		}
 		for _, a := range e.value.Articles {
 			if !check("article", e.owner, a.Key, a.Ability, a.Self, a.RequiresAbilities) || a.Module != e.owner || !helpRealm(a.Realm, a.Audience) || !text(a.Title) || !text(a.Summary) || a.Body == nil || len(a.Keywords) > 30 {
-				return fmt.Errorf("invalid help article %s from %s", a.Key, e.owner)
+				problems = append(problems, fmt.Errorf("invalid help article %s from %s", a.Key, e.owner))
 			}
 			for _, k := range a.Keywords {
 				if len(k) > 80 {
-					return fmt.Errorf("invalid help keyword %s", a.Key)
+					problems = append(problems, fmt.Errorf("invalid help keyword %s", a.Key))
 				}
+			}
+			if a.Body == nil {
+				continue // The missing body is already reported by the article check.
 			}
 			for _, locale := range []string{"en", "fr"} {
 				raw, err := fs.ReadFile(a.Body, locale+".md")
 				if err != nil || len(raw) == 0 || len(raw) > 65536 {
-					return fmt.Errorf("invalid help article file %s/%s", a.Key, locale)
+					problems = append(problems, fmt.Errorf("invalid help article file %s/%s", a.Key, locale))
 				}
 			}
 		}
 	}
-	return nil
+	return errors.Join(problems...)
 }
 func oneOf(s string, choices ...string) bool {
 	for _, v := range choices {

@@ -1,6 +1,7 @@
 package module
 
 import (
+	"errors"
 	"fmt"
 	"path"
 	"slices"
@@ -24,15 +25,15 @@ type routeEndpointClaim struct {
 // Route names remain subject to collectNamedRoutes after registration completes.
 func (r *Registry) validateRouteOwnership() error {
 	owners := map[string]string{}
+	var problems []error
 	for _, record := range r.observedRoutes {
 		owner, routePath := record.owner, record.value.Path
-		if err := r.validateOwnedRoutePath("route", owner, routePath); err != nil {
-			return err
-		}
+		problems = append(problems, r.validateOwnedRoutePath("route", owner, routePath))
 		if previous, exists := owners[routePath]; exists && previous != owner {
-			return fmt.Errorf("route %q is registered by both %s and %s", routePath, previous, owner)
+			problems = append(problems, fmt.Errorf("route %q is registered by both %s and %s", routePath, previous, owner))
+		} else {
+			owners[routePath] = owner
 		}
-		owners[routePath] = owner
 	}
 
 	var endpoints []routeEndpointClaim
@@ -47,31 +48,29 @@ func (r *Registry) validateRouteOwnership() error {
 			{"probe path", d.Probes},
 		} {
 			for _, endpointPath := range class.paths {
-				if err := r.validateOwnedRoutePath(class.kind, owner, endpointPath); err != nil {
-					return err
-				}
+				problems = append(problems, r.validateOwnedRoutePath(class.kind, owner, endpointPath))
 				if owner != "core" {
 					for _, reserved := range reservedRoutePrefixes {
 						if routePrefixesOverlap(endpointPath, reserved) {
-							return fmt.Errorf("%s %q declared by %s overlaps reserved core path %q", class.kind, endpointPath, owner, reserved)
+							problems = append(problems, fmt.Errorf("%s %q declared by %s overlaps reserved core path %q", class.kind, endpointPath, owner, reserved))
 						}
 					}
 				}
 				for _, previous := range endpoints {
 					if (previous.owner != owner || previous.kind != class.kind) && routePrefixesOverlap(endpointPath, previous.path) {
-						return fmt.Errorf("%s %q declared by %s overlaps %s %q declared by %s", class.kind, endpointPath, owner, previous.kind, previous.path, previous.owner)
+						problems = append(problems, fmt.Errorf("%s %q declared by %s overlaps %s %q declared by %s", class.kind, endpointPath, owner, previous.kind, previous.path, previous.owner))
 					}
 				}
 				for _, record := range r.observedRoutes {
 					if record.owner != owner && routePathWithin(record.value.Path, endpointPath) {
-						return fmt.Errorf("%s %q declared by %s covers route %q registered by %s", class.kind, endpointPath, owner, record.value.Path, record.owner)
+						problems = append(problems, fmt.Errorf("%s %q declared by %s covers route %q registered by %s", class.kind, endpointPath, owner, record.value.Path, record.owner))
 					}
 				}
 				endpoints = append(endpoints, routeEndpointClaim{owner: owner, kind: class.kind, path: endpointPath})
 			}
 		}
 	}
-	return nil
+	return errors.Join(problems...)
 }
 
 func (r *Registry) validateOwnedRoutePath(kind, owner, routePath string) error {
