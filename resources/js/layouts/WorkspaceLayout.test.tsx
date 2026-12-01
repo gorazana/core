@@ -164,7 +164,7 @@ describe('WorkspaceLayout', () => {
   })
 
   it('renders a standalone content frame without retaining the server workspace grid', () => {
-    mockPageProps.shell = undefined
+    mockPageProps.shell = null
     // The real Inertia root starts with these workspace body classes even
     // when a valid Title-only page has no shell.
     document.body.className = 'ui-foundation ui-ws'
@@ -199,7 +199,7 @@ describe('WorkspaceLayout', () => {
     const { rerender } = render(<WorkspaceLayout><h1>Workspace</h1></WorkspaceLayout>)
     expect(document.body).toHaveClass('ui-ws')
 
-    mockPageProps.shell = undefined
+    mockPageProps.shell = null
     rerender(<WorkspaceLayout><h1>Standalone</h1></WorkspaceLayout>)
     expect(document.body).not.toHaveClass('ui-ws')
 
