@@ -1,12 +1,6 @@
 [
   {
     "rule": "F-8",
-    "path": "testdata",
-    "symbol": "path",
-    "detail": "repository-wide testdata belongs under testing/fixtures"
-  },
-  {
-    "rule": "F-8",
     "path": "ui/examples",
     "symbol": "path",
     "detail": "test examples and fixtures belong under testing/fixtures or a package testdata directory"
