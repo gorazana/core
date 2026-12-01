@@ -517,6 +517,7 @@ func RegisterPersonColumns(context.Context, []string) []github.com/gorazana/core
 func RegisterText(string, string) github.com/gorazana/core/http.RegisterColumn
 func RegisterValues(map[string]string, map[string]string) map[string]string
 func ReportFailure(context.Context, string, error) bool
+func RequestScope() github.com/goravel/framework/contracts/http.Middleware
 func RequestTimeoutSeconds(any) int
 func RequireFeature(string) github.com/goravel/framework/contracts/http.Middleware
 func Respond(github.com/goravel/framework/contracts/http.Context, int, any, string, ...github.com/gorazana/core/http.ResponseOptions) github.com/goravel/framework/contracts/http.Response

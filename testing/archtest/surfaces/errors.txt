@@ -1,1 +1,3 @@
 
+core.scope.tenant_required
+core.subject.invalid
