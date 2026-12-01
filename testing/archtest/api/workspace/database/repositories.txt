@@ -1,0 +1,17 @@
+package github.com/gorazana/core/workspace/database/repositories
+field-order WorkspacePreferences:
+func NewWorkspacePreferences() *github.com/gorazana/core/workspace/database/repositories.WorkspacePreferences
+func PurgeMemberApps(context.Context, github.com/gorazana/core/contracts.ModulePurge, bool) (int64, error)
+func PurgePlatformApps(context.Context, github.com/gorazana/core/contracts.ModulePurge, bool) (int64, error)
+method *WorkspacePreferences.Pin(context.Context, uint, string) error
+method *WorkspacePreferences.Pins(context.Context, uint) ([]string, error)
+method *WorkspacePreferences.RecentVisits(context.Context, uint, int) ([]github.com/gorazana/core/workspace/domain.WorkspaceVisit, error)
+method *WorkspacePreferences.RecordVisit(context.Context, uint, string, time.Time) error
+method *WorkspacePreferences.SaveSettings(context.Context, uint, github.com/gorazana/core/workspace/domain.WorkspaceSettings) error
+method *WorkspacePreferences.SetTableColumns(context.Context, uint, string, []string) error
+method *WorkspacePreferences.SetTablePageSize(context.Context, uint, string, int) error
+method *WorkspacePreferences.Settings(context.Context, uint) (github.com/gorazana/core/workspace/domain.WorkspaceSettings, error)
+method *WorkspacePreferences.SettingsEach(context.Context, []uint) (map[uint]github.com/gorazana/core/workspace/domain.WorkspaceSettings, error)
+method *WorkspacePreferences.Unpin(context.Context, uint, string) error
+method *WorkspacePreferences.UpdatePins(context.Context, uint, func([]string, bool) ([]string, error)) error
+type WorkspacePreferences struct

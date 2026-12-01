@@ -1,0 +1,1 @@
+package github.com/gorazana/core/ui/examples/cmd/generate

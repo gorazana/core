@@ -1,0 +1,329 @@
+package archtest
+
+import (
+	"go/ast"
+	"go/types"
+	"net/url"
+	"path"
+	"regexp"
+	"strings"
+)
+
+func (a *audit) checkGoravel() {
+	if !a.core {
+		return
+	}
+	native := a.goravelInterfaces()
+	command := a.goravelCommandInterface()
+	registered := a.goravelRegisteredCommands()
+	allowed := map[string]bool{"Modules": true, "Subjects": true, "Events": true, "Data": true, "Permissions": true, "Settings": true, "Audit": true, "Must": true, "Optional": true}
+	for _, f := range a.files {
+		if !f.production || a.layer(f.pkg.PkgPath) == -3 {
+			continue
+		}
+		relative := strings.TrimPrefix(f.pkg.PkgPath, a.modulePath+"/")
+		if relative == "facades" {
+			for _, decl := range f.ast.Decls {
+				switch d := decl.(type) {
+				case *ast.FuncDecl:
+					if d.Recv == nil && d.Name.IsExported() && !allowed[d.Name.Name] {
+						a.add("E-1", f, d, "facade export is outside the approved core accessor list: "+d.Name.Name)
+					}
+				case *ast.GenDecl:
+					for _, spec := range d.Specs {
+						var names []*ast.Ident
+						switch s := spec.(type) {
+						case *ast.ValueSpec:
+							names = s.Names
+						case *ast.TypeSpec:
+							names = []*ast.Ident{s.Name}
+						}
+						for _, name := range names {
+							if name.IsExported() {
+								a.add("E-1", f, name, "facade export must be an approved function: "+name.Name)
+							}
+						}
+					}
+				}
+			}
+		}
+		switch path.Base(relative) {
+		case "queue", "mailer", "cache", "validator":
+			a.add("E-3", f, nil, "package duplicates a Goravel facility: "+relative)
+		}
+		for _, imp := range f.ast.Imports {
+			name, _ := stringValue(imp.Path)
+			for _, facility := range []string{"queue", "schedule", "mail", "cache", "validation", "rate"} {
+				base := "github.com/goravel/framework/" + facility
+				if name == base || strings.HasPrefix(name, base+"/") {
+					a.add("E-3", f, imp, "Goravel facility must be reached through its facade: "+name)
+				}
+			}
+		}
+		ast.Inspect(f.ast, func(n ast.Node) bool {
+			if call, ok := n.(*ast.CallExpr); ok {
+				for _, facility := range []string{"Queue", "Schedule", "Mail", "Cache", "Validation", "RateLimiter"} {
+					if callName(f, call) == a.modulePath+"/facades."+facility {
+						a.add("E-3", f, call, "Goravel facility is reached through a duplicate core facade: "+facility)
+					}
+				}
+			}
+			return true
+		})
+		for _, decl := range f.ast.Decls {
+			gen, ok := decl.(*ast.GenDecl)
+			if !ok {
+				continue
+			}
+			for _, spec := range gen.Specs {
+				ts, ok := spec.(*ast.TypeSpec)
+				if !ok {
+					continue
+				}
+				if iface, ok := ts.Type.(*ast.InterfaceType); ok {
+					methods := goravelInterfaceMethods(f, ts, iface)
+					if len(methods) > 0 {
+						for _, target := range native {
+							if goravelMethodSubset(methods, target.methods) {
+								a.add("E-2", f, ts, "interface duplicates Goravel contract methods from "+target.name)
+								break
+							}
+						}
+					}
+				}
+				if f.pkg.TypesInfo == nil {
+					continue
+				}
+				obj := f.pkg.TypesInfo.Defs[ts.Name]
+				if obj == nil {
+					continue
+				}
+				named, ok := types.Unalias(obj.Type()).(*types.Named)
+				if !ok {
+					continue
+				}
+				if _, ok := named.Underlying().(*types.Interface); ok {
+					continue
+				}
+				set := types.NewMethodSet(types.NewPointer(named))
+				hasSignature, hasHandle := false, false
+				for i := 0; i < set.Len(); i++ {
+					switch set.At(i).Obj().Name() {
+					case "Signature":
+						hasSignature = true
+					case "Handle":
+						hasHandle = true
+					}
+				}
+				if !hasSignature || !hasHandle {
+					continue
+				}
+				if command == nil {
+					a.add("E-4", f, ts, "Goravel console.Command type was not loaded for command verification")
+					continue
+				}
+				if !types.Implements(types.NewPointer(named), command) && !types.Implements(named, command) {
+					a.add("E-4", f, ts, "Artisan command does not implement Goravel console.Command")
+				}
+				if !registered[f.pkg.PkgPath+"."+ts.Name.Name] {
+					a.add("E-4", f, ts, "Artisan command is not registered through console.Commands")
+				}
+			}
+		}
+		if goravelShim(f) && !a.goravelShimException(f.path) {
+			a.add("E-5", f, nil, "Goravel defect shim needs an allow.yaml entry with an upstream issue link")
+		}
+	}
+	for _, e := range a.allow {
+		if e.Rule == "E-5" && !goravelIssueURL(e.Upstream) {
+			a.report("E-5", "testing/archtest/allow.yaml", e.Path, "defect-shim exception has no valid upstream issue URL")
+		}
+	}
+}
+
+type goravelMethodSet struct {
+	name    string
+	methods map[string]bool
+}
+
+func (a *audit) goravelInterfaces() []goravelMethodSet {
+	var result []goravelMethodSet
+	facilities := map[string]bool{"queue": true, "schedule": true, "mail": true, "cache": true, "translation": true, "validation": true, "filesystem": true, "hash": true, "crypt": true}
+	for _, p := range a.goravel {
+		relative := strings.TrimPrefix(p.PkgPath, "github.com/goravel/framework/contracts/")
+		if !facilities[strings.Split(relative, "/")[0]] || p.Types == nil {
+			continue
+		}
+		for _, name := range p.Types.Scope().Names() {
+			obj := p.Types.Scope().Lookup(name)
+			if _, ok := obj.(*types.TypeName); !ok {
+				continue
+			}
+			iface, ok := obj.Type().Underlying().(*types.Interface)
+			if !ok {
+				continue
+			}
+			iface.Complete()
+			methods := map[string]bool{}
+			for i := 0; i < iface.NumMethods(); i++ {
+				methods[iface.Method(i).Name()] = true
+			}
+			if len(methods) > 0 {
+				result = append(result, goravelMethodSet{p.PkgPath + "." + name, methods})
+			}
+		}
+	}
+	return result
+}
+
+func goravelInterfaceMethods(f *sourceFile, ts *ast.TypeSpec, iface *ast.InterfaceType) map[string]bool {
+	result := map[string]bool{}
+	if f.pkg.TypesInfo != nil {
+		if obj := f.pkg.TypesInfo.Defs[ts.Name]; obj != nil {
+			if it, ok := obj.Type().Underlying().(*types.Interface); ok {
+				it.Complete()
+				for i := 0; i < it.NumMethods(); i++ {
+					result[it.Method(i).Name()] = true
+				}
+				return result
+			}
+		}
+	}
+	for _, method := range iface.Methods.List {
+		for _, name := range method.Names {
+			result[name.Name] = true
+		}
+	}
+	return result
+}
+
+func goravelMethodSubset(local, native map[string]bool) bool {
+	for method := range local {
+		if !native[method] {
+			return false
+		}
+	}
+	return len(local) > 0
+}
+
+func (a *audit) goravelCommandInterface() *types.Interface {
+	for _, p := range a.goravel {
+		if p.PkgPath != "github.com/goravel/framework/contracts/console" || p.Types == nil {
+			continue
+		}
+		if obj := p.Types.Scope().Lookup("Command"); obj != nil {
+			iface, _ := obj.Type().Underlying().(*types.Interface)
+			if iface != nil {
+				return iface.Complete()
+			}
+		}
+	}
+	return nil
+}
+
+func (a *audit) goravelRegisteredCommands() map[string]bool {
+	registered := map[string]bool{}
+	for _, f := range a.files {
+		if !f.production {
+			continue
+		}
+		ast.Inspect(f.ast, func(n ast.Node) bool {
+			call, ok := n.(*ast.CallExpr)
+			if !ok {
+				return true
+			}
+			sel, ok := call.Fun.(*ast.SelectorExpr)
+			if !ok || sel.Sel.Name != "Add" {
+				return true
+			}
+			point := false
+			switch x := sel.X.(type) {
+			case *ast.Ident:
+				point = x.Name == "Commands" && f.pkg.PkgPath == a.modulePath+"/console"
+			case *ast.SelectorExpr:
+				point = x.Sel.Name == "Commands" && portTypeName(f, x) == a.modulePath+"/console.Commands"
+				if id, ok := x.X.(*ast.Ident); ok {
+					for _, imp := range f.ast.Imports {
+						name, _ := stringValue(imp.Path)
+						alias := path.Base(name)
+						if imp.Name != nil {
+							alias = imp.Name.Name
+						}
+						if id.Name == alias && name == a.modulePath+"/console" && x.Sel.Name == "Commands" {
+							point = true
+						}
+					}
+				}
+			}
+			if !point {
+				return true
+			}
+			for _, arg := range call.Args {
+				ast.Inspect(arg, func(node ast.Node) bool {
+					expr, ok := node.(ast.Expr)
+					if !ok {
+						return true
+					}
+					if f.pkg.TypesInfo != nil {
+						if typ := f.pkg.TypesInfo.TypeOf(expr); typ != nil {
+							if p, ok := typ.(*types.Pointer); ok {
+								typ = p.Elem()
+							}
+							if named, ok := types.Unalias(typ).(*types.Named); ok && named.Obj().Pkg() != nil {
+								registered[named.Obj().Pkg().Path()+"."+named.Obj().Name()] = true
+							}
+						}
+					}
+					if lit, ok := expr.(*ast.CompositeLit); ok {
+						name := portTypeName(f, lit.Type)
+						if !strings.Contains(name, ".") {
+							name = f.pkg.PkgPath + "." + name
+						}
+						registered[name] = true
+					}
+					return true
+				})
+			}
+			return true
+		})
+	}
+	return registered
+}
+
+var goravelDefectWords = regexp.MustCompile(`(?i)(bug|defect|workaround|shim|incorrect|does not|doesn't|fails to)`)
+
+func goravelShim(f *sourceFile) bool {
+	for _, comment := range f.ast.Comments {
+		text := comment.Text()
+		if strings.Contains(strings.ToLower(text), "goravel") && goravelDefectWords.MatchString(text) {
+			return true
+		}
+	}
+	return false
+}
+
+func goravelIssueURL(value string) bool {
+	parsed, err := url.Parse(value)
+	if err != nil || parsed.Scheme != "https" || parsed.Host != "github.com" {
+		return false
+	}
+	parts := strings.Split(strings.Trim(parsed.Path, "/"), "/")
+	if len(parts) != 4 || parts[0] != "goravel" || parts[2] != "issues" || parts[3] == "" {
+		return false
+	}
+	for _, r := range parts[3] {
+		if r < '0' || r > '9' {
+			return false
+		}
+	}
+	return true
+}
+
+func (a *audit) goravelShimException(filename string) bool {
+	for _, e := range a.allow {
+		if e.Rule == "E-5" && mechanismExceptionPath(e.Path, filename) && goravelIssueURL(e.Upstream) {
+			return true
+		}
+	}
+	return false
+}

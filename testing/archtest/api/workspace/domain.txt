@@ -1,0 +1,53 @@
+package github.com/gorazana/core/workspace/domain
+const DensityCompact untyped string = "compact"
+const DensityRelaxed untyped string = "comfortable"
+const DensityStandard untyped string = "standard"
+const MaxDockApps untyped int = 8
+const MaxHomeApps untyped int = 40
+const MinHomeApps untyped int = 6
+const ThemeDark untyped string = "dark"
+const ThemeLight untyped string = "light"
+const ThemeSystem untyped string = "system"
+const TileComfortable untyped string = "comfortable"
+const TileCompact untyped string = "compact"
+const TileLarge untyped string = "large"
+field WorkspaceSettings.Arrange bool `json:"arrange"`
+field WorkspaceSettings.Columns int `json:"columns"`
+field WorkspaceSettings.DateFormat string `json:"date_format"`
+field WorkspaceSettings.Density string `json:"density"`
+field WorkspaceSettings.DockApps int `json:"dock_apps"`
+field WorkspaceSettings.FocusOutline bool `json:"focus_outline,omitempty"`
+field WorkspaceSettings.HiddenApps []string `json:"hidden_apps,omitempty"`
+field WorkspaceSettings.HighContrast bool `json:"high_contrast,omitempty"`
+field WorkspaceSettings.HomeApps int `json:"home_apps"`
+field WorkspaceSettings.Language string `json:"language"`
+field WorkspaceSettings.NumberFormat string `json:"number_format"`
+field WorkspaceSettings.Order []string `json:"order,omitempty"`
+field WorkspaceSettings.PinsCustomized bool `json:"pins_customized,omitempty"`
+field WorkspaceSettings.ReduceMotion bool `json:"reduce_motion"`
+field WorkspaceSettings.ShowDock bool `json:"show_dock"`
+field WorkspaceSettings.ShowOverview bool `json:"show_overview"`
+field WorkspaceSettings.ShowPinned bool `json:"show_pinned"`
+field WorkspaceSettings.ShowRecent bool `json:"show_recent"`
+field WorkspaceSettings.ShowUpdates bool `json:"show_updates"`
+field WorkspaceSettings.ShownApps []string `json:"shown_apps,omitempty"`
+field WorkspaceSettings.TableColumns map[string][]string `json:"table_columns,omitempty"`
+field WorkspaceSettings.TablePageSizes map[string]int `json:"table_page_sizes,omitempty"`
+field WorkspaceSettings.TextSize int `json:"text_size,omitempty"`
+field WorkspaceSettings.Theme string `json:"theme"`
+field WorkspaceSettings.TileLabels bool `json:"tile_labels"`
+field WorkspaceSettings.TileSize string `json:"tile_size"`
+field WorkspaceSettings.TimeZone string `json:"time_zone"`
+field WorkspaceSettings.UnderlineLinks bool `json:"underline_links,omitempty"`
+field WorkspaceSettings.WeekStart int `json:"week_start"`
+field WorkspaceVisit.AppKey string
+field WorkspaceVisit.VisitedAt time.Time
+field-order WorkspaceSettings: TileSize, TileLabels, Columns, HomeApps, Arrange, Order, HiddenApps, ShownApps, ShowOverview, ShowUpdates, ShowRecent, ShowDock, DockApps, ShowPinned, PinsCustomized, Density, TablePageSizes, TableColumns, ReduceMotion, TextSize, HighContrast, FocusOutline, UnderlineLinks, Theme, Language, TimeZone, DateFormat, NumberFormat, WeekStart
+field-order WorkspaceVisit: AppKey, VisitedAt
+func DefaultWorkspaceSettings() github.com/gorazana/core/workspace/domain.WorkspaceSettings
+func ValidTableColumns(string, []string) bool
+func ValidTablePageSize(string, int) bool
+func ValidTheme(string) bool
+method WorkspaceSettings.Normalize() github.com/gorazana/core/workspace/domain.WorkspaceSettings
+type WorkspaceSettings struct
+type WorkspaceVisit struct

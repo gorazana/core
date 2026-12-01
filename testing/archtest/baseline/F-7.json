@@ -1,0 +1,236 @@
+[
+  {
+    "rule": "F-7",
+    "path": "cmd/gorazana/testdata/screenshots/README.md",
+    "symbol": "path",
+    "detail": "evidence and screenshots belong under docs/guide/assets or outside the repository"
+  },
+  {
+    "rule": "F-7",
+    "path": "cmd/gorazana/testdata/screenshots/root-help-bash.png",
+    "symbol": "path",
+    "detail": "evidence and screenshots belong under docs/guide/assets or outside the repository"
+  },
+  {
+    "rule": "F-7",
+    "path": "cmd/gorazana/testdata/screenshots/root-help-powershell.png",
+    "symbol": "path",
+    "detail": "evidence and screenshots belong under docs/guide/assets or outside the repository"
+  },
+  {
+    "rule": "F-7",
+    "path": "docs/LEAD-NOTICE.md",
+    "symbol": "path",
+    "detail": "verification evidence belongs outside the source archive"
+  },
+  {
+    "rule": "F-7",
+    "path": "docs/development/auth-contracts-verification.md",
+    "symbol": "path",
+    "detail": "verification evidence belongs outside the source archive"
+  },
+  {
+    "rule": "F-7",
+    "path": "docs/development/native-headless-verification.md",
+    "symbol": "path",
+    "detail": "verification evidence belongs outside the source archive"
+  },
+  {
+    "rule": "F-7",
+    "path": "docs/development/single-tool-verification.md",
+    "symbol": "path",
+    "detail": "verification evidence belongs outside the source archive"
+  },
+  {
+    "rule": "F-7",
+    "path": "docs/evidence/cli/README.md",
+    "symbol": "path",
+    "detail": "evidence and screenshots belong under docs/guide/assets or outside the repository"
+  },
+  {
+    "rule": "F-7",
+    "path": "docs/evidence/cli/bash-root-help.png",
+    "symbol": "path",
+    "detail": "evidence and screenshots belong under docs/guide/assets or outside the repository"
+  },
+  {
+    "rule": "F-7",
+    "path": "docs/evidence/cli/powershell-root-help.png",
+    "symbol": "path",
+    "detail": "evidence and screenshots belong under docs/guide/assets or outside the repository"
+  },
+  {
+    "rule": "F-7",
+    "path": "docs/release-v0.6-evidence.md",
+    "symbol": "path",
+    "detail": "verification evidence belongs outside the source archive"
+  },
+  {
+    "rule": "F-7",
+    "path": "docs/ui/phase0/evidence/browser-startup-fixed.json",
+    "symbol": "path",
+    "detail": "evidence and screenshots belong under docs/guide/assets or outside the repository"
+  },
+  {
+    "rule": "F-7",
+    "path": "docs/ui/phase0/evidence/ci-reruns.json",
+    "symbol": "path",
+    "detail": "evidence and screenshots belong under docs/guide/assets or outside the repository"
+  },
+  {
+    "rule": "F-7",
+    "path": "docs/ui/phase0/evidence/codegen-verification.txt",
+    "symbol": "path",
+    "detail": "evidence and screenshots belong under docs/guide/assets or outside the repository"
+  },
+  {
+    "rule": "F-7",
+    "path": "docs/ui/phase0/evidence/described-desktop.png",
+    "symbol": "path",
+    "detail": "evidence and screenshots belong under docs/guide/assets or outside the repository"
+  },
+  {
+    "rule": "F-7",
+    "path": "docs/ui/phase0/evidence/described-phone.png",
+    "symbol": "path",
+    "detail": "evidence and screenshots belong under docs/guide/assets or outside the repository"
+  },
+  {
+    "rule": "F-7",
+    "path": "docs/ui/phase0/evidence/go-verification.txt",
+    "symbol": "path",
+    "detail": "evidence and screenshots belong under docs/guide/assets or outside the repository"
+  },
+  {
+    "rule": "F-7",
+    "path": "docs/ui/phase0/evidence/handwritten-desktop.png",
+    "symbol": "path",
+    "detail": "evidence and screenshots belong under docs/guide/assets or outside the repository"
+  },
+  {
+    "rule": "F-7",
+    "path": "docs/ui/phase0/evidence/handwritten-phone.png",
+    "symbol": "path",
+    "detail": "evidence and screenshots belong under docs/guide/assets or outside the repository"
+  },
+  {
+    "rule": "F-7",
+    "path": "docs/ui/phase0/evidence/inventory-verification.json",
+    "symbol": "path",
+    "detail": "evidence and screenshots belong under docs/guide/assets or outside the repository"
+  },
+  {
+    "rule": "F-7",
+    "path": "docs/ui/phase0/evidence/launcher-lifecycle.json",
+    "symbol": "path",
+    "detail": "evidence and screenshots belong under docs/guide/assets or outside the repository"
+  },
+  {
+    "rule": "F-7",
+    "path": "docs/ui/phase0/evidence/launcher-smoke.json",
+    "symbol": "path",
+    "detail": "evidence and screenshots belong under docs/guide/assets or outside the repository"
+  },
+  {
+    "rule": "F-7",
+    "path": "docs/ui/phase0/evidence/launcher-verification.txt",
+    "symbol": "path",
+    "detail": "evidence and screenshots belong under docs/guide/assets or outside the repository"
+  },
+  {
+    "rule": "F-7",
+    "path": "docs/ui/phase0/evidence/results.json",
+    "symbol": "path",
+    "detail": "evidence and screenshots belong under docs/guide/assets or outside the repository"
+  },
+  {
+    "rule": "F-7",
+    "path": "docs/ui/phase0/evidence/runtime-verification.txt",
+    "symbol": "path",
+    "detail": "evidence and screenshots belong under docs/guide/assets or outside the repository"
+  },
+  {
+    "rule": "F-7",
+    "path": "docs/ui/phase0/evidence/styling-cssmodules-dark.png",
+    "symbol": "path",
+    "detail": "evidence and screenshots belong under docs/guide/assets or outside the repository"
+  },
+  {
+    "rule": "F-7",
+    "path": "docs/ui/phase0/evidence/styling-cssmodules-phone.png",
+    "symbol": "path",
+    "detail": "evidence and screenshots belong under docs/guide/assets or outside the repository"
+  },
+  {
+    "rule": "F-7",
+    "path": "docs/ui/phase0/evidence/styling-radix-dark.png",
+    "symbol": "path",
+    "detail": "evidence and screenshots belong under docs/guide/assets or outside the repository"
+  },
+  {
+    "rule": "F-7",
+    "path": "docs/ui/phase0/evidence/styling-radix-phone.png",
+    "symbol": "path",
+    "detail": "evidence and screenshots belong under docs/guide/assets or outside the repository"
+  },
+  {
+    "rule": "F-7",
+    "path": "docs/ui/phase0/evidence/styling-tailwind-dark.png",
+    "symbol": "path",
+    "detail": "evidence and screenshots belong under docs/guide/assets or outside the repository"
+  },
+  {
+    "rule": "F-7",
+    "path": "docs/ui/phase0/evidence/styling-tailwind-phone.png",
+    "symbol": "path",
+    "detail": "evidence and screenshots belong under docs/guide/assets or outside the repository"
+  },
+  {
+    "rule": "F-7",
+    "path": "docs/ui/phase0/evidence/verification-history.json",
+    "symbol": "path",
+    "detail": "evidence and screenshots belong under docs/guide/assets or outside the repository"
+  },
+  {
+    "rule": "F-7",
+    "path": "resources/brand/identity/apple-180.png",
+    "symbol": "path",
+    "detail": "binary or image artifact belongs under docs/guide/assets"
+  },
+  {
+    "rule": "F-7",
+    "path": "resources/brand/identity/favicon-16.png",
+    "symbol": "path",
+    "detail": "binary or image artifact belongs under docs/guide/assets"
+  },
+  {
+    "rule": "F-7",
+    "path": "resources/brand/identity/favicon-32.png",
+    "symbol": "path",
+    "detail": "binary or image artifact belongs under docs/guide/assets"
+  },
+  {
+    "rule": "F-7",
+    "path": "resources/brand/identity/favicon.ico",
+    "symbol": "path",
+    "detail": "binary or image artifact belongs under docs/guide/assets"
+  },
+  {
+    "rule": "F-7",
+    "path": "resources/brand/identity/maskable-512.png",
+    "symbol": "path",
+    "detail": "binary or image artifact belongs under docs/guide/assets"
+  },
+  {
+    "rule": "F-7",
+    "path": "resources/brand/identity/web-192.png",
+    "symbol": "path",
+    "detail": "binary or image artifact belongs under docs/guide/assets"
+  },
+  {
+    "rule": "F-7",
+    "path": "resources/brand/identity/web-512.png",
+    "symbol": "path",
+    "detail": "binary or image artifact belongs under docs/guide/assets"
+  }
+]

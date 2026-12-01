@@ -1,0 +1,20 @@
+[
+  {
+    "rule": "D-3",
+    "path": "cmd/gorazana/internal/cliterm/terminal.go",
+    "symbol": "init",
+    "detail": "init performs a side effect"
+  },
+  {
+    "rule": "D-3",
+    "path": "console/moduletools/setup/text.go",
+    "symbol": "init",
+    "detail": "init performs a side effect"
+  },
+  {
+    "rule": "D-3",
+    "path": "console/moduletools/setup/text.go",
+    "symbol": "init",
+    "detail": "init performs a side effect"
+  }
+]

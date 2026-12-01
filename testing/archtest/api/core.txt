@@ -1,0 +1,4 @@
+package github.com/gorazana/core
+const ModulePath untyped string = "github.com/gorazana/core"
+var Resources embed.FS
+var Stubs embed.FS

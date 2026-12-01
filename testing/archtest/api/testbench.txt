@@ -1,0 +1,2 @@
+package github.com/gorazana/core/testbench
+func Run([]string) error

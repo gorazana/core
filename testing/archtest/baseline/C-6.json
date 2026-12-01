@@ -1,0 +1,230 @@
+[
+  {
+    "rule": "C-6",
+    "path": "authz/seed_permissions.go",
+    "symbol": "*permissionRecord.TableName",
+    "detail": "model references table not migrated by core: permissions"
+  },
+  {
+    "rule": "C-6",
+    "path": "console/module_upgrade.go",
+    "symbol": "*ModuleUpdate.Description",
+    "detail": "SQL references table not migrated by core: installed"
+  },
+  {
+    "rule": "C-6",
+    "path": "console/moduletools/moduleops/prune.go",
+    "symbol": "Prune",
+    "detail": "SQL references table not migrated by core: modules.lock.json"
+  },
+  {
+    "rule": "C-6",
+    "path": "console/moduletools/setup/database.go",
+    "symbol": "System.InspectDatabase",
+    "detail": "SQL references table not migrated by core: pg_roles"
+  },
+  {
+    "rule": "C-6",
+    "path": "console/moduletools/setup/database.go",
+    "symbol": "System.InspectDatabase",
+    "detail": "SQL references table not migrated by core: tenants"
+  },
+  {
+    "rule": "C-6",
+    "path": "console/moduletools/setup/database.go",
+    "symbol": "pgIdentity",
+    "detail": "SQL references table not migrated by core: pg_database"
+  },
+  {
+    "rule": "C-6",
+    "path": "console/moduletools/setup/database.go",
+    "symbol": "pgTables",
+    "detail": "SQL references table not migrated by core: pg_catalog.pg_class"
+  },
+  {
+    "rule": "C-6",
+    "path": "console/moduletools/setup/database.go",
+    "symbol": "pgTables",
+    "detail": "SQL references table not migrated by core: pg_catalog.pg_namespace"
+  },
+  {
+    "rule": "C-6",
+    "path": "console/moduletools/setup/database.go",
+    "symbol": "sqliteTables",
+    "detail": "SQL references table not migrated by core: sqlite_master"
+  },
+  {
+    "rule": "C-6",
+    "path": "database/account_foreign_keys.go",
+    "symbol": "DetachAccountForeignKeys",
+    "detail": "SQL references table not migrated by core: pragma_foreign_key_list"
+  },
+  {
+    "rule": "C-6",
+    "path": "database/account_foreign_keys.go",
+    "symbol": "detachPostgresAccountForeignKeys",
+    "detail": "SQL references table not migrated by core: pg_attribute"
+  },
+  {
+    "rule": "C-6",
+    "path": "database/account_foreign_keys.go",
+    "symbol": "detachPostgresAccountForeignKeys",
+    "detail": "SQL references table not migrated by core: pg_class"
+  },
+  {
+    "rule": "C-6",
+    "path": "database/account_foreign_keys.go",
+    "symbol": "detachPostgresAccountForeignKeys",
+    "detail": "SQL references table not migrated by core: pg_constraint"
+  },
+  {
+    "rule": "C-6",
+    "path": "database/account_foreign_keys.go",
+    "symbol": "detachPostgresAccountForeignKeys",
+    "detail": "SQL references table not migrated by core: pg_namespace"
+  },
+  {
+    "rule": "C-6",
+    "path": "database/account_foreign_keys.go",
+    "symbol": "detachSQLiteAccountForeignKeys",
+    "detail": "SQL references table not migrated by core: pragma_table_info"
+  },
+  {
+    "rule": "C-6",
+    "path": "database/account_foreign_keys.go",
+    "symbol": "detachSQLiteAccountForeignKeys",
+    "detail": "SQL references table not migrated by core: sqlite_master"
+  },
+  {
+    "rule": "C-6",
+    "path": "database/account_foreign_keys.go",
+    "symbol": "detachSQLiteAccountForeignKeys",
+    "detail": "SQL references table not migrated by core: sqlite_master"
+  },
+  {
+    "rule": "C-6",
+    "path": "database/account_foreign_keys.go",
+    "symbol": "sqliteForeignKeyViolations",
+    "detail": "SQL references table not migrated by core: pragma_foreign_key_list"
+  },
+  {
+    "rule": "C-6",
+    "path": "database/owned.go",
+    "symbol": "tableOn",
+    "detail": "SQL references table not migrated by core: information_schema.tables"
+  },
+  {
+    "rule": "C-6",
+    "path": "database/owned.go",
+    "symbol": "tableOn",
+    "detail": "SQL references table not migrated by core: sqlite_master"
+  },
+  {
+    "rule": "C-6",
+    "path": "database/postgres_indexes.go",
+    "symbol": "schemaTarget.extension",
+    "detail": "SQL references table not migrated by core: pg_available_extensions"
+  },
+  {
+    "rule": "C-6",
+    "path": "database/postgres_indexes.go",
+    "symbol": "schemaTarget.extension",
+    "detail": "SQL references table not migrated by core: pg_extension"
+  },
+  {
+    "rule": "C-6",
+    "path": "database/postgres_indexes.go",
+    "symbol": "schemaTarget.extension",
+    "detail": "SQL references table not migrated by core: pg_namespace"
+  },
+  {
+    "rule": "C-6",
+    "path": "database/schema_columns.go",
+    "symbol": "ColumnExists",
+    "detail": "SQL references table not migrated by core: pragma_table_xinfo"
+  },
+  {
+    "rule": "C-6",
+    "path": "database/schema_indexes.go",
+    "symbol": "IndexExists",
+    "detail": "SQL references table not migrated by core: pragma_index_list"
+  },
+  {
+    "rule": "C-6",
+    "path": "http/featuretest/browser.go",
+    "symbol": "SeedBrowserTenant",
+    "detail": "SQL references table not migrated by core: member_permission_role"
+  },
+  {
+    "rule": "C-6",
+    "path": "http/featuretest/browser.go",
+    "symbol": "SeedBrowserTenant",
+    "detail": "SQL references table not migrated by core: member_permission_role"
+  },
+  {
+    "rule": "C-6",
+    "path": "http/featuretest/browser.go",
+    "symbol": "SeedBrowserTenant",
+    "detail": "SQL references table not migrated by core: member_permissions"
+  },
+  {
+    "rule": "C-6",
+    "path": "http/featuretest/browser.go",
+    "symbol": "SeedBrowserTenant",
+    "detail": "SQL references table not migrated by core: member_permissions"
+  },
+  {
+    "rule": "C-6",
+    "path": "http/featuretest/browser.go",
+    "symbol": "SeedBrowserTenant",
+    "detail": "SQL references table not migrated by core: member_roles"
+  },
+  {
+    "rule": "C-6",
+    "path": "http/featuretest/browser.go",
+    "symbol": "SeedBrowserTenant",
+    "detail": "SQL references table not migrated by core: tenants"
+  },
+  {
+    "rule": "C-6",
+    "path": "outbox/sqlite.go",
+    "symbol": "*SQLite.Acknowledge",
+    "detail": "SQL references table not migrated by core: core_sync_outbox"
+  },
+  {
+    "rule": "C-6",
+    "path": "outbox/sqlite.go",
+    "symbol": "*SQLite.Append",
+    "detail": "SQL references table not migrated by core: core_sync_outbox"
+  },
+  {
+    "rule": "C-6",
+    "path": "outbox/sqlite.go",
+    "symbol": "*SQLite.Migrate",
+    "detail": "SQL references table not migrated by core: core_sync_outbox"
+  },
+  {
+    "rule": "C-6",
+    "path": "outbox/sqlite.go",
+    "symbol": "*SQLite.Pending",
+    "detail": "SQL references table not migrated by core: core_sync_outbox"
+  },
+  {
+    "rule": "C-6",
+    "path": "session/database.go",
+    "symbol": "NewDatabase",
+    "detail": "SQL references table not migrated by core: SET"
+  },
+  {
+    "rule": "C-6",
+    "path": "workspace/database/entities/workspace.go",
+    "symbol": "MemberWorkspacePin.TableName",
+    "detail": "model references table not migrated by core: member_workspace_pins"
+  },
+  {
+    "rule": "C-6",
+    "path": "workspace/database/entities/workspace.go",
+    "symbol": "MemberWorkspaceVisit.TableName",
+    "detail": "model references table not migrated by core: member_workspace_visits"
+  }
+]

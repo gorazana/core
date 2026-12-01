@@ -1,0 +1,51 @@
+- rule: B-1
+  path: testing/archtest/rules_names.go
+  symbol: abfBusinessWord
+  reason: The detector must spell the forbidden words it recognizes; these are rule definitions, not runtime contracts.
+  owner: C2
+  removal_step: "24: review guardrail vocabulary after the surface freeze"
+- rule: B-1
+  path: testing/archtest/rules_names.go
+  symbol: "*audit.abfModuleKeyList"
+  reason: The detector identifies forbidden companion-key collections by their literal keys.
+  owner: C2
+  removal_step: "24: review detector inputs after removal of legacy key lists"
+- rule: B-1
+  path: testing/archtest/rules_ports.go
+  symbol: "*audit.portProviderImplementation"
+  reason: The provider-specific implementation detector needs the provider words it rejects.
+  owner: C2
+  removal_step: "24: review detector inputs after identity contract migration"
+- rule: B-1
+  path: testing/archtest/api/**
+  reason: Rule G-1 requires snapshots of retained legacy public packages, including their existing business names.
+  owner: C2
+  removal_step: "24: regenerate the accepted API inventory after authorized removals"
+- rule: B-2
+  path: testing/archtest/rules_names.go
+  symbol: abfForeignLiteral
+  reason: The foreign-route detector contains the exact route strings that it rejects in application code.
+  owner: C2
+  removal_step: "24: review foreign-route rule vocabulary"
+- rule: B-5
+  path: testing/archtest/rules_ports.go
+  symbol: "*audit.portFakes"
+  reason: This is the approved port-package inventory used to require fakes and contract tests, not a runtime module-key list.
+  owner: C2
+  removal_step: "24: reconcile the port inventory with the frozen surface"
+- rule: B-7
+  path: testing/archtest/rules_names.go
+  symbol: abfUnitWord
+  reason: The unit-kind detector must list the words it rejects; no unit taxonomy is implemented here.
+  owner: C2
+  removal_step: "24: review unit-kind rule vocabulary"
+- rule: F-3
+  path: testing/archtest/api/support
+  reason: The snapshot directory mirrors the retained public support package for G-1; it contains declarations, not an additional helper package.
+  owner: C2
+  removal_step: "24: regenerate snapshots after the support package moves"
+- rule: F-8
+  path: testing/archtest/api/ui/examples
+  reason: This is the API snapshot of existing examples, not a fixture location; the callable aliases remain until Phase F.
+  owner: C2
+  removal_step: "24: regenerate snapshots after example compatibility aliases are removed"

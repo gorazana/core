@@ -1,0 +1,32 @@
+[
+  {
+    "rule": "B-4",
+    "path": "workspace/database/migrations/20261108010000_create_workspace_preferences_tables.go",
+    "symbol": "*CreateWorkspacePreferencesTables.Up",
+    "detail": "migration creates a non-core table: workspace_pins"
+  },
+  {
+    "rule": "B-4",
+    "path": "workspace/database/migrations/20261108010000_create_workspace_preferences_tables.go",
+    "symbol": "*CreateWorkspacePreferencesTables.Up",
+    "detail": "migration creates a non-core table: workspace_visits"
+  },
+  {
+    "rule": "B-4",
+    "path": "workspace/database/migrations/20261112000000_create_workspace_settings_table.go",
+    "symbol": "*CreateWorkspaceSettingsTable.Up",
+    "detail": "migration creates a non-core table: workspace_settings"
+  },
+  {
+    "rule": "B-4",
+    "path": "workspace/database/migrations/tenant/workspace.go",
+    "symbol": "CreateTenantWorkspacePreferences",
+    "detail": "migration creates a table with a nonconstant name"
+  },
+  {
+    "rule": "B-4",
+    "path": "workspace/database/migrations/tenant/workspace.go",
+    "symbol": "CreateTenantWorkspaceSettings",
+    "detail": "migration creates a non-core table: member_workspace_settings"
+  }
+]

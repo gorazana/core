@@ -1,0 +1,5 @@
+package github.com/gorazana/core/settings
+func Bool(context.Context, string, bool) bool
+func Duration(context.Context, string, time.Duration) time.Duration
+func Int(context.Context, string, int) int
+func String(context.Context, string, string) string

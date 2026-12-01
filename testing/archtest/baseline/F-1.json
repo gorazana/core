@@ -1,0 +1,8 @@
+[
+  {
+    "rule": "F-1",
+    "path": "embed.go",
+    "symbol": "path",
+    "detail": "only core.go may contain Go source at the repository root"
+  }
+]

@@ -1,0 +1,19 @@
+package github.com/gorazana/core/workspace/http/controllers
+field-order WorkspaceController:
+func NewWorkspaceController(*github.com/gorazana/core/workspace/usecases.Workspace) *github.com/gorazana/core/workspace/http/controllers.WorkspaceController
+method *WorkspaceController.App(github.com/goravel/framework/contracts/http.Context) github.com/goravel/framework/contracts/http.Response
+method *WorkspaceController.Apps(github.com/goravel/framework/contracts/http.Context) github.com/goravel/framework/contracts/http.Response
+method *WorkspaceController.Arrange(github.com/goravel/framework/contracts/http.Context) github.com/goravel/framework/contracts/http.Response
+method *WorkspaceController.Help(github.com/goravel/framework/contracts/http.Context) github.com/goravel/framework/contracts/http.Response
+method *WorkspaceController.Home(github.com/goravel/framework/contracts/http.Context) github.com/goravel/framework/contracts/http.Response
+method *WorkspaceController.HomeApp(github.com/goravel/framework/contracts/http.Context) github.com/goravel/framework/contracts/http.Response
+method *WorkspaceController.Pin(github.com/goravel/framework/contracts/http.Context) github.com/goravel/framework/contracts/http.Response
+method *WorkspaceController.SaveSettings(github.com/goravel/framework/contracts/http.Context) github.com/goravel/framework/contracts/http.Response
+method *WorkspaceController.Search(github.com/goravel/framework/contracts/http.Context) github.com/goravel/framework/contracts/http.Response
+method *WorkspaceController.Settings(github.com/goravel/framework/contracts/http.Context) github.com/goravel/framework/contracts/http.Response
+method *WorkspaceController.Sidebar(github.com/goravel/framework/contracts/http.Context) github.com/goravel/framework/contracts/http.Response
+method *WorkspaceController.TableColumns(github.com/goravel/framework/contracts/http.Context) github.com/goravel/framework/contracts/http.Response
+method *WorkspaceController.TablePageSize(github.com/goravel/framework/contracts/http.Context) github.com/goravel/framework/contracts/http.Response
+method *WorkspaceController.Tenant(github.com/goravel/framework/contracts/http.Context) github.com/goravel/framework/contracts/http.Response
+method *WorkspaceController.Theme(github.com/goravel/framework/contracts/http.Context) github.com/goravel/framework/contracts/http.Response
+type WorkspaceController struct

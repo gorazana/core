@@ -1,0 +1,6 @@
+package github.com/gorazana/core/profiles
+field Profile.Core string `json:"core"`
+field Profile.Packages []string `json:"packages"`
+field-order Profile: Core, Packages
+func Load(string) (github.com/gorazana/core/profiles.Profile, error)
+type Profile struct

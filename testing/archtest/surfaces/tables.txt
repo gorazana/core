@@ -1,0 +1,7 @@
+member_workspace_pins
+member_workspace_settings
+member_workspace_visits
+sessions
+workspace_pins
+workspace_settings
+workspace_visits

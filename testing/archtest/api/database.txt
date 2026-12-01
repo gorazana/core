@@ -1,0 +1,133 @@
+package github.com/gorazana/core/database
+const DefaultConnectionWait time.Duration = 4000000000
+const DefaultPGConnectTimeout untyped int = 5
+const DefaultPGIdleInTransaction untyped int = 10000
+const DefaultPoolIdleTime untyped int = 3600
+const DefaultPoolMaxIdle untyped int = 5
+const DefaultPoolMaxLifetime untyped int = 1800
+const DefaultPoolMaxOpen untyped int = 20
+const FailureLogKeys untyped int = 512
+const FailureLogWindow time.Duration = 60000000000
+const LikeEscape untyped string = "ESCAPE '\\'"
+field PostgresIndex.Definition string
+field PostgresIndex.Name string
+field PostgresIndex.Table string
+field PostgresIndex.Trigram bool
+field QueryReport.Duplicates int `json:"duplicates"`
+field QueryReport.Repeated int `json:"repeated"`
+field QueryReport.Statements int `json:"statements"`
+field QueryReport.Top []github.com/gorazana/core/database.QueryShape `json:"top,omitempty"`
+field QueryShape.Count int `json:"count"`
+field QueryShape.SQL string `json:"sql"`
+field Runtime.ClientCheckMS int
+field Runtime.ConnectTimeoutS int
+field Runtime.ConnectionWait time.Duration
+field Runtime.IdleInTransactionMS int
+field TenantColumn.TenantID uint `gorm:"column:tenant_id;primaryKey;autoIncrement:false"`
+field TenantDB.TenantID uint
+field-order Limiter:
+field-order PostgresIndex: Name, Table, Definition, Trigram
+field-order QueryCounter:
+field-order QueryReport: Statements, Duplicates, Repeated, Top
+field-order QueryShape: SQL, Count
+field-order RequestFailures:
+field-order Runtime: ConnectionWait, ConnectTimeoutS, IdleInTransactionMS, ClientCheckMS
+field-order TenantColumn: TenantID
+field-order TenantDB: TenantID
+func Aborted(context.Context, error) bool
+func AddConnection(github.com/goravel/framework/contracts/config.Config, string, map[string]any) bool
+func Classify(error) error
+func ColumnExists(github.com/goravel/framework/contracts/database/schema.Schema, string, string) (bool, error)
+func ConnectionNames(github.com/goravel/framework/contracts/config.Config) []string
+func ConnectionProfile(github.com/goravel/framework/contracts/config.Config, string) (map[string]any, bool)
+func ConnectionString(github.com/goravel/framework/contracts/config.Config, string, string, ...string) string
+func ConnectionValue(github.com/goravel/framework/contracts/config.Config, string, string, ...any) any
+func CountOrDelete(github.com/goravel/framework/contracts/database/orm.Query, any, bool) (int64, error)
+func CurrentRuntime() github.com/gorazana/core/database.Runtime
+func DefaultRuntime() github.com/gorazana/core/database.Runtime
+func DefaultSQLiteDatabase(func(key string) string) string
+func DetachAccountForeignKeys(github.com/goravel/framework/contracts/database/schema.Schema, string) error
+func DropIndexes(github.com/goravel/framework/contracts/database/schema.Schema, string, ...[]string) error
+func DropPostgresIndexes(github.com/goravel/framework/contracts/database/schema.Schema, ...github.com/gorazana/core/database.PostgresIndex) error
+func EnableQueryAudit(bool)
+func EnsureIndexes(github.com/goravel/framework/contracts/database/schema.Schema, string, ...[]string) error
+func EnsurePostgresIndexes(github.com/goravel/framework/contracts/database/schema.Schema, ...github.com/gorazana/core/database.PostgresIndex) error
+func FailuresFrom(context.Context) *github.com/gorazana/core/database.RequestFailures
+func FailuresKey() any
+func HasConnection(github.com/goravel/framework/contracts/config.Config, string) bool
+func HasLandlordTable(github.com/goravel/framework/contracts/database/orm.Query, string) (bool, error)
+func IndexExists(github.com/goravel/framework/contracts/database/schema.Schema, string, string) (bool, error)
+func IndexName(github.com/goravel/framework/contracts/database/schema.Schema, string, ...string) string
+func IsCanceled(error) bool
+func IsUnavailable(error) bool
+func IsUniqueViolation(error) bool
+func Kind(error) string
+func LandlordPool(func(key string, def any) any) map[string]any
+func LikePattern(string) string
+func LockConnections() func()
+func NewLimiter(time.Duration, int, func() time.Time) *github.com/gorazana/core/database.Limiter
+func NewQueryCounter() *github.com/gorazana/core/database.QueryCounter
+func NewRequestFailures() *github.com/gorazana/core/database.RequestFailures
+func NewTenantDB(uint, string, github.com/goravel/framework/contracts/database/orm.Query, func(fn func(github.com/goravel/framework/contracts/database/orm.Query) error) error) github.com/gorazana/core/database.TenantDB
+func NormalizeColumnType(string) string
+func OwnedApp(string, github.com/gorazana/core/contracts.ModulePurge) (string, []any)
+func OwnedBy(string, github.com/gorazana/core/contracts.ModulePurge) (string, []any)
+func PageTotal(int, int, int, func() (int64, error)) (int, error)
+func PoolSetting(any, int, int) int
+func Postgres(string) (github.com/goravel/framework/contracts/database/driver.Driver, error)
+func PostgresPlaceholders(string) string
+func PrepareSQLite(string, string, bool) (bool, error)
+func PurgeLandlordTable(func() github.com/goravel/framework/contracts/database/orm.Query, string, any, github.com/gorazana/core/contracts.ModulePurge, bool) (int64, error)
+func PurgeTenantTable(github.com/gorazana/core/database.TenantDB, string, github.com/gorazana/core/database.TenantOwned, github.com/gorazana/core/contracts.ModulePurge, bool) (int64, error)
+func QueryAuditEnabled() bool
+func QueryCounterFrom(context.Context) (*github.com/gorazana/core/database.QueryCounter, bool)
+func QueryCounterKey() any
+func Resilient(github.com/goravel/framework/contracts/database/driver.Driver) github.com/goravel/framework/contracts/database/driver.Driver
+func RuntimeFrom(func(key string, def any) any) github.com/gorazana/core/database.Runtime
+func SafeOrm(github.com/goravel/framework/contracts/database/orm.Orm) github.com/goravel/framework/contracts/database/orm.Orm
+func SetFailureLog(github.com/gorazana/core/database.FailureLog)
+func SetRuntime(github.com/gorazana/core/database.Runtime)
+func Sqlite(string) (github.com/goravel/framework/contracts/database/driver.Driver, error)
+func StatementShape(string) string
+func TrigramIndex(string, string, string) github.com/gorazana/core/database.PostgresIndex
+func ValidColumnType(string) bool
+func WithQueryCounter(context.Context) (context.Context, *github.com/gorazana/core/database.QueryCounter)
+func WithRequestFailures(context.Context) (context.Context, *github.com/gorazana/core/database.RequestFailures)
+func WithRuntimeParams(string, github.com/gorazana/core/database.Runtime) string
+method *Limiter.Allow(string) (bool, int)
+method *Limiter.Len() int
+method *QueryCounter.Record(string, string)
+method *QueryCounter.Report() github.com/gorazana/core/database.QueryReport
+method *QueryCounter.Statements() []string
+method *RequestFailures.CloseHeld()
+method *RequestFailures.Err() error
+method *RequestFailures.LogOnce() bool
+method *RequestFailures.Mark(error)
+method *RequestFailures.Once(string) bool
+method TenantColumn.GlobalScopes() map[string]func(github.com/goravel/framework/contracts/database/orm.Query) github.com/goravel/framework/contracts/database/orm.Query
+method TenantColumn.OwnerTenant() uint
+method TenantDB.Context() context.Context
+method TenantDB.Create(any) error
+method TenantDB.Exec(string, ...any) (*github.com/goravel/framework/contracts/database/db.Result, error)
+method TenantDB.HasTable(string) (bool, error)
+method TenantDB.Model(github.com/gorazana/core/database.TenantOwned) github.com/goravel/framework/contracts/database/orm.Query
+method TenantDB.Name(string) string
+method TenantDB.Raw(string, ...any) github.com/goravel/framework/contracts/database/orm.Query
+method TenantDB.Save(any) error
+method TenantDB.Table(string) github.com/goravel/framework/contracts/database/orm.Query
+method TenantDB.Transaction(func(tx github.com/gorazana/core/database.TenantDB) error) error
+method TenantDB.WithContext(context.Context) (github.com/gorazana/core/database.TenantDB, error)
+type FailureLog interface{Warningf(ctx context.Context, format string, args ...any)}
+type Limiter struct
+type PostgresIndex struct
+type QueryCounter struct
+type QueryReport struct
+type QueryShape struct
+type RequestFailures struct
+type Runtime struct
+type TenantColumn struct
+type TenantDB struct
+type TenantOwned interface{OwnerTenant() uint}
+var ErrConnectionWait error
+var ErrScopeChanged error
+var ErrTenantMismatch error

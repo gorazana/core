@@ -1,0 +1,2 @@
+package github.com/gorazana/core/workspace/workspacetest
+func Apps() []github.com/gorazana/core/contracts.WorkspaceApp

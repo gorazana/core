@@ -1,0 +1,1262 @@
+[
+  {
+    "rule": "B-7",
+    "path": "console/demo_seed.go",
+    "symbol": "*DemoSeed.Description",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/demo_seed.go",
+    "symbol": "*DemoSeed.Extend",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/demo_seed.go",
+    "symbol": "*DemoSeed.Extend",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/demo_seed.go",
+    "symbol": "*DemoSeed.Handle",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/demo_seed.go",
+    "symbol": "*DemoSeed.Handle",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/demo_seed.go",
+    "symbol": "demoTenant",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/demo_seed.go",
+    "symbol": "demoTenant",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/module_purge.go",
+    "symbol": "*ModulePurge.Extend",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/module_purge.go",
+    "symbol": "retirePurged",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/module_purge.go",
+    "symbol": "retirePurged",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/module_upgrade.go",
+    "symbol": "*ModuleUpdate.Extend",
+    "detail": "unit-kind literal word: branch"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/moduletools/moduleops/fetch.go",
+    "symbol": "validGitSource",
+    "detail": "unit-kind literal word: branch"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/moduletools/purge/purge.go",
+    "symbol": "*runner.apply",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/moduletools/purge/purge.go",
+    "symbol": "*runner.apply",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/moduletools/purge/purge.go",
+    "symbol": "*runner.apply",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/moduletools/purge/purge.go",
+    "symbol": "*runner.apply",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/moduletools/purge/purge.go",
+    "symbol": "*runner.apply",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/moduletools/purge/purge.go",
+    "symbol": "*runner.preconditions",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/moduletools/purge/purge.go",
+    "symbol": "*runner.preconditions",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/moduletools/purge/purge.go",
+    "symbol": "*runner.printPlan",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/moduletools/purge/purge.go",
+    "symbol": "*runner.printPlan",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/moduletools/purge/purge.go",
+    "symbol": "*runner.printPlan",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/moduletools/purge/purge.go",
+    "symbol": "*runner.snapshot",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/moduletools/purge/purge.go",
+    "symbol": "*runner.snapshot",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/moduletools/purge/purge.go",
+    "symbol": "*runner.snapshot",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/moduletools/setup/plan.go",
+    "symbol": "BuildPlan",
+    "detail": "unit-kind identifier: OrganisationMode"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/moduletools/setup/plan.go",
+    "symbol": "BuildPlan",
+    "detail": "unit-kind identifier: OrganisationMode"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/moduletools/setup/plan.go",
+    "symbol": "BuildPlan",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/moduletools/setup/plan.go",
+    "symbol": "EnvValues",
+    "detail": "unit-kind identifier: OrganisationMode"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/moduletools/setup/plan.go",
+    "symbol": "EnvValues",
+    "detail": "unit-kind identifier: OrganisationMode"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/moduletools/setup/plan.go",
+    "symbol": "EnvValues",
+    "detail": "unit-kind identifier: OrganisationMode"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/moduletools/setup/plan.go",
+    "symbol": "EnvValues",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/moduletools/setup/text.go",
+    "symbol": "catalogue",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/moduletools/setup/text.go",
+    "symbol": "init",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/moduletools/setup/text.go",
+    "symbol": "init",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/moduletools/setup/wizard.go",
+    "symbol": "*Wizard.defaults",
+    "detail": "unit-kind identifier: OrganisationMode"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/moduletools/setup/wizard.go",
+    "symbol": "*Wizard.defaults",
+    "detail": "unit-kind identifier: OrganisationMode"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/moduletools/setup/wizard.go",
+    "symbol": "*Wizard.defaults",
+    "detail": "unit-kind identifier: OrganisationMode"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/moduletools/setup/wizard.go",
+    "symbol": "*Wizard.defaults",
+    "detail": "unit-kind identifier: OrganisationMode"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/moduletools/setup/wizard.go",
+    "symbol": "*Wizard.defaults",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/moduletools/setup/wizard.go",
+    "symbol": "*Wizard.defaults",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/moduletools/setup/wizard.go",
+    "symbol": "*Wizard.done",
+    "detail": "unit-kind identifier: OrganisationMode"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/moduletools/setup/wizard.go",
+    "symbol": "*Wizard.guardDatabase",
+    "detail": "unit-kind identifier: OrganisationMode"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/moduletools/setup/wizard.go",
+    "symbol": "*Wizard.guardDatabase",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/moduletools/setup/wizard.go",
+    "symbol": "*Wizard.guardDatabase",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/moduletools/setup/wizard.go",
+    "symbol": "*Wizard.identity",
+    "detail": "unit-kind identifier: OrganisationMode"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/moduletools/setup/wizard.go",
+    "symbol": "*Wizard.identity",
+    "detail": "unit-kind identifier: OrganisationMode"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/moduletools/setup/wizard.go",
+    "symbol": "*Wizard.identity",
+    "detail": "unit-kind identifier: OrganisationMode"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/moduletools/setup/wizard.go",
+    "symbol": "*Wizard.identity",
+    "detail": "unit-kind identifier: OrganisationMode"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/moduletools/setup/wizard.go",
+    "symbol": "*Wizard.identity",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/moduletools/setup/wizard.go",
+    "symbol": "*Wizard.identity",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/moduletools/setup/wizard.go",
+    "symbol": "*Wizard.identity",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/moduletools/setup/wizard.go",
+    "symbol": "*Wizard.identity",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/moduletools/setup/wizard.go",
+    "symbol": "*Wizard.identity",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/moduletools/setup/wizard.go",
+    "symbol": "*Wizard.organisationDetails",
+    "detail": "unit-kind identifier: OrganisationMode"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/moduletools/setup/wizard.go",
+    "symbol": "*Wizard.organisationDetails",
+    "detail": "unit-kind identifier: organisationDetails"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/moduletools/setup/wizard.go",
+    "symbol": "*Wizard.organisationDetails",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/moduletools/setup/wizard.go",
+    "symbol": "*Wizard.review",
+    "detail": "unit-kind identifier: OrganisationMode"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/moduletools/setup/wizard.go",
+    "symbol": "*Wizard.review",
+    "detail": "unit-kind identifier: organisationDetails"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/moduletools/setup/wizard.go",
+    "symbol": "*Wizard.runOptions",
+    "detail": "unit-kind identifier: OrganisationMode"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/moduletools/setup/wizard.go",
+    "symbol": "*Wizard.runOptions",
+    "detail": "unit-kind identifier: organisationDetails"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/moduletools/setup/wizard.go",
+    "symbol": "*Wizard.summary",
+    "detail": "unit-kind identifier: OrganisationMode"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/moduletools/setup/wizard.go",
+    "symbol": "*Wizard.summary",
+    "detail": "unit-kind identifier: OrganisationMode"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/moduletools/setup/wizard.go",
+    "symbol": "*Wizard.summary",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/moduletools/setup/wizard.go",
+    "symbol": "*Wizard.summary",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/moduletools/setup/wizard.go",
+    "symbol": "*Wizard.summary",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/moduletools/setup/wizard.go",
+    "symbol": "Answers",
+    "detail": "unit-kind identifier: OrganisationMode"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/moduletools/setup/wizard.go",
+    "symbol": "Wizard",
+    "detail": "unit-kind identifier: OrganisationMode"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/starter_init.go",
+    "symbol": "*StarterInit.Extend",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/starter_init.go",
+    "symbol": "*StarterInit.Extend",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/starter_init.go",
+    "symbol": "*StarterInit.Extend",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/starter_init.go",
+    "symbol": "*StarterInit.Extend",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/starter_init.go",
+    "symbol": "*StarterInit.Extend",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/starter_init.go",
+    "symbol": "*StarterInit.Extend",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/starter_init.go",
+    "symbol": "*StarterInit.Handle",
+    "detail": "unit-kind identifier: OrganisationMode"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/starter_init.go",
+    "symbol": "*StarterInit.Handle",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/starter_init.go",
+    "symbol": "*StarterInit.Handle",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/starter_init.go",
+    "symbol": "*StarterInit.fromOptions",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/starter_init.go",
+    "symbol": "*StarterInit.fromOptions",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/starter_init.go",
+    "symbol": "*StarterInit.fromOptions",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/starter_init.go",
+    "symbol": "*StarterInit.fromOptions",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/starter_init.go",
+    "symbol": "*StarterInit.fromOptions",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/starter_init.go",
+    "symbol": "*StarterInit.fromOptions",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/starter_init.go",
+    "symbol": "*StarterInit.fromOptions",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/starter_init.go",
+    "symbol": "*StarterInit.fromOptions",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/starter_init.go",
+    "symbol": "*StarterInit.fromOptions",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/starter_init.go",
+    "symbol": "*StarterInit.fromOptions",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/starter_init.go",
+    "symbol": "*StarterInit.fromOptions",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/starter_init.go",
+    "symbol": "*StarterInit.fromOptions",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/starter_init.go",
+    "symbol": "*StarterInit.fromOptions",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/starter_init.go",
+    "symbol": "*StarterInit.fromOptions",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/starter_init.go",
+    "symbol": "*StarterInit.fromOptions",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/starter_init.go",
+    "symbol": "*StarterInit.fromOptions",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/starter_init.go",
+    "symbol": "*StarterInit.fromOptions",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/starter_init.go",
+    "symbol": "*StarterInit.fromOptions",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/starter_init.go",
+    "symbol": "*StarterInit.fromOptions",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/starter_init.go",
+    "symbol": "*StarterInit.fromOptions",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/starter_init.go",
+    "symbol": "*StarterInit.fromOptions",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/starter_init.go",
+    "symbol": "*StarterInit.fromOptions",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/starter_init.go",
+    "symbol": "*StarterInit.fromOptions",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/starter_init.go",
+    "symbol": "*StarterInit.fromOptions",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/starter_init.go",
+    "symbol": "*StarterInit.fromOptions",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/starter_init.go",
+    "symbol": "*StarterInit.fromOptions",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/starter_init.go",
+    "symbol": "*StarterInit.fromOptions",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/starter_init.go",
+    "symbol": "*StarterInit.fromOptions",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/starter_init.go",
+    "symbol": "*StarterInit.fromOptions",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "console/starter_init.go",
+    "symbol": "*StarterInit.fromOptions",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "contracts/directory.go",
+    "symbol": "DirectoryDepartment",
+    "detail": "unit-kind identifier: DirectoryDepartment"
+  },
+  {
+    "rule": "B-7",
+    "path": "contracts/directory.go",
+    "symbol": "DirectoryDepartment",
+    "detail": "unit-kind literal word: department"
+  },
+  {
+    "rule": "B-7",
+    "path": "contracts/directory.go",
+    "symbol": "DirectoryExternalOrganisations",
+    "detail": "unit-kind identifier: DirectoryOrganisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "contracts/directory.go",
+    "symbol": "DirectoryExternalOrganisations",
+    "detail": "unit-kind identifier: DirectoryOrganisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "contracts/directory.go",
+    "symbol": "DirectoryKindExternalOrganisation",
+    "detail": "unit-kind identifier: DirectoryKindExternalOrganisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "contracts/directory.go",
+    "symbol": "DirectoryKindExternalOrganisation",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "contracts/directory.go",
+    "symbol": "DirectoryKindOrganisation",
+    "detail": "unit-kind identifier: DirectoryKindOrganisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "contracts/directory.go",
+    "symbol": "DirectoryKindOrganisation",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "contracts/directory.go",
+    "symbol": "DirectoryKindTeam",
+    "detail": "unit-kind identifier: DirectoryKindTeam"
+  },
+  {
+    "rule": "B-7",
+    "path": "contracts/directory.go",
+    "symbol": "DirectoryKindTeam",
+    "detail": "unit-kind literal word: team"
+  },
+  {
+    "rule": "B-7",
+    "path": "contracts/directory.go",
+    "symbol": "DirectoryOrganisation",
+    "detail": "unit-kind identifier: DirectoryOrganisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "contracts/directory.go",
+    "symbol": "DirectoryOrganisationScope",
+    "detail": "unit-kind identifier: DirectoryOrganisationScope"
+  },
+  {
+    "rule": "B-7",
+    "path": "contracts/directory.go",
+    "symbol": "DirectoryOrganisationScope",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "contracts/directory.go",
+    "symbol": "DirectoryOrganisationWrite",
+    "detail": "unit-kind identifier: DirectoryOrganisationWrite"
+  },
+  {
+    "rule": "B-7",
+    "path": "contracts/directory.go",
+    "symbol": "DirectoryOrganisationWrite",
+    "detail": "unit-kind identifier: OrganisationID"
+  },
+  {
+    "rule": "B-7",
+    "path": "contracts/directory.go",
+    "symbol": "DirectoryScopeChoices",
+    "detail": "unit-kind identifier: DirectoryOrganisationScope"
+  },
+  {
+    "rule": "B-7",
+    "path": "contracts/directory.go",
+    "symbol": "DirectoryScopeChoices",
+    "detail": "unit-kind identifier: DirectoryTeamScope"
+  },
+  {
+    "rule": "B-7",
+    "path": "contracts/directory.go",
+    "symbol": "DirectorySite",
+    "detail": "unit-kind identifier: OrganisationID"
+  },
+  {
+    "rule": "B-7",
+    "path": "contracts/directory.go",
+    "symbol": "DirectoryTeam",
+    "detail": "unit-kind identifier: DirectoryTeam"
+  },
+  {
+    "rule": "B-7",
+    "path": "contracts/directory.go",
+    "symbol": "DirectoryTeamMemberEnd",
+    "detail": "unit-kind identifier: DirectoryTeamMemberEnd"
+  },
+  {
+    "rule": "B-7",
+    "path": "contracts/directory.go",
+    "symbol": "DirectoryTeamMemberEnd",
+    "detail": "unit-kind identifier: Team"
+  },
+  {
+    "rule": "B-7",
+    "path": "contracts/directory.go",
+    "symbol": "DirectoryTeamMemberWrite",
+    "detail": "unit-kind identifier: DirectoryTeamMemberWrite"
+  },
+  {
+    "rule": "B-7",
+    "path": "contracts/directory.go",
+    "symbol": "DirectoryTeamMemberWrite",
+    "detail": "unit-kind identifier: Team"
+  },
+  {
+    "rule": "B-7",
+    "path": "contracts/directory.go",
+    "symbol": "DirectoryTeamRoster",
+    "detail": "unit-kind identifier: AudienceTeamOwners"
+  },
+  {
+    "rule": "B-7",
+    "path": "contracts/directory.go",
+    "symbol": "DirectoryTeamRoster",
+    "detail": "unit-kind identifier: DirectoryTeamRoster"
+  },
+  {
+    "rule": "B-7",
+    "path": "contracts/directory.go",
+    "symbol": "DirectoryTeamRoster",
+    "detail": "unit-kind identifier: TeamOwners"
+  },
+  {
+    "rule": "B-7",
+    "path": "contracts/directory.go",
+    "symbol": "DirectoryTeamRoster",
+    "detail": "unit-kind identifier: teamID"
+  },
+  {
+    "rule": "B-7",
+    "path": "contracts/directory.go",
+    "symbol": "DirectoryTeamRoster",
+    "detail": "unit-kind identifier: teamID"
+  },
+  {
+    "rule": "B-7",
+    "path": "contracts/directory.go",
+    "symbol": "DirectoryTeamScope",
+    "detail": "unit-kind identifier: DirectoryTeamScope"
+  },
+  {
+    "rule": "B-7",
+    "path": "contracts/directory.go",
+    "symbol": "DirectoryTeamScope",
+    "detail": "unit-kind literal word: team"
+  },
+  {
+    "rule": "B-7",
+    "path": "contracts/directory.go",
+    "symbol": "DirectoryTeamWrite",
+    "detail": "unit-kind identifier: DirectoryTeamWrite"
+  },
+  {
+    "rule": "B-7",
+    "path": "contracts/directory.go",
+    "symbol": "DirectoryTeamWrite",
+    "detail": "unit-kind identifier: TeamID"
+  },
+  {
+    "rule": "B-7",
+    "path": "contracts/directory.go",
+    "symbol": "DirectoryTeamWrites",
+    "detail": "unit-kind identifier: AddTeamMember"
+  },
+  {
+    "rule": "B-7",
+    "path": "contracts/directory.go",
+    "symbol": "DirectoryTeamWrites",
+    "detail": "unit-kind identifier: DirectoryTeamMemberEnd"
+  },
+  {
+    "rule": "B-7",
+    "path": "contracts/directory.go",
+    "symbol": "DirectoryTeamWrites",
+    "detail": "unit-kind identifier: DirectoryTeamMemberWrite"
+  },
+  {
+    "rule": "B-7",
+    "path": "contracts/directory.go",
+    "symbol": "DirectoryTeamWrites",
+    "detail": "unit-kind identifier: DirectoryTeamWrite"
+  },
+  {
+    "rule": "B-7",
+    "path": "contracts/directory.go",
+    "symbol": "DirectoryTeamWrites",
+    "detail": "unit-kind identifier: DirectoryTeamWrites"
+  },
+  {
+    "rule": "B-7",
+    "path": "contracts/directory.go",
+    "symbol": "DirectoryTeamWrites",
+    "detail": "unit-kind identifier: EndTeamMember"
+  },
+  {
+    "rule": "B-7",
+    "path": "contracts/directory.go",
+    "symbol": "DirectoryTeamWrites",
+    "detail": "unit-kind identifier: WriteTeam"
+  },
+  {
+    "rule": "B-7",
+    "path": "contracts/directory.go",
+    "symbol": "DirectoryUnitOrganisation",
+    "detail": "unit-kind identifier: DirectoryUnitOrganisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "contracts/directory.go",
+    "symbol": "DirectoryUnitOrganisation",
+    "detail": "unit-kind identifier: OrganisationID"
+  },
+  {
+    "rule": "B-7",
+    "path": "contracts/directory.go",
+    "symbol": "DirectoryUnitScope",
+    "detail": "unit-kind identifier: OrganisationID"
+  },
+  {
+    "rule": "B-7",
+    "path": "contracts/directory.go",
+    "symbol": "DirectoryWrites",
+    "detail": "unit-kind identifier: DirectoryOrganisationWrite"
+  },
+  {
+    "rule": "B-7",
+    "path": "contracts/directory.go",
+    "symbol": "DirectoryWrites",
+    "detail": "unit-kind identifier: WriteOrganisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "contracts/directory.go",
+    "symbol": "OrganisationDirectory",
+    "detail": "unit-kind identifier: DirectoryOrganisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "contracts/directory.go",
+    "symbol": "OrganisationDirectory",
+    "detail": "unit-kind identifier: DirectoryUnitOrganisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "contracts/directory.go",
+    "symbol": "OrganisationDirectory",
+    "detail": "unit-kind identifier: OrganisationDirectory"
+  },
+  {
+    "rule": "B-7",
+    "path": "contracts/directory.go",
+    "symbol": "OrganisationDirectory",
+    "detail": "unit-kind identifier: UnitOrganisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "contracts/directory.go",
+    "symbol": "OrganisationExists",
+    "detail": "unit-kind identifier: OrganisationExists"
+  },
+  {
+    "rule": "B-7",
+    "path": "contracts/directory.go",
+    "symbol": "OrganisationExists",
+    "detail": "unit-kind identifier: OrganisationExists"
+  },
+  {
+    "rule": "B-7",
+    "path": "contracts/directory.go",
+    "symbol": "OrganisationExists",
+    "detail": "unit-kind identifier: organisationID"
+  },
+  {
+    "rule": "B-7",
+    "path": "contracts/directory.go",
+    "symbol": "StaffingDirectory",
+    "detail": "unit-kind identifier: DirectoryTeam"
+  },
+  {
+    "rule": "B-7",
+    "path": "contracts/directory.go",
+    "symbol": "StaffingDirectory",
+    "detail": "unit-kind identifier: OrganisationDirectory"
+  },
+  {
+    "rule": "B-7",
+    "path": "contracts/directory.go",
+    "symbol": "StaffingDirectory",
+    "detail": "unit-kind identifier: TeamMembers"
+  },
+  {
+    "rule": "B-7",
+    "path": "contracts/pipelines/targets.go",
+    "symbol": "SubjectOrganisation",
+    "detail": "unit-kind identifier: SubjectOrganisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "contracts/pipelines/targets.go",
+    "symbol": "SubjectOrganisation",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "contracts/services/participants.go",
+    "symbol": "ParticipantGroupCatalogue",
+    "detail": "unit-kind identifier: teamID"
+  },
+  {
+    "rule": "B-7",
+    "path": "contracts/services/participants.go",
+    "symbol": "ParticipantGroupFact",
+    "detail": "unit-kind identifier: TeamID"
+  },
+  {
+    "rule": "B-7",
+    "path": "contracts/services/servicestest/servicestest.go",
+    "symbol": "SeedParticipants",
+    "detail": "unit-kind literal word: team"
+  },
+  {
+    "rule": "B-7",
+    "path": "contracts/services/servicestest/servicestest.go",
+    "symbol": "SeedParticipants",
+    "detail": "unit-kind literal word: team"
+  },
+  {
+    "rule": "B-7",
+    "path": "contracts/services/servicestest/servicestest.go",
+    "symbol": "SeedParticipants",
+    "detail": "unit-kind literal word: team"
+  },
+  {
+    "rule": "B-7",
+    "path": "contracts/settings.go",
+    "symbol": "OrganisationCountrySetting",
+    "detail": "unit-kind identifier: OrganisationCountrySetting"
+  },
+  {
+    "rule": "B-7",
+    "path": "contracts/settings.go",
+    "symbol": "OrganisationCountrySetting",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "contracts/settings.go",
+    "symbol": "OrganisationCurrencySetting",
+    "detail": "unit-kind identifier: OrganisationCurrencySetting"
+  },
+  {
+    "rule": "B-7",
+    "path": "contracts/settings.go",
+    "symbol": "OrganisationCurrencySetting",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "contracts/settings.go",
+    "symbol": "OrganisationLanguagesSetting",
+    "detail": "unit-kind identifier: OrganisationLanguagesSetting"
+  },
+  {
+    "rule": "B-7",
+    "path": "contracts/settings.go",
+    "symbol": "OrganisationLanguagesSetting",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "contracts/settings.go",
+    "symbol": "OrganisationProfile",
+    "detail": "unit-kind identifier: OrganisationProfile"
+  },
+  {
+    "rule": "B-7",
+    "path": "contracts/settings.go",
+    "symbol": "OrganisationProfileBinding",
+    "detail": "unit-kind identifier: OrganisationProfileBinding"
+  },
+  {
+    "rule": "B-7",
+    "path": "contracts/settings.go",
+    "symbol": "OrganisationProfileBinding",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "contracts/settings.go",
+    "symbol": "OrganisationProfileWriter",
+    "detail": "unit-kind identifier: OrganisationProfileWriter"
+  },
+  {
+    "rule": "B-7",
+    "path": "contracts/settings.go",
+    "symbol": "OrganisationProfiles",
+    "detail": "unit-kind identifier: OrganisationProfile"
+  },
+  {
+    "rule": "B-7",
+    "path": "contracts/settings.go",
+    "symbol": "OrganisationProfiles",
+    "detail": "unit-kind identifier: OrganisationProfiles"
+  },
+  {
+    "rule": "B-7",
+    "path": "contracts/settings.go",
+    "symbol": "OrganisationTimeZoneSetting",
+    "detail": "unit-kind identifier: OrganisationTimeZoneSetting"
+  },
+  {
+    "rule": "B-7",
+    "path": "contracts/settings.go",
+    "symbol": "OrganisationTimeZoneSetting",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "contracts/workflow.go",
+    "symbol": "AssignOrganisation",
+    "detail": "unit-kind identifier: AssignOrganisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "contracts/workflow.go",
+    "symbol": "AssignOrganisation",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "contracts/workflow.go",
+    "symbol": "AssignTeam",
+    "detail": "unit-kind identifier: AssignTeam"
+  },
+  {
+    "rule": "B-7",
+    "path": "contracts/workflow.go",
+    "symbol": "AssignTeam",
+    "detail": "unit-kind literal word: team"
+  },
+  {
+    "rule": "B-7",
+    "path": "http/app.go",
+    "symbol": "CurrentApp",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "internal/appinit/create.go",
+    "symbol": "create",
+    "detail": "unit-kind literal word: branch"
+  },
+  {
+    "rule": "B-7",
+    "path": "module/area_registries.go",
+    "symbol": "ErrNoPayrollRules",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "module/area_registries.go",
+    "symbol": "PayrollRulesFor",
+    "detail": "unit-kind identifier: OrganisationProfileBinding"
+  },
+  {
+    "rule": "B-7",
+    "path": "module/area_registries.go",
+    "symbol": "PayrollRulesFor",
+    "detail": "unit-kind identifier: OrganisationProfiles"
+  },
+  {
+    "rule": "B-7",
+    "path": "providers/core_provider.go",
+    "symbol": "*CoreProvider.Register",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "testbench/standins/config.go",
+    "symbol": "OrganisationID",
+    "detail": "unit-kind identifier: OrganisationID"
+  },
+  {
+    "rule": "B-7",
+    "path": "testbench/standins/module.go",
+    "symbol": "*migrate.Description",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "testbench/standins/module.go",
+    "symbol": "*scopeMiddleware.Handle",
+    "detail": "unit-kind identifier: OrganisationID"
+  },
+  {
+    "rule": "B-7",
+    "path": "testbench/standins/module.go",
+    "symbol": "*scopeMiddleware.Signature",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "testbench/standins/module.go",
+    "symbol": "Migrate",
+    "detail": "unit-kind identifier: OrganisationID"
+  },
+  {
+    "rule": "B-7",
+    "path": "testbench/standins/tenant.go",
+    "symbol": "Tenant.EnterTenant",
+    "detail": "unit-kind identifier: OrganisationID"
+  },
+  {
+    "rule": "B-7",
+    "path": "testbench/standins/tenant.go",
+    "symbol": "Tenant.ForUser",
+    "detail": "unit-kind identifier: OrganisationID"
+  },
+  {
+    "rule": "B-7",
+    "path": "testbench/standins/tenant.go",
+    "symbol": "Tenant.ForUser",
+    "detail": "unit-kind identifier: OrganisationID"
+  },
+  {
+    "rule": "B-7",
+    "path": "testbench/standins/tenant.go",
+    "symbol": "Tenant.ForUser",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "testbench/standins/tenant.go",
+    "symbol": "Tenant.Select",
+    "detail": "unit-kind identifier: OrganisationID"
+  },
+  {
+    "rule": "B-7",
+    "path": "testbench/standins/tenant.go",
+    "symbol": "Tenant.TenantDatabase",
+    "detail": "unit-kind identifier: OrganisationID"
+  },
+  {
+    "rule": "B-7",
+    "path": "testbench/standins/tenant.go",
+    "symbol": "Tenant.TenantDatabase",
+    "detail": "unit-kind identifier: OrganisationID"
+  },
+  {
+    "rule": "B-7",
+    "path": "testbench/standins/tenant.go",
+    "symbol": "Tenant.Tenants",
+    "detail": "unit-kind identifier: OrganisationID"
+  },
+  {
+    "rule": "B-7",
+    "path": "workspace/catalogue.go",
+    "symbol": "GroupOrganisation",
+    "detail": "unit-kind identifier: GroupOrganisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "workspace/catalogue.go",
+    "symbol": "GroupOrganisation",
+    "detail": "unit-kind literal word: organisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "workspace/catalogue.go",
+    "symbol": "Groups",
+    "detail": "unit-kind identifier: GroupOrganisation"
+  },
+  {
+    "rule": "B-7",
+    "path": "workspace/workspacetest/apps.go",
+    "symbol": "Apps",
+    "detail": "unit-kind literal word: team"
+  },
+  {
+    "rule": "B-7",
+    "path": "workspace/workspacetest/apps.go",
+    "symbol": "Apps",
+    "detail": "unit-kind literal word: team"
+  }
+]

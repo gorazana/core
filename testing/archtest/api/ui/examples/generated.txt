@@ -1,0 +1,118 @@
+package github.com/gorazana/core/ui/examples/generated
+field AccessAuthenticationLoginResponse.Controls github.com/gorazana/core/ui.Controls `json:"controls"`
+field AccessAuthenticationLoginResponse.Data github.com/gorazana/core/ui/examples.LoginData `json:"data"`
+field AccessAuthenticationLoginResponse.FieldErrors []github.com/gorazana/core/ui.FieldError `json:"fieldErrors"`
+field AccessAuthenticationLoginResponse.SchemaRef github.com/gorazana/core/ui.SchemaRef `json:"schemaRef"`
+field AccessMembersEditResponse.Controls github.com/gorazana/core/ui.Controls `json:"controls"`
+field AccessMembersEditResponse.Data github.com/gorazana/core/ui/examples.MemberFormData `json:"data"`
+field AccessMembersEditResponse.FieldErrors []github.com/gorazana/core/ui.FieldError `json:"fieldErrors"`
+field AccessMembersEditResponse.SchemaRef github.com/gorazana/core/ui.SchemaRef `json:"schemaRef"`
+field AccessMembersIndexResponse.Controls github.com/gorazana/core/ui.Controls `json:"controls"`
+field AccessMembersIndexResponse.Data github.com/gorazana/core/ui/examples.MemberListData `json:"data"`
+field AccessMembersIndexResponse.FieldErrors []github.com/gorazana/core/ui.FieldError `json:"fieldErrors"`
+field AccessMembersIndexResponse.SchemaRef github.com/gorazana/core/ui.SchemaRef `json:"schemaRef"`
+field AccessMembersShowResponse.Controls github.com/gorazana/core/ui.Controls `json:"controls"`
+field AccessMembersShowResponse.Data github.com/gorazana/core/ui/examples.MemberDetailData `json:"data"`
+field AccessMembersShowResponse.FieldErrors []github.com/gorazana/core/ui.FieldError `json:"fieldErrors"`
+field AccessMembersShowResponse.SchemaRef github.com/gorazana/core/ui.SchemaRef `json:"schemaRef"`
+field ActionControlKitActionCommandV1.Destination *github.com/gorazana/core/ui.PageTarget `json:"destination,omitempty"`
+field ActionControlKitActionCommandV1.Enabled bool `json:"enabled"`
+field ActionControlKitActionCommandV1.ID github.com/gorazana/core/ui.ActionID `json:"id"`
+field ActionControlKitActionCommandV1.Label github.com/gorazana/core/ui.Message `json:"label"`
+field ActionControlKitActionCommandV1.MaxIDs uint32 `json:"maxIds,omitempty" ui:"min=0;max=1000"`
+field ActionControlKitActionCommandV1.Options github.com/gorazana/core/ui/examples/kit.CommandOptions `json:"options"`
+field ActionControlKitActionCommandV1.Placement github.com/gorazana/core/ui.Placement `json:"placement"`
+field ActionControlKitActionCommandV1.Reason *github.com/gorazana/core/ui.Message `json:"reason,omitempty"`
+field ActionControlKitActionCommandV1.Target *github.com/gorazana/core/ui.ResolvedRoute `json:"target,omitempty"`
+field ActionControlKitActionCommandV1.Type github.com/gorazana/core/ui.TypeRef `json:"type"`
+field ActionControlKitActionOpenPageV1.Destination *github.com/gorazana/core/ui.PageTarget `json:"destination,omitempty"`
+field ActionControlKitActionOpenPageV1.Enabled bool `json:"enabled"`
+field ActionControlKitActionOpenPageV1.ID github.com/gorazana/core/ui.ActionID `json:"id"`
+field ActionControlKitActionOpenPageV1.Label github.com/gorazana/core/ui.Message `json:"label"`
+field ActionControlKitActionOpenPageV1.MaxIDs uint32 `json:"maxIds,omitempty" ui:"min=0;max=1000"`
+field ActionControlKitActionOpenPageV1.Options github.com/gorazana/core/ui/examples/kit.OpenPageOptions `json:"options"`
+field ActionControlKitActionOpenPageV1.Placement github.com/gorazana/core/ui.Placement `json:"placement"`
+field ActionControlKitActionOpenPageV1.Reason *github.com/gorazana/core/ui.Message `json:"reason,omitempty"`
+field ActionControlKitActionOpenPageV1.Target *github.com/gorazana/core/ui.ResolvedRoute `json:"target,omitempty"`
+field ActionControlKitActionOpenPageV1.Type github.com/gorazana/core/ui.TypeRef `json:"type"`
+field ColumnKitColumnNumberV1.ID github.com/gorazana/core/ui.NodeID `json:"id"`
+field ColumnKitColumnNumberV1.Label github.com/gorazana/core/ui.Message `json:"label"`
+field ColumnKitColumnNumberV1.Options github.com/gorazana/core/ui/examples/kit.NumberColumnOptions `json:"options"`
+field ColumnKitColumnNumberV1.Sortable bool `json:"sortable"`
+field ColumnKitColumnNumberV1.Type github.com/gorazana/core/ui.TypeRef `json:"type"`
+field ColumnKitColumnNumberV1.Value github.com/gorazana/core/ui.Binding `json:"value"`
+field ColumnKitColumnTextV1.ID github.com/gorazana/core/ui.NodeID `json:"id"`
+field ColumnKitColumnTextV1.Label github.com/gorazana/core/ui.Message `json:"label"`
+field ColumnKitColumnTextV1.Options github.com/gorazana/core/ui/examples/kit.TextColumnOptions `json:"options"`
+field ColumnKitColumnTextV1.Sortable bool `json:"sortable"`
+field ColumnKitColumnTextV1.Type github.com/gorazana/core/ui.TypeRef `json:"type"`
+field ColumnKitColumnTextV1.Value github.com/gorazana/core/ui.Binding `json:"value"`
+field DocumentsEditorIndexResponse.Controls github.com/gorazana/core/ui.Controls `json:"controls"`
+field DocumentsEditorIndexResponse.Data github.com/gorazana/core/ui/examples.EditorData `json:"data"`
+field DocumentsEditorIndexResponse.FieldErrors []github.com/gorazana/core/ui.FieldError `json:"fieldErrors"`
+field DocumentsEditorIndexResponse.SchemaRef github.com/gorazana/core/ui.SchemaRef `json:"schemaRef"`
+field FieldExamplePhoneFieldV1.ID github.com/gorazana/core/ui.NodeID `json:"id"`
+field FieldExamplePhoneFieldV1.Input *github.com/gorazana/core/ui.Binding `json:"input,omitempty"`
+field FieldExamplePhoneFieldV1.Label github.com/gorazana/core/ui.Message `json:"label"`
+field FieldExamplePhoneFieldV1.Options github.com/gorazana/core/ui/examples/phone.PhoneOptions `json:"options"`
+field FieldExamplePhoneFieldV1.Required bool `json:"required"`
+field FieldExamplePhoneFieldV1.Type github.com/gorazana/core/ui.TypeRef `json:"type"`
+field FieldExamplePhoneFieldV1.Value *github.com/gorazana/core/ui.Binding `json:"value,omitempty"`
+field FieldKitFieldSecretV1.ID github.com/gorazana/core/ui.NodeID `json:"id"`
+field FieldKitFieldSecretV1.Input *github.com/gorazana/core/ui.Binding `json:"input,omitempty"`
+field FieldKitFieldSecretV1.Label github.com/gorazana/core/ui.Message `json:"label"`
+field FieldKitFieldSecretV1.Options github.com/gorazana/core/ui/examples/kit.SecretOptions `json:"options"`
+field FieldKitFieldSecretV1.Required bool `json:"required"`
+field FieldKitFieldSecretV1.Type github.com/gorazana/core/ui.TypeRef `json:"type"`
+field FieldKitFieldSecretV1.Value *github.com/gorazana/core/ui.Binding `json:"value,omitempty"`
+field FieldKitFieldTextV1.ID github.com/gorazana/core/ui.NodeID `json:"id"`
+field FieldKitFieldTextV1.Input *github.com/gorazana/core/ui.Binding `json:"input,omitempty"`
+field FieldKitFieldTextV1.Label github.com/gorazana/core/ui.Message `json:"label"`
+field FieldKitFieldTextV1.Options github.com/gorazana/core/ui/examples/kit.TextOptions `json:"options"`
+field FieldKitFieldTextV1.Required bool `json:"required"`
+field FieldKitFieldTextV1.Type github.com/gorazana/core/ui.TypeRef `json:"type"`
+field FieldKitFieldTextV1.Value *github.com/gorazana/core/ui.Binding `json:"value,omitempty"`
+field FilterKitFilterSearchV1.ID github.com/gorazana/core/ui.NodeID `json:"id"`
+field FilterKitFilterSearchV1.Label github.com/gorazana/core/ui.Message `json:"label"`
+field FilterKitFilterSearchV1.Operators []github.com/gorazana/core/ui.Operator `json:"operators"`
+field FilterKitFilterSearchV1.Options github.com/gorazana/core/ui/examples/kit.SearchOptions `json:"options"`
+field FilterKitFilterSearchV1.Parameter github.com/gorazana/core/ui.Binding `json:"parameter"`
+field FilterKitFilterSearchV1.Type github.com/gorazana/core/ui.TypeRef `json:"type"`
+field SpecialPageExampleEditorWorkspaceV1.Data github.com/gorazana/core/ui.ModelID `json:"data"`
+field SpecialPageExampleEditorWorkspaceV1.Options github.com/gorazana/core/ui/examples/editor.EditorOptions `json:"options"`
+field SpecialPageExampleEditorWorkspaceV1.Type github.com/gorazana/core/ui.TypeRef `json:"type"`
+field WidgetKitWidgetStatV1.Data github.com/gorazana/core/ui.ModelID `json:"data"`
+field WidgetKitWidgetStatV1.ID github.com/gorazana/core/ui.NodeID `json:"id"`
+field WidgetKitWidgetStatV1.Label github.com/gorazana/core/ui.Message `json:"label"`
+field WidgetKitWidgetStatV1.Options github.com/gorazana/core/ui/examples/kit.StatOptions `json:"options"`
+field WidgetKitWidgetStatV1.Type github.com/gorazana/core/ui.TypeRef `json:"type"`
+field-order AccessAuthenticationLoginResponse: SchemaRef, Data, Controls, FieldErrors
+field-order AccessMembersEditResponse: SchemaRef, Data, Controls, FieldErrors
+field-order AccessMembersIndexResponse: SchemaRef, Data, Controls, FieldErrors
+field-order AccessMembersShowResponse: SchemaRef, Data, Controls, FieldErrors
+field-order ActionControlKitActionCommandV1: ID, Type, Label, Placement, Enabled, MaxIDs, Reason, Target, Destination, Options
+field-order ActionControlKitActionOpenPageV1: ID, Type, Label, Placement, Enabled, MaxIDs, Reason, Target, Destination, Options
+field-order ColumnKitColumnNumberV1: ID, Type, Label, Value, Sortable, Options
+field-order ColumnKitColumnTextV1: ID, Type, Label, Value, Sortable, Options
+field-order DocumentsEditorIndexResponse: SchemaRef, Data, Controls, FieldErrors
+field-order FieldExamplePhoneFieldV1: ID, Type, Label, Value, Input, Required, Options
+field-order FieldKitFieldSecretV1: ID, Type, Label, Value, Input, Required, Options
+field-order FieldKitFieldTextV1: ID, Type, Label, Value, Input, Required, Options
+field-order FilterKitFilterSearchV1: ID, Type, Label, Parameter, Operators, Options
+field-order SpecialPageExampleEditorWorkspaceV1: Type, Data, Options
+field-order WidgetKitWidgetStatV1: ID, Type, Label, Data, Options
+type AccessAuthenticationLoginResponse struct
+type AccessMembersEditResponse struct
+type AccessMembersIndexResponse struct
+type AccessMembersShowResponse struct
+type ActionControlKitActionCommandV1 struct
+type ActionControlKitActionOpenPageV1 struct
+type ColumnKitColumnNumberV1 struct
+type ColumnKitColumnTextV1 struct
+type DocumentsEditorIndexResponse struct
+type FieldExamplePhoneFieldV1 struct
+type FieldKitFieldSecretV1 struct
+type FieldKitFieldTextV1 struct
+type FilterKitFilterSearchV1 struct
+type SpecialPageExampleEditorWorkspaceV1 struct
+type WidgetKitWidgetStatV1 struct

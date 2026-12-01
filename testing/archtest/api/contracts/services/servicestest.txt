@@ -1,0 +1,20 @@
+package github.com/gorazana/core/contracts/services/servicestest
+field Fees.Payers map[string]string
+field Fees.Prices map[string]github.com/gorazana/core/blocks/money.Money
+field-order Fees: Prices, Payers
+field-order Participants:
+func FeeChargesContract(*testing.T, context.Context, github.com/gorazana/core/contracts/services.FeeCharges, int64, string)
+func NewFees(map[string]github.com/gorazana/core/blocks/money.Money) *github.com/gorazana/core/contracts/services/servicestest.Fees
+func NewParticipants(...github.com/gorazana/core/contracts/services.ParticipantFact) *github.com/gorazana/core/contracts/services/servicestest.Participants
+func ParticipantsContract(*testing.T, context.Context, github.com/gorazana/core/contracts/services.Participants)
+func SeedParticipants() []github.com/gorazana/core/contracts/services.ParticipantFact
+method *Fees.Account(context.Context, string) (github.com/gorazana/core/contracts/services.FeeAccountFact, bool, error)
+method *Fees.Cancel(context.Context, string, string) error
+method *Fees.Deposits() github.com/gorazana/core/contracts/services.FeeDeposits
+method *Fees.Raise(context.Context, github.com/gorazana/core/contracts/services.ChargeRequest) (github.com/gorazana/core/contracts/services.ChargeResult, error)
+method *Fees.Status(context.Context, string) (github.com/gorazana/core/contracts/services.DepositStatus, error)
+method *Participants.Active(context.Context, github.com/gorazana/core/contracts/services.ParticipantFilter, time.Time) ([]github.com/gorazana/core/contracts/services.ParticipantFact, error)
+method *Participants.Participant(context.Context, string, time.Time) (github.com/gorazana/core/contracts/services.ParticipantFact, bool, error)
+type Fees struct
+type Participants struct
+var ErrUnknown error

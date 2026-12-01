@@ -1,0 +1,944 @@
+[
+  {
+    "rule": "A-1",
+    "path": "authz/permissions.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/database"
+  },
+  {
+    "rule": "A-1",
+    "path": "authz/permissions.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/facades"
+  },
+  {
+    "rule": "A-1",
+    "path": "authz/permissions.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/http"
+  },
+  {
+    "rule": "A-1",
+    "path": "authz/prune_permissions.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/facades"
+  },
+  {
+    "rule": "A-1",
+    "path": "authz/seed_permissions.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/facades"
+  },
+  {
+    "rule": "A-1",
+    "path": "blocks/fields/form.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/blocks/rules"
+  },
+  {
+    "rule": "A-1",
+    "path": "blocks/fields/validate.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/blocks/rules"
+  },
+  {
+    "rule": "A-1",
+    "path": "blocks/fields/values.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/blocks/rules"
+  },
+  {
+    "rule": "A-1",
+    "path": "console/demo_seed.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/facades"
+  },
+  {
+    "rule": "A-1",
+    "path": "console/dev.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/console/supervise"
+  },
+  {
+    "rule": "A-1",
+    "path": "console/dev.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/facades"
+  },
+  {
+    "rule": "A-1",
+    "path": "console/make_module.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/console/moduletools/scaffold"
+  },
+  {
+    "rule": "A-1",
+    "path": "console/module_catalogue.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/console/moduletools/catalogue"
+  },
+  {
+    "rule": "A-1",
+    "path": "console/module_describe.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/console/moduletools/catalogue"
+  },
+  {
+    "rule": "A-1",
+    "path": "console/module_describe.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/facades"
+  },
+  {
+    "rule": "A-1",
+    "path": "console/module_ops.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/console/moduletools/catalogue"
+  },
+  {
+    "rule": "A-1",
+    "path": "console/module_ops.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/console/moduletools/moduleops"
+  },
+  {
+    "rule": "A-1",
+    "path": "console/module_purge.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/console/moduletools/catalogue"
+  },
+  {
+    "rule": "A-1",
+    "path": "console/module_purge.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/console/moduletools/purge"
+  },
+  {
+    "rule": "A-1",
+    "path": "console/module_purge.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/facades"
+  },
+  {
+    "rule": "A-1",
+    "path": "console/module_upgrade.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/console/moduletools/moduleops"
+  },
+  {
+    "rule": "A-1",
+    "path": "console/moduletools/moduleops/add.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/console/moduletools/catalogue"
+  },
+  {
+    "rule": "A-1",
+    "path": "console/moduletools/moduleops/add.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/console/moduletools/scaffold"
+  },
+  {
+    "rule": "A-1",
+    "path": "console/moduletools/moduleops/baseline.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/console/moduletools/catalogue"
+  },
+  {
+    "rule": "A-1",
+    "path": "console/moduletools/moduleops/fetch.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/console/moduletools/catalogue"
+  },
+  {
+    "rule": "A-1",
+    "path": "console/moduletools/moduleops/journal.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/console/moduletools/catalogue"
+  },
+  {
+    "rule": "A-1",
+    "path": "console/moduletools/moduleops/move.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/console/moduletools/catalogue"
+  },
+  {
+    "rule": "A-1",
+    "path": "console/moduletools/moduleops/move.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/console/moduletools/scaffold"
+  },
+  {
+    "rule": "A-1",
+    "path": "console/moduletools/moduleops/profile.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/console/moduletools/catalogue"
+  },
+  {
+    "rule": "A-1",
+    "path": "console/moduletools/moduleops/prune.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/console/moduletools/catalogue"
+  },
+  {
+    "rule": "A-1",
+    "path": "console/moduletools/moduleops/prune.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/console/moduletools/scaffold"
+  },
+  {
+    "rule": "A-1",
+    "path": "console/moduletools/moduleops/remove.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/console/moduletools/catalogue"
+  },
+  {
+    "rule": "A-1",
+    "path": "console/moduletools/moduleops/remove.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/console/moduletools/scaffold"
+  },
+  {
+    "rule": "A-1",
+    "path": "console/moduletools/moduleops/session.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/console/moduletools/catalogue"
+  },
+  {
+    "rule": "A-1",
+    "path": "console/moduletools/moduleops/upgrade.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/console/moduletools/catalogue"
+  },
+  {
+    "rule": "A-1",
+    "path": "console/moduletools/scaffold/generator.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/console/moduletools/catalogue"
+  },
+  {
+    "rule": "A-1",
+    "path": "console/moduletools/setup/cleanup.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/console/moduletools/catalogue"
+  },
+  {
+    "rule": "A-1",
+    "path": "console/moduletools/setup/init_lock.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/console/moduletools/catalogue"
+  },
+  {
+    "rule": "A-1",
+    "path": "console/moduletools/setup/modules.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/console/moduletools/catalogue"
+  },
+  {
+    "rule": "A-1",
+    "path": "console/moduletools/setup/system_modules.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/console/moduletools/catalogue"
+  },
+  {
+    "rule": "A-1",
+    "path": "console/moduletools/setup/system_modules.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/console/moduletools/moduleops"
+  },
+  {
+    "rule": "A-1",
+    "path": "console/starter_init.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/console/moduletools/setup"
+  },
+  {
+    "rule": "A-1",
+    "path": "console/starter_init.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/facades"
+  },
+  {
+    "rule": "A-1",
+    "path": "contracts/finance/financetest/receivables.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/contracts/finance"
+  },
+  {
+    "rule": "A-1",
+    "path": "contracts/hr/hrtest/hrtest.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/contracts/hr"
+  },
+  {
+    "rule": "A-1",
+    "path": "contracts/pipelines/pipelinestest/pipelinestest.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/contracts/pipelines"
+  },
+  {
+    "rule": "A-1",
+    "path": "contracts/services/fees.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/contracts/finance"
+  },
+  {
+    "rule": "A-1",
+    "path": "contracts/services/servicestest/servicestest.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/contracts/finance"
+  },
+  {
+    "rule": "A-1",
+    "path": "contracts/services/servicestest/servicestest.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/contracts/services"
+  },
+  {
+    "rule": "A-1",
+    "path": "contracts/teaching/teachingtest/cohorts.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/contracts/teaching"
+  },
+  {
+    "rule": "A-1",
+    "path": "contracts/teaching/teachingtest/curriculum.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/contracts/teaching"
+  },
+  {
+    "rule": "A-1",
+    "path": "contracts/teaching/teachingtest/marks.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/contracts/teaching"
+  },
+  {
+    "rule": "A-1",
+    "path": "contracts/teaching/teachingtest/results.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/contracts/teaching"
+  },
+  {
+    "rule": "A-1",
+    "path": "contracts/workspace.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/workspace/domain"
+  },
+  {
+    "rule": "A-1",
+    "path": "database/migrations/20261107020000_create_sessions_table.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/facades"
+  },
+  {
+    "rule": "A-1",
+    "path": "database/migrations/20261116000100_enable_sqlite_wal.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/facades"
+  },
+  {
+    "rule": "A-1",
+    "path": "database/orm.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/requestcontext"
+  },
+  {
+    "rule": "A-1",
+    "path": "fieldstore/store.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/database"
+  },
+  {
+    "rule": "A-1",
+    "path": "fieldstore/store.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/facades"
+  },
+  {
+    "rule": "A-1",
+    "path": "filesystem/disk.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/facades"
+  },
+  {
+    "rule": "A-1",
+    "path": "filesystem/object.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/facades"
+  },
+  {
+    "rule": "A-1",
+    "path": "http/app.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/facades"
+  },
+  {
+    "rule": "A-1",
+    "path": "http/audit.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/facades"
+  },
+  {
+    "rule": "A-1",
+    "path": "http/bearer.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/facades"
+  },
+  {
+    "rule": "A-1",
+    "path": "http/calendar_setup.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/facades"
+  },
+  {
+    "rule": "A-1",
+    "path": "http/featuretest/browser.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/facades"
+  },
+  {
+    "rule": "A-1",
+    "path": "http/featuretest/client.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/http/inertiatest"
+  },
+  {
+    "rule": "A-1",
+    "path": "http/featuretest/vite.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/facades"
+  },
+  {
+    "rule": "A-1",
+    "path": "http/featuretest/vite.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/http"
+  },
+  {
+    "rule": "A-1",
+    "path": "http/frontend.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/facades"
+  },
+  {
+    "rule": "A-1",
+    "path": "http/i18n.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/facades"
+  },
+  {
+    "rule": "A-1",
+    "path": "http/i18n_catalogues.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/facades"
+  },
+  {
+    "rule": "A-1",
+    "path": "http/identity.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/facades"
+  },
+  {
+    "rule": "A-1",
+    "path": "http/labels.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/facades"
+  },
+  {
+    "rule": "A-1",
+    "path": "http/log.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/facades"
+  },
+  {
+    "rule": "A-1",
+    "path": "http/navigation.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/facades"
+  },
+  {
+    "rule": "A-1",
+    "path": "http/pipeline/pipeline.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/http"
+  },
+  {
+    "rule": "A-1",
+    "path": "http/public.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/facades"
+  },
+  {
+    "rule": "A-1",
+    "path": "http/public_form.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/facades"
+  },
+  {
+    "rule": "A-1",
+    "path": "http/queryaudit.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/facades"
+  },
+  {
+    "rule": "A-1",
+    "path": "http/register.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/facades"
+  },
+  {
+    "rule": "A-1",
+    "path": "http/security.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/facades"
+  },
+  {
+    "rule": "A-1",
+    "path": "http/static.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/facades"
+  },
+  {
+    "rule": "A-1",
+    "path": "http/support.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/facades"
+  },
+  {
+    "rule": "A-1",
+    "path": "http/workspace.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/facades"
+  },
+  {
+    "rule": "A-1",
+    "path": "module/accounts.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/facades"
+  },
+  {
+    "rule": "A-1",
+    "path": "module/area_registries.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/facades"
+  },
+  {
+    "rule": "A-1",
+    "path": "module/core_metadata.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/workspace/database/migrations/tenant"
+  },
+  {
+    "rule": "A-1",
+    "path": "module/entitlements.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/facades"
+  },
+  {
+    "rule": "A-1",
+    "path": "module/internal/exportnames/main.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/module"
+  },
+  {
+    "rule": "A-1",
+    "path": "module/module.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/facades"
+  },
+  {
+    "rule": "A-1",
+    "path": "module/registry.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/ui"
+  },
+  {
+    "rule": "A-1",
+    "path": "module/ui_descriptions.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/ui"
+  },
+  {
+    "rule": "A-1",
+    "path": "routes/web.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/facades"
+  },
+  {
+    "rule": "A-1",
+    "path": "routes/web.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/http"
+  },
+  {
+    "rule": "A-1",
+    "path": "settings/settings.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/facades"
+  },
+  {
+    "rule": "A-1",
+    "path": "ui/codegen/generate.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/ui"
+  },
+  {
+    "rule": "A-1",
+    "path": "ui/examples/application.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/ui"
+  },
+  {
+    "rule": "A-1",
+    "path": "ui/examples/application.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/ui/examples/editor"
+  },
+  {
+    "rule": "A-1",
+    "path": "ui/examples/application.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/ui/examples/kit"
+  },
+  {
+    "rule": "A-1",
+    "path": "ui/examples/application.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/ui/examples/phone"
+  },
+  {
+    "rule": "A-1",
+    "path": "ui/examples/cmd/generate/main.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/ui/codegen"
+  },
+  {
+    "rule": "A-1",
+    "path": "ui/examples/cmd/generate/main.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/ui/examples"
+  },
+  {
+    "rule": "A-1",
+    "path": "ui/examples/cmd/roundtrip/main.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/ui"
+  },
+  {
+    "rule": "A-1",
+    "path": "ui/examples/cmd/roundtrip/main.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/ui/examples"
+  },
+  {
+    "rule": "A-1",
+    "path": "ui/examples/cmd/roundtrip/main.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/ui/examples/generated"
+  },
+  {
+    "rule": "A-1",
+    "path": "ui/examples/editor/types.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/ui"
+  },
+  {
+    "rule": "A-1",
+    "path": "ui/examples/fixtures.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/ui"
+  },
+  {
+    "rule": "A-1",
+    "path": "ui/examples/generated/wire_gen.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/ui"
+  },
+  {
+    "rule": "A-1",
+    "path": "ui/examples/generated/wire_gen.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/ui/examples"
+  },
+  {
+    "rule": "A-1",
+    "path": "ui/examples/generated/wire_gen.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/ui/examples/editor"
+  },
+  {
+    "rule": "A-1",
+    "path": "ui/examples/generated/wire_gen.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/ui/examples/kit"
+  },
+  {
+    "rule": "A-1",
+    "path": "ui/examples/generated/wire_gen.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/ui/examples/phone"
+  },
+  {
+    "rule": "A-1",
+    "path": "ui/examples/kit/types.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/ui"
+  },
+  {
+    "rule": "A-1",
+    "path": "ui/examples/phone/types.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/ui"
+  },
+  {
+    "rule": "A-1",
+    "path": "uihttp/context.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/http"
+  },
+  {
+    "rule": "A-1",
+    "path": "uihttp/response.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/http"
+  },
+  {
+    "rule": "A-1",
+    "path": "uihttp/schema.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/http"
+  },
+  {
+    "rule": "A-1",
+    "path": "uihttp/startup.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/facades"
+  },
+  {
+    "rule": "A-1",
+    "path": "uihttp/startup.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/http"
+  },
+  {
+    "rule": "A-1",
+    "path": "workspace/database/entities/workspace.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/database"
+  },
+  {
+    "rule": "A-1",
+    "path": "workspace/database/mappers/workspace.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/database"
+  },
+  {
+    "rule": "A-1",
+    "path": "workspace/database/mappers/workspace.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/workspace/database/entities"
+  },
+  {
+    "rule": "A-1",
+    "path": "workspace/database/mappers/workspace.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/workspace/domain"
+  },
+  {
+    "rule": "A-1",
+    "path": "workspace/database/migrations/20261108010000_create_workspace_preferences_tables.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/facades"
+  },
+  {
+    "rule": "A-1",
+    "path": "workspace/database/migrations/20261112000000_create_workspace_settings_table.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/facades"
+  },
+  {
+    "rule": "A-1",
+    "path": "workspace/database/migrations/20261130000100_detach_workspace_accounts.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/database"
+  },
+  {
+    "rule": "A-1",
+    "path": "workspace/database/migrations/20261130000100_detach_workspace_accounts.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/facades"
+  },
+  {
+    "rule": "A-1",
+    "path": "workspace/database/migrations/tenant/detach_accounts.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/database"
+  },
+  {
+    "rule": "A-1",
+    "path": "workspace/database/repositories/member_workspace_preferences.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/database"
+  },
+  {
+    "rule": "A-1",
+    "path": "workspace/database/repositories/member_workspace_preferences.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/facades"
+  },
+  {
+    "rule": "A-1",
+    "path": "workspace/database/repositories/member_workspace_preferences.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/workspace/database/entities"
+  },
+  {
+    "rule": "A-1",
+    "path": "workspace/database/repositories/member_workspace_preferences.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/workspace/database/mappers"
+  },
+  {
+    "rule": "A-1",
+    "path": "workspace/database/repositories/member_workspace_preferences.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/workspace/domain"
+  },
+  {
+    "rule": "A-1",
+    "path": "workspace/database/repositories/pin_preferences.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/database"
+  },
+  {
+    "rule": "A-1",
+    "path": "workspace/database/repositories/pin_preferences.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/facades"
+  },
+  {
+    "rule": "A-1",
+    "path": "workspace/database/repositories/pin_preferences.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/requestmemo"
+  },
+  {
+    "rule": "A-1",
+    "path": "workspace/database/repositories/pin_preferences.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/workspace/database/entities"
+  },
+  {
+    "rule": "A-1",
+    "path": "workspace/database/repositories/pin_preferences.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/workspace/database/mappers"
+  },
+  {
+    "rule": "A-1",
+    "path": "workspace/database/repositories/pin_preferences.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/workspace/domain"
+  },
+  {
+    "rule": "A-1",
+    "path": "workspace/database/repositories/purge.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/database"
+  },
+  {
+    "rule": "A-1",
+    "path": "workspace/database/repositories/purge.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/facades"
+  },
+  {
+    "rule": "A-1",
+    "path": "workspace/database/repositories/purge.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/workspace/database/entities"
+  },
+  {
+    "rule": "A-1",
+    "path": "workspace/database/repositories/workspace_preferences.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/database"
+  },
+  {
+    "rule": "A-1",
+    "path": "workspace/database/repositories/workspace_preferences.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/facades"
+  },
+  {
+    "rule": "A-1",
+    "path": "workspace/database/repositories/workspace_preferences.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/requestmemo"
+  },
+  {
+    "rule": "A-1",
+    "path": "workspace/database/repositories/workspace_preferences.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/workspace/database/entities"
+  },
+  {
+    "rule": "A-1",
+    "path": "workspace/database/repositories/workspace_preferences.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/workspace/database/mappers"
+  },
+  {
+    "rule": "A-1",
+    "path": "workspace/database/repositories/workspace_preferences.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/workspace/domain"
+  },
+  {
+    "rule": "A-1",
+    "path": "workspace/domain/workspace.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/domain"
+  },
+  {
+    "rule": "A-1",
+    "path": "workspace/http/controllers/workspace_controller.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/facades"
+  },
+  {
+    "rule": "A-1",
+    "path": "workspace/http/controllers/workspace_controller.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/http"
+  },
+  {
+    "rule": "A-1",
+    "path": "workspace/providers/help_checks.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/facades"
+  },
+  {
+    "rule": "A-1",
+    "path": "workspace/providers/routes.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/facades"
+  },
+  {
+    "rule": "A-1",
+    "path": "workspace/usecases/workspace.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/workspace"
+  },
+  {
+    "rule": "A-1",
+    "path": "workspace/usecases/workspace.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/workspace/domain"
+  },
+  {
+    "rule": "A-1",
+    "path": "workspace/workspacetest/apps.go",
+    "symbol": "imports",
+    "detail": "layer direction forbids import github.com/gorazana/core/workspace"
+  }
+]

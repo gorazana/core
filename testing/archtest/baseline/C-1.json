@@ -1,0 +1,80 @@
+[
+  {
+    "rule": "C-1",
+    "path": "contracts/access.go",
+    "symbol": "ExternalIdentities",
+    "detail": "port exceeds the maximum of 5 methods"
+  },
+  {
+    "rule": "C-1",
+    "path": "contracts/data.go",
+    "symbol": "DataRegistry",
+    "detail": "port exceeds the maximum of 5 methods"
+  },
+  {
+    "rule": "C-1",
+    "path": "contracts/data.go",
+    "symbol": "ExchangeConnector",
+    "detail": "port exceeds the maximum of 5 methods"
+  },
+  {
+    "rule": "C-1",
+    "path": "contracts/directory.go",
+    "symbol": "OrganisationDirectory",
+    "detail": "port exceeds the maximum of 5 methods"
+  },
+  {
+    "rule": "C-1",
+    "path": "contracts/directory.go",
+    "symbol": "StaffingDirectory",
+    "detail": "port exceeds the maximum of 5 methods"
+  },
+  {
+    "rule": "C-1",
+    "path": "contracts/files.go",
+    "symbol": "FileStore",
+    "detail": "port exceeds the maximum of 5 methods"
+  },
+  {
+    "rule": "C-1",
+    "path": "contracts/jobs.go",
+    "symbol": "JobRun",
+    "detail": "port exceeds the maximum of 5 methods"
+  },
+  {
+    "rule": "C-1",
+    "path": "contracts/licensing.go",
+    "symbol": "Entitlements",
+    "detail": "port exceeds the maximum of 5 methods"
+  },
+  {
+    "rule": "C-1",
+    "path": "contracts/teaching/cohorts.go",
+    "symbol": "CohortRosters",
+    "detail": "port exceeds the maximum of 5 methods"
+  },
+  {
+    "rule": "C-1",
+    "path": "contracts/tenancy.go",
+    "symbol": "TenantRestoreSession",
+    "detail": "port exceeds the maximum of 5 methods"
+  },
+  {
+    "rule": "C-1",
+    "path": "contracts/tenancy.go",
+    "symbol": "TenantRestores",
+    "detail": "port exceeds the maximum of 5 methods"
+  },
+  {
+    "rule": "C-1",
+    "path": "contracts/workspace.go",
+    "symbol": "WorkspacePreferences",
+    "detail": "port exceeds the maximum of 5 methods"
+  },
+  {
+    "rule": "C-1",
+    "path": "contracts/workspace.go",
+    "symbol": "WorkspaceRegistry",
+    "detail": "port exceeds the maximum of 5 methods"
+  }
+]

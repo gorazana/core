@@ -1,0 +1,2 @@
+package github.com/gorazana/core/http/pipeline
+func Install(github.com/goravel/framework/contracts/foundation/configuration.Middleware, github.com/gorazana/core/module.Contributions)

@@ -1,0 +1,50 @@
+[
+  {
+    "rule": "H-2",
+    "path": "contracts/data.go",
+    "symbol": "ImportTarget",
+    "detail": "import rows must stream instead of accepting a complete slice"
+  },
+  {
+    "rule": "H-2",
+    "path": "contracts/data.go",
+    "symbol": "ImportTarget",
+    "detail": "import rows must stream instead of accepting a complete slice"
+  },
+  {
+    "rule": "H-2",
+    "path": "contracts/files.go",
+    "symbol": "FileStore",
+    "detail": "file content result must stream instead of returning []byte"
+  },
+  {
+    "rule": "H-2",
+    "path": "contracts/files.go",
+    "symbol": "FileUpload",
+    "detail": "file content field must stream instead of storing []byte"
+  },
+  {
+    "rule": "H-2",
+    "path": "contracts/privacy.go",
+    "symbol": "PersonalDataFile",
+    "detail": "file content field must stream instead of storing []byte"
+  },
+  {
+    "rule": "H-2",
+    "path": "contracts/reports.go",
+    "symbol": "ReportSource",
+    "detail": "source row results must stream instead of returning a complete slice"
+  },
+  {
+    "rule": "H-2",
+    "path": "module/api_operations.go",
+    "symbol": "*Registry.OpenAPI",
+    "detail": "file content result must stream instead of returning []byte"
+  },
+  {
+    "rule": "H-2",
+    "path": "support/xlsx/xlsx.go",
+    "symbol": "Write",
+    "detail": "import rows must stream instead of accepting a complete slice"
+  }
+]

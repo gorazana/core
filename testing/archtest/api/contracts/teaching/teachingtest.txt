@@ -1,0 +1,61 @@
+package github.com/gorazana/core/contracts/teaching/teachingtest
+field CohortFixture.Cohort github.com/gorazana/core/contracts/teaching.CohortFact
+field CohortFixture.Facilitator github.com/gorazana/core/contracts/teaching.FacilitatorFact
+field CohortFixture.FirstDay time.Time
+field CohortFixture.LastDay time.Time
+field CohortFixture.MemberID string
+field CohortFixture.Other github.com/gorazana/core/contracts/teaching.CohortFact
+field CurriculumFixture.Alternate github.com/gorazana/core/contracts/teaching.CourseFact
+field CurriculumFixture.Course github.com/gorazana/core/contracts/teaching.CourseFact
+field CurriculumFixture.Mapping github.com/gorazana/core/contracts/teaching.LevelCourseFact
+field Facilitation.CohortID string
+field Facilitation.FromOn time.Time
+field Facilitation.PersonID string
+field Facilitation.Role string
+field Facilitation.ToOn time.Time
+field Membership.CohortID string
+field Membership.FromOn time.Time
+field Membership.PersonID string
+field Membership.ToOn time.Time
+field-order CohortFixture: Cohort, Other, MemberID, Facilitator, FirstDay, LastDay
+field-order Cohorts:
+field-order Curriculum:
+field-order CurriculumFixture: Course, Alternate, Mapping
+field-order Facilitation: CohortID, PersonID, Role, FromOn, ToOn
+field-order Marks:
+field-order Membership: CohortID, PersonID, FromOn, ToOn
+field-order Results:
+func CohortRostersContract(*testing.T, context.Context, github.com/gorazana/core/contracts/teaching.CohortRosters, github.com/gorazana/core/contracts/teaching/teachingtest.CohortFixture)
+func CurriculumCatalogueContract(*testing.T, context.Context, github.com/gorazana/core/contracts/teaching.CurriculumCatalogue, github.com/gorazana/core/contracts/teaching/teachingtest.CurriculumFixture)
+func LearnerResultsContract(*testing.T, context.Context, github.com/gorazana/core/contracts/teaching.LearnerResults, github.com/gorazana/core/contracts/teaching.PublishedResults, string)
+func MarkSinkContract(*testing.T, context.Context, github.com/gorazana/core/contracts/teaching.MarkSink, github.com/gorazana/core/contracts/teaching.MarkInput)
+func NewCohorts([]github.com/gorazana/core/contracts/teaching.CohortFact, []github.com/gorazana/core/contracts/teaching/teachingtest.Membership, []github.com/gorazana/core/contracts/teaching/teachingtest.Facilitation) *github.com/gorazana/core/contracts/teaching/teachingtest.Cohorts
+func NewCurriculum([]github.com/gorazana/core/contracts/teaching.CourseFact, []github.com/gorazana/core/contracts/teaching.LevelCourseFact) *github.com/gorazana/core/contracts/teaching/teachingtest.Curriculum
+func NewMarks() *github.com/gorazana/core/contracts/teaching/teachingtest.Marks
+func NewResults(...github.com/gorazana/core/contracts/teaching.PublishedResults) *github.com/gorazana/core/contracts/teaching/teachingtest.Results
+func SeedCohorts() github.com/gorazana/core/contracts/teaching/teachingtest.CohortFixture
+func SeedCurriculum() github.com/gorazana/core/contracts/teaching/teachingtest.CurriculumFixture
+func SeedResults() github.com/gorazana/core/contracts/teaching.PublishedResults
+method *Cohorts.ByCourseLevel(context.Context, string, string, string) ([]github.com/gorazana/core/contracts/teaching.CohortFact, error)
+method *Cohorts.Cohort(context.Context, string) (github.com/gorazana/core/contracts/teaching.CohortFact, bool, error)
+method *Cohorts.CohortsOf(context.Context, string, time.Time) ([]github.com/gorazana/core/contracts/teaching.CohortFact, error)
+method *Cohorts.Facilitators(context.Context, string, time.Time) ([]github.com/gorazana/core/contracts/teaching.FacilitatorFact, error)
+method *Cohorts.Members(context.Context, string, time.Time) ([]string, error)
+method *Cohorts.TaughtBy(context.Context, string, time.Time) ([]string, error)
+method *Curriculum.Course(context.Context, string) (github.com/gorazana/core/contracts/teaching.CourseFact, bool, error)
+method *Curriculum.Courses(context.Context, github.com/gorazana/core/contracts/teaching.CourseFilter) ([]github.com/gorazana/core/contracts/teaching.CourseFact, error)
+method *Curriculum.LevelCourses(context.Context, string, string) ([]github.com/gorazana/core/contracts/teaching.LevelCourseFact, error)
+method *Marks.Count() int
+method *Marks.Snapshot(string, string) (github.com/gorazana/core/contracts/teaching.MarkInput, bool, bool)
+method *Marks.Submit(context.Context, github.com/gorazana/core/contracts/teaching.MarkInput) error
+method *Marks.Withdraw(context.Context, string, string) error
+method *Results.Published(context.Context, string, string) (github.com/gorazana/core/contracts/teaching.PublishedResults, error)
+method *Results.PublishedMany(context.Context, []string, string) ([]github.com/gorazana/core/contracts/teaching.PublishedResults, error)
+type CohortFixture struct
+type Cohorts struct
+type Curriculum struct
+type CurriculumFixture struct
+type Facilitation struct
+type Marks struct
+type Membership struct
+type Results struct

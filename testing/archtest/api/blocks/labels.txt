@@ -1,0 +1,39 @@
+package github.com/gorazana/core/blocks/labels
+const MaxForm untyped int = 80
+const One github.com/gorazana/core/blocks/labels.Category = "one"
+const Other github.com/gorazana/core/blocks/labels.Category = "other"
+const PlaceholderOne untyped string = "{noun}"
+const PlaceholderOther untyped string = "{nouns}"
+const ProductSchema untyped int = 1
+const Section untyped string = "labels"
+field Forms.One string
+field Forms.Other string
+field Product.Labels map[string]map[string]string `json:"labels"`
+field Product.Profile string `json:"profile,omitempty"`
+field Product.Schema int `json:"schema"`
+field Product.Variant string `json:"variant,omitempty"`
+field-order Forms: One, Other
+field-order Product: Schema, Profile, Variant, Labels
+func Apply(string, github.com/gorazana/core/blocks/labels.Forms) string
+func DecodeProduct([]byte) (github.com/gorazana/core/blocks/labels.Product, error)
+func Humanise(string) github.com/gorazana/core/blocks/labels.Forms
+func IsFormKey(string) bool
+func Key(string, string) string
+func Normalise(string) (string, error)
+func Parse(string) (github.com/gorazana/core/blocks/labels.Value, error)
+func ParseKey(string) (string, string, error)
+func PluralCategory(string, int) github.com/gorazana/core/blocks/labels.Category
+method *Product.Merge(map[string]map[string]string) []string
+method Forms.Empty() bool
+method Forms.For(string, int) string
+method Product.Encode() ([]byte, error)
+method Product.Validate() error
+method Product.Value(string) (github.com/gorazana/core/blocks/labels.Value, bool)
+method Value.Forms(string) (github.com/gorazana/core/blocks/labels.Forms, bool)
+method Value.String() string
+type Category string
+type Forms struct
+type Product struct
+type Value map[string]github.com/gorazana/core/blocks/labels.Forms
+var ErrKey error
+var ErrValue error

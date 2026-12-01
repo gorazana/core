@@ -1,0 +1,2 @@
+package github.com/gorazana/core/routes
+func Web()

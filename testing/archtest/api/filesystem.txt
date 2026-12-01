@@ -1,0 +1,5 @@
+package github.com/gorazana/core/filesystem
+func Disk(string) github.com/goravel/framework/contracts/filesystem.Driver
+func From(github.com/goravel/framework/contracts/filesystem.Storage, string) github.com/goravel/framework/contracts/filesystem.Driver
+func ObjectDisk(string, bool) (github.com/goravel/framework/contracts/filesystem.Driver, error)
+func RequireDefault(github.com/goravel/framework/contracts/foundation.Application)

@@ -1,0 +1,553 @@
+package github.com/gorazana/core/ui
+const ActionFamily github.com/gorazana/core/ui.TypeFamily = "action"
+const After github.com/gorazana/core/ui.Operator = "after"
+const AfterTableRegion github.com/gorazana/core/ui.AccessoryRegion = "after_table"
+const Ascending github.com/gorazana/core/ui.SortDirection = "asc"
+const Before github.com/gorazana/core/ui.Operator = "before"
+const BooleanValue github.com/gorazana/core/ui.ValueKind = "boolean"
+const BulkMenu github.com/gorazana/core/ui.Placement = "bulk_menu"
+const BulkScope github.com/gorazana/core/ui.ActionScope = "bulk"
+const ColumnFamily github.com/gorazana/core/ui.TypeFamily = "column"
+const CommandForm github.com/gorazana/core/ui.FormMode = "command"
+const Contains github.com/gorazana/core/ui.Operator = "contains"
+const CreateForm github.com/gorazana/core/ui.FormMode = "create"
+const CurrentSchema github.com/gorazana/core/ui.SchemaMajor = 2
+const CursorPaging github.com/gorazana/core/ui.PagingMode = "cursor"
+const DashboardKind github.com/gorazana/core/ui.PageKind = "dashboard"
+const DateTimeValue github.com/gorazana/core/ui.ValueKind = "datetime"
+const DateValue github.com/gorazana/core/ui.ValueKind = "date"
+const DecimalValue github.com/gorazana/core/ui.ValueKind = "decimal"
+const Descending github.com/gorazana/core/ui.SortDirection = "desc"
+const DetailKind github.com/gorazana/core/ui.PageKind = "detail"
+const DocumentValue github.com/gorazana/core/ui.ValueKind = "document"
+const DrawerSurface github.com/gorazana/core/ui.Surface = "drawer"
+const EditForm github.com/gorazana/core/ui.FormMode = "edit"
+const Equal github.com/gorazana/core/ui.Operator = "eq"
+const FieldFamily github.com/gorazana/core/ui.TypeFamily = "field"
+const FileValue github.com/gorazana/core/ui.ValueKind = "file"
+const FilterFamily github.com/gorazana/core/ui.TypeFamily = "filter"
+const FormKind github.com/gorazana/core/ui.PageKind = "form"
+const IntegerValue github.com/gorazana/core/ui.ValueKind = "integer"
+const ListKind github.com/gorazana/core/ui.PageKind = "list"
+const ManyObjects github.com/gorazana/core/ui.Cardinality = "many"
+const MaxCorrelation uint64 = 9007199254740991
+const MoneyValue github.com/gorazana/core/ui.ValueKind = "money"
+const OneObject github.com/gorazana/core/ui.Cardinality = "one"
+const PageFamily github.com/gorazana/core/ui.TypeFamily = "page"
+const PageMenu github.com/gorazana/core/ui.Placement = "page_menu"
+const PageNumberPaging github.com/gorazana/core/ui.PagingMode = "page_number"
+const PagePrimary github.com/gorazana/core/ui.Placement = "page_primary"
+const PageScope github.com/gorazana/core/ui.ActionScope = "page"
+const PageSurface github.com/gorazana/core/ui.Surface = "page"
+const PublicLayout github.com/gorazana/core/ui.LayoutKind = "public"
+const RecordScope github.com/gorazana/core/ui.ActionScope = "record"
+const ReferenceValue github.com/gorazana/core/ui.ValueKind = "reference"
+const RowMenu github.com/gorazana/core/ui.Placement = "row_menu"
+const SchemaV1 github.com/gorazana/core/ui.SchemaMajor = 1
+const SchemaV2 github.com/gorazana/core/ui.SchemaMajor = 2
+const SettingsKind github.com/gorazana/core/ui.PageKind = "settings"
+const SpecialKind github.com/gorazana/core/ui.PageKind = "special"
+const StringValue github.com/gorazana/core/ui.ValueKind = "string"
+const SummaryRegion github.com/gorazana/core/ui.AccessoryRegion = "summary"
+const WidgetFamily github.com/gorazana/core/ui.TypeFamily = "widget"
+const WizardKind github.com/gorazana/core/ui.PageKind = "wizard"
+const WorkspaceLayout github.com/gorazana/core/ui.LayoutKind = "workspace"
+field Accessory.Region github.com/gorazana/core/ui.AccessoryRegion `json:"region"`
+field Accessory.Section *github.com/gorazana/core/ui.Section `json:"section,omitempty"`
+field Accessory.Widgets []github.com/gorazana/core/ui.Widget `json:"widgets,omitempty"`
+field ActionControl.Destination *github.com/gorazana/core/ui.PageTarget `json:"destination,omitempty"`
+field ActionControl.Enabled bool `json:"enabled"`
+field ActionControl.ID github.com/gorazana/core/ui.ActionID `json:"id"`
+field ActionControl.Label github.com/gorazana/core/ui.Message `json:"label"`
+field ActionControl.MaxIDs uint32 `json:"maxIds,omitempty" ui:"min=0;max=1000"`
+field ActionControl.Options github.com/gorazana/core/ui.Options `json:"options"`
+field ActionControl.Placement github.com/gorazana/core/ui.Placement `json:"placement"`
+field ActionControl.Reason *github.com/gorazana/core/ui.Message `json:"reason,omitempty"`
+field ActionControl.Target *github.com/gorazana/core/ui.ResolvedRoute `json:"target,omitempty"`
+field ActionControl.Type github.com/gorazana/core/ui.TypeRef `json:"type"`
+field ActionSlot.Accepts []github.com/gorazana/core/ui.TypeRef `json:"accepts"`
+field ActionSlot.Name string `json:"name"`
+field ActionSlot.Scope github.com/gorazana/core/ui.ActionScope `json:"scope"`
+field ActionSpec.Destination *github.com/gorazana/core/ui.PageTarget
+field ActionSpec.ID github.com/gorazana/core/ui.ActionID
+field ActionSpec.Input github.com/gorazana/core/ui.ModelID
+field ActionSpec.Label github.com/gorazana/core/ui.Message
+field ActionSpec.MaxIDs uint32
+field ActionSpec.Page github.com/gorazana/core/ui.PageID
+field ActionSpec.Parameters []github.com/gorazana/core/ui.ParameterSource
+field ActionSpec.Placement github.com/gorazana/core/ui.Placement
+field ActionSpec.Policy github.com/gorazana/core/ui.Policy
+field ActionSpec.Route github.com/gorazana/core/ui.RouteName
+field ActionSpec.Scope github.com/gorazana/core/ui.ActionScope
+field ActionSpec.Slot string
+field Application.BuildID string
+field Application.ClientManifest github.com/gorazana/core/ui.Manifest
+field Application.KitID string
+field Application.Modules []github.com/gorazana/core/ui.Module
+field Application.Permissions []github.com/gorazana/core/ui.PermissionID
+field Application.PublicPolicies []github.com/gorazana/core/ui.PublicPolicyDefinition
+field Application.Routes []github.com/gorazana/core/ui.RouteDefinition
+field Application.Types []github.com/gorazana/core/ui.TypeDefinition
+field Binding.Model github.com/gorazana/core/ui.ModelID `json:"model"`
+field Binding.Property github.com/gorazana/core/ui.PropertyID `json:"property"`
+field BindingUse.Accepts []github.com/gorazana/core/ui.ValueKind
+field BindingUse.Binding github.com/gorazana/core/ui.Binding
+field BindingUse.Write bool
+field Column.ID github.com/gorazana/core/ui.NodeID `json:"id"`
+field Column.Label github.com/gorazana/core/ui.Message `json:"label"`
+field Column.Options github.com/gorazana/core/ui.Options `json:"options"`
+field Column.Sortable bool `json:"sortable"`
+field Column.Type github.com/gorazana/core/ui.TypeRef `json:"type"`
+field Column.Value github.com/gorazana/core/ui.Binding `json:"value"`
+field ColumnSpec.ID github.com/gorazana/core/ui.NodeID
+field ColumnSpec.Label github.com/gorazana/core/ui.Message
+field ColumnSpec.Sortable bool
+field ColumnSpec.Value github.com/gorazana/core/ui.Binding
+field Content.Sections []github.com/gorazana/core/ui.Section `json:"sections,omitempty"`
+field Content.Tabs []github.com/gorazana/core/ui.Tab `json:"tabs,omitempty"`
+field Controls.Bulk []github.com/gorazana/core/ui.ActionControl `json:"bulk"`
+field Controls.Context github.com/gorazana/core/ui.ResponseContext `json:"context"`
+field Controls.Fields []github.com/gorazana/core/ui.FieldAccess `json:"fields"`
+field Controls.Named []github.com/gorazana/core/ui.NamedActionControl `json:"named"`
+field Controls.Page []github.com/gorazana/core/ui.ActionControl `json:"page"`
+field Controls.Records []github.com/gorazana/core/ui.RecordControls `json:"records"`
+field Controls.Revision string `json:"revision"`
+field Dashboard.Widgets []github.com/gorazana/core/ui.Widget `json:"widgets"`
+field DetailPage.Content github.com/gorazana/core/ui.Content `json:"content"`
+field DetailPage.Record github.com/gorazana/core/ui.ModelID `json:"record"`
+field DetailPage.Related []github.com/gorazana/core/ui.RelatedList `json:"related"`
+field EmptyState.Description github.com/gorazana/core/ui.Message `json:"description"`
+field EmptyState.Title github.com/gorazana/core/ui.Message `json:"title"`
+field Field.ID github.com/gorazana/core/ui.NodeID `json:"id"`
+field Field.Input *github.com/gorazana/core/ui.Binding `json:"input,omitempty"`
+field Field.Label github.com/gorazana/core/ui.Message `json:"label"`
+field Field.Options github.com/gorazana/core/ui.Options `json:"options"`
+field Field.Required bool `json:"required"`
+field Field.Type github.com/gorazana/core/ui.TypeRef `json:"type"`
+field Field.Value *github.com/gorazana/core/ui.Binding `json:"value,omitempty"`
+field FieldAccess.Field github.com/gorazana/core/ui.NodeID `json:"field"`
+field FieldAccess.Required bool `json:"required"`
+field FieldAccess.Visible bool `json:"visible"`
+field FieldAccess.Writable bool `json:"writable"`
+field FieldError.Code string `json:"code"`
+field FieldError.Input github.com/gorazana/core/ui.Binding `json:"input"`
+field FieldError.Message string `json:"message"`
+field FieldSpec.ID github.com/gorazana/core/ui.NodeID
+field FieldSpec.Input *github.com/gorazana/core/ui.Binding
+field FieldSpec.Label github.com/gorazana/core/ui.Message
+field FieldSpec.Required bool
+field FieldSpec.Value *github.com/gorazana/core/ui.Binding
+field Filter.ID github.com/gorazana/core/ui.NodeID `json:"id"`
+field Filter.Label github.com/gorazana/core/ui.Message `json:"label"`
+field Filter.Operators []github.com/gorazana/core/ui.Operator `json:"operators"`
+field Filter.Options github.com/gorazana/core/ui.Options `json:"options"`
+field Filter.Parameter github.com/gorazana/core/ui.Binding `json:"parameter"`
+field Filter.Type github.com/gorazana/core/ui.TypeRef `json:"type"`
+field FilterSpec.ID github.com/gorazana/core/ui.NodeID
+field FilterSpec.Label github.com/gorazana/core/ui.Message
+field FilterSpec.Operators []github.com/gorazana/core/ui.Operator
+field FilterSpec.Parameter github.com/gorazana/core/ui.Binding
+field FormPage.Content github.com/gorazana/core/ui.Content `json:"content"`
+field FormPage.GuardUnsaved bool `json:"guardUnsaved"`
+field FormPage.Input github.com/gorazana/core/ui.ModelID `json:"input"`
+field FormPage.Mode github.com/gorazana/core/ui.FormMode `json:"mode"`
+field ListPage.Accessories []github.com/gorazana/core/ui.Accessory `json:"accessories,omitempty"`
+field ListPage.ColumnPicker bool `json:"columnPicker"`
+field ListPage.Columns []github.com/gorazana/core/ui.Column `json:"columns"`
+field ListPage.DefaultSort []github.com/gorazana/core/ui.Sort `json:"defaultSort"`
+field ListPage.Empty github.com/gorazana/core/ui.EmptyState `json:"empty"`
+field ListPage.Filters []github.com/gorazana/core/ui.Filter `json:"filters"`
+field ListPage.PageSize uint32 `json:"pageSize"`
+field ListPage.Paging github.com/gorazana/core/ui.PagingMode `json:"paging"`
+field ListPage.Query github.com/gorazana/core/ui.ModelID `json:"query,omitempty"`
+field ListPage.Rows github.com/gorazana/core/ui.ModelID `json:"rows"`
+field ListPage.SavedViews bool `json:"savedViews"`
+field ListPage.Search *github.com/gorazana/core/ui.Binding `json:"search,omitempty"`
+field Manifest.BuildID string `json:"buildId"`
+field Manifest.ContractDigest string `json:"contractDigest"`
+field Manifest.KitID string `json:"kitId"`
+field Manifest.SchemaVersions []github.com/gorazana/core/ui.SchemaMajor `json:"schemaVersions"`
+field Manifest.Types []github.com/gorazana/core/ui.TypeMetadata `json:"types"`
+field Message.Key string `json:"key"`
+field ModelMetadata.ID github.com/gorazana/core/ui.ModelID
+field ModelMetadata.InputType reflect.Type
+field ModelMetadata.Properties []github.com/gorazana/core/ui.Property
+field ModelMetadata.ReadType reflect.Type
+field ModelMetadata.ValuesType reflect.Type
+field ModelSlot.Cardinality github.com/gorazana/core/ui.Cardinality `json:"cardinality"`
+field ModelSlot.Model github.com/gorazana/core/ui.ModelID `json:"model"`
+field ModelSlot.Slot string `json:"slot"`
+field Module.ID github.com/gorazana/core/ui.ModuleID
+field Module.Resources []github.com/gorazana/core/ui.Resource
+field Module.Version string
+field Money.Amount string `json:"amount"`
+field Money.Currency string `json:"currency"`
+field NamedActionControl.Action github.com/gorazana/core/ui.ActionControl `json:"action"`
+field NamedActionControl.Key string `json:"key,omitempty"`
+field NamedActionControl.Slot string `json:"slot"`
+field Page.Dashboard *github.com/gorazana/core/ui.Dashboard `json:"dashboard,omitempty"`
+field Page.Detail *github.com/gorazana/core/ui.DetailPage `json:"detail,omitempty"`
+field Page.Form *github.com/gorazana/core/ui.FormPage `json:"form,omitempty"`
+field Page.ID github.com/gorazana/core/ui.PageID `json:"id"`
+field Page.Kind github.com/gorazana/core/ui.PageKind `json:"kind"`
+field Page.Layout github.com/gorazana/core/ui.LayoutKind `json:"layout"`
+field Page.List *github.com/gorazana/core/ui.ListPage `json:"list,omitempty"`
+field Page.RecordKey *github.com/gorazana/core/ui.Binding `json:"recordKey,omitempty"`
+field Page.Resource github.com/gorazana/core/ui.ResourceID `json:"resource"`
+field Page.Settings *github.com/gorazana/core/ui.SettingsPage `json:"settings,omitempty"`
+field Page.Special *github.com/gorazana/core/ui.SpecialPage `json:"special,omitempty"`
+field Page.Title github.com/gorazana/core/ui.Message `json:"title"`
+field Page.Wizard *github.com/gorazana/core/ui.Wizard `json:"wizard,omitempty"`
+field PageSchema.Dependencies []github.com/gorazana/core/ui.TypeRef `json:"dependencies"`
+field PageSchema.KitContract string `json:"kitContract"`
+field PageSchema.ModelSlots []github.com/gorazana/core/ui.ModelSlot `json:"modelSlots"`
+field PageSchema.Page github.com/gorazana/core/ui.Page `json:"page"`
+field PageSchema.Ref github.com/gorazana/core/ui.SchemaRef `json:"ref"`
+field PageSpec.Page github.com/gorazana/core/ui.Page embedded
+field PageSpec.Policy github.com/gorazana/core/ui.Policy
+field PageSpec.Route github.com/gorazana/core/ui.RouteName
+field PageSpec.Variants []github.com/gorazana/core/ui.VariantSpec
+field PageTarget.Page github.com/gorazana/core/ui.PageID `json:"page"`
+field PageTarget.Surface github.com/gorazana/core/ui.Surface `json:"surface"`
+field Pagination.Limit uint32 `json:"limit"`
+field Pagination.Mode github.com/gorazana/core/ui.PagingMode `json:"mode"`
+field Pagination.NextCursor *string `json:"nextCursor,omitempty"`
+field Pagination.Page *uint32 `json:"page,omitempty"`
+field Pagination.Total *uint64 `json:"total,omitempty"`
+field ParameterSource.Binding github.com/gorazana/core/ui.Binding
+field ParameterSource.Name string
+field Policy.Permission github.com/gorazana/core/ui.PermissionID
+field Policy.PublicPolicy github.com/gorazana/core/ui.PublicPolicyID
+field PrereleaseSchemaV1.Bindings []github.com/gorazana/core/ui.ModelSlot `json:"bindings"`
+field PrereleaseSchemaV1.Contract string `json:"contract"`
+field PrereleaseSchemaV1.Definition github.com/gorazana/core/ui.Page `json:"definition"`
+field PrereleaseSchemaV1.Dependencies []github.com/gorazana/core/ui.TypeRef `json:"dependencies"`
+field PrereleaseSchemaV1.SchemaID string `json:"schemaId"`
+field PrereleaseSchemaV1.SchemaVersion github.com/gorazana/core/ui.SchemaMajor `json:"schemaVersion"`
+field Property.ID github.com/gorazana/core/ui.PropertyID
+field Property.Kind github.com/gorazana/core/ui.ValueKind
+field Property.Many bool
+field Property.Nullable bool
+field PublicPolicyDefinition.ID github.com/gorazana/core/ui.PublicPolicyID
+field PublicPolicyDefinition.Pages []github.com/gorazana/core/ui.PageID
+field PublicPolicyDefinition.Routes []github.com/gorazana/core/ui.RouteName
+field RecordControls.Actions []github.com/gorazana/core/ui.ActionControl `json:"actions"`
+field RecordControls.Key string `json:"key"`
+field RelatedList.ID github.com/gorazana/core/ui.NodeID `json:"id"`
+field RelatedList.Label github.com/gorazana/core/ui.Message `json:"label"`
+field RelatedList.Page github.com/gorazana/core/ui.PageID `json:"page"`
+field RelatedList.Resource github.com/gorazana/core/ui.ResourceID `json:"resource"`
+field ResolvedRoute.Name github.com/gorazana/core/ui.RouteName `json:"name"`
+field ResolvedRoute.Parameters []github.com/gorazana/core/ui.RouteParameter `json:"parameters"`
+field Resource.Actions []github.com/gorazana/core/ui.Action
+field Resource.ID github.com/gorazana/core/ui.ResourceID
+field Resource.Key *github.com/gorazana/core/ui.Binding
+field Resource.Models []github.com/gorazana/core/ui.Model
+field Resource.Owner github.com/gorazana/core/ui.ModuleID
+field Resource.Pages []github.com/gorazana/core/ui.PageDeclaration
+field Response.Controls github.com/gorazana/core/ui.Controls `json:"controls"`
+field Response.Data D `json:"data"`
+field Response.FieldErrors []github.com/gorazana/core/ui.FieldError `json:"fieldErrors"`
+field Response.SchemaRef github.com/gorazana/core/ui.SchemaRef `json:"schemaRef"`
+field ResponseContext.Generation uint64 `json:"generation" ui:"min=1;max=9007199254740991"`
+field ResponseContext.Instance string `json:"instance" ui:"pattern=^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"`
+field ResponseContext.Request uint64 `json:"request" ui:"min=1;max=9007199254740991"`
+field ResponseContext.Scope string `json:"scope" ui:"minlen=1;maxlen=256"`
+field RouteDefinition.Exposed bool
+field RouteDefinition.Method string
+field RouteDefinition.Name github.com/gorazana/core/ui.RouteName
+field RouteDefinition.Owner github.com/gorazana/core/ui.ModuleID
+field RouteDefinition.Parameters []string
+field RouteParameter.Name string `json:"name"`
+field RouteParameter.Value string `json:"value"`
+field SchemaRef.ID string `json:"id" ui:"minlen=1"`
+field SchemaRef.Version github.com/gorazana/core/ui.SchemaMajor `json:"version" ui:"min=1;max=2"`
+field Section.Fields []github.com/gorazana/core/ui.Field `json:"fields"`
+field Section.ID github.com/gorazana/core/ui.NodeID `json:"id"`
+field Section.Title github.com/gorazana/core/ui.Message `json:"title"`
+field Section.Widgets []github.com/gorazana/core/ui.Widget `json:"widgets"`
+field SettingsGroup.Content github.com/gorazana/core/ui.Content `json:"content"`
+field SettingsGroup.ID github.com/gorazana/core/ui.NodeID `json:"id"`
+field SettingsGroup.Label github.com/gorazana/core/ui.Message `json:"label"`
+field SettingsPage.Groups []github.com/gorazana/core/ui.SettingsGroup `json:"groups"`
+field SettingsPage.Input github.com/gorazana/core/ui.ModelID `json:"input"`
+field Sort.Column github.com/gorazana/core/ui.NodeID `json:"column"`
+field Sort.Direction github.com/gorazana/core/ui.SortDirection `json:"direction"`
+field SpecialPage.Data github.com/gorazana/core/ui.ModelID `json:"data"`
+field SpecialPage.Options github.com/gorazana/core/ui.Options `json:"options"`
+field SpecialPage.Type github.com/gorazana/core/ui.TypeRef `json:"type"`
+field SpecialPageSpec.Data github.com/gorazana/core/ui.ModelID
+field Tab.ID github.com/gorazana/core/ui.NodeID `json:"id"`
+field Tab.Label github.com/gorazana/core/ui.Message `json:"label"`
+field Tab.Sections []github.com/gorazana/core/ui.Section `json:"sections"`
+field TypeMetadata.Accepts []github.com/gorazana/core/ui.ValueKind `json:"accepts"`
+field TypeMetadata.ActionSlots []github.com/gorazana/core/ui.ActionSlot `json:"actionSlots"`
+field TypeMetadata.Cardinality github.com/gorazana/core/ui.Cardinality `json:"cardinality,omitempty"`
+field TypeMetadata.Family github.com/gorazana/core/ui.TypeFamily `json:"family"`
+field TypeMetadata.MinimumSchema github.com/gorazana/core/ui.SchemaMajor `json:"minimumSchema"`
+field TypeMetadata.OptionsContract string `json:"optionsContract"`
+field TypeMetadata.Ref github.com/gorazana/core/ui.TypeRef `json:"ref"`
+field TypeMetadata.Secret bool `json:"secret"`
+field TypeRef.ID string `json:"id"`
+field TypeRef.Version uint16 `json:"version"`
+field TypeSpec.Accepts []github.com/gorazana/core/ui.ValueKind
+field TypeSpec.ActionSlots []github.com/gorazana/core/ui.ActionSlot
+field TypeSpec.Bindings func(O) []github.com/gorazana/core/ui.BindingUse
+field TypeSpec.Cardinality github.com/gorazana/core/ui.Cardinality
+field TypeSpec.Family github.com/gorazana/core/ui.TypeFamily
+field TypeSpec.MinimumSchema github.com/gorazana/core/ui.SchemaMajor
+field TypeSpec.Ref github.com/gorazana/core/ui.TypeRef
+field TypeSpec.Secret bool
+field TypeSpec.Validate func(O) error
+field VariantSpec.ID github.com/gorazana/core/ui.VariantID
+field VariantSpec.Page github.com/gorazana/core/ui.Page
+field VariantSpec.Policy github.com/gorazana/core/ui.Policy
+field Widget.Data github.com/gorazana/core/ui.ModelID `json:"data"`
+field Widget.ID github.com/gorazana/core/ui.NodeID `json:"id"`
+field Widget.Label github.com/gorazana/core/ui.Message `json:"label"`
+field Widget.Options github.com/gorazana/core/ui.Options `json:"options"`
+field Widget.Type github.com/gorazana/core/ui.TypeRef `json:"type"`
+field WidgetSpec.Data github.com/gorazana/core/ui.ModelID
+field WidgetSpec.ID github.com/gorazana/core/ui.NodeID
+field WidgetSpec.Label github.com/gorazana/core/ui.Message
+field Wizard.Input github.com/gorazana/core/ui.ModelID `json:"input"`
+field Wizard.Steps []github.com/gorazana/core/ui.WizardStep `json:"steps"`
+field WizardStep.Content github.com/gorazana/core/ui.Content `json:"content"`
+field WizardStep.ID github.com/gorazana/core/ui.NodeID `json:"id"`
+field WizardStep.Review bool `json:"review"`
+field WizardStep.Title github.com/gorazana/core/ui.Message `json:"title"`
+field-order Accessory: Region, Widgets, Section
+field-order Action:
+field-order ActionControl: ID, Type, Label, Placement, Enabled, MaxIDs, Reason, Target, Destination, Options
+field-order ActionSlot: Name, Scope, Accepts
+field-order ActionSpec: ID, Page, Label, Scope, Policy, Route, Parameters, Input, MaxIDs, Placement, Destination, Slot
+field-order Application: KitID, BuildID, Modules, Types, ClientManifest, Routes, Permissions, PublicPolicies
+field-order Binding: Model, Property
+field-order BindingUse: Binding, Write, Accepts
+field-order Column: ID, Type, Label, Value, Sortable, Options
+field-order ColumnSpec: ID, Label, Value, Sortable
+field-order CompiledPage:
+field-order Content: Sections, Tabs
+field-order Controls: Context, Revision, Page, Records, Bulk, Fields, Named
+field-order Dashboard: Widgets
+field-order DetailPage: Record, Content, Related
+field-order EmptyState: Title, Description
+field-order Field: ID, Type, Label, Value, Input, Required, Options
+field-order FieldAccess: Field, Visible, Writable, Required
+field-order FieldError: Input, Code, Message
+field-order FieldSpec: ID, Label, Value, Input, Required
+field-order Filter: ID, Type, Label, Parameter, Operators, Options
+field-order FilterSpec: ID, Label, Parameter, Operators
+field-order FormPage: Mode, Input, Content, GuardUnsaved
+field-order ListPage: Rows, Query, Columns, Filters, Search, Paging, PageSize, DefaultSort, ColumnPicker, SavedViews, Empty, Accessories
+field-order Manifest: KitID, BuildID, ContractDigest, SchemaVersions, Types
+field-order Message: Key
+field-order Model:
+field-order ModelMetadata: ID, ReadType, InputType, ValuesType, Properties
+field-order ModelSlot: Model, Slot, Cardinality
+field-order Module: ID, Version, Resources
+field-order Money: Amount, Currency
+field-order NamedActionControl: Slot, Key, Action
+field-order Options:
+field-order Page: ID, Resource, Kind, RecordKey, Title, Layout, List, Form, Detail, Settings, Dashboard, Wizard, Special
+field-order PageDeclaration:
+field-order PageSchema: Ref, KitContract, Dependencies, ModelSlots, Page
+field-order PageSpec: Page, Route, Policy, Variants
+field-order PageTarget: Page, Surface
+field-order Pagination: Mode, Limit, Page, NextCursor, Total
+field-order ParameterSource: Name, Binding
+field-order Policy: Permission, PublicPolicy
+field-order PrereleaseSchemaV1: SchemaID, SchemaVersion, Contract, Dependencies, Bindings, Definition
+field-order Property: ID, Kind, Many, Nullable
+field-order PublicPolicyDefinition: ID, Pages, Routes
+field-order RecordControls: Key, Actions
+field-order Registry:
+field-order RelatedList: ID, Resource, Page, Label
+field-order ResolvedRoute: Name, Parameters
+field-order Resource: ID, Owner, Key, Models, Pages, Actions
+field-order Response: SchemaRef, Data, Controls, FieldErrors
+field-order ResponseContext: Scope, Instance, Generation, Request
+field-order RouteDefinition: Name, Owner, Method, Parameters, Exposed
+field-order RouteParameter: Name, Value
+field-order SchemaDocument:
+field-order SchemaRef: ID, Version
+field-order Section: ID, Title, Fields, Widgets
+field-order SettingsGroup: ID, Label, Content
+field-order SettingsPage: Input, Groups
+field-order Sort: Column, Direction
+field-order SpecialPage: Type, Data, Options
+field-order SpecialPageSpec: Data
+field-order Tab: ID, Label, Sections
+field-order Type:
+field-order TypeDefinition:
+field-order TypeMetadata: Ref, Family, Accepts, Cardinality, MinimumSchema, Secret, ActionSlots, OptionsContract
+field-order TypeRef: ID, Version
+field-order TypeSpec: Ref, Family, Accepts, Cardinality, MinimumSchema, Secret, ActionSlots, Validate, Bindings
+field-order VariantSpec: ID, Page, Policy
+field-order Widget: ID, Type, Label, Data, Options
+field-order WidgetSpec: ID, Label, Data
+field-order Wizard: Input, Steps
+field-order WizardStep: ID, Title, Content, Review
+func AcceptResponseContext(github.com/gorazana/core/ui.ResponseContext, github.com/gorazana/core/ui.ResponseContext) error
+func BuildManifest(string, string, []github.com/gorazana/core/ui.TypeDefinition) (github.com/gorazana/core/ui.Manifest, error)
+func CheckJSON([]byte) error
+func Compile(github.com/gorazana/core/ui.Application) (*github.com/gorazana/core/ui.Registry, error)
+func DecodeSchema([]byte, []github.com/gorazana/core/ui.TypeDefinition) (github.com/gorazana/core/ui.PageSchema, error)
+func DefineInputModel[I any, V any](github.com/gorazana/core/ui.ModelID, ...github.com/gorazana/core/ui.InputProperty) github.com/gorazana/core/ui.Model
+func DefinePage[D any](github.com/gorazana/core/ui.PageSpec, ...github.com/gorazana/core/ui.ModelSlot) github.com/gorazana/core/ui.PageDeclaration
+func DefineReadModel[T any](github.com/gorazana/core/ui.ModelID, ...github.com/gorazana/core/ui.ReadProperty) github.com/gorazana/core/ui.Model
+func DefineType[O any](github.com/gorazana/core/ui.TypeSpec[O]) github.com/gorazana/core/ui.Type[O]
+func NegotiateSchemaVersion([]github.com/gorazana/core/ui.SchemaMajor) (github.com/gorazana/core/ui.SchemaMajor, error)
+func NewAction[O any](github.com/gorazana/core/ui.Type[O], github.com/gorazana/core/ui.ActionSpec, O) github.com/gorazana/core/ui.Action
+func NewColumn[O any](github.com/gorazana/core/ui.Type[O], github.com/gorazana/core/ui.ColumnSpec, O) github.com/gorazana/core/ui.Column
+func NewField[O any](github.com/gorazana/core/ui.Type[O], github.com/gorazana/core/ui.FieldSpec, O) github.com/gorazana/core/ui.Field
+func NewFilter[O any](github.com/gorazana/core/ui.Type[O], github.com/gorazana/core/ui.FilterSpec, O) github.com/gorazana/core/ui.Filter
+func NewSpecialPage[O any](github.com/gorazana/core/ui.Type[O], github.com/gorazana/core/ui.SpecialPageSpec, O) github.com/gorazana/core/ui.SpecialPage
+func NewWidget[O any](github.com/gorazana/core/ui.Type[O], github.com/gorazana/core/ui.WidgetSpec, O) github.com/gorazana/core/ui.Widget
+func SupportedSchemaVersions() []github.com/gorazana/core/ui.SchemaMajor
+func ValidatePattern(string) error
+func ValidateResponseContext(github.com/gorazana/core/ui.ResponseContext) error
+func ValidateResponse[D any](*github.com/gorazana/core/ui.CompiledPage, github.com/gorazana/core/ui.Response[D]) error
+method *CompiledPage.Actions() []github.com/gorazana/core/ui.Action
+method *CompiledPage.DataType() reflect.Type
+method *CompiledPage.ID() github.com/gorazana/core/ui.PageID
+method *CompiledPage.ModelSlots() []github.com/gorazana/core/ui.ModelSlot
+method *CompiledPage.Models() []github.com/gorazana/core/ui.ModelMetadata
+method *CompiledPage.NegotiateSchema(github.com/gorazana/core/ui.VariantID, []github.com/gorazana/core/ui.SchemaMajor) (github.com/gorazana/core/ui.SchemaDocument, error)
+method *CompiledPage.Owner() github.com/gorazana/core/ui.ModuleID
+method *CompiledPage.Policies(github.com/gorazana/core/ui.VariantID) ([]github.com/gorazana/core/ui.Policy, error)
+method *CompiledPage.Policy() github.com/gorazana/core/ui.Policy
+method *CompiledPage.Resource() github.com/gorazana/core/ui.ResourceID
+method *CompiledPage.ResponseContract() string
+method *CompiledPage.Route() github.com/gorazana/core/ui.RouteName
+method *CompiledPage.Schema(github.com/gorazana/core/ui.VariantID, github.com/gorazana/core/ui.SchemaMajor) (github.com/gorazana/core/ui.SchemaDocument, error)
+method *CompiledPage.ValidateResponseJSON(github.com/gorazana/core/ui.VariantID, []byte) error
+method *CompiledPage.Variants() []github.com/gorazana/core/ui.VariantID
+method *Options.UnmarshalJSON([]byte) error
+method *Registry.DecodeSchema([]byte) (github.com/gorazana/core/ui.PageSchema, error)
+method *Registry.Manifest() github.com/gorazana/core/ui.Manifest
+method *Registry.Page(github.com/gorazana/core/ui.PageID) (*github.com/gorazana/core/ui.CompiledPage, error)
+method *Registry.Pages() []*github.com/gorazana/core/ui.CompiledPage
+method *Registry.Schema(github.com/gorazana/core/ui.PageID, github.com/gorazana/core/ui.VariantID, github.com/gorazana/core/ui.SchemaMajor) (github.com/gorazana/core/ui.SchemaDocument, error)
+method *Registry.Types() []github.com/gorazana/core/ui.TypeDefinition
+method Action.Control(*github.com/gorazana/core/ui.ResolvedRoute, bool, *github.com/gorazana/core/ui.Message) github.com/gorazana/core/ui.ActionControl
+method Action.MarshalJSON() ([]byte, error)
+method Action.OptionsJSON() []byte
+method Action.Spec() github.com/gorazana/core/ui.ActionSpec
+method Action.Type() github.com/gorazana/core/ui.TypeRef
+method Options.Bytes() []byte
+method Options.MarshalJSON() ([]byte, error)
+method Resource.MarshalJSON() ([]byte, error)
+method SchemaDocument.Bytes() []byte
+method SchemaDocument.ETag() string
+method SchemaDocument.Ref() github.com/gorazana/core/ui.SchemaRef
+method SchemaDocument.Schema() github.com/gorazana/core/ui.PageSchema
+method Type.Definition() github.com/gorazana/core/ui.TypeDefinition
+method TypeDefinition.Family() github.com/gorazana/core/ui.TypeFamily
+method TypeDefinition.Metadata() github.com/gorazana/core/ui.TypeMetadata
+method TypeDefinition.OptionsType() reflect.Type
+method TypeDefinition.Ref() github.com/gorazana/core/ui.TypeRef
+type Accessory struct
+type AccessoryRegion string
+type Action struct
+type ActionControl struct
+type ActionID string
+type ActionScope string
+type ActionSlot struct
+type ActionSpec struct
+type Application struct
+type Binding struct
+type BindingUse struct
+type Cardinality string
+type Column struct
+type ColumnSpec struct
+type CompiledPage struct
+type Content struct
+type Controls struct
+type Dashboard struct
+type DetailPage struct
+type EmptyState struct
+type Field struct
+type FieldAccess struct
+type FieldError struct
+type FieldSpec struct
+type Filter struct
+type FilterSpec struct
+type FormMode string
+type FormPage struct
+type InputProperty = github.com/gorazana/core/ui.Property
+type LayoutKind string
+type ListPage struct
+type Manifest struct
+type Message struct
+type Model struct
+type ModelID string
+type ModelMetadata struct
+type ModelSlot struct
+type Module struct
+type ModuleID string
+type Money struct
+type NamedActionControl struct
+type NodeID string
+type Operator string
+type Options struct
+type Page struct
+type PageDeclaration struct
+type PageID string
+type PageKind string
+type PageSchema struct
+type PageSpec struct
+type PageTarget struct
+type Pagination struct
+type PagingMode string
+type ParameterSource struct
+type PermissionID string
+type Placement string
+type Policy struct
+type PrereleaseSchemaV1 struct
+type Property struct
+type PropertyID string
+type PublicPolicyDefinition struct
+type PublicPolicyID string
+type ReadProperty = github.com/gorazana/core/ui.Property
+type RecordControls struct
+type Registry struct
+type RelatedList struct
+type ResolvedRoute struct
+type Resource struct
+type ResourceID string
+type ResponseContext struct
+type Response[D any] struct
+type RouteDefinition struct
+type RouteName string
+type RouteParameter struct
+type SchemaDocument struct
+type SchemaMajor uint16
+type SchemaRef struct
+type Section struct
+type SettingsGroup struct
+type SettingsPage struct
+type Sort struct
+type SortDirection string
+type SpecialPage struct
+type SpecialPageSpec struct
+type Surface string
+type Tab struct
+type TypeDefinition struct
+type TypeFamily string
+type TypeMetadata struct
+type TypeRef struct
+type TypeSpec[O any] struct
+type Type[O any] struct
+type ValueKind string
+type VariantID string
+type VariantSpec struct
+type Widget struct
+type WidgetSpec struct
+type Wizard struct
+type WizardStep struct
+var ErrInvalid error
+var ErrNotFound error
+var ErrStaleResponse error
+var ErrUnrepresentable error
+var ErrUnsupportedVersion error

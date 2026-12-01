@@ -1,0 +1,46 @@
+package github.com/gorazana/core/console/moduletools/purge
+field Dependencies.Ask func(question string) (string, error)
+field Dependencies.Backups github.com/gorazana/core/contracts.TenantBackups
+field Dependencies.Environment string
+field Dependencies.Handlers []github.com/gorazana/core/module.PurgeHandler
+field Dependencies.Landlord github.com/gorazana/core/console/moduletools/purge.LandlordStore
+field Dependencies.LandlordPermissions github.com/gorazana/core/console/moduletools/purge.Permissions
+field Dependencies.Leftover func(key string) (github.com/gorazana/core/console/moduletools/purge.Target, bool, error)
+field Dependencies.Now func() time.Time
+field Dependencies.Out io.Writer
+field Dependencies.Retire func(key string) (string, error)
+field Dependencies.Target func(key string) (github.com/gorazana/core/console/moduletools/purge.Target, bool, error)
+field Dependencies.TenantPermissions *github.com/gorazana/core/console/moduletools/purge.Permissions
+field Dependencies.Tenants github.com/gorazana/core/contracts.TenantModulePurges
+field Options.AcceptUninspected []string
+field Options.Actor uint
+field Options.Apply bool
+field Options.Confirm string
+field Options.Key string
+field Options.Leftover bool
+field Options.NoSnapshot bool
+field Options.Production bool
+field Options.PurgeFiles bool
+field Permissions.Prunable func(ctx context.Context, module string) (github.com/gorazana/core/contracts.PermissionPrune, error)
+field Permissions.Prune func(ctx context.Context, module string) (github.com/gorazana/core/contracts.PermissionPrune, error)
+field Target.Dependents []string
+field Target.Installed bool
+field Target.Key string
+field Target.LandlordMigrations []string
+field Target.LandlordTables []string
+field Target.Leftover bool
+field Target.Names []string
+field Target.ProvidesBackups bool
+field Target.TenantMigrations []string
+field Target.TenantTables []string
+field-order Dependencies: Environment, Target, Leftover, Landlord, Tenants, Handlers, LandlordPermissions, TenantPermissions, Backups, Ask, Retire, Out, Now
+field-order Options: Leftover, Key, Apply, NoSnapshot, PurgeFiles, Production, Confirm, Actor, AcceptUninspected
+field-order Permissions: Prunable, Prune
+field-order Target: Key, Installed, LandlordTables, TenantTables, LandlordMigrations, TenantMigrations, Leftover, Names, Dependents, ProvidesBackups
+func Run(context.Context, github.com/gorazana/core/console/moduletools/purge.Dependencies, github.com/gorazana/core/console/moduletools/purge.Options) error
+type Dependencies struct
+type LandlordStore interface{Drop(ctx context.Context, tables []string, signatures []string) ([]string, error); Migrations(ctx context.Context, signatures []string) (int64, error); Rows(ctx context.Context, tables []string) (map[string]int64, error)}
+type Options struct
+type Permissions struct
+type Target struct
+var ErrIncomplete error

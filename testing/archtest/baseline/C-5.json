@@ -1,0 +1,116 @@
+[
+  {
+    "rule": "C-5",
+    "path": "contracts/access.go",
+    "symbol": "AllowsEach",
+    "detail": "optional port behavior is discovered with a port-to-port assertion"
+  },
+  {
+    "rule": "C-5",
+    "path": "contracts/directory.go",
+    "symbol": "DirectoryScopeChoices",
+    "detail": "optional port behavior is discovered with a port-to-port assertion"
+  },
+  {
+    "rule": "C-5",
+    "path": "contracts/notifications.go",
+    "symbol": "CancelEach",
+    "detail": "optional port behavior is discovered with a port-to-port assertion"
+  },
+  {
+    "rule": "C-5",
+    "path": "contracts/notifications.go",
+    "symbol": "NotifyChannelsEach",
+    "detail": "optional port behavior is discovered with a port-to-port assertion"
+  },
+  {
+    "rule": "C-5",
+    "path": "contracts/notifications.go",
+    "symbol": "NotifyEach",
+    "detail": "optional port behavior is discovered with a port-to-port assertion"
+  },
+  {
+    "rule": "C-5",
+    "path": "contracts/workspace.go",
+    "symbol": "ActorNames",
+    "detail": "optional port behavior is discovered with a port-to-port assertion"
+  },
+  {
+    "rule": "C-5",
+    "path": "contracts/workspace.go",
+    "symbol": "ActorsByEmail",
+    "detail": "optional port behavior is discovered with a port-to-port assertion"
+  },
+  {
+    "rule": "C-5",
+    "path": "http/app.go",
+    "symbol": "appearanceValues",
+    "detail": "optional port behavior is discovered with a port-to-port assertion"
+  },
+  {
+    "rule": "C-5",
+    "path": "http/i18n.go",
+    "symbol": "Lookup",
+    "detail": "optional port behavior is discovered with a port-to-port assertion"
+  },
+  {
+    "rule": "C-5",
+    "path": "http/register.go",
+    "symbol": "RegisterFields",
+    "detail": "optional port behavior is discovered with a port-to-port assertion"
+  },
+  {
+    "rule": "C-5",
+    "path": "readsource/registry.go",
+    "symbol": "*Registry.RegisterSource",
+    "detail": "optional port behavior is discovered with a port-to-port assertion"
+  },
+  {
+    "rule": "C-5",
+    "path": "readsource/registry.go",
+    "symbol": "*Registry.RegisterSource",
+    "detail": "optional port behavior is discovered with a port-to-port assertion"
+  },
+  {
+    "rule": "C-5",
+    "path": "target/jobs.go",
+    "symbol": "*jobRunner.Run",
+    "detail": "optional port behavior is discovered with a port-to-port assertion"
+  },
+  {
+    "rule": "C-5",
+    "path": "workspace/http/controllers/workspace_controller.go",
+    "symbol": "*WorkspaceController.TableColumns",
+    "detail": "optional port behavior is discovered with a port-to-port assertion"
+  },
+  {
+    "rule": "C-5",
+    "path": "workspace/http/controllers/workspace_controller.go",
+    "symbol": "*WorkspaceController.TablePageSize",
+    "detail": "optional port behavior is discovered with a port-to-port assertion"
+  },
+  {
+    "rule": "C-5",
+    "path": "workspace/http/controllers/workspace_controller.go",
+    "symbol": "*WorkspaceController.inboxItems",
+    "detail": "optional port behavior is discovered with a port-to-port assertion"
+  },
+  {
+    "rule": "C-5",
+    "path": "workspace/usecases/workspace.go",
+    "symbol": "*Workspace.Pin",
+    "detail": "optional port behavior is discovered with a port-to-port assertion"
+  },
+  {
+    "rule": "C-5",
+    "path": "workspace/usecases/workspace.go",
+    "symbol": "*Workspace.Shell",
+    "detail": "optional port behavior is discovered with a port-to-port assertion"
+  },
+  {
+    "rule": "C-5",
+    "path": "workspace/usecases/workspace.go",
+    "symbol": "*Workspace.Unpin",
+    "detail": "optional port behavior is discovered with a port-to-port assertion"
+  }
+]

@@ -1,0 +1,471 @@
+package archtest
+
+import (
+	"encoding/json"
+	"fmt"
+	"go/types"
+	"maps"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+
+	"golang.org/x/mod/module"
+)
+
+type surfacePolicy struct {
+	Phase        string         `json:"phase"`
+	FreezeRef    string         `json:"freeze_ref"`
+	FreezeSHA    string         `json:"freeze_sha,omitempty"`
+	Budgets      map[string]int `json:"budgets"`
+	UpgradeRules string         `json:"upgrade_rules"`
+}
+
+func (a *audit) checkSurface() error {
+	api := snapshotTypes(a)
+	if err := a.compareSnapshotFiles("G-1", "testing/archtest/api", api); err != nil {
+		return err
+	}
+	if err := a.compareSnapshotFiles("G-4", "testing/archtest/surfaces", surfaceInventory(a)); err != nil {
+		return err
+	}
+	raw, err := os.ReadFile(filepath.Join(a.root, "testing/archtest/api/policy.json"))
+	if err != nil {
+		return err
+	}
+	var policy surfacePolicy
+	if err = json.Unmarshal(raw, &policy); err != nil {
+		return err
+	}
+	if policy.Phase != "additive" && policy.Phase != "phase-f" && policy.Phase != "frozen" {
+		return fmt.Errorf("unknown API policy phase %q", policy.Phase)
+	}
+	base, err := baseReference(a.root)
+	if err != nil {
+		return err
+	}
+	policy, freezeValid, err := a.enforceSurfacePolicy(base, policy)
+	if err != nil {
+		return err
+	}
+	old, err := historicalSnapshots(a.root, base)
+	if err != nil {
+		return err
+	}
+	if snapshotsChanged(old, api) {
+		before, beforePath, err := loadHistorical(a.root, base)
+		if err != nil {
+			return err
+		}
+		for _, change := range incompatibleAPI(before, a.packages, beforePath, a.modulePath) {
+			if policy.Phase != "phase-f" {
+				a.report("G-2", "testing/archtest/api", base, "additive release changes public API: "+change)
+				continue
+			}
+			if !a.hasUpgradeRecord(policy.UpgradeRules, change) {
+				a.report("G-2", "testing/archtest/api", base, "Phase F change lacks same-change upgrade rule and Breaking changelog entry: "+change)
+			}
+		}
+	}
+	if policy.Phase == "frozen" && freezeValid {
+		latest, err := latestReleaseTag(a.root, base)
+		if err != nil {
+			return err
+		}
+		before, beforePath, err := loadHistorical(a.root, latest)
+		if err != nil {
+			return err
+		}
+		_, previousMajor, previousOK := module.SplitPathVersion(beforePath)
+		_, currentMajor, currentOK := module.SplitPathVersion(a.modulePath)
+		if !previousOK || !currentOK {
+			return fmt.Errorf("invalid module path for major-version comparison")
+		}
+		if previousMajor == currentMajor {
+			for _, change := range incompatibleAPI(before, a.packages, beforePath, a.modulePath) {
+				a.report("G-3", "testing/archtest/api", latest, "frozen surface changes without module major: "+change)
+			}
+		}
+	}
+	if policy.Phase != "additive" {
+		for layer, count := range apiCounts(a) {
+			limit, ok := policy.Budgets[layer]
+			if !ok || count > limit {
+				a.report("G-5", "testing/archtest/api/policy.json", layer, fmt.Sprintf("%d exported identifiers exceeds budget %d", count, limit))
+			}
+		}
+	}
+	return nil
+}
+
+func (a *audit) enforceSurfacePolicy(base string, current surfacePolicy) (surfacePolicy, bool, error) {
+	previous, exists, err := historicalPolicy(a.root, base)
+	if err != nil {
+		return current, false, err
+	}
+	if !exists {
+		previous.Phase = "additive"
+	}
+	ranks := map[string]int{"additive": 0, "phase-f": 1, "frozen": 2}
+	oldRank, valid := ranks[previous.Phase]
+	if !valid {
+		return current, false, fmt.Errorf("unknown historical API policy phase %q", previous.Phase)
+	}
+	newRank := ranks[current.Phase]
+	if newRank < oldRank || newRank > oldRank+1 {
+		rule := "G-2"
+		if previous.Phase == "frozen" || current.Phase == "frozen" {
+			rule = "G-3"
+		}
+		a.report(rule, "testing/archtest/api/policy.json", "phase", "API phase must advance additive -> phase-f -> frozen without downgrades or skipped phases")
+	}
+	if current.Phase == "frozen" {
+		if err := validateFreezePin(a.root, base, current); err != nil {
+			a.report("G-3", "testing/archtest/api/policy.json", "freeze", err.Error())
+		}
+	}
+	if previous.Phase == "frozen" {
+		if current.FreezeRef != previous.FreezeRef || current.FreezeSHA != previous.FreezeSHA {
+			a.report("G-3", "testing/archtest/api/policy.json", "freeze", "frozen tag and recorded commit cannot be changed")
+		}
+		if !maps.Equal(current.Budgets, previous.Budgets) {
+			a.report("G-5", "testing/archtest/api/policy.json", "budgets", "frozen layer budgets cannot be changed")
+		}
+		// Always enforce the accepted policy, even when HEAD attempts to weaken it.
+		current = previous
+	}
+	freezeValid := current.Phase == "frozen" && validateFreezePin(a.root, base, current) == nil
+	if current.Phase == "frozen" && !freezeValid && previous.Phase == "frozen" {
+		a.report("G-3", "testing/archtest/api/policy.json", "freeze", "accepted freeze tag is unavailable or no longer matches its recorded commit")
+	}
+	return current, freezeValid, nil
+}
+
+func snapshotsChanged(old, current map[string]string) bool {
+	// The initial guardrails snapshot has no earlier snapshot to compare. Later
+	// updates always compare the actual historical types, not editable text alone.
+	for name, content := range old {
+		if current[name] != content {
+			return true
+		}
+	}
+	return false
+}
+
+func (a *audit) compareSnapshotFiles(rule, dir string, current map[string]string) error {
+	var names []string
+	for name := range current {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	for _, name := range names {
+		rel := dir + "/" + name
+		raw, err := os.ReadFile(filepath.Join(a.root, filepath.FromSlash(rel)))
+		if os.IsNotExist(err) {
+			a.report(rule, rel, "snapshot", "snapshot missing")
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		if string(raw) != current[name] {
+			a.report(rule, rel, "snapshot", "snapshot differs from generated declarations or names")
+		}
+	}
+	root := filepath.Join(a.root, filepath.FromSlash(dir))
+	return filepath.WalkDir(root, func(name string, entry os.DirEntry, err error) error {
+		if os.IsNotExist(err) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if entry.IsDir() || !strings.HasSuffix(name, ".txt") {
+			return nil
+		}
+		rel, _ := filepath.Rel(root, name)
+		rel = filepath.ToSlash(rel)
+		if _, ok := current[rel]; !ok {
+			a.report(rule, dir+"/"+rel, "snapshot", "snapshot has no current package or protocol inventory")
+		}
+		return nil
+	})
+}
+
+func (a *audit) hasUpgradeRecord(filename, change string) bool {
+	if !filepath.IsLocal(filename) {
+		return false
+	}
+	raw, err := os.ReadFile(filepath.Join(a.root, filename))
+	if err != nil {
+		return false
+	}
+	var rules []upgradeRecord
+	if json.Unmarshal(raw, &rules) != nil {
+		return false
+	}
+	base, err := baseReference(a.root)
+	if err != nil {
+		return false
+	}
+	oldFilename := filename
+	if previous, exists, err := historicalPolicy(a.root, base); err != nil {
+		return false
+	} else if exists && previous.UpgradeRules != "" {
+		oldFilename = previous.UpgradeRules
+	}
+	oldRaw, _, err := historicalFile(a.root, base, oldFilename)
+	if err != nil {
+		return false
+	}
+	var oldRules []upgradeRecord
+	if len(oldRaw) > 0 && json.Unmarshal(oldRaw, &oldRules) != nil {
+		return false
+	}
+	changelog, err := os.ReadFile(filepath.Join(a.root, "CHANGELOG.md"))
+	if err != nil {
+		return false
+	}
+	oldLog, _, err := historicalFile(a.root, base, "CHANGELOG.md")
+	if err != nil || !newBreakingLine(string(oldLog), string(changelog), change) {
+		return false
+	}
+	oldIDs, oldMeaning, seen := map[string]bool{}, map[string]bool{}, map[string]bool{}
+	for _, rule := range oldRules {
+		oldIDs[rule.ID] = true
+		oldMeaning[rule.meaning()] = true
+	}
+	for _, rule := range rules {
+		if rule.ID == "" || seen[rule.ID] {
+			return false
+		}
+		seen[rule.ID] = true
+	}
+	for _, rule := range rules {
+		if rule.Change == change && rule.valid() && !oldIDs[rule.ID] && !oldMeaning[rule.meaning()] {
+			return true
+		}
+	}
+	return false
+}
+
+// Phase F Go API breaks require a new exact record in the shared upgrade table.
+// Step is the numeric migration-plan step, 1..24; package-wide rules use symbol
+// "*". Change carries the exact semantic API-diff message, without paraphrase.
+type upgradeRecord struct {
+	ID          string `json:"id"`
+	Kind        string `json:"kind"`
+	Package     string `json:"package"`
+	Symbol      string `json:"symbol"`
+	Change      string `json:"change"`
+	Replacement string `json:"replacement"`
+	Guide       string `json:"guide"`
+	Step        int    `json:"step"`
+}
+
+func (r upgradeRecord) valid() bool {
+	if r.Step < 1 || r.Step > 24 {
+		return false
+	}
+	for _, value := range []string{r.ID, r.Kind, r.Package, r.Symbol, r.Change, r.Replacement, r.Guide} {
+		if strings.TrimSpace(value) == "" {
+			return false
+		}
+	}
+	return true
+}
+
+func (r upgradeRecord) meaning() string { r.ID = ""; raw, _ := json.Marshal(r); return string(raw) }
+
+func newBreakingLine(old, current, change string) bool {
+	counts := map[string]int{}
+	for _, line := range breakingLines(old) {
+		counts[line]++
+	}
+	for _, line := range breakingLines(current) {
+		if counts[line] > 0 {
+			counts[line]--
+			continue
+		}
+		if change != "" && strings.Contains(line, change) {
+			return true
+		}
+	}
+	return false
+}
+
+func breakingLines(text string) []string {
+	var result []string
+	lines := strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n")
+	section, fence := 0, ""
+	for i := 0; i < len(lines); i++ {
+		line := lines[i]
+		left := strings.TrimLeft(line, " ")
+		if len(line)-len(left) > 3 {
+			continue
+		}
+		if strings.HasPrefix(left, "```") || strings.HasPrefix(left, "~~~") {
+			length := 0
+			for length < len(left) && left[length] == left[0] {
+				length++
+			}
+			marker := left[:length]
+			if fence == "" {
+				fence = marker
+			} else if marker[0] == fence[0] && len(marker) >= len(fence) && strings.TrimSpace(left[length:]) == "" {
+				fence = ""
+			}
+			continue
+		}
+		if fence != "" {
+			continue
+		}
+		level, title := breakingHeading(left)
+		if level == 0 && strings.TrimSpace(left) != "" && i+1 < len(lines) {
+			underline := strings.TrimSpace(lines[i+1])
+			if underline != "" && strings.Trim(underline, "=") == "" {
+				level, title = 1, strings.TrimSpace(left)
+				i++
+			}
+			if underline != "" && strings.Trim(underline, "-") == "" {
+				level, title = 2, strings.TrimSpace(left)
+				i++
+			}
+		}
+		if level > 0 {
+			if section > 0 && level <= section {
+				section = 0
+			}
+			if strings.EqualFold(title, "Breaking") || strings.EqualFold(title, "Breaking changes") {
+				section = level
+			}
+			continue
+		}
+		if section > 0 && strings.TrimSpace(line) != "" {
+			result = append(result, strings.TrimSpace(line))
+		}
+	}
+	return result
+}
+
+func breakingHeading(line string) (int, string) {
+	level := 0
+	for level < len(line) && line[level] == '#' {
+		level++
+	}
+	if level == 0 || level > 6 || level < len(line) && line[level] != ' ' && line[level] != '\t' {
+		return 0, ""
+	}
+	title := strings.TrimSpace(line[level:])
+	end := len(title)
+	for end > 0 && title[end-1] == '#' {
+		end--
+	}
+	if end < len(title) && end > 0 && (title[end-1] == ' ' || title[end-1] == '\t') {
+		title = strings.TrimSpace(title[:end])
+	}
+	return level, title
+}
+
+func apiCounts(a *audit) map[string]int {
+	counts := map[string]int{}
+	for _, p := range publicPackages(a.packages) {
+		layer := fmt.Sprintf("L%d", a.layer(p.PkgPath))
+		members := map[types.Object]bool{}
+		seen := map[types.Type]bool{}
+		var visit func(types.Type)
+		add := func(obj types.Object) {
+			if obj.Exported() && obj.Pkg() == p.Types {
+				members[obj] = true
+			}
+		}
+		visit = func(typ types.Type) {
+			if typ == nil || seen[typ] {
+				return
+			}
+			seen[typ] = true
+			switch x := typ.(type) {
+			case *types.Alias:
+				visit(x.Rhs())
+			case *types.Named:
+				if x.Obj().Pkg() != p.Types {
+					return
+				}
+				x = x.Origin()
+				visit(x.Underlying())
+				for i := 0; i < x.NumMethods(); i++ {
+					m := x.Method(i)
+					if m.Exported() {
+						add(m)
+						visit(m.Type())
+					}
+				}
+			case *types.Struct:
+				for i := 0; i < x.NumFields(); i++ {
+					f := x.Field(i)
+					if f.Exported() || f.Embedded() {
+						add(f)
+						visit(f.Type())
+					}
+				}
+			case *types.Interface:
+				x.Complete()
+				for i := 0; i < x.NumMethods(); i++ {
+					m := x.Method(i)
+					if m.Exported() {
+						add(m)
+						visit(m.Type())
+					}
+				}
+			case *types.Signature:
+				visit(x.Params())
+				visit(x.Results())
+				for i := 0; i < x.TypeParams().Len(); i++ {
+					visit(x.TypeParams().At(i).Constraint())
+				}
+			case *types.Tuple:
+				if x != nil {
+					for i := 0; i < x.Len(); i++ {
+						visit(x.At(i).Type())
+					}
+				}
+			case *types.Pointer:
+				visit(x.Elem())
+			case *types.Slice:
+				visit(x.Elem())
+			case *types.Array:
+				visit(x.Elem())
+			case *types.Chan:
+				visit(x.Elem())
+			case *types.Map:
+				visit(x.Key())
+				visit(x.Elem())
+			case *types.TypeParam:
+				visit(x.Constraint())
+			case *types.Union:
+				for i := 0; i < x.Len(); i++ {
+					visit(x.Term(i).Type())
+				}
+			}
+		}
+		for _, obj := range apiObjects(p.Types) {
+			add(obj)
+			visit(obj.Type())
+		}
+		counts[layer] += len(members)
+	}
+	return counts
+}
+
+func writeSnapshots(root, dir string, values map[string]string) error {
+	for name, text := range values {
+		filename := filepath.Join(root, dir, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(filename), 0755); err != nil {
+			return err
+		}
+		if err := os.WriteFile(filename, []byte(text), 0644); err != nil {
+			return err
+		}
+	}
+	return nil
+}

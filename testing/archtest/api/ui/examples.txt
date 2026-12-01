@@ -1,0 +1,59 @@
+package github.com/gorazana/core/ui/examples
+field Document.Body string `json:"body"`
+field Document.DocumentKey string `json:"document_key"`
+field Document.Title string `json:"title"`
+field EditorData.Document github.com/gorazana/core/ui/examples.Document `json:"document"`
+field Fixture.LegacySchema encoding/json.RawMessage `json:"legacySchema,omitempty"`
+field Fixture.Response encoding/json.RawMessage `json:"response"`
+field Fixture.Schema encoding/json.RawMessage `json:"schema"`
+field LoginData.Input github.com/gorazana/core/ui/examples.LoginValues `json:"input"`
+field LoginInput.Email string `json:"email"`
+field LoginInput.Password string `json:"password"`
+field LoginValues.Email string `json:"email"`
+field Member.MemberKey string `json:"member_key"`
+field Member.Name string `json:"name"`
+field Member.Phone string `json:"phone"`
+field MemberDetailData.Record github.com/gorazana/core/ui/examples.Member `json:"record"`
+field MemberFormData.Input github.com/gorazana/core/ui/examples.MemberValues `json:"input"`
+field MemberFormData.Record github.com/gorazana/core/ui/examples.Member `json:"record"`
+field MemberInput.Name string `json:"name"`
+field MemberInput.Phone string `json:"phone"`
+field MemberListData.Query github.com/gorazana/core/ui/examples.Query `json:"query"`
+field MemberListData.Rows []github.com/gorazana/core/ui/examples.Member `json:"rows"`
+field MemberListData.Summary github.com/gorazana/core/ui/examples.Summary `json:"summary"`
+field MemberValues.Name string `json:"name"`
+field MemberValues.Phone string `json:"phone"`
+field Query.Search string `json:"search"`
+field Summary.Total uint32 `json:"total"`
+field-order Document: DocumentKey, Title, Body
+field-order EditorData: Document
+field-order Fixture: Schema, LegacySchema, Response
+field-order LoginData: Input
+field-order LoginInput: Email, Password
+field-order LoginValues: Email
+field-order Member: MemberKey, Name, Phone
+field-order MemberDetailData: Record
+field-order MemberFormData: Record, Input
+field-order MemberInput: Name, Phone
+field-order MemberListData: Rows, Query, Summary
+field-order MemberValues: Name, Phone
+field-order Query: Search
+field-order Summary: Total
+func Application(github.com/gorazana/core/ui.Manifest) github.com/gorazana/core/ui.Application
+func Candidate() (*github.com/gorazana/core/ui.Registry, error)
+func Fixtures(*github.com/gorazana/core/ui.Registry) (map[github.com/gorazana/core/ui.PageID]github.com/gorazana/core/ui/examples.Fixture, error)
+func Types() []github.com/gorazana/core/ui.TypeDefinition
+type Document struct
+type EditorData struct
+type Fixture struct
+type LoginData struct
+type LoginInput struct
+type LoginValues struct
+type Member struct
+type MemberDetailData struct
+type MemberFormData struct
+type MemberInput struct
+type MemberListData struct
+type MemberValues struct
+type Query struct
+type Summary struct

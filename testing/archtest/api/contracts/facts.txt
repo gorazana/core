@@ -1,0 +1,4 @@
+package github.com/gorazana/core/contracts/facts
+method RuleFactsFunc.ReadFacts(context.Context, github.com/gorazana/core/blocks/rules.Subject, []string) (github.com/gorazana/core/blocks/rules.Facts, error)
+type RuleFacts interface{ReadFacts(ctx context.Context, subject github.com/gorazana/core/blocks/rules.Subject, keys []string) (github.com/gorazana/core/blocks/rules.Facts, error)}
+type RuleFactsFunc func(ctx context.Context, subject github.com/gorazana/core/blocks/rules.Subject, keys []string) (github.com/gorazana/core/blocks/rules.Facts, error)

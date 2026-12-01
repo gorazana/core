@@ -1,0 +1,50 @@
+package github.com/gorazana/core/brand
+const MaxDocument untyped int = 65536
+const Setting untyped string = "core.branding.palette"
+const TokenSetting untyped string = "core.branding.tokens"
+field Check.Background string `json:"background"`
+field Check.Foreground string `json:"foreground"`
+field Check.Minimum float64 `json:"minimum"`
+field Check.Mode string `json:"mode"`
+field Check.Pass bool `json:"pass"`
+field Check.Ratio float64 `json:"ratio"`
+field Document.Palette string `json:"palette"`
+field Document.Tokens map[string]string `json:"tokens"`
+field Previews.Now func() time.Time
+field Token.Default string `json:"default"`
+field Token.Group string `json:"group"`
+field Token.Key string `json:"key"`
+field Token.Kind string `json:"kind"`
+field Token.Name string `json:"name"`
+field Token.Options []string `json:"options"`
+field ValueError.Key string
+field-order Check: Mode, Foreground, Background, Ratio, Minimum, Pass
+field-order Document: Palette, Tokens
+field-order Previews: Now
+field-order Token: Key, Name, Group, Kind, Default, Options
+field-order ValueError: Key
+func Catalog() []github.com/gorazana/core/brand.Token
+func Checks(string) []github.com/gorazana/core/brand.Check
+func Contrast(string, string) float64
+func Default() string
+func Defaults(string) map[string]string
+func DocumentChecks(github.com/gorazana/core/brand.Document) []github.com/gorazana/core/brand.Check
+func DocumentValue(github.com/gorazana/core/contracts.SettingValue, github.com/gorazana/core/contracts.SettingValue) string
+func Fingerprint(string) string
+func Names() []string
+func Normalise(string) (string, error)
+func Parse(string) (github.com/gorazana/core/brand.Document, error)
+func Stylesheet(string) string
+func TokenDefinition() github.com/gorazana/core/contracts.SettingDefinition
+func TokenStylesheet(string) (string, error)
+func Valid(string) bool
+method *Previews.Get(string, string) (string, bool)
+method *Previews.Put(string, string) (string, error)
+method *ValueError.Error() string
+method *ValueError.Unwrap() error
+type Check struct
+type Document struct
+type Previews struct
+type Token struct
+type ValueError struct
+var ErrTokens error

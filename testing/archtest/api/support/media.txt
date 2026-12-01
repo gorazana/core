@@ -1,0 +1,19 @@
+package github.com/gorazana/core/support/media
+const DOCX untyped string = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+const GIF untyped string = "image/gif"
+const JPEG untyped string = "image/jpeg"
+const MaxGIFFrames untyped int = 300
+const MaxGIFPixels untyped int = 40000000
+const MaxPixels untyped int = 40000000
+const PDF untyped string = "application/pdf"
+const PNG untyped string = "image/png"
+const SVG untyped string = "image/svg+xml"
+const XLSX untyped string = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+const ZIP untyped string = "application/zip"
+func Detect([]byte) string
+func DetectReaderAt(io.ReaderAt, int64) (string, error)
+func IsImage(string) bool
+func Sanitize([]byte, string) ([]byte, error)
+func Thumbnail([]byte, string, int) ([]byte, error)
+var ErrImage error
+var ErrImageTooLarge error

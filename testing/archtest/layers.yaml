@@ -1,0 +1,78 @@
+# Longest matching package prefix determines its layer. Tooling and testing are
+# separate contexts; unlisted legacy packages remain visible in folder baselines.
+packages:
+  "": 0
+  kernel: 0
+  blocks: 0
+  contracts: 1
+  module: 2
+  database: 3
+  events: 3
+  jobs: 3
+  data: 3
+  storage: 3
+  authz: 3
+  i18n: 3
+  observe: 3
+  target: 3
+  ui: 3
+  requestcontext: 3
+  requestmemo: 3
+  http: 4
+  ui/transport: 4
+  console: 4
+  providers: 5
+  facades: 5
+  cmd: -2
+  internal: -2
+  testing: -3
+# Legacy packages keep a real layer while their existing locations are recorded
+# by F-6. New imports into these packages must not escape direction checking.
+  brand: 3
+  domain: 3
+  fieldstore: 3
+  filesystem: 3
+  installer: -2
+  outbox: 3
+  readsource: 3
+  routes: 4
+  session: 3
+  settings: 3
+  support: 3
+  testbench: -3
+  uihttp: 4
+  workspace: 3
+  workspace/http: 4
+  workspace/providers: 5
+# Same-layer imports require an explicitly reviewed package-to-package entry.
+# The architecture review does not enumerate such peers; the clarification is
+# recorded in the guardrails PR. Existing imports remain in the A-1 baseline.
+peers: {}
+top_level:
+  - .github
+  - kernel
+  - blocks
+  - contracts
+  - module
+  - database
+  - events
+  - jobs
+  - data
+  - storage
+  - authz
+  - i18n
+  - observe
+  - target
+  - ui
+  - requestcontext
+  - requestmemo
+  - http
+  - console
+  - providers
+  - facades
+  - testing
+  - cmd
+  - internal
+  - resources
+  - stubs
+  - docs

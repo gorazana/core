@@ -1,0 +1,62 @@
+[
+  {
+    "rule": "D-6",
+    "path": "cmd/gorazana/signals.go",
+    "symbol": "interruptContext",
+    "detail": "context values must use kernel/scope or an approved request cache"
+  },
+  {
+    "rule": "D-6",
+    "path": "contracts/notifications.go",
+    "symbol": "WithLocale",
+    "detail": "context values must use kernel/scope or an approved request cache"
+  },
+  {
+    "rule": "D-6",
+    "path": "contracts/tenancy.go",
+    "symbol": "WithTenantScope",
+    "detail": "context values must use kernel/scope or an approved request cache"
+  },
+  {
+    "rule": "D-6",
+    "path": "contracts/workspace.go",
+    "symbol": "WithWorkspacePeriod",
+    "detail": "context values must use kernel/scope or an approved request cache"
+  },
+  {
+    "rule": "D-6",
+    "path": "database/availability.go",
+    "symbol": "WithRequestFailures",
+    "detail": "context values must use kernel/scope or an approved request cache"
+  },
+  {
+    "rule": "D-6",
+    "path": "database/queryaudit.go",
+    "symbol": "WithQueryCounter",
+    "detail": "context values must use kernel/scope or an approved request cache"
+  },
+  {
+    "rule": "D-6",
+    "path": "http/bearer.go",
+    "symbol": "SessionAuthorizationContext",
+    "detail": "context values must use kernel/scope or an approved request cache"
+  },
+  {
+    "rule": "D-6",
+    "path": "http/featuretest/client.go",
+    "symbol": "*Client.exchange",
+    "detail": "context values must use kernel/scope or an approved request cache"
+  },
+  {
+    "rule": "D-6",
+    "path": "http/log.go",
+    "symbol": "LogContext",
+    "detail": "context values must use kernel/scope or an approved request cache"
+  },
+  {
+    "rule": "D-6",
+    "path": "http/log.go",
+    "symbol": "LogContext",
+    "detail": "context values must use kernel/scope or an approved request cache"
+  }
+]

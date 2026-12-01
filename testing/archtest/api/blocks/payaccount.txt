@@ -1,0 +1,14 @@
+package github.com/gorazana/core/blocks/payaccount
+const MaxMethodLength untyped int = 16
+const MaxNumberLength untyped int = 34
+const MaxProviderLength untyped int = 80
+const MethodCash untyped string = "cash"
+const MinNumberLength untyped int = 5
+field Problem.Code string
+field Problem.Field string
+field-order Problem: Field, Code
+func Check(string, string, string) (string, error)
+func Normal(string) string
+method Problem.Error() string
+method Problem.Reason() string
+type Problem struct

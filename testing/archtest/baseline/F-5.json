@@ -1,0 +1,560 @@
+[
+  {
+    "rule": "F-5",
+    "path": "authz/doc.go",
+    "symbol": "package",
+    "detail": "package requires doc.go with its package sentence and layer"
+  },
+  {
+    "rule": "F-5",
+    "path": "authz/permissionset/doc.go",
+    "symbol": "package",
+    "detail": "package requires doc.go with its package sentence and layer"
+  },
+  {
+    "rule": "F-5",
+    "path": "blocks/fields/doc.go",
+    "symbol": "layer",
+    "detail": "package documentation must state its layer: Layer: L0"
+  },
+  {
+    "rule": "F-5",
+    "path": "blocks/labels/doc.go",
+    "symbol": "layer",
+    "detail": "package documentation must state its layer: Layer: L0"
+  },
+  {
+    "rule": "F-5",
+    "path": "blocks/money/doc.go",
+    "symbol": "layer",
+    "detail": "package documentation must state its layer: Layer: L0"
+  },
+  {
+    "rule": "F-5",
+    "path": "blocks/payaccount/doc.go",
+    "symbol": "layer",
+    "detail": "package documentation must state its layer: Layer: L0"
+  },
+  {
+    "rule": "F-5",
+    "path": "blocks/rules/doc.go",
+    "symbol": "layer",
+    "detail": "package documentation must state its layer: Layer: L0"
+  },
+  {
+    "rule": "F-5",
+    "path": "brand/doc.go",
+    "symbol": "package",
+    "detail": "package requires doc.go with its package sentence and layer"
+  },
+  {
+    "rule": "F-5",
+    "path": "cmd/gorazana/doc.go",
+    "symbol": "package",
+    "detail": "package requires doc.go with its package sentence and layer"
+  },
+  {
+    "rule": "F-5",
+    "path": "cmd/gorazana/internal/cliterm/doc.go",
+    "symbol": "package",
+    "detail": "package requires doc.go with its package sentence and layer"
+  },
+  {
+    "rule": "F-5",
+    "path": "console/doc.go",
+    "symbol": "package",
+    "detail": "package requires doc.go with its package sentence and layer"
+  },
+  {
+    "rule": "F-5",
+    "path": "console/moduletools/catalogue/doc.go",
+    "symbol": "package",
+    "detail": "package requires doc.go with its package sentence and layer"
+  },
+  {
+    "rule": "F-5",
+    "path": "console/moduletools/moduleops/doc.go",
+    "symbol": "package",
+    "detail": "package requires doc.go with its package sentence and layer"
+  },
+  {
+    "rule": "F-5",
+    "path": "console/moduletools/purge/doc.go",
+    "symbol": "package",
+    "detail": "package requires doc.go with its package sentence and layer"
+  },
+  {
+    "rule": "F-5",
+    "path": "console/moduletools/scaffold/doc.go",
+    "symbol": "package",
+    "detail": "package requires doc.go with its package sentence and layer"
+  },
+  {
+    "rule": "F-5",
+    "path": "console/moduletools/setup/doc.go",
+    "symbol": "package",
+    "detail": "package requires doc.go with its package sentence and layer"
+  },
+  {
+    "rule": "F-5",
+    "path": "console/supervise/doc.go",
+    "symbol": "package",
+    "detail": "package requires doc.go with its package sentence and layer"
+  },
+  {
+    "rule": "F-5",
+    "path": "contracts/doc.go",
+    "symbol": "package",
+    "detail": "package requires doc.go with its package sentence and layer"
+  },
+  {
+    "rule": "F-5",
+    "path": "contracts/facts/doc.go",
+    "symbol": "layer",
+    "detail": "package documentation must state its layer: Layer: L1"
+  },
+  {
+    "rule": "F-5",
+    "path": "contracts/finance/doc.go",
+    "symbol": "layer",
+    "detail": "package documentation must state its layer: Layer: L1"
+  },
+  {
+    "rule": "F-5",
+    "path": "contracts/finance/financetest/doc.go",
+    "symbol": "layer",
+    "detail": "package documentation must state its layer: Layer: L1"
+  },
+  {
+    "rule": "F-5",
+    "path": "contracts/hr/doc.go",
+    "symbol": "layer",
+    "detail": "package documentation must state its layer: Layer: L1"
+  },
+  {
+    "rule": "F-5",
+    "path": "contracts/hr/hrtest/doc.go",
+    "symbol": "layer",
+    "detail": "package documentation must state its layer: Layer: L1"
+  },
+  {
+    "rule": "F-5",
+    "path": "contracts/pipelines/doc.go",
+    "symbol": "layer",
+    "detail": "package documentation must state its layer: Layer: L1"
+  },
+  {
+    "rule": "F-5",
+    "path": "contracts/pipelines/pipelinestest/doc.go",
+    "symbol": "layer",
+    "detail": "package documentation must state its layer: Layer: L1"
+  },
+  {
+    "rule": "F-5",
+    "path": "contracts/services/doc.go",
+    "symbol": "layer",
+    "detail": "package documentation must state its layer: Layer: L1"
+  },
+  {
+    "rule": "F-5",
+    "path": "contracts/services/servicestest/doc.go",
+    "symbol": "layer",
+    "detail": "package documentation must state its layer: Layer: L1"
+  },
+  {
+    "rule": "F-5",
+    "path": "contracts/teaching/doc.go",
+    "symbol": "layer",
+    "detail": "package documentation must state its layer: Layer: L1"
+  },
+  {
+    "rule": "F-5",
+    "path": "contracts/teaching/teachingtest/doc.go",
+    "symbol": "layer",
+    "detail": "package documentation must state its layer: Layer: L1"
+  },
+  {
+    "rule": "F-5",
+    "path": "database/doc.go",
+    "symbol": "package",
+    "detail": "package requires doc.go with its package sentence and layer"
+  },
+  {
+    "rule": "F-5",
+    "path": "database/migrations/doc.go",
+    "symbol": "package",
+    "detail": "package requires doc.go with its package sentence and layer"
+  },
+  {
+    "rule": "F-5",
+    "path": "doc.go",
+    "symbol": "package",
+    "detail": "package requires doc.go with its package sentence and layer"
+  },
+  {
+    "rule": "F-5",
+    "path": "domain/doc.go",
+    "symbol": "package",
+    "detail": "package requires doc.go with its package sentence and layer"
+  },
+  {
+    "rule": "F-5",
+    "path": "facades/doc.go",
+    "symbol": "package",
+    "detail": "package requires doc.go with its package sentence and layer"
+  },
+  {
+    "rule": "F-5",
+    "path": "fieldstore/doc.go",
+    "symbol": "package",
+    "detail": "package requires doc.go with its package sentence and layer"
+  },
+  {
+    "rule": "F-5",
+    "path": "filesystem/doc.go",
+    "symbol": "package",
+    "detail": "package requires doc.go with its package sentence and layer"
+  },
+  {
+    "rule": "F-5",
+    "path": "http/doc.go",
+    "symbol": "package",
+    "detail": "package requires doc.go with its package sentence and layer"
+  },
+  {
+    "rule": "F-5",
+    "path": "http/featuretest/doc.go",
+    "symbol": "package",
+    "detail": "package requires doc.go with its package sentence and layer"
+  },
+  {
+    "rule": "F-5",
+    "path": "http/inertiatest/doc.go",
+    "symbol": "package",
+    "detail": "package requires doc.go with its package sentence and layer"
+  },
+  {
+    "rule": "F-5",
+    "path": "http/pipeline/doc.go",
+    "symbol": "package",
+    "detail": "package requires doc.go with its package sentence and layer"
+  },
+  {
+    "rule": "F-5",
+    "path": "http/server/doc.go",
+    "symbol": "package",
+    "detail": "package requires doc.go with its package sentence and layer"
+  },
+  {
+    "rule": "F-5",
+    "path": "installer/doc.go",
+    "symbol": "package",
+    "detail": "package requires doc.go with its package sentence and layer"
+  },
+  {
+    "rule": "F-5",
+    "path": "internal/appinit/doc.go",
+    "symbol": "package",
+    "detail": "package requires doc.go with its package sentence and layer"
+  },
+  {
+    "rule": "F-5",
+    "path": "internal/apppackages/doc.go",
+    "symbol": "package",
+    "detail": "package requires doc.go with its package sentence and layer"
+  },
+  {
+    "rule": "F-5",
+    "path": "internal/appui/doc.go",
+    "symbol": "package",
+    "detail": "package requires doc.go with its package sentence and layer"
+  },
+  {
+    "rule": "F-5",
+    "path": "internal/appupgrade/doc.go",
+    "symbol": "package",
+    "detail": "package requires doc.go with its package sentence and layer"
+  },
+  {
+    "rule": "F-5",
+    "path": "internal/clioutput/doc.go",
+    "symbol": "package",
+    "detail": "package requires doc.go with its package sentence and layer"
+  },
+  {
+    "rule": "F-5",
+    "path": "internal/corecompat/doc.go",
+    "symbol": "package",
+    "detail": "package requires doc.go with its package sentence and layer"
+  },
+  {
+    "rule": "F-5",
+    "path": "internal/corepublication/doc.go",
+    "symbol": "package",
+    "detail": "package requires doc.go with its package sentence and layer"
+  },
+  {
+    "rule": "F-5",
+    "path": "internal/filemerge/doc.go",
+    "symbol": "package",
+    "detail": "package requires doc.go with its package sentence and layer"
+  },
+  {
+    "rule": "F-5",
+    "path": "internal/goenv/doc.go",
+    "symbol": "package",
+    "detail": "package requires doc.go with its package sentence and layer"
+  },
+  {
+    "rule": "F-5",
+    "path": "internal/packagemanager/doc.go",
+    "symbol": "package",
+    "detail": "package requires doc.go with its package sentence and layer"
+  },
+  {
+    "rule": "F-5",
+    "path": "internal/privateaccess/doc.go",
+    "symbol": "package",
+    "detail": "package requires doc.go with its package sentence and layer"
+  },
+  {
+    "rule": "F-5",
+    "path": "module/doc.go",
+    "symbol": "package",
+    "detail": "package requires doc.go with its package sentence and layer"
+  },
+  {
+    "rule": "F-5",
+    "path": "module/internal/exportnames/doc.go",
+    "symbol": "package",
+    "detail": "package requires doc.go with its package sentence and layer"
+  },
+  {
+    "rule": "F-5",
+    "path": "outbox/doc.go",
+    "symbol": "package",
+    "detail": "package requires doc.go with its package sentence and layer"
+  },
+  {
+    "rule": "F-5",
+    "path": "profiles/doc.go",
+    "symbol": "package",
+    "detail": "package requires doc.go with its package sentence and layer"
+  },
+  {
+    "rule": "F-5",
+    "path": "providers/doc.go",
+    "symbol": "package",
+    "detail": "package requires doc.go with its package sentence and layer"
+  },
+  {
+    "rule": "F-5",
+    "path": "readsource/doc.go",
+    "symbol": "package",
+    "detail": "package requires doc.go with its package sentence and layer"
+  },
+  {
+    "rule": "F-5",
+    "path": "requestcontext/doc.go",
+    "symbol": "package",
+    "detail": "package requires doc.go with its package sentence and layer"
+  },
+  {
+    "rule": "F-5",
+    "path": "requestmemo/doc.go",
+    "symbol": "package",
+    "detail": "package requires doc.go with its package sentence and layer"
+  },
+  {
+    "rule": "F-5",
+    "path": "resources/brand/styles/doc.go",
+    "symbol": "package",
+    "detail": "package requires doc.go with its package sentence and layer"
+  },
+  {
+    "rule": "F-5",
+    "path": "resources/lang/doc.go",
+    "symbol": "package",
+    "detail": "package requires doc.go with its package sentence and layer"
+  },
+  {
+    "rule": "F-5",
+    "path": "routes/doc.go",
+    "symbol": "package",
+    "detail": "package requires doc.go with its package sentence and layer"
+  },
+  {
+    "rule": "F-5",
+    "path": "session/doc.go",
+    "symbol": "package",
+    "detail": "package requires doc.go with its package sentence and layer"
+  },
+  {
+    "rule": "F-5",
+    "path": "settings/doc.go",
+    "symbol": "package",
+    "detail": "package requires doc.go with its package sentence and layer"
+  },
+  {
+    "rule": "F-5",
+    "path": "support/media/doc.go",
+    "symbol": "package",
+    "detail": "package requires doc.go with its package sentence and layer"
+  },
+  {
+    "rule": "F-5",
+    "path": "support/qr/doc.go",
+    "symbol": "package",
+    "detail": "package requires doc.go with its package sentence and layer"
+  },
+  {
+    "rule": "F-5",
+    "path": "support/xlsx/doc.go",
+    "symbol": "package",
+    "detail": "package requires doc.go with its package sentence and layer"
+  },
+  {
+    "rule": "F-5",
+    "path": "target/doc.go",
+    "symbol": "package",
+    "detail": "package requires doc.go with its package sentence and layer"
+  },
+  {
+    "rule": "F-5",
+    "path": "testbench/doc.go",
+    "symbol": "package",
+    "detail": "package requires doc.go with its package sentence and layer"
+  },
+  {
+    "rule": "F-5",
+    "path": "testbench/standins/doc.go",
+    "symbol": "package",
+    "detail": "package requires doc.go with its package sentence and layer"
+  },
+  {
+    "rule": "F-5",
+    "path": "ui/codegen/doc.go",
+    "symbol": "package",
+    "detail": "package requires doc.go with its package sentence and layer"
+  },
+  {
+    "rule": "F-5",
+    "path": "ui/doc.go",
+    "symbol": "layer",
+    "detail": "package documentation must state its layer: Layer: L3"
+  },
+  {
+    "rule": "F-5",
+    "path": "ui/examples/cmd/generate/doc.go",
+    "symbol": "package",
+    "detail": "package requires doc.go with its package sentence and layer"
+  },
+  {
+    "rule": "F-5",
+    "path": "ui/examples/cmd/roundtrip/doc.go",
+    "symbol": "package",
+    "detail": "package requires doc.go with its package sentence and layer"
+  },
+  {
+    "rule": "F-5",
+    "path": "ui/examples/doc.go",
+    "symbol": "package",
+    "detail": "package requires doc.go with its package sentence and layer"
+  },
+  {
+    "rule": "F-5",
+    "path": "ui/examples/editor/doc.go",
+    "symbol": "package",
+    "detail": "package requires doc.go with its package sentence and layer"
+  },
+  {
+    "rule": "F-5",
+    "path": "ui/examples/generated/doc.go",
+    "symbol": "package",
+    "detail": "package requires doc.go with its package sentence and layer"
+  },
+  {
+    "rule": "F-5",
+    "path": "ui/examples/kit/doc.go",
+    "symbol": "package",
+    "detail": "package requires doc.go with its package sentence and layer"
+  },
+  {
+    "rule": "F-5",
+    "path": "ui/examples/phone/doc.go",
+    "symbol": "package",
+    "detail": "package requires doc.go with its package sentence and layer"
+  },
+  {
+    "rule": "F-5",
+    "path": "uihttp/doc.go",
+    "symbol": "package",
+    "detail": "package requires doc.go with its package sentence and layer"
+  },
+  {
+    "rule": "F-5",
+    "path": "workspace/database/entities/doc.go",
+    "symbol": "package",
+    "detail": "package requires doc.go with its package sentence and layer"
+  },
+  {
+    "rule": "F-5",
+    "path": "workspace/database/mappers/doc.go",
+    "symbol": "package",
+    "detail": "package requires doc.go with its package sentence and layer"
+  },
+  {
+    "rule": "F-5",
+    "path": "workspace/database/migrations/doc.go",
+    "symbol": "package",
+    "detail": "package requires doc.go with its package sentence and layer"
+  },
+  {
+    "rule": "F-5",
+    "path": "workspace/database/migrations/tenant/doc.go",
+    "symbol": "package",
+    "detail": "package requires doc.go with its package sentence and layer"
+  },
+  {
+    "rule": "F-5",
+    "path": "workspace/database/repositories/doc.go",
+    "symbol": "package",
+    "detail": "package requires doc.go with its package sentence and layer"
+  },
+  {
+    "rule": "F-5",
+    "path": "workspace/doc.go",
+    "symbol": "package",
+    "detail": "package requires doc.go with its package sentence and layer"
+  },
+  {
+    "rule": "F-5",
+    "path": "workspace/domain/doc.go",
+    "symbol": "package",
+    "detail": "package requires doc.go with its package sentence and layer"
+  },
+  {
+    "rule": "F-5",
+    "path": "workspace/http/controllers/doc.go",
+    "symbol": "package",
+    "detail": "package requires doc.go with its package sentence and layer"
+  },
+  {
+    "rule": "F-5",
+    "path": "workspace/providers/doc.go",
+    "symbol": "package",
+    "detail": "package requires doc.go with its package sentence and layer"
+  },
+  {
+    "rule": "F-5",
+    "path": "workspace/usecases/doc.go",
+    "symbol": "package",
+    "detail": "package requires doc.go with its package sentence and layer"
+  },
+  {
+    "rule": "F-5",
+    "path": "workspace/workspacetest/doc.go",
+    "symbol": "package",
+    "detail": "package requires doc.go with its package sentence and layer"
+  }
+]

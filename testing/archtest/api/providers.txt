@@ -1,0 +1,6 @@
+package github.com/gorazana/core/providers
+field-order CoreProvider:
+method *CoreProvider.Boot(github.com/goravel/framework/contracts/foundation.Application)
+method *CoreProvider.Register(github.com/goravel/framework/contracts/foundation.Application)
+method *CoreProvider.Relationship() github.com/goravel/framework/contracts/binding.Relationship
+type CoreProvider struct

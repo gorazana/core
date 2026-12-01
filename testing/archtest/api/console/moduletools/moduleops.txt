@@ -1,0 +1,183 @@
+package github.com/gorazana/core/console/moduletools/moduleops
+const CatalogueCache untyped string = "storage/framework/catalogue"
+const ConflictsMarkers untyped string = "markers"
+const ConflictsRefuse untyped string = "refuse"
+const DeleteData untyped string = "delete"
+const KeepData untyped string = "keep"
+const VerifyFull untyped string = "full"
+const VerifyQuick untyped string = "quick"
+field AddDeps.Root string
+field AddDeps.Tools github.com/gorazana/core/console/moduletools/moduleops.Toolchain
+field AddOptions.Apply bool
+field AddOptions.From string
+field AddOptions.Group string
+field AddOptions.Groups map[string]string
+field AddOptions.Key string
+field AddOptions.Keys []string
+field AddOptions.Migrate bool
+field AddOptions.Profile bool
+field AddOptions.ProfileLabels github.com/gorazana/core/console/moduletools/catalogue.LockProfile
+field AddOptions.Today string
+field AddOptions.WithEnhancements bool
+field DiffOptions.Base string
+field DiffOptions.From string
+field DiffOptions.Key string
+field DiffOptions.Stat bool
+field DiffOptions.To string
+field DiffOptions.Upstream bool
+field DocsOptions.Apply bool
+field DocsOptions.Check bool
+field Exec.Level string
+field Exec.Progress io.Writer
+field Exec.Stderr io.Writer
+field Exec.Stdin io.Reader
+field Exec.Stdout io.Writer
+field LiveModule.Key string
+field LiveModule.Migrations github.com/gorazana/core/console/moduletools/catalogue.ScopedNames
+field LiveModule.Names []string
+field LiveModule.Requires []string
+field LiveModule.Tables github.com/gorazana/core/console/moduletools/catalogue.ScopedNames
+field ModuleStatus.Added []string `json:"added"`
+field ModuleStatus.Available string `json:"available,omitempty"`
+field ModuleStatus.Baseline bool `json:"baseline"`
+field ModuleStatus.Group string `json:"group"`
+field ModuleStatus.InstalledAt string `json:"installedAt,omitempty"`
+field ModuleStatus.Key string `json:"key"`
+field ModuleStatus.Missing []string `json:"missing"`
+field ModuleStatus.Modified []string `json:"modified"`
+field ModuleStatus.Origin string `json:"origin"`
+field ModuleStatus.Path string `json:"path"`
+field ModuleStatus.Pending []string `json:"pending,omitempty"`
+field ModuleStatus.PendingUpdate bool `json:"pendingUpdate,omitempty"`
+field ModuleStatus.Reason string `json:"reason,omitempty"`
+field ModuleStatus.Source github.com/gorazana/core/console/moduletools/catalogue.LockSource `json:"source,omitzero"`
+field ModuleStatus.Update string `json:"update"`
+field ModuleStatus.Version string `json:"version"`
+field MoveDeps.Root string
+field MoveDeps.Tools github.com/gorazana/core/console/moduletools/moduleops.Toolchain
+field MoveOptions.Apply bool
+field MoveOptions.Group string
+field MoveOptions.Key string
+field ProfileChoice.Installed []string
+field ProfileChoice.Optional []github.com/gorazana/core/console/moduletools/catalogue.Suggestion
+field ProfileChoice.Profile github.com/gorazana/core/console/moduletools/catalogue.Profile
+field ProfileChoice.Ticked []github.com/gorazana/core/console/moduletools/catalogue.Suggestion
+field ProfileChoice.Unavailable []string
+field ProfileChoice.Variant string
+field PruneDeps.Regenerate func(ctx context.Context, root string) error
+field PruneDeps.Root string
+field PruneDeps.Verify func(ctx context.Context, root string) error
+field PruneOptions.Apply bool
+field PruneOptions.Moves map[string]string
+field PruneOptions.Profile github.com/gorazana/core/console/moduletools/catalogue.LockProfile
+field PruneOptions.Remove []string
+field PurgedStatus.Key string `json:"key"`
+field PurgedStatus.PurgedAt string `json:"purgedAt"`
+field PurgedStatus.Tables []string `json:"tables"`
+field RemoveDeps.Ask func(question string) (string, error)
+field RemoveDeps.Live func() (map[string]github.com/gorazana/core/console/moduletools/moduleops.LiveModule, error)
+field RemoveDeps.Root string
+field RemoveDeps.Tools github.com/gorazana/core/console/moduletools/moduleops.Toolchain
+field RemoveOptions.Apply bool
+field RemoveOptions.Cascade bool
+field RemoveOptions.Confirm string
+field RemoveOptions.Data string
+field RemoveOptions.Key string
+field RemoveOptions.PurgeArgs []string
+field RemoveOptions.Today string
+field Report.Applied bool `json:"applied"`
+field Report.Command string `json:"command"`
+field Report.Modules []string `json:"modules"`
+field Report.Next []string `json:"next"`
+field Report.Steps []string `json:"steps"`
+field Report.Warnings []string `json:"warnings"`
+field RetiredStatus.Key string `json:"key"`
+field RetiredStatus.Leftover bool `json:"leftover"`
+field RetiredStatus.RemovedAt string `json:"removedAt"`
+field RetiredStatus.Tables github.com/gorazana/core/console/moduletools/catalogue.ScopedNames `json:"tables"`
+field StatusOptions.Fetch bool
+field StatusOptions.From string
+field StatusOptions.To string
+field StatusReport.Compared string `json:"compared"`
+field StatusReport.Docs string `json:"docs"`
+field StatusReport.Modules []github.com/gorazana/core/console/moduletools/moduleops.ModuleStatus `json:"modules"`
+field StatusReport.Purged []github.com/gorazana/core/console/moduletools/moduleops.PurgedStatus `json:"purged"`
+field StatusReport.Retired []github.com/gorazana/core/console/moduletools/moduleops.RetiredStatus `json:"retired"`
+field StatusReport.Source github.com/gorazana/core/console/moduletools/catalogue.LockSource `json:"source"`
+field StatusReport.Warnings []string `json:"warnings"`
+field UpdateDeps.Merge github.com/gorazana/core/console/moduletools/moduleops.textMerger
+field UpdateDeps.Root string
+field UpdateDeps.Tools github.com/gorazana/core/console/moduletools/moduleops.Toolchain
+field UpdateOptions.Apply bool
+field UpdateOptions.Base string
+field UpdateOptions.Conflicts string
+field UpdateOptions.Continue bool
+field UpdateOptions.From string
+field UpdateOptions.Keys []string
+field UpdateOptions.Migrate bool
+field UpdateOptions.To string
+field UpdateOptions.Today string
+field-order AddDeps: Root, Tools
+field-order AddOptions: Key, From, Keys, Group, Groups, Profile, ProfileLabels, Apply, WithEnhancements, Migrate, Today
+field-order DiffOptions: Key, Base, Upstream, From, To, Stat
+field-order DocsOptions: Apply, Check
+field-order Exec: Level, Progress, Stdin, Stdout, Stderr
+field-order LiveModule: Key, Requires, Tables, Migrations, Names
+field-order ModuleStatus: Key, Group, Path, Origin, Version, InstalledAt, Source, Baseline, Modified, Missing, Added, Update, Available, Reason, PendingUpdate, Pending
+field-order MoveDeps: Root, Tools
+field-order MoveOptions: Key, Group, Apply
+field-order ProfileChoice: Profile, Variant, Ticked, Optional, Installed, Unavailable
+field-order PruneDeps: Root, Regenerate, Verify
+field-order PruneOptions: Remove, Moves, Profile, Apply
+field-order PurgedStatus: Key, PurgedAt, Tables
+field-order RemoveDeps: Root, Live, Ask, Tools
+field-order RemoveOptions: Key, Apply, Cascade, Data, PurgeArgs, Confirm, Today
+field-order Report: Command, Applied, Modules, Steps, Warnings, Next
+field-order RetiredStatus: Key, RemovedAt, Leftover, Tables
+field-order StatusOptions: From, To, Fetch
+field-order StatusReport: Source, Compared, Modules, Retired, Purged, Docs, Warnings
+field-order UpdateDeps: Root, Tools, Merge
+field-order UpdateOptions: Keys, From, To, Base, Conflicts, Continue, Apply, Migrate, Today
+func Add(context.Context, github.com/gorazana/core/console/moduletools/moduleops.AddDeps, github.com/gorazana/core/console/moduletools/moduleops.AddOptions) (*github.com/gorazana/core/console/moduletools/moduleops.Report, error)
+func CatalogueRoot(context.Context, string, string, *github.com/gorazana/core/console/moduletools/catalogue.Lock, func(github.com/gorazana/core/console/moduletools/catalogue.Index) ([]string, error)) (string, *github.com/gorazana/core/console/moduletools/catalogue.LockSource, error)
+func ChooseProfile(context.Context, string, string, string, string) (github.com/gorazana/core/console/moduletools/moduleops.ProfileChoice, error)
+func Diff(context.Context, string, github.com/gorazana/core/console/moduletools/moduleops.DiffOptions) (string, error)
+func Docs(string, github.com/gorazana/core/console/moduletools/moduleops.DocsOptions) (*github.com/gorazana/core/console/moduletools/moduleops.Report, error)
+func FetchCatalogue(context.Context, string, string, string, func(github.com/gorazana/core/console/moduletools/catalogue.Index) ([]string, error)) (string, string, error)
+func GitSource(string) (string, string, bool)
+func Move(context.Context, github.com/gorazana/core/console/moduletools/moduleops.MoveDeps, github.com/gorazana/core/console/moduletools/moduleops.MoveOptions) (*github.com/gorazana/core/console/moduletools/moduleops.Report, error)
+func Prune(context.Context, github.com/gorazana/core/console/moduletools/moduleops.PruneDeps, github.com/gorazana/core/console/moduletools/moduleops.PruneOptions) (*github.com/gorazana/core/console/moduletools/moduleops.Report, error)
+func Recover(string, bool) ([]string, error)
+func Remove(context.Context, github.com/gorazana/core/console/moduletools/moduleops.RemoveDeps, github.com/gorazana/core/console/moduletools/moduleops.RemoveOptions) (*github.com/gorazana/core/console/moduletools/moduleops.Report, error)
+func Status(context.Context, string, github.com/gorazana/core/console/moduletools/moduleops.StatusOptions) (*github.com/gorazana/core/console/moduletools/moduleops.StatusReport, error)
+func Update(context.Context, github.com/gorazana/core/console/moduletools/moduleops.UpdateDeps, github.com/gorazana/core/console/moduletools/moduleops.UpdateOptions) (*github.com/gorazana/core/console/moduletools/moduleops.Report, error)
+method *Report.Write(io.Writer, bool) error
+method *StatusReport.Write(io.Writer, bool) error
+method Exec.Artisan(context.Context, string, ...string) error
+method Exec.Types(context.Context, string) error
+method Exec.Verify(context.Context, string, []string) error
+method ProfileChoice.TickedKeys() []string
+type AddDeps struct
+type AddOptions struct
+type DiffOptions struct
+type DocsOptions struct
+type Exec struct
+type LiveModule struct
+type ModuleStatus struct
+type MoveDeps struct
+type MoveOptions struct
+type ProfileChoice struct
+type PruneDeps struct
+type PruneOptions struct
+type PurgedStatus struct
+type RemoveDeps struct
+type RemoveOptions struct
+type Report struct
+type RetiredStatus struct
+type StatusOptions struct
+type StatusReport struct
+type Toolchain interface{Artisan(ctx context.Context, root string, args ...string) error; Types(ctx context.Context, root string) error; Verify(ctx context.Context, root string, packages []string) error}
+type UpdateDeps struct
+type UpdateOptions struct
+type textMerger func(ctx context.Context, base []byte, local []byte, upstream []byte, labels [3]string) (merged []byte, conflicts bool, err error)
+var ErrInterrupted error

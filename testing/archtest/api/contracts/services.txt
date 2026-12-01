@@ -1,0 +1,76 @@
+package github.com/gorazana/core/contracts/services
+const DepositApplied untyped string = "applied"
+const DepositCancelled untyped string = "cancelled"
+const DepositOpen untyped string = "open"
+const DepositPaid untyped string = "paid"
+const DepositRefunded untyped string = "refunded"
+const FeeChargesBinding untyped string = "fees.charges"
+const FeeDepositsBinding untyped string = "fees.deposits"
+const ParticipantActive untyped string = "active"
+const ParticipantCompleted untyped string = "completed"
+const ParticipantWithdrawn untyped string = "withdrawn"
+const ParticipantsBinding untyped string = "participants.records"
+field ChargeRequest.Amount *github.com/gorazana/core/blocks/money.Money
+field ChargeRequest.ItemKey string
+field ChargeRequest.On time.Time
+field ChargeRequest.PayerID string
+field ChargeRequest.PersonID string
+field ChargeRequest.Quantity int64
+field ChargeRequest.Source github.com/gorazana/core/contracts/finance.SourceRef
+field ChargeResult.Amount github.com/gorazana/core/blocks/money.Money
+field ChargeResult.ChargeID string
+field ChargeResult.Created bool
+field DepositRequest.Amount *github.com/gorazana/core/blocks/money.Money
+field DepositRequest.ItemKey string
+field DepositRequest.PayerID string
+field DepositRequest.PersonID string
+field DepositRequest.Source github.com/gorazana/core/contracts/finance.SourceRef
+field DepositStatus.Amount github.com/gorazana/core/blocks/money.Money
+field DepositStatus.DepositID string
+field DepositStatus.Paid github.com/gorazana/core/blocks/money.Money
+field DepositStatus.Status string
+field FeeAccountFact.Balance github.com/gorazana/core/blocks/money.Money
+field FeeAccountFact.Overdue github.com/gorazana/core/blocks/money.Money
+field FeeAccountFact.PayerID string
+field FeeAccountFact.PersonID string
+field ParticipantFact.EndOn time.Time
+field ParticipantFact.GroupID string
+field ParticipantFact.Level string
+field ParticipantFact.Number string
+field ParticipantFact.PersonID string
+field ParticipantFact.Programme string
+field ParticipantFact.Segment string
+field ParticipantFact.SiteID string
+field ParticipantFact.Stage int
+field ParticipantFact.StartOn time.Time
+field ParticipantFact.Status string
+field ParticipantFilter.GroupID string
+field ParticipantFilter.Level string
+field ParticipantFilter.Programme string
+field ParticipantFilter.Segment string
+field ParticipantFilter.SiteID string
+field ParticipantFilter.Stage int
+field ParticipantGroupFact.Level string
+field ParticipantGroupFact.SiteID string
+field ParticipantGroupFact.Status string
+field ParticipantGroupFact.TeamID string
+field-order ChargeRequest: Source, PersonID, PayerID, ItemKey, Quantity, Amount, On
+field-order ChargeResult: ChargeID, Created, Amount
+field-order DepositRequest: Source, PersonID, PayerID, ItemKey, Amount
+field-order DepositStatus: DepositID, Status, Amount, Paid
+field-order FeeAccountFact: PersonID, PayerID, Balance, Overdue
+field-order ParticipantFact: PersonID, Number, Status, Level, Segment, GroupID, SiteID, Programme, Stage, StartOn, EndOn
+field-order ParticipantFilter: Segment, Level, GroupID, SiteID, Programme, Stage
+field-order ParticipantGroupFact: TeamID, Level, SiteID, Status
+type ChargeRequest struct
+type ChargeResult struct
+type DepositRequest struct
+type DepositStatus struct
+type FeeAccountFact struct
+type FeeCharges interface{Account(ctx context.Context, personID string) (github.com/gorazana/core/contracts/services.FeeAccountFact, bool, error); Cancel(ctx context.Context, chargeID string, reason string) error; Raise(ctx context.Context, request github.com/gorazana/core/contracts/services.ChargeRequest) (github.com/gorazana/core/contracts/services.ChargeResult, error)}
+type FeeDeposits interface{Raise(ctx context.Context, request github.com/gorazana/core/contracts/services.DepositRequest) (github.com/gorazana/core/contracts/services.ChargeResult, error); Status(ctx context.Context, depositID string) (github.com/gorazana/core/contracts/services.DepositStatus, error)}
+type ParticipantFact struct
+type ParticipantFilter struct
+type ParticipantGroupCatalogue interface{Group(ctx context.Context, teamID string, asOf time.Time) (github.com/gorazana/core/contracts/services.ParticipantGroupFact, bool, error)}
+type ParticipantGroupFact struct
+type Participants interface{Active(ctx context.Context, filter github.com/gorazana/core/contracts/services.ParticipantFilter, asOf time.Time) ([]github.com/gorazana/core/contracts/services.ParticipantFact, error); Participant(ctx context.Context, personID string, asOf time.Time) (github.com/gorazana/core/contracts/services.ParticipantFact, bool, error)}

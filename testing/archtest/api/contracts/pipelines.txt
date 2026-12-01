@@ -1,0 +1,38 @@
+package github.com/gorazana/core/contracts/pipelines
+const SubjectOrganisation untyped string = "organisation"
+const SubjectPerson untyped string = "person"
+field ConversionInput.Key string
+field ConversionInput.Labels map[string]string
+field ConversionInput.Options []string
+field ConversionInput.Required bool
+field ConversionInput.Type string
+field ConversionRequest.Actor uint
+field ConversionRequest.ContactID string
+field ConversionRequest.EntryID string
+field ConversionRequest.Inputs map[string]string
+field ConversionRequest.Key string
+field ConversionRequest.PayerID string
+field ConversionRequest.PipelineKey string
+field ConversionRequest.SubjectID string
+field ConversionResult.Created bool
+field ConversionResult.RecordRef string
+field ConversionResult.URL string
+field TargetDefinition.Inputs []github.com/gorazana/core/contracts/pipelines.ConversionInput
+field TargetDefinition.Key string
+field TargetDefinition.Labels map[string]string
+field TargetDefinition.Module string
+field TargetDefinition.SubjectKinds []string
+field-order ConversionInput: Key, Labels, Type, Required, Options
+field-order ConversionRequest: Key, PipelineKey, EntryID, SubjectID, ContactID, PayerID, Inputs, Actor
+field-order ConversionResult: RecordRef, URL, Created
+field-order TargetDefinition: Key, Module, Labels, SubjectKinds, Inputs
+method TargetDefinition.Validate() error
+type ConversionInput struct
+type ConversionRequest struct
+type ConversionResult struct
+type ConversionTarget interface{Convert(ctx context.Context, request github.com/gorazana/core/contracts/pipelines.ConversionRequest) (github.com/gorazana/core/contracts/pipelines.ConversionResult, error); Definition() github.com/gorazana/core/contracts/pipelines.TargetDefinition; Lookup(ctx context.Context, key string) (recordRef string, found bool, err error)}
+type ConversionTargets interface{Target(key string) (github.com/gorazana/core/contracts/pipelines.ConversionTarget, bool); Targets() []github.com/gorazana/core/contracts/pipelines.ConversionTarget}
+type TargetDefinition struct
+var ErrDuplicateTarget error
+var ErrInvalidTarget error
+var ErrUnknownTarget error

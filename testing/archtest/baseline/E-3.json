@@ -1,0 +1,14 @@
+[
+  {
+    "rule": "E-3",
+    "path": "http/public_form.go",
+    "symbol": "storeLimiter",
+    "detail": "Goravel facility is reached through a duplicate core facade: Cache"
+  },
+  {
+    "rule": "E-3",
+    "path": "http/validation.go",
+    "symbol": "imports",
+    "detail": "Goravel facility must be reached through its facade: github.com/goravel/framework/validation"
+  }
+]
