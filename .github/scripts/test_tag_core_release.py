@@ -18,20 +18,20 @@ SPEC.loader.exec_module(release)
 VERIFIED = "1" * 40
 OLDER = "2" * 40
 ANNOTATED = "3" * 40
-ENV = {
+PUSH_ENV = {
     "GITHUB_REPOSITORY": "gorazana/core",
     "GITHUB_REF": "refs/heads/main",
     "GITHUB_EVENT_NAME": "push",
     "GITHUB_SHA": VERIFIED,
 }
-EVENT = {
+PUSH_EVENT = {
     "repository": {"full_name": "gorazana/core"},
     "ref": "refs/heads/main",
     "after": VERIFIED,
     "deleted": False,
     "head_commit": {"id": VERIFIED, "message": "Approved phase 1 [release:next-minor]"},
 }
-MANUAL_ENV = {**ENV, "GITHUB_EVENT_NAME": "workflow_dispatch"}
+MANUAL_ENV = {**PUSH_ENV, "GITHUB_EVENT_NAME": "workflow_dispatch"}
 MANUAL_EVENT = {
     "repository": {"full_name": "gorazana/core"},
     "ref": "refs/heads/main",
@@ -92,7 +92,8 @@ class MemoryAPI:
 
 class ReleaseTests(unittest.TestCase):
     def run_release(self, api, env=None, event=None, tag="v0.3.0"):
-        return release.create_release(api, ENV if env is None else env, EVENT if event is None else event, tag)
+        return release.create_release(api, MANUAL_ENV if env is None else env,
+                                      MANUAL_EVENT if event is None else event, tag)
 
     def test_b1_v020_is_followed_by_v030(self):
         api = MemoryAPI([ref("refs/tags/v0.2.0", OLDER)])
@@ -216,20 +217,21 @@ class ReleaseTests(unittest.TestCase):
         def unused_api(*args, **kwargs):
             self.fail("Invalid context must not reach GitHub")
 
-        for key, value in (("GITHUB_REPOSITORY", "someone/core"), ("GITHUB_REF", "refs/heads/a1/ui-phase1"), ("GITHUB_EVENT_NAME", "workflow_dispatch"), ("GITHUB_SHA", "1234567"), ("GITHUB_SHA", "A" * 40)):
+        for key, value in (("GITHUB_REPOSITORY", "someone/core"), ("GITHUB_REF", "refs/heads/a1/ui-phase1"), ("GITHUB_EVENT_NAME", "pull_request"), ("GITHUB_SHA", "1234567"), ("GITHUB_SHA", "A" * 40)):
             with self.subTest(key=key, value=value):
                 with self.assertRaises(release.ReleaseError):
-                    self.run_release(unused_api, {**ENV, key: value})
+                    self.run_release(unused_api, {**MANUAL_ENV, key: value})
 
     def test_unapproved_or_mismatched_event_is_rejected_before_api_calls(self):
         def unused_api(*args, **kwargs):
             self.fail("Invalid event must not reach GitHub")
 
-        changes = ({"head_commit": {"id": VERIFIED, "message": "ordinary main push"}}, {"head_commit": {"id": OLDER, "message": "[release:next-minor]"}}, {"after": OLDER}, {"deleted": True}, {"ref": "refs/heads/other"}, {"repository": {"full_name": "elsewhere/core"}})
+        changes = ({"inputs": {}}, {"inputs": {"release_minor": False}}, {"inputs": None},
+                   {"ref": "refs/heads/other"}, {"repository": {"full_name": "elsewhere/core"}})
         for change in changes:
             with self.subTest(change=change):
                 with self.assertRaises(release.ReleaseError):
-                    self.run_release(unused_api, event={**EVENT, **change})
+                    self.run_release(unused_api, event={**MANUAL_EVENT, **change})
 
     def test_malformed_tag_list_fails_closed(self):
         for response in ({}, [ref("refs/heads/main", VERIFIED)], [ref("refs/tags/v0.3.0", "short")], [ref("refs/tags/v0.3.0", OLDER)] * 2):
@@ -248,6 +250,20 @@ class ManualReleaseTests(unittest.TestCase):
     def run_release(self, api, env=None, event=None, tag="v0.3.0"):
         return release.create_release(api, MANUAL_ENV if env is None else env,
                                       MANUAL_EVENT if event is None else event, tag)
+
+    def test_push_is_rejected_before_api_calls_even_with_marker_and_approval(self):
+        def unused_api(*args, **kwargs):
+            self.fail("Push events must not reach GitHub")
+
+        changes = ({}, {"inputs": {"release_minor": "true"}},
+                   {"head_commit": {"id": VERIFIED, "message": "ordinary main push"}},
+                   {"head_commit": {"id": OLDER, "message": "[release:next-minor]"}},
+                   {"after": OLDER}, {"deleted": True}, {"ref": "refs/heads/other"},
+                   {"repository": {"full_name": "elsewhere/core"}})
+        events = [{**PUSH_EVENT, **change} for change in changes] + [MANUAL_EVENT]
+        for event in events:
+            with self.subTest(event=event), self.assertRaises(release.ReleaseError):
+                self.run_release(unused_api, env=PUSH_ENV, event=event)
 
     def test_manual_approval_uses_actual_commit_and_accepts_explicit_main_forms(self):
         for event_ref in ("main", "refs/heads/main"):
