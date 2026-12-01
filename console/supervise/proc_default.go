@@ -26,4 +26,5 @@ func (tree *processTree) kill() error {
 }
 
 func (tree *processTree) alive() (bool, error) { return groupAlive(tree.cmd), nil }
+func (tree *processTree) wait() error          { return tree.cmd.Wait() }
 func (tree *processTree) close() error         { return nil }

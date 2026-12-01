@@ -4,8 +4,10 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -34,6 +36,37 @@ func TestMain(m *testing.M) {
 
 func windowsHelper(mode string) error {
 	switch mode {
+	case "inspect-command":
+		dir, err := os.Getwd()
+		if err != nil {
+			return err
+		}
+		input, err := io.ReadAll(os.Stdin)
+		if err != nil {
+			return err
+		}
+		value := struct {
+			Args   []string
+			Dir    string
+			Value  string
+			Prefix string
+			Input  string
+		}{os.Args, dir, os.Getenv("GORAZANA_TEST_VALUE"), os.Getenv("GORAZANA_TEST_VALUE1"), string(input)}
+		if err := json.NewEncoder(os.Stdout).Encode(value); err != nil {
+			return err
+		}
+		fmt.Fprintln(os.Stderr, "stderr proof")
+	case "exit-seven":
+		os.Exit(7)
+	case "pipe-orphaner":
+		cmd := exec.Command(os.Args[0])
+		cmd.Env = append(os.Environ(), "SUPERVISE_WINDOWS_HELPER=holder")
+		cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
+		if err := cmd.Start(); err != nil {
+			return err
+		}
+		fmt.Printf("descendant %d\n", cmd.Process.Pid)
+		return cmd.Process.Release()
 	case "holder":
 		name := filepath.Join(os.Getenv("SUPERVISE_WINDOWS_DIR"), strconv.Itoa(os.Getpid())+".lock")
 		path, err := windows.UTF16PtrFromString(name)
@@ -89,6 +122,17 @@ func windowsHelper(mode string) error {
 		time.Sleep(time.Hour)
 	case "supervisor":
 		return (&Supervisor{Out: os.Stdout}).Run(context.Background(), []Process{windowsFake("worker", "owned-parent", os.Getenv("SUPERVISE_WINDOWS_DIR"))})
+	case "creation-window-supervisor":
+		cmd := exec.Command(os.Args[0])
+		cmd.Env = append(os.Environ(), "SUPERVISE_WINDOWS_HELPER=holder")
+		cmd.Stdout, cmd.Stderr = io.Discard, io.Discard
+		_, err := startWindowsProcess(cmd, func(pid uint32) {
+			// Stop precisely after kernel creation and before the caller
+			// records the new process or completes its startup bookkeeping.
+			fmt.Printf("descendant %d\n", pid)
+			time.Sleep(time.Hour)
+		})
+		return err
 	case "console-supervisor":
 		// This helper is always started with CREATE_NEW_CONSOLE. Check the
 		// console is ours alone before broadcasting any test Ctrl+C event.
@@ -299,6 +343,45 @@ func TestWindowsSupervisorDeathTerminatesDescendants(t *testing.T) {
 	out.assertStopped(t, true)
 	if err := os.RemoveAll(dir); err != nil {
 		t.Errorf("supervisor death left a locked file: %v", err)
+	}
+}
+
+func TestWindowsParentDeathDuringProcessCreation(t *testing.T) {
+	dir := t.TempDir()
+	ready := make(chan struct{})
+	out := &windowsOutput{onLine: func(line string) {
+		if strings.Contains(line, "descendant ") {
+			close(ready)
+		}
+	}}
+	t.Cleanup(out.cleanup)
+	cmd := exec.Command(os.Args[0])
+	cmd.Env = append(os.Environ(), "SUPERVISE_WINDOWS_HELPER=creation-window-supervisor", "SUPERVISE_WINDOWS_DIR="+dir)
+	cmd.Stdout, cmd.Stderr = out, out
+	cmd.WaitDelay = 2 * time.Second
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = cmd.Process.Kill() })
+	select {
+	case <-ready:
+	case <-time.After(10 * time.Second):
+		_ = cmd.Process.Kill()
+		_ = cmd.Wait()
+		t.Fatal("supervisor did not reach the process-creation boundary")
+	}
+	if err := cmd.Process.Kill(); err != nil {
+		t.Fatal(err)
+	}
+	_ = cmd.Wait()
+	for _, handle := range out.handles {
+		if state, err := windows.WaitForSingleObject(handle, 2000); err != nil || state != windows.WAIT_OBJECT_0 {
+			t.Errorf("parent death between creation and bookkeeping left a live process: state=%d err=%v", state, err)
+		}
+	}
+	out.assertStopped(t, true)
+	if err := os.RemoveAll(dir); err != nil {
+		t.Errorf("creation-boundary parent death left a locked file: %v", err)
 	}
 }
 

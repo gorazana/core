@@ -146,7 +146,7 @@ func (s *Supervisor) Run(ctx context.Context, procs []Process) error {
 		}
 		c := &child{proc: p, tree: tree, writer: w, exited: make(chan struct{})}
 		go func() {
-			c.err = cmd.Wait()
+			c.err = tree.wait()
 			c.writer.Flush()
 			close(c.exited)
 			first <- c

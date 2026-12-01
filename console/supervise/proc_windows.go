@@ -3,9 +3,7 @@ package supervise
 import (
 	"errors"
 	"fmt"
-	"os"
 	"os/exec"
-	"syscall"
 	"time"
 	"unsafe"
 
@@ -16,124 +14,13 @@ import (
 // different process tree when Windows reuses a process ID.
 const groupSignals = true
 
-type processTree struct{ job windows.Handle }
-
-var (
-	kernel32             = windows.NewLazySystemDLL("kernel32.dll")
-	getProcessIDOfThread = kernel32.NewProc("GetProcessIdOfThread")
-	isProcessInJob       = kernel32.NewProc("IsProcessInJob")
-)
-
-func startProcess(cmd *exec.Cmd) (_ *processTree, result error) {
-	job, err := windows.CreateJobObject(nil, nil)
-	if err != nil {
-		return nil, fmt.Errorf("create Windows process job: %w", err)
-	}
-	tree := &processTree{job: job}
-	assigned := false
-	defer func() {
-		if result == nil {
-			return
-		}
-		if cmd.Process != nil {
-			if assigned {
-				result = errors.Join(result, tree.kill())
-			} else if err := cmd.Process.Kill(); err != nil && !errors.Is(err, os.ErrProcessDone) {
-				result = errors.Join(result, fmt.Errorf("terminate suspended process: %w", err))
-			}
-			// Start succeeded but ownership/resume failed. Reap that process
-			// here; Run must never receive a half-started child.
-			reaped := make(chan struct{})
-			go func() { _ = cmd.Wait(); close(reaped) }()
-			select {
-			case <-reaped:
-			case <-time.After(30 * time.Second):
-				result = errors.Join(result, errors.New("failed Windows child did not exit within 30s"))
-			}
-		}
-		result = errors.Join(result, tree.close())
-	}()
-	limits := windows.JOBOBJECT_EXTENDED_LIMIT_INFORMATION{}
-	limits.BasicLimitInformation.LimitFlags = windows.JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
-	if _, err := windows.SetInformationJobObject(job, windows.JobObjectExtendedLimitInformation, uintptr(unsafe.Pointer(&limits)), uint32(unsafe.Sizeof(limits))); err != nil {
-		return nil, fmt.Errorf("configure Windows process job: %w", err)
-	}
-	if cmd.SysProcAttr == nil {
-		cmd.SysProcAttr = &syscall.SysProcAttr{}
-	}
-	// Assignment after ordinary Start races with cmd/npm/node spawning a
-	// descendant. Suspended creation closes that gap before any app code runs.
-	// Ctrl+C belongs to the supervisor; its children are stopped through
-	// their job instead of racing the console's broadcast signal.
-	cmd.SysProcAttr.CreationFlags |= windows.CREATE_SUSPENDED | windows.CREATE_NEW_PROCESS_GROUP
-	if err := cmd.Start(); err != nil {
-		return nil, err
-	}
-	process, err := windows.OpenProcess(windows.PROCESS_SET_QUOTA|windows.PROCESS_TERMINATE, false, uint32(cmd.Process.Pid))
-	if err != nil {
-		return nil, fmt.Errorf("open suspended process for job assignment: %w", err)
-	}
-	err = windows.AssignProcessToJobObject(job, process)
-	closeErr := windows.CloseHandle(process)
-	if err != nil {
-		return nil, errors.Join(fmt.Errorf("assign suspended process to Windows job: %w", err), closeErr)
-	}
-	assigned = true
-	if closeErr != nil {
-		return nil, fmt.Errorf("close assigned process handle: %w", closeErr)
-	}
-	if err := resumeProcess(uint32(cmd.Process.Pid)); err != nil {
-		return nil, err
-	}
-	return tree, nil
+type processTree struct {
+	job    windows.Handle
+	cmd    *exec.Cmd
+	output *processOutput
 }
 
-// Go closes CreateProcess's primary thread handle. Toolhelp and OpenThread are
-// the documented way to recover it while the new process is still suspended.
-// https://learn.microsoft.com/windows/win32/toolhelp/traversing-the-thread-list
-func resumeProcess(pid uint32) error {
-	snapshot, err := windows.CreateToolhelp32Snapshot(windows.TH32CS_SNAPTHREAD, 0)
-	if err != nil {
-		return fmt.Errorf("snapshot suspended process thread: %w", err)
-	}
-	defer windows.CloseHandle(snapshot)
-	entry := windows.ThreadEntry32{Size: uint32(unsafe.Sizeof(windows.ThreadEntry32{}))}
-	var threadID uint32
-	for err = windows.Thread32First(snapshot, &entry); err == nil; err = windows.Thread32Next(snapshot, &entry) {
-		if entry.OwnerProcessID == pid {
-			if threadID != 0 {
-				return fmt.Errorf("suspended process %d has more than one initial thread", pid)
-			}
-			threadID = entry.ThreadID
-		}
-	}
-	if !errors.Is(err, windows.ERROR_NO_MORE_FILES) {
-		return fmt.Errorf("enumerate suspended process thread: %w", err)
-	}
-	if threadID == 0 {
-		return fmt.Errorf("suspended process %d has no initial thread", pid)
-	}
-	thread, err := windows.OpenThread(windows.THREAD_SUSPEND_RESUME|windows.THREAD_QUERY_LIMITED_INFORMATION, false, threadID)
-	if err != nil {
-		return fmt.Errorf("open suspended process thread: %w", err)
-	}
-	defer windows.CloseHandle(thread)
-	owner, _, err := getProcessIDOfThread.Call(uintptr(thread))
-	if owner == 0 {
-		return fmt.Errorf("identify suspended process thread: %w", err)
-	}
-	if uint32(owner) != pid {
-		return fmt.Errorf("suspended process thread changed ownership")
-	}
-	previous, err := windows.ResumeThread(thread)
-	if err != nil {
-		return fmt.Errorf("resume owned process thread: %w", err)
-	}
-	if previous != 1 {
-		return fmt.Errorf("owned process thread had unexpected suspend count %d", previous)
-	}
-	return nil
-}
+var isProcessInJob = windows.NewLazySystemDLL("kernel32.dll").NewProc("IsProcessInJob")
 
 func (tree *processTree) terminate() error { return tree.kill() }
 
