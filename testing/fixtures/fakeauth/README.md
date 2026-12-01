@@ -25,8 +25,8 @@ From the core checkout, with a sibling Tenancy checkout:
 ```bash
 export APP_ENV=testing FAKEAUTH_TEST_ONLY=1
 go run ./cmd/gorazana testbench init --core .
-go run ./cmd/gorazana testbench add ./testdata/fakeauth ../tenancy
-go run ./cmd/gorazana testbench test ./testdata/fakeauth
+go run ./cmd/gorazana testbench add ./testing/fixtures/fakeauth ../tenancy
+go run ./cmd/gorazana testbench test ./testing/fixtures/fakeauth
 go run ./cmd/gorazana testbench test ../tenancy
 ```
 
@@ -126,7 +126,7 @@ core checkout while preserving the published requirements in `go.mod`:
 
 ```bash
 fixture_check=$(mktemp -d)
-core_checkout=$(cd ../.. && pwd)
+core_checkout=$(cd ../../.. && pwd)
 cp go.mod "$fixture_check/local.mod"
 cp go.sum "$fixture_check/local.sum"
 go mod edit -modfile="$fixture_check/local.mod" -replace="github.com/gorazana/core=$core_checkout"

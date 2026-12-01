@@ -1,0 +1,189 @@
+# Records move inventory
+
+Prepared for P-A step 3 from core `4147f37813923571c20eab1c8f309be4a41d7c80`.
+
+The owner will choose the records repository and move the following tracked records there. This inventory does not delete or relocate these documents. Preserve their relative directory structure, binary evidence, and accompanying reproduction files when archiving them.
+
+| Group | Tracked files |
+| --- | ---: |
+| Lead notice | 1 |
+| Release evidence | 1 |
+| Evidence directory | 3 |
+| Development verification reports | 3 |
+| UI phase 0 | 100 |
+| UI phase 1 | 4 |
+| UI phase 2 | 1 |
+
+Total: **113 tracked files**.
+
+## Lead notice
+
+- `docs/LEAD-NOTICE.md`
+
+## Release evidence
+
+- `docs/release-v0.6-evidence.md`
+
+## Evidence directory
+
+- `docs/evidence/cli/README.md`
+- `docs/evidence/cli/bash-root-help.png`
+- `docs/evidence/cli/powershell-root-help.png`
+
+## Development verification reports
+
+- `docs/development/auth-contracts-verification.md`
+- `docs/development/native-headless-verification.md`
+- `docs/development/single-tool-verification.md`
+
+## UI phase 0
+
+- `docs/ui/phase0/.gitignore`
+- `docs/ui/phase0/OWNER-APPROVAL.md`
+- `docs/ui/phase0/PROVENANCE.md`
+- `docs/ui/phase0/README.md`
+- `docs/ui/phase0/REPRODUCING.md`
+- `docs/ui/phase0/WORK-PLAN.md`
+- `docs/ui/phase0/evidence/browser-startup-fixed.json`
+- `docs/ui/phase0/evidence/ci-reruns.json`
+- `docs/ui/phase0/evidence/codegen-verification.txt`
+- `docs/ui/phase0/evidence/described-desktop.png`
+- `docs/ui/phase0/evidence/described-phone.png`
+- `docs/ui/phase0/evidence/go-verification.txt`
+- `docs/ui/phase0/evidence/handwritten-desktop.png`
+- `docs/ui/phase0/evidence/handwritten-phone.png`
+- `docs/ui/phase0/evidence/inventory-verification.json`
+- `docs/ui/phase0/evidence/launcher-lifecycle.json`
+- `docs/ui/phase0/evidence/launcher-smoke.json`
+- `docs/ui/phase0/evidence/launcher-verification.txt`
+- `docs/ui/phase0/evidence/results.json`
+- `docs/ui/phase0/evidence/runtime-verification.txt`
+- `docs/ui/phase0/evidence/styling-cssmodules-dark.png`
+- `docs/ui/phase0/evidence/styling-cssmodules-phone.png`
+- `docs/ui/phase0/evidence/styling-radix-dark.png`
+- `docs/ui/phase0/evidence/styling-radix-phone.png`
+- `docs/ui/phase0/evidence/styling-tailwind-dark.png`
+- `docs/ui/phase0/evidence/styling-tailwind-phone.png`
+- `docs/ui/phase0/evidence/verification-history.json`
+- `docs/ui/phase0/import-manifest.json`
+- `docs/ui/phase0/import-validation.json`
+- `docs/ui/phase0/inventory/README.md`
+- `docs/ui/phase0/inventory/pages.csv`
+- `docs/ui/phase0/inventory/pages.json`
+- `docs/ui/phase0/inventory/review-a.md`
+- `docs/ui/phase0/inventory/review-b.md`
+- `docs/ui/phase0/inventory/source-files.txt`
+- `docs/ui/phase0/inventory/source-tree.json`
+- `docs/ui/phase0/inventory/summary.json`
+- `docs/ui/phase0/inventory/verify.py`
+- `docs/ui/phase0/proof/.gitignore`
+- `docs/ui/phase0/proof/README.md`
+- `docs/ui/phase0/proof/browser/index.html`
+- `docs/ui/phase0/proof/browser/input/token-mapping.json`
+- `docs/ui/phase0/proof/browser/input/tokens.source.json`
+- `docs/ui/phase0/proof/browser/package-lock.json`
+- `docs/ui/phase0/proof/browser/package.json`
+- `docs/ui/phase0/proof/browser/scripts/run-isolated.mjs`
+- `docs/ui/phase0/proof/browser/scripts/tokens.mjs`
+- `docs/ui/phase0/proof/browser/scripts/verify-ownership.mjs`
+- `docs/ui/phase0/proof/browser/scripts/verify.mjs`
+- `docs/ui/phase0/proof/browser/src/baseline/HandwrittenPage.tsx`
+- `docs/ui/phase0/proof/browser/src/generated/tokens.css`
+- `docs/ui/phase0/proof/browser/src/kit/DescribedPage.tsx`
+- `docs/ui/phase0/proof/browser/src/kit/Styling.tsx`
+- `docs/ui/phase0/proof/browser/src/kit/base.css`
+- `docs/ui/phase0/proof/browser/src/kit/field-registry.tsx`
+- `docs/ui/phase0/proof/browser/src/kit/kit.module.css`
+- `docs/ui/phase0/proof/browser/src/kit/parts.tsx`
+- `docs/ui/phase0/proof/browser/src/kit/tailwind.css`
+- `docs/ui/phase0/proof/browser/src/main.tsx`
+- `docs/ui/phase0/proof/browser/src/plugins/amount.tsx`
+- `docs/ui/phase0/proof/browser/src/types.ts`
+- `docs/ui/phase0/proof/browser/tsconfig.json`
+- `docs/ui/phase0/proof/browser/vite.config.ts`
+- `docs/ui/phase0/proof/codegen/README.md`
+- `docs/ui/phase0/proof/codegen/cmd/roundtrip/main.go`
+- `docs/ui/phase0/proof/codegen/failed-generic/draft.ts`
+- `docs/ui/phase0/proof/codegen/failed-generic/phone.ts`
+- `docs/ui/phase0/proof/codegen/failed-generic/wire.ts`
+- `docs/ui/phase0/proof/codegen/go.mod`
+- `docs/ui/phase0/proof/codegen/package.json`
+- `docs/ui/phase0/proof/codegen/plugin/phone/options.go`
+- `docs/ui/phase0/proof/codegen/proof.json`
+- `docs/ui/phase0/proof/codegen/proof.roundtrip.json`
+- `docs/ui/phase0/proof/codegen/test-runtime.cjs`
+- `docs/ui/phase0/proof/codegen/ts/decoder.ts`
+- `docs/ui/phase0/proof/codegen/ts/generated/draft.ts`
+- `docs/ui/phase0/proof/codegen/ts/generated/phone.ts`
+- `docs/ui/phase0/proof/codegen/ts/generated/wire.ts`
+- `docs/ui/phase0/proof/codegen/ts/narrowing.ts`
+- `docs/ui/phase0/proof/codegen/tsconfig.generic.json`
+- `docs/ui/phase0/proof/codegen/tsconfig.json`
+- `docs/ui/phase0/proof/codegen/tygo-generic.yaml`
+- `docs/ui/phase0/proof/codegen/tygo.yaml`
+- `docs/ui/phase0/proof/codegen/wire/fixture.go`
+- `docs/ui/phase0/proof/codegen/wire/generic_probe.go`
+- `docs/ui/phase0/proof/codegen/wire/proof.go`
+- `docs/ui/phase0/proof/contract/DESIGN.md`
+- `docs/ui/phase0/proof/contract/README.md`
+- `docs/ui/phase0/proof/contract/benchmark-schema.json`
+- `docs/ui/phase0/proof/contract/cmd/fixtures/main.go`
+- `docs/ui/phase0/proof/contract/contract.go`
+- `docs/ui/phase0/proof/contract/contract_test.go`
+- `docs/ui/phase0/proof/contract/examples.go`
+- `docs/ui/phase0/proof/contract/examples.json`
+- `docs/ui/phase0/proof/contract/go.mod`
+- `docs/ui/phase0/proof/contract/registry.go`
+- `docs/ui/phase0/proof/contract/validate.go`
+- `docs/ui/phase0/proof/server/go.mod`
+- `docs/ui/phase0/proof/server/go.sum`
+- `docs/ui/phase0/proof/server/main.go`
+
+## UI phase 1
+
+- `docs/ui/phase1/PLAN.md`
+- `docs/ui/phase1/README.md`
+- `docs/ui/phase1/REPORT.md`
+- `docs/ui/phase1/verification-summary.json`
+
+## UI phase 2
+
+- `docs/ui/phase2/AUTHORIZATION.md`
+
+## Fixture migration
+
+The checkout-only fakeauth fixture moves as follows:
+
+| Previous checkout path | New checkout path | Go module identity |
+| --- | --- | --- |
+| `testdata/fakeauth` | `testing/fixtures/fakeauth` | `github.com/gorazana/core/testdata/fakeauth` (unchanged) |
+
+The independent-package verification script now uses the relocated fakeauth directory. The fakeauth README updates its checkout commands and the relative path used to verify against local core. Published dependency requirements, exported names, and nested module identities stay unchanged. No public deprecations or upgrade-table entries are added by these filesystem moves.
+
+## Blocked: core-v2 fixture relocation
+
+`testdata/core-v2` remains at its original path because the protected CLI test `TestGeneratedPackageMigratesToSimulatedMajor` in `cmd/gorazana/upgradepackage_test.go` resolves it with `filepath.Join(root, "testdata", "core-v2")`. Moving only the fixture would break that real-build test. The owning CLI lane must coordinate the one-line consumer update to `filepath.Join(root, "testing", "fixtures", "core-v2")` with the directory move. This step does not modify the protected CLI test or introduce a platform-dependent symlink.
+
+## Blocked: UI fixture relocation
+
+P-A step 3 requests moving `ui/examples` into `testing/fixtures`, while the common preamble and owner decisions require preserving exported behavior until phase F. The UI move cannot currently be treated as a purely physical relocation: `ui/shape.go` includes each named Go type's `reflect.Type.PkgPath()` in the contract shape. Moving a definition and adding a legacy type alias changes that identity.
+
+An isolated relocation candidate preserved all exported Go names and the command entrypaths. Typed catalogue forwarding also preserved reassignments of legacy `kit.Text`, `phone.Field`, and `editor.Page`. However, generating the relocated implementation changed every options fingerprint and consequently the client contract digest and schema IDs. A pre-move client manifest passed to the legacy `examples.Application` then failed compilation with `ui: invalid contract at client manifest: server/client contract mismatch`.
+
+Concrete before/after evidence from that candidate:
+
+| Value | Before relocation | Relocation candidate |
+| --- | --- | --- |
+| Client contract digest | `f6903dad323d95ac75b00faab2a25426453cc34495f4de5966c38b7c9bc1b6b4` | `d161e22cdab7e0c111cf32b1367cc1899051daf573f3227987a318d1456ef052` |
+| First options contract | `554d3ac3aee3ca583cb234ccb923683824083115aa5bdbe8997fd1c8cb27cf0c` | `30abcb32f85c11d61bb99c88ed5b9577b82ac603a0efeee1819be4654c728499` |
+| Login schema v2 ID | `e994c9f4ea615945b72234bae3ad2e12a8b37fa7f53eb45fd6072a266a6d5d40` | `ddd106225636cbfd280f285f7dd6198f3b75989bc4831dcfa7fe33b6608c13f8` |
+
+The UI relocation candidate is excluded from this change. The complete legacy UI implementation, assets, tests, and verification paths remain in their current locations and keep their original identities and fingerprints.
+
+### Owner question
+
+May the UI fixture relocation move to phase F, when the owner permits breaking changes in a `v0.MINOR.0` release, with explicit upgrade rules for its package paths and generated contracts? If it must remain in step 3, the compatibility design needs to retain the original named type identities and explicitly inject legacy model/page declarations into relocated builders; simple aliases and variable forwarding are insufficient.
+
+That compatibility design would add work beyond a hygiene-only move: preserve old DTO and option identities, retain generated Go field assignability, inject the original typed model/page constructors, and verify existing manifests and schema IDs alongside mutable-variable behavior. Changing the general UI hash algorithm would affect other kits and is outside this step.
+
+Step 3 is therefore partial: the fakeauth checkout fixture and records inventory are ready. The core-v2 fixture move awaits the coordinated protected CLI test update, and the UI implementation relocation awaits the compatibility decision above.

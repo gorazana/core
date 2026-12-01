@@ -145,7 +145,7 @@ def fakeauth_tenancy(core, companions, work, cli, env):
     # landlord or generated-package scenario.
     env = {**env, "APP_ENV": "testing", "FAKEAUTH_TEST_ONLY": "1"}
     run(cli, "testbench", "init", "--core", core, cwd=work, env=env)
-    run(cli, "testbench", "add", core / "testdata/fakeauth", companions["tenancy"], cwd=work, env=env)
+    run(cli, "testbench", "add", core / "testing/fixtures/fakeauth", companions["tenancy"], cwd=work, env=env)
     app = work / ".testbench/app"
     check(not (app / ".gorazana-testbench-standins.json").exists(), "fakeauth/tenancy needed automatic fixtures")
     prohibit_module(app, env, "github.com/gorazana/defender")
