@@ -14,7 +14,8 @@ func (a *audit) checkGoravel() {
 		return
 	}
 	native := a.goravelInterfaces()
-	command := a.goravelCommandInterface()
+	command := a.goravelContractInterface("console", "Command")
+	middleware := a.goravelContractInterface("http", "Middleware")
 	registered := a.goravelRegisteredCommands()
 	allowed := map[string]bool{"Modules": true, "Subjects": true, "Events": true, "Data": true, "Permissions": true, "Settings": true, "Audit": true, "Must": true, "Optional": true}
 	for _, f := range a.files {
@@ -103,6 +104,11 @@ func (a *audit) checkGoravel() {
 					continue
 				}
 				if _, ok := named.Underlying().(*types.Interface); ok {
+					continue
+				}
+				// HTTP middleware also has Signature and Handle, but its typed
+				// contract does not identify an Artisan command.
+				if middleware != nil && types.Implements(types.NewPointer(named), middleware) {
 					continue
 				}
 				set := types.NewMethodSet(types.NewPointer(named))
@@ -206,12 +212,12 @@ func goravelMethodSubset(local, native map[string]bool) bool {
 	return len(local) > 0
 }
 
-func (a *audit) goravelCommandInterface() *types.Interface {
+func (a *audit) goravelContractInterface(packageName, typeName string) *types.Interface {
 	for _, p := range a.goravel {
-		if p.PkgPath != "github.com/goravel/framework/contracts/console" || p.Types == nil {
+		if p.PkgPath != "github.com/goravel/framework/contracts/"+packageName || p.Types == nil {
 			continue
 		}
-		if obj := p.Types.Scope().Lookup("Command"); obj != nil {
+		if obj := p.Types.Scope().Lookup(typeName); obj != nil {
 			iface, _ := obj.Type().Underlying().(*types.Interface)
 			if iface != nil {
 				return iface.Complete()

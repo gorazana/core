@@ -25,4 +25,4 @@ Publish the application creator, installer, standalone package generator and pac
 - [x] Start `testbench serve` and verify an HTTP response.
 - [x] Prepare the reviewed changes and verification evidence for main publication.
 
-The verification report records commands, dependency revisions, results. The delivery message records the main commit SHA after push and remote verification. [Single-tool verification](single-tool-verification.md)
+The verification report records commands, dependency revisions, results. The delivery message records the main commit SHA after push and remote verification. [Single-tool verification](https://github.com/gorazana/records/blob/main/core/docs/development/single-tool-verification.md)

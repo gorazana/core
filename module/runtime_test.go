@@ -148,7 +148,7 @@ type fixtureModule struct{ r *Registry }
 
 func (f fixtureModule) Name() string { return "fixture" }
 func (f fixtureModule) Providers() []foundation.ServiceProvider {
-	return []foundation.ServiceProvider{fixtureProvider{r: f.r}}
+	return []foundation.ServiceProvider{fixtureProvider(f)}
 }
 
 type fixtureProvider struct{ r *Registry }
