@@ -6,6 +6,9 @@ Replace `<OWNER-DECISIONS>` with a link to the accepted decision list before pas
 
 ## 1. Common preamble (put at the top of every prompt)
 
+Before every step, read docs/architecture/owner-decisions.md: it is binding and overrides this folder (all phases A–F now; tags always vX.Y.Z; no v1.x tag — phase F ships as a v0.MINOR.0 release).
+
+
 ```text
 You are an implementation lane for the Gorazana core (github.com/gorazana/core).
 Stack, exactly: Go 1.26.11, Goravel v1.18.0, Wails v3.0.0, React 19 / Inertia 3.
