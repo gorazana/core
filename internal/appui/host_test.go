@@ -183,6 +183,18 @@ func TestGeneratedHostRunsRealBootstrapWithoutStorage(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		goTool += ".exe"
 	}
+	// The published bootstrap imports providers that the core tests do not build.
+	// Prepare the fixture's complete pinned module graph before checking that its
+	// real bootstrap and code generation work with module downloads disabled.
+	downloadCtx, cancelDownload := context.WithTimeout(context.Background(), 5*time.Minute)
+	download := exec.CommandContext(downloadCtx, goTool, "mod", "download", "all")
+	download.Dir = root
+	download.Env = append(os.Environ(), "GOWORK=off", "GOTOOLCHAIN=local")
+	output, err := download.CombinedOutput()
+	cancelDownload()
+	if err != nil {
+		t.Fatalf("prepare real bootstrap dependencies: %v\n%s", err, output)
+	}
 	for _, args := range [][]string{{"run", "-mod=mod", "./tools/gorazana-ui"}, {"build", "-mod=mod", "./..."}} {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 		cmd := exec.CommandContext(ctx, goTool, args...)
