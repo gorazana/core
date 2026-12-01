@@ -79,7 +79,7 @@ createInertiaApp({
     // Always listen: a session-less public page (CMS) has no token yet, and
     // the next page (for example /login) brings the session's token.
     installCsrf(sharedProps.csrf_token ?? '')
-    const theme = sharedProps.shell?.settings?.theme ?? 'light'
+    const theme = sharedProps.shell?.settings?.theme ?? 'system'
     document.documentElement.dataset.uiTheme = theme
 
     // Pages ask for confirmation with useConfirm(); one provider serves them all.
