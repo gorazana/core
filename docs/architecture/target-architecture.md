@@ -346,6 +346,8 @@ Extension point: `security.PermissionsPoint` (`core.permissions`, item `Permissi
 
 Sign-in pages are found by route key, never by path: `ui.RouteKey("auth.login")`, `"auth.logout"`, `"auth.account"` (the key mechanism exists today in `module/ui_routes.go`).
 
+Open mode: when no installed module requires `security.permissions`, core runs every request as `scope.Actor{Kind: System}` and allows everything, with a boot warning; in production it must be switched on explicitly (`core.security.open`). This is what lets a one-package app run on core alone (ADR-06, decision D-6).
+
 Replaces: `security.current_identity` → `security.identity`; `security.permission_checker` → `security.permissions`; `security.tenant_permissions` → `security.catalogue`; `security.landlord_accounts` and `security.tenant_accounts` → `security.accounts` (the realm is the organisation in scope). Moved to defender: SSO, sign-in options, member accounts, auto-accounts, API permission catalogue, person links.
 
 Module view:
@@ -1160,7 +1162,7 @@ var (
 	ChoiceField  = …   // std.field.{text,textarea,number,money,date,datetime,choice,boolean,reference,file}
 	TextColumn   = …   // std.column.{text,number,money,date,datetime,badge,reference,boolean}
 	TextFilter   = …   // std.filter.{text,choice,date_range,number_range,boolean,reference}
-	StatWidget   = …   // std.widget.{stat,list,chart}
+	StatWidget   = …   // std.widget.{stat,list,chart,attachments}
 	Button       = …   // std.action.{button,menu_item,bulk}
 )
 ```
