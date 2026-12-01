@@ -232,12 +232,17 @@ jobs:
           npm install --global pnpm@10.11.0
           GORAZANA_TEST_PM=npm go test ./cmd/gorazana -run '^TestNativeManager' -count=1
           GORAZANA_TEST_PM=pnpm go test ./cmd/gorazana -run '^TestNativeManager' -count=1
+      - name: Verify Native packaging and real task cancellation
+        env:
+          GORAZANA_REQUIRE_NATIVE_PACKAGING: '1'
+        run: go test ./cmd/gorazana -run '^TestNativePackaging' -count=1 -v
+      # Native v0.2.0: 80410bf924097665104381461818fabc9cd08a1f.
       - name: Build installed Native target
         run: |
           go build -o "$RUNNER_TEMP/gorazana" ./cmd/gorazana
           "$RUNNER_TEMP/gorazana" new "$RUNNER_TEMP/cli-native" --core "$GITHUB_WORKSPACE" -n
           cd "$RUNNER_TEMP/cli-native"
-          "$RUNNER_TEMP/gorazana" add native -n
+          "$RUNNER_TEMP/gorazana" add github.com/gorazana/native@v0.2.0 -n
           "$RUNNER_TEMP/gorazana" build native --os linux --mode local -n
           test -s dist/native/linux/local/SHA256SUMS
           cd dist/native/linux/local
@@ -246,3 +251,39 @@ jobs:
         with:
           name: native-linux
           path: ${{ runner.temp }}/cli-native/dist/native/linux/local
+
+  native_windows:
+    name: Windows Native task cancellation
+    # A reusable call retains its caller's event, including the strict manual
+    # core release gate. Keep this independent of the optional native input.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'push' && github.ref_type == 'tag')
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Configure private module access
+        if: env.GH_TOKEN != ''
+        shell: pwsh
+        run: gh auth setup-git --hostname github.com
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
+        with:
+          go-version: '1.26.11'
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Install pinned Wails task runner
+        shell: pwsh
+        run: |
+          go install github.com/wailsapp/wails/v3/cmd/wails3@v3.0.0
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Verify Native task process-tree cancellation
+        shell: pwsh
+        env:
+          GORAZANA_REQUIRE_NATIVE_PACKAGING: '1'
+        run: |
+          go test ./cmd/gorazana -run '^TestNativePackagingRealTaskCancellation$' -count=1 -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
