@@ -1,0 +1,37 @@
+package github.com/gorazana/core/kernel/errs
+const Conflict github.com/gorazana/core/kernel/errs.Kind = 5
+const Forbidden github.com/gorazana/core/kernel/errs.Kind = 3
+const Internal github.com/gorazana/core/kernel/errs.Kind = 0
+const Invalid github.com/gorazana/core/kernel/errs.Kind = 1
+const NotFound github.com/gorazana/core/kernel/errs.Kind = 4
+const RateLimited github.com/gorazana/core/kernel/errs.Kind = 6
+const Timeout github.com/gorazana/core/kernel/errs.Kind = 8
+const Unauthenticated github.com/gorazana/core/kernel/errs.Kind = 2
+const Unavailable github.com/gorazana/core/kernel/errs.Kind = 7
+const Unsupported github.com/gorazana/core/kernel/errs.Kind = 9
+field Error.After time.Duration
+field Error.Code string
+field Error.Fields []github.com/gorazana/core/kernel/errs.Field
+field Error.Kind github.com/gorazana/core/kernel/errs.Kind
+field Error.Message string
+field Error.Params map[string]string
+field Field.Code string
+field Field.Message string
+field Field.Path string
+field-order Error: Kind, Code, Message, Params, Fields, After
+field-order Field: Path, Code, Message
+func CodeOf(error) string
+func From(error) *github.com/gorazana/core/kernel/errs.Error
+func Is(error, string) bool
+func KindOf(error) github.com/gorazana/core/kernel/errs.Kind
+func New(github.com/gorazana/core/kernel/errs.Kind, string, string) *github.com/gorazana/core/kernel/errs.Error
+func Wrap(error, github.com/gorazana/core/kernel/errs.Kind, string) *github.com/gorazana/core/kernel/errs.Error
+method *Error.Error() string
+method *Error.Unwrap() error
+method *Error.With(...github.com/gorazana/core/kernel/errs.Field) *github.com/gorazana/core/kernel/errs.Error
+method Kind.ExitCode() int
+method Kind.HTTPStatus() int
+method Kind.Retryable() bool
+type Error struct
+type Field struct
+type Kind uint8
