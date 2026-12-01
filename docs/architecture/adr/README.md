@@ -1,0 +1,24 @@
+# Architecture decision records
+
+One short record per significant choice of the phase 1 review. Status of all records: **proposed**; the owner accepts or changes them in the review of this pull request. Gap ids refer to `../current-state.md`.
+
+| ADR | Decision |
+|---|---|
+| [01](01-core-scope.md) | Core owns mechanisms, not subjects |
+| [02](02-capabilities.md) | Versioned capabilities, owned by the consumer |
+| [03](03-extension-points.md) | One generic extension-point mechanism |
+| [04](04-manifest.md) | `module.json` v2 is the single declared source |
+| [05](05-scope-and-tenancy.md) | Neutral tenant scope; tenancy optional; numeric ids |
+| [06](06-security-ports.md) | Four realm-free security ports; open mode without identity |
+| [07](07-subject-references.md) | One subject reference and type registry |
+| [08](08-events.md) | Integration events on a transactional log with per-listener deliveries |
+| [09](09-error-model.md) | One error type with kinds and stable codes |
+| [10](10-goravel-native.md) | Goravel facilities first; core facades only for core additions |
+| [11](11-data.md) | One streaming data mechanism for out and in |
+| [12](12-observability.md) | Goravel telemetry, scope-carried correlation, health checks |
+| [13](13-targets-and-sync.md) | Targets declare capabilities; sync is a package on the event log |
+| [14](14-ui.md) | Standard UI vocabulary in core; kits own everything visual |
+| [15](15-shell.md) | No workspace package: preferences are settings, the look is the kit, the shell is configured per product |
+| [16](16-tooling.md) | One lifecycle engine |
+| [17](17-stability.md) | Public surface snapshot; breaking changes batched into v1.0.0 |
+| [18](18-units.md) | Tenant is the only isolation wall; organisations, departments and teams are units inside it |
