@@ -18,7 +18,6 @@ import (
 	"github.com/spf13/cobra"
 	"golang.org/x/mod/modfile"
 	"golang.org/x/mod/module"
-	"gopkg.in/yaml.v3"
 )
 
 func (c *console) buildCommands(root *cobra.Command) {
@@ -51,7 +50,7 @@ func (c *console) buildCommands(root *cobra.Command) {
 		}
 		return c.buildFrontend(cmd.Context(), dir)
 	})
-	native := command(build, "", "native", "Build an installed Wails desktop target", "", []string{"build native --mode local", "build native --os linux --mode client"}, cobra.NoArgs, func(cmd *cobra.Command, _ []string) error {
+	native := command(build, "", "native", "Build an installed desktop package", "", []string{"build native --mode local", "build native --os linux --mode client"}, cobra.NoArgs, func(cmd *cobra.Command, _ []string) error {
 		dir, err := applicationDir(cmd)
 		if err != nil {
 			return err
@@ -61,28 +60,41 @@ func (c *console) buildCommands(root *cobra.Command) {
 		if err = validateNativeBuild(goos, mode); err != nil {
 			return err
 		}
-		if err = c.nativePreflight(cmd.Context(), dir); err != nil {
+		if err = c.nativePackagingPreflight(cmd.Context(), dir, goos, runtime.GOARCH); err != nil {
 			return err
 		}
 		return c.buildNative(cmd.Context(), dir, goos, mode)
 	})
 	native.Flags().String("os", runtime.GOOS, "Desktop operating system (windows, darwin, linux)")
 	native.Flags().String("mode", "local", "Runtime mode (local, client, remote-db, synced)")
-	mobile := command(build, "", "mobile <platform>", "Inspect experimental mobile build support", "platform   android or ios", []string{"build mobile android", "build mobile ios"}, cobra.ExactArgs(1), func(cmd *cobra.Command, args []string) error {
+	mobile := command(build, "", "mobile <platform>", "Build an experimental Android or iOS package", "platform   android or ios", []string{"build mobile android", "build mobile android --mode client", "build mobile ios"}, cobra.ExactArgs(1), func(cmd *cobra.Command, args []string) error {
 		if args[0] != "android" && args[0] != "ios" {
 			return fmt.Errorf("mobile platform must be android or ios")
+		}
+		arch, _ := cmd.Flags().GetString("arch")
+		mode, _ := cmd.Flags().GetString("mode")
+		if arch != "amd64" && arch != "arm64" {
+			return fmt.Errorf("mobile architecture must be amd64 or arm64")
+		}
+		if args[0] == "ios" && arch != "arm64" {
+			return fmt.Errorf("iOS simulator packages require arm64")
+		}
+		if err := validateNativeMode(mode); err != nil {
+			return err
 		}
 		dir, err := applicationDir(cmd)
 		if err != nil {
 			return err
 		}
-		fmt.Fprintln(c.out, "Experimental: Wails mobile targets are not yet supported for production.")
-		if err = c.nativePreflight(cmd.Context(), dir); err != nil {
+		fmt.Fprintln(c.out, "Experimental: Android packages use debug signing; iOS packages target the simulator with ad-hoc signing.")
+		if err = c.nativePackagingPreflight(cmd.Context(), dir, args[0], arch); err != nil {
 			return err
 		}
-		return fmt.Errorf("the installed native package does not publish a mobile build target yet")
+		return c.buildNativePackage(cmd.Context(), dir, args[0], arch, mode)
 	})
 	mobile.ValidArgs = []string{"android", "ios"}
+	mobile.Flags().String("arch", "arm64", "Mobile architecture (amd64 or arm64; iOS requires arm64)")
+	mobile.Flags().String("mode", "local", "Runtime mode (local, client, remote-db, synced)")
 	command(build, "", "docker", "Build and export a Docker image from an application Dockerfile", "", []string{"build docker", "build docker --dir ./store"}, cobra.NoArgs, func(cmd *cobra.Command, _ []string) error {
 		dir, err := c.buildPreflight(cmd)
 		if err != nil {
@@ -198,57 +210,15 @@ func validateNativeBuild(goos, mode string) error {
 	default:
 		return fmt.Errorf("native OS must be windows, darwin or linux")
 	}
+	return validateNativeMode(mode)
+}
+
+func validateNativeMode(mode string) error {
 	switch mode {
 	case "local", "client", "remote-db", "synced":
 		return nil
 	}
 	return fmt.Errorf("native mode must be local, client, remote-db or synced")
-}
-
-func (c *console) buildNative(ctx context.Context, dir, goos, mode string) error {
-	// The generated Wails asset-preparation task executes host Go programs.
-	// Cross-OS desktop packaging is not published by the native package.
-	if goos != runtime.GOOS {
-		return fmt.Errorf("native builds must run on the target operating system (%s); use a %s runner with Wails v3.0.0", goos, goos)
-	}
-	raw, err := os.ReadFile(filepath.Join(dir, "build", "native", "config.yml"))
-	if err != nil {
-		return fmt.Errorf("native configuration missing: %w", err)
-	}
-	var config struct {
-		Info struct {
-			ProductName string `yaml:"productName"`
-		} `yaml:"info"`
-	}
-	if err = yaml.Unmarshal(raw, &config); err != nil {
-		return err
-	}
-	name := config.Info.ProductName + "-native"
-	if !safeArtifactName(name) {
-		return fmt.Errorf("invalid native product name in build/native/config.yml")
-	}
-	if err = c.runNativeTask(ctx, dir, "build"); err != nil {
-		return err
-	}
-	source := filepath.Join(dir, "bin", name)
-	if goos == "windows" {
-		if _, err = os.Stat(source + ".exe"); err == nil {
-			source += ".exe"
-		}
-		name += ".exe"
-	}
-	return c.publishBuild(dir, filepath.Join("native", goos, mode), func(stage string) error {
-		if err := copyArtifact(source, filepath.Join(stage, name)); err != nil {
-			return err
-		}
-		// One native binary supports all four modes. Keep mode selection in the
-		// launcher, not in build flags or source-controlled credentials.
-		if goos == "windows" {
-			return os.WriteFile(filepath.Join(stage, "launch.cmd"), []byte("@echo off\r\nset NATIVE_MODE="+mode+"\r\n\"%~dp0"+name+"\" %*\r\n"), 0644)
-		}
-		launcher := "#!/bin/sh\nexport NATIVE_MODE=" + mode + "\nexec \"$(dirname \"$0\")/" + name + "\" \"$@\"\n"
-		return os.WriteFile(filepath.Join(stage, "launch.sh"), []byte(launcher), 0755)
-	})
 }
 
 func (c *console) buildDocker(ctx context.Context, dir string) error {
@@ -282,6 +252,13 @@ const buildMarker = ".gorazana-build"
 // Stage the artifacts and replace only a previous CLI-owned output. A failed
 // build does not destroy a previous successful build or unrelated user files.
 func (c *console) publishBuild(dir, target string, produce func(string) error) error {
+	return c.publishBuildContext(context.Background(), dir, target, produce)
+}
+
+func (c *console) publishBuildContext(ctx context.Context, dir, target string, produce func(string) error) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	dist := filepath.Join(dir, "dist")
 	if err := ensureRealDir(dist); err != nil {
 		return err
@@ -326,12 +303,18 @@ func (c *console) publishBuild(dir, target string, produce func(string) error) e
 	if err = produce(stage); err != nil {
 		return err
 	}
+	if err = ctx.Err(); err != nil {
+		return err
+	}
 	files, err := artifactChecksums(stage)
 	if err != nil {
 		return err
 	}
 	if len(files) == 0 {
 		return fmt.Errorf("build produced no artifacts")
+	}
+	if err = ctx.Err(); err != nil {
+		return err
 	}
 	var sums strings.Builder
 	for _, file := range files {
@@ -341,6 +324,9 @@ func (c *console) publishBuild(dir, target string, produce func(string) error) e
 		return err
 	}
 	if err = os.WriteFile(filepath.Join(stage, buildMarker), []byte(filepath.ToSlash(target)+"\n"), 0644); err != nil {
+		return err
+	}
+	if err = ctx.Err(); err != nil {
 		return err
 	}
 	backup := ""

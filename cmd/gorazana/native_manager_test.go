@@ -150,7 +150,7 @@ func TestNativeManagerRealBuild(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
 	c := console{out: io.Discard, err: os.Stderr}
-	if err := c.buildNative(ctx, dir, runtime.GOOS, "local"); err != nil {
+	if err := c.runNativeTask(ctx, dir, "build"); err != nil {
 		t.Fatal(err)
 	}
 	for _, name := range []string{"build.ready", "assets.ready"} {
@@ -159,8 +159,10 @@ func TestNativeManagerRealBuild(t *testing.T) {
 			t.Fatalf("%s did not use %s before asset preparation: %v %q", name, manager, err, data)
 		}
 	}
-	if _, err := os.Stat(filepath.Join(dir, "dist", "native", runtime.GOOS, "local", executableName("cli-fixture-native"))); err != nil {
-		t.Fatal(fmt.Errorf("native binary was not published: %w", err))
+	// This legacy Taskfile passes an explicit -o filename, which Go preserves
+	// verbatim on Windows as well. Packaging has its own OS-specific filenames.
+	if _, err := os.Stat(filepath.Join(dir, "bin", "cli-fixture-native")); err != nil {
+		t.Fatal(fmt.Errorf("legacy native build did not produce its binary: %w", err))
 	}
 	assertNativeManagerOriginals(t, dir)
 }
