@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"strings"
 	"testing"
 
@@ -19,6 +18,7 @@ import (
 	inertiafacades "github.com/goravel/inertia/facades"
 	corecontracts "github.com/gorazana/core/contracts"
 	corehttp "github.com/gorazana/core/http"
+	"github.com/gorazana/core/module"
 	"github.com/gorazana/core/ui"
 	petaki "github.com/petaki/inertia-go"
 )
@@ -48,21 +48,24 @@ func (testLocales) Locales(context.Context) []string { return []string{"en"} }
 
 type pageApp struct {
 	contractfoundation.Application
-	gate contractsaccess.Gate
+	container *foundation.Container
+	gate      contractsaccess.Gate
+}
+
+func newPageApp(gate contractsaccess.Gate) pageApp {
+	container := foundation.NewContainer()
+	container.Instance("core.modules", module.New("core"))
+	container.Instance(corecontracts.TranslatorBinding, testTranslator{})
+	container.Instance(corecontracts.LocaleResolverBinding, testLocales{})
+	return pageApp{container: container, gate: gate}
 }
 
 func (pageApp) MakeConfig() config.Config        { return testConfig{} }
 func (a pageApp) MakeGate() contractsaccess.Gate { return a.gate }
-func (pageApp) Make(key any) (any, error) {
-	switch key {
-	case corecontracts.TranslatorBinding:
-		return testTranslator{}, nil
-	case corecontracts.LocaleResolverBinding:
-		return testLocales{}, nil
-	default:
-		return nil, fmt.Errorf("binding %v is not installed in test", key)
-	}
-}
+func (a pageApp) Make(key any) (any, error)      { return a.container.Make(key) }
+func (a pageApp) Bindings() []any                { return a.container.Bindings() }
+func (a pageApp) Instance(key, value any)        { a.container.Instance(key, value) }
+func (a pageApp) Fresh(keys ...any)              { a.container.Fresh(keys...) }
 func (s testSession) Pull(key string, defaults ...any) any {
 	value := s.Get(key, defaults...)
 	delete(s.values, key)
@@ -90,7 +93,7 @@ func TestActualCoreInertiaPageAlwaysSendsAnAtomicSnapshot(t *testing.T) {
 	a.config.Component = "kit/DescribedPage"
 	previousApp, previousInertia := foundation.App, inertiafacades.Inertia()
 	manager := goravelinertia.NewInertiaManager(goravelinertia.NewAdapter(petaki.New("http://localhost", "app", "test-build")), "http://localhost", "test-build")
-	foundation.App = pageApp{}
+	foundation.App = newPageApp(nil)
 	inertiafacades.RegisterInertia(manager)
 	t.Cleanup(func() { foundation.App = previousApp; inertiafacades.RegisterInertia(previousInertia) })
 	// Use the actual corehttp.Page bridge and actual Goravel/Petaki manager.
@@ -210,7 +213,7 @@ func historyAdapter(t *testing.T) *Adapter {
 	a.config.Component = "kit/DescribedPage"
 	previousApp, previousInertia := foundation.App, inertiafacades.Inertia()
 	manager := goravelinertia.NewInertiaManager(goravelinertia.NewAdapter(petaki.New("http://localhost", "app", "test-build")), "http://localhost", "test-build")
-	foundation.App = pageApp{}
+	foundation.App = newPageApp(nil)
 	inertiafacades.RegisterInertia(manager)
 	t.Cleanup(func() { foundation.App = previousApp; inertiafacades.RegisterInertia(previousInertia) })
 	return a
@@ -408,7 +411,7 @@ func TestDefaultAdapterUsesActualRequestGateAndPreservesFailures(t *testing.T) {
 	a.access.enabled = func(context.Context, string) bool { return true }
 	gate := access.NewGate(context.Background())
 	previousApp := foundation.App
-	foundation.App = pageApp{gate: gate}
+	foundation.App = newPageApp(gate)
 	t.Cleanup(func() { foundation.App = previousApp })
 	for _, mode := range []string{"allow", "deny", "unavailable"} {
 		ctx := request(t)
