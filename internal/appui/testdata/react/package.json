@@ -1,0 +1,130 @@
+{
+  "name": "@gorazana/ui-react",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "Gorazana's React component and layout kit, built on canonical tokens.",
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/gorazana/ui-react.git"
+  },
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./styles.css": "./dist/ui-react.css",
+    "./brand/*": "./dist/brand/*",
+    "./locales/*": "./dist/locales/*",
+    "./renderers": {
+      "types": "./dist/renderers/index.d.ts",
+      "import": "./dist/renderers/index.js"
+    },
+    "./client-manifest.json": "./dist/renderers/generated/manifest.json",
+    "./install.json": "./dist/install.json",
+    "./install.schema.json": "./install/manifest.schema.json",
+    "./module-binding.schema.json": "./install/module-binding.schema.json",
+    "./vite": {
+      "types": "./install/vite.d.mts",
+      "import": "./install/vite.mjs"
+    },
+    "./vite-client": {
+      "types": "./install/vite-client.d.ts"
+    },
+    "./workspaces/scheduling": {
+      "types": "./dist/workspaces/scheduling.d.ts",
+      "import": "./dist/workspaces/scheduling.js"
+    },
+    "./workspaces/timetable": {
+      "types": "./dist/workspaces/timetable.d.ts",
+      "import": "./dist/workspaces/timetable.js"
+    },
+    "./workspaces/task_board": {
+      "types": "./dist/workspaces/task_board.d.ts",
+      "import": "./dist/workspaces/task_board.js"
+    },
+    "./workspaces/cms": {
+      "types": "./dist/workspaces/cms.d.ts",
+      "import": "./dist/workspaces/cms.js"
+    },
+    "./workspaces/document": {
+      "types": "./dist/workspaces/document.d.ts",
+      "import": "./dist/workspaces/document.js"
+    },
+    "./workspaces/report": {
+      "types": "./dist/workspaces/report.d.ts",
+      "import": "./dist/workspaces/report.js"
+    },
+    "./workspaces/branding": {
+      "types": "./dist/workspaces/branding.d.ts",
+      "import": "./dist/workspaces/branding.js"
+    }
+  },
+  "files": [
+    "dist",
+    "install",
+    "README.md",
+    "THIRD_PARTY_NOTICES.md"
+  ],
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "scripts": {
+    "tokens": "node src/brand/styles/scripts/build.mjs",
+    "tokens:check": "node src/brand/styles/scripts/build.mjs --check && node scripts/verify-tokens.mjs",
+    "typecheck": "tsc --noEmit",
+    "build": "npm run tokens:check && npm run typecheck && vite build && tsc -p tsconfig.build.json && node scripts/package-assets.mjs && node install/build-manifest.mjs",
+    "gallery:build": "vite build --config vite.gallery.config.ts",
+    "gallery": "node scripts/serve-gallery.mjs",
+    "test": "vitest run",
+    "test:browser": "playwright test",
+    "verify:inventory": "node scripts/verify-inventory.mjs",
+    "verify": "npm run build && npm test && npm run verify:inventory && npm run verify:package && npm run test:browser",
+    "verify:package": "node scripts/verify-package.mjs",
+    "prepare": "npm run build",
+    "verify:git-install": "node scripts/verify-git-install.mjs",
+    "renderers:build": "vite build --config vite.renderers.config.ts",
+    "test:renderers": "playwright test --config playwright.renderers.config.ts",
+    "verify:renderer-budget": "node scripts/verify-renderer-budget.mjs"
+  },
+  "peerDependencies": {
+    "@inertiajs/react": "^3.3.1",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "dependencies": {
+    "class-variance-authority": "0.7.1"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.0",
+    "@inertiajs/react": "3.11.0",
+    "@playwright/test": "1.65.0",
+    "@tailwindcss/vite": "4.3.5",
+    "@testing-library/jest-dom": "6.9.1",
+    "@testing-library/react": "16.3.3",
+    "@testing-library/user-event": "14.6.1",
+    "@types/node": "22.19.19",
+    "@types/react": "19.2.0",
+    "@types/react-dom": "19.2.0",
+    "@vitejs/plugin-react": "5.2.0",
+    "axe-core": "4.14.0",
+    "jsdom": "31.0.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "tailwindcss": "4.3.5",
+    "typescript": "5.9.3",
+    "vite": "6.4.6",
+    "vitest": "3.2.7"
+  },
+  "overrides": {
+    "playwright-core": "1.65.0"
+  }
+}
+

@@ -98,6 +98,8 @@ func TestFilesCopyTreeMakesReadonlySourceWritable(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = os.Chmod(filepath.Join(source, "resources"), 0o755) })
+	sourceMode := filesMode(t, filepath.Join(source, "module.go"))
+	sourceDirMode := filesMode(t, filepath.Join(source, "resources"))
 	dest := filepath.Join(parent, "published")
 	if err := copyTree(source, dest); err != nil {
 		t.Fatal(err)
@@ -114,10 +116,10 @@ func TestFilesCopyTreeMakesReadonlySourceWritable(t *testing.T) {
 	if got := filesMode(t, filepath.Join(dest, "resources")); got != expectedMode(t, 0o755, true) {
 		t.Fatalf("directory mode = %o", got)
 	}
-	if got := filesMode(t, filepath.Join(source, "module.go")); got != expectedMode(t, 0o444, false) {
+	if got := filesMode(t, filepath.Join(source, "module.go")); got != sourceMode {
 		t.Fatalf("source mode changed to %o", got)
 	}
-	if got := filesMode(t, filepath.Join(source, "resources")); got != expectedMode(t, 0o555, true) {
+	if got := filesMode(t, filepath.Join(source, "resources")); got != sourceDirMode {
 		t.Fatalf("source directory mode changed to %o", got)
 	}
 	hashes, err := hashTree(dest)
@@ -187,6 +189,9 @@ func TestFilesTransactionRestoresContentModesAndAbsence(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = os.Chmod(filepath.Join(root, "modules/one/nested"), 0o755) })
+	moduleMode := filesMode(t, filepath.Join(root, "go.mod"))
+	originalMode := filesMode(t, filepath.Join(root, "modules/one/nested/original"))
+	nestedMode := filesMode(t, filepath.Join(root, "modules/one/nested"))
 	tx, err := newTransaction(root)
 	if err != nil {
 		t.Fatal(err)
@@ -218,16 +223,16 @@ func TestFilesTransactionRestoresContentModesAndAbsence(t *testing.T) {
 	if got := filesRead(t, root, "go.mod"); got != "module before\n" {
 		t.Fatal(got)
 	}
-	if got := filesMode(t, filepath.Join(root, "go.mod")); got != expectedMode(t, 0o600, false) {
+	if got := filesMode(t, filepath.Join(root, "go.mod")); got != moduleMode {
 		t.Fatalf("go.mod mode = %o", got)
 	}
 	if got := filesRead(t, root, "modules/one/nested/original"); got != "original" {
 		t.Fatal(got)
 	}
-	if got := filesMode(t, filepath.Join(root, "modules/one/nested/original")); got != expectedMode(t, 0o400, false) {
+	if got := filesMode(t, filepath.Join(root, "modules/one/nested/original")); got != originalMode {
 		t.Fatalf("original mode = %o", got)
 	}
-	if got := filesMode(t, filepath.Join(root, "modules/one/nested")); got != expectedMode(t, 0o555, true) {
+	if got := filesMode(t, filepath.Join(root, "modules/one/nested")); got != nestedMode {
 		t.Fatalf("directory mode = %o", got)
 	}
 	if got := filesRead(t, root, "modules/one/.git/kept"); got != "snapshot includes all files" {
@@ -353,6 +358,8 @@ func TestFilesRecoveryManifestSurvivesIncompleteRollback(t *testing.T) {
 	if err := os.Chmod(filepath.Join(root, "safe/nested"), 0o750); err != nil {
 		t.Fatal(err)
 	}
+	originalDirectoryMode := filesMode(t, filepath.Join(root, "safe/nested"))
+	originalFileMode := filesMode(t, filepath.Join(root, "safe/nested/output"))
 	tx, err := newTransaction(root)
 	if err != nil {
 		t.Fatal(err)
@@ -395,7 +402,7 @@ func TestFilesRecoveryManifestSurvivesIncompleteRollback(t *testing.T) {
 	for _, entry := range first.Entries {
 		modes[entry.Name] = os.FileMode(entry.Mode)
 	}
-	if !modes["."].IsDir() || modes["."].Perm() != filesMode(t, filepath.Join(root, "safe/nested")) || modes["output"].Perm() != filesMode(t, filepath.Join(root, "safe/nested/output")) {
+	if !modes["."].IsDir() || modes["."].Perm() != originalDirectoryMode || modes["output"].Perm() != originalFileMode {
 		t.Fatalf("lost original file modes: %#v", modes)
 	}
 	if got := filesRead(t, tx.backup, first.Backup+"/output"); got != "original private file" {

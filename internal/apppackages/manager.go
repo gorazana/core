@@ -18,8 +18,10 @@ import (
 	"time"
 
 	"github.com/gorazana/core/console/moduletools/catalogue"
+	"github.com/gorazana/core/internal/appui"
 	"github.com/gorazana/core/internal/clioutput"
 	"github.com/gorazana/core/internal/goenv"
+	"github.com/gorazana/core/internal/packagemanager"
 	"github.com/gorazana/core/module"
 	"golang.org/x/mod/modfile"
 	"golang.org/x/mod/semver"
@@ -396,6 +398,9 @@ func newManager(options Options) (*manager, error) {
 	if !info.IsDir() {
 		return nil, fmt.Errorf("%s is not an application directory", root)
 	}
+	if _, err := packagemanager.Name(root); err != nil {
+		return nil, err
+	}
 	run := options.Run
 	if run == nil {
 		run = func(cmd *exec.Cmd) error { return cmd.Run() }
@@ -438,7 +443,8 @@ func (m *manager) change(action func(*workspace, *transaction) (bool, error)) (e
 		}
 	}()
 	for _, relative := range []string{"go.mod", "go.sum", "bootstrap/modules.go", "bootstrap/retired.go", "modules.lock.json",
-		statePath, "tsconfig.json", "tygo.yaml", "core/resources", "public/build", "tools/loadtest/catalogue/modules.generated.go"} {
+		statePath, "tsconfig.json", "tygo.yaml", "core/resources", "public/build", "tools/loadtest/catalogue/modules.generated.go",
+		"gorazana.ui.lock.json", "ui/generated", "internal/uiassets/wire"} {
 		if err := tx.Watch(relative); err != nil {
 			return err
 		}
@@ -601,10 +607,25 @@ func (m *manager) verifyCore(before goModule) error {
 	return nil
 }
 func (m *manager) verifyApplication(core goModule, packages map[string]Package) error {
+	manager, err := packagemanager.Name(m.root)
+	if err != nil {
+		return err
+	}
 	// Regenerate the filesystem-only catalogue before tidy can inspect stale
 	// load-test imports from a package that has just been removed.
-	if err := m.command("Synchronizing package sources", "npm", "run", "modules:sync"); err != nil {
+	if err := m.command("Synchronizing package sources", manager, "run", "modules:sync"); err != nil {
 		return err
+	}
+	// UI DTO aliases follow the active modules too. Refresh their owned
+	// imports before tidy can resolve a module that was just deactivated.
+	script, err := appui.RegenerationScript(m.root, manager)
+	if err != nil {
+		return err
+	}
+	if script != "" {
+		if err := m.command("Regenerating UI contracts", manager, "run", script); err != nil {
+			return err
+		}
 	}
 	if err := m.command("Resolving application dependencies", "go", "mod", "tidy"); err != nil {
 		return err
@@ -630,7 +651,7 @@ func (m *manager) verifyApplication(core goModule, packages map[string]Package) 
 		}
 	}
 	for _, script := range []string{"types", "glyphs", "build"} {
-		if err := m.command("Building "+script, "npm", "run", script); err != nil {
+		if err := m.command("Building "+script, manager, "run", script); err != nil {
 			return err
 		}
 	}
@@ -705,7 +726,13 @@ func pathsOverlap(a, b string) bool {
 	return inside(a, b) || inside(b, a)
 }
 func (m *manager) newCommand(name string, args ...string) *exec.Cmd {
-	cmd := exec.Command(name, args...)
+	argv, err := packagemanager.Resolve(m.root, name, args...)
+	if err != nil {
+		cmd := clioutput.CommandContext(clioutput.Context(), name, args...)
+		cmd.Err = err
+		return cmd
+	}
+	cmd := clioutput.CommandContext(clioutput.Context(), argv[0], argv[1:]...)
 	cmd.Dir = m.root
 	cmd.Env = append(os.Environ(), "GOWORK=off", "GOTOOLCHAIN=local", "GIT_TERMINAL_PROMPT=0")
 	if m.goFlags != "" {

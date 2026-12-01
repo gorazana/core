@@ -535,7 +535,7 @@ func (tx *transaction) Rollback() error {
 					err = os.Remove(full)
 				}
 			}
-			if err != nil && !os.IsNotExist(err) && !errors.Is(err, os.ErrExist) {
+			if err != nil && !os.IsNotExist(err) && !filesDirectoryNotEmpty(err) {
 				failures = append(failures, err)
 			}
 		}

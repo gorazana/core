@@ -15,6 +15,7 @@ import (
 	"github.com/gorazana/core/internal/clioutput"
 	"github.com/gorazana/core/internal/corepublication"
 	"github.com/gorazana/core/internal/goenv"
+	"github.com/gorazana/core/internal/packagemanager"
 	"golang.org/x/mod/modfile"
 	"golang.org/x/mod/semver"
 )
@@ -69,7 +70,7 @@ func installed(raw []byte) (string, release, error) {
 type goEnvironment struct{ flags string }
 
 func readGoEnvironment(ctx context.Context, dir string) (goEnvironment, error) {
-	cmd := exec.CommandContext(ctx, "go", "env", "GOFLAGS")
+	cmd := clioutput.CommandContext(ctx, "go", "env", "GOFLAGS")
 	cmd.Dir = dir
 	cmd.Env = append(cmd.Environ(), "GOWORK=off", "GOTOOLCHAIN=local")
 	out, err := cmd.Output()
@@ -91,7 +92,7 @@ func (e goEnvironment) resolve(ctx context.Context, path, version string) (relea
 		return release{}, err
 	}
 	defer os.RemoveAll(temp)
-	cmd := exec.CommandContext(ctx, "go", "mod", "download", "-json", path+"@"+version)
+	cmd := clioutput.CommandContext(ctx, "go", "mod", "download", "-json", path+"@"+version)
 	cmd.Dir = temp
 	e.child(cmd)
 	cmd.Env = append(cmd.Env, "GO111MODULE=on")
@@ -111,34 +112,37 @@ func (r release) files(app string) (map[string][]byte, error) {
 	return corepublication.Render(tree, tree, app)
 }
 func (e goEnvironment) run(ctx context.Context, dir string, out io.Writer, args ...string) error {
-	cmd := exec.CommandContext(ctx, args[0], args[1:]...)
-	cmd.Dir = dir
-	cmd.Stdout = out
-	cmd.Stderr = out
-	e.child(cmd)
-	clioutput.Child(cmd)
-	if m, ok := out.(*migrationOutput); ok {
-		if cmd.Stdout != m {
-			cmd.Stdout = io.MultiWriter(cmd.Stdout, &m.captured)
-		}
+	argv, err := packagemanager.Resolve(dir, args[0], args[1:]...)
+	if err != nil {
+		return err
 	}
-	if err := cmd.Run(); err != nil {
+	cmd := clioutput.CommandContext(ctx, argv[0], argv[1:]...)
+	cmd.Dir = dir
+	cmd.Stdout, cmd.Stderr = out, out
+	e.child(cmd)
+	var capture io.Writer
+	if m, ok := out.(*migrationOutput); ok {
+		cmd.Stdout, cmd.Stderr = m.display, m.display
+		capture = &m.captured
+	}
+	if err := clioutput.RunCapture(cmd, capture); err != nil {
 		return fmt.Errorf("%s: %w", strings.Join(args, " "), err)
 	}
 	return nil
 }
+
 func changelog(ctx context.Context, from, to release, out io.Writer) {
 	fmt.Fprintf(out, "Changelog %s → %s: https://github.com/gorazana/core/compare/%s...%s\n", from.version, to.version, from.version, to.version)
 	requestCtx, cancel := context.WithTimeout(ctx, 12*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(requestCtx, "gh", "api", "repos/gorazana/core/compare/"+from.version+"..."+to.version, "--paginate", "--jq", `.commits[] | "- " + (.commit.message | split("\n")[0])`)
+	cmd := clioutput.CommandContext(requestCtx, "gh", "api", "repos/gorazana/core/compare/"+from.version+"..."+to.version, "--paginate", "--jq", `.commits[] | "- " + (.commit.message | split("\n")[0])`)
 	cmd.Env = append(os.Environ(), "GH_PROMPT_DISABLED=1")
 	if data, err := cmd.Output(); err == nil && len(data) > 0 {
 		fmt.Fprint(out, string(data))
 	} else {
 		fmt.Fprintln(out, "Commit notes unavailable. Changes in the downloaded releases:")
 		if from.dir != "" {
-			diff := exec.CommandContext(ctx, "git", "diff", "--no-index", "--no-ext-diff", "--no-color", "--stat=100,65,15", from.dir, to.dir)
+			diff := clioutput.CommandContext(ctx, "git", "diff", "--no-index", "--no-ext-diff", "--no-color", "--stat=100,65,15", from.dir, to.dir)
 			diff.Env = append(os.Environ(), "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_NOSYSTEM=1")
 			data, err := diff.Output()
 			if exit, ok := err.(*exec.ExitError); ok && exit.ExitCode() == 1 && len(data) > 0 {
@@ -180,8 +184,8 @@ func (r release) pins() (pins, error) {
 	if p.frameworkPath == "" {
 		return p, fmt.Errorf("release %s omits its Goravel dependency", r.version)
 	}
-	if semver.MajorMinor(r.version) == "v0.6" && (p.frameworkPath != framework || p.frameworkVersion != "v1.18.0" || p.goVersion != "1.26.11") {
-		return p, fmt.Errorf("core v0.6 requires Goravel v1.18.0 and Go 1.26.11")
+	if p.frameworkPath != framework || p.frameworkVersion != "v1.18.0" || p.goVersion != "1.26.11" || (m.Toolchain != nil && m.Toolchain.Name != "go1.26.11") {
+		return p, fmt.Errorf("release %s must preserve Goravel v1.18.0 and Go 1.26.11; choose a compatible core release", r.version)
 	}
 	return p, nil
 }

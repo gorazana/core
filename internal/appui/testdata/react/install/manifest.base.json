@@ -1,0 +1,540 @@
+{
+  "schema": 1,
+  "id": "react",
+  "kitId": "gorazana.react",
+  "version": "0.2.0",
+  "buildId": "0.2.0",
+  "package": "@gorazana/ui-react",
+  "source": {
+    "repository": "https://github.com/gorazana/ui-react.git"
+  },
+  "core": ">=0.3.0",
+  "node": ">=22.12.0",
+  "peerDependencies": {
+    "@inertiajs/react": "^3.3.1",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "schemaVersions": [
+    1,
+    2
+  ],
+  "clientManifest": "dist/renderers/generated/manifest.json",
+  "clientManifestDestination": "internal/uiassets/client-manifest.json",
+  "renderers": "@gorazana/ui-react/renderers",
+  "vite": "@gorazana/ui-react/vite",
+  "inertiaComponent": "kit/DescribedPage",
+  "stylesheet": "@gorazana/ui-react/styles.css",
+  "go": {
+    "module": "github.com/gorazana/ui-react",
+    "package": "github.com/gorazana/ui-react/contract"
+  },
+  "tokens": {
+    "repository": "gorazana/core",
+    "commit": "784c7511e1cb3638c576a001c7e727b19a134fb8",
+    "path": "resources/brand/styles/source/tokens.source.json",
+    "sha256": "4273913fc368ed00a84faffb83d235f5160418406a83556761d76b9a98b7c877"
+  },
+  "assets": [
+    {
+      "source": "dist/brand/icons/accounts.svg",
+      "destination": "core/resources/brand/icons/accounts.svg",
+      "publicURL": "/brand/icons/accounts.svg"
+    },
+    {
+      "source": "dist/brand/icons/add.svg",
+      "destination": "core/resources/brand/icons/add.svg",
+      "publicURL": "/brand/icons/add.svg"
+    },
+    {
+      "source": "dist/brand/icons/analytics.svg",
+      "destination": "core/resources/brand/icons/analytics.svg",
+      "publicURL": "/brand/icons/analytics.svg"
+    },
+    {
+      "source": "dist/brand/icons/approval.svg",
+      "destination": "core/resources/brand/icons/approval.svg",
+      "publicURL": "/brand/icons/approval.svg"
+    },
+    {
+      "source": "dist/brand/icons/archive-action.svg",
+      "destination": "core/resources/brand/icons/archive-action.svg",
+      "publicURL": "/brand/icons/archive-action.svg"
+    },
+    {
+      "source": "dist/brand/icons/audit.svg",
+      "destination": "core/resources/brand/icons/audit.svg",
+      "publicURL": "/brand/icons/audit.svg"
+    },
+    {
+      "source": "dist/brand/icons/billing.svg",
+      "destination": "core/resources/brand/icons/billing.svg",
+      "publicURL": "/brand/icons/billing.svg"
+    },
+    {
+      "source": "dist/brand/icons/calendar.svg",
+      "destination": "core/resources/brand/icons/calendar.svg",
+      "publicURL": "/brand/icons/calendar.svg"
+    },
+    {
+      "source": "dist/brand/icons/certificate.svg",
+      "destination": "core/resources/brand/icons/certificate.svg",
+      "publicURL": "/brand/icons/certificate.svg"
+    },
+    {
+      "source": "dist/brand/icons/check-circle.svg",
+      "destination": "core/resources/brand/icons/check-circle.svg",
+      "publicURL": "/brand/icons/check-circle.svg"
+    },
+    {
+      "source": "dist/brand/icons/check-in.svg",
+      "destination": "core/resources/brand/icons/check-in.svg",
+      "publicURL": "/brand/icons/check-in.svg"
+    },
+    {
+      "source": "dist/brand/icons/close.svg",
+      "destination": "core/resources/brand/icons/close.svg",
+      "publicURL": "/brand/icons/close.svg"
+    },
+    {
+      "source": "dist/brand/icons/dark-mode.svg",
+      "destination": "core/resources/brand/icons/dark-mode.svg",
+      "publicURL": "/brand/icons/dark-mode.svg"
+    },
+    {
+      "source": "dist/brand/icons/dashboard.svg",
+      "destination": "core/resources/brand/icons/dashboard.svg",
+      "publicURL": "/brand/icons/dashboard.svg"
+    },
+    {
+      "source": "dist/brand/icons/delete.svg",
+      "destination": "core/resources/brand/icons/delete.svg",
+      "publicURL": "/brand/icons/delete.svg"
+    },
+    {
+      "source": "dist/brand/icons/desktop.svg",
+      "destination": "core/resources/brand/icons/desktop.svg",
+      "publicURL": "/brand/icons/desktop.svg"
+    },
+    {
+      "source": "dist/brand/icons/document-theme.svg",
+      "destination": "core/resources/brand/icons/document-theme.svg",
+      "publicURL": "/brand/icons/document-theme.svg"
+    },
+    {
+      "source": "dist/brand/icons/document.svg",
+      "destination": "core/resources/brand/icons/document.svg",
+      "publicURL": "/brand/icons/document.svg"
+    },
+    {
+      "source": "dist/brand/icons/documents.svg",
+      "destination": "core/resources/brand/icons/documents.svg",
+      "publicURL": "/brand/icons/documents.svg"
+    },
+    {
+      "source": "dist/brand/icons/download.svg",
+      "destination": "core/resources/brand/icons/download.svg",
+      "publicURL": "/brand/icons/download.svg"
+    },
+    {
+      "source": "dist/brand/icons/duplicate.svg",
+      "destination": "core/resources/brand/icons/duplicate.svg",
+      "publicURL": "/brand/icons/duplicate.svg"
+    },
+    {
+      "source": "dist/brand/icons/edit.svg",
+      "destination": "core/resources/brand/icons/edit.svg",
+      "publicURL": "/brand/icons/edit.svg"
+    },
+    {
+      "source": "dist/brand/icons/eye-off.svg",
+      "destination": "core/resources/brand/icons/eye-off.svg",
+      "publicURL": "/brand/icons/eye-off.svg"
+    },
+    {
+      "source": "dist/brand/icons/eye.svg",
+      "destination": "core/resources/brand/icons/eye.svg",
+      "publicURL": "/brand/icons/eye.svg"
+    },
+    {
+      "source": "dist/brand/icons/filter.svg",
+      "destination": "core/resources/brand/icons/filter.svg",
+      "publicURL": "/brand/icons/filter.svg"
+    },
+    {
+      "source": "dist/brand/icons/grid.svg",
+      "destination": "core/resources/brand/icons/grid.svg",
+      "publicURL": "/brand/icons/grid.svg"
+    },
+    {
+      "source": "dist/brand/icons/help.svg",
+      "destination": "core/resources/brand/icons/help.svg",
+      "publicURL": "/brand/icons/help.svg"
+    },
+    {
+      "source": "dist/brand/icons/history.svg",
+      "destination": "core/resources/brand/icons/history.svg",
+      "publicURL": "/brand/icons/history.svg"
+    },
+    {
+      "source": "dist/brand/icons/home.svg",
+      "destination": "core/resources/brand/icons/home.svg",
+      "publicURL": "/brand/icons/home.svg"
+    },
+    {
+      "source": "dist/brand/icons/image-file.svg",
+      "destination": "core/resources/brand/icons/image-file.svg",
+      "publicURL": "/brand/icons/image-file.svg"
+    },
+    {
+      "source": "dist/brand/icons/import.svg",
+      "destination": "core/resources/brand/icons/import.svg",
+      "publicURL": "/brand/icons/import.svg"
+    },
+    {
+      "source": "dist/brand/icons/inbox.svg",
+      "destination": "core/resources/brand/icons/inbox.svg",
+      "publicURL": "/brand/icons/inbox.svg"
+    },
+    {
+      "source": "dist/brand/icons/job.svg",
+      "destination": "core/resources/brand/icons/job.svg",
+      "publicURL": "/brand/icons/job.svg"
+    },
+    {
+      "source": "dist/brand/icons/languages.svg",
+      "destination": "core/resources/brand/icons/languages.svg",
+      "publicURL": "/brand/icons/languages.svg"
+    },
+    {
+      "source": "dist/brand/icons/light-mode.svg",
+      "destination": "core/resources/brand/icons/light-mode.svg",
+      "publicURL": "/brand/icons/light-mode.svg"
+    },
+    {
+      "source": "dist/brand/icons/lock.svg",
+      "destination": "core/resources/brand/icons/lock.svg",
+      "publicURL": "/brand/icons/lock.svg"
+    },
+    {
+      "source": "dist/brand/icons/members.svg",
+      "destination": "core/resources/brand/icons/members.svg",
+      "publicURL": "/brand/icons/members.svg"
+    },
+    {
+      "source": "dist/brand/icons/menu.svg",
+      "destination": "core/resources/brand/icons/menu.svg",
+      "publicURL": "/brand/icons/menu.svg"
+    },
+    {
+      "source": "dist/brand/icons/message.svg",
+      "destination": "core/resources/brand/icons/message.svg",
+      "publicURL": "/brand/icons/message.svg"
+    },
+    {
+      "source": "dist/brand/icons/messages.svg",
+      "destination": "core/resources/brand/icons/messages.svg",
+      "publicURL": "/brand/icons/messages.svg"
+    },
+    {
+      "source": "dist/brand/icons/notification.svg",
+      "destination": "core/resources/brand/icons/notification.svg",
+      "publicURL": "/brand/icons/notification.svg"
+    },
+    {
+      "source": "dist/brand/icons/onboarding.svg",
+      "destination": "core/resources/brand/icons/onboarding.svg",
+      "publicURL": "/brand/icons/onboarding.svg"
+    },
+    {
+      "source": "dist/brand/icons/permissions.svg",
+      "destination": "core/resources/brand/icons/permissions.svg",
+      "publicURL": "/brand/icons/permissions.svg"
+    },
+    {
+      "source": "dist/brand/icons/pin.svg",
+      "destination": "core/resources/brand/icons/pin.svg",
+      "publicURL": "/brand/icons/pin.svg"
+    },
+    {
+      "source": "dist/brand/icons/profile.svg",
+      "destination": "core/resources/brand/icons/profile.svg",
+      "publicURL": "/brand/icons/profile.svg"
+    },
+    {
+      "source": "dist/brand/icons/record.svg",
+      "destination": "core/resources/brand/icons/record.svg",
+      "publicURL": "/brand/icons/record.svg"
+    },
+    {
+      "source": "dist/brand/icons/report.svg",
+      "destination": "core/resources/brand/icons/report.svg",
+      "publicURL": "/brand/icons/report.svg"
+    },
+    {
+      "source": "dist/brand/icons/results.svg",
+      "destination": "core/resources/brand/icons/results.svg",
+      "publicURL": "/brand/icons/results.svg"
+    },
+    {
+      "source": "dist/brand/icons/roles.svg",
+      "destination": "core/resources/brand/icons/roles.svg",
+      "publicURL": "/brand/icons/roles.svg"
+    },
+    {
+      "source": "dist/brand/icons/save.svg",
+      "destination": "core/resources/brand/icons/save.svg",
+      "publicURL": "/brand/icons/save.svg"
+    },
+    {
+      "source": "dist/brand/icons/search.svg",
+      "destination": "core/resources/brand/icons/search.svg",
+      "publicURL": "/brand/icons/search.svg"
+    },
+    {
+      "source": "dist/brand/icons/settings.svg",
+      "destination": "core/resources/brand/icons/settings.svg",
+      "publicURL": "/brand/icons/settings.svg"
+    },
+    {
+      "source": "dist/brand/icons/shared-spaces.svg",
+      "destination": "core/resources/brand/icons/shared-spaces.svg",
+      "publicURL": "/brand/icons/shared-spaces.svg"
+    },
+    {
+      "source": "dist/brand/icons/sign-out.svg",
+      "destination": "core/resources/brand/icons/sign-out.svg",
+      "publicURL": "/brand/icons/sign-out.svg"
+    },
+    {
+      "source": "dist/brand/icons/space.svg",
+      "destination": "core/resources/brand/icons/space.svg",
+      "publicURL": "/brand/icons/space.svg"
+    },
+    {
+      "source": "dist/brand/icons/sync.svg",
+      "destination": "core/resources/brand/icons/sync.svg",
+      "publicURL": "/brand/icons/sync.svg"
+    },
+    {
+      "source": "dist/brand/icons/team.svg",
+      "destination": "core/resources/brand/icons/team.svg",
+      "publicURL": "/brand/icons/team.svg"
+    },
+    {
+      "source": "dist/brand/icons/tenant.svg",
+      "destination": "core/resources/brand/icons/tenant.svg",
+      "publicURL": "/brand/icons/tenant.svg"
+    },
+    {
+      "source": "dist/brand/icons/tenants.svg",
+      "destination": "core/resources/brand/icons/tenants.svg",
+      "publicURL": "/brand/icons/tenants.svg"
+    },
+    {
+      "source": "dist/brand/icons/tier.svg",
+      "destination": "core/resources/brand/icons/tier.svg",
+      "publicURL": "/brand/icons/tier.svg"
+    },
+    {
+      "source": "dist/brand/icons/undo.svg",
+      "destination": "core/resources/brand/icons/undo.svg",
+      "publicURL": "/brand/icons/undo.svg"
+    },
+    {
+      "source": "dist/brand/icons/unpin.svg",
+      "destination": "core/resources/brand/icons/unpin.svg",
+      "publicURL": "/brand/icons/unpin.svg"
+    },
+    {
+      "source": "dist/brand/icons/upload.svg",
+      "destination": "core/resources/brand/icons/upload.svg",
+      "publicURL": "/brand/icons/upload.svg"
+    },
+    {
+      "source": "dist/brand/icons/verify.svg",
+      "destination": "core/resources/brand/icons/verify.svg",
+      "publicURL": "/brand/icons/verify.svg"
+    },
+    {
+      "source": "dist/brand/icons/zoom-in.svg",
+      "destination": "core/resources/brand/icons/zoom-in.svg",
+      "publicURL": "/brand/icons/zoom-in.svg"
+    },
+    {
+      "source": "dist/brand/icons/zoom-out.svg",
+      "destination": "core/resources/brand/icons/zoom-out.svg",
+      "publicURL": "/brand/icons/zoom-out.svg"
+    },
+    {
+      "source": "dist/brand/identity/apple-180.png",
+      "destination": "core/resources/brand/identity/apple-180.png",
+      "publicURL": "/brand/identity/apple-180.png"
+    },
+    {
+      "source": "dist/brand/identity/artwork.svg",
+      "destination": "core/resources/brand/identity/artwork.svg",
+      "publicURL": "/brand/identity/artwork.svg"
+    },
+    {
+      "source": "dist/brand/identity/favicon-16.png",
+      "destination": "core/resources/brand/identity/favicon-16.png",
+      "publicURL": "/brand/identity/favicon-16.png"
+    },
+    {
+      "source": "dist/brand/identity/favicon-32.png",
+      "destination": "core/resources/brand/identity/favicon-32.png",
+      "publicURL": "/brand/identity/favicon-32.png"
+    },
+    {
+      "source": "dist/brand/identity/favicon.ico",
+      "destination": "core/resources/brand/identity/favicon.ico",
+      "publicURL": "/brand/identity/favicon.ico"
+    },
+    {
+      "source": "dist/brand/identity/favicon.svg",
+      "destination": "core/resources/brand/identity/favicon.svg",
+      "publicURL": "/brand/identity/favicon.svg"
+    },
+    {
+      "source": "dist/brand/identity/mark.svg",
+      "destination": "core/resources/brand/identity/mark.svg",
+      "publicURL": "/brand/identity/mark.svg"
+    },
+    {
+      "source": "dist/brand/identity/maskable-512.png",
+      "destination": "core/resources/brand/identity/maskable-512.png",
+      "publicURL": "/brand/identity/maskable-512.png"
+    },
+    {
+      "source": "dist/brand/identity/maskable.svg",
+      "destination": "core/resources/brand/identity/maskable.svg",
+      "publicURL": "/brand/identity/maskable.svg"
+    },
+    {
+      "source": "dist/brand/identity/web-192.png",
+      "destination": "core/resources/brand/identity/web-192.png",
+      "publicURL": "/brand/identity/web-192.png"
+    },
+    {
+      "source": "dist/brand/identity/web-512.png",
+      "destination": "core/resources/brand/identity/web-512.png",
+      "publicURL": "/brand/identity/web-512.png"
+    }
+  ],
+  "discovery": {
+    "directory": "ui/react",
+    "manifest": "manifest.json",
+    "extension": ".tsx",
+    "namedOnly": true,
+    "virtualModule": "virtual:gorazana/react-specials"
+  },
+  "plugins": [
+    {
+      "id": "react.workspace.branding",
+      "version": 1,
+      "typeRefs": [
+        {
+          "id": "react.workspace.branding",
+          "version": 1
+        }
+      ],
+      "entry": "@gorazana/ui-react/workspaces/branding",
+      "goPackage": "github.com/gorazana/ui-react/contract",
+      "dependencies": []
+    },
+    {
+      "id": "react.workspace.cms",
+      "version": 1,
+      "typeRefs": [
+        {
+          "id": "react.workspace.cms",
+          "version": 1
+        }
+      ],
+      "entry": "@gorazana/ui-react/workspaces/cms",
+      "goPackage": "github.com/gorazana/ui-react/contract",
+      "dependencies": []
+    },
+    {
+      "id": "react.workspace.document",
+      "version": 1,
+      "typeRefs": [
+        {
+          "id": "react.workspace.document",
+          "version": 1
+        }
+      ],
+      "entry": "@gorazana/ui-react/workspaces/document",
+      "goPackage": "github.com/gorazana/ui-react/contract",
+      "dependencies": []
+    },
+    {
+      "id": "react.workspace.report",
+      "version": 1,
+      "typeRefs": [
+        {
+          "id": "react.workspace.report",
+          "version": 1
+        }
+      ],
+      "entry": "@gorazana/ui-react/workspaces/report",
+      "goPackage": "github.com/gorazana/ui-react/contract",
+      "dependencies": []
+    },
+    {
+      "id": "react.workspace.scheduling",
+      "version": 1,
+      "typeRefs": [
+        {
+          "id": "react.workspace.scheduling",
+          "version": 1
+        }
+      ],
+      "entry": "@gorazana/ui-react/workspaces/scheduling",
+      "goPackage": "github.com/gorazana/ui-react/contract",
+      "dependencies": []
+    },
+    {
+      "id": "react.workspace.task_board",
+      "version": 1,
+      "typeRefs": [
+        {
+          "id": "react.workspace.task_board",
+          "version": 1
+        }
+      ],
+      "entry": "@gorazana/ui-react/workspaces/task_board",
+      "goPackage": "github.com/gorazana/ui-react/contract",
+      "dependencies": []
+    },
+    {
+      "id": "react.workspace.timetable",
+      "version": 1,
+      "typeRefs": [
+        {
+          "id": "react.workspace.timetable",
+          "version": 1
+        }
+      ],
+      "entry": "@gorazana/ui-react/workspaces/timetable",
+      "goPackage": "github.com/gorazana/ui-react/contract",
+      "dependencies": []
+    }
+  ],
+  "templates": [
+    {
+      "source": "install/templates/app.tsx",
+      "destination": "core/resources/js/app.tsx"
+    },
+    {
+      "source": "install/templates/ui.go.tmpl",
+      "destination": "bootstrap/ui.go"
+    },
+    {
+      "source": "install/templates/client-manifest.go.tmpl",
+      "destination": "internal/uiassets/client-manifest.go"
+    }
+  ]
+}
+

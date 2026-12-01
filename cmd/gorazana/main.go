@@ -2,6 +2,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"os"
@@ -10,7 +11,6 @@ import (
 	"time"
 
 	"github.com/charmbracelet/lipgloss"
-	"github.com/charmbracelet/x/ansi"
 	"github.com/gorazana/core/cmd/gorazana/internal/cliterm"
 	"github.com/gorazana/core/internal/clioutput"
 	"github.com/gorazana/core/internal/corecompat"
@@ -39,12 +39,10 @@ func version() string {
 func main() {
 	cliterm.Restore()
 	c := &console{in: os.Stdin, out: os.Stdout, err: os.Stderr, interactive: term.IsTerminal(int(os.Stdin.Fd())) && term.IsTerminal(int(os.Stdout.Fd())), terminal: term.IsTerminal(int(os.Stdout.Fd())), version: version()}
-	if err := c.root().Execute(); err != nil {
-		message := "gorazana: " + ansi.Strip(err.Error())
-		if term.IsTerminal(int(os.Stderr.Fd())) {
-			message = c.style(message, "1")
-		}
-		fmt.Fprintln(c.err, message)
+	ctx, stop := interruptContext(context.Background())
+	defer stop()
+	if err := c.root().ExecuteContext(ctx); err != nil {
+		c.printError(err, os.Args[1:], term.IsTerminal(int(os.Stderr.Fd())))
 		os.Exit(1)
 	}
 }
@@ -77,10 +75,10 @@ func (c *console) step(label string, perform func() error) error {
 }
 
 func (c *console) root() *cobra.Command {
-	root := &cobra.Command{Use: "gorazana", Short: c.title(), Version: c.version, SilenceUsage: true, SilenceErrors: true, Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, args []string) error { return cmd.Help() }}
+	root := &cobra.Command{Use: "gorazana", Short: c.title(), Version: c.version, TraverseChildren: true, SilenceUsage: true, SilenceErrors: true, Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, args []string) error { return cmd.Help() }}
 	root.PersistentPreRun = func(cmd *cobra.Command, args []string) {
 		_, noColor := os.LookupEnv("NO_COLOR")
-		clioutput.Configure(&clioutput.Settings{Out: c.out, Err: c.err, Quiet: c.quiet, Verbosity: c.verbose, NoColor: noColor || c.noANSI || !c.terminal, NoInteraction: c.noInteraction || !c.interactive})
+		clioutput.Configure(&clioutput.Settings{Context: cmd.Context(), Out: c.out, Err: c.err, Quiet: c.quiet, Verbosity: c.verbose, NoColor: noColor || c.noANSI || !c.terminal, NoInteraction: c.noInteraction || !c.interactive})
 	}
 	root.SetOut(c.out)
 	root.SetErr(c.err)
@@ -93,10 +91,12 @@ func (c *console) root() *cobra.Command {
 	flags.CountVarP(&c.verbose, "verbose", "v", "Show subprocess output (-vv adds commands, -vvv adds paths)")
 	flags.BoolVar(&c.noANSI, "no-ansi", false, "Disable ANSI styling")
 	flags.BoolVarP(&c.noInteraction, "no-interaction", "n", false, "Disable interactive prompts")
-	root.AddGroup(&cobra.Group{ID: "app", Title: "App"}, &cobra.Group{ID: "packages", Title: "Packages"}, &cobra.Group{ID: "bench", Title: "Test bench"}, &cobra.Group{ID: "self", Title: "Self"}, &cobra.Group{ID: "other", Title: "Other"})
+	root.AddGroup(&cobra.Group{ID: "app", Title: "App"}, &cobra.Group{ID: "run", Title: "Run"}, &cobra.Group{ID: "build", Title: "Build"}, &cobra.Group{ID: "packages", Title: "Packages"}, &cobra.Group{ID: "bench", Title: "Test bench"}, &cobra.Group{ID: "self", Title: "Self"}, &cobra.Group{ID: "other", Title: "Other"})
 	root.SetHelpCommandGroupID("other")
 	root.CompletionOptions.DisableDefaultCmd = true
 	c.operations(root)
+	c.runCommands(root)
+	c.buildCommands(root)
 	c.utilities(root)
 	help := &cobra.Command{GroupID: "other", Annotations: map[string]string{"arguments": "command   Command path (defaults to root)"}, Use: "help [command ...]", Short: "Read help for a command", Example: "  gorazana help new\n  gorazana help testbench init", RunE: func(cmd *cobra.Command, args []string) error {
 		target, rest, err := root.Find(args)
@@ -126,16 +126,19 @@ func installVersionFlag(cmd *cobra.Command, c *console) {
 		cmd.Flags().BoolP(flagName, "V", false, "Print the CLI and core versions")
 	}
 	args, run := cmd.Args, cmd.RunE
+	versionRequested := func(cmd *cobra.Command) bool {
+		local, _ := cmd.Flags().GetBool(flagName)
+		global, _ := cmd.Root().PersistentFlags().GetBool("version")
+		return local || global
+	}
 	cmd.Args = func(cmd *cobra.Command, values []string) error {
-		v, _ := cmd.Flags().GetBool(flagName)
-		if v || args == nil {
+		if versionRequested(cmd) || args == nil {
 			return nil
 		}
 		return args(cmd, values)
 	}
 	cmd.RunE = func(cmd *cobra.Command, values []string) error {
-		v, _ := cmd.Flags().GetBool(flagName)
-		if v {
+		if versionRequested(cmd) {
 			fmt.Fprintln(c.out, c.title())
 			return nil
 		}
@@ -161,45 +164,38 @@ func (c *console) help(cmd *cobra.Command) {
 	if cmd.Long != "" {
 		fmt.Fprintln(c.out, "\n"+cmd.Long)
 	}
-	if cmd.HasAvailableSubCommands() {
-		if cmd == root {
+	if args := cmd.Annotations["arguments"]; args != "" {
+		fmt.Fprintln(c.out, "\nArguments\n  "+args)
+	}
+	cmd.InitDefaultHelpFlag()
+	if flags := cmd.LocalFlags(); flags.HasAvailableFlags() {
+		fmt.Fprintln(c.out, "\nOptions")
+		fmt.Fprint(c.out, flags.FlagUsages())
+	}
+	if cmd != root {
+		if globals := cmd.InheritedFlags(); globals.HasAvailableFlags() {
 			fmt.Fprintln(c.out, "\nGlobal options")
-			fmt.Fprint(c.out, root.PersistentFlags().FlagUsages())
-			fmt.Fprintln(c.out, "\nAvailable commands")
+			fmt.Fprint(c.out, globals.FlagUsages())
+		}
+	}
+	if cmd.HasAvailableSubCommands() {
+		fmt.Fprintln(c.out, "\nAvailable commands")
+		if cmd == root {
 			for _, group := range cmd.Groups() {
 				fmt.Fprintln(c.out, "\n"+group.Title)
 				for _, sub := range cmd.Commands() {
 					if sub.GroupID == group.ID && !sub.Hidden {
-						if sub.Name() == "testbench" {
-							for _, child := range sub.Commands() {
-								fmt.Fprintf(c.out, "  %-17s %s\n", "testbench "+child.Name(), child.Short)
-							}
-						} else {
-							fmt.Fprintf(c.out, "  %-17s %s\n", sub.Name(), sub.Short)
-						}
+						fmt.Fprintf(c.out, "  %-17s %s\n", sub.Name(), sub.Short)
 					}
 				}
 			}
 		} else {
-			fmt.Fprintln(c.out, "\nCommands")
 			for _, sub := range cmd.Commands() {
 				if !sub.Hidden {
 					fmt.Fprintf(c.out, "  %-17s %s\n", sub.Name(), sub.Short)
 				}
 			}
 		}
-	}
-	if args := cmd.Annotations["arguments"]; args != "" {
-		fmt.Fprintln(c.out, "\nArguments\n  "+args)
-	}
-	cmd.InitDefaultHelpFlag()
-	if f := cmd.LocalNonPersistentFlags(); f.HasAvailableFlags() {
-		fmt.Fprintln(c.out, "\nOptions")
-		fmt.Fprint(c.out, f.FlagUsages())
-	}
-	if cmd != root {
-		fmt.Fprintln(c.out, "\nGlobal options")
-		fmt.Fprint(c.out, cmd.InheritedFlags().FlagUsages())
 	}
 	if cmd.Example != "" {
 		fmt.Fprintln(c.out, "\nExamples\n"+cmd.Example)
@@ -214,4 +210,13 @@ func forward(cmd *cobra.Command, args []string) []string {
 		}
 	})
 	return result
+}
+
+func hasCommandFlags(cmd *cobra.Command) bool {
+	for current := cmd; current != nil; current = current.Parent() {
+		if current.Flags().NFlag() > 0 || current.PersistentFlags().NFlag() > 0 {
+			return true
+		}
+	}
+	return false
 }

@@ -1,0 +1,786 @@
+{
+  "kitId": "gorazana.react",
+  "buildId": "0.2.0",
+  "contractDigest": "7158036c07242d04e5dd8c9da827e8166dbe2792e6b35d25d3ec99709ccdc741",
+  "schemaVersions": [
+    1,
+    2
+  ],
+  "types": [
+    {
+      "ref": {
+        "id": "react.action.command",
+        "version": 1
+      },
+      "family": "action",
+      "accepts": null,
+      "minimumSchema": 1,
+      "secret": false,
+      "actionSlots": null,
+      "optionsContract": "9bc256e03d76551fa827418597a28a21290663567816e9ae3d6d951323e087b0"
+    },
+    {
+      "ref": {
+        "id": "react.action.export",
+        "version": 1
+      },
+      "family": "action",
+      "accepts": null,
+      "minimumSchema": 1,
+      "secret": false,
+      "actionSlots": null,
+      "optionsContract": "ac8b0a92cee510088fbba39103d593cf1e05c3f4a8083382de9a762eb74dcfa9"
+    },
+    {
+      "ref": {
+        "id": "react.action.open_page",
+        "version": 1
+      },
+      "family": "action",
+      "accepts": null,
+      "minimumSchema": 1,
+      "secret": false,
+      "actionSlots": null,
+      "optionsContract": "17a9e706d97ff7820a269569af87b9d32f1d9afa72e4d30366523e24876d7233"
+    },
+    {
+      "ref": {
+        "id": "react.action.setup",
+        "version": 1
+      },
+      "family": "action",
+      "accepts": null,
+      "minimumSchema": 1,
+      "secret": false,
+      "actionSlots": null,
+      "optionsContract": "ed0cc5b3cc35984f235cc9ec8b4624f18cc71d4bf93008d98f7fcb90d4c0ac09"
+    },
+    {
+      "ref": {
+        "id": "react.column.boolean",
+        "version": 1
+      },
+      "family": "column",
+      "accepts": [
+        "boolean"
+      ],
+      "cardinality": "one",
+      "minimumSchema": 1,
+      "secret": false,
+      "actionSlots": null,
+      "optionsContract": "ca7edc9635abdd98f4fb7ef330444ecc361ab9e19f7145f595f9fcc2acaea611"
+    },
+    {
+      "ref": {
+        "id": "react.column.date",
+        "version": 1
+      },
+      "family": "column",
+      "accepts": [
+        "date",
+        "datetime"
+      ],
+      "cardinality": "one",
+      "minimumSchema": 1,
+      "secret": false,
+      "actionSlots": null,
+      "optionsContract": "683a3c5dbf8db0bf876c638c5077813c7a1614d9262e91b896a051e40712bcbb"
+    },
+    {
+      "ref": {
+        "id": "react.column.money",
+        "version": 1
+      },
+      "family": "column",
+      "accepts": [
+        "money"
+      ],
+      "cardinality": "one",
+      "minimumSchema": 1,
+      "secret": false,
+      "actionSlots": null,
+      "optionsContract": "b6c36773478d34c063499e06c2d7159a43d91c8d55813c54e00df9221f934754"
+    },
+    {
+      "ref": {
+        "id": "react.column.number",
+        "version": 1
+      },
+      "family": "column",
+      "accepts": [
+        "decimal",
+        "integer"
+      ],
+      "cardinality": "one",
+      "minimumSchema": 1,
+      "secret": false,
+      "actionSlots": null,
+      "optionsContract": "65878e0a1c208b24bbd60c22f065ef20cb1c1562f882c0518a3d031de9f67447"
+    },
+    {
+      "ref": {
+        "id": "react.column.status",
+        "version": 1
+      },
+      "family": "column",
+      "accepts": [
+        "string"
+      ],
+      "cardinality": "one",
+      "minimumSchema": 1,
+      "secret": false,
+      "actionSlots": null,
+      "optionsContract": "bcf402c23bffbc46832f3559e92e90b9443a0ab8517402032f5472ae5f88ce5f"
+    },
+    {
+      "ref": {
+        "id": "react.column.text",
+        "version": 1
+      },
+      "family": "column",
+      "accepts": [
+        "reference",
+        "string"
+      ],
+      "cardinality": "one",
+      "minimumSchema": 1,
+      "secret": false,
+      "actionSlots": null,
+      "optionsContract": "4f41aa25319bcb2a44c706efc834a8be43218a2bf210ffa106359b6059677160"
+    },
+    {
+      "ref": {
+        "id": "react.field.boolean",
+        "version": 1
+      },
+      "family": "field",
+      "accepts": [
+        "boolean"
+      ],
+      "cardinality": "one",
+      "minimumSchema": 1,
+      "secret": false,
+      "actionSlots": null,
+      "optionsContract": "4d6719aca6a6af954f917b7d72f8a51dc20f18390d0e454d860a7c80d247c7dd"
+    },
+    {
+      "ref": {
+        "id": "react.field.choice",
+        "version": 1
+      },
+      "family": "field",
+      "accepts": [
+        "string"
+      ],
+      "cardinality": "one",
+      "minimumSchema": 1,
+      "secret": false,
+      "actionSlots": null,
+      "optionsContract": "cf8110bca5fa872fad8ea6d213c38839f34dedbf8d3920d9fe52a5c14e84161d"
+    },
+    {
+      "ref": {
+        "id": "react.field.custom",
+        "version": 1
+      },
+      "family": "field",
+      "accepts": [
+        "document"
+      ],
+      "cardinality": "one",
+      "minimumSchema": 1,
+      "secret": false,
+      "actionSlots": null,
+      "optionsContract": "829e303bcf34694a43435060afe304ba17729ac2716a7582d30172c95b54c78c"
+    },
+    {
+      "ref": {
+        "id": "react.field.date",
+        "version": 1
+      },
+      "family": "field",
+      "accepts": [
+        "date",
+        "datetime",
+        "string"
+      ],
+      "cardinality": "one",
+      "minimumSchema": 1,
+      "secret": false,
+      "actionSlots": null,
+      "optionsContract": "2842100bfee87c79043249a913e213dd8b2a48eb4ae30a567ad23332b463f316"
+    },
+    {
+      "ref": {
+        "id": "react.field.document",
+        "version": 1
+      },
+      "family": "field",
+      "accepts": [
+        "document"
+      ],
+      "cardinality": "one",
+      "minimumSchema": 1,
+      "secret": false,
+      "actionSlots": null,
+      "optionsContract": "f3b1a1e5b115a9e7cfa04924720e3027b8738117c0f570044cd4ebfcdc4e3ff3"
+    },
+    {
+      "ref": {
+        "id": "react.field.file",
+        "version": 1
+      },
+      "family": "field",
+      "accepts": [
+        "file"
+      ],
+      "cardinality": "one",
+      "minimumSchema": 1,
+      "secret": false,
+      "actionSlots": null,
+      "optionsContract": "71311c20a843f7092ba85dbacdbe555d863bf43908564f3c8e570519d7cec818"
+    },
+    {
+      "ref": {
+        "id": "react.field.money",
+        "version": 1
+      },
+      "family": "field",
+      "accepts": [
+        "money"
+      ],
+      "cardinality": "one",
+      "minimumSchema": 1,
+      "secret": false,
+      "actionSlots": null,
+      "optionsContract": "bf814c14e246f2fd38855acf47f3ff03f32aef811bb8416cd8c374f06b5deb7f"
+    },
+    {
+      "ref": {
+        "id": "react.field.multichoice",
+        "version": 1
+      },
+      "family": "field",
+      "accepts": [
+        "string"
+      ],
+      "cardinality": "many",
+      "minimumSchema": 1,
+      "secret": false,
+      "actionSlots": null,
+      "optionsContract": "cf8110bca5fa872fad8ea6d213c38839f34dedbf8d3920d9fe52a5c14e84161d"
+    },
+    {
+      "ref": {
+        "id": "react.field.multifile",
+        "version": 1
+      },
+      "family": "field",
+      "accepts": [
+        "file"
+      ],
+      "cardinality": "many",
+      "minimumSchema": 1,
+      "secret": false,
+      "actionSlots": null,
+      "optionsContract": "71311c20a843f7092ba85dbacdbe555d863bf43908564f3c8e570519d7cec818"
+    },
+    {
+      "ref": {
+        "id": "react.field.number",
+        "version": 1
+      },
+      "family": "field",
+      "accepts": [
+        "decimal",
+        "integer"
+      ],
+      "cardinality": "one",
+      "minimumSchema": 1,
+      "secret": false,
+      "actionSlots": null,
+      "optionsContract": "d4683f04ebe81b1fb140195237019c491a27f370bdc2ded29a6eac811832d2e2"
+    },
+    {
+      "ref": {
+        "id": "react.field.reference",
+        "version": 1
+      },
+      "family": "field",
+      "accepts": [
+        "reference"
+      ],
+      "cardinality": "one",
+      "minimumSchema": 1,
+      "secret": false,
+      "actionSlots": null,
+      "optionsContract": "92e4e59ed9646129ae59be139a559ee1f0a786026357a4555110e0634fc6d0fd"
+    },
+    {
+      "ref": {
+        "id": "react.field.regional",
+        "version": 1
+      },
+      "family": "field",
+      "accepts": [
+        "document"
+      ],
+      "cardinality": "one",
+      "minimumSchema": 1,
+      "secret": false,
+      "actionSlots": null,
+      "optionsContract": "4eb221000c6512a3c30fa836b9fc3e6ac0e20ccace9476474cf872f4e54b1d71"
+    },
+    {
+      "ref": {
+        "id": "react.field.secret",
+        "version": 1
+      },
+      "family": "field",
+      "accepts": [
+        "string"
+      ],
+      "cardinality": "one",
+      "minimumSchema": 1,
+      "secret": true,
+      "actionSlots": null,
+      "optionsContract": "40daf729c4cde8da41296560fefac60db1387c9cf7267617022179b6ff2f19da"
+    },
+    {
+      "ref": {
+        "id": "react.field.text",
+        "version": 1
+      },
+      "family": "field",
+      "accepts": [
+        "string"
+      ],
+      "cardinality": "one",
+      "minimumSchema": 1,
+      "secret": false,
+      "actionSlots": null,
+      "optionsContract": "d347413127710acd9d5e51b2af927fcc28a808b47bcfb4048d5520b4fa846bed"
+    },
+    {
+      "ref": {
+        "id": "react.filter.boolean",
+        "version": 1
+      },
+      "family": "filter",
+      "accepts": [
+        "boolean"
+      ],
+      "cardinality": "one",
+      "minimumSchema": 1,
+      "secret": false,
+      "actionSlots": null,
+      "optionsContract": "552d0b7803a4261f7de1316339faf8baa3c2aedb3699a3b6d238adf171cfda0e"
+    },
+    {
+      "ref": {
+        "id": "react.filter.choice",
+        "version": 1
+      },
+      "family": "filter",
+      "accepts": [
+        "string"
+      ],
+      "cardinality": "one",
+      "minimumSchema": 1,
+      "secret": false,
+      "actionSlots": null,
+      "optionsContract": "a1245964300d14ecdf31cd82eb0741858b34ea2557e75efa7196020fda3c47be"
+    },
+    {
+      "ref": {
+        "id": "react.filter.date",
+        "version": 1
+      },
+      "family": "filter",
+      "accepts": [
+        "date",
+        "datetime"
+      ],
+      "cardinality": "one",
+      "minimumSchema": 1,
+      "secret": false,
+      "actionSlots": null,
+      "optionsContract": "c991e2790473819a06ffda80d8f84e0f55c1152f918036367e69886e9885122e"
+    },
+    {
+      "ref": {
+        "id": "react.filter.text",
+        "version": 1
+      },
+      "family": "filter",
+      "accepts": [
+        "string"
+      ],
+      "cardinality": "one",
+      "minimumSchema": 1,
+      "secret": false,
+      "actionSlots": null,
+      "optionsContract": "31213756a462be39907871df1d4cefbdf233bdc8ee114a3862cb95fbcc036b8c"
+    },
+    {
+      "ref": {
+        "id": "react.widget.chart",
+        "version": 1
+      },
+      "family": "widget",
+      "accepts": null,
+      "cardinality": "many",
+      "minimumSchema": 1,
+      "secret": false,
+      "actionSlots": null,
+      "optionsContract": "6cdac33b7cd9ad4e1e3aa25deae29f1099dc4783b7d7e9fefde03d747826ef0c"
+    },
+    {
+      "ref": {
+        "id": "react.widget.list",
+        "version": 1
+      },
+      "family": "widget",
+      "accepts": null,
+      "cardinality": "many",
+      "minimumSchema": 1,
+      "secret": false,
+      "actionSlots": null,
+      "optionsContract": "2c363128cc784217df283df1ee095f22cda8fd9b9206e76285c10ba79315c1d4"
+    },
+    {
+      "ref": {
+        "id": "react.widget.stat",
+        "version": 1
+      },
+      "family": "widget",
+      "accepts": null,
+      "cardinality": "one",
+      "minimumSchema": 1,
+      "secret": false,
+      "actionSlots": null,
+      "optionsContract": "78c4f9c1189eb7342d3dcd66ed91b463825c1171edd3bfffd2d6214be1fd6a27"
+    },
+    {
+      "ref": {
+        "id": "react.widget.status",
+        "version": 1
+      },
+      "family": "widget",
+      "accepts": null,
+      "cardinality": "one",
+      "minimumSchema": 1,
+      "secret": false,
+      "actionSlots": null,
+      "optionsContract": "6c03f08a1ab82f84bf13659bdb5ff1141f4c91f2b0a9417f9ace8b92e52a5c1a"
+    },
+    {
+      "ref": {
+        "id": "react.widget.timeline",
+        "version": 1
+      },
+      "family": "widget",
+      "accepts": null,
+      "cardinality": "many",
+      "minimumSchema": 1,
+      "secret": false,
+      "actionSlots": null,
+      "optionsContract": "098b4361061e0a2b26087854a697076c700b4e06c12a7e3e0521ae63a0059650"
+    },
+    {
+      "ref": {
+        "id": "react.workspace.branding",
+        "version": 1
+      },
+      "family": "page",
+      "accepts": null,
+      "cardinality": "one",
+      "minimumSchema": 2,
+      "secret": false,
+      "actionSlots": [
+        {
+          "name": "workspace.primary",
+          "scope": "page",
+          "accepts": [
+            {
+              "id": "react.action.command",
+              "version": 1
+            },
+            {
+              "id": "react.action.open_page",
+              "version": 1
+            }
+          ]
+        },
+        {
+          "name": "workspace.refresh",
+          "scope": "page",
+          "accepts": [
+            {
+              "id": "react.action.command",
+              "version": 1
+            },
+            {
+              "id": "react.action.open_page",
+              "version": 1
+            }
+          ]
+        }
+      ],
+      "optionsContract": "8da99cdf6ba3399673e59d91d09bed804c969a10578f07766f0c0b7a6b581561"
+    },
+    {
+      "ref": {
+        "id": "react.workspace.cms",
+        "version": 1
+      },
+      "family": "page",
+      "accepts": null,
+      "cardinality": "one",
+      "minimumSchema": 2,
+      "secret": false,
+      "actionSlots": [
+        {
+          "name": "workspace.primary",
+          "scope": "page",
+          "accepts": [
+            {
+              "id": "react.action.command",
+              "version": 1
+            },
+            {
+              "id": "react.action.open_page",
+              "version": 1
+            }
+          ]
+        },
+        {
+          "name": "workspace.refresh",
+          "scope": "page",
+          "accepts": [
+            {
+              "id": "react.action.command",
+              "version": 1
+            },
+            {
+              "id": "react.action.open_page",
+              "version": 1
+            }
+          ]
+        }
+      ],
+      "optionsContract": "8da99cdf6ba3399673e59d91d09bed804c969a10578f07766f0c0b7a6b581561"
+    },
+    {
+      "ref": {
+        "id": "react.workspace.document",
+        "version": 1
+      },
+      "family": "page",
+      "accepts": null,
+      "cardinality": "one",
+      "minimumSchema": 2,
+      "secret": false,
+      "actionSlots": [
+        {
+          "name": "workspace.primary",
+          "scope": "page",
+          "accepts": [
+            {
+              "id": "react.action.command",
+              "version": 1
+            },
+            {
+              "id": "react.action.open_page",
+              "version": 1
+            }
+          ]
+        },
+        {
+          "name": "workspace.refresh",
+          "scope": "page",
+          "accepts": [
+            {
+              "id": "react.action.command",
+              "version": 1
+            },
+            {
+              "id": "react.action.open_page",
+              "version": 1
+            }
+          ]
+        }
+      ],
+      "optionsContract": "8da99cdf6ba3399673e59d91d09bed804c969a10578f07766f0c0b7a6b581561"
+    },
+    {
+      "ref": {
+        "id": "react.workspace.report",
+        "version": 1
+      },
+      "family": "page",
+      "accepts": null,
+      "cardinality": "one",
+      "minimumSchema": 2,
+      "secret": false,
+      "actionSlots": [
+        {
+          "name": "workspace.primary",
+          "scope": "page",
+          "accepts": [
+            {
+              "id": "react.action.command",
+              "version": 1
+            },
+            {
+              "id": "react.action.open_page",
+              "version": 1
+            }
+          ]
+        },
+        {
+          "name": "workspace.refresh",
+          "scope": "page",
+          "accepts": [
+            {
+              "id": "react.action.command",
+              "version": 1
+            },
+            {
+              "id": "react.action.open_page",
+              "version": 1
+            }
+          ]
+        }
+      ],
+      "optionsContract": "8da99cdf6ba3399673e59d91d09bed804c969a10578f07766f0c0b7a6b581561"
+    },
+    {
+      "ref": {
+        "id": "react.workspace.scheduling",
+        "version": 1
+      },
+      "family": "page",
+      "accepts": null,
+      "cardinality": "one",
+      "minimumSchema": 2,
+      "secret": false,
+      "actionSlots": [
+        {
+          "name": "workspace.primary",
+          "scope": "page",
+          "accepts": [
+            {
+              "id": "react.action.command",
+              "version": 1
+            },
+            {
+              "id": "react.action.open_page",
+              "version": 1
+            }
+          ]
+        },
+        {
+          "name": "workspace.refresh",
+          "scope": "page",
+          "accepts": [
+            {
+              "id": "react.action.command",
+              "version": 1
+            },
+            {
+              "id": "react.action.open_page",
+              "version": 1
+            }
+          ]
+        }
+      ],
+      "optionsContract": "8da99cdf6ba3399673e59d91d09bed804c969a10578f07766f0c0b7a6b581561"
+    },
+    {
+      "ref": {
+        "id": "react.workspace.task_board",
+        "version": 1
+      },
+      "family": "page",
+      "accepts": null,
+      "cardinality": "one",
+      "minimumSchema": 2,
+      "secret": false,
+      "actionSlots": [
+        {
+          "name": "workspace.primary",
+          "scope": "page",
+          "accepts": [
+            {
+              "id": "react.action.command",
+              "version": 1
+            },
+            {
+              "id": "react.action.open_page",
+              "version": 1
+            }
+          ]
+        },
+        {
+          "name": "workspace.refresh",
+          "scope": "page",
+          "accepts": [
+            {
+              "id": "react.action.command",
+              "version": 1
+            },
+            {
+              "id": "react.action.open_page",
+              "version": 1
+            }
+          ]
+        }
+      ],
+      "optionsContract": "8da99cdf6ba3399673e59d91d09bed804c969a10578f07766f0c0b7a6b581561"
+    },
+    {
+      "ref": {
+        "id": "react.workspace.timetable",
+        "version": 1
+      },
+      "family": "page",
+      "accepts": null,
+      "cardinality": "one",
+      "minimumSchema": 2,
+      "secret": false,
+      "actionSlots": [
+        {
+          "name": "workspace.primary",
+          "scope": "page",
+          "accepts": [
+            {
+              "id": "react.action.command",
+              "version": 1
+            },
+            {
+              "id": "react.action.open_page",
+              "version": 1
+            }
+          ]
+        },
+        {
+          "name": "workspace.refresh",
+          "scope": "page",
+          "accepts": [
+            {
+              "id": "react.action.command",
+              "version": 1
+            },
+            {
+              "id": "react.action.open_page",
+              "version": 1
+            }
+          ]
+        }
+      ],
+      "optionsContract": "8da99cdf6ba3399673e59d91d09bed804c969a10578f07766f0c0b7a6b581561"
+    }
+  ]
+}
+

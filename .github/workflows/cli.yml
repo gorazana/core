@@ -1,0 +1,248 @@
+name: CLI verification
+
+on:
+  push:
+    branches: ['**']
+    tags: ['**']
+  pull_request:
+    paths: ['cmd/gorazana/**', 'internal/clioutput/**', 'console/supervise/**', 'internal/packagemanager/**', 'internal/appinit/**', 'internal/apppackages/**', 'internal/appupgrade/**', 'internal/appui/**', '.github/workflows/cli.yml', '.github/scripts/verify-ui-publication.mjs']
+  workflow_dispatch:
+    inputs:
+      native:
+        description: Verify a real installed Native target headlessly (automatic for pushes and pull requests)
+        type: boolean
+        default: false
+  workflow_call:
+    inputs:
+      native:
+        description: Verify the installed Native target in the caller's release gate
+        type: boolean
+        default: true
+    secrets:
+      GORAZANA_CI_TOKEN:
+        required: false
+      GORAZANA_READ_TOKEN:
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cli-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GOPRIVATE: github.com/gorazana/*
+  GH_TOKEN: ${{ github.event.repository.private && (secrets.GORAZANA_CI_TOKEN || secrets.GORAZANA_READ_TOKEN) || '' }}
+  GIT_TERMINAL_PROMPT: '0'
+  GOWORK: 'off'
+  GOTOOLCHAIN: local
+  GOMAXPROCS: '2'
+  GOFLAGS: '-p=2'
+  NO_COLOR: '1'
+
+jobs:
+  cli:
+    strategy:
+      fail-fast: false
+      matrix:
+        # Windows minutes are reserved for tags and explicitly requested runs.
+        os: ${{ fromJSON((github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref_type == 'tag')) && '["ubuntu-24.04","windows-latest"]' || '["ubuntu-24.04"]') }}
+        pm: [npm, pnpm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    env:
+      GORAZANA_TEST_PM: ${{ matrix.pm }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Configure private module access
+        if: env.GH_TOKEN != ''
+        run: gh auth setup-git --hostname github.com
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
+        with:
+          go-version: '1.26.11'
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: stubs/package-lock.json
+      - name: Install pinned pnpm
+        if: matrix.pm == 'pnpm'
+        run: |
+          npm install --global pnpm@10.11.0
+          node -e "const version = require('node:child_process').execSync('pnpm --version', {encoding: 'utf8'}).trim(); if (version !== '10.11.0') throw new Error('Expected pnpm 10.11.0, got ' + version);"
+      - name: Convert the template lockfile for pnpm
+        if: matrix.pm == 'pnpm'
+        working-directory: stubs
+        run: |
+          pnpm import
+          node -e "require('node:fs').accessSync('pnpm-lock.yaml');"
+      - name: Cache pnpm dependencies
+        if: matrix.pm == 'pnpm'
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+          cache: pnpm
+          cache-dependency-path: stubs/pnpm-lock.yaml
+      - name: Remove the temporary cache lockfile before embedding templates
+        if: matrix.pm == 'pnpm'
+        run: node -e "require('node:fs').unlinkSync('stubs/pnpm-lock.yaml');"
+      - name: CLI unit and execution tests
+        run: go test -count=1 ./cmd/gorazana/... ./console/supervise ./internal/clioutput ./internal/packagemanager ./internal/appinit ./internal/apppackages ./internal/appupgrade ./internal/appui
+      - name: Enable Windows Developer Mode for local package links
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $key = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock'
+          New-Item -Path $key -Force | Out-Null
+          New-ItemProperty -Path $key -Name AllowDevelopmentWithoutDevLicense -Value 1 -PropertyType DWord -Force | Out-Null
+      - name: Build a generated application with the selected manager
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          go install github.com/gzuidhof/tygo@v0.2.21
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $cli = Join-Path $env:RUNNER_TEMP 'gorazana-build-check'
+          if ($IsWindows) { $cli += '.exe' }
+          go build -o $cli ./cmd/gorazana
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $app = Join-Path $env:RUNNER_TEMP "cli-build-$env:GORAZANA_TEST_PM"
+          & $cli new $app --core $env:GITHUB_WORKSPACE --pm $env:GORAZANA_TEST_PM --skip-frontend -n
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $cli build frontend --dir $app -n
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $cli build server --dir $app -n
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $manifests = @(Get-ChildItem -LiteralPath (Join-Path $app 'dist') -Filter SHA256SUMS -Recurse)
+          if ($manifests.Count -ne 2) { throw 'Expected frontend and server checksum manifests.' }
+          foreach ($manifest in $manifests) {
+            foreach ($line in Get-Content -LiteralPath $manifest.FullName) {
+              $parts = $line -split '  ', 2
+              if ($parts.Count -ne 2) { throw "Invalid checksum entry: $line" }
+              $file = Join-Path $manifest.DirectoryName $parts[1]
+              $actual = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant()
+              if ($actual -ne $parts[0]) { throw "Checksum mismatch: $file" }
+            }
+          }
+      - name: Install the pinned React kit in existing and new applications
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $cli = Join-Path $env:RUNNER_TEMP 'gorazana-build-check'
+          if ($IsWindows) { $cli += '.exe' }
+          $app = Join-Path $env:RUNNER_TEMP "cli-build-$env:GORAZANA_TEST_PM"
+          & $cli ui use react --dir $app -n
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $lock = Join-Path $app 'gorazana.ui.lock.json'
+          $before = (Get-FileHash -LiteralPath $lock -Algorithm SHA256).Hash
+          & $cli ui use react --dir $app -n
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ((Get-FileHash -LiteralPath $lock -Algorithm SHA256).Hash -ne $before) { throw 'Repeated UI selection changed its lock.' }
+          & $cli build --dir $app -n
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $newApp = Join-Path $env:RUNNER_TEMP "cli-ui-new-$env:GORAZANA_TEST_PM"
+          & $cli new $newApp --core $env:GITHUB_WORKSPACE --pm $env:GORAZANA_TEST_PM --ui react -n
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $cli ui use react --dir $newApp -n
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $fixture = 'github.com/gorazana/ui-react/fixtures/described-module@721d35bad219275f3689dadbcb191befec805d87'
+          & $cli add $fixture --dir $newApp -n
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $cli ui use react --dir $newApp -n
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $registry = Join-Path $newApp 'ui/generated/registry.ts'
+          if ((Get-Content -Raw -LiteralPath $registry) -notmatch 'described_fixture.records.list') { throw 'The installed described package is missing from generated UI contracts.' }
+          & $cli remove described_fixture --dir $newApp -n
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ((Get-Content -Raw -LiteralPath $registry) -match 'described_fixture.records.list') { throw 'Removed described package remains in generated UI contracts.' }
+          if ((Get-Content -Raw -LiteralPath (Join-Path $newApp 'go.mod')) -match 'github.com/gorazana/ui-react/fixtures/described-module') { throw 'Removed described package remains in Go dependency selection.' }
+          & $cli ui use react --dir $newApp -n
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          foreach ($root in @($app, $newApp)) {
+            $identity = Get-Content -Raw -LiteralPath (Join-Path $root 'gorazana.ui.lock.json') | ConvertFrom-Json
+            if ($identity.packageManager -ne $env:GORAZANA_TEST_PM) { throw 'UI install changed the selected package manager.' }
+            if ($identity.npm.commit -ne '721d35bad219275f3689dadbcb191befec805d87' -or $identity.go.commit -ne $identity.npm.commit) { throw 'UI npm and Go identities diverged.' }
+            if (-not (Test-Path -LiteralPath (Join-Path $root 'public/build/.vite/manifest.json'))) { throw 'UI frontend build manifest is missing.' }
+          }
+      - name: Reuse the published pnpm dependency tree
+        if: matrix.pm == 'pnpm'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          foreach ($name in @('cli-build-pnpm', 'cli-ui-new-pnpm')) {
+            $app = Join-Path $env:RUNNER_TEMP $name
+            $before = & node .github/scripts/verify-ui-publication.mjs $app
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            $installOutput = & pnpm --dir $app install --frozen-lockfile --offline 2>&1
+            $installCode = $LASTEXITCODE
+            $installOutput | Write-Output
+            if ($installCode -ne 0) { exit $installCode }
+            if (($installOutput -join "`n") -match '\bRecreating\b') { throw 'Published dependencies required recreation.' }
+            $after = & node .github/scripts/verify-ui-publication.mjs $app
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            if ($after -ne $before) { throw 'A frozen follow-up install replaced the verified React package.' }
+          }
+      - name: Bash help transcript
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          go run ./cmd/gorazana --no-ansi --help | tee root-help-bash.txt
+      - name: PowerShell help transcript
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          go run ./cmd/gorazana --no-ansi --help | Tee-Object -FilePath root-help-powershell.txt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: cli-help-${{ matrix.os }}-${{ matrix.pm }}
+          path: root-help-*.txt
+          if-no-files-found: ignore
+
+  native:
+    if: github.event_name != 'workflow_dispatch' || inputs.native
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Configure private module access
+        if: env.GH_TOKEN != ''
+        run: gh auth setup-git --hostname github.com
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
+        with:
+          go-version: '1.26.11'
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: stubs/package-lock.json
+      - name: Install native build prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential pkg-config libgtk-4-dev libwebkitgtk-6.0-dev
+          go install github.com/gzuidhof/tygo@v0.2.21
+          go install github.com/wailsapp/wails/v3/cmd/wails3@v3.0.0
+      - name: Verify native package-manager routing with real Wails
+        run: |
+          npm install --global pnpm@10.11.0
+          GORAZANA_TEST_PM=npm go test ./cmd/gorazana -run '^TestNativeManager' -count=1
+          GORAZANA_TEST_PM=pnpm go test ./cmd/gorazana -run '^TestNativeManager' -count=1
+      - name: Build installed Native target
+        run: |
+          go build -o "$RUNNER_TEMP/gorazana" ./cmd/gorazana
+          "$RUNNER_TEMP/gorazana" new "$RUNNER_TEMP/cli-native" --core "$GITHUB_WORKSPACE" -n
+          cd "$RUNNER_TEMP/cli-native"
+          "$RUNNER_TEMP/gorazana" add native -n
+          "$RUNNER_TEMP/gorazana" build native --os linux --mode local -n
+          test -s dist/native/linux/local/SHA256SUMS
+          cd dist/native/linux/local
+          sha256sum --check SHA256SUMS
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: native-linux
+          path: ${{ runner.temp }}/cli-native/dist/native/linux/local

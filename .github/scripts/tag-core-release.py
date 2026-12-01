@@ -1,4 +1,4 @@
-"""Create one immutable minor tag for an explicitly approved, verified main push."""
+"""Create one immutable minor tag for an explicitly approved, verified main commit."""
 
 import json
 import os
@@ -107,21 +107,28 @@ def declared_release(source):
 def create_release(api, environ, event, tag):
     if (environ.get("GITHUB_REPOSITORY") != "gorazana/core"
             or environ.get("GITHUB_REF") != "refs/heads/main"
-            or environ.get("GITHUB_EVENT_NAME") != "push"):
-        raise ReleaseError("Release tagging is restricted to pushes on gorazana/core main")
+            or environ.get("GITHUB_EVENT_NAME") != "workflow_dispatch"):
+        raise ReleaseError("Release tagging is restricted to approved manual runs on gorazana/core main")
     sha = environ.get("GITHUB_SHA", "")
-    if not SHA.fullmatch(sha):
+    if not isinstance(sha, str) or not SHA.fullmatch(sha):
         raise ReleaseError("The verified commit must be a complete lowercase Git SHA")
     if not isinstance(event, dict):
-        raise ReleaseError("Expected a GitHub push event")
-    head = event.get("head_commit")
+        raise ReleaseError("Expected a GitHub release approval event")
     repository = event.get("repository")
-    if (not isinstance(head, dict) or not isinstance(repository, dict)
-            or repository.get("full_name") != "gorazana/core"
-            or event.get("ref") != "refs/heads/main" or event.get("after") != sha
-            or event.get("deleted") is not False or head.get("id") != sha
-            or not isinstance(head.get("message"), str) or MARKER not in head["message"]):
-        raise ReleaseError("Push payload does not approve a release of this exact main commit")
+    inputs = event.get("inputs")
+    approval = inputs.get("release_minor") if isinstance(inputs, dict) else None
+    # GitHub's event payload may encode a boolean input as its string value.
+    # Accept neither other truthy values nor a tag named "main".
+    if (not isinstance(repository, dict) or repository.get("full_name") != "gorazana/core"
+            or event.get("ref") not in ("main", "refs/heads/main")
+            or (approval is not True and approval != "true")):
+        raise ReleaseError("Manual payload does not explicitly approve a release on main")
+    # A dispatch has no authoritative push head_commit. Read the immutable
+    # Git commit instead of manufacturing or trusting push payload fields.
+    commit = api("/git/commits/" + sha)
+    if (not isinstance(commit, dict) or commit.get("sha") != sha
+            or not isinstance(commit.get("message"), str) or MARKER not in commit["message"]):
+        raise ReleaseError("The verified main commit does not approve the next minor release")
 
     def require_current_main():
         current = reference(api("/git/ref/heads/main"), "refs/heads/main")
@@ -199,3 +206,4 @@ def main():
 
 if __name__ == "__main__":
     sys.exit(main())
+

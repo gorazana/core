@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"syscall"
@@ -143,15 +144,52 @@ func assertCatalogueDescendantStopped(t *testing.T, pid int) {
 	}
 }
 
+func TestCatalogueProcessRunningRechecksMissingStat(t *testing.T) {
+	child := exec.Command("sleep", "60")
+	if err := child.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if child.ProcessState == nil {
+			_ = child.Process.Kill()
+			_ = child.Wait()
+		}
+	})
+	missingStat := func(string) ([]byte, error) { return nil, os.ErrNotExist }
+	if !catalogueProcessRunningWithStat(child.Process.Pid, missingStat) {
+		t.Fatal("a live process must remain running when procfs is unavailable")
+	}
+	if catalogueProcessRunningWithStat(child.Process.Pid, func(path string) ([]byte, error) {
+		// Reap the real process after the signal probe succeeds but before its
+		// stat file can be read, as Linux can do during cancellation.
+		if err := child.Process.Kill(); err != nil {
+			t.Fatal(err)
+		}
+		var exitErr *exec.ExitError
+		if err := child.Wait(); !errors.As(err, &exitErr) {
+			t.Fatalf("waiting for killed child: %v", err)
+		}
+		return missingStat(path)
+	}) {
+		t.Fatal("a process reaped before its stat read must not be reported as running")
+	}
+}
+
 func catalogueProcessRunning(pid int) bool {
+	return catalogueProcessRunningWithStat(pid, os.ReadFile)
+}
+
+func catalogueProcessRunningWithStat(pid int, readStat func(string) ([]byte, error)) bool {
 	if syscall.Kill(pid, 0) != nil {
 		return false
 	}
 	// Linux containers may not immediately reap adopted children. A zombie
 	// has stopped running and cannot retain the diagnostic output pipe.
-	stat, err := os.ReadFile(fmt.Sprintf("/proc/%d/stat", pid))
+	stat, err := readStat(fmt.Sprintf("/proc/%d/stat", pid))
 	if err != nil {
-		return true
+		// The process may have been reaped since the first probe. Rechecking
+		// also preserves live-process detection on Unix systems without procfs.
+		return syscall.Kill(pid, 0) == nil
 	}
 	fields := strings.Fields(string(stat[bytes.LastIndexByte(stat, ')')+1:]))
 	return len(fields) == 0 || fields[0] != "Z"
