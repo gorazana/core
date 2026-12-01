@@ -405,29 +405,66 @@ Moved to tenancy: licensing tiers, platform site, snapshots, restores, URLs, mod
 Each exists because at least two shipped packages call it today, and each has a core default so a bare app works.
 
 ```go
-package settings // binding "settings.reader"; default: definition default, then config
+package settings // bindings "settings.reader", "settings.writer", "settings.store"; core provides all three (ADR-15)
 
-type Scope uint8
-const ( Installation Scope = iota; PerOrganisation; PerUser )
+// Level is one step of the chain installation -> organisation -> user.
+// A package may insert its own level (a teams package adds "team" between organisation and user).
+type Level struct {
+	Name    string                                      // "installation", "organisation", "user", "team"
+	Rank    int                                         // lower is broader; the narrowest value set wins
+	Current func(ctx context.Context) (id string, ok bool) // which instance applies to the caller
+}
+
+var Levels = extension.Define("settings.levels", extension.Options[Level]{Key: func(l Level) string { return l.Name }, Owned: false})
 
 type Definition struct {
-	Key      string // "<module>.<name>"
-	Type     Type   // String, Int, Bool, Duration, Enum, JSON
+	Key      string   // "<module>.<name>"
+	Type     Type     // String, Int, Bool, Duration, Enum, JSON
 	Default  any
 	Options  []string
-	Scopes   []Scope
-	Secret   bool   // stored encrypted, never sent to the client, never logged
-	Edit     string // permission needed to change it
+	Levels   []string // where a value may be set, e.g. {"organisation", "user"}
+	Personal bool     // the user may set their own value without Edit
+	Secret   bool     // stored encrypted with Goravel Crypt, never sent to the client, never logged
+	Edit     string   // permission needed to set it at organisation or installation level
 	Validate func(value any) error
 }
 
+var Definitions = extension.Define("core.settings", extension.Options[Definition]{Key: func(d Definition) string { return d.Key }})
+
 type Reader interface {
-	Get(ctx context.Context, key string) (Value, error) // most specific scope wins
+	Get(ctx context.Context, key string) (Value, error) // narrowest level with a value, else the default
 	GetMany(ctx context.Context, keys ...string) (map[string]Value, error)
 }
+
+type Writer interface {
+	Set(ctx context.Context, level, key string, value any) error // checks Levels, Personal, Edit, Validate
+	Reset(ctx context.Context, level, key string) error
+}
+
+// Store is the persistence port. Core's default is the table core_settings
+// (level, level_id, key, value json, updated_at, updated_by), cached through Goravel cache.
+// A settings package may replace it (history, external secret back end).
+type Store interface {
+	Load(ctx context.Context, level, id string, keys ...string) (map[string]Value, error)
+	Save(ctx context.Context, level, id, key string, value Value) error
+	Delete(ctx context.Context, level, id, key string) error
+}
+
 func String(ctx context.Context, key string) string // typed helpers; return the default on error
 func Int(ctx context.Context, key string) int
 func Bool(ctx context.Context, key string) bool
+func JSON[T any](ctx context.Context, key string) T
+```
+
+Workspace preferences, pins, dashboard layouts and named desktops are setting definitions, not tables (ADR-15):
+
+```go
+settings.Definitions.Add(r,
+	settings.Definition{Key: "ui.theme", Type: settings.Enum, Options: []string{"system", "light", "dark"}, Default: "system", Levels: []string{"organisation", "user"}, Personal: true},
+	settings.Definition{Key: "ui.pins", Type: settings.JSON, Default: []string{}, Levels: []string{"user"}, Personal: true},
+	settings.Definition{Key: "ui.home.layout", Type: settings.JSON, Levels: []string{"organisation", "user"}, Personal: true, Edit: "core.home.arrange"},
+)
+pins := settings.JSON[[]string](ctx, "ui.pins")
 ```
 
 ```go
@@ -696,6 +733,9 @@ Points defined by core:
 | `ui.Navigation` | `core.ui.navigation` | `ui.NavItem{Key, Label, Icon, Route, Permission, Group}` | any shell |
 | `ui.Widgets` | `core.ui.widgets` | `ui.WidgetSource{Key, Type, Permission, Load}` | dashboards |
 | `ui.Help` | `core.ui.help` | `ui.HelpItem{Key, Title, Body fs.FS, Route}` | any shell |
+| `ui.Areas` | `ui.areas` | `ui.AreaDefault` | area resolution |
+| `ui.ShellItems` | `ui.shell_items` | `ui.ShellItem` | every shell renderer |
+| `settings.Levels` | `settings.levels` | `settings.Level` | settings reader |
 | `target.Targets` | `core.targets` | `target.Definition` | target selection |
 
 "Launcher", "settings page", "navigation", "help", "search" and "widgets" in the brief map to `ui.Navigation`, `settings.Definitions`, `ui.Navigation`, `ui.Help`, `search.Providers`, `ui.Widgets`.
@@ -1146,7 +1186,7 @@ Split of today's flat package (details in `proposed-structure.md`):
 | `http/session` | database, file and Redis session drivers |
 | `http/form` | flash, old input, validation messages over Goravel validation |
 
-Removed from core HTTP: workspace shell, Inertia page framing, brand, help, support banner, Directory registers, calendar URL, bearer credentials, public forms, CSV response (now `data.Export`).
+Removed from core HTTP: workspace framing (now shells and areas in `ui`), brand stylesheet (now `ui.theme`), help reader (now a default page), support banner, Directory registers, calendar URL, bearer credentials, public forms, CSV response (now `data.Export`).
 
 ### 7.2 `ui` and `ui/transport` (G-110 … G-118, ADR-14)
 
@@ -1174,6 +1214,69 @@ A module that uses only `std.*` runs on every kit. A kit may add its own namespa
 4. **Transport.** `ui/transport` (today `uihttp`) stays the Inertia adapter; Inertia is shared by React and Vue kits. It passes the page owner's catalogue to the client (G-114) and renders errors through `errs`.
 5. **Host capabilities.** `ui.Response` gains `host: {capabilities: []string, regional: {...}}` so pages learn about device features and formats without a kit-specific prop (G-123).
 6. Schema v1 is frozen at core v1.0.0.
+7. **Shells, areas and default pages** (ADR-15). A shell is a typed, kit-rendered frame, a `ui` family like fields and pages:
+
+```go
+package ui
+
+const ShellFamily Family = "shell"
+
+type Region string // "primary_nav", "top_bar", "user_menu", "dock", "banner", "footer"
+
+// AreaDefault lets a module ask for an area it needs (a parent portal, a till).
+// The application decides which shell renders it.
+type AreaDefault struct {
+	Name  string  // "workspace" (default), "admin", "portal", "public", "kiosk", "pos"
+	Shell TypeRef // suggested shell, e.g. std.shell.public
+	Home  PageID
+}
+
+// ShellItem fills a region of any shell that has it.
+type ShellItem struct {
+	Key        string  // "<module>.<name>"
+	Area       string  // "" = every area
+	Region     Region
+	Type       TypeRef // std.action.menu_item, std.widget.badge, or a kit or product type
+	Label      Message
+	Route      RouteName
+	Data       ModelID // live data, e.g. unread count
+	Permission PermissionID
+	Order      int
+}
+
+var (
+	Areas      = extension.Define("ui.areas", extension.Options[AreaDefault]{Key: func(a AreaDefault) string { return a.Name }, Owned: false})
+	ShellItems = extension.Define("ui.shell_items", extension.Options[ShellItem]{Key: func(i ShellItem) string { return i.Key }})
+)
+```
+
+`ui/std` adds `std.shell.workspace` (sidebar, top bar, dock), `std.shell.public` (header and footer) and `std.shell.focus` (no chrome: wizards, kiosks, sign-in). A page declaration has an `Area` (default `workspace`), never a layout.
+
+The application maps areas to shells; organisations and users adjust within the options the shell type allows:
+
+```go
+// config/ui.go (written by the kit installer, edited by the product)
+"kit": "react",
+"areas": map[string]any{
+	"workspace": map[string]any{"shell": "std.shell.workspace", "home": "core.home",
+		"options": map[string]any{"dock": true, "sidebar": "collapsible"}},
+	"portal": map[string]any{"shell": "school.shell.parent_portal", "home": "school.portal.home"},
+	"public": map[string]any{"shell": "std.shell.public", "home": "cms.home"},
+},
+```
+
+Resolution per request: area config → organisation setting `ui.shell.<area>` → user settings for options marked personal (sidebar state, dock order, theme, pins, home layout).
+
+A product with its own shell ships a product package: it defines the type, ships a renderer per supported kit, and sets the area in its default config. Core and modules are unchanged.
+
+```go
+// package school (a product package)
+var ParentPortal = ui.DefineType(ui.TypeSpec[PortalOptions]{ID: "school.shell.parent_portal", Version: 1, Family: ui.ShellFamily})
+```
+
+Default pages, described with `std.*` only, are registered by core and can be turned off (`ui.default_pages=false`): `core.home` (widgets from `ui.Widgets`, layout from setting `ui.home.layout`), `core.apps` (from `ui.Navigation`), `core.help` (from `ui.Help`), `core.search` (from `search.Providers`), `core.preferences` (user-level settings marked `Personal`).
+
+Theme: brand values are organisation settings (`ui.brand.*`). The kit's Go package provides capability `ui.theme` (`func(ctx, brand map[string]settings.Value) ([]byte, error)`), and core serves `/theme.css` from it under the strict CSP. Token names belong to the kit.
 
 Module view:
 
@@ -1197,7 +1300,7 @@ In-app Artisan commands only, all Goravel `console.Command`: `module:list`, `mod
 
 ## 8. Composition (L5)
 
-`providers.CoreProvider` binds: `core.modules`, `core.subjects`, `core.events`, `core.data`, the defaults for `tenancy.stores`, `tenancy.organisations`, `settings.reader`, `entitlement.checker`, `audit.recorder`, `search.searcher`; registers core migrations, commands, health checks and routes (`/healthz`, `/readyz`, the UI schema route, the static fallback).
+`providers.CoreProvider` binds: `core.modules`, `core.subjects`, `core.events`, `core.data`, `settings.reader`, `settings.writer`, `settings.store` (table `core_settings`), the defaults for `tenancy.stores`, `tenancy.organisations`, `entitlement.checker`, `audit.recorder`, `search.searcher`; registers core migrations, commands, health checks and routes (`/healthz`, `/readyz`, `/theme.css`, the UI schema route, the default pages, the static fallback).
 
 `facades` keeps only core's own accessors, each one line over the container:
 
@@ -1227,7 +1330,11 @@ Goravel's facades (`Orm`, `Cache`, `Queue`, `Event`, `Storage`, `Lang`, `Gate`, 
 | `tenancy.*` licensing, platform site, snapshots, restores, URLs, retained tables, `DetachAccountForeignKeys`, `LandlordPool`, `TENANT_*` env, tenant e2e specs, `support/media` use | **tenancy** (media → files package) | Tenancy specifics |
 | `outbox/`, `sync` manifest block semantics | **gorazana/sync** (new; until then native `internal/syncproof`) | Device sync |
 | `contracts/device.go` | `core/target` | Read by the target mechanism |
-| `workspace/*`, shell parts of `http`, `brand/`, help registry types, `resources/js/pages`, launcher | **gorazana/workspace** (new shell package) | A module with tables, routes and UI |
+| `workspace/*` preferences, pins, visits (6 tables) | **core settings** (`core_settings`, user and organisation levels); one-time data migration | They are setting values (ADR-15) |
+| Launcher, home, help reader, search fallback | **core default pages** described with `std.*` (`ui/corepages`), switchable off | Read only core extension points |
+| Shell layouts, `resources/js/pages`, `brand/` token vocabulary and stylesheet | **ui-react** (and every later kit); theme through capability `ui.theme` | Presentation |
+| Organisation switcher, tenant switch route | **tenancy**, as a `ui.ShellItem` | Tenancy specifics |
+| Product-specific shells, dashboards, navigation grouping | **product packages** | Per product (ADR-15) |
 | `resources/js/{components,layouts,lib}`, `resources/styles`, tokens, icons, React/Vite stubs, `DefaultUIKit` | **ui-react** | Kit content |
 | `http/bearer.go`, `contracts/api.go`, `module/api_operations.go` (OpenAPI) | **gorazana/api** (new) | External API is an extension, not core |
 | `contracts/{directory,documentation,privacy,reference,numbering,messages,backup,support}.go` and their `http` helpers | `docs/contracts-staging/<package>/` or the owning package when it is public | Module-specific |

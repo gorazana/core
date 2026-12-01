@@ -46,6 +46,7 @@ core/                                    core/
 ├── resources/                           │   ├── std/                standard type vocabulary
 │   ├── brand/ inertia/ js/              │   ├── codegen/
 │   ├── lang/ styles/                    │   ├── conformance/        kit-neutral fixtures
+│   ├── corepages/          default home, apps, help, search, preferences
 ├── routes/                              │   └── transport/          Inertia adapter (was uihttp)
 ├── session/                             ├── requestcontext/         L3  unchanged
 ├── settings/                            ├── requestmemo/            L3  unchanged
@@ -92,7 +93,7 @@ Surface lists the exported identifiers a package author uses. Anything not liste
 | `blocks/regional` | Server-side number, date and money formatting | `Regional`, `From`, `Valid` |
 | `contracts/security` | Identity and permission ports | `Identity`, `Permissions`, `Catalogue`, `Accounts`, `Permission`, `Account`, `Request`, 4 binding names, `PermissionsPoint` |
 | `contracts/tenancy` | Optional organisation scope ports | `Stores`, `Organisations`, `Store`, `Organisation`, 2 binding names |
-| `contracts/settings` | Setting definitions and reading | `Definition`, `Reader`, `Value`, `Scope`, `Definitions`, `String`, `Int`, `Bool`, `Duration` |
+| `contracts/settings` | Setting definitions, level chain, reading, writing, storage | `Definition`, `Level`, `Levels`, `Reader`, `Writer`, `Store`, `Value`, `Definitions`, `String`, `Int`, `Bool`, `Duration`, `JSON` |
 | `contracts/entitlement` | Module and feature switches per organisation | `Checker`, `Feature`, `Features` |
 | `contracts/audit` | Record that something happened | `Recorder`, `Entry`, `Change`, `Outcome`, `Type`, `Types` |
 | `contracts/notify` | Tell people something happened | `Notifier`, `Notice`, `Type`, `Types` |
@@ -112,9 +113,10 @@ Surface lists the exported identifiers a package author uses. Anything not liste
 | `i18n` | Module catalogues and locale resolution | `Catalogues`, `Resolver`, `Text`, `Messages` |
 | `observe` | Logs, traces, metrics, health with scope | `Logger`, `Span`, `Counter`, `Check`, `CheckKind`, `Checks` |
 | `target` | Where the app runs and what it can do there | `Definition`, `Mode`, `Capability` and constants, `Targets`, `Current`, `Has`, `Options`, `Run`, `Device` |
-| `ui` | Page description contract | as today plus `Pages`, `Navigation`, `Widgets`, `Help`, `NavItem`, `WidgetSource`, `HelpItem`, `RouteKey` |
+| `ui` | Page description contract | as today plus `Pages`, `Navigation`, `Widgets`, `Help`, `Areas`, `ShellItems`, `ShellFamily`, `Region`, `NavItem`, `WidgetSource`, `HelpItem`, `AreaDefault`, `ShellItem`, `RouteKey` |
 | `ui/std` | Standard field, column, filter, widget, action types | one `Type` variable per standard type and its options struct |
 | `ui/codegen` | Generate Go manifest and TypeScript wire types | as today |
+| `ui/corepages` | Default described pages over core extension points; switchable off | `Register` |
 | `ui/conformance` | Fixtures and checklist every kit must pass | `Application()`, `Fixtures` (embedded) |
 | `ui/transport` | Serve the contract over Inertia | `Configure`, `Configuration`, `Adapter` |
 | `requestcontext` | Detach pooled HTTP contexts | `Detach` |
@@ -168,7 +170,7 @@ Actions: **keep** (same place), **move** (new path, same content), **merge**, **
 |---|---|---|---|
 | `embed.go` | keep (rename `core.go`) | `core.go` | Fix the doc comment; add `Version` |
 | `providers/core_provider.go` | keep | same | Becomes the real composition point |
-| `routes/web.go` | split | fallback and static → `http/pipeline`; `/theme.css`, brand icons → out → workspace | Shell content |
+| `routes/web.go` | split | fallback and static → `http/pipeline`; `/theme.css` → `ui/transport` (calls kit capability `ui.theme`); brand icons → out → ui-react | Presentation |
 | `domain/base.go` | move | `database/model.go` (`Base`) | It is a persistence mixin |
 | `domain/regional.go` | move | `blocks/regional` | Regional values |
 | `domain/spreadsheet.go` | move | `data/csv` (formula guard) | Only exports need it |
@@ -181,7 +183,7 @@ Actions: **keep** (same place), **move** (new path, same content), **merge**, **
 | `outbox/*` | out → sync package | until it exists: native `internal/syncproof/outbox` | Device sync, not events |
 | `readsource/*` | merge | `data` | One data mechanism |
 | `fieldstore/*` | stage | `customfields` | No importer |
-| `brand/*` | out → workspace | — | Shell theming |
+| `brand/*` | split | brand values → organisation settings `ui.brand.*`; palette, tokens, contrast checks, stylesheet → out → ui-react (capability `ui.theme`) | Theme is presentation (ADR-15) |
 | `support/qr` | out → defender | — | Sole user |
 | `support/media` | out → files package (until public: tenancy) | — | Sole user |
 | `support/xlsx` | out → data-xlsx codec (or stage) | — | No importer |
@@ -197,7 +199,7 @@ Actions: **keep** (same place), **move** (new path, same content), **merge**, **
 | `testdata/core-v2`, `testdata/fakeauth` | move | `testing/fixtures/` | Fixtures |
 | `installer/*` | move | `internal/installer` | Not public API |
 | `resources/lang/*` | keep | same (core keys only) | Core's messages |
-| `resources/js`, `resources/styles`, `resources/inertia`, `resources/brand` | out → ui-react (pages and shell layouts → workspace) | — | Kit and shell |
+| `resources/js`, `resources/styles`, `resources/inertia`, `resources/brand` | out → ui-react (shell layouts too; default pages become described pages in `ui/corepages`) | — | Kit |
 
 ### 4.2 `contracts/`
 
@@ -221,8 +223,8 @@ Actions: **keep** (same place), **move** (new path, same content), **merge**, **
 | `search.go` | split | provider, searcher → `contracts/search`; index deleted | Index unused |
 | `files.go` | replace | `contracts/files` (new shape); old → stage `files` | Subject-based |
 | `localisation.go` | split | locale resolver → `i18n`; `Translator` deleted; `Regional` → `blocks/regional` | Goravel Lang |
-| `help.go` | split | item type → `ui.Help`; registry, reader, tenant owner status → out → workspace / tenancy | Shell |
-| `workspace.go` | out → workspace | — | Shell |
+| `help.go` | split | item type → `ui.Help`; reader → `ui/corepages`; tenant owner status → out → tenancy | Shell is configuration |
+| `workspace.go` | split | launcher items → `ui.Navigation`; preferences → `settings`; tenants → `tenancy`; actors → `security.Accounts` | No workspace contract (ADR-15) |
 | `read_sources.go`, `data_schema.go`, `data.go` | merge | `data` | One mechanism |
 | `reports.go` | stage | `reports` | No user; a report is a `data.Source` consumer |
 | `purge.go`, `retained_tables.go` | merge | `module` (`Purger`, `PurgeReport`); tenancy-side types → out → tenancy | Lifecycle |
@@ -258,6 +260,20 @@ Actions: **keep** (same place), **move** (new path, same content), **merge**, **
 | `internal/exportnames` | keep | `module/internal/exportnames` | Name rules for Node |
 | `README.md` | rewrite | `docs/guide/modules.md` | — |
 
+### 4.3a `workspace/` (ADR-15: no workspace package)
+
+| Current | Action | New place | Reason |
+|---|---|---|---|
+| `workspace/database/migrations` (`workspace_pins`, `workspace_visits`, `workspace_settings`) and `migrations/tenant` (`member_workspace_*`) | replace | setting definitions `ui.pins`, `ui.recent`, `ui.theme`, `ui.dock`, `ui.sidebar`, `ui.table.*`, `ui.home.layout` at user and organisation levels in `core_settings`; one-time migration copies rows, then drops the six tables at v1.0.0 | Preferences are settings |
+| `workspace/usecases/workspace.go` (home, apps, search fallback, pins, visits) | split | `ui/corepages` (pages) and `settings` (values) | — |
+| `workspace/http/controllers`, `workspace/providers/routes.go` | replace | routes of `ui/corepages`; preference writes go through `settings.Writer` | — |
+| `workspace/providers/help*.go`, `help_articles/` | move | `ui/corepages` (reader); articles stay as core's own `ui.Help` items | — |
+| `workspace/registry.go`, `catalogue.go`, `compare.go` | replace | `ui.Navigation` and `ui.Areas` | Generic points |
+| `workspace/domain` | delete | — | Used only by the above |
+| `workspace/workspacetest` | merge | `testing/fakes` | — |
+| Tenant switch route (`/workspace/tenant`) | out → tenancy | `ui.ShellItem` in region `top_bar` | Tenancy specifics |
+| `PlaceholderAbility = "access.dashboard.view"` | delete | `core.home.view` declared by core | No foreign permission |
+
 ### 4.4 `database/`, `authz/`, `facades/`
 
 | Current | Action | New place | Reason |
@@ -267,7 +283,7 @@ Actions: **keep** (same place), **move** (new path, same content), **merge**, **
 | `database/pool.go` (`LandlordPool`) | split | pool settings keep; landlord pool → out → tenancy | — |
 | `database/account_foreign_keys.go` | out → tenancy | — | One-off retrofit |
 | `database/paging.go` | replace | `database/keyset.go` | Keyset |
-| other `database/*.go`, `database/migrations/*` | keep | same (+ `core_events`, `core_event_deliveries`, `core_idempotency`, `core_data_runs`) | — |
+| other `database/*.go`, `database/migrations/*` | keep | same (+ `core_settings`, `core_events`, `core_event_deliveries`, `core_idempotency`, `core_data_runs`) | — |
 | `authz/permissions.go` | keep, slim | `authz/gate.go` | No `http`/`module` imports |
 | `authz/seed_permissions.go`, `prune_permissions.go` | delete | `security.Catalogue` (SQL → out → defender) | Core must not write defender tables |
 | `authz/permissionset/*` | keep | same | — |
@@ -285,13 +301,15 @@ Actions: **keep** (same place), **move** (new path, same content), **merge**, **
 | `security.go`, `static.go`, `api_artifact.go`, `audit.go` (correlation part), `log.go`, `queryaudit.go` | split | `http/middleware`, `observe` | One concern each |
 | `audit.go` (`Audit`) | move | `facades.Audit()` | Port call |
 | `form.go`, `navigation.go` (flash, `LocalPath`), `validation.go` | merge | `http/form` | — |
-| `navigation.go` (`Pager`, `Pagination`) | out → workspace / kit | — | Kit DTO |
+| `navigation.go` (`Pager`, `Pagination`) | out → ui-react | — | Kit DTO |
 | `identity.go` | merge | `http/middleware` (`Scope`) | Sets `scope` |
 | `bearer.go` | out → api package | — | Tokens |
 | `entitlements.go` | keep | `http/middleware` | Module gate |
 | `i18n.go`, `i18n_catalogues.go`, `labels.go`, `presentation.go` | move | `i18n` | Not HTTP |
-| `inertia.go`, `frontend.go`, `client_routes.go` | split | neutral page render → `ui/transport`; shell framing → out → workspace | — |
-| `workspace.go`, `workspace_counter.go`, `help.go`, `support.go`, `app.go`, `brand_icons.go`, `public.go` | out → workspace (support → stage) | — | Shell |
+| `inertia.go`, `frontend.go`, `client_routes.go` | split | neutral page render → `ui/transport`; shell framing → `ui` shells and areas | — |
+| `workspace.go`, `workspace_counter.go`, `help.go`, `app.go`, `public.go` | split | framing → `ui` shells; counters → `ui.ShellItem.Data`; help → `ui/corepages`; host-organisation view → tenancy | ADR-15 |
+| `brand_icons.go` | out → ui-react | — | Presentation |
+| `support.go` | stage | `support` | Module-specific |
 | `register.go`, `register_query.go`, `calendar_setup.go` | stage | `directory`, `reference` | Module helpers |
 | `public_form.go` | stage | `customfields` | Uses `blocks/fields`; no core need |
 | `csv.go` | merge | `data/csv` | Export path |

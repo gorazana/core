@@ -179,7 +179,7 @@ Result: works at the binding level, breaks in eight named places.
 
 - The OIDC package provides `security.identity` and `security.permissions` (and optionally `security.catalogue`, `security.accounts`) at version 1, and passes `securitytest.Identity` and `securitytest.Permissions`.
 - Sign-in URL: the package registers route key `auth.login`. Core and the shell redirect to the key.
-- No permission in core names a module. The shell package owns `workspace.home.view`.
+- No permission in core names a module. Core's default home declares `core.home.view`.
 - `Accounts.Invite` carries no secret; each provider proves identity its own way.
 - `protected: true` in the OIDC package's manifest prevents accidental removal.
 - `gorazana add <any path>`; no alias table for identity.
@@ -210,7 +210,8 @@ Result: fails. A second kit would need changes to core, the installer, every pac
 1. ui-vue implements every `std.*` type and passes `ui/conformance`.
 2. It ships an installer that writes `config/ui.go` (`kit: "vue"`), its front-end tooling and its client manifest. Core's tooling calls the kit's installer through one neutral contract and holds no kit name.
 3. Packages described with `std.*` render unchanged. A package using a kit-specific type declares it (`ui.special: {"react": […]}`); install on a Vue app reports exactly which pages are missing.
-4. The shell package has a neutral description (navigation, widgets, help points) and one front-end per kit, shipped by the kit.
+4. Shells are `std.shell.*` types chosen per area in `config/ui.go`; ui-vue renders them. Preferences, pins and dashboards are settings, so they carry over unchanged when the kit changes.
+5. A product needing its own shell ships a product package with the shell type and one renderer per kit it supports; module pages do not change (ADR-15).
 
 Result: works with no change to core or to `std.*`-only packages.
 

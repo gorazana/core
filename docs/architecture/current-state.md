@@ -59,8 +59,8 @@ Sizes are lines of Go including tests. Layer is the layer the package belongs to
 | `uihttp/` | 1,749 | Serves the `ui` contract over Inertia | `goravel/inertia`, Gate | `ui`, `module`, `http` | Keep as the transport adapter |
 | `ui/`, `ui/codegen` | 5,497 | Page description contract, compiler, TypeScript generator | none | none | Keep. Neutral |
 | `ui/examples`, `ui/verification` | ~800 | Reference fixture and Node check | — | — | Move under `testing/` |
-| `workspace/` | ~5,000 | A module inside core: launcher, pins, visits, preferences, help; 6 tables; routes | Full stack | `http`, `module`, `contracts`, `facades` | Move out to a shell package |
-| `brand/` | 1,282 | Palette, tokens, tenant stylesheet, contrast checks | none | `contracts` | Move with the shell/kit |
+| `workspace/` | ~5,000 | A module inside core: launcher, pins, visits, preferences, help; 6 tables; routes | Full stack | `http`, `module`, `contracts`, `facades` | Dissolve: preferences → settings, shell → `ui` shells and the kit, pages → core default pages (ADR-15) |
+| `brand/` | 1,282 | Palette, tokens, tenant stylesheet, contrast checks | none | `contracts` | Brand values → organisation settings; tokens and stylesheet → kit (`ui.theme`) |
 | `resources/js`, `resources/styles` | ~15,700 TS | 49 React component families, shell layouts, pages | — | — | Move to ui-react (already copied there, already diverged) |
 | `resources/lang`, `resources/brand` | — | Core catalogues; tokens and 68 icons | — | — | Keep core's own messages; tokens and icons go to the kit |
 | `routes/` | 112 | Welcome, theme, static and brand routes | Goravel route | `module` | Keep fallback and static; theme and brand go with the shell |
@@ -107,7 +107,7 @@ Counts are non-test uses in core / defender / tenancy / native.
 |---|---|---|---|---|
 | `access.go` | 5 `security.*`, 5 `access.*`, `directory.account_links` | Mixed | 154/381/64/1 | Keep a neutral `security` core; move SSO, sign-in options, member accounts, auto-accounts to defender |
 | `tenancy.go` | 9 `tenancy.*` | Mixed | 93/99/207/8 | Keep scope, stores, organisations; move licensing, platform site, snapshots, restores to tenancy |
-| `workspace.go` | 5 `workspace.*` | Shell | 209/45/22/0 | Moves with the shell package |
+| `workspace.go` | 5 `workspace.*` | Shell | 209/45/22/0 | Split into `ui.Navigation`, settings, tenancy and security (ADR-15) |
 | `settings.go` | 3 `settings.*` | Neutral | 34/16/0/0 | Keep reader and definition; move organisation profile out |
 | `licensing.go` | `licensing.entitlements` | Neutral | 25/0/0/0 | Keep as a small optional `entitlement` port |
 | `audit.go` | `audit.writer`, `audit.reader` | Neutral | 20/78/32/0 | Keep the writer; reader is dead |
@@ -116,7 +116,7 @@ Counts are non-test uses in core / defender / tenancy / native.
 | `search.go` | 2 | Mixed | 16/18/0/0 | Keep provider registration; `SearchIndex` is dead |
 | `files.go` | 4 `files.*` | Mixed | 4/0/0/0 | Only `FilePolicy` is used. Replace with a subject-based attachment port |
 | `localisation.go` | 3 | Partial Goravel duplicate | 31/13/11/0 | Keep the locale resolver; translate through Goravel Lang |
-| `help.go` | 3 | Shell | 52/38/54/0 | Extension point stays; types move with the shell |
+| `help.go` | 3 | Shell | 52/38/54/0 | Extension point stays (`ui.Help`); reader becomes a default page |
 | `read_sources.go`, `data_schema.go` | `read_sources.registry` | Neutral | 73/52/77/0 | Merge into `data` |
 | `data.go` | `data.registry` | Module (Data) | 0/69/0/0 | Merge the import/export shapes into `data`; connectors are dead |
 | `purge.go`, `retained_tables.go` | `tenancy.module_purges` | Neutral tooling | 40/0/35/0 | Keep, renamed to the lifecycle package |
@@ -256,7 +256,7 @@ Severity: **B** blocker (the goal cannot be met without it), **M** major, **m** 
 | G-110 | Core still ships the React kit: 49 component families, layouts, pages, styles; ui-react holds a copy that has diverged in about 62 files | `resources/js/*`; `embed.go:21` | B | Delete from core once ui-react publishes them (R-21) |
 | G-111 | Type ids are kit-named (`react.column.text`). A module described for React cannot render on another kit | ui-react `contract/catalog.go:9-12` | B | Standard vocabulary `std.*` in core; kits implement it; kit extras stay namespaced (R-21) |
 | G-112 | Core tooling knows the kit: `DefaultUIKit = "react"`, scaffold writes `ui: {"react": {}}`, stubs depend on React and Vite | `console/moduletools/catalogue/ui.go:17,114-116`; `cmd/gorazana/newpackage_manifest.go:63`; `stubs/package.json` | M | Kit is app configuration; stubs for the front end come from the kit installer (R-21) |
-| G-113 | The workspace shell (a module with six tables) lives in core and in `core/http` | `workspace/*`; `http/workspace.go`; `http/inertia.go:95-830` | B | Move to a shell package (R-22) |
+| G-113 | The workspace shell (a module with six tables) lives in core and in `core/http` | `workspace/*`; `http/workspace.go`; `http/inertia.go:95-830` | B | No workspace package: preferences become settings, shells a kit-rendered `ui` family chosen per area, launcher and help default described pages (R-22, ADR-15) |
 | G-114 | Described pages appear not to receive their owner's message catalogue (component is always `kit/DescribedPage`) | `uihttp/response.go:~111`; `http/i18n.go:47-51`; ui-react `src/renderers/context.tsx:14` (read, not run) | M | The adapter passes the page owner to the i18n prop; add a test (R-21) |
 | G-115 | The UI contract is still "explicitly prerelease" and has no kit conformance fixtures that are kit-neutral | `ui/doc.go:6-9`; ui-react fixtures use `react.*` ids | M | Freeze schema v1 at core v1.0.0; neutral conformance fixtures in core (R-21) |
 | G-116 | ui-react compiles against core v0.3.0; core is at v0.6.0 | ui-react `go.mod:5` | M | Kit follows core minors; CI matrix (R-21) |

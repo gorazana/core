@@ -18,6 +18,6 @@ One short record per significant choice of the phase 1 review. Status of all rec
 | [12](12-observability.md) | Goravel telemetry, scope-carried correlation, health checks |
 | [13](13-targets-and-sync.md) | Targets declare capabilities; sync is a package on the event log |
 | [14](14-ui.md) | Standard UI vocabulary in core; kits own everything visual |
-| [15](15-shell-extraction.md) | The workspace shell becomes a package |
+| [15](15-shell.md) | No workspace package: preferences are settings, the look is the kit, the shell is configured per product |
 | [16](16-tooling.md) | One lifecycle engine |
 | [17](17-stability.md) | Public surface snapshot; breaking changes batched into v1.0.0 |

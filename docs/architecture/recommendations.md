@@ -36,7 +36,7 @@ WP-B Kernel ──────────► WP-C Module kernel ─────
 | WP-D Mechanisms | core implementation (can split in three: events, data, jobs+observe) | WP-B, WP-C | none (additive) |
 | WP-E Neutral core | core implementation | WP-C | defender, tenancy (take back their contracts) |
 | WP-F Ports and scope | core + defender + tenancy lanes together | WP-B, WP-D, WP-E | defender, tenancy, native |
-| WP-G UI and shell | A3 (ui-react) + core | WP-C, WP-F | ui-react, defender, tenancy, new workspace package |
+| WP-G UI and shell | A3 (ui-react) + core | WP-C, WP-F | ui-react, defender, tenancy, product packages |
 | WP-H Tooling and release | C1 (CLI), B3 (release) | PR #3 merged; all others for R-27 | all |
 
 ## 2. Must
@@ -57,7 +57,7 @@ WP-B Kernel ──────────► WP-C Module kernel ─────
 | R-17 | Fakes for 9 of about 70 bindings; no contract suites for neutral ports | `testing/fakes` with one fake per port and mechanism; `contracttest` suites; neutral `featuretest` | A package is testable alone; providers prove conformance | M | Low | G-080, G-170, G-171, G-173 |
 | R-20 | No architecture tests; CI lacks race, lint, vulnerability and API checks | Implement `architecture-tests.md`; add `-race`, `staticcheck`, `govulncheck`, API snapshot job | The rules hold after this review is forgotten | M | Low. Start in report-only mode | G-078, G-158, G-172 |
 | R-21 | Kit content in core; kit-named type ids; kit name in tooling | `ui/std`, `ui/conformance`; kit selection by config; remove `resources/js`, styles, tokens, React stubs from core after ui-react publishes them; owner catalogue passed to described pages; freeze schema v1 | A second kit is possible; core has no front-end code | L | High: defender and tenancy pages import `@core/*` today | G-110, G-111, G-112, G-114, G-115, G-116, G-117 |
-| R-22 | The shell is a module inside core | Extract `gorazana/workspace` (launcher, preferences, pins, help, theme, `brand`); core keeps navigation, widget, help, search points | Core has no feature tables; headless and alternative shells possible | L | High: 52 sibling files call `corehttp.WorkspacePage/Frame`. Shim in the workspace package | G-113, G-118 |
+| R-22 | The workspace shell is a module inside core: six preference tables, launcher, help, framing, theme | No workspace package (ADR-15). Preferences, pins and dashboard layouts become settings in `core_settings` with a level chain (installation → organisation → user, extensible); shells become a `ui` family (`std.shell.workspace`, `public`, `focus`) rendered by kits and chosen per area in `config/ui.go`; regions filled through `ui.ShellItems`; default pages (`core.home`, `apps`, `help`, `search`, `preferences`) described with `std.*` and switchable off; theme through kit capability `ui.theme`; products with unique shells ship a product package | Core has no feature tables; any product can have its own shell without forking; module pages are portable across products | L | Medium: 52 sibling files call `corehttp.WorkspacePage/Frame` (forwarding shim through v0.9); ui-react must open its plugin model | G-090, G-113, G-118 |
 | R-27 | `upgrade-package` cannot carry packages across the v1.0.0 batch | Versioned rule table (package moves, symbol and call rewrites, binding renames, manifest v1→v2, facade imports); accept `--to v1`; report what it cannot rewrite | Breaking changes become a command, not a week | M | Low | G-176 |
 
 ## 3. Should
@@ -67,7 +67,7 @@ WP-B Kernel ──────────► WP-C Module kernel ─────
 | R-06 | No lifecycle hooks | Optional `Installer`, `Upgrader`, `Remover`, `Activator`, `Purger` interfaces; engine calls them through an Artisan command; per-module data version in the lock | Modules can set up, migrate data and clean up | M | Low | G-003, G-004 |
 | R-13 | Files, audit, notifications, search are large unused ports or missing | Small ports on `subject.Ref` (`files.Attachments`, `audit.Recorder`, `notify.Notifier`, `search.Provider`); core defaults (audit → log line; search → fan-out) | A file on any record; no silent loss of audit entries | M | Low | G-096, G-098 |
 | R-14 | Two log fields; no metrics, traces or health | `observe` on Goravel telemetry; scope fields in logs; spans for HTTP, jobs, events, data; `core.health` point; `/healthz`, `/readyz` | Operable at many nodes | M | Low | G-010, G-133, G-134, G-135, G-136 |
-| R-15 | Settings have no reader; entitlement is a fat interface | Default settings reader; scopes renamed; `Secret` flag; `entitlement.Checker` with two questions; default "all enabled" | A bare app has working settings; per-organisation switches are a small port | S | Low | G-004, G-090, G-091, G-092 |
+| R-15 | Settings have no reader or store; entitlement is a fat interface | Settings mechanism in core with reader, writer and a default store (`core_settings`), level chain installation → organisation → user extensible through `settings.Levels`; `Personal` and `Secret` flags; `entitlement.Checker` with two questions, default "all enabled"; optional settings package (admin screens, history, secret back ends) and features package (entitlement store) | A bare app has working settings and user preferences; teams or other levels plug in; per-organisation switches are a small port | M | Low | G-004, G-090, G-091, G-092 |
 | R-16 | External API pieces live in core | New `gorazana/api` package: tokens, bearer middleware, webhooks, OpenAPI from registered routes, REST over `data` sources and targets; core keeps the `security.Identity` port it plugs into | External integration is an extension | M | Low (no public user of `OpenAPI`) | G-030, G-100 |
 | R-18 | Modes are names; sync is a proof on its own tables | `target.Capability`; targets registered through the module list; device features as host capabilities; sync package as an event listener; move `core/outbox` out | Server and native share mechanisms | M (core), L (sync package) | Medium for native | G-056, G-059, G-097, G-120 … G-124 |
 | R-19 | Two lifecycle engines; starter leftovers; CLI dependencies in core's `go.mod` | After PR #3: one engine, `gorazana update <package>`, delete `moduleops`, `setup`, `starter:*`; CLI to its own module at v1.0.0 | About 18,000 lines less; one path to test | L | Medium; needs lane C1 | G-005, G-006, G-013, G-159, G-179 |
@@ -93,7 +93,7 @@ WP-B Kernel ──────────► WP-C Module kernel ─────
 | 4 | R-09, R-10, R-11, R-14, R-17 (fakes for new mechanisms) | Additive mechanisms; can run in parallel lanes |
 | 5 | R-01, R-02 | Now that packages can define their own points, business content can leave |
 | 6 | R-12, R-08, R-13, R-15, R-06, R-17 (ports) | Port changes that defender, tenancy and native must follow together |
-| 7 | R-21, R-24, then R-22 | UI vocabulary first, then the shell move |
+| 7 | R-15 (settings store), R-21, R-24, then R-22 | Settings store and UI vocabulary first, then shells, areas and default pages |
 | 8 | R-16, R-18, R-23, R-28, R-19, R-26, R-25 | Clean-up that depends on earlier steps and on PR #3 |
 | 9 | R-27, R-20 (enforcing), v1.0.0 | Rule table complete; deprecated code removed |
 
@@ -107,7 +107,7 @@ WP-B Kernel ──────────► WP-C Module kernel ─────
 6. **R-07** One error model, one scope value, one subject reference.
 7. **R-10** One streaming data mechanism for exports, reports and imports.
 8. **R-04 + R-05** Versioned capabilities and a single manifest.
-9. **R-21 + R-22** Standard UI vocabulary; kit and shell leave core.
+9. **R-21 + R-22** Standard UI vocabulary and configurable shells; the kit renders, preferences become settings, products choose their shell.
 10. **R-20 + R-27** Architecture tests in CI and an upgrade tool that carries packages to v1.0.0.
 
 ## 7. Decisions for the owner
@@ -115,7 +115,7 @@ WP-B Kernel ──────────► WP-C Module kernel ─────
 | # | Decision | Recommended answer | If the answer is no |
 |---|---|---|---|
 | D-1 | May business and feature contracts leave core now, parked in `docs/contracts-staging/` until an owning package is public? | **Yes.** Staging keeps the text; nothing is lost | R-01 shrinks to deleting dead code; core keeps owning other modules' contracts and the goal is not met |
-| D-2 | Extract the workspace shell to a `gorazana/workspace` package? | **Yes**, late in the plan, with a shim | Core keeps six feature tables and the `http` ↔ `workspace` knot; R-22 dropped, R-23 limited |
+| D-2 | **Revised.** Instead of a `gorazana/workspace` package: preferences, pins and dashboards become core settings; the shell becomes a typed, kit-rendered frame chosen per area and product; default pages stay in core as described pages (ADR-15). Accept? | **Yes** | Keep the six workspace tables and the fixed shell in core; a product needing another shell must fork core's shell code |
 | D-3 | Rename existing `tenant_id` columns to `organisation_id` at v1.0.0? | **Yes**, with a generated migration, while installed bases are small | Keep the physical name behind `database.OrganisationColumn`; the word stays in schemas only |
 | D-4 | Keep numeric ids for actors and organisations? | **Yes** (`uint64` named types) | Opaque string ids: every table and signature changes; add at least one L work package |
 | D-5 | Replace the five `security.*` bindings with four realm-free ports at v1.0.0 (aliases through v0.9)? | **Yes** | Keep the five; landlord/tenant realms and password-shaped provisioning stay public API for all of 1.x |
@@ -123,6 +123,6 @@ WP-B Kernel ──────────► WP-C Module kernel ─────
 | D-7 | Move the CLI to its own Go module at v1.0.0, after PR #3? | **Yes** | Apps keep the CLI's terminal libraries in their module graph |
 | D-8 | Delete the 24 Goravel facade re-exports from `core/facades`? | **Yes**, once the binding override is verified | Keep them, generated from Goravel's list and tested for parity |
 | D-9 | Which unpublished packages exist and will be published (jobs, settings, audit, files, notifications, search, licensing, directory)? | Needed as input. The plan assumes their neutral part becomes a core default and the rest stays theirs | Without the list, staging destinations are guesses |
-| D-10 | New first-party packages: `workspace`, `api`, `sync` (and a home for XLSX and media)? | **Yes** to all three; XLSX as a small codec package; media with the files package | The content stays in core or is deleted |
+| D-10 | New first-party packages: `api` and `sync` (and a home for XLSX and media)? No `workspace` package (see D-2) | **Yes** to both; XLSX as a small codec package; media with the files package | The content stays in core or is deleted |
 | D-11 | Is v0.7 … v0.9 additive with v0.9 as release candidate, and v1.0.0 the only breaking release of the 1.x line? | **Yes** (matches the README policy) | Breaking minors; the upgrade tool must then support minor-to-minor rules |
 | D-12 | Move process records (evidence, phase proofs, lead notices) out of the core repository? | **Yes**, to a records repository | They keep shipping in the module archive |
