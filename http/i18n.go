@@ -26,6 +26,14 @@ type I18nView struct {
 	Messages     map[string]string `json:"messages"`
 }
 
+func requestRegional(ctx context.Context) contracts.Regional {
+	if resolver, err := facades.Resolve[contracts.LocaleResolver](contracts.LocaleResolverBinding); err == nil && resolver != nil {
+		return resolver.Resolve(ctx)
+	}
+	catalogues, _ := readCatalogueMessages()
+	return catalogueRegional(ctx, catalogues)
+}
+
 // pageI18n uses registered catalogues when Localisation is not installed.
 // Translator and locale resolver bindings remain independently authoritative.
 func pageI18n(ctx contractshttp.Context, component string, ownerKeys []string) *I18nView {

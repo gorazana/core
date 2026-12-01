@@ -1,6 +1,7 @@
 package http
 
 import (
+	"context"
 	"testing"
 
 	"github.com/stretchr/testify/mock"
@@ -20,6 +21,8 @@ func TestCorrelationInstallsFreshPermissionCachePerRequest(t *testing.T) {
 		response := mockshttp.NewContextResponse(t)
 		ctx.EXPECT().Request().Return(request)
 		ctx.EXPECT().Response().Return(response)
+		ctx.EXPECT().Context().Return(context.Background())
+		ctx.EXPECT().WithContext(mock.Anything).Return()
 		request.EXPECT().Method().Return(method).Maybe()
 		request.EXPECT().Header(CorrelationHeader).Return("")
 		request.EXPECT().Next().Return()

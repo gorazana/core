@@ -12,6 +12,7 @@ import (
 	"github.com/gorazana/core/contracts"
 	coredatabase "github.com/gorazana/core/database"
 	"github.com/gorazana/core/facades"
+	"github.com/gorazana/core/kernel/scope"
 	"github.com/gorazana/core/requestmemo"
 )
 
@@ -51,6 +52,9 @@ func (*correlation) Handle(ctx contractshttp.Context) {
 	// Per-request memo of settings, locale formats and overrides (PERF-F6),
 	// installed up front for the same reason.
 	ctx.WithValue(requestmemo.ContextKey(), requestmemo.New())
+	// Keep the legacy key while making correlation available to new readers,
+	// including when a later middleware refuses the request.
+	ctx.WithContext(scope.With(ctx.Context(), scope.Scope{Correlation: id}))
 	ctx.Response().Header(CorrelationHeader, id)
 	ctx.Request().Next()
 }
