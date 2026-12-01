@@ -79,6 +79,7 @@ func readNativeContract(root string) (nativeBuildContract, error) {
 		return contract, fmt.Errorf("read Native packaging contract: %w; run %s to install the released packaging files", err, nativePackagingUpgrade)
 	}
 	if contract.Schema != 1 || contract.Wails != "v3.0.0" || contract.Go != "1.26.11" || contract.Goravel != "v1.18.0" || contract.Taskfile != "Taskfile.native.yml" || contract.RequestEnv != nativeBuildRequestEnv || contract.ArtifactsFile != nativeArtifactsFile {
+		//lint:ignore ST1005 Native is the package name; preserve the established diagnostic.
 		return contract, fmt.Errorf("Native packaging requires schema 1, Go 1.26.11, Goravel v1.18.0, Wails v3.0.0 and the fixed request/task/result paths; restore %s from the installed package or run %s", nativeContractFile, nativePackagingUpgrade)
 	}
 	for _, capability := range contract.Targets {
@@ -107,6 +108,7 @@ func readNativeContract(root string) (nativeBuildContract, error) {
 
 func (c nativeBuildContract) selectBuild(request nativeBuildRequest, hostOS, hostArch string) (nativeCapability, error) {
 	if request.Schema != 1 || request.Manager != "npm" && request.Manager != "pnpm" {
+		//lint:ignore ST1005 Native is the package name; preserve the established diagnostic.
 		return nativeCapability{}, fmt.Errorf("Native packaging requires a schema-1 request and the application's npm or pnpm manager")
 	}
 	spec, ok := nativePackageTarget(request.Target)
@@ -133,6 +135,7 @@ func (c nativeBuildContract) selectBuild(request nativeBuildRequest, hostOS, hos
 func readNativeArtifacts(stage string, request nativeBuildRequest) (nativeBuildResult, error) {
 	var result nativeBuildResult
 	if request.OutputDir != stage {
+		//lint:ignore ST1005 Native is the package name; preserve the established diagnostic.
 		return result, fmt.Errorf("Native artifact staging does not match the request")
 	}
 	if err := readNativeJSON(stage, nativeArtifactsFile, &result); err != nil {
@@ -140,12 +143,14 @@ func readNativeArtifacts(stage string, request nativeBuildRequest) (nativeBuildR
 	}
 	spec, ok := nativePackageTarget(request.Target)
 	if !ok || result.Schema != 1 || result.Target != request.Target || result.Arch != request.Arch || result.Mode != request.Mode || result.Destination != request.Destination || result.Experimental != spec.experimental || len(result.Artifacts) != 1 {
+		//lint:ignore ST1005 Native is the package name; preserve the established diagnostic.
 		return result, fmt.Errorf("Native build result does not match the requested package identity or artifact count")
 	}
 	allowed := map[string]bool{nativeArtifactsFile: true}
 	for _, artifact := range result.Artifacts {
 		applicationSigningMatches := spec.applicationSigning == "" && artifact.ApplicationSigning == nil || spec.applicationSigning != "" && artifact.ApplicationSigning != nil && *artifact.ApplicationSigning == spec.applicationSigning
 		if artifact.Format != request.Format || artifact.Format != spec.format || artifact.Signing != spec.signing || !applicationSigningMatches || !strings.HasSuffix(artifact.Path, spec.suffix) || allowed[artifact.Path] {
+			//lint:ignore ST1005 Native is the package name; preserve the established diagnostic.
 			return result, fmt.Errorf("Native artifact has an unexpected format, signing status or path %q", artifact.Path)
 		}
 		if _, err := nativeRegularFile(stage, artifact.Path); err != nil {
@@ -168,6 +173,7 @@ func readNativeArtifacts(stage string, request nativeBuildRequest) (nativeBuildR
 			return nil
 		}
 		if !allowed[filepath.ToSlash(rel)] || entry.Type()&os.ModeSymlink != 0 {
+			//lint:ignore ST1005 Native is the package name; preserve the established diagnostic.
 			return fmt.Errorf("Native output contains an undeclared or unsafe entry %q", filepath.ToSlash(rel))
 		}
 		return nil
@@ -232,9 +238,11 @@ func nativeRegularFile(root, relative string) (os.FileInfo, error) {
 	}
 	rootInfo, err := os.Lstat(root)
 	if err != nil {
+		//lint:ignore ST1005 Native is the package name; preserve the established diagnostic.
 		return nil, fmt.Errorf("Native file root must be a real directory: %w", err)
 	}
 	if !rootInfo.IsDir() || rootInfo.Mode()&os.ModeSymlink != 0 {
+		//lint:ignore ST1005 Native is the package name; preserve the established diagnostic.
 		return nil, fmt.Errorf("Native file root must be a real directory, without symlinks")
 	}
 	current := root
@@ -247,14 +255,17 @@ func nativeRegularFile(root, relative string) (os.FileInfo, error) {
 		}
 		if i == len(parts)-1 {
 			if !info.Mode().IsRegular() || info.Size() == 0 {
+				//lint:ignore ST1005 Native is the package name; preserve the established diagnostic.
 				return nil, fmt.Errorf("Native output must be a nonempty regular file")
 			}
 			return info, nil
 		}
 		if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
+			//lint:ignore ST1005 Native is the package name; preserve the established diagnostic.
 			return nil, fmt.Errorf("Native file path contains a symlink or nondirectory")
 		}
 	}
+	//lint:ignore ST1005 Native is the package name; preserve the established diagnostic.
 	return nil, fmt.Errorf("Native output path is empty")
 }
 
@@ -264,6 +275,7 @@ func readNativeJSON(root, relative string, value any) error {
 		return err
 	}
 	if info.Size() > nativeJSONLimit {
+		//lint:ignore ST1005 Native is the package name; preserve the established diagnostic.
 		return fmt.Errorf("Native JSON exceeds 64 KiB")
 	}
 	file, err := os.Open(filepath.Join(root, filepath.FromSlash(relative)))
@@ -279,6 +291,7 @@ func readNativeJSON(root, relative string, value any) error {
 		return closeErr
 	}
 	if len(data) > nativeJSONLimit || !utf8.Valid(data) {
+		//lint:ignore ST1005 Native is the package name; preserve the established diagnostic.
 		return fmt.Errorf("Native JSON must be UTF-8 and at most 64 KiB")
 	}
 	decoder := json.NewDecoder(bytes.NewReader(data))
@@ -287,6 +300,7 @@ func readNativeJSON(root, relative string, value any) error {
 		return err
 	}
 	if _, err := decoder.Token(); err != io.EOF {
+		//lint:ignore ST1005 Native is the package name; preserve the established diagnostic.
 		return fmt.Errorf("Native JSON must contain exactly one object")
 	}
 	return json.Unmarshal(data, value)
@@ -306,6 +320,7 @@ func nativeJSONValue(decoder *json.Decoder, expected reflect.Type) error {
 	switch expected.Kind() {
 	case reflect.Struct:
 		if token != json.Delim('{') {
+			//lint:ignore ST1005 Native is the package name; preserve the established diagnostic.
 			return fmt.Errorf("Native JSON requires an object")
 		}
 		fields := make(map[string]reflect.StructField)
@@ -324,15 +339,18 @@ func nativeJSONValue(decoder *json.Decoder, expected reflect.Type) error {
 			name, ok := key.(string)
 			field, exists := fields[name]
 			if !ok || !exists || seen[name] {
+				//lint:ignore ST1005 Native is the package name; preserve the established diagnostic.
 				return fmt.Errorf("Native JSON has an unknown or duplicate field %q", name)
 			}
 			seen[name] = true
 			if err := nativeJSONValue(decoder, field.Type); err != nil {
+				//lint:ignore ST1005 Native is the package name; preserve the established diagnostic.
 				return fmt.Errorf("Native JSON field %q: %w", name, err)
 			}
 		}
 		for name, needed := range required {
 			if needed && !seen[name] {
+				//lint:ignore ST1005 Native is the package name; preserve the established diagnostic.
 				return fmt.Errorf("Native JSON is missing required field %q", name)
 			}
 		}
@@ -340,6 +358,7 @@ func nativeJSONValue(decoder *json.Decoder, expected reflect.Type) error {
 		return err
 	case reflect.Slice:
 		if token != json.Delim('[') {
+			//lint:ignore ST1005 Native is the package name; preserve the established diagnostic.
 			return fmt.Errorf("Native JSON requires an array")
 		}
 		for decoder.More() {
@@ -351,18 +370,22 @@ func nativeJSONValue(decoder *json.Decoder, expected reflect.Type) error {
 		return err
 	case reflect.String:
 		if _, ok := token.(string); !ok {
+			//lint:ignore ST1005 Native is the package name; preserve the established diagnostic.
 			return fmt.Errorf("Native JSON requires a string")
 		}
 	case reflect.Bool:
 		if _, ok := token.(bool); !ok {
+			//lint:ignore ST1005 Native is the package name; preserve the established diagnostic.
 			return fmt.Errorf("Native JSON requires a boolean")
 		}
 	case reflect.Int:
 		number, ok := token.(json.Number)
 		if !ok {
+			//lint:ignore ST1005 Native is the package name; preserve the established diagnostic.
 			return fmt.Errorf("Native JSON requires an integer")
 		}
 		if _, err := strconv.Atoi(string(number)); err != nil {
+			//lint:ignore ST1005 Native is the package name; preserve the established diagnostic.
 			return fmt.Errorf("Native JSON requires an in-range integer")
 		}
 	default:

@@ -572,6 +572,7 @@ func (m *manager) verifyPins() error {
 	}
 	if selected.Version != frameworkVersion || selected.Replace != nil &&
 		(selected.Replace.Path != frameworkPath || selected.Replace.Version != frameworkVersion) {
+		//lint:ignore ST1005 Goravel is the framework name; preserve the established diagnostic.
 		return fmt.Errorf("Goravel framework must remain exactly %s without a local or fork replacement", frameworkVersion)
 	}
 	raw, err := os.ReadFile(m.goModPath())
@@ -592,6 +593,7 @@ func (m *manager) verifyPins() error {
 	if !m.goBaselineSet {
 		m.goDirective, m.toolchainDirective, m.goBaselineSet = goFile.Go.Version, toolchain, true
 	} else if m.goDirective != goFile.Go.Version || m.toolchainDirective != toolchain {
+		//lint:ignore ST1005 Go is the language and toolchain name; preserve the established diagnostic.
 		return fmt.Errorf("Go directives changed from go %s / toolchain %q to go %s / toolchain %q; update the app toolchain explicitly before adding this package", m.goDirective, m.toolchainDirective, goFile.Go.Version, toolchain)
 	}
 	return nil

@@ -133,6 +133,7 @@ func ReconcileOwnership(root string, changes map[string][]byte) (raw []byte, unc
 			continue
 		}
 		if next == nil {
+			//lint:ignore ST1005 Core is the product name; preserve the established diagnostic.
 			return nil, nil, fmt.Errorf("Core upgrade would delete required managed UI file %s; preserve the kit file or select a compatible Core release", name)
 		}
 		current, _, err := readSource(root, name)

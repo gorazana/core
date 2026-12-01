@@ -138,7 +138,7 @@ func (w *failureWriter) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 }
 
 func (w *failureWriter) CloseNotify() <-chan bool {
-	if n, ok := w.ResponseWriter.(http.CloseNotifier); ok {
+	if n, ok := w.ResponseWriter.(interface{ CloseNotify() <-chan bool }); ok {
 		return n.CloseNotify()
 	}
 	return make(chan bool)

@@ -254,6 +254,7 @@ func Use(ctx context.Context, options Options) (Result, error) {
 	}
 	raw, err := p.command(ctx, "node", "--input-type=module", "--eval", validateInstalledScript)
 	if err != nil {
+		//lint:ignore ST1005 React is the kit name; preserve the established diagnostic.
 		return result, fmt.Errorf("React package preparation or module binding validation failed; allow the pinned package's normal prepare script under your existing npm/pnpm policy, then retry: %w", err)
 	}
 	packageRoot, err := installedPackageRoot(stage, ReactPackage)
@@ -358,12 +359,15 @@ func Use(ctx context.Context, options Options) (Result, error) {
 		return result, err
 	}
 	if finalModule.Module == nil || finalModule.Module.Mod.Path != module.Module.Mod.Path || !maps.Equal(replacementIdentity(module), replacementIdentity(finalModule)) {
+		//lint:ignore ST1005 React is the kit name; preserve the established diagnostic.
 		return result, fmt.Errorf("React preparation changed the application's module path or replacement configuration")
 	}
 	if requiredVersion(finalModule, corecompat.ModulePath) != coreVersion {
+		//lint:ignore ST1005 React is the kit name; preserve the established diagnostic.
 		return result, fmt.Errorf("React preparation changed the application's pinned Core version")
 	}
 	if requiredVersion(finalModule, ReactModule) != goVersion {
+		//lint:ignore ST1005 React is the kit name; preserve the established diagnostic.
 		return result, fmt.Errorf("React preparation changed the verified React module version during its build")
 	}
 	if err = verifyNPMLock(stage, manager, selection.Commit); err != nil {
@@ -456,6 +460,7 @@ func installationCoreVersion(f *modfile.File, publicationVersion string) (string
 		}
 	}
 	if local == nil || local.New.Version != "" {
+		//lint:ignore ST1005 Core is the product name; preserve the established diagnostic.
 		return "", fmt.Errorf("Core v0.0.0 is only supported with a recorded local publication and local replacement")
 	}
 	if local.Old.Version != "" {
@@ -527,6 +532,7 @@ func (p *preparation) preflightTools(ctx context.Context) error {
 		return err
 	}
 	if strings.TrimSpace(string(raw)) != "go1.26.11" {
+		//lint:ignore ST1005 React is the kit name; preserve the established diagnostic.
 		return fmt.Errorf("React kit preparation requires Go 1.26.11 on PATH, found %s", strings.TrimSpace(string(raw)))
 	}
 	raw, err = p.command(ctx, "go", "env", "GOFLAGS")
@@ -543,6 +549,7 @@ func (p *preparation) preflightTools(ctx context.Context) error {
 	}
 	node := strings.TrimSpace(string(raw))
 	if !semver.IsValid(node) || semver.Compare(node, "v22.12.0") < 0 {
+		//lint:ignore ST1005 React is the kit name; preserve the established diagnostic.
 		return fmt.Errorf("React kit requires Node >=22.12.0, found %q", node)
 	}
 	raw, err = p.command(ctx, p.manager, "--version")
@@ -575,6 +582,7 @@ func (p *preparation) preflightTools(ctx context.Context) error {
 	}
 	for _, name := range []string{"types", "glyphs", "typecheck", "build"} {
 		if value, ok := scripts[name].(string); !ok || strings.TrimSpace(value) == "" {
+			//lint:ignore ST1005 React is the kit name; preserve the established diagnostic.
 			return fmt.Errorf("React installation requires the application's %s script for verification", name)
 		}
 	}
@@ -622,6 +630,7 @@ func verifyPeers(root string, manifest Manifest) error {
 			return err
 		}
 		if err = corecompat.Check(name, requirement, pkg.Version); err != nil {
+			//lint:ignore ST1005 React is the kit name; preserve the established diagnostic.
 			return fmt.Errorf("React peer %s requires %s, installed %s; update its application dependency range before retrying", name, requirement, pkg.Version)
 		}
 	}
@@ -641,6 +650,7 @@ func (p *preparation) verifyGoRevision(ctx context.Context) (string, error) {
 		return "", fmt.Errorf("read resolved React Go identity: %w", err)
 	}
 	if resolved.Path != ReactModule || !semver.IsValid(resolved.Version) || resolved.Replace != nil || resolved.Origin.VCS != "git" || strings.TrimSuffix(resolved.Origin.URL, ".git") != strings.TrimSuffix(ReactRepository, ".git") || resolved.Origin.Hash != ReactCommit {
+		//lint:ignore ST1005 Go is the language and toolchain name; preserve the established diagnostic.
 		return "", fmt.Errorf("Go did not verify the same full React commit %s used by npm/pnpm", ReactCommit)
 	}
 	f, err := readModule(p.root)
