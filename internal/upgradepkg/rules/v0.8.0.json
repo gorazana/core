@@ -1,0 +1,955 @@
+{
+  "release": "v0.8.0",
+  "rules": [
+    {
+      "id": "v0.8.0-step5-stage-contracts-action-adapter-registry",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "ActionAdapterRegistry",
+      "change": "./contracts.ActionAdapterRegistry: removed",
+      "replacement": "Manually migrate workflow state, assignments, action adapters and error handling using the preserved design in docs/contracts-staging/workflow/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#workflow",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-contracts-action-adapter-registry-binding",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "ActionAdapterRegistryBinding",
+      "change": "./contracts.ActionAdapterRegistryBinding: removed",
+      "replacement": "Manually migrate workflow state, assignments, action adapters and error handling using the preserved design in docs/contracts-staging/workflow/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#workflow",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-contracts-assign-ability",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "AssignAbility",
+      "change": "./contracts.AssignAbility: removed",
+      "replacement": "Manually migrate workflow state, assignments, action adapters and error handling using the preserved design in docs/contracts-staging/workflow/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#workflow",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-contracts-assign-account",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "AssignAccount",
+      "change": "./contracts.AssignAccount: removed",
+      "replacement": "Manually migrate workflow state, assignments, action adapters and error handling using the preserved design in docs/contracts-staging/workflow/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#workflow",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-contracts-assign-organisation",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "AssignOrganisation",
+      "change": "./contracts.AssignOrganisation: removed",
+      "replacement": "Manually migrate workflow state, assignments, action adapters and error handling using the preserved design in docs/contracts-staging/workflow/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#workflow",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-contracts-assign-position",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "AssignPosition",
+      "change": "./contracts.AssignPosition: removed",
+      "replacement": "Manually migrate workflow state, assignments, action adapters and error handling using the preserved design in docs/contracts-staging/workflow/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#workflow",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-contracts-assign-site",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "AssignSite",
+      "change": "./contracts.AssignSite: removed",
+      "replacement": "Manually migrate workflow state, assignments, action adapters and error handling using the preserved design in docs/contracts-staging/workflow/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#workflow",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-contracts-assign-team",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "AssignTeam",
+      "change": "./contracts.AssignTeam: removed",
+      "replacement": "Manually migrate workflow state, assignments, action adapters and error handling using the preserved design in docs/contracts-staging/workflow/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#workflow",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-contracts-assign-unit",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "AssignUnit",
+      "change": "./contracts.AssignUnit: removed",
+      "replacement": "Manually migrate workflow state, assignments, action adapters and error handling using the preserved design in docs/contracts-staging/workflow/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#workflow",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-contracts-calendar-agenda-item",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "CalendarAgendaItem",
+      "change": "./contracts.CalendarAgendaItem: removed",
+      "replacement": "Manually migrate agenda and overlay behavior using the preserved design in docs/contracts-staging/calendar/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#calendar",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-contracts-calendar-agenda-page",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "CalendarAgendaPage",
+      "change": "./contracts.CalendarAgendaPage: removed",
+      "replacement": "Manually migrate agenda and overlay behavior using the preserved design in docs/contracts-staging/calendar/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#calendar",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-contracts-calendar-agenda-query",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "CalendarAgendaQuery",
+      "change": "./contracts.CalendarAgendaQuery: removed",
+      "replacement": "Manually migrate agenda and overlay behavior using the preserved design in docs/contracts-staging/calendar/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#calendar",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-contracts-calendar-agenda-source",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "CalendarAgendaSource",
+      "change": "./contracts.CalendarAgendaSource: removed",
+      "replacement": "Manually migrate agenda and overlay behavior using the preserved design in docs/contracts-staging/calendar/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#calendar",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-contracts-calendar-agenda-sources",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "CalendarAgendaSources",
+      "change": "./contracts.CalendarAgendaSources: removed",
+      "replacement": "Manually migrate agenda and overlay behavior using the preserved design in docs/contracts-staging/calendar/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#calendar",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-contracts-calendar-agenda-sources-binding",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "CalendarAgendaSourcesBinding",
+      "change": "./contracts.CalendarAgendaSourcesBinding: removed",
+      "replacement": "Manually migrate agenda and overlay behavior using the preserved design in docs/contracts-staging/calendar/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#calendar",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-contracts-calendar-overlay",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "CalendarOverlay",
+      "change": "./contracts.CalendarOverlay: removed",
+      "replacement": "Manually migrate agenda and overlay behavior using the preserved design in docs/contracts-staging/calendar/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#calendar",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-contracts-calendar-overlay-event",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "CalendarOverlayEvent",
+      "change": "./contracts.CalendarOverlayEvent: removed",
+      "replacement": "Manually migrate agenda and overlay behavior using the preserved design in docs/contracts-staging/calendar/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#calendar",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-contracts-calendar-overlays",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "CalendarOverlays",
+      "change": "./contracts.CalendarOverlays: removed",
+      "replacement": "Manually migrate agenda and overlay behavior using the preserved design in docs/contracts-staging/calendar/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#calendar",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-contracts-calendar-overlays-binding",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "CalendarOverlaysBinding",
+      "change": "./contracts.CalendarOverlaysBinding: removed",
+      "replacement": "Manually migrate agenda and overlay behavior using the preserved design in docs/contracts-staging/calendar/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#calendar",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-contracts-content-block-field",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "ContentBlockField",
+      "change": "./contracts.ContentBlockField: removed",
+      "replacement": "Manually migrate content blocks, content links and public-site behavior using the preserved design in docs/contracts-staging/cms/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#cms",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-contracts-content-block-item",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "ContentBlockItem",
+      "change": "./contracts.ContentBlockItem: removed",
+      "replacement": "Manually migrate content blocks, content links and public-site behavior using the preserved design in docs/contracts-staging/cms/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#cms",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-contracts-content-block-type",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "ContentBlockType",
+      "change": "./contracts.ContentBlockType: removed",
+      "replacement": "Manually migrate content blocks, content links and public-site behavior using the preserved design in docs/contracts-staging/cms/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#cms",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-contracts-content-blocks",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "ContentBlocks",
+      "change": "./contracts.ContentBlocks: removed",
+      "replacement": "Manually migrate content blocks, content links and public-site behavior using the preserved design in docs/contracts-staging/cms/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#cms",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-contracts-content-blocks-binding",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "ContentBlocksBinding",
+      "change": "./contracts.ContentBlocksBinding: removed",
+      "replacement": "Manually migrate content blocks, content links and public-site behavior using the preserved design in docs/contracts-staging/cms/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#cms",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-contracts-content-link",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "ContentLink",
+      "change": "./contracts.ContentLink: removed",
+      "replacement": "Manually migrate content blocks, content links and public-site behavior using the preserved design in docs/contracts-staging/cms/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#cms",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-contracts-content-link-query",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "ContentLinkQuery",
+      "change": "./contracts.ContentLinkQuery: removed",
+      "replacement": "Manually migrate content blocks, content links and public-site behavior using the preserved design in docs/contracts-staging/cms/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#cms",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-contracts-content-links",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "ContentLinks",
+      "change": "./contracts.ContentLinks: removed",
+      "replacement": "Manually migrate content blocks, content links and public-site behavior using the preserved design in docs/contracts-staging/cms/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#cms",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-contracts-content-links-binding",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "ContentLinksBinding",
+      "change": "./contracts.ContentLinksBinding: removed",
+      "replacement": "Manually migrate content blocks, content links and public-site behavior using the preserved design in docs/contracts-staging/cms/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#cms",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-contracts-discussion-subject",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "DiscussionSubject",
+      "change": "./contracts.DiscussionSubject: removed",
+      "replacement": "Manually migrate discussion subjects, access and error handling using the preserved design in docs/contracts-staging/comments/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#comments",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-contracts-discussions",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "Discussions",
+      "change": "./contracts.Discussions: removed",
+      "replacement": "Manually migrate discussion subjects, access and error handling using the preserved design in docs/contracts-staging/comments/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#comments",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-contracts-discussions-binding",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "DiscussionsBinding",
+      "change": "./contracts.DiscussionsBinding: removed",
+      "replacement": "Manually migrate discussion subjects, access and error handling using the preserved design in docs/contracts-staging/comments/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#comments",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-contracts-err-discussion-subject",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "ErrDiscussionSubject",
+      "change": "./contracts.ErrDiscussionSubject: removed",
+      "replacement": "Manually migrate discussion subjects, access and error handling using the preserved design in docs/contracts-staging/comments/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#comments",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-contracts-err-report-access-denied",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "ErrReportAccessDenied",
+      "change": "./contracts.ErrReportAccessDenied: removed",
+      "replacement": "Manually migrate report declarations, filters, readers and access checks using the preserved design in docs/contracts-staging/reports/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#reports",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-contracts-err-workflow-conflict",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "ErrWorkflowConflict",
+      "change": "./contracts.ErrWorkflowConflict: removed",
+      "replacement": "Manually migrate workflow state, assignments, action adapters and error handling using the preserved design in docs/contracts-staging/workflow/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#workflow",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-contracts-err-workflow-denied",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "ErrWorkflowDenied",
+      "change": "./contracts.ErrWorkflowDenied: removed",
+      "replacement": "Manually migrate workflow state, assignments, action adapters and error handling using the preserved design in docs/contracts-staging/workflow/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#workflow",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-contracts-err-workflow-unknown",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "ErrWorkflowUnknown",
+      "change": "./contracts.ErrWorkflowUnknown: removed",
+      "replacement": "Manually migrate workflow state, assignments, action adapters and error handling using the preserved design in docs/contracts-staging/workflow/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#workflow",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-contracts-public-link",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "PublicLink",
+      "change": "./contracts.PublicLink: removed",
+      "replacement": "Manually migrate content blocks, content links and public-site behavior using the preserved design in docs/contracts-staging/cms/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#cms",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-contracts-public-site",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "PublicSite",
+      "change": "./contracts.PublicSite: removed",
+      "replacement": "Manually migrate content blocks, content links and public-site behavior using the preserved design in docs/contracts-staging/cms/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#cms",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-contracts-public-sites",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "PublicSites",
+      "change": "./contracts.PublicSites: removed",
+      "replacement": "Manually migrate content blocks, content links and public-site behavior using the preserved design in docs/contracts-staging/cms/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#cms",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-contracts-public-sites-binding",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "PublicSitesBinding",
+      "change": "./contracts.PublicSitesBinding: removed",
+      "replacement": "Manually migrate content blocks, content links and public-site behavior using the preserved design in docs/contracts-staging/cms/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#cms",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-contracts-report-at-least",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "ReportAtLeast",
+      "change": "./contracts.ReportAtLeast: removed",
+      "replacement": "Manually migrate report declarations, filters, readers and access checks using the preserved design in docs/contracts-staging/reports/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#reports",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-contracts-report-at-most",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "ReportAtMost",
+      "change": "./contracts.ReportAtMost: removed",
+      "replacement": "Manually migrate report declarations, filters, readers and access checks using the preserved design in docs/contracts-staging/reports/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#reports",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-contracts-report-contains",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "ReportContains",
+      "change": "./contracts.ReportContains: removed",
+      "replacement": "Manually migrate report declarations, filters, readers and access checks using the preserved design in docs/contracts-staging/reports/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#reports",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-contracts-report-date",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "ReportDate",
+      "change": "./contracts.ReportDate: removed",
+      "replacement": "Manually migrate report declarations, filters, readers and access checks using the preserved design in docs/contracts-staging/reports/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#reports",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-contracts-report-equals",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "ReportEquals",
+      "change": "./contracts.ReportEquals: removed",
+      "replacement": "Manually migrate report declarations, filters, readers and access checks using the preserved design in docs/contracts-staging/reports/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#reports",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-contracts-report-field",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "ReportField",
+      "change": "./contracts.ReportField: removed",
+      "replacement": "Manually migrate report declarations, filters, readers and access checks using the preserved design in docs/contracts-staging/reports/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#reports",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-contracts-report-filter",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "ReportFilter",
+      "change": "./contracts.ReportFilter: removed",
+      "replacement": "Manually migrate report declarations, filters, readers and access checks using the preserved design in docs/contracts-staging/reports/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#reports",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-contracts-report-number",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "ReportNumber",
+      "change": "./contracts.ReportNumber: removed",
+      "replacement": "Manually migrate report declarations, filters, readers and access checks using the preserved design in docs/contracts-staging/reports/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#reports",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-contracts-report-query",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "ReportQuery",
+      "change": "./contracts.ReportQuery: removed",
+      "replacement": "Manually migrate report declarations, filters, readers and access checks using the preserved design in docs/contracts-staging/reports/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#reports",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-contracts-report-registry",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "ReportRegistry",
+      "change": "./contracts.ReportRegistry: removed",
+      "replacement": "Manually migrate report declarations, filters, readers and access checks using the preserved design in docs/contracts-staging/reports/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#reports",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-contracts-report-registry-binding",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "ReportRegistryBinding",
+      "change": "./contracts.ReportRegistryBinding: removed",
+      "replacement": "Manually migrate report declarations, filters, readers and access checks using the preserved design in docs/contracts-staging/reports/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#reports",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-contracts-report-row",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "ReportRow",
+      "change": "./contracts.ReportRow: removed",
+      "replacement": "Manually migrate report declarations, filters, readers and access checks using the preserved design in docs/contracts-staging/reports/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#reports",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-contracts-report-source",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "ReportSource",
+      "change": "./contracts.ReportSource: removed",
+      "replacement": "Manually migrate report declarations, filters, readers and access checks using the preserved design in docs/contracts-staging/reports/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#reports",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-contracts-report-source-info",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "ReportSourceInfo",
+      "change": "./contracts.ReportSourceInfo: removed",
+      "replacement": "Manually migrate report declarations, filters, readers and access checks using the preserved design in docs/contracts-staging/reports/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#reports",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-contracts-report-text",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "ReportText",
+      "change": "./contracts.ReportText: removed",
+      "replacement": "Manually migrate report declarations, filters, readers and access checks using the preserved design in docs/contracts-staging/reports/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#reports",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-contracts-workflow-action",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "WorkflowAction",
+      "change": "./contracts.WorkflowAction: removed",
+      "replacement": "Manually migrate workflow state, assignments, action adapters and error handling using the preserved design in docs/contracts-staging/workflow/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#workflow",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-contracts-workflow-action-adapter",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "WorkflowActionAdapter",
+      "change": "./contracts.WorkflowActionAdapter: removed",
+      "replacement": "Manually migrate workflow state, assignments, action adapters and error handling using the preserved design in docs/contracts-staging/workflow/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#workflow",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-contracts-workflow-action-run",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "WorkflowActionRun",
+      "change": "./contracts.WorkflowActionRun: removed",
+      "replacement": "Manually migrate workflow state, assignments, action adapters and error handling using the preserved design in docs/contracts-staging/workflow/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#workflow",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-contracts-workflow-actor",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "WorkflowActor",
+      "change": "./contracts.WorkflowActor: removed",
+      "replacement": "Manually migrate workflow state, assignments, action adapters and error handling using the preserved design in docs/contracts-staging/workflow/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#workflow",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-contracts-workflow-approval",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "WorkflowApproval",
+      "change": "./contracts.WorkflowApproval: removed",
+      "replacement": "Manually migrate workflow state, assignments, action adapters and error handling using the preserved design in docs/contracts-staging/workflow/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#workflow",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-contracts-workflow-approved",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "WorkflowApproved",
+      "change": "./contracts.WorkflowApproved: removed",
+      "replacement": "Manually migrate workflow state, assignments, action adapters and error handling using the preserved design in docs/contracts-staging/workflow/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#workflow",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-contracts-workflow-assignee",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "WorkflowAssignee",
+      "change": "./contracts.WorkflowAssignee: removed",
+      "replacement": "Manually migrate workflow state, assignments, action adapters and error handling using the preserved design in docs/contracts-staging/workflow/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#workflow",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-contracts-workflow-cancel",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "WorkflowCancel",
+      "change": "./contracts.WorkflowCancel: removed",
+      "replacement": "Manually migrate workflow state, assignments, action adapters and error handling using the preserved design in docs/contracts-staging/workflow/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#workflow",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-contracts-workflow-cancelled",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "WorkflowCancelled",
+      "change": "./contracts.WorkflowCancelled: removed",
+      "replacement": "Manually migrate workflow state, assignments, action adapters and error handling using the preserved design in docs/contracts-staging/workflow/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#workflow",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-contracts-workflow-completed",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "WorkflowCompleted",
+      "change": "./contracts.WorkflowCompleted: removed",
+      "replacement": "Manually migrate workflow state, assignments, action adapters and error handling using the preserved design in docs/contracts-staging/workflow/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#workflow",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-contracts-workflow-condition",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "WorkflowCondition",
+      "change": "./contracts.WorkflowCondition: removed",
+      "replacement": "Manually migrate workflow state, assignments, action adapters and error handling using the preserved design in docs/contracts-staging/workflow/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#workflow",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-contracts-workflow-decision",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "WorkflowDecision",
+      "change": "./contracts.WorkflowDecision: removed",
+      "replacement": "Manually migrate workflow state, assignments, action adapters and error handling using the preserved design in docs/contracts-staging/workflow/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#workflow",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-contracts-workflow-definition",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "WorkflowDefinition",
+      "change": "./contracts.WorkflowDefinition: removed",
+      "replacement": "Manually migrate workflow state, assignments, action adapters and error handling using the preserved design in docs/contracts-staging/workflow/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#workflow",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-contracts-workflow-done",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "WorkflowDone",
+      "change": "./contracts.WorkflowDone: removed",
+      "replacement": "Manually migrate workflow state, assignments, action adapters and error handling using the preserved design in docs/contracts-staging/workflow/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#workflow",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-contracts-workflow-end",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "WorkflowEnd",
+      "change": "./contracts.WorkflowEnd: removed",
+      "replacement": "Manually migrate workflow state, assignments, action adapters and error handling using the preserved design in docs/contracts-staging/workflow/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#workflow",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-contracts-workflow-finished",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "WorkflowFinished",
+      "change": "./contracts.WorkflowFinished: removed",
+      "replacement": "Manually migrate workflow state, assignments, action adapters and error handling using the preserved design in docs/contracts-staging/workflow/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#workflow",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-contracts-workflow-finished-event",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "WorkflowFinishedEvent",
+      "change": "./contracts.WorkflowFinishedEvent: removed",
+      "replacement": "Manually migrate workflow state, assignments, action adapters and error handling using the preserved design in docs/contracts-staging/workflow/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#workflow",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-contracts-workflow-instance-info",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "WorkflowInstanceInfo",
+      "change": "./contracts.WorkflowInstanceInfo: removed",
+      "replacement": "Manually migrate workflow state, assignments, action adapters and error handling using the preserved design in docs/contracts-staging/workflow/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#workflow",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-contracts-workflow-notify",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "WorkflowNotify",
+      "change": "./contracts.WorkflowNotify: removed",
+      "replacement": "Manually migrate workflow state, assignments, action adapters and error handling using the preserved design in docs/contracts-staging/workflow/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#workflow",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-contracts-workflow-parameter",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "WorkflowParameter",
+      "change": "./contracts.WorkflowParameter: removed",
+      "replacement": "Manually migrate workflow state, assignments, action adapters and error handling using the preserved design in docs/contracts-staging/workflow/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#workflow",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-contracts-workflow-registry",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "WorkflowRegistry",
+      "change": "./contracts.WorkflowRegistry: removed",
+      "replacement": "Manually migrate workflow state, assignments, action adapters and error handling using the preserved design in docs/contracts-staging/workflow/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#workflow",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-contracts-workflow-registry-binding",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "WorkflowRegistryBinding",
+      "change": "./contracts.WorkflowRegistryBinding: removed",
+      "replacement": "Manually migrate workflow state, assignments, action adapters and error handling using the preserved design in docs/contracts-staging/workflow/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#workflow",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-contracts-workflow-rejected",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "WorkflowRejected",
+      "change": "./contracts.WorkflowRejected: removed",
+      "replacement": "Manually migrate workflow state, assignments, action adapters and error handling using the preserved design in docs/contracts-staging/workflow/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#workflow",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-contracts-workflow-start",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "WorkflowStart",
+      "change": "./contracts.WorkflowStart: removed",
+      "replacement": "Manually migrate workflow state, assignments, action adapters and error handling using the preserved design in docs/contracts-staging/workflow/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#workflow",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-contracts-workflow-step",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "WorkflowStep",
+      "change": "./contracts.WorkflowStep: removed",
+      "replacement": "Manually migrate workflow state, assignments, action adapters and error handling using the preserved design in docs/contracts-staging/workflow/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#workflow",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-contracts-workflow-summary",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "WorkflowSummary",
+      "change": "./contracts.WorkflowSummary: removed",
+      "replacement": "Manually migrate workflow state, assignments, action adapters and error handling using the preserved design in docs/contracts-staging/workflow/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#workflow",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-contracts-workflow-summary-field",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "WorkflowSummaryField",
+      "change": "./contracts.WorkflowSummaryField: removed",
+      "replacement": "Manually migrate workflow state, assignments, action adapters and error handling using the preserved design in docs/contracts-staging/workflow/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#workflow",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-contracts-workflow-task",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "WorkflowTask",
+      "change": "./contracts.WorkflowTask: removed",
+      "replacement": "Manually migrate workflow state, assignments, action adapters and error handling using the preserved design in docs/contracts-staging/workflow/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#workflow",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-contracts-workflow-transition",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "WorkflowTransition",
+      "change": "./contracts.WorkflowTransition: removed",
+      "replacement": "Manually migrate workflow state, assignments, action adapters and error handling using the preserved design in docs/contracts-staging/workflow/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#workflow",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-contracts-workflows",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "Workflows",
+      "change": "./contracts.Workflows: removed",
+      "replacement": "Manually migrate workflow state, assignments, action adapters and error handling using the preserved design in docs/contracts-staging/workflow/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#workflow",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-contracts-workflows-binding",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "WorkflowsBinding",
+      "change": "./contracts.WorkflowsBinding: removed",
+      "replacement": "Manually migrate workflow state, assignments, action adapters and error handling using the preserved design in docs/contracts-staging/workflow/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#workflow",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-package-blocks-payaccount",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/blocks/payaccount",
+      "symbol": "*",
+      "change": "package github.com/gorazana/core/blocks/payaccount: removed",
+      "replacement": "Manually migrate pay-account values and validation using the preserved design in docs/contracts-staging/people/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#people",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-package-contracts-finance-financetest",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts/finance/financetest",
+      "symbol": "*",
+      "change": "package github.com/gorazana/core/contracts/finance/financetest: removed",
+      "replacement": "Manually migrate posting, payment and receivables contracts and their provider tests using the preserved design in docs/contracts-staging/finance/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#finance",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-package-contracts-finance",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts/finance",
+      "symbol": "*",
+      "change": "package github.com/gorazana/core/contracts/finance: removed",
+      "replacement": "Manually migrate posting, payment and receivables contracts and their provider tests using the preserved design in docs/contracts-staging/finance/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#finance",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-package-contracts-services-servicestest",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts/services/servicestest",
+      "symbol": "*",
+      "change": "package github.com/gorazana/core/contracts/services/servicestest: removed",
+      "replacement": "Manually migrate service fees, participant contracts and their provider tests using the preserved design in docs/contracts-staging/services/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#services",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-package-contracts-services",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts/services",
+      "symbol": "*",
+      "change": "package github.com/gorazana/core/contracts/services: removed",
+      "replacement": "Manually migrate service fees, participant contracts and their provider tests using the preserved design in docs/contracts-staging/services/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#services",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-package-contracts-teaching-teachingtest",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts/teaching/teachingtest",
+      "symbol": "*",
+      "change": "package github.com/gorazana/core/contracts/teaching/teachingtest: removed",
+      "replacement": "Manually migrate cohort, curriculum, marks and result contracts and their provider tests using the preserved design in docs/contracts-staging/teaching/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#teaching",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-package-contracts-teaching",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts/teaching",
+      "symbol": "*",
+      "change": "package github.com/gorazana/core/contracts/teaching: removed",
+      "replacement": "Manually migrate cohort, curriculum, marks and result contracts and their provider tests using the preserved design in docs/contracts-staging/teaching/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#teaching",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-package-fieldstore",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/fieldstore",
+      "symbol": "*",
+      "change": "package github.com/gorazana/core/fieldstore: removed",
+      "replacement": "Manually migrate custom-field storage and migrations using the preserved design in docs/contracts-staging/customfields/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#customfields",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-package-support-xlsx",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/support/xlsx",
+      "symbol": "*",
+      "change": "package github.com/gorazana/core/support/xlsx: removed",
+      "replacement": "Manually migrate XLSX import and export codecs using the preserved design in docs/contracts-staging/data-xlsx/; confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#data-xlsx",
+      "step": 5
+    }
+  ]
+}
