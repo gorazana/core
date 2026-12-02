@@ -1,57 +1,52 @@
-# ADR-19: Phase B transitional and final shapes
+# ADR-19: Phase B shapes, built directly in their final form
 
-Status: proposed by D1 (designer) at the owner's request, 2026-12-02. It corrects shapes in `target-architecture.md` §2, §3.3, §5.1 and §5.3. Where this record and an older text disagree, this record wins.
+Status: proposed by D1, 2026-12-02. Revision 2 follows the owner decision "No legacy, build the new design directly" (`owner-decisions.md`): no deprecation period, no aliases, no forwarding packages, breaking changes in any 0.x step, companions changed in lockstep. Revision 1 (PR #28) kept old names working until phase F; that part is withdrawn. Where this record and older text disagree, this record wins.
 
 ## Context
 
-While implementing steps 4–5, lane B3 found that the approved shapes collide with each other and with the existing API (PR #12, PR #24, PR #4 comment 7314049844):
+Lane B3 found eight conflicts while implementing steps 4–5 (PR #12, PR #24, PR #4 comment 7314049844):
 
-| # | Finding | Where |
-|---|---|---|
-| Q1 | `module.New(owners ...string) *Registry` exists; the target reuses the name for `module.New(manifestJSON, providers...) Module` | `module/registry.go:105` |
-| Q2 | `Registry` is an exported struct today; the target makes it an interface | `module/registry.go:59` |
-| Q3 | `Module` today has `Name()`; the target replaces it with `Manifest()` | `module/registry.go:24-27` |
-| Q4 | `extension.Options.Owned bool` "defaults to true", but Go cannot tell an omitted `false` from an explicit one | target §5.3 |
-| Q5 | `subject.Types`/`References` are `extension.Point`s in L0, but `extension` was placed in L2 | target §2, §3.3, §5.3 |
-| Q6 | B3's binding slice panics in `module.Current()` after boot (D-5), and unchanged defender fails: its strict mocks reject `Make("core.modules")`, and partial fixtures panic through `Reset` → `Instance` | PR #24 |
-| Q7 | A-1 rejects `kernel/scope → kernel/errs` and `kernel/subject → kernel/{scope,errs}` (same-layer peers, empty `peers:` table) | PR #12 |
-| Q8 | A-5 reports new imports from `http/scope.go` along already-cyclic legacy top-level pairs (`http → contracts`, `http → requestcontext`) | PR #12 |
+| # | Finding |
+|---|---|
+| Q1 | `module.New(owners ...string) *Registry` exists; the target wanted `module.New(manifestJSON, providers...) Module` |
+| Q2 | `Registry` is an exported struct; the target made it an interface |
+| Q3 | `Module` has `Name()`; the target wanted `Manifest()` |
+| Q4 | `extension.Options.Owned bool` "defaults to true", which Go cannot express |
+| Q5 | `subject.Types`/`References` are points in L0, but `extension` was in L2 |
+| Q6 | A container lookup in `module.Current()` panics after boot (D-5), and defender's strict mocks and partial fixtures fail |
+| Q7 | A-1 rejects the kernel's own same-layer imports |
+| Q8 | A-5 flags new imports along legacy cyclic top-level pairs |
 
-Q5 is wider than subjects. Section 5.3 also puts points in L1 ports (`security.PermissionsPoint`, `settings.Definitions`, `audit.Types` …), and A-3 forbids L1 from importing L2. The fix must work for every layer.
+## Decision 1 — extension points are an L0 package: `kernel/extension` (Q5)
 
-## Decision 1 — the extension package moves to L0: `kernel/extension` (answers Q5)
-
-A point is a typed key, its options, and calls through two small interfaces. None of that needs the registry, Goravel or any core package. So `extension` is an L0 package (standard library only). The **storage** stays in `module` (L2), which implements the interfaces. Every layer can then define points: `kernel/subject` (L0), `contracts/*` (L1), `events`, `data` (L3), and any third-party package.
+The point type, its options and two small interfaces need nothing but the standard library. Storage lives in `module` (L2), which implements the interfaces. So every layer can define points: `kernel/subject` (L0), `contracts/*` (L1), mechanisms (L3), and third-party packages.
 
 ```go
-// Package extension defines typed extension points. Layer: L0. Imports: standard library only.
+// Package extension defines typed extension points. Layer L0; standard library only.
 package extension
 
-// KeyRule says how item keys are checked. The zero value is the safe default.
 type KeyRule uint8
 
 const (
-	OwnerKeys KeyRule = iota // default: key must be unique and start with "<owner>."
-	SharedKeys               // key must be unique; any module may use any key (country codes, level names)
-	Unkeyed                  // items have no key; no uniqueness check; Options.Key must be nil
+	OwnerKeys KeyRule = iota // default: key unique and starting with "<owner>."
+	SharedKeys               // key unique; any module may use any key (country codes, level names)
+	Unkeyed                  // no key, no uniqueness; Options.Key must be nil
 )
 
 type Options[T any] struct {
 	Key      func(T) string                  // required unless Keys == Unkeyed
 	Keys     KeyRule                         // zero value OwnerKeys
-	Validate func(owner string, item T) error // optional, run per item at registration
+	Validate func(owner string, item T) error
 }
 
-// Descriptor is the untyped view the registry stores and checks.
 type Descriptor struct {
-	Name     string                            // "<owner>.<point>", e.g. "core.subjects"
+	Name     string
 	Keys     KeyRule
-	Key      func(item any) string             // nil when Unkeyed
-	Validate func(owner string, item any) error // nil when absent
-	Err      error                             // non-nil when Define received an invalid name or options
+	Key      func(item any) string
+	Validate func(owner string, item any) error
+	Err      error // set when Define got an invalid name or options; reported at boot
 }
 
-// Registrar is what a provider uses for its own module during Register.
 type Registrar interface {
 	Owner() string
 	Contribute(point Descriptor, items []any) // never panics; problems are reported by the registry
@@ -62,15 +57,13 @@ type Contribution struct {
 	Item  any
 }
 
-// Source reads contributions after boot. Order: module dependency order, then registration order.
 type Source interface {
-	Contributions(point string) []Contribution
+	Contributions(point string) []Contribution // module dependency order, then registration order
 }
 
 type Point[T any] struct{ d Descriptor }
 
-func Define[T any](name string, opt Options[T]) *Point[T] // never panics; a bad definition sets Descriptor.Err
-
+func Define[T any](name string, opt Options[T]) *Point[T] // never panics
 func (p *Point[T]) Name() string
 func (p *Point[T]) Descriptor() Descriptor
 func (p *Point[T]) Add(r Registrar, items ...T)
@@ -81,26 +74,16 @@ func (p *Point[T]) ByOwner(s Source, owner string) []T
 
 Rules:
 
-- `Define` is called in package-level `var` declarations. It must not panic (D-5). A bad name or options is stored in `Descriptor.Err` and reported by the registry the first time the point is used during boot.
-- Key checks, uniqueness and `Validate` run inside `module.(*Registry).Contribute`, and their errors are collected into `Registry.Err()`. Registration after `Finalize` is recorded as an error and logged, never a panic.
-- The registry reads `Descriptor.Name` as the storage key. Two `Define` calls with the same name are a boot error.
-- Under `OwnerKeys`, the owner `core` may use any reserved owner prefix (`core`, `security`, `tenancy`, `units`, `settings`, `entitlement`, `audit`, `notify`, `search`, `files`, `target`, `ui`). So core's own `ui.theme` setting is valid; a module keyed `invoices` may use only `invoices.`.
+- `Define` runs in package-level `var` declarations and must not panic (D-5). A bad definition is reported by the registry at boot.
+- Key checks, uniqueness and `Validate` run in `(*module.Registry).Contribute`; errors go to `Registry.Err()`. A contribution after `Finalize` is an error that is logged; it is never a panic.
+- Two `Define` calls with the same name are a boot error.
+- Under `OwnerKeys`, the owner `core` may use any reserved owner prefix (`core`, `security`, `tenancy`, `units`, `settings`, `entitlement`, `audit`, `notify`, `search`, `files`, `target`, `ui`). A module keyed `invoices` may use only `invoices.`.
 
-## Decision 2 — `Owned bool` becomes `Keys KeyRule` (answers Q4)
+## Decision 2 — `Keys KeyRule`, not `Owned bool` (Q4)
 
-It should not be a bool. Two reasons:
-- Go's zero value must be the safe default, owner-prefixed keys, so the omitted field must mean "owner".
-- There are three real cases, not two: owner keys, shared keys and no keys.
+The zero value must be the safe default, and there are three cases, not two. `Options{Key: f}` means owner keys; `Keys: extension.SharedKeys` and `Keys: extension.Unkeyed` cover the rest.
 
-Before → after:
-
-| Before (target §5.3) | After |
-|---|---|
-| `Options{Key: f}` with `Owned` omitted, "default true" | `Options{Key: f}`; zero value `OwnerKeys` |
-| `Options{Key: f, Owned: false}` | `Options{Key: f, Keys: extension.SharedKeys}` |
-| `Options{}` ("empty func = no uniqueness") | `Options{Keys: extension.Unkeyed}` |
-
-## Decision 3 — subject points live in `kernel/subject`; the registry implementation lives in L3 (answers Q5)
+## Decision 3 — subject points in `kernel/subject`, implementation in L3 `subjects` (Q5)
 
 ```go
 package subject // L0; imports kernel/errs, kernel/scope, kernel/extension
@@ -110,7 +93,7 @@ var (
 	References = extension.Define[Reference]("core.references", extension.Options[Reference]{Key: func(r Reference) string { return r.Name }})
 )
 
-type Registry interface { // unchanged from target §3.3
+type Registry interface {
 	Type(kind string) (Type, bool)
 	Describe(ctx context.Context, refs ...Ref) ([]Summary, error)
 	Usages(ctx context.Context, ref Ref) ([]Usage, error)
@@ -119,83 +102,99 @@ type Registry interface { // unchanged from target §3.3
 }
 ```
 
-`Type.Kind` (`"invoices.invoice"`) and `Reference.Name` (`"files.attachments"`) already start with the owner, so both points use `OwnerKeys`.
+The implementation is the L3 package `subjects`. It is bound as `core.subjects` (facade `facades.Subjects()`); the fake lives in `testing/fakes`.
 
-The production implementation of `subject.Registry` is a new L3 package **`subjects`**. It reads both points through `extension.Source`, is bound as `core.subjects` by `CoreProvider`, and is exposed by `facades.Subjects()`. The fake stays in `testing/fakes`. The binding lands with step 5 (when points exist), not step 4.
+`Ref` has **one** text form: `module.type:id@tenant`. `Parse` accepts only that form, and module keys of 2–32 characters (the manifest grammar). `Scope.Unit` and unit columns store the same canonical string. There is no suffix-free variant and no one-letter allowance.
 
-## Decision 4 — module API: names that never collide, final shapes stated now (answers Q1–Q3)
+## Decision 4 — the module API, final names chosen on merit (Q1–Q3)
 
-The rule: **no exported name changes meaning.** New things get new names. Phase F only removes deprecated names; it renames nothing.
-
-| Thing | Today (kept until F) | Added in steps 5–7 | Final after F |
-|---|---|---|---|
-| Registry constructor | `module.New(owners ...string) *Registry` | — | **unchanged** |
-| Registry type | `type Registry struct` with about 40 per-point methods | `(*Registry).Contribute`, `.Contributions`, `.Registrar`, `.Modules`, `.Module`, `.Err` | **struct kept**; per-point methods (`Routes`, `Migrations`, `AuditTypes` …) removed |
-| Consumer view of the registry | — | `type Modules interface` (below) | **unchanged**; `facades.Modules()` returns it |
-| Descriptor interface | `type Module interface{ Name(); Providers() }` | `type Described interface{ Manifest() manifest.Manifest }`, optional | `Module` gains `Manifest()` (three methods); `Described` removed |
-| Descriptor constructor | `module.Definition{…}` struct | `module.Package(manifestJSON, providers...) Module` (step 7) | `Package` stays; `Definition` removed (rule: rewrite to `Package`) |
-| Per-application access | `module.Current() *Registry` (process default) | `module.Of(app) (*Registry, error)`, `module.For(app, owner) extension.Registrar`, `module.Bind(app, r)` | `Current` removed; `Of`, `For`, `Bind` stay |
-| Package-level helpers | `module.Routes(owner, …)`, `module.Migrations(owner, …)` … | each becomes a one-line call to its point through `Current()` | removed (rules: rewrite to `Point.Add(module.For(app, owner), …)`) |
-| Reset | `module.Reset(owners ...string)` | unchanged; never touches a container | removed |
+Names are chosen as if nothing existed before. Everything below replaces today's API in step 5; the old names are deleted in the same step.
 
 ```go
-package module
+package module // L2
 
-// Modules is the read and registration view of an application's registry.
-// Bound as "core.modules"; *Registry implements it.
-type Modules interface {
-	extension.Source
-	Modules() []Module                  // dependency order
-	Module(key string) (Module, bool)
-	Registrar(owner string) extension.Registrar
-	Enabled(ctx context.Context, key string) bool
-	Err() error                         // every registration and validation error, joined
-}
-
-// Final descriptor (after F). Until F, Manifest() is the optional Described interface.
+// Module is what a package hands to the application: its manifest and its providers.
 type Module interface {
-	Name() string                            // == Manifest().Key
 	Manifest() manifest.Manifest
 	Providers() []foundation.ServiceProvider
 }
 
-type Described interface{ Manifest() manifest.Manifest } // steps 7 … F only
+// New builds a package's descriptor; a package's module.go is this one call.
+// An invalid manifest never panics: the Module carries the error and boot reports it.
+func New(manifestJSON []byte, providers ...foundation.ServiceProvider) Module
 
-// Package is a package's whole module.go. An invalid manifest never panics: the
-// returned Module carries the error and boot validation reports it.
-func Package(manifestJSON []byte, providers ...foundation.ServiceProvider) Module
+// Configurer is implemented by a provider that must adjust framework configuration
+// before any provider's Register runs.
+type Configurer interface{ Configure(cfg config.Config) error }
 
-func Bind(app foundation.Application, r *Registry)                 // app.Instance("core.modules", r)
-func Of(app foundation.Application) (*Registry, error)              // *errs.Error, code "core.modules.unavailable"; never panics
-func For(app foundation.Application, owner string) extension.Registrar // errors recorded on the registry; never panics
+// Registry is one application's set of modules and their contributions.
+type Registry struct{ /* unexported */ }
+
+func NewRegistry(modules ...Module) *Registry // core is always the first owner
+
+func (r *Registry) Modules() []Module                                  // dependency order
+func (r *Registry) Module(key string) (Module, bool)
+func (r *Registry) Registrar(owner string) extension.Registrar
+func (r *Registry) Contributions(point string) []extension.Contribution // implements extension.Source
+func (r *Registry) Enabled(ctx context.Context, key string) bool        // entitlement check for the tenant/unit in scope
+func (r *Registry) Err() error                                          // every boot problem, joined
+func (r *Registry) Finalize() error                                     // ends boot; later contributions are errors
+
+func Bind(app foundation.Application, r *Registry)                     // app.Instance("core.modules", r)
+func Of(app foundation.Application) (*Registry, error)                  // *errs.Error "core.modules.unavailable"; never panics
+func For(app foundation.Application, owner string) extension.Registrar  // in a provider's Register
+
+// Optional lifecycle, unchanged from target §5.1.
+type Installer interface{ Install(ctx context.Context) error }
+type Upgrader interface{ Upgrade(ctx context.Context, from, to Version) error }
+type Remover interface{ Remove(ctx context.Context) error }
+type Activator interface {
+	Enable(ctx context.Context, tenant scope.TenantID, unit string) error
+	Disable(ctx context.Context, tenant scope.TenantID, unit string) error
+}
+type Purger interface{ Purge(ctx context.Context, tenant scope.TenantID, apply bool) (PurgeReport, error) }
 ```
 
-`module.Definition` (schema 1) implements `Described` from step 7 by converting its embedded `PackageManifest`. A package written today keeps working unchanged until F.
+Why these names:
 
-## Decision 5 — runtime-error boundary and unchanged companions (answers Q6)
+- `module.New` returns `Module`: the most common call in the ecosystem gets the shortest idiomatic name.
+- `Registry` is a concrete struct with one implementation; an interface would only add a name (YAGNI). Fakes build a real registry with `NewRegistry`.
+- `Name()` is dropped: `Manifest().Key` is the single source (ADR-04).
+- `Of`/`For`/`Bind` read naturally at the call site: `module.Of(app)`, `module.For(app, "invoices")`.
+- There is no package-level registry, `Current`, `Reset`, `Definition`, `CatalogueMetadata` or per-point helper (`module.Routes(owner, …)` and the rest).
 
-**Boundary.** Boot ends when `module.Finalize` returns.
+Boot, in the generated `bootstrap/app.go`:
+
+```go
+registry := module.NewRegistry(Modules()...)
+module.Bind(app, registry)   // before any provider Register
+// providers Register → contribute with module.For(app, key); providers Boot …
+if err := registry.Finalize(); err != nil {
+	return err // the application refuses to start and prints every problem
+}
+```
+
+## Decision 5 — runtime-error boundary; companions change in the same step (Q6)
+
+Boot ends when `Finalize` returns.
 
 | Phase | Errors | Panics |
 |---|---|---|
-| Boot (bootstrap, `Configure`, provider `Register`/`Boot`, `Finalize`) | collected in `Registry.Err()`; the application refuses to start when non-empty | only in `Must…` helpers called from bootstrap or `Boot` (D-5 boot-only rule) |
-| Runtime (after `Finalize`) | every new API returns `*errs.Error`; callers fail closed (deny, or 503 `errs.Unavailable`) | **none** |
+| Boot | collected in `Err()`; `Finalize` returns them and the app refuses to start | only `Must…` helpers called from bootstrap or a provider's `Boot` |
+| Runtime | every API returns `*errs.Error`; callers fail closed (deny, or 503 `errs.Unavailable`) | none |
 
-**How legacy reads stay safe without touching the container.** `module.Current()` returns the process default registry pointer, exactly as today. It never calls `Make`, never creates anything, never panics. `CoreProvider.Register` calls `module.Bind(app, module.Current())`. That binds the same pointer, so the single-application processes of today read one registry through both paths and cannot diverge, fail open or lose isolation.
+Runtime readers in core (`RouteModule`, `ClientRoutes`, `Enabled`, the UI transport, the workspace shell) use `module.Of(app)`. On error they fail closed: route ownership unknown → 503; module enablement unknown → disabled. There is no fallback registry and no lazy creation, so no process mutex either (PR #24's H-3 allowance goes away).
 
-- `Reset` replaces the process default pointer only, never a container (as today). Defender's partial fixtures with a nil `Application` therefore stop panicking.
-- Core's own runtime reads (`RouteModule`, `ClientRoutes`, `Enabled` …) keep using `Current()` through phase E. They switch to `Of(app)` with fail-closed handling at phase F, together with the defender fixture update (P-X1). That keeps strict defender mocks, which reject `Make("core.modules")`, passing.
-- New-style callers and tests that need isolation use `Of`, `For` and `Bind` explicitly. `testing/fakes.App` builds a fresh `*Registry` per test and binds it, so parallel tests are isolated. Legacy paths remain single-default until F, and that is stated in the deprecation comments.
-- The lazy-adoption code and its process mutex in PR #24 are no longer needed, so the H-3 allowance is dropped.
+Companions change in step 5 itself (one PR per repository, merged together with the core PR). For test fixtures the change is mechanical:
+- build the application with a real Goravel container or `testing/fakes.App`;
+- call `module.Bind(app, module.NewRegistry(...))`;
+- keep every input and assertion.
 
-**Answer to the companion question.** Step 5 must pass with **unchanged** defender, tenancy and native. Core keeps the fallback described above, so no defender change is needed in phase B. Defender's fixtures change only in P-X1 at phase F, when core's runtime reads move to `Of(app)`. That change, made by the defender lane in `gorazana/defender`, is:
-1. In `http/controllers`, `labels` and `security` tests, build the application with the real Goravel container (or `testing/fakes.App`) instead of strict or partial mocks.
-2. Call `module.Bind(app, module.New("access"))` in the fixture.
-3. Keep every input and assertion as it is.
+Defender's strict avatar mocks and translator-only adapters (`http/controllers`, `labels`, `security`) are the known cases. The full per-repository list is in `migration-plan.md`, step 5.
 
-## Decision 6 — architecture rule corrections (answers Q7, Q8)
+## Decision 6 — architecture rule corrections (Q7, Q8)
 
-**A-1 same-layer peers.** Within L0, packages import only earlier packages in this order: `kernel/errs` → `kernel/scope` → `kernel/extension` → `kernel/subject`. Among `blocks/*`, `blocks/fields → blocks/rules` is the one approved edge. `layers.yaml` gets exactly:
+`layers.yaml`:
 
 ```yaml
 peers:
@@ -205,31 +204,61 @@ peers:
   blocks/fields: [blocks/rules]
 ```
 
-**A-5 additive treatment.** A-5 findings are keyed by the **top-level pair** (`from → to`), not by file. A new import whose pair is already in the A-5 baseline is an existing finding and does not fail. A new pair that closes a cycle fails. The legacy cycles (through `contracts → workspace → http` and their test imports) disappear when phase D–F move those packages; the baseline must then be empty. No baseline record may be added by hand for this; the checker change makes the count of distinct pairs the baseline. C2 owns the checker change. B3 does not edit baselines.
+A-5 is keyed by top-level pair. A new import along a pair already in the baseline is not a new finding; a new pair that closes a cycle fails. The baseline must be empty at the end state. C2 owns the checker change.
 
-**D-5.** The text "never after boot begins" means the runtime table above: a panic is allowed only in a `Must…` function called during boot. `module.Current()`, `extension.Define` and `(*Registry).Contribute` contain no panic.
+D-5: a panic is allowed only in a `Must…` function called during boot. `module`, `kernel/extension` and `subjects` contain no panic.
 
-## Decision 7 — smaller items B3 raised
+## Decision 7 — step 5 defines every extension point with its final item type
 
-| Item | Decision |
+Because old shapes may not coexist with new ones, step 5 removes every per-point method and helper of today's registry. Each contribution moves to a point in its **final** package, with its **final** item type. Where the mechanism that reads a point comes later (events, jobs, settings reader …), step 5 creates that package with only the point and its item types. The later step adds the behaviour and never changes the item type. Points with no live consumer are deleted rather than moved.
+
+| Today | Step 5 point | Package | Item type (final) |
+|---|---|---|---|
+| `Routes` | `pipeline.Routes` | `http/pipeline` | `func(route.Router)` |
+| `Definition.BeforeSession`, `AfterSession` | `pipeline.Middleware` | `http/pipeline` | `pipeline.Stage{When; Handler http.Middleware; Order int}` |
+| `Definition.BodyLimits` | `pipeline.BodyLimits` | `http/pipeline` | `pipeline.BodyLimit{Route string; Bytes int64}` |
+| `Definition.StaticAssets`, `SignedEndpoints`, `Probes` | `pipeline.Paths` | `http/pipeline` | `pipeline.Path{Pattern string; Kind PathKind}` (Static, Signed, Probe) |
+| `Definition.SensitiveContextKeys` | `observe.SensitiveKeys` | `observe` | `any` (Unkeyed) |
+| `Definition.ConfigureFramework` | `module.Configurer` on a provider | `module` | — |
+| `Definition.DiagnosticTables` | `module.Doctors` | `module` | `module.Doctor{Name string; Run func(ctx) ([]Finding, error)}` |
+| `Migrations` (phases) | `database.Migrations` | `database` | `schema.Migration`; order = dependency order |
+| `TenantMigrations` | `database.ScopedMigrations` | `database` | `database.ScopedMigration{Signature string; Up func(ctx, schema.Schema) error}` |
+| `Seeders` (phases) | `database.Seeders` | `database` | `database.Seeder{Seeder seeder.Seeder; Demo bool}` |
+| `Commands` | `console.Commands` | `console` | Goravel `console.Command` |
+| `Catalogues` | `i18n.Catalogues` | `i18n` | `i18n.Catalogue{Namespace string; Files fs.FS}` |
+| `UIDescriptions` | `ui.Pages` | `ui` | `ui.Module` |
+| `UIRoutes` | `ui.RouteKeys` | `ui` | `ui.RouteKey{Key, Route string}` |
+| `Help` | `ui.Help` | `ui` | `ui.HelpItem{Key, Title string; Body fs.FS; Route string}` |
+| permissions (provider fields), `TenantPermissions` | `security.Permissions` | `contracts/security` | `security.Permission{Name, Label string; Installation bool}` |
+| `Settings` | `settings.Definitions` (+ `settings.Levels`) | `contracts/settings` | target §4.3 `settings.Definition` |
+| `Features` | `entitlement.Features` | `contracts/entitlement` | `entitlement.Feature{Key, Label string; Default bool}` |
+| `AuditTypes` | `audit.Types` | `contracts/audit` | `audit.Type{Name string; Version int}` |
+| `NotificationTypes` | `notify.Types` | `contracts/notify` | `notify.Type{Name, Label string}` |
+| `SearchProviders` | `search.Providers` | `contracts/search` | target §4.3 `search.Provider` |
+| `JobTypes` | `jobs.Jobs` | `jobs` | target §6.3 `jobs.Definition` |
+| `ScheduledTasks` | `jobs.Schedule` | `jobs` | target §6.3 `jobs.Task` |
+| `EventSubscribers` | `events.Listeners` | `events` | target §6.2 `events.Listener` |
+| — | `events.Catalogue` | `events` | target §6.2 `events.Definition` |
+| `PurgeHandlers` | `module.Purger` on the Module | `module` | — |
+| `LandlordTables`, core metadata | manifest `storage.installation` | `module/manifest` | — |
+| native `init()` → `target.Register` | `target.Targets` | `target` | `target.Definition{Name; Modes []target.Mode{Name; Capabilities}}`; `target.Has` lands with it |
+| defender's use of `RolePresetList` | `access.RolePresets`, defined by defender | defender | defender's type |
+| `NotificationResolvers`, `FilePolicies`, `Sequences`, `APIOperations`, `AutoAccounts`, `ConversionTargets`, `CustomFields`, `PayrollPacks`, `RolePresets`, `RuleFacts` | deleted (types staged under `docs/contracts-staging/`) | — | — |
+
+## Re-check of the later steps
+
+| Step | Effect of revision 2 |
 |---|---|
-| `Scope.Unit` format | The subject reference string **without** the tenant suffix (`directory.organisation:12`); the tenant is `Scope.Tenant`. `subject.Parse` accepts both forms; `Ref.Local()` returns the suffix-free form |
-| Legacy one-letter module keys | `subject.Parse` accepts keys of 1–32 characters until F; new manifests and registrations require 2–32 (manifest grammar). F drops the one-letter allowance |
-| `OnBehalfOf` for legacy support identities | Left zero, as B3 did; filled once the security ports (step 14) supply it |
-| `database.Tx` for step 8 | Lands in step 8 as the minimal interface of target §6.1 (`Query() orm.Query`), implemented over Goravel's ORM transaction. `database.Scoped` stays in step 15 |
-| P-C2 prerequisites | Until step 15, `jobs.EachTenant` walks tenants through `contracts.TenantOperations` and the optional `TenantPages`. Until step 21, the in-process worker is started through the existing `target.JobRunners` and `Options.IsWeb()`, not capabilities |
-
-## Re-check of steps 6–8 against these decisions
-
-| Step | Effect |
-|---|---|
-| 6 Capabilities | Implemented on `*Registry`; errors into `Err()`; versions default to `1.0` for schema 1 descriptors. No conflict |
-| 7 Manifest | Adds `module/manifest`, `module.Package`, `Described`; `Definition` implements `Described`. Uses `Package` (not `New`) everywhere |
-| 8 Events | `events.Catalogue` and `events.Listeners` are `extension.Point`s from `kernel/extension` (L3 → L0 import, allowed); `database.Tx` lands here |
+| 6 Capabilities | Merged into step 5: the manifest v2 `provides`/`requires` are validated by `NewRegistry` and `Finalize` |
+| 7 Manifest v2 | Merged into step 5: `module.New(manifestJSON, …)` needs it; schema 1 is deleted, so all four companions convert `module.json` in step 5 |
+| 12, 13 Neutral core | Merged into step 5: the `protected` flag replaces `module/base.go`; business registries are deleted instead of converted |
+| 14, 15, 17 Ports | Run before the mechanisms (new phase C), because events, jobs and data need tenants, stores and permissions. This removes the interim workarounds of revision 1 (`TenantOperations` paging, `target.JobRunners`) |
+| 8 Events | `database.Tx` already exists from step 15; the item types exist from step 5 |
+| 9 Jobs | Uses `tenancy.Tenants.After` (step 15) and `target.Has(app, target.Background)`, which step 5 defines with the target types |
 
 ## Consequences
 
-- B3 can finish steps 4–5 without a design gap. PR #24 becomes smaller: no lazy adoption and no mutex.
-- No exported name changes meaning before or at F. F only deletes, and every deletion has an `upgrade-package` rule.
-- Every layer can define extension points, including third-party packages.
-- Isolation of parallel applications is complete for the new API at step 5, and for legacy paths only at F. This is the price of keeping unchanged companions green, and it is stated in the deprecation comments.
+- Each step leaves exactly one shape for each concern; no `Deprecated:` comment appears in core.
+- Step 5 is large. It may be split into several core PRs, but they are released together with the four companion PRs as one `v0.MINOR.0`.
+- Every breaking release ships one `upgrade-package` rule set for third-party packages; first-party packages are updated directly.
+- Parallel applications are isolated from step 5 on, because there is no package-level registry left.

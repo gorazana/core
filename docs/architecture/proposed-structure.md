@@ -103,7 +103,7 @@ Surface lists the exported identifiers a package author uses. Anything not liste
 | `contracts/notify` | Tell people something happened | `Notifier`, `Notice`, `Type`, `Types` |
 | `contracts/search` | Find records across modules | `Provider`, `Providers`, `Searcher`, `Query`, `Hit` |
 | `contracts/files` | Attach files to any record | `Attachments`, `Upload`, `File` |
-| `module` | Describe, order, validate and expose installed modules | `Module`, `Described` (until F), `Package`, `New`, `Registry`, `Modules`, `Bind`, `Of`, `For`, `Installer`, `Upgrader`, `Remover`, `Activator`, `Purger`, `PurgeReport`, `Version` |
+| `module` | Describe, order, validate and expose installed modules | `Module`, `New`, `Configurer`, `Registry`, `NewRegistry`, `Bind`, `Of`, `For`, `Doctor`, `Doctors`, `Installer`, `Upgrader`, `Remover`, `Activator`, `Purger`, `PurgeReport`, `Version` |
 | `kernel/extension` | Typed extension points (L0, stdlib only; ADR-19) | `Point`, `Define`, `Options`, `KeyRule`, `Descriptor`, `Registrar`, `Contribution`, `Source` |
 | `subjects` | Implementation of `subject.Registry` (L3), bound as `core.subjects` | `Register` |
 | `module/manifest` | Read and validate `module.json` | `Manifest`, `Capability`, `Requirement`, `Decode`, `Validate`, `Schema` |
