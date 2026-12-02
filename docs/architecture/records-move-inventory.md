@@ -191,4 +191,4 @@ The UI relocation candidate is excluded from this change. The complete legacy UI
 
 The owner approved moving this relocation to Phase F. That cutover must ship as a `v0.MINOR.0` release with the applicable upgrade rules and companion updates. The general UI hash algorithm remains unchanged during the additive phases.
 
-P-A step 3 is complete under the owner decisions: the records move closes G-178, and both fakeauth and core-v2 live under `testing/fixtures`. The UI named-type relocation remains part of the coordinated Phase F cutover.
+Core file relocations for P-A step 3 are complete under the owner decisions: the records move closes G-178, and both fakeauth and core-v2 live under `testing/fixtures`. The UI named-type relocation remains part of the coordinated Phase F cutover. G-181 remains open: the actual `gorazana/testbench` repository archive is still pending despite the merged notice at `973d698`.

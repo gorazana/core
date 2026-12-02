@@ -1,4 +1,5 @@
 """Run all Go tests, preserve JSONL evidence, and print failures on either OS."""
+import argparse
 import collections
 import json
 from pathlib import Path
@@ -7,9 +8,16 @@ import sys
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--race", action="store_true", help="enable Go race detection")
+    args = parser.parse_args()
+    command = ["go", "test", "-json", "-count=1"]
+    if args.race:
+        command.append("-race")
+    command.append("./...")
     result = Path("go-tests.jsonl")
     with result.open("wb") as output:
-        run = subprocess.run(["go", "test", "-json", "-count=1", "./..."], stdout=output)
+        run = subprocess.run(command, stdout=output)
 
     counts = collections.Counter()
     output = collections.defaultdict(list)
