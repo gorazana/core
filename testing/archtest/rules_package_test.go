@@ -1,7 +1,6 @@
 package archtest
 
 import (
-	"fmt"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -266,44 +265,59 @@ func TestPackageImplicitModelQueryMustBeScoped(t *testing.T) {
 	}
 }
 
-func TestPackageDeprecatedCoreNameFollowsFreezePolicy(t *testing.T) {
-	for _, frozen := range []bool{false, true} {
-		t.Run(fmt.Sprintf("frozen=%v", frozen), func(t *testing.T) {
-			a := packageRulesFixture(t, map[string]string{"providers/provider.go": `package providers;import "github.com/gorazana/core/legacy";func Register(){legacy.Old()}`})
-			a.frozen = frozen
-			f := a.files[0]
-			oldPath := filepath.Join(t.TempDir(), "legacy.go")
-			oldSource := "package legacy\n// Old is retained.\n// Deprecated: use New.\nfunc Old() {}\n"
-			if err := os.WriteFile(oldPath, []byte(oldSource), 0644); err != nil {
-				t.Fatal(err)
-			}
-			oldAST, err := parser.ParseFile(f.pkg.Fset, oldPath, oldSource, parser.ParseComments)
-			if err != nil {
-				t.Fatal(err)
-			}
-			oldPackage := types.NewPackage(packageCorePath+"/legacy", "legacy")
-			oldFunc := types.NewFunc(oldAST.Decls[0].(*ast.FuncDecl).Name.Pos(), oldPackage, "Old", types.NewSignatureType(nil, nil, nil, nil, nil, false))
-			f.pkg.TypesInfo = &types.Info{Uses: map[*ast.Ident]types.Object{}}
-			ast.Inspect(f.ast, func(n ast.Node) bool {
-				if id, ok := n.(*ast.Ident); ok && id.Name == "Old" {
-					f.pkg.TypesInfo.Uses[id] = oldFunc
-				}
-				return true
-			})
-			a.checkPackage()
-			for _, finding := range a.findings {
-				if finding.Rule == "P-7" {
-					if finding.Warning == frozen {
-						t.Fatalf("frozen=%v finding=%+v", frozen, finding)
-					}
-					return
-				}
-			}
-			t.Fatal("deprecated core use was not reported")
+func TestPackagePublicCoreNameIsNotAnImportViolation(t *testing.T) {
+	a := packageRulesFixture(t, map[string]string{"providers/provider.go": `package providers;import "github.com/gorazana/core/legacy";func Register(){legacy.Old()}`})
+	f := a.files[0]
+	oldPath := filepath.Join(t.TempDir(), "legacy.go")
+	oldSource := "package legacy\n// Old is retained.\n// Deprecated: use New.\nfunc Old() {}\n"
+	if err := os.WriteFile(oldPath, []byte(oldSource), 0644); err != nil {
+		t.Fatal(err)
+	}
+	oldAST, err := parser.ParseFile(f.pkg.Fset, oldPath, oldSource, parser.ParseComments)
+	if err != nil {
+		t.Fatal(err)
+	}
+	oldPackage := types.NewPackage(packageCorePath+"/legacy", "legacy")
+	oldFunc := types.NewFunc(oldAST.Decls[0].(*ast.FuncDecl).Name.Pos(), oldPackage, "Old", types.NewSignatureType(nil, nil, nil, nil, nil, false))
+	f.pkg.TypesInfo = &types.Info{Uses: map[*ast.Ident]types.Object{}}
+	ast.Inspect(f.ast, func(n ast.Node) bool {
+		if id, ok := n.(*ast.Ident); ok && id.Name == "Old" {
+			f.pkg.TypesInfo.Uses[id] = oldFunc
+		}
+		return true
+	})
+	a.checkPackage()
+	if packageHasRule(a, "P-7") {
+		t.Fatalf("public core use must not trigger the import-only P-7 rule: %+v", a.findings)
+	}
+}
 
+func TestPackageRestrictedCoreImportsAreProductionOnly(t *testing.T) {
+	for _, tc := range []struct {
+		name, source string
+		want         bool
+	}{
+		{"internal production", "providers/provider.go", true},
+		{"internal test", "providers/provider_test.go", false},
+		{"testing production", "providers/provider.go", true},
+		{"testing test", "providers/provider_test.go", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			area, _, _ := strings.Cut(tc.name, " ")
+			a := packageRulesFixture(t, map[string]string{tc.source: `package providers;import _ "github.com/gorazana/core/` + area + `/helper"`})
+			a.checkPackage()
+			if got := packageHasRule(a, "P-7"); got != tc.want {
+				t.Fatalf("P-7 = %v, want %v: %+v", got, tc.want, a.findings)
+			}
+			for _, item := range a.findings {
+				if item.Rule == "P-7" && item.Warning {
+					t.Fatalf("restricted production import must be an error: %+v", item)
+				}
+			}
 		})
 	}
 }
+
 func packageHasRule(a *audit, rule string) bool {
 	for _, f := range a.findings {
 		if f.Rule == rule {

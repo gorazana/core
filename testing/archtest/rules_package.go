@@ -3,7 +3,6 @@ package archtest
 import (
 	"go/ast"
 	"go/constant"
-	"go/parser"
 	"go/token"
 	"go/types"
 	"os"
@@ -27,9 +26,8 @@ func (a *audit) checkPackage() {
 		a.report("P-3", "module.json", "key", "manifest key must equal the package's nonempty Options.Key")
 	}
 	s := newPackageEvidence(m)
-	deprecated := map[string]map[string]bool{}
 	for _, f := range a.files {
-		a.packageImports(f, deprecated)
+		a.packageImports(f)
 		if !f.production {
 			continue
 		}
@@ -49,7 +47,7 @@ func (a *audit) checkPackage() {
 	}
 }
 
-func (a *audit) packageImports(f *sourceFile, deprecated map[string]map[string]bool) {
+func (a *audit) packageImports(f *sourceFile) {
 	layer := strings.Split(strings.TrimPrefix(f.pkg.PkgPath, a.modulePath+"/"), "/")[0]
 	for _, spec := range f.ast.Imports {
 		imp, err := strconv.Unquote(spec.Path.Value)
@@ -87,37 +85,6 @@ func (a *audit) packageImports(f *sourceFile, deprecated map[string]map[string]b
 			}
 		}
 	}
-	if !f.production || f.pkg.TypesInfo == nil {
-		return
-	}
-	ast.Inspect(f.ast, func(n ast.Node) bool {
-		id, ok := n.(*ast.Ident)
-		if !ok {
-			return true
-		}
-		obj := f.pkg.TypesInfo.Uses[id]
-		if obj == nil || obj.Pkg() == nil || !strings.HasPrefix(obj.Pkg().Path(), packageCorePath+"/") {
-			return true
-		}
-		filename := f.pkg.Fset.Position(obj.Pos()).Filename
-		if filename == "" {
-			return true
-		}
-		names, exists := deprecated[filename]
-		if !exists {
-			names = packageDeprecatedNames(filename)
-			deprecated[filename] = names
-		}
-		if names[obj.Name()] {
-			detail := "deprecated core name: " + obj.Pkg().Path() + "." + obj.Name()
-			if a.frozen {
-				a.add("P-7", f, id, detail)
-			} else {
-				a.warn("P-7", f, id, detail)
-			}
-		}
-		return true
-	})
 }
 
 func packageForeignModule(f *sourceFile, imp, current string) string {
@@ -162,39 +129,6 @@ func packageValueImport(f *sourceFile, imp string) bool {
 		}
 	}
 	return used && !invalid
-}
-
-func packageDeprecatedNames(filename string) map[string]bool {
-	result := map[string]bool{}
-	file, err := parser.ParseFile(token.NewFileSet(), filename, nil, parser.ParseComments)
-	if err != nil {
-		return result
-	}
-	for _, decl := range file.Decls {
-		switch d := decl.(type) {
-		case *ast.FuncDecl:
-			if d.Doc != nil && strings.Contains(d.Doc.Text(), "Deprecated:") {
-				result[d.Name.Name] = true
-			}
-		case *ast.GenDecl:
-			for _, spec := range d.Specs {
-				deprecated := d.Doc != nil && strings.Contains(d.Doc.Text(), "Deprecated:")
-				switch v := spec.(type) {
-				case *ast.TypeSpec:
-					if deprecated || v.Doc != nil && strings.Contains(v.Doc.Text(), "Deprecated:") {
-						result[v.Name.Name] = true
-					}
-				case *ast.ValueSpec:
-					if deprecated || v.Doc != nil && strings.Contains(v.Doc.Text(), "Deprecated:") {
-						for _, name := range v.Names {
-							result[name.Name] = true
-						}
-					}
-				}
-			}
-		}
-	}
-	return result
 }
 
 func (a *audit) packageDeclarations(f *sourceFile, s *packageEvidence) {

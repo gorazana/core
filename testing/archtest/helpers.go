@@ -235,7 +235,7 @@ func ruleIDs() []string {
 	for _, group := range []struct {
 		name string
 		n    int
-	}{{"A", 8}, {"B", 7}, {"C", 7}, {"D", 8}, {"E", 5}, {"F", 8}, {"G", 5}, {"H", 6}, {"P", 9}} {
+	}{{"A", 8}, {"B", 7}, {"C", 7}, {"D", 9}, {"E", 5}, {"F", 8}, {"G", 5}, {"H", 6}, {"P", 9}} {
 		for i := 1; i <= group.n; i++ {
 			result = append(result, fmt.Sprintf("%s-%d", group.name, i))
 		}
