@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
@@ -67,6 +67,44 @@ test("canonical breakpoints compile to ordinary media and container queries",asy
  assert.throws(()=>resolveBreakpointParams("(max-width: breakpoint(unknown))"),/Unknown breakpoint token/)
  assert.ok(cssFindings("@media (max-width: breakpoint(unknown)) {}", "sample.css").some(x=>x.rule==="css-breakpoint-token"))
  await assert.rejects(async()=>postcss([mediaTokens()]).process("@media (max-width: breakpoint(unknown)) {}",{from:undefined}),/Unknown breakpoint token/)
+})
+
+test('audit writes and verifies an app-owned report without pre-existing docs', (t) => {
+  const app = mkdtempSync(join(tmpdir(), 'gorazana-audit-report-'))
+  t.after(() => rmSync(app, { recursive: true, force: true }))
+  mkdirSync(join(app, 'scripts'), { recursive: true })
+  for (const name of ['n25-page-audit.mjs', 'n25-css.mjs', 'n25-rules.mjs', 'media-tokens.mjs', 'module-discovery.mjs', 'module-names.json']) {
+    cpSync(new URL(name, import.meta.url), join(app, 'scripts', name))
+  }
+  writeFileSync(join(app, 'package.json'), '{"type":"module"}')
+  symlinkSync(new URL('../node_modules', import.meta.url), join(app, 'node_modules'), 'dir')
+  const pkg = join(app, 'modules/sample')
+  const page = join(pkg, 'resources/js/pages/Index.tsx')
+  mkdirSync(join(pkg, 'resources/js/pages'), { recursive: true })
+  writeFileSync(join(pkg, 'module.go'), 'package sample\n')
+  writeFileSync(page, 'export default () => <table/>\n')
+  writeFileSync(join(pkg, 'resources/page.css'), '.sample { padding: 18px }\n')
+  const run = command => execFileSync(process.execPath, ['scripts/n25-page-audit.mjs', command], { cwd: app, encoding: 'utf8', stdio: 'pipe' })
+  const reportPath = join(app, 'docs/n25-page-audit.md')
+  assert.equal(existsSync(join(app, 'docs')), false)
+  assert.match(run('--write'), /N25 inventory: 1 page\/helper files, 2 findings/)
+  const report = readFileSync(reportPath, 'utf8')
+  assert.match(report, /modules\/sample\/resources\/js\/pages\/Index\.tsx/)
+  assert.match(report, /starter\/shared-table/)
+  assert.match(report, /css-token-size/)
+  assert.deepEqual(readdirSync(join(app, 'docs')), ['n25-page-audit.md'])
+  assert.match(run('--verify'), /N25 inventory: 1 page\/helper files, 2 findings/)
+  const verifyStale = () => assert.throws(() => run('--verify'), err => {
+    assert.equal(err.status, 1, err.stdout + err.stderr)
+    assert.match(err.stderr, /N25 audit is stale; regenerate with --write/)
+    return true
+  })
+  writeFileSync(page, 'export default () => <button/>\n')
+  verifyStale()
+  assert.equal(readFileSync(reportPath, 'utf8'), report)
+  rmSync(join(app, 'docs'), { recursive: true })
+  verifyStale()
+  assert.equal(existsSync(join(app, 'docs')), false)
 })
 
 test('installed N25 gates inspect linked module pages and CSS at their logical paths', (t) => {
