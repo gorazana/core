@@ -58,7 +58,9 @@ ADR-19 decision 1 requires an erased storage boundary in `kernel/extension`.
 C-3 allows only the exact fields `Descriptor.Key func(any) string`,
 `Descriptor.Validate func(string, any) error`, `Contribution.Item any`, and
 the method `(*Point[T]).Descriptor() Descriptor` on the approved `Point[T any]`,
-returning the same package's `Descriptor` struct.
+returning the same package's `Descriptor` struct, and the method
+`(Descriptor).SameDefinition(Descriptor) bool` (identity of the `Define` call,
+backed by one unexported pointer field; ADR-19 decision 1).
 These exceptions do not allow extra untyped fields or methods, or other L0–L1
 signatures and fields containing `Descriptor` or `Contribution`. Typed
 `Options[T]` and type parameter constraints remain subject to the existing checks;
