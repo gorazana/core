@@ -53,7 +53,7 @@ func TestGeneratedHostSynchronizesBothMessageStores(t *testing.T) {
 	}
 	writeHostTestFile(t, root, "host-i18n.mjs", harness)
 	for _, scenario := range []string{
-		"initial-render", "described-navigation", "special-navigation", "direct-described-and-special-render",
+		"initial-render", "described-navigation", "described-title", "special-navigation", "direct-described-and-special-render",
 		"missing-null-i18n", "missing-null-product", "missing-null-both",
 	} {
 		t.Run(scenario, func(t *testing.T) {
