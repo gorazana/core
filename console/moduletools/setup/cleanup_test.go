@@ -3,6 +3,7 @@ package setup
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -10,10 +11,12 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
 	modulecatalogue "github.com/gorazana/core/console/moduletools/catalogue"
+	"golang.org/x/mod/modfile"
 )
 
 func TestStarterOnlyManifestIsValid(t *testing.T) {
@@ -317,27 +320,73 @@ func TestLocateRefusesEscapes(t *testing.T) {
 // rewritten so that it does not need the path. The setup package itself
 // names the paths it removes and is exempt.
 func TestKeptFilesDoNotNeedStarterOnlyPaths(t *testing.T) {
-	root, err := filepath.Abs(filepath.Join("..", "..", "..", ".."))
+	root, files := trackedCoreFiles(t)
+	findings, err := keptStarterPathReferences(root, files)
 	if err != nil {
 		t.Fatal(err)
 	}
+	for _, finding := range findings {
+		t.Error(finding)
+	}
+}
+
+func TestKeptFileGuardOnlyExemptsCleanupAndTestFixtures(t *testing.T) {
+	root := t.TempDir()
+	git(t, root, "init", "-q")
+	for name, source := range map[string]string{
+		"internal/apppackages/manager.go":           "package apppackages\nvar paths = []string{\"tools/loadtest/catalogue/modules.generated.go\", \"tools/loadtest/required.json\"}\n",
+		"internal/apppackages/references.go":        "package apppackages\nvar generated = \"tools/loadtest/catalogue/modules.generated.go\"\n",
+		"internal/apppackages/target_references.go": "package apppackages\nvar generated = \"tools/loadtest/catalogue/modules.generated.go\"\n",
+		"internal/appui/install.go":                 "package appui\nvar generated = \"tools/loadtest/catalogue/modules.generated.go\"\n",
+		"internal/apppackages/product.go":           "package apppackages\nvar required = \"tools/loadtest/catalogue/modules.generated.go\"\n",
+		"internal/appui/product.go":                 "package appui\nvar required = \"tools/loadtest/catalogue/modules.generated.go\"\n",
+		"stubs/scripts/product.mjs":                 "readFileSync('tools/loadtest/catalogue/modules.generated.go')\n",
+		"stubs/scripts/product.test.mjs":            "writeFileSync('tools/loadtest/main.go', 'fixture')\n",
+		"console/moduletools/setup-shadow/main.go":  "package shadow\nvar required = \"docs/starter/data.json\"\n",
+		"docs/product.md":                           "Read docs/starter/guide.md.\n",
+		"docs/marked.md":                            StarterOnlyBegin + "\nRead docs/starter/guide.md.\n" + StarterOnlyEnd + "\n",
+	} {
+		file := filepath.Join(root, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(file, []byte(source), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	git(t, root, "add", "-A")
 	cmd := exec.Command("git", "ls-files", "-z")
 	cmd.Dir = root
-	out, err := cmd.Output()
-	if err != nil {
-		t.Skipf("not a Git checkout: %v", err)
-	}
-	entries, err := starterPaths(root)
+	raw, err := cmd.Output()
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Paths whose every mention must go. modules/examples/ itself stays a
-	// generic, product-usable convention (globs, ExamplesGroup); an example
-	// in it (here a demo) is starter-only. Go tests build synthetic temporary
-	// layouts and may name any path.
+	findings, err := keptStarterPathReferences(root, strings.Split(string(raw), "\x00"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"console/moduletools/setup-shadow/main.go", "docs/product.md", "internal/apppackages/manager.go", "internal/apppackages/product.go", "internal/appui/product.go", "stubs/scripts/product.mjs"}
+	got := []string{}
+	for _, finding := range findings {
+		file, _, _ := strings.Cut(finding, ":")
+		got = append(got, file)
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("kept-path findings = %v, want %v; details: %v", got, want, findings)
+	}
+}
+
+func keptStarterPathReferences(root string, files []string) ([]string, error) {
+	entries, err := starterPaths(root)
+	if err != nil {
+		return nil, err
+	}
+	findings := []string{}
+	// Go and Node tests build synthetic temporary layouts and may name any
+	// path. The setup package itself names the paths it removes.
 	needles := []string{"docs/starter", "tools/loadtest", "modules/examples/demo"}
-	for _, rel := range strings.Split(string(out), "\x00") {
-		if rel == "" || underAny(rel, entries) || strings.HasPrefix(rel, "core/console/moduletools/setup/") || strings.HasPrefix(rel, "node_modules/") || strings.HasSuffix(rel, "_test.go") {
+	for _, rel := range files {
+		if rel == "" || underAny(rel, entries) || strings.HasPrefix(rel, "console/moduletools/setup/") || strings.HasPrefix(rel, "node_modules/") || strings.HasSuffix(rel, "_test.go") || strings.HasSuffix(rel, ".test.mjs") {
 			continue
 		}
 		b, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(rel)))
@@ -347,18 +396,37 @@ func TestKeptFilesDoNotNeedStarterOnlyPaths(t *testing.T) {
 		s := string(b)
 		if strings.HasSuffix(rel, ".md") {
 			if s, err = StripStarterBlocks(s); err != nil {
-				t.Errorf("%s: %v", rel, err)
+				findings = append(findings, fmt.Sprintf("%s: %v", rel, err))
 				continue
 			}
 		}
 		for _, needle := range needles {
 			for i, line := range strings.Split(s, "\n") {
-				if strings.Contains(line, needle) {
-					t.Errorf("%s:%d mentions %s outside a starter-only block: %s", rel, i+1, needle, strings.TrimSpace(line))
+				if strings.Contains(line, needle) && !optionalGeneratedLoadtestPath(rel, needle, line) {
+					findings = append(findings, fmt.Sprintf("%s:%d mentions %s outside a starter-only block: %s", rel, i+1, needle, strings.TrimSpace(line)))
 				}
 			}
 		}
 	}
+	return findings, nil
+}
+
+func optionalGeneratedLoadtestPath(file, needle, line string) bool {
+	const generated = `"tools/loadtest/catalogue/modules.generated.go"`
+	if needle != "tools/loadtest" || !strings.Contains(line, generated) {
+		return false
+	}
+	// These exact handlers watch optional generated output for rollback, or
+	// recognize its ownership during safe removal/publication. They do not
+	// require the starter-only directory to exist. Other files and paths in
+	// the same directories remain checked.
+	switch file {
+	case "internal/apppackages/manager.go", "internal/apppackages/references.go",
+		"internal/apppackages/target_references.go", "internal/appui/install.go":
+		// An approved occurrence must not hide a different path on the same line.
+		return !strings.Contains(strings.ReplaceAll(line, generated, ""), needle)
+	}
+	return false
 }
 
 // TestNoGoIdentifierIsNamedLikeTheModule guards the rename: Init rewrites the
@@ -366,18 +434,9 @@ func TestKeptFilesDoNotNeedStarterOnlyPaths(t *testing.T) {
 // spelled like the original module ("starter") used before a slash would
 // become a module path and stop compiling.
 func TestNoGoIdentifierIsNamedLikeTheModule(t *testing.T) {
-	root, err := filepath.Abs(filepath.Join("..", "..", "..", ".."))
-	if err != nil {
-		t.Fatal(err)
-	}
-	cmd := exec.Command("git", "ls-files", "-z", "--", "*.go")
-	cmd.Dir = root
-	out, err := cmd.Output()
-	if err != nil {
-		t.Skipf("not a Git checkout: %v", err)
-	}
+	root, files := trackedCoreFiles(t, "*.go")
 	fset := token.NewFileSet()
-	for _, rel := range strings.Split(string(out), "\x00") {
+	for _, rel := range files {
 		if rel == "" {
 			continue
 		}
@@ -392,6 +451,40 @@ func TestNoGoIdentifierIsNamedLikeTheModule(t *testing.T) {
 			return true
 		})
 	}
+}
+
+// An extracted Core checkout is three parents above this package. Validate
+// its module before any optional Git skip so a stale path cannot bypass a guard.
+func trackedCoreFiles(t *testing.T, patterns ...string) (string, []string) {
+	t.Helper()
+	root, err := filepath.Abs(filepath.Join("..", "..", ".."))
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(filepath.Join(root, "go.mod"))
+	if err != nil || modfile.ModulePath(raw) != "github.com/gorazana/core" {
+		t.Fatalf("repository guard did not resolve the Core module: %s: %v", root, err)
+	}
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skipf("Git is unavailable: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(root, ".git")); os.IsNotExist(err) {
+		t.Skip("Core source archive has no Git checkout")
+	} else if err != nil {
+		t.Fatal(err)
+	}
+	args := append([]string{"ls-files", "-z", "--"}, patterns...)
+	cmd := exec.Command("git", args...)
+	cmd.Dir = root
+	out, err := cmd.Output()
+	if err != nil {
+		t.Fatalf("repository guard could not list tracked Core files: %v", err)
+	}
+	files := strings.Split(string(out), "\x00")
+	if !slices.Contains(files, "console/moduletools/setup/cleanup_test.go") {
+		t.Fatal("repository guard did not find its own tracked Core source")
+	}
+	return root, files
 }
 
 // TestSystemCleanupResyncsModules: the wizard's cleanup runs after its
