@@ -1,135 +1,177 @@
 # Migration plan
 
-Ordered steps for the implementation lane. Each step is small, leaves `main` green, and can be reverted by reverting its own commits. Recommendation ids (R-nn) are in `recommendations.md`; shapes in `target-architecture.md`; file moves in `proposed-structure.md`.
+Ordered steps for the implementation lanes. This plan follows the owner decision "No legacy, build the new design directly" (`owner-decisions.md`, 2026-12-02), which overrides every older "additive", "alias", "deprecated" or "keep working until phase F" rule. Shapes are in `target-architecture.md` and ADR-19; file moves in `proposed-structure.md`; recommendation ids (R-nn) in `recommendations.md`.
 
-## 0. Starting the work
+Step numbers are stable ids from the first plan. The execution order below differs from the numbering, and some steps are merged.
 
-Implementation starts when the lanes are free. Each lane receives one prompt from [`implementation-prompts.md`](implementation-prompts.md), copied as it is. A prompt names its steps from section 3, the repositories it may change, what it must not touch, and when it is done. Prompts in the same phase can run in parallel; the next phase starts when the previous one is merged to `main`.
+## 0. Phases and prompts
 
-| Phase | Prompt | Steps | Can run in parallel with |
+Each lane receives one prompt from [`implementation-prompts.md`](implementation-prompts.md), copied as it is. A phase starts when the previous one is merged to `main` and released.
+
+| Phase | Prompt | Steps (ids) | Parallel inside the phase |
 |---|---|---|---|
-| A | P-A Guardrails | 1–3 | — |
-| B | P-B Kernel and module kernel | 4–7 | — |
-| C | P-C1 Events · P-C2 Jobs and observability · P-C3 Data | 8 · 9, 11 · 10 | each other |
-| D | P-D1 Neutral core · P-D2 Security and scope, with P-X1 defender, P-X2 tenancy, P-X3 native | 12–13 · 14–16 | P-D1 first, then P-D2 with companions |
-| E | P-E1 Ports and settings · P-E2 UI, shells and default pages, with P-X4 ui-react · P-E3 HTTP, targets, facades, API | 17 · 18–20 · 21 | P-E1 before P-E2; P-E3 in parallel |
-| F | P-F v1.0.0 (after core PR #3 merges) | 22–24 | — |
+| A Guardrails (done) | P-A | 1–3 | — |
+| B Kernel and module kernel | P-B, with P-X1 … P-X4 | 4, then 5 (5 absorbs 6, 7, 12, 13) | no |
+| P Ports | P-P, with P-X1 … P-X3 | 14, 15, 17 (16 is folded into each: fakes ship with their port) | 14 and 15 together; 17 after them |
+| C Mechanisms | P-C1 Events · P-C2 Jobs and observability · P-C3 Data | 8 · 9, 11 · 10 | yes |
+| E UI, edges | P-E2 UI, shells, default pages, with P-X4 · P-E3 HTTP, targets, facades, API, with P-X3 | 18–20 · 21 | yes |
+| F End state | P-F (after core PR #3 merges) | 23, 24 (22 is folded into every release) | no |
+
+Why the order changed: events, jobs and data need tenants, stores and permissions. With breaking steps allowed, the ports come first, and the interim workarounds of the additive plan disappear.
 
 ## 1. Rules for every step
 
-1. **Additive until v1.0.0.** A v0.x minor never removes or changes an exported name. New shapes are added; old names delegate to them and get `// Deprecated: use X` comments.
-2. **One concern per pull request.** A step may be several pull requests; none mixes a move with a behaviour change.
-3. **Every deprecation adds a rule** to the `upgrade-package` table (step 22) in the same pull request.
-4. **Companions stay green.** Core CI already builds defender and tenancy candidates (`ci.yml` `packages` job). A step that changes what companions must do names the companion change, and both merge in the order given.
-5. **Reversal.** Additive steps: revert the pull request. Removal steps (v1.0.0 only): revert before the tag; after the tag, fix forward.
-6. **Coordination.** Nothing under `cmd/gorazana`, `internal/app*` or `.github/` is touched before lane C1's PR #3 merges and lane B3 agrees the CI changes.
+1. **One shape per concern.** A step replaces the old shape with the final one and deletes the old code in the same step. There are no deprecation comments, aliases, forwarding packages, adapters between old and new, or fallbacks. Names are the final names.
+2. **Breaking steps are released as the next `v0.MINOR.0`** (three-part tag; no v1.x tag). Non-breaking fixes are `v0.MINOR.PATCH`.
+3. **Companions move in lockstep.** A step that breaks defender, tenancy, native or ui-react includes one PR in each affected repository. All are merged together with the core PR(s), and all CI stays green. Section 4 lists the exact companion change for every step.
+4. **One upgrade rule set per breaking release.** Each breaking `v0.MINOR.0` ships the `gorazana upgrade-package` rules for third-party packages: package moves, renames, call rewrites, manifest rewrite. First-party companions are changed directly in their lockstep PRs.
+5. **A step may be several PRs** (one concern each), released together. Main may hold a finished core PR only if its companions merge at the same time. Otherwise the core PRs wait on a release branch `release/v0.N` until all are ready.
+6. **Reversal** is by reverting the release's merge commits in every repository of the step; no partial reverts.
+7. **Coordination.** `cmd/gorazana`, `internal/app*`, `internal/packagemanager` and `.github/` change only with lane C1 (CLI) and C2 (CI) in the same step.
 
 ## 2. Release train
 
-| Release | Content | Breaking? |
+| Release | Steps | Breaking for |
 |---|---|---|
-| v0.7 | Steps 1–8: guardrails, kernel, module kernel, manifest v2 reader, first mechanisms | No |
-| v0.8 | Steps 9–15: jobs, data, observability, neutral clean-up, security and scope ports with aliases, fakes | No |
-| v0.9 (release candidate) | Steps 16–21: small ports, UI vocabulary, i18n, HTTP split with forwarding packages, targets, shells and areas, default pages | No |
-| v1.0.0 | Steps 22–24: upgrade rules complete, deprecated code removed, surface frozen | **Yes**, once |
+| next `v0.MINOR.0` after P-A | 4 | defender, tenancy, native |
+| next | 5 (with 6, 7, 12, 13) | defender, tenancy, native, ui-react, third-party packages |
+| next | 14, 15 | defender, tenancy, native, ui-react (fixtures) |
+| next | 17 | defender, tenancy |
+| next (one per mechanism, or one together) | 8, 9, 10, 11 | defender, tenancy (9, 10) |
+| next | 18, 19, 20 | defender, tenancy, ui-react |
+| next | 21 | defender, tenancy, native |
+| next | 23, 24 (end state) | CLI users (CLI moves to its own module) |
+
+The first breaking release must also update the companion manifests' `core` range (today `^0.5 || ^0.6`) and the education profile pins. Lane C2's v0.7.0 compatibility note is resolved by rule 3.
 
 ## 3. Steps
 
-### Phase A — guardrails (v0.7)
+### Phase B — kernel and module kernel
 
-| # | Step | Changes in core | Companions | Reverse by |
-|---|---|---|---|---|
-| 1 | Architecture tests in report-only mode (R-20) | Add `testing/archtest` with the rules of `architecture-tests.md`; a CI job prints violations and never fails; commit the first API snapshot | none | delete the package and job |
-| 2 | CI gates (R-20) | Add `go test -race` on Linux, `staticcheck`, `govulncheck`; agree with lane B3 | none | remove job lines |
-| 3 | Repository hygiene (R-29) | Move evidence, phase proofs and lead notices to the records repository; move `ui/examples` and `testdata/*` under `testing/fixtures`; archive `gorazana/testbench` | testbench: archive notice | move back |
+| # | Step | Changes in core | Deleted in the same step |
+|---|---|---|---|
+| 4 | Kernel cutover (R-07; ADR-19 decisions 1–3, 6) | `kernel/errs`, `kernel/scope`, `kernel/extension`, `kernel/subject` (values, `Registry` interface, the two points). `scope.Scope` becomes the only context carrier for tenant, actor, correlation, locale and time zone; the HTTP pipeline sets it; every core reader uses `scope.From`. `Ref` has one canonical text form. `layers.yaml` peers; A-5 pair-keyed check (C2) | `contracts.TenantScope`, `WithTenantScope`, `TenantScopeFrom`; `http.CorrelationID` and the private correlation key; `http.LogTenant`/`LogContext` tenant fields (logs read scope); `contracts.ErrUnavailable` (now `errs.Unavailable`); `uihttp.Err*` duplicates |
+| 5 | Module kernel cutover (R-03, R-04, R-05, R-01, R-02; ADR-19 decisions 4, 5, 7) | `module/manifest` (schema 2 only, stdlib), JSON Schema generated from the Go type; `module.New`, `Module`, `Configurer`, `Registry`, `NewRegistry`, `Bind`, `Of`, `For`, `Doctors`, lifecycle interfaces; capability validation (`provides`/`requires` with ranges, singular selection by config); `protected` manifest flag; every extension point of ADR-19 decision 7 with its final item type, in its final package; package `subjects` bound as `core.subjects`; runtime readers use `Of(app)` and fail closed; `testing/fakes.App`; generated `bootstrap/app.go` boots with `NewRegistry`/`Bind`/`Finalize`; tooling (`internal/apppackages`, catalogue checks, `new-package`) reads and writes schema 2; business contracts copied to `docs/contracts-staging/<package>/` as `.go.txt` | `module.Definition`, `CatalogueMetadata`, `Current`, `Reset`, `Collect`, every per-point method and package helper (`module.Routes`, `Migrations`, …), migration and seed phases, `module/base.go` lists, `access`/`auth` special cases, foreign reserved route prefixes, manifest schema 1 and its reader, `module.json` fields `starter`, `registries`, `corePorts`, `enhances`, `runtimeRequires`; `contracts/{finance,hr,teaching,services,pipelines,facts}` and test packages; `calendar`, `cms`, `comments`, `reports`, `workflow` contracts; payroll, conversion, role-preset, rule-fact, custom-field, auto-account, sequence, file-policy, notification-resolver, API-operation registries; `fieldstore`, `blocks/payaccount`, `support/xlsx`; literal `/login` redirects (route key `auth.login`); `access.dashboard.view` in core (core declares `core.home.view`); the registration types replaced by point item types: `contracts.PermissionDefinition`, `SettingDefinition`, `Feature`, `AuditEventType`, `NotificationType`, `NotificationResolver`, `SearchProvider`, `JobDefinition`, `ScheduledTask`, `EventSubscriber`, `FilePolicy`, `SequenceDefinition`, `ModulePurger`, `RetainedTableInspector`, `TenantMigration`, help task, guide and article types. Ports that remain until their own step and took one of these types take the new item type instead (for example the tenant permission installer takes `[]security.Permission` until step 14 replaces it) |
 
-### Phase B — kernel and module kernel (v0.7)
+### Phase P — ports
 
-| # | Step | Changes in core | Companions | Reverse by |
-|---|---|---|---|---|
-| 4 | Kernel packages (R-07, add only) | New `kernel/errs`, `kernel/scope`, `kernel/extension`, `kernel/subject` (values, `Registry` interface and the two points; ADR-19) with tests; `layers.yaml` peers of ADR-19 decision 6. Old context values (`TenantScope`, correlation key, identity) are also written into `scope.Scope` by the HTTP pipeline, so both are readable | none | delete packages |
-| 5 | Extension points and registry binding (R-03; ADR-19) | `*Registry` implements `extension.Registrar`/`Source` and `module.Modules`; point storage in one map; `Bind`, `Of`, `For`; `CoreProvider.Register` calls `Bind(app, Current())`; `Current()` and `Reset()` keep returning and replacing the process default pointer and never touch a container; each `module.X(owner, …)` becomes a one-line call to its point; `Err()` returns all errors; no panic after boot; package `subjects` bound as `core.subjects`; `testing/fakes.App` binds a fresh registry per test | **none**: defender, tenancy, native pass unchanged | revert; old registry fields return |
-| 6 | Capabilities (R-04) | `module/capabilities.go`: versions on provided bindings (default `1.0` when undeclared), `requires` ranges, pre-boot validation with all errors, singular selection by config | none | revert |
-| 7 | Manifest v2 (R-05) | New `module/manifest` (stdlib only) reading schema 1 and 2 into one type; `module.Package(manifestJSON, providers...)` and the optional `Described` interface (`Definition` implements it); lock records observed contributions; boot drift check in non-production; schema generated and tested | defender, tenancy, native may switch to `module.Package` and schema 2 at any time | revert; schema 1 path untouched |
+| # | Step | Changes in core | Deleted in the same step |
+|---|---|---|---|
+| 14 | Security ports (R-12; ADR-06) | `contracts/security`: `Identity`, `Permissions` (with `Where`), `Catalogue`, `Accounts`, binding names, fake, `contracttest`; `authz` uses them; open mode | the five `security.*` bindings and their interfaces (`PermissionChecker`, `CurrentIdentity`, `TenantAccounts`, `TenantPermissionInstaller`, `LandlordAccounts`); `access.*` and `directory.account_links` contracts; `authz` permission SQL (seed and prune); `support/qr`; `IsSecurityBinding`, `IsNeutralBinding`; identity id ranges; `featuretest` sign-in flows |
+| 15 | Tenant scope, stores, units (R-08; ADR-05, ADR-18) | `contracts/tenancy` (`Stores`, `Tenants`), `contracts/units`, `database.Scoped`, `Installation`, `Owned`, `Tx`, `Keyset`, `InUnit`, `UnitFilter`; single-store default; core runs scoped migrations; `Scope.Unit` set from `units.Directory.Resolve`; fakes | `facades.TenantDB`, `database.TenantDB`, `TenantColumn`, `NewTenantDB`; `contracts.TenantDatabaseProvider`, `TenantOperations`, `TenantPages`, `TenantDirectory`, `TenantIdentities`, `WorkspaceTenants`; tenancy-only contracts (licensing, platform site, snapshots, restores, URLs, module purges, retained tables); `LandlordPool`, `DetachAccountForeignKeys`; `featuretest` tenant flows |
+| 17 | Small ports and settings store (R-13, R-15, R-06; ADR-15) | readers and defaults for the points created in step 5: settings reader, writer and `core_settings` store with the level chain; entitlement checker (all enabled); audit recorder (log line); notifier (unsupported); searcher (fan-out); `files.Attachments`; lifecycle hooks called by the engine | `contracts.SettingsReader`, `SecretProvider`, `OrganisationProfiles`; `settings/` helpers; `contracts.Entitlements`; `contracts.AuditWriter`, `AuditReader`, `AuditEvent`; `contracts.Notifier`, `Inbox`, `Mailer`, notification channels; `contracts.Searcher`, `SearchIndex`; `contracts.FileStore` and friends; `http.Audit` |
 
-### Phase C — mechanisms (v0.7 – v0.8), three parallel lanes after step 5
+### Phase C — mechanisms (parallel)
 
-| # | Step | Changes in core | Companions | Reverse by |
-|---|---|---|---|---|
-| 8 | Events (R-09) | New `events`: catalogue and listener points (on `kernel/extension`), the minimal `database.Tx` interface over Goravel's ORM transaction (ADR-19), publisher, two migrations, relay runner, delivery job on Goravel queue, Artisan `events:*`, fake, contract test. `contracts.EventSubscriber` registrations are adapted to listeners | none | revert; drop two tables |
-| 9 | Jobs and schedule (R-11) | New `jobs`: definitions and tasks registered into Goravel queue and schedule, scope carrier, `core_idempotency`, error mapping. `contracts.JobDefinition` and `ScheduledTask` registrations are adapted. `target.JobRunners` starts the Goravel worker | defender (`access.sessions_prune`) and tenancy (`tenancy.database_transfer`) keep working through the adapter; move to `jobs.Jobs.Add` when convenient | revert |
-| 10 | Data (R-10) | New `data`: sources, targets, codecs, registry (`core.data`), runs table, CSV and NDJSON, `database.Keyset`, Artisan `data:export|import`. `contracts.ReadSource` registrations are adapted to `data.Source` | defender and tenancy read sources keep working through the adapter | revert |
-| 11 | Observability (R-14) | New `observe`; scope fields in logs; spans and metrics through Goravel telemetry; `core.health` point; `/healthz`, `/readyz`; trusted-proxy rule for request ids | none | revert |
+| # | Step | Changes in core | Deleted in the same step |
+|---|---|---|---|
+| 8 | Events (R-09; ADR-08) | publisher, `core_events`, `core_event_deliveries`, relay runner, delivery job on Goravel queue, retries, dead state, replay, Artisan `events:*`, fake, `contracttest`. The points exist since step 5 | `contracts.Outbox`, `OutboxEvent`, `PendingOutbox`, `DeliveredEvent`, `TenantTransaction`; `core/outbox` (moves to native `internal/syncproof` in the same release) |
+| 9 | Jobs and schedule (R-11; ADR-10) | Goravel queue and schedule wiring for `jobs.Jobs`/`jobs.Schedule`; `Dispatch`, `Handler`, `core_idempotency`, `EachTenant` (paged through `tenancy.Tenants.After`), `OnOneServer`; the worker runs as a runner where `target.Has(app, target.Background)` | `contracts.JobDispatcher`, `JobRequest`, `JobRun`, `JobRunner`, `JobStatistics`, `JobPermanent`; `target.JobRunners` |
+| 10 | Data (R-10; ADR-11) | `data` registry `core.data`, sources, targets, codecs (CSV, NDJSON), runs table, Artisan `data:*`, import job, fake, `contracttest` | `contracts.ReadSource`, `ReadSourceRegistry`, `DataSchema`…, `ImportTarget`, `ExportSource`, `DataRegistry`, `ExchangeConnector`; `readsource/`; `http/csv.go` |
+| 11 | Observability (R-14; ADR-12) | `observe`: scope-field logger, spans and metrics via Goravel telemetry, `core.health` point, `/healthz`, `/readyz`, trusted-proxy request ids | `http.Log`, `LogWith`, `LogField` (replaced by `observe.Logger`); duplicate id generation in `http/server/failure.go` |
 
-### Phase D — neutral core (v0.8)
+### Phase E — UI and edges
 
-| # | Step | Changes in core | Companions | Reverse by |
-|---|---|---|---|---|
-| 12 | Remove named modules and paths (R-02) | `protected` manifest flag replaces `kernelModules`/`baseModules` (old list kept as fallback for schema 1); redirects use route key `auth.login`; reserved prefixes reduced to core's own; shell permission configurable (default still `access.dashboard.view` until step 20) | defender: set `protected: true`; tenancy: set `protected: true`, use the route key instead of `/login` | revert |
-| 13 | Move out business content (R-01) | Deprecate `contracts/{finance,hr,teaching,services,pipelines,facts}`, the five zero-user root contracts, business registries in `module/`, `fieldstore`, `blocks/payaccount`, `support/xlsx`; copy them to `docs/contracts-staging/<package>/` as `.go.txt` with a README. Nothing is deleted yet | none | remove the staging copies and deprecation comments |
-| 14 | Security ports (R-12) | New `contracts/security` with four ports, fake, contract tests; `authz` uses them when bound and falls back to the old five; old bindings are served by adapters over the new ports and the reverse; open mode | **defender v0.4**: provide the four ports, own the permission catalogue SQL, take `access.*` contracts and `support/qr` into its repository. **tenancy v0.4**: consume the new ports. **native**: no change | revert adapters; old five stay primary |
-| 15 | Tenant scope (R-08) | New `contracts/tenancy` (`Stores`, `Tenants`) and `contracts/units` (`Directory`, default: the tenant is the only unit), `Scope.Unit`, `Permissions.Where`, `subject.Type.UnitOf`, `database.InUnit` and `UnitFilter`, `database.Scoped`, `database.Owned`, single-store default, core runs scoped migrations; `facades.TenantDB` and `database.TenantColumn` become deprecated wrappers; scaffolds use the new names | **tenancy v0.4**: provide `tenancy.stores` and `tenancy.tenants`; keep serving the old bindings. **defender v0.4**: repositories switch to `database.Scoped`. **native**: read tenant mode from `Tenants.Single()` | revert; wrappers become primary again |
-| 16 | Fakes and bench (R-17) | `testing/fakes` for every port and mechanism; `testing/bench` uses them; `featuretest` loses sign-in and tenant flows (moved to defender and tenancy test helpers) | defender, tenancy: own their flow helpers | revert |
+| # | Step | Changes in core | Deleted in the same step |
+|---|---|---|---|
+| 18 | UI vocabulary (R-21) | `ui/std`, `ui/conformance`, `ui/transport` (moved from `uihttp`), owner catalogue fix (G-114), host capabilities, kit from `config/ui.go` | `uihttp/`; `DefaultUIKit`; kit name in `new-package`; React/Vite stubs (written by the kit installer instead); `resources/js`, `resources/styles`, tokens and icons |
+| 19 | i18n and regional (R-24) | catalogues into Goravel Lang, `i18n` resolver, CLDR plurals, `blocks/regional` | `contracts.Translator`, `OptionalTranslator`, `LabelResolver`; `http/i18n*.go`, `http/labels.go`, `http/presentation.go` |
+| 20 | Shells, areas, default pages (R-22; ADR-15) | shells and areas in `ui`, `ui/corepages`, `/theme.css` via `ui.theme`, settings definitions for preferences, one-time data migration into `core_settings` | `workspace/` (all), the six `workspace_*`/`member_workspace_*` tables (dropped after the copy), `brand/`, shell parts of `http` (`WorkspacePage`, `Frame`, `inertia.go` framing, help, support banner, app and brand helpers), `contracts/workspace.go`, `contracts/help.go` registry and reader |
+| 21 | HTTP split, targets, facades, API (R-23, R-18, R-28, R-16) | `http/{respond,middleware,form,session}`; target capabilities honoured everywhere; ORM and config wrappers installed as container bindings; `gorazana/api` created from the API pieces | flat `http` package files that moved; `session/` (now `http/session`); 24 Goravel facade re-exports in `core/facades`; `http/bearer.go`, `contracts/api.go`, `module/api_operations.go` (moved to `gorazana/api`); `target.Register` |
 
-### Phase E — ports, UI, targets (v0.9)
+### Phase F — end state
 
-| # | Step | Changes in core | Companions | Reverse by |
-|---|---|---|---|---|
-| 17 | Small ports (R-13, R-15, R-06) | `contracts/{settings,entitlement,audit,notify,search,files}` in the new shapes with defaults and fakes; settings reader, writer, level chain and the `core_settings` store; old contracts deprecated and adapted; lifecycle interfaces called by the engine | defender, tenancy: switch audit and notify calls (mechanical) | revert |
-| 18 | UI vocabulary and conformance (R-21, part 1) | `ui/std`, `ui/conformance`; `uihttp` moved to `ui/transport` with a forwarding package; owner catalogue fix (G-114); host capabilities; kit selected by `config/ui.go`; `DefaultUIKit` deprecated | **ui-react 0.3**: implement `std.*` (aliases for its `react.*` common types), run conformance, track core v0.9, own tokens and icons, publish components and layouts as the only source | revert |
-| 19 | i18n and regional (R-24) | Catalogues into Goravel Lang; `i18n` package; CLDR plurals; `blocks/regional`; `http/i18n*.go` forward | none | revert |
-| 20 | Shells, areas, default pages (R-22, ADR-15) | `ui.ShellFamily`, `std.shell.{workspace,public,focus}`, `ui.Areas`, `ui.ShellItems`, `config/ui.go` areas; `ui/corepages` (home, apps, help, search, preferences: Go descriptions and handlers only; the `.tsx` pages move to ui-react) built from `core/workspace` use cases; workspace preferences, pins and visits registered as settings and a migration copying the six `workspace_*`/`member_workspace_*` tables into `core_settings`; `/theme.css` through kit capability `ui.theme`; `corehttp.WorkspacePage/Frame` become forwarding shims | defender, tenancy: pages declare an area; tenancy contributes the tenant switcher as a `ui.ShellItem`. **ui-react**: render `std.shell.*`, provide `ui.theme`, open its plugin model to product packages | revert; shims become primary; tables untouched until step 24 |
-| 21 | HTTP split, targets, facades (R-23, R-18, R-28, R-16) | `http/{respond,middleware,form,session}` with forwarding from `http`; `target.Capability`, targets via module list; verify and install ORM and config wrappers as bindings, deprecate facade re-exports; publish `gorazana/api` from `http/bearer.go`, `contracts/api.go`, `module/api_operations.go` | **native 0.2**: capabilities, module-list registration, `module/manifest` instead of the tooling package, proof outbox moved in. defender: use `gorazana/api` for tokens if it keeps them | revert |
+| # | Step | Changes in core | Deleted in the same step |
+|---|---|---|---|
+| 23 | Tooling (R-19, R-26) | one lifecycle engine (`internal/apppackages`), `gorazana update`, generators `make:*`, CLI in its own Go module (D-7) | `console/moduletools/moduleops`, `console/moduletools/setup`, `starter:init`, `console/module_ops.go`, `console/module_upgrade.go`, `profiles/` (moves to the product repository) |
+| 24 | Freeze (R-20) | architecture baselines must be empty; API snapshot is the reference; UI schema v1 and manifest schema 2 frozen; `upgrade-package` rule sets of all 0.x breaking releases published | nothing left to delete: this step only verifies |
 
-### Phase F — v1.0.0
+Step 22 (upgrade rules) no longer exists on its own: every breaking release ships its rule set (rule 4).
 
-| # | Step | Changes in core | Companions | Reverse by |
-|---|---|---|---|---|
-| 22 | Upgrade rules (R-27) | `gorazana upgrade-package --to v1`: rule table complete (section 4); dry run prints every change; unresolved items listed with file and line | Run on defender, tenancy, native, ui-react, workspace in CI as the acceptance test | — |
-| 23 | Tooling (R-19, R-26) | After PR #3: one engine; `gorazana update`; delete `moduleops`, `setup`, `starter:*`; new generators; CLI to its own module (D-7) | none | revert before tag |
-| 24 | Remove and freeze | Delete everything marked deprecated; core runtime reads move from `module.Current()` to `module.Of(app)` and fail closed (ADR-19); delete forwarding packages and adapters; drop the six `workspace_*` tables; architecture tests switch to enforcing; API snapshot becomes the v1 baseline; UI schema v1 and manifest schema 2 frozen; tag v1.0.0 | defender, tenancy, native, ui-react, workspace: release versions that require `core ^1.0` | revert before tag only |
+## 4. Companion changes, step by step
 
-## 4. The breaking batch and `gorazana upgrade-package`
+Each cell is the change merged together with the core release. "—" means no change.
 
-Everything that breaks lands in step 24 and is covered by a rule. The tool applies rules in this order and stops with a report if a file does not compile afterwards.
+### Step 4
 
-| Rule kind | Examples | How the tool handles it |
-|---|---|---|
-| Package move | `core/uihttp` → `core/ui/transport`; `core/filesystem` → `core/storage`; `core/session` → `core/http/session`; `core/testbench` → `core/testing/bench`; `core/readsource` → `core/data` | Import path rewrite (exists today for the major suffix; extend the table) |
-| Symbol rename | `module.Definition{…}` → `module.Package(manifest, providers...)`; `module.Current()` → `module.Of(app)`; `module.X(owner, …)` helpers → `<point>.Add(module.For(app, owner), …)`; `database.TenantColumn` → `database.Owned`; `contracts.PermissionDefinition` → `security.Permission`; `contracts.AuditEvent` → `audit.Entry` | Selector rewrite by type-checked AST |
-| Call rewrite | `module.Permissions(o, defs...)` → `security.PermissionsPoint.Add(module.For(app, o), defs...)`; `facades.TenantDB(ctx)` → `database.Scoped(ctx)`; `corehttp.FailedResponse(ctx, status, msg)` → `respond.Error(ctx, errs.New(kind, code, msg))` | Pattern rules; where an argument is missing (`app`, an error code) the tool inserts a marked placeholder and reports it |
-| Facade import | `core/facades.Orm()` → `goravel/framework/facades.Orm()` for the 24 re-exports | Import rewrite per call |
-| Binding rename | `"security.current_identity"` → `security.IdentityBinding`; `"tenancy.database"` → `tenancy.StoresBinding` | String and constant rewrite in Go and `module.json` |
-| Manifest | schema 1 → 2 | Rewrite the file; contributions move to the lock |
-| Removed with a new home | `contracts/hr` …, `support/qr`, `outbox` | Report: "moved to <package> / staged at <path>"; no automatic change |
-| Removed without replacement | `contracts.Outbox`, `JobDispatcher`, `Mailer` | Report with the guide link for the new mechanism |
-| Front end | `@core/components` → the kit package; error body `{errors}` → `{fields, code}` | TypeScript import rewrite; report for the body change |
+| Repository | Change |
+|---|---|
+| defender | Replace `contracts.TenantScopeFrom(ctx)` with `scope.From(ctx).Tenant`; read correlation from `scope.From(ctx).Correlation` instead of `corehttp.CorrelationID`; `errs.Unavailable` instead of `contracts.ErrUnavailable` |
+| tenancy | `http/middleware/domains.go`: set the tenant with `scope.WithTenant(ctx, id)` instead of `contracts.WithTenantScope`; the connection comes from its own store resolution (it already owns `tenancy.database`); same reader replacements as defender |
+| native | `syncproof`: build contexts with `scope.WithTenant`; `errs` replacements |
+| ui-react | — |
 
-Minor-to-minor rule tables are not needed because minors are additive (ADR-17).
+### Step 5
 
-## 5. What each companion changes, by step
+| Repository | Change |
+|---|---|
+| defender | `module.go` becomes `module.New(manifestJSON, &providers.AccessProvider{…}, …)`. `module.json` → schema 2 (`provides`/`requires` with versions, `storage`, `protected: true`; `starter`, `registries`, `corePorts`, `enhances`, `runtimeRequires` removed). Providers contribute through points with `module.For(app, "access")`: routes → `pipeline.Routes`; `RequirePasswordChange` → `pipeline.Middleware` (after session); avatar body limit → `pipeline.BodyLimits`; log keys → `observe.SensitiveKeys`; migrations, tenant migrations, seeders → `database.*`; commands → `console.Commands`; catalogue → `i18n.Catalogues`; permissions → `security.Permissions`; audit types → `audit.Types`; notification types → `notify.Types`; users search → `search.Providers` (new `search.Provider` shape); settings → `settings.Definitions`; session-prune job and task → `jobs.Jobs`/`jobs.Schedule` (new `jobs.Definition` with `jobs.Handler`); UI route keys → `ui.RouteKeys` (`auth.login`, `auth.logout`, `auth.account`); help checks → `ui.Help`. Role presets become defender's own point `access.RolePresets`. Test fixtures in `http/controllers`, `labels`, `security`: real container or `testing/fakes.App` plus `module.Bind(app, module.NewRegistry(...))`; inputs and assertions unchanged |
+| tenancy | `module.go` → `module.New`; `module.json` → schema 2 with `protected: true`; `BeforeSession` domain middleware → `pipeline.Middleware` (before session); retained-table inspector → `module.Doctors`; module purges → the `module.Purger` interface on its module; transfer job → `jobs.Jobs`; audit types, help, read-source registration, migrations, commands → their points; redirect by route key `auth.login`; fixtures as for defender |
+| native | `module.go` → `module.New`; no `init()`: the target is registered in a provider with `target.Targets.Add(module.For(app, "native"), target.Definition{Name: "native", Modes: []target.Mode{{Name: "local", Capabilities: …}, …}})`; `module.json` → schema 2 (`kind: "target"`); `syncproof` reads manifests with `core/module/manifest` instead of `console/moduletools/catalogue` |
+| ui-react | Go fixtures (`fixtures/described-module`, `internal/rendererfixture`): `module.New` descriptors, `security.Permission` instead of `contracts.PermissionDefinition`, `ui.Pages.Add` instead of `module.UIDescriptions`; `install/manifest.base.json` `core` range updated |
 
-| Step | defender | tenancy | native | ui-react |
-|---|---|---|---|---|
-| 7 | optional: schema 2, `module.Package` | same | same | — |
-| 9, 10 | optional: new registration calls | optional | — | — |
-| 12 | `protected: true` | `protected: true`; route key | — | — |
-| 14 | **four security ports; take back identity contracts** | consume new ports | — | — |
-| 15 | `database.Scoped` | **provide `Stores`, `Tenants`** | `Tenants.Single()` | — |
-| 16 | own sign-in test helpers | own tenant test helpers | — | — |
-| 17 | audit, notify calls | audit calls | — | — |
-| 18 | described pages or declared special pages | same | host capabilities | **`std.*`, conformance, own tokens and components** |
-| 20 | area on pages | area on pages; tenant switcher as shell item | — | **std shells, `ui.theme`, open plugin model** |
-| 21 | API package for tokens | — | **capabilities, registration, manifest reader** | — |
-| 22–24 | run `upgrade-package --to v1`; release for `core ^1.0` | same | same | same |
+### Steps 14 and 15
+
+| Repository | Change |
+|---|---|
+| defender | Provide `security.identity`, `security.permissions` (with `Where` and unit-scoped grants, "whole tenant" allowed as the first answer), `security.catalogue` (takes over the permission SQL from core), `security.accounts`; pass the core contract suites; take in the `access.*` contracts, SSO, sign-in options, member and auto accounts, API permission catalogue, `support/qr`, its sign-in test helpers; repositories use `database.Scoped` and `database.Owned`; remove the legacy binding aliases (`access.landlord_accounts`, `access.tenant_accounts`, `access.member_permissions`) |
+| tenancy | Provide `tenancy.stores` and `tenancy.tenants` (including `Single()` and paged `After`) and pass the suites; consume `security.*` ports; take in licensing, platform site, snapshots, restores, URLs, module purges, retained tables, `LandlordPool`, `DetachAccountForeignKeys`, `TENANT_*` env, tenant e2e specs, its tenant test helpers; tenant switcher becomes a `ui.ShellItem` in step 20 |
+| native | Single-tenant mode from `tenancy.Tenants.Single()` instead of tenancy config keys; `syncproof` uses `security.Permissions` |
+| ui-react | Fixture permission checks use `security.Permissions` |
+
+### Step 17
+
+| Repository | Change |
+|---|---|
+| defender | `audit.Recorder` instead of `corehttp.Audit`/`AuditWriter`; `notify.Notifier` instead of `contracts.Notifier`; Goravel `facades.Mail()` instead of `contracts.Mailer`; `settings.String/Int/Bool` instead of `SettingsReader` |
+| tenancy | `audit.Recorder`; settings helpers |
+| native, ui-react | — |
+
+### Steps 8–11
+
+| Repository | Change |
+|---|---|
+| defender | Step 9: session-prune handler runs through `jobs.Handler` (registration done in step 5). Step 10: read sources and exports become `data.Source` registrations |
+| tenancy | Step 9: `jobs.Dispatch` instead of `contracts.JobDispatcher.Dispatch`; transfer handler through `jobs.Handler`. Step 10: read sources → `data.Source` |
+| native | Step 8: receives `core/outbox` into `internal/syncproof/outbox` |
+| ui-react | — |
+
+### Steps 18–21
+
+| Repository | Change |
+|---|---|
+| defender | Step 18: React pages import the kit package instead of `@core/*`, or become described pages with `std.*`. Step 19: Goravel `Lang` instead of `corehttp.Text`. Step 20: pages declare an area; account menu as `ui.ShellItem`. Step 21: `corehttp.*` imports → `http/respond`, `http/form`, `http/middleware`; tokens through `gorazana/api` if kept |
+| tenancy | Same as defender for 18–21; tenant switcher as `ui.ShellItem` (step 20) |
+| native | Step 18: device features reach pages through host capabilities; drop its own `DeviceCapabilities` TS type. Step 21: capabilities honoured; HTTP import changes |
+| ui-react | Step 18: implement every `std.*` type, pass `ui/conformance`, become the only source of components, layouts, styles, tokens and icons, write front-end stubs from its installer, track the current core minor. Step 20: render `std.shell.*`, provide `ui.theme`, render core default pages, open the plugin model to product packages |
+
+### Steps 23–24
+
+| Repository | Change |
+|---|---|
+| all four | Depend on the released core minor; CLI users install `github.com/gorazana/core/cmd/gorazana` from its own module |
+
+## 5. `gorazana upgrade-package` rule sets
+
+Every breaking release publishes one rule set. The tool applies the sets of every release between the package's current core and the target, in order, and stops with a report when the package does not compile.
+
+| Release (step) | Rule kinds |
+|---|---|
+| 4 | call rewrites `contracts.TenantScopeFrom(ctx)` → `scope.From(ctx)`; `corehttp.CorrelationID(ctx)` → `scope.From(ctx).Correlation`; sentinel renames |
+| 5 | `module.Definition{…}` → `module.New(manifestJSON, providers...)`; `module.<Helper>(owner, …)` → `<point>.Add(module.For(app, owner), …)` with placeholders where `app` is not in reach; manifest schema 1 → 2; removed business contracts reported with their staging path |
+| 14, 15 | binding renames; interface renames; `facades.TenantDB(ctx)` → `database.Scoped(ctx)`; `database.TenantColumn` → `database.Owned` |
+| 17 | port renames (`AuditWriter.Record` → `audit.Recorder.Record` with `audit.Entry`); `Mailer` → Goravel mail (report only) |
+| 8–11 | removed contracts reported with the guide link to the new mechanism |
+| 18–21 | package moves (`uihttp` → `ui/transport`, `session` → `http/session`, `filesystem` → `storage`, flat `http` → sub-packages); facade import rewrites; TypeScript import rewrites for `@core/*` |
+| 23 | CLI module path |
 
 ## 6. Risks to the plan
 
 | Risk | Sign | Response |
 |---|---|---|
-| Unpublished packages depend on contracts being staged | Private builds fail at v1.0.0 | Decision D-9 early; staging copies are importable text; v0.9 keeps everything compiling |
-| Steps 14 and 15 land out of order with companions | Core CI `packages` job fails | Adapters in both directions make order irrelevant inside v0.8; remove adapters only at step 24 |
-| PR #3 conflicts | Rebase pain in `internal/app*` | No step touches those paths before the merge; steps 22–23 start after |
-| Binding override for ORM and config does not hold under Goravel's provider order | Facade returns the unwrapped instance | Verify in step 21 before deprecating; fall back to keeping `facades.Orm` and `facades.Config` (decision D-8 "no" path) |
-| Shells and areas take longer than planned | v0.9 slips | Step 20 is last in its phase; v1.0.0 can ship with `corehttp.WorkspacePage/Frame` still forwarding and the six tables kept, both removed in the next major |
-| Too many deprecations for packages to follow | Companion lanes fall behind | The tool rules are written with each step (rule 3), so companions can run the tool at every minor |
+| Step 5 is large | Long-lived branches, conflicts | Split into concern PRs on `release/v0.N`; release only when all core and companion PRs are green together (rule 5) |
+| A companion lane is not free when its step is ready | Release waits | The core lane may open the companion PR itself; the owner lane reviews |
+| Third-party or private packages break every minor | Users stay on an old core | Each release's rule set; `upgrade-package` applies all sets in order |
+| Unpublished packages depend on staged contracts | Private builds fail at step 5 | Decision D-9: they vendor the staged text until published |
+| Binding override for ORM and config does not hold under Goravel's provider order | Goravel facade returns the unwrapped instance | Verify first in step 21; if impossible, keep `facades.Orm` and `facades.Config` in core (D-8 "no" path) and record why |
+| PR #3 conflicts | Rebase pain in `internal/app*` | Steps touching tooling (5, 23) coordinate with C1 in the same release |

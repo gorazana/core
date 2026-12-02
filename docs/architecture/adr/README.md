@@ -20,6 +20,6 @@ One short record per significant choice of the phase 1 review. Status of all rec
 | [14](14-ui.md) | Standard UI vocabulary in core; kits own everything visual |
 | [15](15-shell.md) | No workspace package: preferences are settings, the look is the kit, the shell is configured per product |
 | [16](16-tooling.md) | One lifecycle engine |
-| [17](17-stability.md) | Public surface snapshot; breaking changes batched into v1.0.0 |
+| [17](17-stability.md) | Public surface snapshot; breaking changes batched into v1.0.0 (superseded by the owner's "No legacy" decision and ADR-19 rev. 2) |
 | [18](18-units.md) | Tenant is the only isolation wall; organisations, departments and teams are units inside it |
-| [19](19-phase-b-shapes.md) | Phase B shapes: `kernel/extension` in L0, `KeyRule`, non-colliding module API, runtime-error boundary, A-1 peers and A-5 pairs |
+| [19](19-phase-b-shapes.md) | Phase B shapes built directly in final form: `kernel/extension` in L0, `KeyRule`, final module API, runtime-error boundary, every point in its final package, A-1 peers and A-5 pairs |

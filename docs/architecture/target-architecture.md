@@ -11,7 +11,7 @@ All Go below is a proposed shape for the implementation lane. None of it exists 
 3. **Goravel first.** A core package wraps a Goravel facility only to add scope, ownership, idempotency or safety. It never re-declares it.
 4. **Consumer owns the interface.** A port is declared by the package that calls it. Core declares the ports that many modules call (security, scope, audit …) and keeps each to the methods core or two real consumers use.
 5. **Optional means optional.** Core boots and passes its own tests with zero packages. Identity, tenancy, settings store, audit store, files, search and notifications each have a built-in default or a clean "not available" answer.
-6. **Stable surface.** Everything exported from a non-`internal` package is public API, snapshotted and diffed in CI. Breaking changes ship only in a major, with `gorazana upgrade-package` rules.
+6. **Stable surface at the end state.** Everything exported from a non-`internal` package is public API, snapshotted and diffed in CI. During 0.x every step builds the final shape directly and deletes the old one; each breaking `v0.MINOR.0` ships one `gorazana upgrade-package` rule set for third-party packages (owner decision "No legacy"). After the end state, breaking changes need a new major.
 
 ## 2. Layers
 
@@ -140,7 +140,7 @@ type Actor struct {
 
 type Scope struct {
 	Tenant       TenantID
-	Unit         string // current working unit inside the tenant, as a subject.Ref string ("directory.organisation:12"); "" = the whole tenant (ADR-18)
+	Unit         string // current working unit inside the tenant, as a canonical subject.Ref string ("directory.organisation:12@7"); "" = the whole tenant (ADR-18)
 	Actor        Actor
 	Correlation  string // one per inbound request or root job
 	Causation    string // id of the event or job that caused this work
@@ -234,7 +234,7 @@ type Registry interface {
 }
 ```
 
-`Ref.String()` is `module.type:id@tenant`; `Ref.Local()` drops `@tenant` and is the form stored in `Scope.Unit` and in unit columns. `Parse` accepts both.
+`Ref.String()` is `module.type:id@tenant`, the one text form. `Parse` accepts only it (module keys of 2–32 characters); `Scope.Unit` and unit columns store it too.
 
 Module view — own a type, guard a delete, announce it:
 
@@ -426,7 +426,7 @@ Why: a tenant (the XYZ group) holds several organisations (XYZ1, XYZ2); departme
 package units // binding "units.directory"; optional. Default: the tenant is the only unit
 
 type Unit struct {
-	Ref    string // subject.Ref string, e.g. "directory.organisation:12", "directory.team:7"
+	Ref    string // subject.Ref string, e.g. "directory.organisation:12@7", "directory.team:3@7"
 	Kind   string // defined by the provider: "organisation", "department", "team", "campus" …
 	Label  string
 	Parent string // "" for a top-level unit; a team that spans organisations has no parent
@@ -608,33 +608,42 @@ Not core ports (moved out): calendar, CMS, comments, directory, documentation, m
 
 Why: tooling must read a package without compiling it; the app must boot it without parsing anything twice.
 
-Final shape after phase F. No exported name changes meaning on the way; ADR-19 has the full before/after table.
+Final shapes, built directly in step 5 (ADR-19 revision 2; no old names are kept):
 
 ```go
 package module
 
+// Module is what a package hands to the application: its manifest and its providers.
 type Module interface {
-	Name() string                            // == Manifest().Key
-	Manifest() manifest.Manifest             // parsed once from the embedded module.json
-	Providers() []foundation.ServiceProvider // ordinary Goravel providers
+	Manifest() manifest.Manifest
+	Providers() []foundation.ServiceProvider
 }
 
-// Package builds the usual descriptor. A package's module.go is this one call.
-// An invalid manifest never panics; boot validation reports it.
-func Package(manifestJSON []byte, providers ...foundation.ServiceProvider) Module
+// New builds the usual descriptor. A package's module.go is this one call.
+// An invalid manifest never panics; boot reports it.
+func New(manifestJSON []byte, providers ...foundation.ServiceProvider) Module
+
+// Configurer is implemented by a provider that adjusts framework configuration before any Register runs.
+type Configurer interface{ Configure(cfg config.Config) error }
 
 // Optional lifecycle. A module implements only what it needs. All must be idempotent.
-type Installer interface{ Install(ctx context.Context) error }               // after first migration
+type Installer interface{ Install(ctx context.Context) error }                   // after first migration
 type Upgrader  interface{ Upgrade(ctx context.Context, from, to Version) error } // after migrations of a new version
-type Remover   interface{ Remove(ctx context.Context) error }                // before unregistering; data stays
+type Remover   interface{ Remove(ctx context.Context) error }                    // before unregistering; data stays
 type Activator interface {
-	Enable(ctx context.Context, tenant scope.TenantID) error
-	Disable(ctx context.Context, tenant scope.TenantID) error
+	Enable(ctx context.Context, tenant scope.TenantID, unit string) error // unit "" = whole tenant
+	Disable(ctx context.Context, tenant scope.TenantID, unit string) error
 }
 type Purger interface{ Purge(ctx context.Context, tenant scope.TenantID, apply bool) (PurgeReport, error) }
-```
 
-Transitional (steps 7 … F): `Module` keeps today's two methods (`Name`, `Providers`); `Manifest()` comes from the optional interface `Described`, which `Package` and the schema 1 `Definition` both implement. `module.New(owners ...string) *Registry` keeps its meaning as the registry constructor.
+// Doctors is the point for diagnostics `module:doctor` runs (for example tenancy's retained-table inspection).
+var Doctors = extension.Define("core.doctors", extension.Options[Doctor]{Key: func(d Doctor) string { return d.Name }})
+
+type Doctor struct {
+	Name string
+	Run  func(ctx context.Context) ([]Finding, error)
+}
+```
 
 Manifest v2 (`module/manifest`, stdlib only, importable by tooling and by native):
 
@@ -767,30 +776,42 @@ func (p *Point[T]) Get(s Source, key string) (T, bool)
 func (p *Point[T]) ByOwner(s Source, owner string) []T
 ```
 
-The registry (binding `core.modules`, facade `facades.Modules()`) stays the concrete `*module.Registry`; consumers see it through an interface:
+The registry is a concrete type, bound per application as `core.modules` (facade `facades.Modules()`):
 
 ```go
 package module
 
-type Modules interface {
-	extension.Source
-	Modules() []Module
-	Module(key string) (Module, bool)
-	Registrar(owner string) extension.Registrar
-	Enabled(ctx context.Context, key string) bool
-	Err() error // every registration and validation error, joined
-}
+type Registry struct{ /* unexported */ }
 
-func New(owners ...string) *Registry                                    // unchanged
-func Bind(app foundation.Application, r *Registry)                       // CoreProvider.Register: Bind(app, Current())
-func Of(app foundation.Application) (*Registry, error)                    // *errs.Error "core.modules.unavailable"; no panic
-func For(app foundation.Application, owner string) extension.Registrar    // used in provider Register
-func Current() *Registry                                                  // Deprecated (removed at F): process default pointer; never touches a container
+func NewRegistry(modules ...Module) *Registry // core is always the first owner
+
+func (r *Registry) Modules() []Module                                  // dependency order
+func (r *Registry) Module(key string) (Module, bool)
+func (r *Registry) Registrar(owner string) extension.Registrar
+func (r *Registry) Contributions(point string) []extension.Contribution // implements extension.Source
+func (r *Registry) Enabled(ctx context.Context, key string) bool        // entitlement for the tenant and unit in scope
+func (r *Registry) Err() error                                          // every boot problem, joined
+func (r *Registry) Finalize() error                                     // ends boot
+
+func Bind(app foundation.Application, r *Registry)
+func Of(app foundation.Application) (*Registry, error)                   // *errs.Error "core.modules.unavailable"; never panics
+func For(app foundation.Application, owner string) extension.Registrar   // in a provider's Register
 ```
 
-Boot ends when `Finalize` returns. Before that, errors are collected in `Err()` and the application refuses to start; only `Must…` helpers called from bootstrap or `Boot` may panic. After that, nothing in `module` or `kernel/extension` panics; new APIs return `*errs.Error` and callers fail closed. Core's own runtime reads keep using `Current()` until F so unchanged companions stay green; at F they move to `Of(app)` (ADR-19, decision 5).
+Boot (generated `bootstrap/app.go`):
 
-After F there is no package-level registry: each application instance has its own, so tests run in parallel (G-022). Before F, new-style code and `testing/fakes.App` already get isolation through `Of`, `For` and `Bind`; legacy package-level helpers use the single process default.
+```go
+registry := module.NewRegistry(Modules()...)
+module.Bind(app, registry)
+// providers: Configure, Register (contributing through module.For), Boot
+if err := registry.Finalize(); err != nil {
+	return err // the application refuses to start and prints every problem
+}
+```
+
+Boot ends when `Finalize` returns. Before that, errors are collected and the application refuses to start; only `Must…` helpers called from bootstrap or `Boot` may panic. After that, nothing in `module`, `kernel/extension` or `subjects` panics; runtime readers use `Of(app)` and fail closed (route ownership unknown → 503; module enablement unknown → disabled).
+
+There is no package-level registry: each application instance has its own, so tests run in parallel (G-022). Step 5 creates every point in the table below with its final item type, even where the mechanism that reads it comes later (ADR-19, decision 7).
 
 Points defined by core:
 
@@ -800,8 +821,13 @@ Points defined by core:
 | `database.ScopedMigrations` | `core.migrations.scoped` | `schema.Migration` | run on each tenant store |
 | `database.Seeders` | `core.seeders` | Goravel `seeder.Seeder` | `db:seed` |
 | `console.Commands` | `core.commands` | Goravel `console.Command` | Artisan |
-| `http.Routes` | `core.routes` | `func(route.Router)` | routing |
-| `http.Middleware` | `core.middleware` | `http.Stage{Before/After Session, Handler}` | pipeline |
+| `pipeline.Routes` | `core.routes` | `func(route.Router)` | routing |
+| `pipeline.Middleware` | `core.middleware` | `pipeline.Stage{When, Handler, Order}` | pipeline |
+| `pipeline.BodyLimits` | `core.body_limits` | `pipeline.BodyLimit{Route, Bytes}` | pipeline |
+| `pipeline.Paths` | `core.paths` | `pipeline.Path{Pattern, Kind}` (static, signed, probe) | pipeline |
+| `observe.SensitiveKeys` | `core.sensitive_keys` | context key (unkeyed) | logging |
+| `module.Doctors` | `core.doctors` | `module.Doctor` | `module:doctor` |
+| `ui.RouteKeys` | `core.ui.route_keys` | `ui.RouteKey{Key, Route}` | sign-in redirects, client routes |
 | `security.PermissionsPoint` | `core.permissions` | `security.Permission` | Gate, catalogue sync |
 | `settings.Definitions` | `core.settings` | `settings.Definition` | reader, settings UI |
 | `entitlement.Features` | `core.features` | `entitlement.Feature` | checker |
@@ -818,7 +844,7 @@ Points defined by core:
 | `notify.Types` | `core.notifications` | `notify.Type{Name, Label}` | notifier |
 | `search.Providers` | `core.search` | `search.Provider` | searcher |
 | `observe.Checks` | `core.health` | `observe.Check` | `/healthz`, `/readyz` |
-| `i18n.Catalogues` | `core.lang` | `fs.FS` | Goravel Lang loader |
+| `i18n.Catalogues` | `core.lang` | `i18n.Catalogue{Namespace, Files fs.FS}` | Goravel Lang loader |
 | `ui.Pages` | `core.ui.pages` | `ui.Module` | UI compiler |
 | `ui.Navigation` | `core.ui.navigation` | `ui.NavItem{Key, Label, Icon, Route, Permission, Group}` | any shell |
 | `ui.Widgets` | `core.ui.widgets` | `ui.WidgetSource{Key, Type, Permission, Load}` | dashboards |
@@ -1218,7 +1244,7 @@ func Allows(ctx context.Context, permission string, s ...subject.Ref) (bool, err
 
 No SQL. No import of `http` or `module` internals. Record-level rules use Goravel policies or the `subject` argument.
 
-**`i18n`** (G-140 … G-143): module catalogues (`i18n.Catalogues`, `fs.FS`) are merged into one filesystem given to Goravel through `app.lang_fs`; text is read with `facades.Lang(ctx)`. Core adds `i18n.Resolver` (optional binding `i18n.resolver`) for per-tenant and per-user locale, and CLDR plural categories in `blocks/labels`.
+**`i18n`** (G-140 … G-143): module catalogues (`i18n.Catalogues`, each an `fs.FS` with its namespace) are merged into one filesystem given to Goravel through `app.lang_fs`; text is read with `facades.Lang(ctx)`. Core adds `i18n.Resolver` (optional binding `i18n.resolver`) for per-tenant and per-user locale, and CLDR plural categories in `blocks/labels`.
 
 **`observe`** (G-010, G-133 … G-136, ADR-12):
 
@@ -1279,7 +1305,7 @@ Split of today's flat package (details in `proposed-structure.md`):
 |---|---|
 | `http/respond` | `Error`, `JSON`, `Created`, `NoContent`, `Redirect`, content negotiation |
 | `http/middleware` | scope (identity → tenant → locale), correlation, security headers, CSRF wrapper, body limit, access log |
-| `http/pipeline` | fixed order; reads `http.Middleware` point |
+| `http/pipeline` | fixed order; reads the `pipeline.Middleware`, `BodyLimits`, `Paths` and `Routes` points |
 | `http/server` | timeouts, failure page |
 | `http/session` | database, file and Redis session drivers |
 | `http/form` | flash, old input, validation messages over Goravel validation |
