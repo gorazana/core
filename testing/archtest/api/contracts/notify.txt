@@ -1,0 +1,6 @@
+package github.com/gorazana/core/contracts/notify
+field Type.Label string
+field Type.Name string
+field-order Type: Name, Label
+type Type struct
+var Types *github.com/gorazana/core/kernel/extension.Point[github.com/gorazana/core/contracts/notify.Type]
