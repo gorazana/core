@@ -173,8 +173,6 @@ snapshot.write_text(json.dumps({str(p.relative_to(source)): hashlib.sha256(p.rea
 PY
 run_logged "$app_dir" "map only the generated inventory fixture to its local source" inventory-replace \
   go mod edit "-replace=$inventory_module=$inventory_dir"
-defender_spec="gorazana/defender"
-tenancy_spec="gorazana/tenancy"
 if [[ -n "$companion_root" ]]; then
   # Go still queries remote version metadata for @latest with a local replace.
   # Explicit fixture versions keep this mode independent of private Git auth.
@@ -184,6 +182,19 @@ if [[ -n "$companion_root" ]]; then
   run_logged "$app_dir" "map published companions to their local sources" companion-replacements \
     go mod edit "-replace=github.com/gorazana/defender=$companion_root/defender" \
     "-replace=github.com/gorazana/tenancy=$companion_root/tenancy"
+else
+  # Exercise the same immutable public cohort as the profile gate, never @latest.
+  profile_specs="$(python3 - "$core_dir/profiles/education.json" <<'PY'
+import json, pathlib, sys
+profile = json.loads(pathlib.Path(sys.argv[1]).read_text())
+pins = dict(spec.rsplit("@", 1) for spec in profile["packages"])
+for module in ("github.com/gorazana/defender", "github.com/gorazana/tenancy"):
+    print(module + "@" + pins[module])
+PY
+)"
+  readarray -t companion_specs <<< "$profile_specs"
+  defender_spec="${companion_specs[0]}"
+  tenancy_spec="${companion_specs[1]}"
 fi
 # The security provider and tenancy are independently selectable. First prove
 # that the published Defender does not pull in tenancy.
@@ -215,6 +226,8 @@ framework = selected("github.com/goravel/framework")
 assert framework["Version"] == "v1.18.0" and not framework.get("Replace"), framework
 assert pathlib.Path(selected("github.com/gorazana/core")["Replace"]["Dir"]).resolve() == core.resolve()
 cache = pathlib.Path(subprocess.check_output(["go", "env", "GOMODCACHE"], cwd=app, text=True).strip()).resolve()
+profile = json.loads((core / "profiles/education.json").read_text())
+pins = dict(spec.rsplit("@", 1) for spec in profile["packages"])
 for key, module in (("access", "github.com/gorazana/defender"), ("tenancy", "github.com/gorazana/tenancy")):
     result = selected(module)
     assert result.get("Version"), (module, result)
@@ -226,6 +239,7 @@ for key, module in (("access", "github.com/gorazana/defender"), ("tenancy", "git
         print(module + " selected through its local published checkout replacement: " + str(expected))
     else:
         assert not result.get("Replace"), (module, result)
+        assert result["Version"] == pins[module], (module, result, pins[module])
         assert pathlib.Path(result["Dir"]).resolve().is_relative_to(cache), result["Dir"]
         print(module + " selected from Go cache at " + result["Version"])
 result = selected(inventory_module)

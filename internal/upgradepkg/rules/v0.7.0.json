@@ -1,0 +1,135 @@
+{
+  "release": "v0.7.0",
+  "rules": [
+    {
+      "id": "v0.7.0-step4-contracts-err-unavailable",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "ErrUnavailable",
+      "change": "./contracts.ErrUnavailable: removed",
+      "replacement": "Use kernel/errs classification and package-owned error codes; review creation, wrapping and matching separately.",
+      "guide": "docs/guide/upgrade-v0.7.0.md#error-classification",
+      "step": 4
+    },
+    {
+      "id": "v0.7.0-step4-contracts-locale-from",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "LocaleFrom",
+      "change": "./contracts.LocaleFrom: removed",
+      "replacement": "Read kernel/scope.From(ctx).Locale and explicitly preserve any existing nonempty-locale check.",
+      "guide": "docs/guide/upgrade-v0.7.0.md#locale",
+      "step": 4
+    },
+    {
+      "id": "v0.7.0-step4-contracts-tenant-scope",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "TenantScope",
+      "change": "./contracts.TenantScope: removed",
+      "replacement": "Separate kernel/scope.TenantID from tenancy-owned store selection; Connection is not a scope field.",
+      "guide": "docs/guide/upgrade-v0.7.0.md#tenant-and-store",
+      "step": 4
+    },
+    {
+      "id": "v0.7.0-step4-contracts-tenant-scope-from",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "TenantScopeFrom",
+      "change": "./contracts.TenantScopeFrom: removed",
+      "replacement": "Read kernel/scope.From(ctx).Tenant and review store availability separately; the old boolean also required a connection.",
+      "guide": "docs/guide/upgrade-v0.7.0.md#tenant-and-store",
+      "step": 4
+    },
+    {
+      "id": "v0.7.0-step4-contracts-with-locale",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "WithLocale",
+      "change": "./contracts.WithLocale: removed",
+      "replacement": "Copy kernel/scope.From(ctx), change only Locale, and use scope.With with the same parent context and preserved evaluation order.",
+      "guide": "docs/guide/upgrade-v0.7.0.md#locale",
+      "step": 4
+    },
+    {
+      "id": "v0.7.0-step4-contracts-with-tenant-scope",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "WithTenantScope",
+      "change": "./contracts.WithTenantScope: removed",
+      "replacement": "Update the tenant through kernel/scope and the selected store through tenancy; preserve other scope values and store reset behavior.",
+      "guide": "docs/guide/upgrade-v0.7.0.md#tenant-and-store",
+      "step": 4
+    },
+    {
+      "id": "v0.7.0-step4-http-correlation-id",
+      "kind": "call-rewrite",
+      "package": "github.com/gorazana/core/http",
+      "symbol": "CorrelationID",
+      "change": "./http.CorrelationID: removed",
+      "replacement": "scope.From(ctx).Correlation",
+      "guide": "docs/guide/upgrade-v0.7.0.md#correlation",
+      "step": 4
+    },
+    {
+      "id": "v0.7.0-step4-http-log-correlation",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/http",
+      "symbol": "LogCorrelation",
+      "change": "./http.LogCorrelation: removed",
+      "replacement": "Read kernel/scope.From(ctx).Correlation; choose explicitly between request scope and the safe context returned by http.LogContext.",
+      "guide": "docs/guide/upgrade-v0.7.0.md#log-context",
+      "step": 4
+    },
+    {
+      "id": "v0.7.0-step4-http-log-field",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/http",
+      "symbol": "LogField",
+      "change": "./http.LogField: removed",
+      "replacement": "Remove the old context-key type and adapt log integrations to explicit kernel/scope fields.",
+      "guide": "docs/guide/upgrade-v0.7.0.md#log-context",
+      "step": 4
+    },
+    {
+      "id": "v0.7.0-step4-http-log-tenant",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/http",
+      "symbol": "LogTenant",
+      "change": "./http.LogTenant: removed",
+      "replacement": "Read kernel/scope.From(ctx).Tenant and account for its TenantID type; choose the appropriate request or safe log context.",
+      "guide": "docs/guide/upgrade-v0.7.0.md#log-context",
+      "step": 4
+    },
+    {
+      "id": "v0.7.0-step4-uihttp-err-bad-request",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/uihttp",
+      "symbol": "ErrBadRequest",
+      "change": "./uihttp.ErrBadRequest: removed",
+      "replacement": "Use kernel/errs.Invalid with an appropriate owned code and safe message; review the intentional HTTP 422 response and error matching.",
+      "guide": "docs/guide/upgrade-v0.7.0.md#error-classification",
+      "step": 4
+    },
+    {
+      "id": "v0.7.0-step4-uihttp-err-forbidden",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/uihttp",
+      "symbol": "ErrForbidden",
+      "change": "./uihttp.ErrForbidden: removed",
+      "replacement": "Use kernel/errs.Forbidden with an appropriate owned code and safe message; review creation and matching separately.",
+      "guide": "docs/guide/upgrade-v0.7.0.md#error-classification",
+      "step": 4
+    },
+    {
+      "id": "v0.7.0-step4-uihttp-err-unavailable",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/uihttp",
+      "symbol": "ErrUnavailable",
+      "change": "./uihttp.ErrUnavailable: removed",
+      "replacement": "Use kernel/errs.Unavailable with an appropriate owned code; preserve causes and choose explicit classification or code matching semantics.",
+      "guide": "docs/guide/upgrade-v0.7.0.md#error-classification",
+      "step": 4
+    }
+  ]
+}

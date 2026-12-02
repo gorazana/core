@@ -74,9 +74,11 @@ exceptions because their contents describe the rules and the existing surface.
 
 For C-3, ADR-19's erased boundary is recognized by exact package, member and type:
 `kernel/extension.Descriptor.Key func(any) string`, `Descriptor.Validate
-func(string, any) error`, `Contribution.Item any`, and
+func(string, any) error`, `Contribution.Item any`,
 `(*Point[T]).Descriptor() Descriptor` on `Point[T any]`, returning the local
-`Descriptor` struct. Other L0–L1 untyped fields,
+`Descriptor` struct, and `(Descriptor).SameDefinition(Descriptor) bool` with the
+local nongeneric value receiver and parameter and the built-in `bool` result.
+Other L0–L1 untyped fields,
 methods and functions still fail, including other signatures that contain a
 descriptor or contribution. Recursive payload detection and the existing scope
 of port-interface checks are unchanged; this is not a package-wide exception.

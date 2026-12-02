@@ -19,7 +19,10 @@ type Descriptor struct {
 	Key func(item any) string
 	Validate func(owner string, item any) error
 	Err error
+	id *definition
 }
+type definition struct { marker byte }
+func (d Descriptor) SameDefinition(other Descriptor) bool { return d.id != nil && d.id == other.id }
 type Registrar interface {
 	Owner() string
 	Contribute(point Descriptor, items []any)
@@ -99,14 +102,66 @@ type Descriptor struct { Key func(any) string; Validate func(string, any) error 
 type Contribution struct { Item any }
 type Point[T any] struct { d Descriptor }
 func (p *Point[T]) Descriptor() Descriptor { return p.d }
+func (d Descriptor) SameDefinition(other Descriptor) bool { return false }
 `
 	for _, dir := range []string{"kernel/other", "kernel/extension/nested", "contracts/extension"} {
 		t.Run(dir, func(t *testing.T) {
 			a := parseFixture(t, map[string]string{dir + "/point.go": source}, true)
 			a.checkPorts()
-			assertExtensionBoundaryFindings(t, a, "Descriptor", "Descriptor", "Contribution", "*Point[T].Descriptor")
+			assertExtensionBoundaryFindings(t, a, "Descriptor", "Descriptor", "Contribution", "*Point[T].Descriptor", "Descriptor.SameDefinition")
 		})
 	}
+}
+
+func TestExtensionBoundaryRejectsOtherSameDefinitionShapes(t *testing.T) {
+	const descriptor = `type Descriptor struct { Key func(any) string }; `
+	cases := []struct {
+		name        string
+		declaration string
+		want        []string
+	}{
+		{"pointer receiver", descriptor + `func (*Descriptor) SameDefinition(Descriptor) bool { return false }`, []string{"*Descriptor.SameDefinition"}},
+		{"different receiver", descriptor + `type Other struct {}; func (Other) SameDefinition(Descriptor) bool { return false }`, []string{"Other.SameDefinition"}},
+		{"generic receiver", `type Descriptor[T any] struct { Key func(any) string }; func (Descriptor[T]) SameDefinition(Descriptor[T]) bool { return false }`, []string{"Descriptor", "Descriptor[T].SameDefinition"}},
+		{"map receiver", `type Descriptor map[string]any; func (Descriptor) SameDefinition(Descriptor) bool { return false }`, []string{"Descriptor.SameDefinition"}},
+		{"pointer parameter", descriptor + `func (Descriptor) SameDefinition(*Descriptor) bool { return false }`, []string{"Descriptor.SameDefinition"}},
+		{"collection parameter", descriptor + `func (Descriptor) SameDefinition([]Descriptor) bool { return false }`, []string{"Descriptor.SameDefinition"}},
+		{"variadic parameter", descriptor + `func (Descriptor) SameDefinition(...Descriptor) bool { return false }`, []string{"Descriptor.SameDefinition"}},
+		{"erased parameter", descriptor + `func (Descriptor) SameDefinition(any) bool { return false }`, []string{"Descriptor.SameDefinition"}},
+		{"different named parameter", descriptor + `type Other Descriptor; func (Descriptor) SameDefinition(Other) bool { return false }`, []string{"Descriptor.SameDefinition"}},
+		{"extra parameter", descriptor + `func (Descriptor) SameDefinition(Descriptor, string) bool { return false }`, []string{"Descriptor.SameDefinition"}},
+		{"grouped parameters", descriptor + `func (Descriptor) SameDefinition(left, right Descriptor) bool { return false }`, []string{"Descriptor.SameDefinition"}},
+		{"no result", descriptor + `func (Descriptor) SameDefinition(Descriptor) {}`, []string{"Descriptor.SameDefinition"}},
+		{"extra result", descriptor + `func (Descriptor) SameDefinition(Descriptor) (bool, error) { return false, nil }`, []string{"Descriptor.SameDefinition"}},
+		{"pointer result", descriptor + `func (Descriptor) SameDefinition(Descriptor) *bool { return nil }`, []string{"Descriptor.SameDefinition"}},
+		{"erased result", descriptor + `func (Descriptor) SameDefinition(Descriptor) any { return nil }`, []string{"Descriptor.SameDefinition"}},
+		{"named result", descriptor + `type Flag bool; func (Descriptor) SameDefinition(Descriptor) Flag { return false }`, []string{"Descriptor.SameDefinition"}},
+		{"shadowed bool", descriptor + `type bool interface{}; func (Descriptor) SameDefinition(Descriptor) bool { return nil }`, []string{"Descriptor.SameDefinition"}},
+		{"other method", descriptor + `func (Descriptor) Equal(Descriptor) bool { return false }`, []string{"Descriptor.Equal"}},
+		{"free function", descriptor + `func SameDefinition(Descriptor) bool { return false }`, []string{"SameDefinition"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			a := parseFixture(t, map[string]string{"kernel/extension/point.go": "package extension\n" + tc.declaration}, true)
+			a.checkPorts()
+			assertExtensionBoundaryFindings(t, a, tc.want...)
+		})
+	}
+}
+
+func TestExtensionBoundarySameDefinitionRejectsForeignDescriptor(t *testing.T) {
+	a := parseFixture(t, map[string]string{
+		"kernel/extension/point.go": `package extension
+import "github.com/gorazana/core/kernel/other"
+type Descriptor struct { Key func(any) string }
+func (Descriptor) SameDefinition(other.Descriptor) bool { return false }
+`,
+		"kernel/other/descriptor.go": `package other
+type Descriptor struct { Key func(any) string }
+`,
+	}, true)
+	a.checkPorts()
+	assertExtensionBoundaryFindings(t, a, "Descriptor", "Descriptor.SameDefinition")
 }
 
 func TestExtensionBoundaryPreservesDescriptorRecursion(t *testing.T) {

@@ -397,7 +397,7 @@ func portBoundarySignature(typ types.Type, params []types.Type, result types.Typ
 }
 
 func (a *audit) portExtensionBoundaryMethod(f *sourceFile, decl *ast.FuncDecl) bool {
-	if f.pkg.PkgPath != a.modulePath+"/kernel/extension" || f.pkg.TypesInfo == nil || decl.Name.Name != "Descriptor" {
+	if f.pkg.PkgPath != a.modulePath+"/kernel/extension" || f.pkg.TypesInfo == nil || (decl.Name.Name != "Descriptor" && decl.Name.Name != "SameDefinition") {
 		return false
 	}
 	fn, ok := f.pkg.TypesInfo.Defs[decl.Name].(*types.Func)
@@ -405,6 +405,18 @@ func (a *audit) portExtensionBoundaryMethod(f *sourceFile, decl *ast.FuncDecl) b
 		return false
 	}
 	sig := fn.Type().(*types.Signature)
+	if decl.Name.Name == "SameDefinition" {
+		// Signature identity ignores receivers; require the canonical value type.
+		if sig.Recv() == nil || sig.TypeParams().Len() != 0 || sig.RecvTypeParams().Len() != 0 {
+			return false
+		}
+		descriptor, ok := sig.Recv().Type().(*types.Named)
+		if !ok || descriptor.Obj().Pkg() != f.pkg.Types || descriptor.Obj().Name() != "Descriptor" || descriptor.TypeParams().Len() != 0 || descriptor.TypeArgs().Len() != 0 {
+			return false
+		}
+		_, ok = descriptor.Underlying().(*types.Struct)
+		return ok && portBoundarySignature(sig, []types.Type{descriptor}, types.Typ[types.Bool])
+	}
 	if sig.Recv() == nil || sig.RecvTypeParams().Len() != 1 || sig.Params().Len() != 0 || sig.Results().Len() != 1 {
 		return false
 	}
