@@ -134,3 +134,57 @@ func TestMigrationPublishedTagMustMatchDeclaredRelease(t *testing.T) {
 		})
 	}
 }
+
+func TestMigrationWholePackageRemovalEvidence(t *testing.T) {
+	const pkg = "github.com/gorazana/core/retired"
+	const change = "package " + pkg + ": removed"
+	const table = "internal/upgradepkg/rules/v0.8.0.json"
+	old := parseFixture(t, map[string]string{
+		"go.mod":         "module github.com/gorazana/core\n\ngo 1.26.11\n",
+		"core.go":        "package core\nconst Kept = 1\n",
+		"retired/api.go": "package retired\nconst Old = 1\n",
+	}, true)
+	writeSurfaceFixture(t, old, "migration", "")
+	gitFixture(t, old.root, "init", "-q")
+	base := policyReviewCommit(t, old.root, "published package")
+	gitFixture(t, old.root, "tag", "v0.7.0")
+	t.Setenv("GORAZANA_ARCHTEST_BASE", base)
+	t.Setenv("GITHUB_REF", "")
+	a := policyReviewReplace(t, old, old.modulePath, "package core\nconst Kept = 1\n")
+	for _, path := range []string{"retired/api.go", "testing/archtest/api/retired.txt"} {
+		if err := os.Remove(filepath.Join(a.root, path)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	policyReviewWrite(t, a.root, "testing/archtest/api/policy.json", surfacePolicy{Phase: "migration", Release: "v0.8.0", UpgradeRules: table})
+	for _, tc := range []struct {
+		name, kind, pkg, symbol, change, breaking string
+		valid                                     bool
+	}{
+		{"exact", "remove", pkg, "*", change, change, true},
+		{"wrong package", "remove", pkg + "/other", "*", change, change, false},
+		{"wrong symbol", "remove", pkg, "Old", change, change, false},
+		{"wrong kind", "call-rewrite", pkg, "*", change, change, false},
+		{"wrong change", "remove", pkg, "*", "./retired.Old: removed", change, false},
+		{"missing rule", "", "", "", "", change, false},
+		{"missing breaking entry", "remove", pkg, "*", change, "", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			set := upgradeRuleSet{Release: "v0.8.0"}
+			if tc.kind != "" {
+				set.Rules = []upgradeRecord{{ID: "stage-retired", Kind: tc.kind, Package: tc.pkg, Symbol: tc.symbol, Change: tc.change, Replacement: "Consult the owner.", Guide: "guide.md", Step: 5}}
+			}
+			policyReviewWrite(t, a.root, table, set)
+			policyReviewWrite(t, a.root, "CHANGELOG.md", "## v0.8.0\n### Breaking\n- "+tc.breaking+"\n")
+			a.findings = nil
+			if tc.valid {
+				assertNoSurfaceFindings(t, a)
+				return
+			}
+			if err := a.checkSurface(); err != nil {
+				t.Fatal(err)
+			}
+			assertSurfaceFinding(t, a, "G-2")
+		})
+	}
+}

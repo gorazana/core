@@ -129,7 +129,7 @@ func (i bindingImporter) Import(importPath string) (*types.Package, error) {
 	}
 	pkg := types.NewPackage(importPath, path.Base(importPath))
 	for _, rule := range i.rules {
-		if rule.Package == importPath {
+		if rule.Package == importPath && rule.Symbol != "*" {
 			pkg.Scope().Insert(types.NewVar(token.NoPos, pkg, rule.Symbol, types.Typ[types.Invalid]))
 		}
 	}
@@ -190,9 +190,15 @@ func rewriteSource(fset *token.FileSet, file *ast.File, info *types.Info, reserv
 	var changes []sourceChange
 	var reports []Diagnostic
 	rewritten := make(map[*ast.Ident]bool)
-	report := func(node ast.Node, rule Rule) {
+	report := func(node ast.Node, rule Rule, subject string) {
 		pos := fset.PositionFor(node.Pos(), false)
-		reports = append(reports, Diagnostic{Release: set.Release, RuleID: rule.ID, File: source.File, Line: pos.Line, Column: pos.Column, Message: "manual update of " + rule.Symbol + ": " + rule.Replacement, Guide: rule.Guide})
+		reports = append(reports, Diagnostic{Release: set.Release, RuleID: rule.ID, File: source.File, Line: pos.Line, Column: pos.Column, Message: "manual update of " + subject + ": " + rule.Replacement, Guide: rule.Guide})
+	}
+	for _, spec := range file.Imports {
+		importPath, _ := strconv.Unquote(spec.Path.Value)
+		if rule, found := rules[importPath+".*"]; found && rule.Kind == "remove" {
+			report(spec.Path, rule, importPath)
+		}
 	}
 	change := func(start, end token.Pos, text string) {
 		changes = append(changes, sourceChange{fset.PositionFor(start, false).Offset, fset.PositionFor(end, false).Offset, text})
@@ -221,7 +227,7 @@ func rewriteSource(fset *token.FileSet, file *ast.File, info *types.Info, reserv
 				usable = ok && binding.Imported().Path() == scopePath
 			}
 			if rule.Kind != "call-rewrite" || call == nil || discarded[call] || len(call.Args) != 1 || call.Ellipsis.IsValid() || !usable {
-				report(node, rule)
+				report(node, rule, rule.Symbol)
 				break
 			}
 			change(id.Pos(), id.End(), alias)
@@ -237,7 +243,7 @@ func rewriteSource(fset *token.FileSet, file *ast.File, info *types.Info, reserv
 				break
 			}
 			if rule, found := rules[object.Pkg().Path()+"."+node.Name]; found {
-				report(node, rule)
+				report(node, rule, rule.Symbol)
 			}
 		}
 		return true
@@ -263,6 +269,11 @@ func rewriteSource(fset *token.FileSet, file *ast.File, info *types.Info, reserv
 	}
 	for _, spec := range file.Imports {
 		importPath, _ := strconv.Unquote(spec.Path.Value)
+		// A package-removal diagnostic leaves the import for manual migration,
+		// even when another rule rewrote its last selector.
+		if rule, found := rules[importPath+".*"]; found && rule.Kind == "remove" {
+			continue
+		}
 		binding := info.Implicits[spec]
 		if spec.Name != nil {
 			binding = info.Defs[spec.Name]
