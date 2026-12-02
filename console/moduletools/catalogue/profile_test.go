@@ -154,42 +154,70 @@ func TestLockRecordsAProfile(t *testing.T) {
 	}
 }
 
-// The starter's own profiles (removed from a product by starter:init) must
-// decode and suggest only modules whose keys are valid and not base.
-func TestRepositoryProfilesAreValid(t *testing.T) {
-	root, err := filepath.Abs(filepath.Join("..", "..", "..", ".."))
-	if err != nil {
-		t.Fatal(err)
-	}
+// Core owns the catalogue mechanism, not a shipped starter product catalogue.
+// Exercise its file readers with an explicit profile fixture; the separate
+// profiles package checks Core's pinned package-installation profiles.
+func TestFixtureProfilesAreValid(t *testing.T) {
+	root := t.TempDir()
+	writeSampleProfile(t, root)
 	profiles, err := ReadProfiles(root)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, statErr := os.Stat(filepath.Join(root, filepath.FromSlash(ProfilesDirectory))); statErr == nil && len(profiles) == 0 {
-		t.Fatal("catalogue/profiles exists but holds no profile")
+	if len(profiles) != 1 || profiles[0].Key != "sample" {
+		t.Fatalf("profile guard inspected %v; want the sample fixture", profiles)
 	}
 	for _, profile := range profiles {
 		if len(profile.Suggestions("")) == 0 {
 			t.Errorf("%s suggests nothing", profile.Key)
 		}
 	}
+
+	// A second invalid file must be checked, not silently omitted by discovery.
+	raw := strings.NewReplacer(`"key": "sample"`, `"key": "zzbroken"`,
+		`sample.codes`, `zzbroken.codes`, `sample.demo`, `zzbroken.demo`,
+		`"key": "payroll", "mark"`, `"key": "access", "mark"`).Replace(sampleProfile)
+	file := filepath.Join(root, filepath.FromSlash(ProfilesDirectory), "zzbroken.json")
+	if err := os.WriteFile(file, []byte(raw), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ReadProfiles(root); err == nil || !strings.Contains(err.Error(), "zzbroken.json") {
+		t.Fatalf("invalid profile file was not rejected: %v", err)
+	}
 }
 
-// LBL, P2: every shipped profile's label values, for every variant, are
-// valid product words with both forms ("One | Other") in English and French.
-func TestShippedProfileLabelsAreValidProductWords(t *testing.T) {
-	root := filepath.Join("..", "..", "..", "..")
+// LBL, P2: every fixture variant reaches product labels with both plural forms
+// in English and French. This does not claim coverage of an absent product
+// catalogue; applications check their own shipped profiles.
+func TestFixtureProfileLabelsAreValidProductWords(t *testing.T) {
+	root := t.TempDir()
+	writeSampleProfile(t, root)
+	raw := strings.NewReplacer(
+		`"Pay run"`, `"Pay run | Pay runs"`,
+		`"Paie"`, `"Paie | Paies"`,
+		`"en": "Payroll cycle"`, `"en": "Payroll cycle | Payroll cycles", "fr": "Cycle de paie | Cycles de paie"`,
+	).Replace(sampleProfile)
+	file := filepath.Join(root, filepath.FromSlash(ProfilesDirectory), "sample.json")
+	if err := os.WriteFile(file, []byte(raw), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	keys, err := ProfileKeys(root)
-	if err != nil || len(keys) == 0 {
-		t.Skipf("no shipped profiles: %v", err)
+	if err != nil || len(keys) != 1 || keys[0] != "sample" {
+		t.Fatalf("profile label guard inspected %v: %v", keys, err)
 	}
 	for _, key := range keys {
 		profile, err := ReadProfile(root, key)
 		if err != nil {
 			t.Fatal(err)
 		}
+		if len(profile.Variants) != 2 {
+			t.Fatalf("profile label guard inspected %d variants; want 2", len(profile.Variants))
+		}
 		for _, variant := range profile.Variants {
 			record := LockProfile{Key: key, Variant: variant.Key, Labels: profile.LabelsFor(variant.Key)}
+			if len(record.Labels) == 0 {
+				t.Fatalf("%s (%s): profile label guard inspected no labels", key, variant.Key)
+			}
 			product := labels.Product{Schema: labels.ProductSchema, Profile: key, Variant: variant.Key, Labels: record.Words(nil)}
 			if err := product.Validate(); err != nil {
 				t.Errorf("%s (%s): %v", key, variant.Key, err)
@@ -197,6 +225,9 @@ func TestShippedProfileLabelsAreValidProductWords(t *testing.T) {
 			// P2: every word names both forms, in English and in French.
 			for setting, value := range record.Labels {
 				for locale, text := range map[string]string{"en": value.En, "fr": value.Fr} {
+					if product.Labels[setting][locale] != text {
+						t.Errorf("%s (%s) %s %s: product words lost %q", key, variant.Key, setting, locale, text)
+					}
 					one, other, ok := strings.Cut(text, "|")
 					if !ok || strings.TrimSpace(one) == "" || strings.TrimSpace(other) == "" {
 						t.Errorf("%s (%s) %s %s: %q needs \"One | Other\"", key, variant.Key, setting, locale, text)

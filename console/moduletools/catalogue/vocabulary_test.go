@@ -161,17 +161,27 @@ func TestVocabularyChecksHelpArticleProseButNotLinksOrCode(t *testing.T) {
 // The repository's own help articles must pass the same check: they are
 // ordinary-user copy, including staff administration pages.
 func TestRepositoryHelpArticlesUseEverydayVocabulary(t *testing.T) {
-	root, err := filepath.Abs("../../../..")
+	root, err := filepath.Abs("../../..")
 	if err != nil {
 		t.Fatal(err)
 	}
-	inventory, err := ReadInventory(root)
-	if err != nil {
-		t.Fatal(err)
+	// Core's articles are in its own packages, not in an application's
+	// modules/ inventory. Inspect the entire checkout as the Core owner.
+	owner := InventoryEntry{Key: "core", Path: "."}
+	articles, articleDiagnostics := helpArticleFiles(root, owner)
+	if len(articleDiagnostics) != 0 {
+		t.Fatal(articleDiagnostics)
+	}
+	count := len(articles["en"]) + len(articles["fr"])
+	if count == 0 {
+		t.Fatal("help article guard did not inspect any Core article")
 	}
 	// Source defaults only: a developer's .env or shell labels must not
 	// change the result (the artisan check still reviews those).
-	diagnostics, _ := checkVocabulary(root, inventory.Installed, false)
+	diagnostics, coverage := checkVocabulary(root, []InventoryEntry{owner}, false)
+	if len(coverage) == 0 || !strings.Contains(coverage[0], fmt.Sprintf("and %d help article files;", count)) {
+		t.Fatalf("help article vocabulary guard did not cover all %d files: %v", count, coverage)
+	}
 	for _, d := range diagnostics {
 		if strings.Contains(d.Path, "/help_articles/") {
 			t.Errorf("%s %s: %s", d.Code, d.Path, d.Message)
