@@ -22,3 +22,4 @@ One short record per significant choice of the phase 1 review. Status of all rec
 | [16](16-tooling.md) | One lifecycle engine |
 | [17](17-stability.md) | Public surface snapshot; breaking changes batched into v1.0.0 |
 | [18](18-units.md) | Tenant is the only isolation wall; organisations, departments and teams are units inside it |
+| [19](19-phase-b-shapes.md) | Phase B shapes: `kernel/extension` in L0, `KeyRule`, non-colliding module API, runtime-error boundary, A-1 peers and A-5 pairs |

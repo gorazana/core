@@ -38,7 +38,7 @@ Shortfalls: a single-user app must install an identity module (G-071, G-170 for 
 
 **Target**
 
-1. `module.go` is `module.New(manifestJSON, &providers.Provider{})`.
+1. `module.go` is `module.Package(manifestJSON, &providers.Provider{})`.
 2. The manifest requires nothing. With no `security.identity` provider and no declared `requires`, core runs in **open mode**: `scope.Actor{Kind: System}` for every request, `authz.Allows` true, and a boot warning. Declaring `requires: security.permissions` turns that into a boot error.
 3. `database.Scoped(ctx)` resolves the built-in single store: default connection, tenant 1.
 4. Posting publishes `invoices.invoice.posted`; the relay and one queue worker run in-process on SQLite.

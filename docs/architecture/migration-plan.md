@@ -47,16 +47,16 @@ Implementation starts when the lanes are free. Each lane receives one prompt fro
 
 | # | Step | Changes in core | Companions | Reverse by |
 |---|---|---|---|---|
-| 4 | Kernel packages (R-07, add only) | New `kernel/errs`, `kernel/scope`, `kernel/subject` with tests. Old context values (`TenantScope`, correlation key, identity) are also written into `scope.Scope` by the HTTP pipeline, so both are readable | none | delete packages |
-| 5 | Extension points (R-03) | New `module/extension`; registry stores points in one map; registry bound as `core.modules`; `module.Current()` returns the bound instance. Each existing `module.X(owner, …)` becomes a 1-line call to a point. `Validate` returns all errors | none (old calls still work) | revert; old registry fields return |
+| 4 | Kernel packages (R-07, add only) | New `kernel/errs`, `kernel/scope`, `kernel/extension`, `kernel/subject` (values, `Registry` interface and the two points; ADR-19) with tests; `layers.yaml` peers of ADR-19 decision 6. Old context values (`TenantScope`, correlation key, identity) are also written into `scope.Scope` by the HTTP pipeline, so both are readable | none | delete packages |
+| 5 | Extension points and registry binding (R-03; ADR-19) | `*Registry` implements `extension.Registrar`/`Source` and `module.Modules`; point storage in one map; `Bind`, `Of`, `For`; `CoreProvider.Register` calls `Bind(app, Current())`; `Current()` and `Reset()` keep returning and replacing the process default pointer and never touch a container; each `module.X(owner, …)` becomes a one-line call to its point; `Err()` returns all errors; no panic after boot; package `subjects` bound as `core.subjects`; `testing/fakes.App` binds a fresh registry per test | **none**: defender, tenancy, native pass unchanged | revert; old registry fields return |
 | 6 | Capabilities (R-04) | `module/capabilities.go`: versions on provided bindings (default `1.0` when undeclared), `requires` ranges, pre-boot validation with all errors, singular selection by config | none | revert |
-| 7 | Manifest v2 (R-05) | New `module/manifest` (stdlib only) reading schema 1 and 2 into one type; `module.New(manifestJSON, providers...)`; lock records observed contributions; boot drift check in non-production; schema generated and tested | defender, tenancy, native may switch to `module.New` and schema 2 at any time | revert; schema 1 path untouched |
+| 7 | Manifest v2 (R-05) | New `module/manifest` (stdlib only) reading schema 1 and 2 into one type; `module.Package(manifestJSON, providers...)` and the optional `Described` interface (`Definition` implements it); lock records observed contributions; boot drift check in non-production; schema generated and tested | defender, tenancy, native may switch to `module.Package` and schema 2 at any time | revert; schema 1 path untouched |
 
 ### Phase C — mechanisms (v0.7 – v0.8), three parallel lanes after step 5
 
 | # | Step | Changes in core | Companions | Reverse by |
 |---|---|---|---|---|
-| 8 | Events (R-09) | New `events`: catalogue and listener points, publisher, two migrations, relay runner, delivery job on Goravel queue, Artisan `events:*`, fake, contract test. `contracts.EventSubscriber` registrations are adapted to listeners | none | revert; drop two tables |
+| 8 | Events (R-09) | New `events`: catalogue and listener points (on `kernel/extension`), the minimal `database.Tx` interface over Goravel's ORM transaction (ADR-19), publisher, two migrations, relay runner, delivery job on Goravel queue, Artisan `events:*`, fake, contract test. `contracts.EventSubscriber` registrations are adapted to listeners | none | revert; drop two tables |
 | 9 | Jobs and schedule (R-11) | New `jobs`: definitions and tasks registered into Goravel queue and schedule, scope carrier, `core_idempotency`, error mapping. `contracts.JobDefinition` and `ScheduledTask` registrations are adapted. `target.JobRunners` starts the Goravel worker | defender (`access.sessions_prune`) and tenancy (`tenancy.database_transfer`) keep working through the adapter; move to `jobs.Jobs.Add` when convenient | revert |
 | 10 | Data (R-10) | New `data`: sources, targets, codecs, registry (`core.data`), runs table, CSV and NDJSON, `database.Keyset`, Artisan `data:export|import`. `contracts.ReadSource` registrations are adapted to `data.Source` | defender and tenancy read sources keep working through the adapter | revert |
 | 11 | Observability (R-14) | New `observe`; scope fields in logs; spans and metrics through Goravel telemetry; `core.health` point; `/healthz`, `/readyz`; trusted-proxy rule for request ids | none | revert |
@@ -87,7 +87,7 @@ Implementation starts when the lanes are free. Each lane receives one prompt fro
 |---|---|---|---|---|
 | 22 | Upgrade rules (R-27) | `gorazana upgrade-package --to v1`: rule table complete (section 4); dry run prints every change; unresolved items listed with file and line | Run on defender, tenancy, native, ui-react, workspace in CI as the acceptance test | — |
 | 23 | Tooling (R-19, R-26) | After PR #3: one engine; `gorazana update`; delete `moduleops`, `setup`, `starter:*`; new generators; CLI to its own module (D-7) | none | revert before tag |
-| 24 | Remove and freeze | Delete everything marked deprecated; delete forwarding packages and adapters; drop the six `workspace_*` tables; architecture tests switch to enforcing; API snapshot becomes the v1 baseline; UI schema v1 and manifest schema 2 frozen; tag v1.0.0 | defender, tenancy, native, ui-react, workspace: release versions that require `core ^1.0` | revert before tag only |
+| 24 | Remove and freeze | Delete everything marked deprecated; core runtime reads move from `module.Current()` to `module.Of(app)` and fail closed (ADR-19); delete forwarding packages and adapters; drop the six `workspace_*` tables; architecture tests switch to enforcing; API snapshot becomes the v1 baseline; UI schema v1 and manifest schema 2 frozen; tag v1.0.0 | defender, tenancy, native, ui-react, workspace: release versions that require `core ^1.0` | revert before tag only |
 
 ## 4. The breaking batch and `gorazana upgrade-package`
 
@@ -96,7 +96,7 @@ Everything that breaks lands in step 24 and is covered by a rule. The tool appli
 | Rule kind | Examples | How the tool handles it |
 |---|---|---|
 | Package move | `core/uihttp` → `core/ui/transport`; `core/filesystem` → `core/storage`; `core/session` → `core/http/session`; `core/testbench` → `core/testing/bench`; `core/readsource` → `core/data` | Import path rewrite (exists today for the major suffix; extend the table) |
-| Symbol rename | `database.TenantColumn` → `database.Owned`; `contracts.PermissionDefinition` → `security.Permission`; `contracts.AuditEvent` → `audit.Entry` | Selector rewrite by type-checked AST |
+| Symbol rename | `module.Definition{…}` → `module.Package(manifest, providers...)`; `module.Current()` → `module.Of(app)`; `module.X(owner, …)` helpers → `<point>.Add(module.For(app, owner), …)`; `database.TenantColumn` → `database.Owned`; `contracts.PermissionDefinition` → `security.Permission`; `contracts.AuditEvent` → `audit.Entry` | Selector rewrite by type-checked AST |
 | Call rewrite | `module.Permissions(o, defs...)` → `security.PermissionsPoint.Add(module.For(app, o), defs...)`; `facades.TenantDB(ctx)` → `database.Scoped(ctx)`; `corehttp.FailedResponse(ctx, status, msg)` → `respond.Error(ctx, errs.New(kind, code, msg))` | Pattern rules; where an argument is missing (`app`, an error code) the tool inserts a marked placeholder and reports it |
 | Facade import | `core/facades.Orm()` → `goravel/framework/facades.Orm()` for the 24 re-exports | Import rewrite per call |
 | Binding rename | `"security.current_identity"` → `security.IdentityBinding`; `"tenancy.database"` → `tenancy.StoresBinding` | String and constant rewrite in Go and `module.json` |
@@ -111,7 +111,7 @@ Minor-to-minor rule tables are not needed because minors are additive (ADR-17).
 
 | Step | defender | tenancy | native | ui-react |
 |---|---|---|---|---|
-| 7 | optional: schema 2, `module.New` | same | same | — |
+| 7 | optional: schema 2, `module.Package` | same | same | — |
 | 9, 10 | optional: new registration calls | optional | — | — |
 | 12 | `protected: true` | `protected: true`; route key | — | — |
 | 14 | **four security ports; take back identity contracts** | consume new ports | — | — |

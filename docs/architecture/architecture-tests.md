@@ -19,11 +19,11 @@ The rules to enforce automatically, so the structure holds without reviewers rem
 
 | Id | Rule | Check |
 |---|---|---|
-| A-1 | Layer direction: L0 `kernel/*`, `blocks/*` → L1 `contracts/*` → L2 `module/*` → L3 mechanisms → L4 `http/*`, `ui/transport`, `console` → L5 `providers`, `facades`. A package imports only its own layer's allowed peers and lower layers | Import graph against a table in `layers.yaml` |
+| A-1 | Layer direction: L0 `kernel/*`, `blocks/*` → L1 `contracts/*` → L2 `module/*` → L3 mechanisms → L4 `http/*`, `ui/transport`, `console` → L5 `providers`, `facades`. A package imports only lower layers and the same-layer peers listed in `layers.yaml`. Approved peers (ADR-19): `kernel/scope → kernel/errs`; `kernel/subject → kernel/errs, kernel/scope, kernel/extension`; `blocks/fields → blocks/rules`. Nothing else without a reviewed entry | Import graph against `layers.yaml` |
 | A-2 | L0 imports only the Go standard library and `golang.org/x/text` | Import list |
 | A-3 | L1 imports only L0. No Goravel type in a port signature | Import list; exported signatures |
 | A-4 | `module/manifest` imports only the standard library | Import list |
-| A-5 | No import cycle between top-level packages, including through test packages | Graph |
+| A-5 | No import cycle between top-level packages, including through test packages. Findings are keyed by top-level pair (`from → to`): a new import along a pair already in the baseline is not new; a new pair that closes a cycle fails (ADR-19) | Graph |
 | A-6 | `internal/*` and `cmd/*` never import L3–L5; L0–L5 never import `internal/*` or `cmd/*` | Import list |
 | A-7 | Non-test code never imports `testing/*`, `*/fake`, `*/contracttest`, or the standard `testing` package | Import list |
 | A-8 | `ui` and `ui/std` import only L0 | Import list |
@@ -62,7 +62,7 @@ Current violations these would report: `contracts → workspace/domain`, `module
 | D-2 | No package-level registry: `var x = New…()` holding registrations is forbidden; registrations go through `extension.Point` | AST with allow-list for `sync.Pool` and compiled regexps |
 | D-3 | No `func init()` with side effects in non-test code | AST |
 | D-4 | Errors returned across a package boundary in L3–L5 are `*errs.Error` or wrapped by it; `errors.New` at an exported return site is reported | SSA-light: return statements in exported functions |
-| D-5 | `os.Exit` only in `cmd/*`; `panic` only in `must`-named helpers and never after boot begins | AST |
+| D-5 | `os.Exit` only in `cmd/*`; `panic` only in `Must…` helpers called during boot (boot ends when `module.Finalize` returns). `module.Current`, `module.Of`, `module.For`, `extension.Define` and `(*Registry).Contribute` contain no panic (ADR-19) | AST |
 | D-6 | Context values: only `kernel/scope`, `requestmemo` and `authz/permissionset` may call `context.WithValue` | AST |
 | D-7 | Cache keys for scoped data are built with `scope.CacheKey` | Calls to Goravel cache `Put/Get/Remember…` whose key argument is not a `scope.CacheKey(…)` call are reported |
 | D-8 | Every write of an integration event goes through `events.Publisher.Publish` with a transaction; no direct insert into `core_events` outside `events` | String and call scan |
