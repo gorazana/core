@@ -48,11 +48,21 @@ Current violations these would report: `contracts → workspace/domain`, `module
 |---|---|---|
 | C-1 | An interface in `contracts/*` has at most 5 methods | Type info |
 | C-2 | Every method of a port takes `context.Context` first, unless it is a pure accessor returning a value type | Signatures |
-| C-3 | No `any`, `interface{}` or `map[string]any` in exported port signatures or exported struct fields of L0–L1, except `events.Event.Payload`, `jobs` payloads and `settings.Definition.Default` | Type info with allow-list |
+| C-3 | No `any`, `interface{}` or `map[string]any` in exported port signatures or exported struct fields of L0–L1, except `events.Event.Payload`, `jobs` payloads, `settings.Definition.Default` and the exact ADR-19 extension boundary below | Type info with allow-list |
 | C-4 | Every port package has a `fake` and (for provider-implemented ports) a `contracttest` sub-package, and the fake passes the contract test | Directory check plus running the suite |
 | C-5 | No type assertion from one port interface to another exported interface (optional behaviour must be a capability) | AST: `x.(pkg.Iface)` where both are in `contracts/*` |
 | C-6 | Core never implements a port for a specific provider and never issues SQL against a table it does not migrate | Scan for table names in string literals and `TableName()` methods against B-4's list |
 | C-7 | Identifiers for actors and tenants use `scope.ActorID` and `scope.TenantID`, never bare `uint`/`uint64` in exported signatures named `userID`, `tenantID`, `actorID`; units are subject reference strings | Signature scan |
+
+ADR-19 decision 1 requires an erased storage boundary in `kernel/extension`.
+C-3 allows only the exact fields `Descriptor.Key func(any) string`,
+`Descriptor.Validate func(string, any) error`, `Contribution.Item any`, and
+the method `(*Point[T]).Descriptor() Descriptor` on the approved `Point[T any]`,
+returning the same package's `Descriptor` struct.
+These exceptions do not allow extra untyped fields or methods, or other L0–L1
+signatures and fields containing `Descriptor` or `Contribution`. Typed
+`Options[T]` and type parameter constraints remain subject to the existing checks;
+the scope of the port-interface checks is unchanged.
 
 ### D. One mechanism each
 
