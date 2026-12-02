@@ -7,14 +7,14 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/gorazana/core/contracts"
+	"github.com/gorazana/core/kernel/scope"
 	"github.com/gorazana/core/outbox"
 	_ "github.com/ncruces/go-sqlite3/driver"
 	_ "github.com/ncruces/go-sqlite3/embed"
 )
 
 func scoped(ctx context.Context, id uint) context.Context {
-	return contracts.WithTenantScope(ctx, contracts.TenantScope{TenantID: id, Connection: "proof"})
+	return scope.WithTenant(ctx, scope.TenantID(id))
 }
 
 func openStore(t *testing.T, path string) (*sql.DB, *outbox.SQLite) {

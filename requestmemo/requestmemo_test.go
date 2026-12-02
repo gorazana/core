@@ -8,7 +8,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/gorazana/core/contracts"
+	kernelscope "github.com/gorazana/core/kernel/scope"
 )
 
 func counter(n *atomic.Int64, value string) func(context.Context) (string, error) {
@@ -43,16 +43,16 @@ func TestLoadOncePerMemoUntilForget(t *testing.T) {
 	}
 }
 
-// Values are never reused for another user, tenant, connection, realm or
+// Values are never reused for another user, tenant, unit, realm or
 // extra part, and a new memo (the next request) starts empty.
 func TestKeysIsolateUsersTenantsAndRealms(t *testing.T) {
 	root := With(context.Background())
-	tenantA := contracts.WithTenantScope(root, contracts.TenantScope{TenantID: 1, Connection: "shared"})
-	tenantB := contracts.WithTenantScope(root, contracts.TenantScope{TenantID: 2, Connection: "shared"})
-	isolatedA := contracts.WithTenantScope(root, contracts.TenantScope{TenantID: 1, Connection: "tdb_a"})
+	tenantA := kernelscope.WithTenant(root, kernelscope.TenantID(1))
+	tenantB := kernelscope.WithTenant(root, kernelscope.TenantID(2))
+	unitA := kernelscope.With(root, kernelscope.Scope{Tenant: 1, Unit: "organisations.department:2@1"})
 	keys := []Key{
 		KeyFor(root, "x", 1, ""), KeyFor(root, "x", 2, ""), KeyFor(root, "x", 1, "fr"), KeyFor(root, "y", 1, ""),
-		KeyFor(tenantA, "x", 1, ""), KeyFor(tenantB, "x", 1, ""), KeyFor(isolatedA, "x", 1, ""),
+		KeyFor(tenantA, "x", 1, ""), KeyFor(tenantB, "x", 1, ""), KeyFor(unitA, "x", 1, ""),
 	}
 	seen := map[string]bool{}
 	for i, key := range keys {

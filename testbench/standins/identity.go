@@ -3,10 +3,12 @@ package standins
 import (
 	"context"
 	"fmt"
-	"github.com/gorazana/core/contracts"
-	"github.com/gorazana/core/module"
 	"strings"
 	"sync"
+
+	"github.com/gorazana/core/contracts"
+	kernelscope "github.com/gorazana/core/kernel/scope"
+	"github.com/gorazana/core/module"
 )
 
 // Identity contains one signed-in test user. Only manifest-declared permissions
@@ -97,7 +99,7 @@ func requireScope(ctx context.Context) error {
 	if err := contextError(ctx); err != nil {
 		return err
 	}
-	if _, ok := contracts.TenantScopeFrom(ctx); !ok {
+	if kernelscope.From(ctx).Tenant == 0 {
 		return fmt.Errorf("testbench tenant account needs a trusted tenant scope")
 	}
 	return nil

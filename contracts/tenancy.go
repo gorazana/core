@@ -1,7 +1,6 @@
 // tenancy.go: tenant capabilities implemented by Tenancy.
 //
 // Contract                Binding key                   Implemented by  Used by
-// TenantScope             (context value)               Tenancy         scoped adapters
 // TenantDatabaseProvider  TenantDatabaseProviderBinding Tenancy         core TenantDB, tenancy infrastructure
 // TenantMigration         (registry value)              module owners   core/module, Tenancy
 // TenantOperations        TenantOperationsBinding       Tenancy         jobs, Documentation
@@ -38,27 +37,6 @@ type TenantDatabase struct {
 
 type TenantDatabaseProvider interface {
 	TenantDatabase(context.Context) (TenantDatabase, error)
-}
-
-// TenantScope identifies a resolved tenant store. Only trusted routing or
-// authorized operation resolution may install it; request input must never
-// populate it directly.
-type TenantScope struct {
-	TenantID   uint
-	Connection string
-}
-
-type tenantScopeKey struct{}
-
-func WithTenantScope(ctx context.Context, scope TenantScope) context.Context {
-	return context.WithValue(ctx, tenantScopeKey{}, scope)
-}
-func TenantScopeFrom(ctx context.Context) (TenantScope, bool) {
-	if ctx == nil {
-		return TenantScope{}, false
-	}
-	scope, ok := ctx.Value(tenantScopeKey{}).(TenantScope)
-	return scope, ok && scope.TenantID != 0 && scope.Connection != ""
 }
 
 // TenantTableDefinition enumerates every stored column and the exact primary
@@ -113,7 +91,7 @@ var ErrTenantUnavailable = errors.New("the tenant is unavailable")
 // TenantOperations lets jobs and commands in other modules run inside a
 // trusted tenant scope without importing the tenancy implementation.
 // EnterTenant acquires the tenant's shared operation lock and returns a
-// context carrying the resolved TenantScope. The caller must call release
+// context carrying the resolved kernel scope. The caller must call release
 // after its final tenant query or write. Tenant IDs passed here come from
 // trusted records or operators, never from request input.
 type TenantOperations interface {

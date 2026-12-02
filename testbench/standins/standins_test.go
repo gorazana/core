@@ -3,10 +3,12 @@ package standins
 import (
 	"context"
 	"errors"
-	"github.com/gorazana/core/contracts"
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/gorazana/core/contracts"
+	kernelscope "github.com/gorazana/core/kernel/scope"
 )
 
 func TestOnlyDeclaredPermissionsBelongToOneIdentity(t *testing.T) {
@@ -43,14 +45,18 @@ func TestTenantRequiresTheOneFixedScope(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer release()
-	scope, ok := contracts.TenantScopeFrom(ctx)
-	if !ok || scope.TenantID != OrganisationID || scope.Connection != "sqlite" {
+	scope := kernelscope.From(ctx)
+	ok := scope.Tenant != 0
+	if !ok || uint(scope.Tenant) != OrganisationID {
 		t.Fatal(scope)
 	}
-	for _, ctx := range []context.Context{t.Context(), contracts.WithTenantScope(t.Context(), contracts.TenantScope{TenantID: 2, Connection: "sqlite"}), contracts.WithTenantScope(t.Context(), contracts.TenantScope{TenantID: 1, Connection: "another"})} {
+	for _, ctx := range []context.Context{t.Context(), kernelscope.WithTenant(t.Context(), kernelscope.TenantID(2)), kernelscope.WithTenant(t.Context(), 0)} {
 		if _, err := fixture.TenantDatabase(ctx); err == nil {
 			t.Fatal("foreign or unscoped database accepted")
 		}
+	}
+	if _, err := (Tenant{}).TenantDatabase(ctx); err == nil {
+		t.Fatal("unconfigured physical store accepted")
 	}
 }
 func TestFixturesRequireExplicitBenchOwnershipAndProcess(t *testing.T) {

@@ -3,10 +3,12 @@ package contracts
 import (
 	"context"
 	"testing"
+
+	kernelscope "github.com/gorazana/core/kernel/scope"
 )
 
 func TestHelpActorCheckContext(t *testing.T) {
-	ctx := WithTenantScope(context.Background(), TenantScope{TenantID: 7, Connection: "synthetic"})
+	ctx := kernelscope.WithTenant(context.Background(), kernelscope.TenantID(7))
 	a := NewHelpActor(3, 7, HelpTenantAdmin, []string{"access.users.create", "access.users.invite"}, []string{"access"})
 	if err := a.CheckContext(ctx, "access", HelpTenantAdmin, "access.users.create", "access.users.invite"); err != nil {
 		t.Fatal(err)
@@ -18,7 +20,7 @@ func TestHelpActorCheckContext(t *testing.T) {
 		abilities []string
 	}{
 		{nil, "access", HelpTenantAdmin, nil}, {context.Background(), "access", HelpTenantAdmin, nil},
-		{WithTenantScope(context.Background(), TenantScope{TenantID: 8, Connection: "synthetic"}), "access", HelpTenantAdmin, nil},
+		{kernelscope.WithTenant(context.Background(), kernelscope.TenantID(8)), "access", HelpTenantAdmin, nil},
 		{ctx, "disabled", HelpTenantAdmin, nil}, {ctx, "access", HelpMember, nil}, {ctx, "access", HelpTenantAdmin, []string{"access.roles.create"}},
 	} {
 		if err := a.CheckContext(test.ctx, test.owner, test.audience, test.abilities...); err == nil {

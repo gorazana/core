@@ -68,7 +68,7 @@ var (
 	ErrModuleDisabled = errors.New("this module is disabled")
 )
 
-// Entitlements answers for the tenant in ctx's trusted TenantScope (and the
+// Entitlements answers for the tenant in ctx's trusted kernel scope (and the
 // signed-in user in ctx, when there is one); without a scope it answers for
 // the installation (platform realm).
 type Entitlements interface {

@@ -45,9 +45,13 @@ packages:
   workspace/http: 4
   workspace/providers: 5
 # Same-layer imports require an explicitly reviewed package-to-package entry.
-# The architecture review does not enumerate such peers; the clarification is
-# recorded in the guardrails PR. Existing imports remain in the A-1 baseline.
-peers: {}
+# ADR-19 revision 2 explicitly approves these peers. Existing imports remain
+# in the baseline until their owning step removes them.
+peers:
+  kernel/scope: [kernel/errs]
+  kernel/extension: []
+  kernel/subject: [kernel/errs, kernel/scope, kernel/extension]
+  blocks/fields: [blocks/rules]
 top_level:
   - .github
   - kernel

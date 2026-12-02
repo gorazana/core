@@ -1,0 +1,38 @@
+package github.com/gorazana/core/kernel/subject
+field Ref.ID string
+field Ref.Module string
+field Ref.Tenant github.com/gorazana/core/kernel/scope.TenantID
+field Ref.Type string
+field Reference.Count func(ctx context.Context, ref github.com/gorazana/core/kernel/subject.Ref) (int, error)
+field Reference.Kinds []string
+field Reference.Name string
+field Reference.Purge func(ctx context.Context, ref github.com/gorazana/core/kernel/subject.Ref) error
+field Summary.Exists bool
+field Summary.Label string
+field Summary.Ref github.com/gorazana/core/kernel/subject.Ref
+field Summary.URL string
+field Type.CanView func(ctx context.Context, ref github.com/gorazana/core/kernel/subject.Ref) (bool, error)
+field Type.Kind string
+field Type.Label string
+field Type.Resolve func(ctx context.Context, ids []string) ([]github.com/gorazana/core/kernel/subject.Summary, error)
+field Type.UnitOf func(ctx context.Context, ids []string) (map[string]string, error)
+field Usage.Count int
+field Usage.Reference string
+field-order Ref: Module, Type, ID, Tenant
+field-order Reference: Name, Kinds, Count, Purge
+field-order Summary: Ref, Label, URL, Exists
+field-order Type: Kind, Label, Resolve, CanView, UnitOf
+field-order Usage: Reference, Count
+func New(context.Context, string, string, string) github.com/gorazana/core/kernel/subject.Ref
+func Parse(string) (github.com/gorazana/core/kernel/subject.Ref, error)
+method Ref.IsZero() bool
+method Ref.Kind() string
+method Ref.String() string
+type Ref struct
+type Reference struct
+type Registry interface{Describe(ctx context.Context, refs ...github.com/gorazana/core/kernel/subject.Ref) ([]github.com/gorazana/core/kernel/subject.Summary, error); Guard(ctx context.Context, ref github.com/gorazana/core/kernel/subject.Ref) error; Type(kind string) (github.com/gorazana/core/kernel/subject.Type, bool); UnitOf(ctx context.Context, ref github.com/gorazana/core/kernel/subject.Ref) (string, error); Usages(ctx context.Context, ref github.com/gorazana/core/kernel/subject.Ref) ([]github.com/gorazana/core/kernel/subject.Usage, error)}
+type Summary struct
+type Type struct
+type Usage struct
+var References *github.com/gorazana/core/kernel/extension.Point[github.com/gorazana/core/kernel/subject.Reference]
+var Types *github.com/gorazana/core/kernel/extension.Point[github.com/gorazana/core/kernel/subject.Type]

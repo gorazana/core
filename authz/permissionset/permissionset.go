@@ -5,7 +5,7 @@
 // Scope: core/http.Correlation installs a fresh Cache for every request (any
 // method); the jobs worker installs one per attempt. A Cache is never shared
 // between requests, jobs or attempts, and inside one it keys every set by
-// realm (landlord, or tenant and connection) and user, so no set is reused
+// realm (installation, or tenant and unit) and user, so no set is reused
 // for another user, tenant or realm. Without a Cache in the context, callers
 // fall back to their uncached lookup (console commands, seeders).
 //
@@ -34,6 +34,8 @@ import (
 	"slices"
 	"sync"
 
+	kernelscope "github.com/gorazana/core/kernel/scope"
+
 	"github.com/gorazana/core/contracts"
 )
 
@@ -41,21 +43,20 @@ import (
 // but are not stored.
 const MaxSets = 256
 
-// Key identifies one actor's set: the realm (landlord, or tenant and
-// connection) and the user.
+// Key identifies one actor's set: the realm (installation, or tenant and
+// unit) and the user.
 type Key struct {
-	scoped     bool
-	connection string
-	tenant     uint
-	user       uint
+	tenant kernelscope.TenantID
+	unit   string
+	user   uint
 }
 
 // KeyFor is the key of user's set in ctx's realm. It uses the same test as
 // the permission checker to tell the tenant realm from the landlord realm.
 func KeyFor(ctx context.Context, user uint) Key {
 	key := Key{user: user}
-	if scope, ok := contracts.TenantScopeFrom(ctx); ok {
-		key.scoped, key.connection, key.tenant = true, scope.Connection, scope.TenantID
+	if scope := kernelscope.From(ctx); scope.Tenant != 0 {
+		key.tenant, key.unit = scope.Tenant, scope.Unit
 	}
 	return key
 }

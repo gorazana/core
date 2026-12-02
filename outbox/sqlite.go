@@ -11,7 +11,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/gorazana/core/contracts"
+	kernelscope "github.com/gorazana/core/kernel/scope"
 )
 
 type Operation string
@@ -100,11 +100,12 @@ func Validate(change Change) error {
 }
 
 func tenant(ctx context.Context) (uint, error) {
-	scope, ok := contracts.TenantScopeFrom(ctx)
+	scope := kernelscope.From(ctx)
+	ok := scope.Tenant != 0
 	if !ok {
 		return 0, ErrTenantScope
 	}
-	return scope.TenantID, nil
+	return uint(scope.Tenant), nil
 }
 
 // Append never starts or commits a transaction. tx must belong to this store's

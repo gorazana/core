@@ -64,7 +64,9 @@ func (Item) TableName() string { return "items" }
 ```
 
 A repository opens the tenant's connection with `facades.TenantDB(ctx)`. The
-context must carry a `contracts.TenantScope`; without one the call fails.
+context must carry a nonzero `scope.From(ctx).Tenant`; without one the call fails.
+The tenant provider owns physical store selection. Selecting another physical
+store, even for the same tenant, installs fresh request and permission caches.
 
 ```go
 func (Store) Search(ctx context.Context, search string, offset, limit int) ([]entities.Item, int, error) {
@@ -198,7 +200,7 @@ installs the following.
   statements and "not found" still go to Goravel's logger.
 - **Connection-wait limit** (`acquire.go`). A web request waits at most
   `DB_CONN_WAIT_TIMEOUT` seconds for a pooled connection, then fails with
-  `contracts.ErrUnavailable` and `ErrConnectionWait`. A web request is one
+  the `errs.Unavailable` kind while wrapping `ErrConnectionWait`. A web request is one
   whose context carries `RequestFailures` and can be cancelled; work that
   outlives its request uses a context that cannot, and is never bounded. A
   request waits once: after a wait ran out, or once it is marked unavailable,
@@ -216,7 +218,7 @@ installs the following.
 | `IsUnavailable(err)` | The store could not answer: connection failures, timeouts, a run-out wait, a cancelled statement (57014), a busy or locked SQLite database. |
 | `IsUniqueViolation(err)` | A duplicate primary or unique key. |
 | `Aborted(ctx, err)` | The error follows from the caller's own context ending. |
-| `Classify(err)` | Joins `contracts.ErrUnavailable` to `err`. |
+| `Classify(err)` | Wraps `err` with `errs.Unavailable`, preserving its cause for `errors.Is`/`errors.As`. |
 | `RequestFailures` | Per-request state `core/http` uses to answer 503 with `Retry-After` instead of signing out or denying. |
 
 `facades.DB()`, tenancy storage's raw pools and the database session driver

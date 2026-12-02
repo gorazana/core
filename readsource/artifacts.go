@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"io"
 
+	kernelscope "github.com/gorazana/core/kernel/scope"
+
 	"github.com/gorazana/core/contracts"
 )
 
@@ -19,11 +21,12 @@ type ArtifactIdentity struct {
 }
 
 func NewArtifactIdentity(ctx context.Context, actor contracts.ReadActor, schema contracts.ReadSourceSchema, refs, fields []string) (ArtifactIdentity, error) {
-	scope, ok := contracts.TenantScopeFrom(ctx)
-	if !ok || scope.TenantID == 0 || actor.UserID == 0 {
+	scope := kernelscope.From(ctx)
+	ok := scope.Tenant != 0
+	if !ok || uint(scope.Tenant) == 0 || actor.UserID == 0 {
 		return ArtifactIdentity{}, contracts.ErrReadAccessDenied
 	}
-	identity := ArtifactIdentity{TenantID: scope.TenantID, ActorID: actor.UserID, Refs: append([]string{}, refs...), Fields: append([]string{}, fields...)}
+	identity := ArtifactIdentity{TenantID: uint(scope.Tenant), ActorID: actor.UserID, Refs: append([]string{}, refs...), Fields: append([]string{}, fields...)}
 	if err := identity.Validate(ctx, actor, schema); err != nil {
 		return ArtifactIdentity{}, err
 	}
@@ -31,8 +34,9 @@ func NewArtifactIdentity(ctx context.Context, actor contracts.ReadActor, schema 
 }
 
 func (p ArtifactIdentity) Validate(ctx context.Context, actor contracts.ReadActor, schema contracts.ReadSourceSchema) error {
-	scope, ok := contracts.TenantScopeFrom(ctx)
-	if !ok || p.TenantID == 0 || p.TenantID != scope.TenantID || p.ActorID == 0 || p.ActorID != actor.UserID || len(p.Refs) == 0 || len(p.Refs) > schema.MaxBatch || p.Fields == nil {
+	scope := kernelscope.From(ctx)
+	ok := scope.Tenant != 0
+	if !ok || p.TenantID == 0 || p.TenantID != uint(scope.Tenant) || p.ActorID == 0 || p.ActorID != actor.UserID || len(p.Refs) == 0 || len(p.Refs) > schema.MaxBatch || p.Fields == nil {
 		return contracts.ErrReadAccessDenied
 	}
 	seen := map[string]bool{}

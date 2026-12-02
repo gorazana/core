@@ -142,13 +142,17 @@ type unlessAnonymousRead struct{ inner contractshttp.Middleware }
 
 func (m *unlessAnonymousRead) Signature() string { return m.inner.Signature() }
 func (m *unlessAnonymousRead) Handle(ctx contractshttp.Context) {
-	request := ctx.Request()
-	_, err := request.Origin().Cookie(facades.Config().GetString("session.cookie"))
-	if IsAnonymousFallbackRead(request.Method(), request.OriginPath(), err == nil) {
-		request.Next()
+	if anonymousFallbackRead(ctx) {
+		ctx.Request().Next()
 		return
 	}
 	m.inner.Handle(ctx)
+}
+
+func anonymousFallbackRead(ctx contractshttp.Context) bool {
+	request := ctx.Request()
+	_, err := request.Origin().Cookie(facades.Config().GetString("session.cookie"))
+	return IsAnonymousFallbackRead(request.Method(), request.OriginPath(), err == nil)
 }
 
 // IsProbeRequest reports whether a request is a GET for exactly one of

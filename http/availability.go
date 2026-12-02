@@ -2,9 +2,11 @@ package http
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"strconv"
+
+	kernelerrs "github.com/gorazana/core/kernel/errs"
+	kernelscope "github.com/gorazana/core/kernel/scope"
 
 	contractshttp "github.com/goravel/framework/contracts/http"
 
@@ -39,7 +41,7 @@ var warnFailure = func(ctx context.Context, format string, args ...any) {
 // MarkUnavailable records an infrastructure failure for the request in ctx.
 func MarkUnavailable(ctx context.Context, err error) {
 	if err == nil {
-		err = corecontracts.ErrUnavailable
+		err = kernelerrs.New(kernelerrs.Unavailable, "core.service.unavailable", "core.errors.unavailable")
 	}
 	coredatabase.FailuresFrom(ctx).Mark(err)
 }
@@ -82,7 +84,7 @@ func LogUnavailable(ctx context.Context, source string, err error) {
 	if !allowed {
 		return
 	}
-	warnFailure(ctx, "%s is unavailable (correlation %s, %d similar suppressed in the last minute): %v", source, CorrelationID(ctx), suppressed, err)
+	warnFailure(ctx, "%s is unavailable (correlation %s, %d similar suppressed in the last minute): %v", source, kernelscope.From(ctx).Correlation, suppressed, err)
 }
 
 // failureMode decides how FailedResponse answers: only authentication,
@@ -128,7 +130,7 @@ func UnavailableResponse(ctx contractshttp.Context) contractshttp.Response {
 	}
 	message := Text(ctx, "core.error_body_503", nil)
 	if WantsJSON(ctx) {
-		return ctx.Response().Json(contractshttp.StatusServiceUnavailable, corecontracts.APIErrorResponse{Message: message, ReferenceID: CorrelationID(ctx)})
+		return ctx.Response().Json(contractshttp.StatusServiceUnavailable, corecontracts.APIErrorResponse{Message: message, ReferenceID: kernelscope.From(ctx).Correlation})
 	}
 	return ErrorPage(ctx, contractshttp.StatusServiceUnavailable, message)
 }
@@ -137,7 +139,7 @@ func UnavailableResponse(ctx contractshttp.Context) contractshttp.Response {
 func AbortUnavailable(ctx contractshttp.Context) {
 	unavailableHeaders(ctx)
 	if ctx.Err() == nil && WantsJSON(ctx) {
-		ctx.Request().AbortWithStatusJson(contractshttp.StatusServiceUnavailable, corecontracts.APIErrorResponse{Message: Text(ctx, "core.error_body_503", nil), ReferenceID: CorrelationID(ctx)})
+		ctx.Request().AbortWithStatusJson(contractshttp.StatusServiceUnavailable, corecontracts.APIErrorResponse{Message: Text(ctx, "core.error_body_503", nil), ReferenceID: kernelscope.From(ctx).Correlation})
 		return
 	}
 	ctx.Request().AbortWithStatus(contractshttp.StatusServiceUnavailable)
@@ -169,7 +171,7 @@ func (*sessionUnavailable) Handle(ctx contractshttp.Context) {
 	request := ctx.Request()
 	if request.HasSession() {
 		if failure := request.Session().Get(coresession.UnavailableKey); failure != nil {
-			err := errors.Join(corecontracts.ErrUnavailable, fmt.Errorf("%v", failure))
+			err := kernelerrs.Wrap(fmt.Errorf("%v", failure), kernelerrs.Unavailable, "core.session.unavailable")
 			if ctx.Err() == nil {
 				MarkUnavailable(ctx, err)
 				LogUnavailable(ctx, "Session", err)

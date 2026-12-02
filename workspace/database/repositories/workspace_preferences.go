@@ -7,6 +7,8 @@ import (
 	"slices"
 	"time"
 
+	kernelscope "github.com/gorazana/core/kernel/scope"
+
 	contractsorm "github.com/goravel/framework/contracts/database/orm"
 	"github.com/gorazana/core/contracts"
 	"github.com/gorazana/core/database"
@@ -26,7 +28,7 @@ var _ contracts.WorkspacePinsUpdater = (*WorkspacePreferences)(nil)
 func NewWorkspacePreferences() *WorkspacePreferences { return &WorkspacePreferences{} }
 
 func (*WorkspacePreferences) Pins(ctx context.Context, userID uint) ([]string, error) {
-	if _, ok := contracts.TenantScopeFrom(ctx); ok {
+	if kernelscope.From(ctx).Tenant != 0 {
 		return tenantPins(ctx, userID)
 	}
 	var pins []entities.WorkspacePin
@@ -41,7 +43,7 @@ func (*WorkspacePreferences) Pins(ctx context.Context, userID uint) ([]string, e
 }
 
 func (p *WorkspacePreferences) Pin(ctx context.Context, userID uint, appKey string) error {
-	_, tenant := contracts.TenantScopeFrom(ctx)
+	tenant := kernelscope.From(ctx).Tenant != 0
 	return p.UpdatePins(ctx, userID, func(keys []string, _ bool) ([]string, error) {
 		if tenant {
 			keys = slices.DeleteFunc(keys, func(key string) bool { return key == appKey })
@@ -59,7 +61,7 @@ func (p *WorkspacePreferences) Unpin(ctx context.Context, userID uint, appKey st
 }
 
 func (*WorkspacePreferences) RecordVisit(ctx context.Context, userID uint, appKey string, at time.Time) error {
-	if _, ok := contracts.TenantScopeFrom(ctx); ok {
+	if kernelscope.From(ctx).Tenant != 0 {
 		return tenantRecordVisit(ctx, userID, appKey, at)
 	}
 	return upsertVisit(facades.Orm().WithContext(ctx).Query(), entities.WorkspaceVisit{UserID: userID, AppKey: appKey, VisitedAt: at})
@@ -79,7 +81,7 @@ func upsertSetting(query contractsorm.Query, setting entities.WorkspaceSetting) 
 }
 
 func (*WorkspacePreferences) RecentVisits(ctx context.Context, userID uint, limit int) ([]domain.WorkspaceVisit, error) {
-	if _, ok := contracts.TenantScopeFrom(ctx); ok {
+	if kernelscope.From(ctx).Tenant != 0 {
 		return tenantVisits(ctx, userID, limit)
 	}
 	var records []entities.WorkspaceVisit
@@ -120,7 +122,7 @@ func (p *WorkspacePreferences) Settings(ctx context.Context, userID uint) (domai
 }
 
 func (*WorkspacePreferences) settings(ctx context.Context, userID uint) (domain.WorkspaceSettings, error) {
-	if _, ok := contracts.TenantScopeFrom(ctx); ok {
+	if kernelscope.From(ctx).Tenant != 0 {
 		return tenantSettings(ctx, userID)
 	}
 	var records []entities.WorkspaceSetting
@@ -145,7 +147,7 @@ func (*WorkspacePreferences) SettingsEach(ctx context.Context, ids []uint) (map[
 	if len(distinct) == 0 {
 		return map[uint]domain.WorkspaceSettings{}, nil
 	}
-	if _, ok := contracts.TenantScopeFrom(ctx); ok {
+	if kernelscope.From(ctx).Tenant != 0 {
 		t, err := facades.TenantDB(ctx)
 		if err != nil {
 			return map[uint]domain.WorkspaceSettings{}, err
@@ -197,7 +199,7 @@ func landlordSettingsIn(query contractsorm.Query, ids []uint) (map[uint]domain.W
 
 func (*WorkspacePreferences) SaveSettings(ctx context.Context, userID uint, settings domain.WorkspaceSettings) error {
 	defer requestmemo.Forget(ctx)
-	if _, ok := contracts.TenantScopeFrom(ctx); ok {
+	if kernelscope.From(ctx).Tenant != 0 {
 		tenant, err := facades.TenantDB(ctx)
 		if err != nil {
 			return err

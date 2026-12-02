@@ -2,8 +2,10 @@ package providers
 
 import (
 	"context"
-	c "github.com/gorazana/core/contracts"
 	"testing"
+
+	c "github.com/gorazana/core/contracts"
+	kernelscope "github.com/gorazana/core/kernel/scope"
 )
 
 func TestHelpChecksRejectWrongActorScopeAndCancellation(t *testing.T) {
@@ -15,7 +17,7 @@ func TestHelpChecksRejectWrongActorScopeAndCancellation(t *testing.T) {
 			}{
 				{context.Background(), c.NewHelpActor(0, 0, task.Audience, []string{task.Ability}, []string{"core"})},
 				{context.Background(), c.NewHelpActor(1, 99, task.Audience, []string{task.Ability}, []string{"core"})},
-				{c.WithTenantScope(context.Background(), c.TenantScope{TenantID: 2, Connection: "synthetic"}), c.NewHelpActor(1, 1, task.Audience, []string{task.Ability}, []string{"core"})},
+				{kernelscope.WithTenant(context.Background(), kernelscope.TenantID(2)), c.NewHelpActor(1, 1, task.Audience, []string{task.Ability}, []string{"core"})},
 				{context.Background(), c.NewHelpActor(1, 0, task.Audience, []string{task.Ability}, nil)},
 			} {
 				done, err := task.Done(test.ctx, test.actor)
@@ -30,7 +32,7 @@ func TestHelpChecksRejectWrongActorScopeAndCancellation(t *testing.T) {
 			}
 			if task.Ability != "" {
 				tenant := uint(1)
-				ctx := c.WithTenantScope(context.Background(), c.TenantScope{TenantID: tenant, Connection: "synthetic"})
+				ctx := kernelscope.WithTenant(context.Background(), kernelscope.TenantID(tenant))
 				if task.Audience == c.HelpPlatformOperator {
 					tenant = 0
 					ctx = context.Background()
@@ -43,7 +45,7 @@ func TestHelpChecksRejectWrongActorScopeAndCancellation(t *testing.T) {
 	}
 }
 func TestHelpCheckPreservesContextAndFailure(t *testing.T) {
-	ctx := c.WithTenantScope(context.Background(), c.TenantScope{TenantID: 7, Connection: "synthetic"})
+	ctx := kernelscope.WithTenant(context.Background(), kernelscope.TenantID(7))
 	actor := c.NewHelpActor(3, 7, c.HelpMember, nil, []string{"core"})
 	calls := 0
 	check := helpCheck(c.HelpMember, "", func(got context.Context, a c.HelpActor) (bool, error) {

@@ -3,9 +3,12 @@ package http
 import (
 	"context"
 	"errors"
+
 	corecontracts "github.com/gorazana/core/contracts"
 	coredatabase "github.com/gorazana/core/database"
 	"github.com/gorazana/core/facades"
+	kernelerrs "github.com/gorazana/core/kernel/errs"
+	kernelscope "github.com/gorazana/core/kernel/scope"
 )
 
 var ErrUnauthenticated = errors.New("authentication is required")
@@ -20,7 +23,7 @@ func UserID(ctx context.Context) (uint, error) {
 
 // LandlordUserID never accepts an identity from a tenant request.
 func LandlordUserID(ctx context.Context) (uint, error) {
-	if _, scoped := corecontracts.TenantScopeFrom(ctx); scoped {
+	if kernelscope.From(ctx).Tenant != 0 {
 		return 0, ErrUnauthenticated
 	}
 	return currentIdentity(ctx)
@@ -28,8 +31,8 @@ func LandlordUserID(ctx context.Context) (uint, error) {
 
 // currentIdentity returns ErrUnauthenticated for a request without a valid
 // identity. When the store could not answer it returns ErrUnauthenticated
-// joined with the cause (errors.Is matches corecontracts.ErrUnavailable
-// too), marks the request and never signs anyone out: FailedResponse then
+// joined with the classified cause, marks the request and never signs anyone
+// out: FailedResponse then
 // answers 503 instead of redirecting to /login (PERF-F2). An already marked
 // request is not resolved again.
 func currentIdentity(ctx context.Context) (uint, error) {
@@ -37,7 +40,7 @@ func currentIdentity(ctx context.Context) (uint, error) {
 		return 0, ErrUnauthenticated
 	}
 	if Unavailable(ctx) {
-		return 0, errors.Join(ErrUnauthenticated, corecontracts.ErrUnavailable)
+		return 0, errors.Join(ErrUnauthenticated, kernelerrs.New(kernelerrs.Unavailable, "core.service.unavailable", "core.errors.unavailable"))
 	}
 	identity, ok := resolveIdentity()
 	if !ok {
@@ -45,7 +48,7 @@ func currentIdentity(ctx context.Context) (uint, error) {
 	}
 	id, err := identity.UserID(ctx)
 	if err != nil {
-		if coredatabase.Aborted(ctx, err) || errors.Is(err, corecontracts.ErrUnavailable) {
+		if coredatabase.Aborted(ctx, err) || coredatabase.IsUnavailable(err) {
 			ReportFailure(ctx, "Identity", err)
 			return 0, errors.Join(ErrUnauthenticated, err)
 		}

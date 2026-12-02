@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/gorazana/core/contracts"
+	kernelscope "github.com/gorazana/core/kernel/scope"
 )
 
 // PERF-F15a: Peek reads only sets already stored for the realm and user; it
@@ -12,7 +12,7 @@ import (
 func TestPeekReadsOnlyStoredSetsOfRealm(t *testing.T) {
 	cache := New()
 	landlord := context.Background()
-	tenant := contracts.WithTenantScope(landlord, contracts.TenantScope{TenantID: 1, Connection: "shared"})
+	tenant := kernelscope.WithTenant(landlord, kernelscope.TenantID(1))
 	if _, found := cache.Peek(tenant, 7, "a.b.c"); found {
 		t.Fatal("found before any load")
 	}
@@ -27,7 +27,7 @@ func TestPeekReadsOnlyStoredSetsOfRealm(t *testing.T) {
 	if allowed, found := cache.Peek(tenant, 7, "x.y.z"); !found || allowed {
 		t.Fatalf("missing permission in stored set: %v %v", allowed, found)
 	}
-	for name, ctx := range map[string]context.Context{"landlord": landlord, "other tenant": contracts.WithTenantScope(landlord, contracts.TenantScope{TenantID: 2, Connection: "shared"})} {
+	for name, ctx := range map[string]context.Context{"landlord": landlord, "other tenant": kernelscope.WithTenant(landlord, kernelscope.TenantID(2))} {
 		if _, found := cache.Peek(ctx, 7, "a.b.c"); found {
 			t.Fatalf("%s realm answered from tenant 1's set", name)
 		}

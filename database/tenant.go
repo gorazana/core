@@ -5,10 +5,10 @@ import (
 	"errors"
 	"reflect"
 
+	kernelscope "github.com/gorazana/core/kernel/scope"
+
 	contractsdb "github.com/goravel/framework/contracts/database/db"
 	contractsorm "github.com/goravel/framework/contracts/database/orm"
-
-	"github.com/gorazana/core/contracts"
 )
 
 // TenantOwned is implemented by every tenant entity (the embedded
@@ -34,8 +34,8 @@ func (TenantColumn) GlobalScopes() map[string]func(contractsorm.Query) contracts
 	return map[string]func(contractsorm.Query) contractsorm.Query{
 		"tenant": func(query contractsorm.Query) contractsorm.Query {
 			var tenant uint
-			if scope, ok := contracts.TenantScopeFrom(query.Context()); ok {
-				tenant = scope.TenantID
+			if scope := kernelscope.From(query.Context()); scope.Tenant != 0 {
+				tenant = uint(scope.Tenant)
 			}
 			return query.Where("tenant_id = ?", tenant)
 		},
@@ -131,8 +131,9 @@ var ErrScopeChanged = errors.New("the context's tenant scope is not this handle'
 // Pass a detached context (requestcontext.Detach), never Goravel's pooled
 // HTTP request.
 func (t TenantDB) WithContext(ctx context.Context) (TenantDB, error) {
-	scope, ok := contracts.TenantScopeFrom(ctx)
-	if !ok || scope.TenantID != t.TenantID {
+	scope := kernelscope.From(ctx)
+	ok := scope.Tenant != 0
+	if !ok || uint(scope.Tenant) != t.TenantID {
 		return TenantDB{}, ErrScopeChanged
 	}
 	rebindable, ok := t.query.(contractsorm.QueryWithContext)

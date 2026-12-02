@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"testing"
 
+	kernelerrs "github.com/gorazana/core/kernel/errs"
+
 	contractshttp "github.com/goravel/framework/contracts/http"
 	mockshttp "github.com/goravel/framework/mocks/http"
 	mockssession "github.com/goravel/framework/mocks/session"
@@ -106,14 +108,14 @@ func TestIdentityFailureIsUnavailableNotSignedOut(t *testing.T) {
 	useIdentity(t, fake)
 	request, failures := coredatabase.WithRequestFailures(context.Background())
 	_, err := UserID(request)
-	if !errors.Is(err, ErrUnauthenticated) || !errors.Is(err, corecontracts.ErrUnavailable) {
+	if !errors.Is(err, ErrUnauthenticated) || kernelerrs.KindOf(err) != kernelerrs.Unavailable {
 		t.Fatalf("err = %v, want unauthenticated and unavailable", err)
 	}
 	if failures.Err() == nil {
 		t.Fatal("request not marked")
 	}
 	// A marked request is not resolved again.
-	if _, err := UserID(request); !errors.Is(err, corecontracts.ErrUnavailable) || fake.calls != 1 {
+	if _, err := UserID(request); kernelerrs.KindOf(err) != kernelerrs.Unavailable || fake.calls != 1 {
 		t.Fatalf("second check: %v after %d calls", err, fake.calls)
 	}
 
@@ -121,7 +123,7 @@ func TestIdentityFailureIsUnavailableNotSignedOut(t *testing.T) {
 	signedOut := &fakeIdentity{err: errSignedOut}
 	useIdentity(t, signedOut)
 	healthy, healthyFailures := coredatabase.WithRequestFailures(context.Background())
-	if _, err := UserID(healthy); !errors.Is(err, ErrUnauthenticated) || errors.Is(err, corecontracts.ErrUnavailable) || healthyFailures.Err() != nil {
+	if _, err := UserID(healthy); !errors.Is(err, ErrUnauthenticated) || kernelerrs.KindOf(err) == kernelerrs.Unavailable || healthyFailures.Err() != nil {
 		t.Fatalf("sign-out: %v", err)
 	}
 }
@@ -133,7 +135,7 @@ func failingRequest(t *testing.T, marked bool) (*mockshttp.Context, *mockshttp.C
 	t.Helper()
 	failures := coredatabase.NewRequestFailures()
 	if marked {
-		failures.Mark(corecontracts.ErrUnavailable)
+		failures.Mark(kernelerrs.New(kernelerrs.Unavailable, "core.service.unavailable", "core.errors.unavailable"))
 	}
 	ctx := mockshttp.NewContext(t)
 	ctx.EXPECT().Value(mock.Anything).RunAndReturn(func(key any) any {
@@ -170,7 +172,7 @@ func TestMarkedRequestAnswers503InsteadOfSignOutOrDenial(t *testing.T) {
 		"forbidden": func(ctx contractshttp.Context) contractshttp.Response { return ForbiddenResponse(ctx) },
 		"not found": func(ctx contractshttp.Context) contractshttp.Response { return NotFoundResponse(ctx) },
 		"workspace failure": func(ctx contractshttp.Context) contractshttp.Response {
-			return WorkspaceFailure(ctx, errors.Join(ErrUnauthenticated, corecontracts.ErrUnavailable))
+			return WorkspaceFailure(ctx, errors.Join(ErrUnauthenticated, kernelerrs.New(kernelerrs.Unavailable, "core.service.unavailable", "core.errors.unavailable")))
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -200,7 +202,7 @@ func TestWorkspaceFailureOfUnavailableIs503(t *testing.T) {
 	captureWarnings(t)
 	ctx, response, _ := failingRequest(t, false)
 	expectUnavailable(t, response)
-	WorkspaceFailure(ctx, corecontracts.ErrUnavailable)
+	WorkspaceFailure(ctx, kernelerrs.New(kernelerrs.Unavailable, "core.service.unavailable", "core.errors.unavailable"))
 }
 
 // A read marked unavailable after its shell was built (a later Gate lookup

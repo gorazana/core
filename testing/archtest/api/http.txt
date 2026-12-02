@@ -5,8 +5,6 @@ const FieldsNotice untyped string = "core.fields_notice"
 const FrontendNoticeFunc untyped string = "frontendNotice"
 const HomeAbility untyped string = "access.dashboard.view"
 const HomeUpdateLimit untyped int = 5
-const LogCorrelation github.com/gorazana/core/http.LogField = "correlation_id"
-const LogTenant github.com/gorazana/core/http.LogField = "tenant_id"
 const PublicFormAccepted untyped string = "accepted"
 const PublicFormCSRF untyped string = "csrf"
 const PublicFormInvalid untyped string = "invalid"
@@ -450,7 +448,6 @@ func CSVSafe(string) string
 func CalendarSetupURL(context.Context, bool) string
 func ClearHistoryAfterRedirect(github.com/goravel/framework/contracts/http.Context)
 func Correlation() github.com/goravel/framework/contracts/http.Middleware
-func CorrelationID(context.Context) string
 func CreatedResponse(github.com/goravel/framework/contracts/http.Context, any, ...github.com/gorazana/core/http.ResponseOptions) github.com/goravel/framework/contracts/http.Response
 func CurrentApp(context.Context) github.com/gorazana/core/http.ProductView
 func CurrentBrand(context.Context) github.com/gorazana/core/http.BrandView
@@ -518,6 +515,7 @@ func RegisterPersonColumns(context.Context, []string) []github.com/gorazana/core
 func RegisterText(string, string) github.com/gorazana/core/http.RegisterColumn
 func RegisterValues(map[string]string, map[string]string) map[string]string
 func ReportFailure(context.Context, string, error) bool
+func RequestScope() github.com/goravel/framework/contracts/http.Middleware
 func RequestTimeoutSeconds(any) int
 func RequireFeature(string) github.com/goravel/framework/contracts/http.Middleware
 func Respond(github.com/goravel/framework/contracts/http.Context, int, any, string, ...github.com/gorazana/core/http.ResponseOptions) github.com/goravel/framework/contracts/http.Response
@@ -578,7 +576,6 @@ type HelpTaskView struct
 type HostTenantView struct
 type I18nView struct
 type LabelForms struct
-type LogField string
 type NoticeView struct
 type PageLink struct
 type PageOptions struct

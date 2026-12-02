@@ -38,6 +38,8 @@ func Install(stack configuration.Middleware, c module.Contributions) {
 		// (PERF-F2), before CSRF could refuse its regenerated token.
 		corehttp.UnlessAnonymousRead(corehttp.SessionUnavailable()),
 		corehttp.UnlessAnonymousRead(corehttp.BearerCSRF(corehttp.UnlessSignedEndpoint(c.SignedEndpoints, corehttp.ExpiredFormNotice(httpmiddleware.VerifyCsrfToken())))),
+		// Bridge the new kernel scope while retaining legacy request values.
+		corehttp.RequestScope(),
 		inertiamiddleware.Inertia(),
 		// A disabled module's routes answer 404 (after tenancy, session and Inertia).
 		corehttp.ModuleRoutes(),

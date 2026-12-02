@@ -11,6 +11,8 @@ import (
 	"slices"
 	"strings"
 
+	kernelscope "github.com/gorazana/core/kernel/scope"
+
 	contractshttp "github.com/goravel/framework/contracts/http"
 	"golang.org/x/text/language"
 
@@ -90,7 +92,7 @@ func catalogueRegional(ctx context.Context, messages catalogueMessages) contract
 		}
 		return false
 	}
-	if chosen, ok := contracts.LocaleFrom(ctx); ok && match(chosen) {
+	if chosen := kernelscope.From(ctx).Locale; chosen != "" && match(chosen) {
 		return regional
 	}
 	if request, ok := ctx.(contractshttp.Context); ok {

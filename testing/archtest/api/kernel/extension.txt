@@ -1,0 +1,33 @@
+package github.com/gorazana/core/kernel/extension
+const OwnerKeys github.com/gorazana/core/kernel/extension.KeyRule = 0
+const SharedKeys github.com/gorazana/core/kernel/extension.KeyRule = 1
+const Unkeyed github.com/gorazana/core/kernel/extension.KeyRule = 2
+field Contribution.Item any
+field Contribution.Owner string
+field Descriptor.Err error
+field Descriptor.Key func(item any) string
+field Descriptor.Keys github.com/gorazana/core/kernel/extension.KeyRule
+field Descriptor.Name string
+field Descriptor.Validate func(owner string, item any) error
+field Options.Key func(T) string
+field Options.Keys github.com/gorazana/core/kernel/extension.KeyRule
+field Options.Validate func(owner string, item T) error
+field-order Contribution: Owner, Item
+field-order Descriptor: Name, Keys, Key, Validate, Err
+field-order Options: Key, Keys, Validate
+field-order Point:
+func Define[T any](string, github.com/gorazana/core/kernel/extension.Options[T]) *github.com/gorazana/core/kernel/extension.Point[T]
+method *Point.Add(github.com/gorazana/core/kernel/extension.Registrar, ...T)
+method *Point.All(github.com/gorazana/core/kernel/extension.Source) []T
+method *Point.ByOwner(github.com/gorazana/core/kernel/extension.Source, string) []T
+method *Point.Descriptor() github.com/gorazana/core/kernel/extension.Descriptor
+method *Point.Get(github.com/gorazana/core/kernel/extension.Source, string) (T, bool)
+method *Point.Name() string
+method Descriptor.SameDefinition(github.com/gorazana/core/kernel/extension.Descriptor) bool
+type Contribution struct
+type Descriptor struct
+type KeyRule uint8
+type Options[T any] struct
+type Point[T any] struct
+type Registrar interface{Contribute(point github.com/gorazana/core/kernel/extension.Descriptor, items []any); Owner() string}
+type Source interface{Contributions(point string) []github.com/gorazana/core/kernel/extension.Contribution}

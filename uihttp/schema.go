@@ -8,15 +8,10 @@ import (
 	"strings"
 
 	contractshttp "github.com/goravel/framework/contracts/http"
-	corecontracts "github.com/gorazana/core/contracts"
+	coredatabase "github.com/gorazana/core/database"
 	corehttp "github.com/gorazana/core/http"
+	"github.com/gorazana/core/kernel/errs"
 	"github.com/gorazana/core/ui"
-)
-
-var (
-	ErrForbidden   = errors.New("uihttp: forbidden")
-	ErrUnavailable = errors.New("uihttp: unavailable")
-	ErrBadRequest  = errors.New("uihttp: invalid request")
 )
 
 // Selection chooses only a compiled finite variant and implemented schema
@@ -28,10 +23,35 @@ type Selection struct {
 }
 
 func requestAvailable(ctx contractshttp.Context) error {
-	if ctx.Err() != nil || corehttp.Unavailable(ctx) {
-		return ErrUnavailable
+	if cause := ctx.Err(); cause != nil {
+		return errs.Wrap(cause, errs.Unavailable, "core.ui.request_unavailable")
+	}
+	if cause := coredatabase.FailuresFrom(ctx).Err(); cause != nil {
+		return errs.Wrap(cause, errs.Unavailable, "core.ui.request_unavailable")
 	}
 	return nil
+}
+
+// Unavailable failures take precedence even when another typed classification
+// is outside them or appears first in errors.Join.
+func unavailableFailure(err error) bool {
+	if err == nil {
+		return false
+	}
+	if errs.KindOf(err) == errs.Unavailable {
+		return true
+	}
+	switch wrapped := err.(type) {
+	case interface{ Unwrap() []error }:
+		for _, cause := range wrapped.Unwrap() {
+			if unavailableFailure(cause) {
+				return true
+			}
+		}
+	case interface{ Unwrap() error }:
+		return unavailableFailure(wrapped.Unwrap())
+	}
+	return false
 }
 
 func (a *Adapter) authorize(ctx contractshttp.Context, snapshot *compiledApplication, page *ui.CompiledPage, variant ui.VariantID) error {
@@ -51,7 +71,7 @@ func (a *Adapter) authorize(ctx contractshttp.Context, snapshot *compiledApplica
 		return err
 	}
 	if !allowed {
-		return ErrForbidden
+		return errs.New(errs.Forbidden, "core.ui.forbidden", "core.errors.forbidden")
 	}
 	policies, err := page.Policies(variant)
 	if err != nil {
@@ -63,7 +83,7 @@ func (a *Adapter) authorize(ctx contractshttp.Context, snapshot *compiledApplica
 			return err
 		}
 		if !allowed {
-			return ErrForbidden
+			return errs.New(errs.Forbidden, "core.ui.forbidden", "core.errors.forbidden")
 		}
 	}
 	return requestAvailable(ctx)
@@ -80,17 +100,17 @@ func (a *Adapter) policy(ctx contractshttp.Context, snapshot *compiledApplicatio
 		bound, ok := a.policies[policy.PublicPolicy]
 		named, found := snapshot.routes[route]
 		if !ok || !found || bound.Page != page || bound.Route != route || bound.Method != named.Method {
-			return false, ErrForbidden
+			return false, errs.New(errs.Forbidden, "core.ui.forbidden", "core.errors.forbidden")
 		}
 		var err error
 		allowed, err = bound.Authorize(ctx, PublicEndpoint{Page: page, Route: route, Method: named.Method})
 		if err != nil {
 			// An evaluator's inability to decide is never an anonymous/public
 			// fallback. A deliberate denial is (false, nil).
-			return false, errors.Join(ErrUnavailable, err)
+			return false, errs.Wrap(err, errs.Unavailable, "core.ui.policy_unavailable")
 		}
 	} else {
-		return false, ErrForbidden
+		return false, errs.New(errs.Forbidden, "core.ui.forbidden", "core.errors.forbidden")
 	}
 	if err := requestAvailable(ctx); err != nil {
 		return false, err
@@ -103,11 +123,11 @@ func (a *Adapter) selected(ctx contractshttp.Context, selected Selection, servin
 		return nil, nil, ui.SchemaDocument{}, err
 	}
 	if a == nil {
-		return nil, nil, ui.SchemaDocument{}, ErrUnavailable
+		return nil, nil, ui.SchemaDocument{}, errs.New(errs.Unavailable, "core.ui.unavailable", "core.errors.unavailable")
 	}
 	snapshot := a.compiled.Load()
 	if snapshot == nil {
-		return nil, nil, ui.SchemaDocument{}, ErrUnavailable
+		return nil, nil, ui.SchemaDocument{}, errs.New(errs.Unavailable, "core.ui.unavailable", "core.errors.unavailable")
 	}
 	page, err := snapshot.registry.Page(selected.Page)
 	if err != nil {
@@ -117,7 +137,7 @@ func (a *Adapter) selected(ctx contractshttp.Context, selected Selection, servin
 		named, exists := snapshot.routes[page.Route()]
 		method := ctx.Request().Method()
 		if !exists || ctx.Request().Name() != named.Name || (method != named.Method && !(method == http.MethodHead && named.Method == http.MethodGet)) {
-			return nil, nil, ui.SchemaDocument{}, ErrForbidden
+			return nil, nil, ui.SchemaDocument{}, errs.New(errs.Forbidden, "core.ui.forbidden", "core.errors.forbidden")
 		}
 	}
 	if err := a.authorize(ctx, snapshot, page, selected.Variant); err != nil {
@@ -137,12 +157,15 @@ func (a *Adapter) selected(ctx contractshttp.Context, selected Selection, servin
 func (a *Adapter) SchemaHandler(ctx contractshttp.Context) contractshttp.Response {
 	selected := Selection{Page: ui.PageID(ctx.Request().Route("page")), Variant: ui.VariantID(ctx.Request().Query("variant"))}
 	if len(selected.Page) > 160 || len(selected.Variant) > 80 {
-		return failure(ctx, ErrBadRequest)
+		return failure(ctx, errs.New(errs.Invalid, "core.ui.invalid_request", "core.errors.invalid"))
 	}
 	if raw := ctx.Request().Query("version"); raw != "" {
 		version, err := strconv.ParseUint(raw, 10, 16)
-		if err != nil || version == 0 {
-			return failure(ctx, ErrBadRequest)
+		if err != nil {
+			return failure(ctx, errs.Wrap(err, errs.Invalid, "core.ui.invalid_version"))
+		}
+		if version == 0 {
+			return failure(ctx, errs.New(errs.Invalid, "core.ui.invalid_request", "core.errors.invalid"))
 		}
 		selected.Version = ui.SchemaMajor(version)
 	}
@@ -155,7 +178,7 @@ func (a *Adapter) SchemaHandler(ctx contractshttp.Context) contractshttp.Respons
 func (a *Adapter) Schema(ctx contractshttp.Context, selected Selection) contractshttp.Response {
 	method := ctx.Request().Method()
 	if method != http.MethodGet && method != http.MethodHead {
-		return failure(ctx, ErrBadRequest)
+		return failure(ctx, errs.New(errs.Invalid, "core.ui.invalid_request", "core.errors.invalid"))
 	}
 	_, _, document, err := a.selected(ctx, selected, false)
 	if err != nil {
@@ -212,15 +235,15 @@ func failure(ctx contractshttp.Context, err error) contractshttp.Response {
 	status := http.StatusInternalServerError
 	message := "Invalid UI response."
 	switch {
-	case requestAvailable(ctx) != nil || errors.Is(err, ErrUnavailable) || errors.Is(err, corecontracts.ErrUnavailable):
+	case requestAvailable(ctx) != nil || unavailableFailure(err):
 		status, message = http.StatusServiceUnavailable, "The UI is temporarily unavailable."
 		ctx.Response().Header("Retry-After", strconv.Itoa(corehttp.RetryAfterSeconds))
-	case errors.Is(err, ErrForbidden):
+	case errs.KindOf(err) == errs.Forbidden:
 		status, message = http.StatusForbidden, "Access denied."
 	case errors.Is(err, ui.ErrNotFound):
 		status, message = http.StatusNotFound, "UI page not found."
-	case errors.Is(err, ErrBadRequest):
-		status, message = http.StatusBadRequest, "Invalid UI request."
+	case errs.KindOf(err) == errs.Invalid:
+		status, message = http.StatusUnprocessableEntity, "Invalid UI request."
 	case errors.Is(err, ui.ErrUnsupportedVersion), errors.Is(err, ui.ErrUnrepresentable):
 		status, message = http.StatusNotAcceptable, "Unsupported UI schema version."
 	}

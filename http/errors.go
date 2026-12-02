@@ -3,6 +3,8 @@ package http
 import (
 	"strconv"
 
+	kernelscope "github.com/gorazana/core/kernel/scope"
+
 	contractshttp "github.com/goravel/framework/contracts/http"
 )
 
@@ -30,7 +32,7 @@ var errorPageStatuses = map[int]bool{
 func ErrorPage(ctx contractshttp.Context, status int, detail string) contractshttp.Response {
 	props := map[string]any{"code": status, "detail": detail}
 	if referenceFailure(status) {
-		props["reference_id"] = CorrelationID(ctx)
+		props["reference_id"] = kernelscope.From(ctx).Correlation
 		props["retry"] = errorRetryPath(ctx)
 	}
 	return Page(ctx, ErrorComponent, props, errorFrame(ctx, status), PageOptions{Status: status})

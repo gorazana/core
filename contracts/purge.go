@@ -64,7 +64,7 @@ type ModulePurger struct {
 	Files bool
 	// Landlord works on central rows; nil when the owner keeps none.
 	Landlord func(ctx context.Context, purge ModulePurge, apply bool) (int64, error)
-	// Tenant works on the organisation in ctx's trusted TenantScope; the
+	// Tenant works on the organisation in ctx's trusted kernel scope; the
 	// caller holds that organisation's exclusive operation lock. Nil when
 	// the owner keeps no organisation rows.
 	Tenant func(ctx context.Context, purge ModulePurge, apply bool) (int64, error)

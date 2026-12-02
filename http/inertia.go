@@ -9,6 +9,8 @@ import (
 	"strings"
 	"time"
 
+	kernelscope "github.com/gorazana/core/kernel/scope"
+
 	contractshttp "github.com/goravel/framework/contracts/http"
 	"github.com/goravel/inertia/facades"
 
@@ -456,7 +458,7 @@ func Page(ctx contractshttp.Context, component string, props any, frame *Frame, 
 	// Inertia keeps every page object, props included, in history.state. Tenant
 	// pages and every signed-in (shell) page encrypt it, so personal data and
 	// one-time reveals do not outlive logout, whose ClearHistory drops the key.
-	if _, scoped := contracts.TenantScopeFrom(ctx); scoped || shell != nil {
+	if (kernelscope.From(ctx).Tenant != 0) || shell != nil {
 		facades.Inertia().EncryptHistory(ctx)
 	}
 	// The first anonymous login in a session is a security boundary, including

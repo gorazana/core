@@ -7,6 +7,8 @@ import (
 	"sync"
 	"testing"
 
+	kernelerrs "github.com/gorazana/core/kernel/errs"
+
 	contractsaccess "github.com/goravel/framework/contracts/auth/access"
 	contractslog "github.com/goravel/framework/contracts/log"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -171,7 +173,7 @@ func TestGateDoneOrMarkedRequestMakesNoEntitlementLookups(t *testing.T) {
 	cancelled, _ := markedRequest("GET")
 	cancelled.err = context.Canceled
 	marked, failures := markedRequest("GET")
-	failures.Mark(corecontracts.ErrUnavailable)
+	failures.Mark(kernelerrs.New(kernelerrs.Unavailable, "core.service.unavailable", "core.errors.unavailable"))
 	for _, ctx := range []context.Context{cancelled, marked} {
 		if check(gate, ctx, names) != 0 {
 			t.Fatal("allowed")

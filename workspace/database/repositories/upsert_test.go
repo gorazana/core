@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	kernelscope "github.com/gorazana/core/kernel/scope"
+
 	contractsdatabase "github.com/goravel/framework/contracts/database"
 	contractsorm "github.com/goravel/framework/contracts/database/orm"
 	goravelgorm "github.com/goravel/framework/database/gorm"
@@ -15,7 +17,6 @@ import (
 	gormio "gorm.io/gorm"
 	"gorm.io/gorm/logger"
 
-	corecontracts "github.com/gorazana/core/contracts"
 	"github.com/gorazana/core/database"
 	"github.com/gorazana/core/workspace/database/entities"
 )
@@ -52,7 +53,7 @@ func preferencesDB(t *testing.T) (*gormio.DB, contractsorm.Query, database.Tenan
 			t.Fatal(err)
 		}
 	}
-	ctx := corecontracts.WithTenantScope(context.Background(), corecontracts.TenantScope{TenantID: 3, Connection: "shared"})
+	ctx := kernelscope.WithTenant(context.Background(), kernelscope.TenantID(3))
 	query := goravelgorm.NewQuery(ctx, nil, contractsdatabase.Config{Driver: "sqlite"}, orm, plainGrammar{sqlite.NewGrammar(nil, "")}, nil, nil, nil, nil)
 	tenant := database.NewTenantDB(3, "", query, func(fn func(contractsorm.Query) error) error { return fn(query) })
 	return orm, query, tenant

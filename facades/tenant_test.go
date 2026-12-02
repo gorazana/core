@@ -7,6 +7,8 @@ import (
 	"sync/atomic"
 	"testing"
 
+	kernelscope "github.com/gorazana/core/kernel/scope"
+
 	contractsdatabase "github.com/goravel/framework/contracts/database"
 	"github.com/goravel/framework/contracts/database/orm"
 	mocksorm "github.com/goravel/framework/mocks/database/orm"
@@ -18,9 +20,9 @@ import (
 
 // fakeTenantProvider answers the scope's own database, or err.
 type fakeTenantProvider struct {
-	calls      atomic.Int64
-	err        error
-	connection string // when set, answered instead of the scope's
+	calls  atomic.Int64
+	err    error
+	tenant uint // when set, answered instead of the canonical scope's tenant
 }
 
 func (p *fakeTenantProvider) TenantDatabase(ctx context.Context) (contracts.TenantDatabase, error) {
@@ -28,12 +30,13 @@ func (p *fakeTenantProvider) TenantDatabase(ctx context.Context) (contracts.Tena
 	if p.err != nil {
 		return contracts.TenantDatabase{}, p.err
 	}
-	scope, _ := contracts.TenantScopeFrom(ctx)
-	connection := scope.Connection
-	if p.connection != "" {
-		connection = p.connection
+	scope := kernelscope.From(ctx)
+	connection, _ := ctx.Value(selectedStoreKey{}).(string)
+	tenant := uint(scope.Tenant)
+	if p.tenant != 0 {
+		tenant = p.tenant
 	}
-	return contracts.TenantDatabase{TenantID: scope.TenantID, Connection: connection}, nil
+	return contracts.TenantDatabase{TenantID: tenant, Connection: connection}, nil
 }
 
 // stubTenantSeams installs provider and a mocked named ORM; it returns the
@@ -54,8 +57,17 @@ func stubTenantSeams(t *testing.T, provider *fakeTenantProvider) *atomic.Int64 {
 	return &opened
 }
 
+// The test provider owns its selected physical store, like a production tenancy
+// provider. Switching it starts a new memo even when the tenant is unchanged.
+type selectedStoreKey struct{}
+
 func scopedRequest(ctx context.Context, tenant uint, connection string) context.Context {
-	return contracts.WithTenantScope(ctx, contracts.TenantScope{TenantID: tenant, Connection: connection})
+	selected, _ := ctx.Value(selectedStoreKey{}).(string)
+	if selected != connection && requestmemo.From(ctx) != nil {
+		ctx = requestmemo.With(ctx)
+	}
+	ctx = context.WithValue(ctx, selectedStoreKey{}, connection)
+	return kernelscope.WithTenant(ctx, kernelscope.TenantID(tenant))
 }
 
 // PERF-F15c (PA-24): one request resolves its tenant's connection once.
@@ -102,7 +114,7 @@ func TestTenantDBSequentialCallsLoadOnce(t *testing.T) {
 	if provider.calls.Load() != 1 || opened.Load() != 1 {
 		t.Fatalf("%d provider calls and %d connections for 50 calls, want 1 and 1", provider.calls.Load(), opened.Load())
 	}
-	// Another tenant or connection in the same memo loads its own.
+	// Another tenant or a provider-selected store receives its own cached result.
 	TenantDB(scopedRequest(memo, 2, "shared"))
 	TenantDB(scopedRequest(memo, 1, "tdb_moved"))
 	if provider.calls.Load() != 3 {
@@ -140,11 +152,11 @@ func TestTenantDBErrorsAreNotStored(t *testing.T) {
 	if _, err := TenantDB(ctx); !errors.Is(err, boom) {
 		t.Fatalf("TenantDB = %v, want the provider error", err)
 	}
-	provider.err, provider.connection = nil, "other"
+	provider.err, provider.tenant = nil, 2
 	if _, err := TenantDB(ctx); err == nil || err.Error() != "tenant database scope mismatch" {
 		t.Fatalf("TenantDB = %v, want a mismatch", err)
 	}
-	provider.connection = ""
+	provider.tenant = 0
 	if _, err := TenantDB(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -153,5 +165,16 @@ func TestTenantDBErrorsAreNotStored(t *testing.T) {
 	}
 	if _, err := TenantDB(context.Background()); err == nil {
 		t.Fatal("TenantDB without a scope succeeded")
+	}
+}
+
+func TestTenantDBRejectsUnnamedProviderConnection(t *testing.T) {
+	provider := &fakeTenantProvider{}
+	opened := stubTenantSeams(t, provider)
+	if _, err := TenantDB(scopedRequest(t.Context(), 1, "")); err == nil {
+		t.Fatal("provider returned an unnamed connection without an error")
+	}
+	if opened.Load() != 0 {
+		t.Fatal("an invalid descriptor reached the ORM")
 	}
 }

@@ -7,10 +7,11 @@ import (
 	"testing"
 	"time"
 
+	kernelscope "github.com/gorazana/core/kernel/scope"
+
 	contractshttp "github.com/goravel/framework/contracts/http"
 
 	"github.com/gorazana/core/blocks/fields"
-	"github.com/gorazana/core/contracts"
 )
 
 var formSecret = []byte("0123456789abcdef0123456789abcdef")
@@ -102,7 +103,7 @@ func TestPublicFormSubmitChecksCSRFLinkLimitsAndAnswers(t *testing.T) {
 	buckets := map[string]int{}
 	p := publicFormFixture(now, &stored, buckets)
 	token, _ := SignPublicFormLink(formSecret, PublicFormLink{Tenant: 4, Form: "alpha.apply:main", Record: "d1", Expires: now.Add(time.Hour).Unix()}, now)
-	scope := contracts.WithTenantScope(context.Background(), contracts.TenantScope{TenantID: 4, Connection: "fixture"})
+	scope := kernelscope.WithTenant(context.Background(), kernelscope.TenantID(4))
 	input := map[string]string{"full_name": " Ada Example ", "email": "ADA@example.test", "officer_note": "injected"}
 	submit := func(ctx context.Context, csrf bool, token, peer string, in map[string]string) PublicResult {
 		return p.Submit(ctx, PublicSubmission{Token: token, Peer: peer, CSRF: csrf, Input: func(k string) string { return in[k] }})
@@ -115,7 +116,7 @@ func TestPublicFormSubmitChecksCSRFLinkLimitsAndAnswers(t *testing.T) {
 		t.Fatalf("altered link: %+v", r)
 	}
 	// The link of another organisation is not found on this host.
-	otherHost := contracts.WithTenantScope(context.Background(), contracts.TenantScope{TenantID: 5, Connection: "fixture"})
+	otherHost := kernelscope.WithTenant(context.Background(), kernelscope.TenantID(5))
 	if r := submit(otherHost, true, token, "198.51.100.7:5000", input); r.Status != contractshttp.StatusNotFound {
 		t.Fatalf("other tenant: %+v", r)
 	}

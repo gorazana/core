@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	kernelscope "github.com/gorazana/core/kernel/scope"
+
 	contractsdatabase "github.com/goravel/framework/contracts/database"
 	contractsorm "github.com/goravel/framework/contracts/database/orm"
 	goravelgorm "github.com/goravel/framework/database/gorm"
@@ -20,7 +22,6 @@ import (
 
 	"github.com/gorazana/core/blocks/fields"
 	"github.com/gorazana/core/blocks/rules"
-	corecontracts "github.com/gorazana/core/contracts"
 	coredatabase "github.com/gorazana/core/database"
 )
 
@@ -72,7 +73,7 @@ func open(t *testing.T) fixture {
 		}
 	}
 	return fixture{raw: raw, db: func(tenant uint) coredatabase.TenantDB {
-		ctx := corecontracts.WithTenantScope(context.Background(), corecontracts.TenantScope{TenantID: tenant, Connection: "fixture"})
+		ctx := kernelscope.WithTenant(context.Background(), kernelscope.TenantID(tenant))
 		query := func(db *gormio.DB) contractsorm.Query {
 			return goravelgorm.NewQuery(ctx, nil, contractsdatabase.Config{Driver: "sqlite"}, db.WithContext(ctx), grammar{sqlite.NewGrammar(nil, "")}, nil, nil, nil, nil)
 		}

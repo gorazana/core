@@ -6,12 +6,14 @@ import (
 	"strings"
 	"testing"
 
+	kernelscope "github.com/gorazana/core/kernel/scope"
+
 	"github.com/gorazana/core/contracts"
 	"github.com/gorazana/core/testdata/fakeauth"
 )
 
 func scoped(id uint) context.Context {
-	return contracts.WithTenantScope(context.Background(), contracts.TenantScope{TenantID: id, Connection: "synthetic"})
+	return kernelscope.WithTenant(context.Background(), kernelscope.TenantID(id))
 }
 
 func provision(t *testing.T, f *fakeauth.Fixture, ctx context.Context) uint {
@@ -56,7 +58,7 @@ func TestIdentityAndGrantsStayInTheirIssuedRealm(t *testing.T) {
 	if id, err := fakeauth.New().UserID(landlord); err != nil || id != 0 {
 		t.Fatalf("foreign fixture claim accepted: %d %v", id, err)
 	}
-	if id, _ := f.UserID(contracts.WithTenantScope(landlord, contracts.TenantScope{TenantID: 7, Connection: "synthetic"})); id != 0 {
+	if id, _ := f.UserID(kernelscope.WithTenant(landlord, kernelscope.TenantID(7))); id != 0 {
 		t.Fatal("landlord claim crossed into tenant")
 	}
 	for _, ctx := range []context.Context{context.Background(), scoped(7), f.WithIdentity(context.Background(), 999)} {
@@ -70,11 +72,11 @@ func TestIdentityAndGrantsStayInTheirIssuedRealm(t *testing.T) {
 	if got, _ := f.UserID(tenantClaim); got != 0 {
 		t.Fatal("tenant claim crossed into landlord")
 	}
-	tenantClaim = contracts.WithTenantScope(tenantClaim, contracts.TenantScope{TenantID: 7, Connection: "synthetic"})
+	tenantClaim = kernelscope.WithTenant(tenantClaim, kernelscope.TenantID(7))
 	if got, err := f.UserID(tenantClaim); err != nil || got != id {
 		t.Fatalf("tenant claim: %d %v", got, err)
 	}
-	if got, _ := f.UserID(contracts.WithTenantScope(tenantClaim, contracts.TenantScope{TenantID: 8, Connection: "synthetic"})); got != 0 {
+	if got, _ := f.UserID(kernelscope.WithTenant(tenantClaim, kernelscope.TenantID(8))); got != 0 {
 		t.Fatal("tenant claim crossed between tenants")
 	}
 	if err := f.Grant(scoped(7), id, "example.items.view"); err != nil {
@@ -199,7 +201,7 @@ func TestCanceledContextReturnsErrorWithoutPartialResults(t *testing.T) {
 	if accounts, err := f.LandlordAccountsByID(ctx, []uint{41}); accounts != nil || !errors.Is(err, context.Canceled) {
 		t.Fatalf("directory: %+v %v", accounts, err)
 	}
-	if _, _, err := f.ProvisionOwner(contracts.WithTenantScope(ctx, contracts.TenantScope{TenantID: 7, Connection: "synthetic"}), contracts.TenantOwnerInput{}); !errors.Is(err, context.Canceled) {
+	if _, _, err := f.ProvisionOwner(kernelscope.WithTenant(ctx, kernelscope.TenantID(7)), contracts.TenantOwnerInput{}); !errors.Is(err, context.Canceled) {
 		t.Fatalf("provision: %v", err)
 	}
 }

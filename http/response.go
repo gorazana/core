@@ -3,9 +3,11 @@ package http
 import (
 	"mime"
 	"net/http"
-	corecontracts "github.com/gorazana/core/contracts"
 	"strconv"
 	"strings"
+
+	corecontracts "github.com/gorazana/core/contracts"
+	kernelscope "github.com/gorazana/core/kernel/scope"
 
 	contractshttp "github.com/goravel/framework/contracts/http"
 )
@@ -137,7 +139,7 @@ func FailedResponse(ctx contractshttp.Context, status int, message string, optio
 	}
 	body := corecontracts.APIErrorResponse{Message: message, Errors: o.Errors}
 	if referenceFailure(status) {
-		body.ReferenceID = CorrelationID(ctx)
+		body.ReferenceID = kernelscope.From(ctx).Correlation
 	}
 	if !WantsJSON(ctx) && o.Namespace != "" {
 		notice := message

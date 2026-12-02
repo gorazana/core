@@ -8,10 +8,10 @@ import (
 	"testing"
 	"time"
 
+	kernelscope "github.com/gorazana/core/kernel/scope"
+
 	contractshttp "github.com/goravel/framework/contracts/http"
 	goravelgin "github.com/goravel/gin"
-
-	"github.com/gorazana/core/contracts"
 )
 
 type key string
@@ -86,7 +86,7 @@ func (w *pooledWrapper) Value(k any) any {
 // exercise uses ctx the way the ORM, database/sql and background work do.
 func exercise(ctx context.Context) {
 	_ = ctx.Value(key("k"))
-	_, _ = contracts.TenantScopeFrom(ctx)
+	_ = kernelscope.From(ctx)
 	_, _ = ctx.Deadline()
 	_ = ctx.Err()
 	_ = context.Cause(ctx)
@@ -104,9 +104,9 @@ func TestDetachedWrapperNeverTouchesTheWrapperAgain(t *testing.T) {
 	defer cancelRequest()
 	wrapper := newPooledWrapper(request)
 	wrapper.WithValue(key("k"), "v")
-	scope := contracts.TenantScope{TenantID: 7, Connection: "tenant_7"}
+	scope := kernelscope.Scope{Tenant: 7, Unit: "organisations.department:2@7", Actor: kernelscope.Actor{ID: 19, Kind: kernelscope.Support, OnBehalfOf: 31}, Correlation: "request-1234", Causation: "cause-1234", Locale: "fr", TimeZone: "Africa/Lome"}
 	wrapper.WithValue(key("locale"), "fr")
-	request = contracts.WithTenantScope(request, scope)
+	request = kernelscope.With(request, scope)
 	wrapper.request = request
 
 	detached := Detach(wrapper)
@@ -127,8 +127,8 @@ func TestDetachedWrapperNeverTouchesTheWrapperAgain(t *testing.T) {
 	if detached.Value(key("k")) != "v" || detached.Value(key("locale")) != "fr" {
 		t.Fatal("request values must be copied at Detach time")
 	}
-	if got, ok := contracts.TenantScopeFrom(detached); !ok || got != scope {
-		t.Fatalf("tenant scope = %+v, %v", got, ok)
+	if got := kernelscope.From(detached); (got.Tenant == 0) || got != scope {
+		t.Fatalf("tenant scope = %+v", got)
 	}
 	if detached.Err() != nil {
 		t.Fatal("not cancelled yet")
@@ -165,8 +165,8 @@ func TestDetachSnapshotsGoravelsWrapper(t *testing.T) {
 	request := goravelgin.Background()
 	parent, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	scope := contracts.TenantScope{TenantID: 3, Connection: "shared"}
-	request.WithContext(contracts.WithTenantScope(parent, scope))
+	scope := kernelscope.Scope{Tenant: 3, Actor: kernelscope.Actor{ID: 5, Kind: kernelscope.User}, Correlation: "request-5678", Locale: "en", TimeZone: "UTC"}
+	request.WithContext(kernelscope.With(parent, scope))
 	request.WithValue(key("k"), "v")
 
 	detached := Detach(request)
@@ -177,7 +177,7 @@ func TestDetachSnapshotsGoravelsWrapper(t *testing.T) {
 	if detached.Value(key("k")) != "v" {
 		t.Fatal("values are a copy taken at Detach time")
 	}
-	if got, ok := contracts.TenantScopeFrom(detached); !ok || got != scope {
+	if got := kernelscope.From(detached); (got.Tenant == 0) || got != scope {
 		t.Fatal("tenant scope must be carried")
 	}
 	cancel()
@@ -283,14 +283,14 @@ func TestDetachCancellationMatrix(t *testing.T) {
 		}
 	})
 	t.Run("idempotent and scope carried", func(t *testing.T) {
-		scope := contracts.TenantScope{TenantID: 9, Connection: "c"}
-		ctx, cancel := context.WithCancel(contracts.WithTenantScope(context.Background(), scope))
+		scope := kernelscope.Scope{Tenant: kernelscope.TenantID(9)}
+		ctx, cancel := context.WithCancel(kernelscope.With(context.Background(), scope))
 		defer cancel()
 		once := Detach(ctx)
 		if Detach(once) != once {
 			t.Fatal("Detach is idempotent")
 		}
-		if got, ok := contracts.TenantScopeFrom(once); !ok || got != scope {
+		if got := kernelscope.From(once); (got.Tenant == 0) || got != scope {
 			t.Fatal("tenant scope carried")
 		}
 	})

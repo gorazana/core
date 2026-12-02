@@ -1,0 +1,29 @@
+package github.com/gorazana/core/kernel/scope
+const Anonymous github.com/gorazana/core/kernel/scope.ActorKind = 0
+const Service github.com/gorazana/core/kernel/scope.ActorKind = 2
+const Support github.com/gorazana/core/kernel/scope.ActorKind = 4
+const System github.com/gorazana/core/kernel/scope.ActorKind = 3
+const User github.com/gorazana/core/kernel/scope.ActorKind = 1
+field Actor.ID github.com/gorazana/core/kernel/scope.ActorID
+field Actor.Kind github.com/gorazana/core/kernel/scope.ActorKind
+field Actor.OnBehalfOf github.com/gorazana/core/kernel/scope.ActorID
+field Scope.Actor github.com/gorazana/core/kernel/scope.Actor
+field Scope.Causation string
+field Scope.Correlation string
+field Scope.Locale string
+field Scope.Tenant github.com/gorazana/core/kernel/scope.TenantID
+field Scope.TimeZone string
+field Scope.Unit string
+field-order Actor: ID, Kind, OnBehalfOf
+field-order Scope: Tenant, Unit, Actor, Correlation, Causation, Locale, TimeZone
+func CacheKey(context.Context, ...string) string
+func From(context.Context) github.com/gorazana/core/kernel/scope.Scope
+func Tenant(context.Context) (github.com/gorazana/core/kernel/scope.TenantID, error)
+func With(context.Context, github.com/gorazana/core/kernel/scope.Scope) context.Context
+func WithActor(context.Context, github.com/gorazana/core/kernel/scope.Actor) context.Context
+func WithTenant(context.Context, github.com/gorazana/core/kernel/scope.TenantID) context.Context
+type Actor struct
+type ActorID uint64
+type ActorKind uint8
+type Scope struct
+type TenantID uint64

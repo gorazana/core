@@ -90,7 +90,7 @@ they do not read HTTP headers or bypass route authorization. An unclaimed
 request remains anonymous. The claim is bound to the issuing fixture, account
 revision, and realm. A landlord claim cannot authenticate a tenant request.
 
-Tenant account operations require core's resolved `TenantScope`. Each tenant
+Tenant account operations require a resolved nonzero `scope.From(ctx).Tenant`. Each tenant
 gets its own synthetic owner with ID 1, making accidental cross-tenant grants
 observable. `WithIdentity` uses the scope already present in its context;
 `WithTenantIdentity(ctx, tenantID, ownerID)` prepares an HTTP claim before

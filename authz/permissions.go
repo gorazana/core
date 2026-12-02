@@ -3,8 +3,10 @@ package authz
 import (
 	"context"
 	"fmt"
+
 	"github.com/gorazana/core/facades"
 	corehttp "github.com/gorazana/core/http"
+	kernelscope "github.com/gorazana/core/kernel/scope"
 
 	corecontracts "github.com/gorazana/core/contracts"
 	coredatabase "github.com/gorazana/core/database"
@@ -85,7 +87,7 @@ func lookupError(ctx context.Context, logger contractslog.Log, userID uint, perm
 			return
 		}
 		if allowed, suppressed := lookupLimiter.Allow(coredatabase.Kind(err)); allowed {
-			corehttp.LogWith(logger, ctx).Warningf("Permission lookup is unavailable (correlation %s, %d similar suppressed in the last minute): %v", corehttp.CorrelationID(ctx), suppressed, err)
+			corehttp.LogWith(logger, ctx).Warningf("Permission lookup is unavailable (correlation %s, %d similar suppressed in the last minute): %v", kernelscope.From(ctx).Correlation, suppressed, err)
 		}
 		return
 	}
