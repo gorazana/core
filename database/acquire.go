@@ -6,9 +6,9 @@ import (
 	"errors"
 	"time"
 
-	"gorm.io/gorm"
+	kernelerrs "github.com/gorazana/core/kernel/errs"
 
-	"github.com/gorazana/core/contracts"
+	"gorm.io/gorm"
 )
 
 // Connection-wait limit (PERF-F2). database/sql waits for a free pooled
@@ -21,7 +21,7 @@ import (
 // connection with db.Conn under a context limited to the wait, then runs on
 // it with the full request context; the connection is released when the
 // statement ends. A wait that runs out fails the statement with
-// contracts.ErrUnavailable and ErrConnectionWait (core/http answers 503).
+// the kernel Unavailable kind and ErrConnectionWait (core/http answers 503).
 // Each request has one wait: once a wait ran out, or the request was marked
 // unavailable, its later statements fail at once, so a request never waits
 // k x DB_CONN_WAIT_TIMEOUT. A connection not released because a callback
@@ -94,7 +94,7 @@ func acquireConnection(tx *gorm.DB, wait time.Duration) {
 	// One wait per request: after a wait ran out, or once the request met
 	// an outage, statements fail at once instead of waiting again.
 	if failures.waitSpent() {
-		_ = tx.AddError(errors.Join(contracts.ErrUnavailable, ErrConnectionWait))
+		_ = tx.AddError(kernelerrs.Wrap(ErrConnectionWait, kernelerrs.Unavailable, "core.database.connection_wait"))
 		return
 	}
 	waitCtx, cancel := context.WithTimeout(ctx, wait)
@@ -106,7 +106,7 @@ func acquireConnection(tx *gorm.DB, wait time.Duration) {
 			_ = tx.AddError(ctx.Err())
 		case errors.Is(err, context.DeadlineExceeded):
 			failures.waited.Store(true)
-			_ = tx.AddError(errors.Join(contracts.ErrUnavailable, ErrConnectionWait, err))
+			_ = tx.AddError(kernelerrs.Wrap(errors.Join(ErrConnectionWait, err), kernelerrs.Unavailable, "core.database.connection_wait"))
 		default:
 			_ = tx.AddError(err)
 		}

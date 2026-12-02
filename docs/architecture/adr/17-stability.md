@@ -1,5 +1,7 @@
 # ADR-17: Public surface snapshot; breaking changes batched into v1.0.0
 
+**Superseded (2026-12-02)** by the owner decision "No legacy, build the new design directly" (`../owner-decisions.md`) and ADR-19 revision 2: there is no deprecation period; every 0.x step builds the final shape, deletes the old one, changes companions in lockstep and ships its own `upgrade-package` rule set. The public-surface snapshot below still applies. The rest of this record is kept as history.
+
 ## Context
 The README promises that minors keep package contracts and that the core major follows the Goravel major. So v1.0.0 is the only planned breaking release for the lifetime of Goravel 1.x. There is no API surface check, and `upgrade-package` rewrites only import paths and refuses a v1 target. Gaps: G-172, G-176.
 

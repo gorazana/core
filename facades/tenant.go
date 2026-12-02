@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 
+	kernelscope "github.com/gorazana/core/kernel/scope"
+
 	"github.com/goravel/framework/contracts/database/orm"
 
 	"github.com/gorazana/core/contracts"
@@ -31,20 +33,18 @@ type tenantConnection struct {
 // or isolated), constrained to that tenant. Repositories use it for all
 // tenant data; the operation lock must already be held.
 //
-// Within one request or job attempt the tenant's connection is resolved
-// once (PERF-F15c, PA-24): the request's memo keeps it under a key holding
-// the tenant and connection of the scope, so later calls skip the provider
-// lookup and the global connection lock. A transfer's cutover changes the
-// scope's connection and so the key; isolated connection names are UUIDs
-// that are never reused, and a connection is forgotten only under the
-// tenant's exclusive lock, which a request holding the shared lock excludes.
-// Without a memo (console commands, seeders) every call resolves.
+// Within a request or job attempt, the memo keeps the provider's selected
+// connection by tenant and unit. The provider owns physical-store selection
+// and must install fresh request caches whenever it selects a different store,
+// including a disposable restore for the same tenant. Without a memo every call
+// resolves. The descriptor must match the canonical tenant and name a connection.
 func TenantDB(ctx context.Context) (database.TenantDB, error) {
 	// The returned handle and its queries hold a detached context
 	// (requestcontext.Detach) carrying the tenant scope and the caller's
 	// cancellation, never Goravel's pooled HTTP request wrapper (RACE-01).
 	ctx = requestcontext.Detach(ctx)
-	scope, ok := contracts.TenantScopeFrom(ctx)
+	scope := kernelscope.From(ctx)
+	ok := scope.Tenant != 0
 	if !ok {
 		return database.TenantDB{}, errors.New("tenant data needs a tenant scope")
 	}
@@ -53,13 +53,13 @@ func TenantDB(ctx context.Context) (database.TenantDB, error) {
 		return database.TenantDB{}, err
 	}
 	conn := resolved.orm.WithContext(ctx)
-	return database.NewTenantDB(scope.TenantID, resolved.prefix, conn.Query(), conn.Transaction), nil
+	return database.NewTenantDB(uint(scope.Tenant), resolved.prefix, conn.Query(), conn.Transaction), nil
 }
 
 // loadTenantConnection resolves the connection of the tenant in ctx. The
 // result holds no request context: TenantDB binds each call's own.
 func loadTenantConnection(ctx context.Context) (tenantConnection, error) {
-	scope, _ := contracts.TenantScopeFrom(ctx)
+	scope := kernelscope.From(ctx)
 	provider, err := tenantProvider()
 	if err != nil {
 		return tenantConnection{}, err
@@ -70,7 +70,7 @@ func loadTenantConnection(ctx context.Context) (tenantConnection, error) {
 	if err != nil {
 		return tenantConnection{}, err
 	}
-	if db.TenantID != scope.TenantID || db.Connection != scope.Connection {
+	if db.TenantID != uint(scope.Tenant) || db.Connection == "" {
 		return tenantConnection{}, errors.New("tenant database scope mismatch")
 	}
 	c := namedOrm(db.Connection)

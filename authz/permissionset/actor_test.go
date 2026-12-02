@@ -7,6 +7,9 @@ import (
 	"sync/atomic"
 	"testing"
 
+	kernelerrs "github.com/gorazana/core/kernel/errs"
+	kernelscope "github.com/gorazana/core/kernel/scope"
+
 	"github.com/gorazana/core/contracts"
 )
 
@@ -26,8 +29,8 @@ func (a *actors) load(ctx context.Context, user uint) (*contracts.WorkspaceActor
 		return nil, nil
 	}
 	name := "landlord"
-	if scope, ok := contracts.TenantScopeFrom(ctx); ok {
-		name = scope.Connection + string(rune('0'+scope.TenantID))
+	if scope := kernelscope.From(ctx); scope.Tenant != 0 {
+		name = scope.Unit + string(rune('0'+uint(scope.Tenant)))
 	}
 	return &contracts.WorkspaceActor{ID: user, Name: name, Roles: []string{"Editor"}}, nil
 }
@@ -60,7 +63,7 @@ func TestActorKeepsNoAccount(t *testing.T) {
 }
 
 func TestActorNeverStoresErrors(t *testing.T) {
-	for _, failure := range []error{contracts.ErrUnavailable, context.Canceled} {
+	for _, failure := range []error{kernelerrs.New(kernelerrs.Unavailable, "core.service.unavailable", "core.errors.unavailable"), context.Canceled} {
 		ctx := With(context.Background())
 		a := &actors{err: failure}
 		for i := 0; i < 2; i++ {
@@ -110,7 +113,7 @@ func TestActorForgetDuringLoadIsNotStored(t *testing.T) {
 func TestActorIsNeverReusedAcrossUsersOrRealms(t *testing.T) {
 	cache := New()
 	a := &actors{}
-	contexts := []context.Context{context.Background(), tenant(1, "shared"), tenant(2, "shared"), tenant(1, "isolated")}
+	contexts := []context.Context{context.Background(), tenant(1, ""), tenant(2, ""), tenant(1, "organisations.department:3@1")}
 	seen := map[string]bool{}
 	for _, ctx := range contexts {
 		for _, user := range []uint{7, 8} {

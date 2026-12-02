@@ -1199,8 +1199,6 @@ field TenantRestoreRequest.ConfirmReplace bool
 field TenantRestoreRequest.OperationID string
 field TenantRestoreRequest.Recovery bool
 field TenantRestoreRequest.TenantID uint
-field TenantScope.Connection string
-field TenantScope.TenantID uint
 field TenantSnapshotValue.Data string `json:"data,omitempty"`
 field TenantSnapshotValue.Kind string `json:"kind"`
 field TenantSummary.Domains []string
@@ -1568,7 +1566,6 @@ field-order TenantPurgeStore: Connection, Shared, Rows, Copies, Dropped, Failed
 field-order TenantPurgeTenant: TenantID, Name, Status, Connection, Shared, Rows, Blocked, Failed
 field-order TenantRestoreMarker: Table, OperationID
 field-order TenantRestoreRequest: OperationID, ActorID, TenantID, ConfirmReplace, Recovery
-field-order TenantScope: TenantID, Connection
 field-order TenantSnapshotValue: Kind, Data
 field-order TenantSummary: ID, Name, Status, Domains
 field-order TenantTableDefinition: Name, Columns, PrimaryKey, Retired, Engine, ColumnTypes, Purged
@@ -1622,16 +1619,12 @@ func IsServiceIdentity(uint) bool
 func IsSupportIdentity(uint) bool
 func JobPermanent(error) error
 func LabelSetting(string, string) github.com/gorazana/core/contracts.SettingDefinition
-func LocaleFrom(context.Context) (string, bool)
 func NewHelpActor(uint, uint, github.com/gorazana/core/contracts.HelpAudience, []string, []string) github.com/gorazana/core/contracts.HelpActor
 func NormaliseRoleKeys(string) (string, error)
 func NotifyChannelsEach(context.Context, github.com/gorazana/core/contracts.NotificationChannels, []github.com/gorazana/core/contracts.Notice, []string) ([][]github.com/gorazana/core/contracts.NotificationChannelResult, []error)
 func NotifyEach(context.Context, github.com/gorazana/core/contracts.Notifier, []github.com/gorazana/core/contracts.Notice) []error
 func ParseRoleKeys(string) []string
 func SafeMethod(string) bool
-func TenantScopeFrom(context.Context) (github.com/gorazana/core/contracts.TenantScope, bool)
-func WithLocale(context.Context, string) context.Context
-func WithTenantScope(context.Context, github.com/gorazana/core/contracts.TenantScope) context.Context
 func WithWorkspacePeriod(context.Context, github.com/gorazana/core/contracts.WorkspacePeriod) context.Context
 func WorkspacePeriodFrom(context.Context) (github.com/gorazana/core/contracts.WorkspacePeriod, bool)
 method *DataValue.UnmarshalJSON([]byte) error
@@ -1983,7 +1976,6 @@ type TenantRestoreRequest struct
 type TenantRestoreSession interface{Activate(context.Context) error; HasReceipt(context.Context, github.com/gorazana/core/contracts.TenantRestoreMarker) (bool, error); Import(context.Context, uint, github.com/gorazana/core/contracts.TenantRestoreSource, github.com/gorazana/core/contracts.TenantRestoreMarker) error; IsSuspended() bool; Remove(context.Context) error; Snapshot(context.Context, func(github.com/gorazana/core/contracts.TenantSnapshotReader) error) error; TenantID() uint}
 type TenantRestoreSource interface{OpenTable(context.Context, string) (io.ReadCloser, error); RewriteRow(context.Context, github.com/gorazana/core/contracts.TenantTableDefinition, []github.com/gorazana/core/contracts.TenantSnapshotValue) error; Tables() []github.com/gorazana/core/contracts.TenantTableDefinition}
 type TenantRestores interface{ClaimedOperations(context.Context) ([]string, error); Disposable(context.Context, uint, string, func(context.Context, github.com/gorazana/core/contracts.TenantRestoreSession) error) error; RecoverDisposable(context.Context, uint, string, func(context.Context) error) error; Schemas(context.Context) ([]github.com/gorazana/core/contracts.TenantTableDefinition, error); WithOperation(context.Context, string, bool, func(context.Context) error) error; WithTarget(context.Context, github.com/gorazana/core/contracts.TenantRestoreRequest, func(context.Context, github.com/gorazana/core/contracts.TenantRestoreSession) error) error}
-type TenantScope struct
 type TenantSnapshotReader interface{Tables() []github.com/gorazana/core/contracts.TenantTableDefinition; WriteTable(ctx context.Context, table string, destination io.Writer) (int64, error)}
 type TenantSnapshotValue struct
 type TenantSnapshots interface{Capture(ctx context.Context, tenantID uint, consume func(context.Context, github.com/gorazana/core/contracts.TenantSnapshotReader) error) error}
@@ -2102,7 +2094,6 @@ var ErrTenantOwnerExists error
 var ErrTenantOwnerInvitationLimited error
 var ErrTenantOwnerMissing error
 var ErrTenantUnavailable error
-var ErrUnavailable error
 var ErrWorkflowConflict error
 var ErrWorkflowDenied error
 var ErrWorkflowUnknown error

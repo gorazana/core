@@ -128,3 +128,38 @@ func (s *Subjects) Guard(ctx context.Context, ref subject.Ref) error {
 	}
 	return nil
 }
+
+// UnitOf asks the record owner for a canonical unit reference in this tenant.
+// An absent callback or map entry means tenant-wide. It does not call CanView:
+// permission checks may themselves need UnitOf to determine the record's unit.
+func (s *Subjects) UnitOf(ctx context.Context, ref subject.Ref) (string, error) {
+	if ref.Tenant != scope.From(ctx).Tenant {
+		return "", errs.New(errs.Forbidden, "core.subject.tenant_mismatch", "core.subject.errors.tenant_mismatch")
+	}
+	typ, ok := s.Type(ref.Kind())
+	if !ok {
+		return "", errs.New(errs.NotFound, "core.subject.type_not_found", "core.subject.errors.type_not_found")
+	}
+	if typ.UnitOf == nil {
+		return "", nil
+	}
+	units, err := typ.UnitOf(ctx, []string{ref.ID})
+	if err != nil {
+		return "", err
+	}
+	unit := units[ref.ID]
+	if unit == "" {
+		return "", nil
+	}
+	unitRef, err := subject.Parse(unit)
+	if err != nil {
+		return "", err
+	}
+	if unitRef.String() != unit {
+		return "", errs.New(errs.Invalid, "core.subject.invalid", "core.errors.subject_invalid")
+	}
+	if unitRef.Tenant != ref.Tenant {
+		return "", errs.New(errs.Forbidden, "core.subject.tenant_mismatch", "core.subject.errors.tenant_mismatch")
+	}
+	return unit, nil
+}

@@ -4,6 +4,8 @@ import (
 	"context"
 	"net/url"
 
+	kernelscope "github.com/gorazana/core/kernel/scope"
+
 	"github.com/gorazana/core/contracts"
 	"github.com/gorazana/core/facades"
 )
@@ -15,7 +17,7 @@ func CalendarSetupURL(ctx context.Context, allowed bool) string {
 	if !allowed {
 		return ""
 	}
-	if _, ok := contracts.TenantScopeFrom(ctx); !ok {
+	if kernelscope.From(ctx).Tenant == 0 {
 		return ""
 	}
 	calendars, err := facades.Resolve[contracts.BusinessCalendars](contracts.BusinessCalendarsBinding)

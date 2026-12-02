@@ -1,3 +1,15 @@
 
+core.database.connection_wait
+core.database.unavailable
 core.scope.tenant_required
+core.service.unavailable
+core.session.unavailable
 core.subject.invalid
+core.ui.forbidden
+core.ui.identity_unavailable
+core.ui.invalid_correlation
+core.ui.invalid_request
+core.ui.invalid_version
+core.ui.policy_unavailable
+core.ui.request_unavailable
+core.ui.unavailable

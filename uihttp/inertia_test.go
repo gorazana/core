@@ -19,6 +19,8 @@ import (
 	inertiafacades "github.com/goravel/inertia/facades"
 	corecontracts "github.com/gorazana/core/contracts"
 	corehttp "github.com/gorazana/core/http"
+	"github.com/gorazana/core/kernel/errs"
+	kernelscope "github.com/gorazana/core/kernel/scope"
 	"github.com/gorazana/core/ui"
 	petaki "github.com/petaki/inertia-go"
 )
@@ -225,7 +227,7 @@ func historyContext(t *testing.T, sess testSession, tenant uint, hint string) *t
 		ctx.request.origin.Header.Set(HeaderHistoryScope, hint)
 	}
 	if tenant != 0 {
-		ctx.base = corecontracts.WithTenantScope(ctx.base, corecontracts.TenantScope{TenantID: tenant, Connection: "trusted-tenant"})
+		ctx.base = kernelscope.WithTenant(ctx.base, kernelscope.TenantID(tenant))
 	}
 	return ctx
 }
@@ -349,7 +351,7 @@ func TestFailedPageRenderKeepsHistoryInvalidationForRetry(t *testing.T) {
 			ctx := historyContext(t, sess, 22, accepted)
 			response := a.Page(ctx, selection(), memberData{Rows: []member{}}, ui.Controls{}, nil, nil)
 			if mode == "unavailable" {
-				corehttp.MarkUnavailable(ctx, corecontracts.ErrUnavailable)
+				corehttp.MarkUnavailable(ctx, errs.New(errs.Unavailable, "fixture.store.unavailable", "core.errors.unavailable"))
 			}
 			func() {
 				if mode == "panic" {
@@ -421,7 +423,7 @@ func TestDefaultAdapterUsesActualRequestGateAndPreservesFailures(t *testing.T) {
 				return access.NewAllowResponse()
 			}
 			if mode == "unavailable" {
-				corehttp.MarkUnavailable(actual, corecontracts.ErrUnavailable)
+				corehttp.MarkUnavailable(actual, errs.New(errs.Unavailable, "fixture.store.unavailable", "core.errors.unavailable"))
 			}
 			return access.NewDenyResponse("denied")
 		})
@@ -437,7 +439,7 @@ func TestPageDoesNotAttachSuccessfulDataWhenShellBecomesUnavailable(t *testing.T
 	a := fixtureAdapter(t)
 	a.config.Component = "kit/DescribedPage"
 	a.page = func(ctx contractshttp.Context, _ string, _ any, _ *corehttp.Frame, _ ...corehttp.PageOptions) contractshttp.Response {
-		corehttp.MarkUnavailable(ctx, corecontracts.ErrUnavailable)
+		corehttp.MarkUnavailable(ctx, errs.New(errs.Unavailable, "fixture.store.unavailable", "core.errors.unavailable"))
 		return ctx.Response().Data(503, "application/json", []byte(`{"shell":"unavailable"}`))
 	}
 	a.inertia = func() inertiaRenderer { t.Fatal("installed successful UI Always prop on unavailable page"); return nil }

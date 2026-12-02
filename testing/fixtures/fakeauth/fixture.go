@@ -10,6 +10,8 @@ import (
 	"strings"
 	"sync"
 
+	kernelscope "github.com/gorazana/core/kernel/scope"
+
 	"github.com/gorazana/core/contracts"
 	"github.com/gorazana/core/module"
 )
@@ -127,11 +129,11 @@ func (f *Fixture) LandlordAccountsByID(ctx context.Context, ids []uint) (map[uin
 // WithIdentity attaches a synthetic identity in ctx's current trusted realm.
 // Use only in test code; incoming headers or form fields must never call it.
 func (f *Fixture) WithIdentity(ctx context.Context, id uint) context.Context {
-	scope, _ := contracts.TenantScopeFrom(ctx)
-	return f.WithTenantIdentity(ctx, scope.TenantID, id)
+	scope := kernelscope.From(ctx)
+	return f.WithTenantIdentity(ctx, uint(scope.Tenant), id)
 }
 
-// WithTenantIdentity issues a claim for a realm without installing TenantScope.
+// WithTenantIdentity issues a claim for a realm without selecting a canonical scope tenant.
 // This lets an httptest request receive its actual scope from Tenancy routing.
 // A tenantID of zero denotes the landlord; mismatched request realms deny.
 func (f *Fixture) WithTenantIdentity(ctx context.Context, tenantID, id uint) context.Context {
@@ -146,8 +148,8 @@ func (f *Fixture) UserID(ctx context.Context) (uint, error) {
 		return 0, err
 	}
 	claim, ok := ctx.Value(identityKey{}).(identity)
-	scope, _ := contracts.TenantScopeFrom(ctx)
-	if !ok || claim.fixture != f || claim.actor.tenant != scope.TenantID {
+	scope := kernelscope.From(ctx)
+	if !ok || claim.fixture != f || claim.actor.tenant != uint(scope.Tenant) {
 		return 0, nil
 	}
 	f.mu.RLock()
@@ -164,8 +166,8 @@ func (f *Fixture) Grant(ctx context.Context, id uint, permissions ...string) err
 	if err := contextError(ctx); err != nil {
 		return err
 	}
-	scope, _ := contracts.TenantScopeFrom(ctx)
-	actor := principal{scope.TenantID, id}
+	scope := kernelscope.From(ctx)
+	actor := principal{uint(scope.Tenant), id}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if !f.active(actor) {
@@ -188,8 +190,8 @@ func (f *Fixture) Allows(ctx context.Context, id uint, permission string) (bool,
 	if err := contextError(ctx); err != nil {
 		return false, err
 	}
-	scope, _ := contracts.TenantScopeFrom(ctx)
-	actor := principal{scope.TenantID, id}
+	scope := kernelscope.From(ctx)
+	actor := principal{uint(scope.Tenant), id}
 	f.mu.RLock()
 	defer f.mu.RUnlock()
 	return f.active(actor) && f.grants[actor][permission], nil
@@ -276,8 +278,8 @@ func tenant(ctx context.Context) (uint, error) {
 	if err := contextError(ctx); err != nil {
 		return 0, err
 	}
-	if scope, ok := contracts.TenantScopeFrom(ctx); ok {
-		return scope.TenantID, nil
+	if scope := kernelscope.From(ctx); scope.Tenant != 0 {
+		return uint(scope.Tenant), nil
 	}
 	return 0, ErrTenantScopeRequired
 }

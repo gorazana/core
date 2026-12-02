@@ -5,6 +5,8 @@ import (
 	"reflect"
 	"testing"
 
+	kernelscope "github.com/gorazana/core/kernel/scope"
+
 	"github.com/goravel/framework/foundation"
 	mocksfoundation "github.com/goravel/framework/mocks/foundation"
 	"github.com/gorazana/core/contracts"
@@ -53,7 +55,7 @@ func TestWorkspaceTenantsKeepTrustedScopeAndAuthorizedDestinations(t *testing.T)
 		{ID: 9, Name: "Authorized destination", Href: "https://destination.example.test/dashboard"},
 	}}
 	app.EXPECT().Make(contracts.WorkspaceTenantsBinding).Return(directory, nil).Once()
-	ctx := contracts.WithTenantScope(t.Context(), contracts.TenantScope{TenantID: 7, Connection: "shared"})
+	ctx := kernelscope.WithTenant(t.Context(), kernelscope.TenantID(7))
 
 	list, current := tenants(ctx, 42)
 	if directory.calls != 1 || directory.ctx != ctx || directory.actor != 42 {

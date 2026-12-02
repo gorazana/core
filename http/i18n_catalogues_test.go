@@ -8,6 +8,8 @@ import (
 	"testing"
 	"testing/fstest"
 
+	kernelscope "github.com/gorazana/core/kernel/scope"
+
 	contractshttp "github.com/goravel/framework/contracts/http"
 	"github.com/goravel/framework/foundation"
 	mocksconfig "github.com/goravel/framework/mocks/config"
@@ -63,7 +65,9 @@ func catalogueTestRequest(t *testing.T, chosen, accepted string) contractshttp.C
 	t.Helper()
 	base := context.Context(t.Context())
 	if chosen != "" {
-		base = contracts.WithLocale(base, chosen)
+		resolved := kernelscope.From(base)
+		resolved.Locale = chosen
+		base = kernelscope.With(base, resolved)
 	}
 	ctx := mockshttp.NewContext(t)
 	request := mockshttp.NewContextRequest(t)
@@ -190,7 +194,7 @@ func TestCatalogueFallbackMatchesExplicitAndWeightedBrowserLocales(t *testing.T)
 			t.Fatalf("server formats disagree with the page locale %q", test.want)
 		}
 	}
-	ctx := contracts.WithLocale(t.Context(), "fr-CA")
+	ctx := kernelscope.With(t.Context(), kernelscope.Scope{Locale: "fr-CA"})
 	if got := Text(ctx, "access.hello", map[string]any{"name": "Ada"}); got != "Bonjour Ada" {
 		t.Fatalf("background locale = %q", got)
 	}
@@ -254,7 +258,7 @@ func TestCatalogueFallbackUsesLocalePluralRules(t *testing.T) {
 		{"fr", 0, "0 élément"}, {"fr", int64(1), "1 élément"},
 		{"fr", 1.5, "1.5 élément"}, {"fr", 2, "2 éléments"},
 	} {
-		ctx := contracts.WithLocale(t.Context(), test.locale)
+		ctx := kernelscope.With(t.Context(), kernelscope.Scope{Locale: test.locale})
 		if got := Text(ctx, "access.items", map[string]any{"count": test.count}); got != test.want {
 			t.Errorf("%s count=%v: %q, want %q", test.locale, test.count, got, test.want)
 		}

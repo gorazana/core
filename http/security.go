@@ -9,8 +9,10 @@ import (
 	"net/url"
 	"os"
 	"path"
-	coresession "github.com/gorazana/core/session"
 	"strings"
+
+	kernelscope "github.com/gorazana/core/kernel/scope"
+	coresession "github.com/gorazana/core/session"
 
 	contractshttp "github.com/goravel/framework/contracts/http"
 	"github.com/gorazana/core/facades"
@@ -202,12 +204,12 @@ func (m *expiredFormNotice) Handle(ctx contractshttp.Context) {
 		return
 	}
 	if WantsJSON(ctx) {
-		response = ctx.Response().Json(contractshttp.StatusTokenMismatch, contractshttp.Json{"message": Text(ctx, "core.session_expired_body", nil), "reference_id": CorrelationID(ctx), "reason": "session_expired"})
+		response = ctx.Response().Json(contractshttp.StatusTokenMismatch, contractshttp.Json{"message": Text(ctx, "core.session_expired_body", nil), "reference_id": kernelscope.From(ctx).Correlation, "reason": "session_expired"})
 	} else {
 		// The core error page, in the shell or the public frame, with a way
 		// back to the page the form came from (UX-W1-01).
 		ctx.Response().Header("Cache-Control", "no-store, private")
-		response = Page(ctx, ErrorComponent, map[string]any{"code": contractshttp.StatusTokenMismatch, "detail": Text(ctx, "core.session_expired_body", nil), "back": back, "reference_id": CorrelationID(ctx), "retry": back},
+		response = Page(ctx, ErrorComponent, map[string]any{"code": contractshttp.StatusTokenMismatch, "detail": Text(ctx, "core.session_expired_body", nil), "back": back, "reference_id": kernelscope.From(ctx).Correlation, "retry": back},
 			errorFrame(ctx, contractshttp.StatusTokenMismatch), PageOptions{Status: contractshttp.StatusTokenMismatch})
 	}
 	if err := response.Render(); err != nil {

@@ -7,8 +7,8 @@
 // Scope: core/http.Correlation installs a fresh Memo for every request; the
 // jobs worker installs one per attempt; requestcontext.Detach snapshots carry
 // it. A Memo is never shared between requests, jobs or attempts. Inside one,
-// every value is keyed by its name, the realm (landlord, or tenant and
-// connection, from the context's tenant scope), a user and an optional
+// every value is keyed by its name, the realm (installation, or tenant and
+// unit, from the context's tenant scope), a user and an optional
 // extra part, so no value is reused for another tenant, realm or user.
 // Without a Memo in the context, Load simply loads (console commands,
 // seeders, tests).
@@ -28,7 +28,7 @@ import (
 	"context"
 	"sync"
 
-	"github.com/gorazana/core/contracts"
+	kernelscope "github.com/gorazana/core/kernel/scope"
 )
 
 // MaxValues bounds the values one Memo stores; beyond it answers stay
@@ -37,19 +37,18 @@ const MaxValues = 1024
 
 // Key identifies one memoised value.
 type Key struct {
-	Name       string
-	scoped     bool
-	connection string
-	tenant     uint
-	User       uint
-	Extra      string
+	Name   string
+	tenant kernelscope.TenantID
+	unit   string
+	User   uint
+	Extra  string
 }
 
 // KeyFor is the key of name for user (0: none) in ctx's realm.
 func KeyFor(ctx context.Context, name string, user uint, extra string) Key {
 	key := Key{Name: name, User: user, Extra: extra}
-	if scope, ok := contracts.TenantScopeFrom(ctx); ok {
-		key.scoped, key.connection, key.tenant = true, scope.Connection, scope.TenantID
+	if scope := kernelscope.From(ctx); scope.Tenant != 0 {
+		key.tenant, key.unit = scope.Tenant, scope.Unit
 	}
 	return key
 }

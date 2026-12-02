@@ -9,7 +9,7 @@ import (
 	"github.com/gorazana/core/kernel/scope"
 )
 
-// RequestScope bridges the existing request metadata into the kernel scope.
+// RequestScope resolves the validated actor and regional values into the request scope.
 // It runs after tenant resolution and session/credential validation.
 func RequestScope() contractshttp.Middleware {
 	return &requestScope{identity: currentIdentity, regional: requestRegional, anonymous: anonymousFallbackRead}
@@ -25,18 +25,9 @@ func (*requestScope) Signature() string { return "core.request_scope" }
 
 func (m *requestScope) Handle(ctx contractshttp.Context) {
 	resolved := scope.From(ctx)
-	previousTenant := resolved.Tenant
-	resolved.Tenant, resolved.Actor = 0, scope.Actor{}
-	if tenant, ok := contracts.TenantScopeFrom(ctx); ok {
-		resolved.Tenant = scope.TenantID(tenant.TenantID)
-	}
-	if previousTenant != resolved.Tenant {
-		resolved.Unit = ""
-	}
-	resolved.Correlation = CorrelationID(ctx)
-	// Identity providers may already consume the new tenant/correlation value.
-	// Always derive from the immutable snapshot, never the pooled HTTP wrapper.
-	ctx.WithContext(scope.With(ctx.Context(), resolved))
+	// Correlation starts a fresh request scope; the trusted tenancy middleware
+	// has already selected its tenant. Identity validation cannot replace it.
+	resolved.Actor = scope.Actor{}
 	if !m.anonymous(ctx) {
 		if id, err := m.identity(ctx); err == nil && id != 0 {
 			resolved.Actor = scope.Actor{ID: scope.ActorID(id), Kind: scope.User}

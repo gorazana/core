@@ -8,6 +8,8 @@ import (
 	"sync"
 	"testing"
 
+	kernelscope "github.com/gorazana/core/kernel/scope"
+
 	contractsdatabase "github.com/goravel/framework/contracts/database"
 	contractsorm "github.com/goravel/framework/contracts/database/orm"
 	goravelgorm "github.com/goravel/framework/database/gorm"
@@ -47,8 +49,8 @@ func preferenceQuery(ctx context.Context, db *gormio.DB) contractsorm.Query {
 type preferenceTenantProvider struct{}
 
 func (preferenceTenantProvider) TenantDatabase(ctx context.Context) (contracts.TenantDatabase, error) {
-	scope, _ := contracts.TenantScopeFrom(ctx)
-	return contracts.TenantDatabase{TenantID: scope.TenantID, Connection: scope.Connection}, nil
+	scope := kernelscope.From(ctx)
+	return contracts.TenantDatabase{TenantID: uint(scope.Tenant), Connection: "shared"}, nil
 }
 
 func isolatedPinPreferences(t *testing.T) (*gormio.DB, *WorkspacePreferences) {
@@ -65,7 +67,7 @@ func isolatedPinPreferences(t *testing.T) (*gormio.DB, *WorkspacePreferences) {
 
 func pinPreferenceContext(ctx context.Context, tenant bool) context.Context {
 	if tenant {
-		return contracts.WithTenantScope(ctx, contracts.TenantScope{TenantID: 3, Connection: "shared"})
+		return kernelscope.WithTenant(ctx, kernelscope.TenantID(3))
 	}
 	return ctx
 }
@@ -107,7 +109,7 @@ func TestPinPreferencesPreserveScopeAndMarkerOnDisplaySaveReset(t *testing.T) {
 		t.Run(realm.name, func(t *testing.T) {
 			_, prefs := isolatedPinPreferences(t)
 			ctx := pinPreferenceContext(t.Context(), realm.tenant)
-			neighbor := contracts.WithTenantScope(t.Context(), contracts.TenantScope{TenantID: 4, Connection: "shared"})
+			neighbor := kernelscope.WithTenant(t.Context(), kernelscope.TenantID(4))
 			if err := prefs.Pin(neighbor, 42, "neighbor"); err != nil {
 				t.Fatal(err)
 			}
@@ -246,7 +248,7 @@ func TestTablePageSizeRetainsAccountScopeAndOtherPreferences(t *testing.T) {
 		t.Run(realm.name, func(t *testing.T) {
 			_, prefs := isolatedPinPreferences(t)
 			ctx := pinPreferenceContext(t.Context(), realm.tenant)
-			neighbor := contracts.WithTenantScope(t.Context(), contracts.TenantScope{TenantID: 4, Connection: "shared"})
+			neighbor := kernelscope.WithTenant(t.Context(), kernelscope.TenantID(4))
 			if err := prefs.SetTablePageSize(ctx, 42, "/directory", 50); err != nil {
 				t.Fatal(err)
 			}

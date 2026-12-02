@@ -151,7 +151,7 @@ type DirectoryAudienceIdentity struct {
 // DirectoryAudienceResolver is a trusted tenant-service capability, NOT a viewer
 // projection or viewer=0 bypass. Callers must authorize their own operations and
 // validate choices through StaffingDirectory before persisting them. Background
-// jobs may resolve only those stored choices with a trusted TenantScope context.
+// jobs may resolve only those stored choices with a trusted kernel scope context.
 // It returns at most 10,000 deduplicated people or an error; never partial results.
 type DirectoryAudienceResolver interface {
 	AudienceMembers(context.Context, DirectoryScope, string) ([]DirectoryAudienceIdentity, error)
@@ -209,7 +209,7 @@ var ErrDirectoryNoLinkedPerson = errors.New("directory: no person is linked to t
 
 // DirectoryPersonLookup is an optional trusted capability at
 // PeopleDirectoryBinding, like DirectoryAudienceResolver: it takes no viewer
-// and checks no permission, and needs a trusted TenantScope in the context.
+// and checks no permission, and needs a trusted kernel scope in the context.
 // PersonExists reports whether the ID names a person of that tenant. It is
 // true for every person of the tenant, including one a given user may not
 // view: Directory hides people by permission, not by person, so existence
@@ -264,7 +264,7 @@ type DirectoryPersonPageSearch interface {
 // people who hold the team. TeamOwners is the viewer projection: it applies
 // directory.units.view, directory.people.view, members-only team visibility
 // and field visibility. AudienceTeamOwners is the trusted form (routing
-// identities only, TenantScope required, no viewer), for "my groups" rules
+// identities only, kernel scope required, no viewer), for "my groups" rules
 // and jobs; callers authorize their own operation.
 type DirectoryTeamRoster interface {
 	TeamOwners(ctx context.Context, viewer uint, teamID string) ([]DirectoryPerson, error)

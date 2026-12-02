@@ -37,9 +37,12 @@ type Usage struct {
 // Registry describes record types, accessible summaries, and reference holders.
 // Implementations batch Describe by kind and hide records denied by CanView.
 // Guard returns Conflict with code core.subject.in_use for positive usage.
+// UnitOf calls the owner's optional Type.UnitOf; an empty result is tenant-wide.
+// Nonempty unit references must be canonical and belong to the current tenant.
 type Registry interface {
 	Type(kind string) (Type, bool)
 	Describe(ctx context.Context, refs ...Ref) ([]Summary, error)
 	Usages(ctx context.Context, ref Ref) ([]Usage, error)
 	Guard(ctx context.Context, ref Ref) error
+	UnitOf(ctx context.Context, ref Ref) (string, error)
 }

@@ -5,5 +5,6 @@ field-order Subjects: Types, References
 method *Subjects.Describe(context.Context, ...github.com/gorazana/core/kernel/subject.Ref) ([]github.com/gorazana/core/kernel/subject.Summary, error)
 method *Subjects.Guard(context.Context, github.com/gorazana/core/kernel/subject.Ref) error
 method *Subjects.Type(string) (github.com/gorazana/core/kernel/subject.Type, bool)
+method *Subjects.UnitOf(context.Context, github.com/gorazana/core/kernel/subject.Ref) (string, error)
 method *Subjects.Usages(context.Context, github.com/gorazana/core/kernel/subject.Ref) ([]github.com/gorazana/core/kernel/subject.Usage, error)
 type Subjects struct

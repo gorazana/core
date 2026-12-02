@@ -21,8 +21,6 @@ const CorrelationHeader = "X-Request-ID"
 
 var correlationPattern = regexp.MustCompile(`^[A-Za-z0-9._:-]{8,64}$`)
 
-type correlationKey struct{}
-
 // Correlation gives every request an ID: a well-formed incoming
 // X-Request-ID (set by a trusted proxy) or a new random one. It is echoed in
 // the response and recorded with audit events and logs.
@@ -36,7 +34,6 @@ func (*correlation) Handle(ctx contractshttp.Context) {
 	if !correlationPattern.MatchString(id) {
 		id = newCorrelation()
 	}
-	ctx.WithValue(correlationKey{}, id)
 	// Per-request failure state (PERF-F2): every context derived from this
 	// request, Detach snapshots included, shares it.
 	failures := coredatabase.NewRequestFailures()
@@ -47,14 +44,15 @@ func (*correlation) Handle(ctx contractshttp.Context) {
 	// Per-request permission sets (PERF-F4, PA-05): installed up front for
 	// every method (a lazy install would write the shared values map while
 	// other goroutines read it), fresh per request, shared by derived
-	// contexts and Detach snapshots.
-	ctx.WithValue(permissionset.ContextKey(), permissionset.New())
+	// contexts and Detach snapshots. Parent-context storage lets a trusted store
+	// switch replace them; Goravel wrapper values would shadow the replacement.
+	parent := permissionset.With(ctx.Context())
 	// Per-request memo of settings, locale formats and overrides (PERF-F6),
 	// installed up front for the same reason.
-	ctx.WithValue(requestmemo.ContextKey(), requestmemo.New())
-	// Keep the legacy key while making correlation available to new readers,
-	// including when a later middleware refuses the request.
-	ctx.WithContext(scope.With(ctx.Context(), scope.Scope{Correlation: id}))
+	parent = requestmemo.With(parent)
+	// Install the canonical request scope before stateful middleware, including
+	// when a later middleware refuses the request.
+	ctx.WithContext(scope.With(parent, scope.Scope{Correlation: id}))
 	ctx.Response().Header(CorrelationHeader, id)
 	ctx.Request().Next()
 }
@@ -63,12 +61,6 @@ func newCorrelation() string {
 	b := make([]byte, 12)
 	_, _ = rand.Read(b)
 	return hex.EncodeToString(b)
-}
-
-// CorrelationID is the request's correlation ID, or "" outside a request.
-func CorrelationID(ctx context.Context) string {
-	id, _ := ctx.Value(correlationKey{}).(string)
-	return id
 }
 
 // Audit records an event when an Audit module is installed. Recording never
@@ -89,6 +81,6 @@ func Audit(ctx context.Context, event contracts.AuditEvent) {
 			LogUnavailable(ctx, "Audit event "+event.Type, err)
 			return
 		}
-		Log(ctx).Errorf("Audit event %s was not recorded (correlation %s): %v", event.Type, CorrelationID(ctx), err)
+		Log(ctx).Errorf("Audit event %s was not recorded (correlation %s): %v", event.Type, scope.From(ctx).Correlation, err)
 	}
 }

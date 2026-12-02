@@ -6,8 +6,9 @@ import (
 	"fmt"
 	"time"
 
+	kernelscope "github.com/gorazana/core/kernel/scope"
+
 	contractsorm "github.com/goravel/framework/contracts/database/orm"
-	"github.com/gorazana/core/contracts"
 	"github.com/gorazana/core/database"
 	"github.com/gorazana/core/facades"
 	"github.com/gorazana/core/requestmemo"
@@ -20,7 +21,7 @@ import (
 // The settings row serializes this operation with display saves and resets.
 func (*WorkspacePreferences) UpdatePins(ctx context.Context, id uint, update func([]string, bool) ([]string, error)) error {
 	defer requestmemo.Forget(ctx)
-	if _, scoped := contracts.TenantScopeFrom(ctx); scoped {
+	if kernelscope.From(ctx).Tenant != 0 {
 		tenant, err := facades.TenantDB(ctx)
 		if err != nil {
 			return err
@@ -199,7 +200,7 @@ func (*WorkspacePreferences) SetTableColumns(ctx context.Context, id uint, key s
 
 func updateTableSettings(ctx context.Context, id uint, change func(domain.WorkspaceSettings) (domain.WorkspaceSettings, error)) error {
 	defer requestmemo.Forget(ctx)
-	if _, scoped := contracts.TenantScopeFrom(ctx); scoped {
+	if kernelscope.From(ctx).Tenant != 0 {
 		tenant, err := facades.TenantDB(ctx)
 		if err != nil {
 			return err

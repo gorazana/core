@@ -10,9 +10,10 @@ import (
 	contractshttp "github.com/goravel/framework/contracts/http"
 	goravelgin "github.com/goravel/gin"
 
+	"github.com/gorazana/core/authz/permissionset"
 	"github.com/gorazana/core/contracts"
 	"github.com/gorazana/core/kernel/scope"
-	"github.com/gorazana/core/requestcontext"
+	"github.com/gorazana/core/requestmemo"
 )
 
 func scopeRequest(t *testing.T) contractshttp.Context {
@@ -22,11 +23,10 @@ func scopeRequest(t *testing.T) contractshttp.Context {
 	return goravelgin.NewContext(engine)
 }
 
-func TestRequestScopeKeepsLegacyValuesAndDetachedSnapshot(t *testing.T) {
+func TestRequestScopePreservesTrustedScopeAndRequestSnapshot(t *testing.T) {
 	ctx := scopeRequest(t)
-	old := contracts.TenantScope{TenantID: 42, Connection: "isolated_42"}
-	ctx.WithContext(contracts.WithLocale(contracts.WithTenantScope(ctx.Context(), old), "fr"))
-	ctx.WithValue(correlationKey{}, "request-1234")
+	initial := scope.Scope{Tenant: 42, Correlation: "request-1234", Locale: "fr"}
+	ctx.WithContext(scope.With(ctx.Context(), initial))
 	identityCalls := 0
 	middleware := &requestScope{
 		identity: func(identityContext context.Context) (uint, error) {
@@ -46,19 +46,13 @@ func TestRequestScopeKeepsLegacyValuesAndDetachedSnapshot(t *testing.T) {
 	if got := scope.From(ctx); got != want {
 		t.Fatalf("scope = %+v, want %+v", got, want)
 	}
-	if got, ok := contracts.TenantScopeFrom(ctx); !ok || got != old {
-		t.Fatalf("legacy tenant scope changed: %+v, %v", got, ok)
+	if scope.From(ctx).Correlation != want.Correlation || identityCalls != 1 {
+		t.Fatalf("correlation or identity resolution changed: %q, %d", scope.From(ctx).Correlation, identityCalls)
 	}
-	if got, ok := contracts.LocaleFrom(ctx); !ok || got != "fr" {
-		t.Fatalf("legacy locale changed: %q, %v", got, ok)
-	}
-	if CorrelationID(ctx) != want.Correlation || identityCalls != 1 {
-		t.Fatalf("legacy correlation or identity resolution changed: %q, %d", CorrelationID(ctx), identityCalls)
-	}
-	snapshot := requestcontext.Detach(ctx)
+	snapshot := ctx.Context()
 	ctx.WithContext(scope.With(ctx.Context(), scope.Scope{Tenant: 99}))
 	if got := scope.From(snapshot); got != want {
-		t.Fatalf("detached scope changed with the live request: %+v", got)
+		t.Fatalf("request scope snapshot changed with the live request: %+v", got)
 	}
 }
 
@@ -93,8 +87,8 @@ func TestRequestScopeCannotPromoteMissingOrFailedIdentity(t *testing.T) {
 				anonymous: func(contractshttp.Context) bool { return false },
 			}
 			middleware.Handle(ctx)
-			if got := scope.From(ctx); got.Tenant != 0 || got.Unit != "" || got.Actor != (scope.Actor{}) {
-				t.Fatalf("unvalidated authority survived: %+v", got)
+			if got := scope.From(ctx); got.Tenant != 99 || got.Unit != "old.unit:1@99" || got.Actor != (scope.Actor{}) {
+				t.Fatalf("trusted tenant/unit changed or unvalidated actor survived: %+v", got)
 			}
 		})
 	}
@@ -121,8 +115,8 @@ func TestCorrelationInstallsKernelScopeBeforeAnyStatefulMiddleware(t *testing.T)
 	if got := scope.From(ctx); got.Correlation != "known-request-1234" || got.Actor != (scope.Actor{}) || got.Tenant != 0 {
 		t.Fatalf("early request scope = %+v", got)
 	}
-	if got := CorrelationID(ctx); got != "known-request-1234" {
-		t.Fatalf("legacy correlation = %q", got)
+	if got := scope.From(ctx).Correlation; got != "known-request-1234" {
+		t.Fatalf("canonical correlation = %q", got)
 	}
 }
 
@@ -143,7 +137,7 @@ func TestRequestRegionalPreservesInstalledResolver(t *testing.T) {
 	}
 }
 
-func TestRequestScopeDetachedContextKeepsCancellation(t *testing.T) {
+func TestRequestScopeRequestContextKeepsCancellation(t *testing.T) {
 	ctx := scopeRequest(t)
 	parent, cancel := context.WithCancel(ctx.Context())
 	defer cancel()
@@ -154,9 +148,33 @@ func TestRequestScopeDetachedContextKeepsCancellation(t *testing.T) {
 		anonymous: func(contractshttp.Context) bool { return false },
 	}
 	middleware.Handle(ctx)
-	detached := requestcontext.Detach(ctx)
+	detached := ctx.Context()
 	cancel()
 	if detached.Err() != context.Canceled || scope.From(detached).Actor.ID != 7 {
-		t.Fatalf("detached request lost lifetime or scope: %v, %+v", detached.Err(), scope.From(detached))
+		t.Fatalf("request snapshot lost lifetime or scope: %v, %+v", detached.Err(), scope.From(detached))
+	}
+}
+
+// Tenancy can select a different physical store for the same logical tenant.
+// A parent-context replacement must replace the effective HTTP request caches;
+// values stored on Goravel's pooled wrapper would shadow the new ones.
+func TestCorrelationAllowsOperationCacheReplacement(t *testing.T) {
+	ctx := scopeRequest(t)
+	Correlation().Handle(ctx)
+	beforeMemo, beforePermissions := requestmemo.From(ctx), permissionset.From(ctx)
+	if beforeMemo == nil || beforePermissions == nil {
+		t.Fatal("request caches were not installed")
+	}
+	replacement := requestmemo.With(permissionset.With(ctx.Context()))
+	ctx.WithContext(replacement)
+	if requestmemo.From(ctx) != requestmemo.From(replacement) || requestmemo.From(ctx) == beforeMemo {
+		t.Fatal("HTTP values shadow the new operation memo")
+	}
+	if permissionset.From(ctx) != permissionset.From(replacement) || permissionset.From(ctx) == beforePermissions {
+		t.Fatal("HTTP values shadow the new operation permission cache")
+	}
+	snapshot := ctx.Context()
+	if requestmemo.From(snapshot) != requestmemo.From(ctx) || permissionset.From(snapshot) != permissionset.From(ctx) {
+		t.Fatal("request snapshot lost the selected operation caches")
 	}
 }

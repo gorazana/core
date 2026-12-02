@@ -7,6 +7,9 @@ import (
 	"path"
 	"strings"
 
+	kernelerrs "github.com/gorazana/core/kernel/errs"
+	kernelscope "github.com/gorazana/core/kernel/scope"
+
 	contractshttp "github.com/goravel/framework/contracts/http"
 
 	"github.com/gorazana/core/contracts"
@@ -111,7 +114,7 @@ func WorkspaceService() (*usecases.Workspace, error) {
 
 // WorkspacePage builds the shell for a signed-in actor. It returns
 // ErrUnauthenticated when the session has no existing user, and an error
-// matching contracts.ErrUnavailable (with ErrUnauthenticated when identity
+// classified Unavailable (with ErrUnauthenticated when identity
 // could not be resolved) when the store could not answer: a shell whose apps
 // were hidden by failed permission checks is never served (PERF-F2).
 func WorkspacePage(ctx contractshttp.Context, options WorkspacePageOptions) (*Frame, error) {
@@ -155,13 +158,13 @@ func WorkspacePage(ctx contractshttp.Context, options WorkspacePageOptions) (*Fr
 		Realm:            RealmPlatform,
 		SidebarCollapsed: ctx.Request().Cookie(SidebarCookie) == "collapsed",
 	}
-	if _, scoped := contracts.TenantScopeFrom(ctx); scoped {
+	if kernelscope.From(ctx).Tenant != 0 {
 		shell.Realm = RealmTenant
 	}
 	// A failed permission or badge lookup marked the request: stop before
 	// the inbox, settings and visit queries (PERF-F2).
 	if Unavailable(ctx) {
-		return nil, contracts.ErrUnavailable
+		return nil, kernelerrs.New(kernelerrs.Unavailable, "core.service.unavailable", "core.errors.unavailable")
 	}
 	if inbox, err := facades.Resolve[contracts.Inbox](contracts.InboxBinding); err == nil {
 		unread, _ := inbox.Unread(ctx, actor.ID)
@@ -214,7 +217,7 @@ func WorkspacePage(ctx contractshttp.Context, options WorkspacePageOptions) (*Fr
 		}
 	}
 	if Unavailable(ctx) {
-		return nil, contracts.ErrUnavailable
+		return nil, kernelerrs.New(kernelerrs.Unavailable, "core.service.unavailable", "core.errors.unavailable")
 	}
 	return &Frame{Title: title, Shell: shell, Crumbs: shell.pageCrumbs(ctx.Request().Path(), title, func(key string) string { return Text(ctx, key, nil) })}, nil
 }
@@ -329,7 +332,7 @@ func DistinctCrumbs(trail []Crumb) []Crumb {
 // tenants reads authorized destinations only for a trusted tenant scope.
 // Landlord pages omit the operator's tenant directory from their shell.
 func tenants(ctx context.Context, userID uint) ([]contracts.WorkspaceTenant, *contracts.WorkspaceTenant) {
-	if _, scoped := contracts.TenantScopeFrom(ctx); !scoped {
+	if kernelscope.From(ctx).Tenant == 0 {
 		return nil, nil
 	}
 	directory, err := facades.Resolve[contracts.WorkspaceTenants](contracts.WorkspaceTenantsBinding)
@@ -366,7 +369,7 @@ func degraded(ctx context.Context, source string, err error) {
 
 // WorkspaceFailure renders the right response when WorkspacePage fails.
 func WorkspaceFailure(ctx contractshttp.Context, err error) contractshttp.Response {
-	if errors.Is(err, contracts.ErrUnavailable) || Unavailable(ctx) {
+	if coredatabase.IsUnavailable(err) || Unavailable(ctx) {
 		ReportFailure(ctx, "Workspace", err)
 		return UnavailableResponse(ctx)
 	}

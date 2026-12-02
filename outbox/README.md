@@ -8,7 +8,7 @@ The future sync package owns those policies and delivery protocols.
 Create a store with `NewSQLite(db)` and run `Migrate(ctx)` as part of the
 application's serialized local migration lifecycle. The version-one table is
 `core_sync_outbox`. Every read, append and acknowledgement requires a trusted
-`contracts.TenantScope`; the change payload contains no actor or tenant selector.
+nonzero `scope.From(ctx).Tenant`; the change payload contains no actor or tenant selector.
 Only routing or authorized tenant-operation resolution may install that scope.
 
 The owning module must write its record and call `Append(ctx, tx, change)` in the

@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
-	"gorm.io/gorm"
+	kernelerrs "github.com/gorazana/core/kernel/errs"
 
-	"github.com/gorazana/core/contracts"
+	"gorm.io/gorm"
 )
 
 type acquireRow struct {
@@ -100,7 +100,7 @@ func TestWebRequestWaitsForAConnectionAtMostTheLimit(t *testing.T) {
 	var rows []acquireRow
 	err := db.WithContext(request).Find(&rows).Error
 	elapsed := time.Since(started)
-	if !errors.Is(err, contracts.ErrUnavailable) || !errors.Is(err, ErrConnectionWait) {
+	if kernelerrs.KindOf(err) != kernelerrs.Unavailable || !errors.Is(err, ErrConnectionWait) {
 		t.Fatalf("err = %v, want unavailable connection wait", err)
 	}
 	if elapsed < 40*time.Millisecond || elapsed > time.Second {
@@ -146,7 +146,7 @@ func TestCancelledRequestIsNotUnavailable(t *testing.T) {
 	cancel()
 	var rows []acquireRow
 	err := db.WithContext(cancelled).Find(&rows).Error
-	if !errors.Is(err, context.Canceled) || errors.Is(err, contracts.ErrUnavailable) {
+	if !errors.Is(err, context.Canceled) || kernelerrs.KindOf(err) == kernelerrs.Unavailable {
 		t.Fatalf("err = %v, want a plain cancellation", err)
 	}
 }
@@ -216,7 +216,7 @@ func TestARequestWaitsOnce(t *testing.T) {
 	}
 	started := time.Now()
 	for i := 0; i < 5; i++ {
-		if err := db.WithContext(request).Find(&rows).Error; !errors.Is(err, ErrConnectionWait) || !errors.Is(err, contracts.ErrUnavailable) {
+		if err := db.WithContext(request).Find(&rows).Error; !errors.Is(err, ErrConnectionWait) || kernelerrs.KindOf(err) != kernelerrs.Unavailable {
 			t.Fatalf("later statement: %v", err)
 		}
 	}
@@ -225,9 +225,9 @@ func TestARequestWaitsOnce(t *testing.T) {
 	}
 
 	marked, failures := WithRequestFailures(liveRequest(t))
-	failures.Mark(errors.Join(contracts.ErrUnavailable, errors.New("permission lookup")))
+	failures.Mark(errors.Join(kernelerrs.New(kernelerrs.Unavailable, "core.service.unavailable", "core.errors.unavailable"), errors.New("permission lookup")))
 	started = time.Now()
-	if err := db.WithContext(marked).Find(&rows).Error; !errors.Is(err, contracts.ErrUnavailable) {
+	if err := db.WithContext(marked).Find(&rows).Error; kernelerrs.KindOf(err) != kernelerrs.Unavailable {
 		t.Fatalf("marked request: %v", err)
 	}
 	if elapsed := time.Since(started); elapsed > 50*time.Millisecond {

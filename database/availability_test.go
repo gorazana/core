@@ -12,10 +12,10 @@ import (
 	"testing"
 	"time"
 
+	kernelerrs "github.com/gorazana/core/kernel/errs"
+
 	"github.com/jackc/pgx/v5/pgconn"
 	"gorm.io/gorm"
-
-	"github.com/gorazana/core/contracts"
 )
 
 func TestIsUnavailableClassifiesInfrastructureErrors(t *testing.T) {
@@ -38,7 +38,7 @@ func TestIsUnavailableClassifiesInfrastructureErrors(t *testing.T) {
 		{"bad conn", fmt.Errorf("x: %w", driver.ErrBadConn), true},
 		{"conn done", sql.ErrConnDone, true},
 		{"deadline", context.DeadlineExceeded, true},
-		{"connection wait", errors.Join(contracts.ErrUnavailable, ErrConnectionWait), true},
+		{"connection wait", errors.Join(kernelerrs.New(kernelerrs.Unavailable, "core.service.unavailable", "core.errors.unavailable"), ErrConnectionWait), true},
 		{"classified", Classify(errors.New("anything")), true},
 		{"nil", nil, false},
 		{"not found", gorm.ErrRecordNotFound, false},
@@ -87,7 +87,7 @@ func TestClassifyKeepsBothSentinels(t *testing.T) {
 	cause := &pgconn.PgError{Code: "53300"}
 	err := Classify(fmt.Errorf("credential: %w", cause))
 	var pgErr *pgconn.PgError
-	if !errors.Is(err, contracts.ErrUnavailable) || !errors.As(err, &pgErr) || pgErr.Code != "53300" {
+	if kernelerrs.KindOf(err) != kernelerrs.Unavailable || !errors.As(err, &pgErr) || pgErr.Code != "53300" {
 		t.Fatalf("Classify lost a sentinel: %v", err)
 	}
 	if Classify(err) != err {
@@ -96,7 +96,7 @@ func TestClassifyKeepsBothSentinels(t *testing.T) {
 	if Classify(nil) != nil || Classify(context.Canceled) != context.Canceled {
 		t.Fatal("Classify changed nil or a cancellation")
 	}
-	if Kind(err) != "pg_53300" || Kind(context.Canceled) != "canceled" || Kind(errors.Join(contracts.ErrUnavailable, ErrConnectionWait)) != "connection_wait" {
+	if Kind(err) != "pg_53300" || Kind(context.Canceled) != "canceled" || Kind(errors.Join(kernelerrs.New(kernelerrs.Unavailable, "core.service.unavailable", "core.errors.unavailable"), ErrConnectionWait)) != "connection_wait" {
 		t.Fatalf("Kind = %q", Kind(err))
 	}
 }
@@ -162,5 +162,31 @@ func TestLimiterWindowSuppressedCountAndKeyCap(t *testing.T) {
 	}
 	if ok, _ := limiter.Allow("d"); !ok || limiter.Len() != 1 {
 		t.Fatalf("overflow did not reset: %d keys", limiter.Len())
+	}
+}
+
+func TestClassifyUsesKernelErrorAndPreservesCause(t *testing.T) {
+	cause := errors.New("synthetic private database failure")
+	got := Classify(cause)
+	if kernelerrs.KindOf(got) != kernelerrs.Unavailable || !errors.Is(got, cause) {
+		t.Fatalf("classification/cause lost: %v", got)
+	}
+	if got.Error() == cause.Error() {
+		t.Fatal("classified error exposed its private cause")
+	}
+	if Classify(got) != got {
+		t.Fatal("classifying an unavailable error again changed it")
+	}
+}
+
+func TestUnavailableClassificationSurvivesJoinedDecisions(t *testing.T) {
+	unavailable := kernelerrs.New(kernelerrs.Unavailable, "synthetic.store.unavailable", "")
+	joined := errors.Join(kernelerrs.New(kernelerrs.Forbidden, "synthetic.denied", ""), unavailable)
+	if !IsUnavailable(joined) {
+		t.Fatal("an earlier denial hid a storage failure")
+	}
+	classified := Classify(joined)
+	if kernelerrs.KindOf(classified) != kernelerrs.Unavailable || !errors.Is(classified, joined) {
+		t.Fatalf("classification did not preserve the availability priority and cause: %v", classified)
 	}
 }

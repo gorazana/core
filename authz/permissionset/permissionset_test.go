@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gorazana/core/contracts"
+	kernelscope "github.com/gorazana/core/kernel/scope"
 )
 
 type grants struct {
@@ -35,8 +35,8 @@ func (g *grants) count() int {
 	return g.calls
 }
 
-func tenant(id uint, connection string) context.Context {
-	return contracts.WithTenantScope(context.Background(), contracts.TenantScope{TenantID: id, Connection: connection})
+func tenant(id uint, unit string) context.Context {
+	return kernelscope.With(context.Background(), kernelscope.Scope{Tenant: kernelscope.TenantID(id), Unit: unit})
 }
 
 func TestOneLoadForManyAbilities(t *testing.T) {
@@ -100,14 +100,14 @@ func TestNoCrossUserReuse(t *testing.T) {
 func TestNoCrossTenantOrRealmReuse(t *testing.T) {
 	cache := New()
 	landlord := context.Background()
-	one, two, other := tenant(1, "shared"), tenant(2, "shared"), tenant(1, "other")
-	// A scope without a connection is not a tenant scope: landlord realm.
-	partial := contracts.WithTenantScope(context.Background(), contracts.TenantScope{TenantID: 1})
+	one, two, other := tenant(1, ""), tenant(2, ""), tenant(1, "organisations.department:2@1")
+	// Tenant 0 is installation-wide; there is no physical-store field in Scope.
+	installation := kernelscope.WithTenant(context.Background(), 0)
 	g := &grants{names: map[Key][]string{KeyFor(one, 5): {"a.b.c"}}}
-	if KeyFor(partial, 5) != KeyFor(landlord, 5) {
-		t.Fatal("a scope without a connection must key as landlord")
+	if KeyFor(installation, 5) != KeyFor(landlord, 5) {
+		t.Fatal("tenant 0 must key as installation")
 	}
-	for name, ctx := range map[string]context.Context{"landlord": landlord, "tenant 2": two, "other connection": other, "partial": partial} {
+	for name, ctx := range map[string]context.Context{"landlord": landlord, "tenant 2": two, "other unit": other, "installation": installation} {
 		if allowed, _ := cache.Allows(ctx, 5, "a.b.c", g.load); allowed {
 			t.Fatalf("%s reused tenant 1's set", name)
 		}
@@ -231,7 +231,7 @@ func TestNoCacheIsSafe(t *testing.T) {
 }
 
 func TestConcurrentChecksWithForget(t *testing.T) {
-	ctx := With(tenant(1, "shared"))
+	ctx := With(tenant(1, ""))
 	var loads atomic.Int64
 	load := func(_ context.Context, user uint) ([]string, error) {
 		loads.Add(1)

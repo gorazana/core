@@ -8,7 +8,7 @@
   "database/repositories/items.go": "2c267d524ec8bc198888b6876207c98b38f2b21d5126da3abed3968dd6966c35",
   "domain/item.go": "1933274f3697408d1447f152961eaa8fd24d3542bc00e0068382895ce6ce6e96",
   "domain/item_test.go": "8f7e3714a64c571ef76b5a1300e213fe62208585078bfeebe11defd528e7f031",
-  "http/controllers/items.go": "d2fd78f810feae54363e2ee35ec71097f1e44ecfa0c2fa8df9b0626e2a144e2c",
+  "http/controllers/items.go": "ce8ffdc3d29191a0a72d69c9d7794e88903c6e5a2956a3b701ee969ce8842191",
   "http/props/items.go": "dbaf7918e50f572fe92fb1cea8556fe39fa89375fbe5033106601c7461e69b47",
   "module.go": "bfddbd75f8b8a371ead3d4326f4f5858e6bfb8dfa515ce84c1f5086d141231a6",
   "permissions.go": "1dc8398c0d9300826a81520653c231cc9534a150050b662f57c99a799c423365",

@@ -13,10 +13,10 @@ import (
 	"syscall"
 	"time"
 
+	kernelerrs "github.com/gorazana/core/kernel/errs"
+
 	"github.com/jackc/pgx/v5/pgconn"
 	sqlite3 "github.com/ncruces/go-sqlite3"
-
-	"github.com/gorazana/core/contracts"
 )
 
 // Availability (PERF-F2, PA-02): which database errors mean "the store could
@@ -25,7 +25,7 @@ import (
 
 // ErrConnectionWait is returned when a web request could not obtain a
 // database connection within the configured wait (DB_CONN_WAIT_TIMEOUT).
-// It is always joined with contracts.ErrUnavailable.
+// It is wrapped with the kernel Unavailable classification.
 var ErrConnectionWait = errors.New("timed out waiting for a database connection")
 
 // IsUnavailable reports whether err means the database could not answer:
@@ -38,7 +38,7 @@ func IsUnavailable(err error) bool {
 	if err == nil {
 		return false
 	}
-	if errors.Is(err, contracts.ErrUnavailable) || errors.Is(err, ErrConnectionWait) {
+	if containsUnavailable(err) || errors.Is(err, ErrConnectionWait) {
 		return true
 	}
 	var pgErr *pgconn.PgError
@@ -65,6 +65,28 @@ func IsUnavailable(err error) bool {
 	return errors.Is(err, sqlite3.BUSY) || errors.Is(err, sqlite3.LOCKED)
 }
 
+// Joined permission/authentication decisions may precede an availability error.
+// A storage outage must remain an outage regardless of unwrap-tree ordering.
+func containsUnavailable(err error) bool {
+	if err == nil {
+		return false
+	}
+	if kernelerrs.KindOf(err) == kernelerrs.Unavailable {
+		return true
+	}
+	switch wrapped := err.(type) {
+	case interface{ Unwrap() []error }:
+		for _, cause := range wrapped.Unwrap() {
+			if containsUnavailable(cause) {
+				return true
+			}
+		}
+	case interface{ Unwrap() error }:
+		return containsUnavailable(wrapped.Unwrap())
+	}
+	return false
+}
+
 // IsCanceled reports whether err is a cancellation.
 func IsCanceled(err error) bool { return errors.Is(err, context.Canceled) }
 
@@ -81,16 +103,15 @@ func Aborted(ctx context.Context, err error) bool {
 	return errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) || errors.Is(err, ctx.Err()) || IsUnavailable(err)
 }
 
-// Classify marks err as an availability failure: errors.Join(
-// contracts.ErrUnavailable, err), so errors.Is matches both. Identity and
-// permission adapters use it for any store error that is not an ordinary
-// answer: an unknown failure must never read as "signed out" or "denied".
-// nil, cancellations and errors already marked are returned unchanged.
+// Classify marks a storage failure with the kernel's Unavailable kind while
+// preserving its private cause for errors.Is/As. Unknown storage failures must
+// never become a successful "signed out" or "denied" answer. Nil, cancellations
+// and already classified unavailable errors are returned unchanged.
 func Classify(err error) error {
-	if err == nil || IsCanceled(err) || errors.Is(err, contracts.ErrUnavailable) {
+	if err == nil || IsCanceled(err) || kernelerrs.KindOf(err) == kernelerrs.Unavailable {
 		return err
 	}
-	return errors.Join(contracts.ErrUnavailable, err)
+	return kernelerrs.Wrap(err, kernelerrs.Unavailable, "core.database.unavailable")
 }
 
 // Kind is a short, stable label for err, used as part of log limiter keys.
@@ -133,7 +154,7 @@ func Kind(err error) string {
 		return "network"
 	case errors.Is(err, sqlite3.BUSY), errors.Is(err, sqlite3.LOCKED):
 		return "sqlite_busy"
-	case errors.Is(err, contracts.ErrUnavailable):
+	case containsUnavailable(err):
 		return "unavailable"
 	default:
 		return "error"

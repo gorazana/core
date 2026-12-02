@@ -285,3 +285,138 @@ func TestSubjectsUsageFailuresCannotAuthorizeDeletion(t *testing.T) {
 		})
 	}
 }
+
+func TestSubjectsUnitOfPreservesScopeForOwnerCallback(t *testing.T) {
+	current := scope.Scope{
+		Tenant: 7, Actor: scope.Actor{ID: 11, Kind: scope.User},
+		Correlation: "subject-unit-request", Locale: "fr-TG", TimeZone: "Africa/Lome",
+	}
+	ctx := scope.With(t.Context(), current)
+	ref := subject.New(ctx, "alpha", "item", "42")
+	calls := 0
+	registry := &fakes.Subjects{Types: []subject.Type{{
+		Kind: "alpha.item",
+		CanView: func(context.Context, subject.Ref) (bool, error) {
+			t.Fatal("UnitOf must not recurse into a permission check")
+			return false, nil
+		},
+		UnitOf: func(gotCtx context.Context, ids []string) (map[string]string, error) {
+			calls++
+			if got := scope.From(gotCtx); got != current {
+				t.Fatalf("owner callback scope = %#v, want %#v", got, current)
+			}
+			if !reflect.DeepEqual(ids, []string{"42"}) {
+				t.Fatalf("owner callback IDs = %#v", ids)
+			}
+			return map[string]string{"42": "units.unit:parent@7", "other": "units.unit:unrequested@8"}, nil
+		},
+	}}}
+	var port subject.Registry = registry
+	unit, err := port.UnitOf(ctx, ref)
+	if err != nil || unit != "units.unit:parent@7" || calls != 1 {
+		t.Fatalf("UnitOf = %q, %v; callback calls = %d", unit, err, calls)
+	}
+}
+
+func TestSubjectsUnitOfOptionalOwnerLookupIsTenantWide(t *testing.T) {
+	ctx := scope.WithTenant(t.Context(), 7)
+	ref := subject.New(ctx, "alpha", "item", "42")
+	for _, tt := range []struct {
+		name   string
+		lookup func(context.Context, []string) (map[string]string, error)
+	}{
+		{name: "absent callback"},
+		{name: "nil map", lookup: func(context.Context, []string) (map[string]string, error) { return nil, nil }},
+		{name: "omitted record", lookup: func(context.Context, []string) (map[string]string, error) {
+			return map[string]string{"other": "units.unit:parent@7"}, nil
+		}},
+		{name: "explicit tenant wide", lookup: func(context.Context, []string) (map[string]string, error) {
+			return map[string]string{"42": ""}, nil
+		}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			registry := &fakes.Subjects{Types: []subject.Type{{Kind: "alpha.item", UnitOf: tt.lookup}}}
+			if unit, err := registry.UnitOf(ctx, ref); unit != "" || err != nil {
+				t.Fatalf("UnitOf = %q, %v; want tenant-wide", unit, err)
+			}
+		})
+	}
+}
+
+func TestSubjectsUnitOfRejectsUnknownTypesAndForeignTenants(t *testing.T) {
+	for _, tt := range []struct {
+		name      string
+		tenant    scope.TenantID
+		refTenant scope.TenantID
+		module    string
+		kind      errs.Kind
+		code      string
+	}{
+		{"unknown type", 7, 7, "unknown", errs.NotFound, "core.subject.type_not_found"},
+		{"another tenant", 7, 8, "alpha", errs.Forbidden, "core.subject.tenant_mismatch"},
+		{"installation from tenant", 7, 0, "alpha", errs.Forbidden, "core.subject.tenant_mismatch"},
+		{"tenant from installation", 0, 7, "alpha", errs.Forbidden, "core.subject.tenant_mismatch"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx := scope.WithTenant(t.Context(), tt.tenant)
+			ref := subject.Ref{Module: tt.module, Type: "item", ID: "42", Tenant: tt.refTenant}
+			registry := &fakes.Subjects{Types: []subject.Type{{
+				Kind: "alpha.item",
+				UnitOf: func(context.Context, []string) (map[string]string, error) {
+					t.Fatal("invalid lookup reached an owner callback")
+					return nil, nil
+				},
+			}}}
+			unit, err := registry.UnitOf(ctx, ref)
+			if unit != "" || errs.KindOf(err) != tt.kind || errs.CodeOf(err) != tt.code {
+				t.Fatalf("UnitOf = %q, %v; want %v %s", unit, err, tt.kind, tt.code)
+			}
+		})
+	}
+}
+
+func TestSubjectsUnitOfPropagatesCallbackErrors(t *testing.T) {
+	ctx := scope.WithTenant(t.Context(), 7)
+	ref := subject.New(ctx, "alpha", "item", "42")
+	unavailable := errs.New(errs.Unavailable, "alpha.units.unavailable", "alpha.errors.units_unavailable")
+	registry := &fakes.Subjects{Types: []subject.Type{{
+		Kind: "alpha.item",
+		UnitOf: func(context.Context, []string) (map[string]string, error) {
+			return map[string]string{"42": "units.unit:parent@7"}, unavailable
+		},
+	}}}
+	unit, err := registry.UnitOf(ctx, ref)
+	if unit != "" || !errors.Is(err, unavailable) || errs.KindOf(err) != errs.Unavailable {
+		t.Fatalf("UnitOf = %q, %v; want no unit and original Unavailable error", unit, err)
+	}
+}
+
+func TestSubjectsUnitOfRejectsMalformedAndForeignUnits(t *testing.T) {
+	ctx := scope.WithTenant(t.Context(), 7)
+	ref := subject.New(ctx, "alpha", "item", "42")
+	for _, tt := range []struct {
+		name string
+		unit string
+		kind errs.Kind
+		code string
+	}{
+		{"missing tenant", "units.unit:parent", errs.Invalid, "core.subject.invalid"},
+		{"short module", "u.unit:parent@7", errs.Invalid, "core.subject.invalid"},
+		{"noncanonical tenant", "units.unit:parent@07", errs.Invalid, "core.subject.invalid"},
+		{"another tenant", "units.unit:parent@8", errs.Forbidden, "core.subject.tenant_mismatch"},
+		{"installation unit", "units.unit:parent@0", errs.Forbidden, "core.subject.tenant_mismatch"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			registry := &fakes.Subjects{Types: []subject.Type{{
+				Kind: "alpha.item",
+				UnitOf: func(context.Context, []string) (map[string]string, error) {
+					return map[string]string{"42": tt.unit}, nil
+				},
+			}}}
+			unit, err := registry.UnitOf(ctx, ref)
+			if unit != "" || errs.KindOf(err) != tt.kind || errs.CodeOf(err) != tt.code {
+				t.Fatalf("UnitOf = %q, %v; want %v %s", unit, err, tt.kind, tt.code)
+			}
+		})
+	}
+}

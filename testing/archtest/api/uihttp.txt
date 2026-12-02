@@ -45,6 +45,3 @@ type Configuration struct
 type PublicEndpoint struct
 type PublicPolicy struct
 type Selection struct
-var ErrBadRequest error
-var ErrForbidden error
-var ErrUnavailable error

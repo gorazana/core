@@ -3,6 +3,8 @@ package http
 import (
 	"time"
 
+	kernelscope "github.com/gorazana/core/kernel/scope"
+
 	contractshttp "github.com/goravel/framework/contracts/http"
 
 	"github.com/gorazana/core/contracts"
@@ -37,7 +39,7 @@ func (*supportReadOnly) Handle(ctx contractshttp.Context) {
 
 // CurrentSupport is the support session the tenant request acts in, if any.
 func CurrentSupport(ctx contractshttp.Context) (contracts.SupportActor, bool) {
-	if _, scoped := contracts.TenantScopeFrom(ctx); !scoped {
+	if kernelscope.From(ctx).Tenant == 0 {
 		return contracts.SupportActor{}, false
 	}
 	sessions, err := facades.Resolve[contracts.SupportSessions](contracts.SupportSessionsBinding)

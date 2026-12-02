@@ -14,11 +14,12 @@ import (
 	"strings"
 	"time"
 
+	kernelscope "github.com/gorazana/core/kernel/scope"
+
 	contractshttp "github.com/goravel/framework/contracts/http"
 	"github.com/goravel/framework/http/limit"
 
 	"github.com/gorazana/core/blocks/fields"
-	"github.com/gorazana/core/contracts"
 	"github.com/gorazana/core/facades"
 )
 
@@ -185,8 +186,9 @@ func (p PublicForm) Submit(ctx context.Context, in PublicSubmission) PublicResul
 		secret = []byte(facades.Config().GetString("app.key"))
 	}
 	link, err := OpenPublicFormLink(secret, in.Token, now)
-	scope, scoped := contracts.TenantScopeFrom(ctx)
-	if err != nil || !scoped || scope.TenantID != link.Tenant {
+	scope := kernelscope.From(ctx)
+	scoped := scope.Tenant != 0
+	if err != nil || !scoped || uint(scope.Tenant) != link.Tenant {
 		return PublicResult{Status: contractshttp.StatusNotFound, Code: PublicFormNotFound}
 	}
 	limits := p.Limits.orDefault()

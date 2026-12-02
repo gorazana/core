@@ -19,6 +19,8 @@ import (
 	corecontracts "github.com/gorazana/core/contracts"
 	coredatabase "github.com/gorazana/core/database"
 	corehttp "github.com/gorazana/core/http"
+	"github.com/gorazana/core/kernel/errs"
+	kernelscope "github.com/gorazana/core/kernel/scope"
 	"github.com/gorazana/core/module"
 	"github.com/gorazana/core/ui"
 )
@@ -280,7 +282,7 @@ func TestSchemaNeverReturns304ForDisabledOrUnavailableRequest(t *testing.T) {
 					return false
 				}
 			case "lookup failure":
-				corehttp.MarkUnavailable(ctx, corecontracts.ErrUnavailable)
+				corehttp.MarkUnavailable(ctx, errs.New(errs.Unavailable, "fixture.store.unavailable", "core.errors.unavailable"))
 			case "cancelled":
 				base, cancel := context.WithCancel(ctx.base)
 				cancel()
@@ -291,7 +293,7 @@ func TestSchemaNeverReturns304ForDisabledOrUnavailableRequest(t *testing.T) {
 				a.access.allows = func(contractshttp.Context, string) bool { cancel(); return true }
 			case "marked during gate":
 				a.access.allows = func(ctx contractshttp.Context, _ string) bool {
-					corehttp.MarkUnavailable(ctx, corecontracts.ErrUnavailable)
+					corehttp.MarkUnavailable(ctx, errs.New(errs.Unavailable, "fixture.store.unavailable", "core.errors.unavailable"))
 					return false
 				}
 			}
@@ -308,7 +310,7 @@ func TestUnavailableBeforeRenderInvalidatesPrepared304(t *testing.T) {
 	ctx := request(t)
 	ctx.request.origin.Header.Set("If-None-Match", "*")
 	response := a.Schema(ctx, selection())
-	corehttp.MarkUnavailable(ctx, corecontracts.ErrUnavailable)
+	corehttp.MarkUnavailable(ctx, errs.New(errs.Unavailable, "fixture.store.unavailable", "core.errors.unavailable"))
 	render(t, response)
 	if ctx.response.recorder.Code != 503 || ctx.response.recorder.Header().Get("ETag") != "" || ctx.response.recorder.Header().Get("Cache-Control") != "no-store" {
 		t.Fatalf("late outage reused prepared 304: %d %+v", ctx.response.recorder.Code, ctx.response.recorder.Header())
@@ -326,7 +328,7 @@ func TestGuardCorrelationRejectsPartialMalformedOrUnboundedHints(t *testing.T) {
 		ctx.request.origin.Header.Set(HeaderInstance, headers[0])
 		ctx.request.origin.Header.Set(HeaderGeneration, headers[1])
 		ctx.request.origin.Header.Set(HeaderRequest, headers[2])
-		if _, err := correlation(ctx); !errors.Is(err, ErrBadRequest) {
+		if _, err := correlation(ctx); errs.KindOf(err) != errs.Invalid {
 			t.Fatalf("accepted unsafe correlation hints %#v: %v", headers, err)
 		}
 	}
@@ -386,12 +388,12 @@ func TestDeniedRecordActionsAreRemovedAndCannotSmuggleAnotherRecord(t *testing.T
 	control.Target.Parameters[0].Value = "one"
 	a.access.allows = func(ctx contractshttp.Context, permission string) bool {
 		if permission == "access.members.delete" {
-			corehttp.MarkUnavailable(ctx, corecontracts.ErrUnavailable)
+			corehttp.MarkUnavailable(ctx, errs.New(errs.Unavailable, "fixture.store.unavailable", "core.errors.unavailable"))
 			return false
 		}
 		return true
 	}
-	if _, err := a.Prepare(request(t), selection(), data, controls, nil); !errors.Is(err, ErrUnavailable) {
+	if _, err := a.Prepare(request(t), selection(), data, controls, nil); errs.KindOf(err) != errs.Unavailable {
 		t.Fatalf("action policy outage became a successful denial snapshot: %v", err)
 	}
 }
@@ -468,7 +470,7 @@ func TestResponseScopeComesFromTrustedIdentityTenantAndSession(t *testing.T) {
 	ctx.request.origin.Header.Set(HeaderGeneration, "3")
 	ctx.request.origin.Header.Set(HeaderRequest, "4")
 	ctx.request.origin.Header.Set("X-Gorazana-UI-Scope", "attacker-controlled")
-	ctx.base = corecontracts.WithTenantScope(ctx.base, corecontracts.TenantScope{TenantID: 10, Connection: "tenant-10"})
+	ctx.base = kernelscope.WithTenant(ctx.base, kernelscope.TenantID(10))
 	body, err := a.Prepare(ctx, selection(), memberData{Rows: []member{}}, ui.Controls{}, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -483,13 +485,13 @@ func TestResponseScopeComesFromTrustedIdentityTenantAndSession(t *testing.T) {
 	firstScope := response.Controls.Context.Scope
 	for _, change := range []string{"identity", "tenant", "session"} {
 		next := request(t)
-		next.base = corecontracts.WithTenantScope(next.base, corecontracts.TenantScope{TenantID: 10, Connection: "tenant-10"})
+		next.base = kernelscope.WithTenant(next.base, kernelscope.TenantID(10))
 		switch change {
 		case "identity":
 			a.access.identity = func(context.Context) (uint, error) { return 8, nil }
 		case "tenant":
 			a.access.identity = func(context.Context) (uint, error) { return 7, nil }
-			next.base = corecontracts.WithTenantScope(next.base, corecontracts.TenantScope{TenantID: 11, Connection: "tenant-11"})
+			next.base = kernelscope.WithTenant(next.base, kernelscope.TenantID(11))
 		case "session":
 			next.request.sess = testSession{id: "session-two", token: "csrf-two"}
 		}
@@ -505,9 +507,9 @@ func TestResponseScopeComesFromTrustedIdentityTenantAndSession(t *testing.T) {
 		}
 	}
 	a.access.identity = func(context.Context) (uint, error) {
-		return 0, errors.Join(corehttp.ErrUnauthenticated, corecontracts.ErrUnavailable)
+		return 0, errors.Join(corehttp.ErrUnauthenticated, errs.New(errs.Unavailable, "fixture.store.unavailable", "core.errors.unavailable"))
 	}
-	if _, err := a.Prepare(request(t), selection(), memberData{Rows: []member{}}, ui.Controls{}, nil); !errors.Is(err, ErrUnavailable) {
+	if _, err := a.Prepare(request(t), selection(), memberData{Rows: []member{}}, ui.Controls{}, nil); errs.KindOf(err) != errs.Unavailable {
 		t.Fatalf("unavailable identity became an anonymous response: %v", err)
 	}
 }

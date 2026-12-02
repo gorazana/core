@@ -258,20 +258,6 @@ type NotificationResolver struct {
 	Resolve func(ctx context.Context, event DeliveredEvent) ([]Notice, error)
 }
 
-type localeKey struct{}
-
-// WithLocale asks translations in ctx to use a locale (for example a
-// notification rendered for its recipient outside any request).
-func WithLocale(ctx context.Context, locale string) context.Context {
-	return context.WithValue(ctx, localeKey{}, locale)
-}
-
-// LocaleFrom returns a locale set with WithLocale.
-func LocaleFrom(ctx context.Context) (string, bool) {
-	locale, ok := ctx.Value(localeKey{}).(string)
-	return locale, ok && locale != ""
-}
-
 // Optional external delivery, owned by Notifications.
 //
 // Contract                 Binding                         Implemented by  Used by

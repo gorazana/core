@@ -74,7 +74,7 @@ const PermissionCheckerBinding = "security.permission_checker"
 
 // PermissionChecker is the persistence boundary used by Goravel Gate callbacks.
 // Other modules use facades.Gate(ctx), without importing the auth module.
-// A store failure is an error (ErrUnavailable when classified), never false.
+// A store failure is an error (errs.Unavailable when classified), never false.
 type PermissionChecker interface {
 	Allows(ctx context.Context, userID uint, permission string) (bool, error)
 }
@@ -155,7 +155,7 @@ func AllowsEach(ctx context.Context, checker PermissionChecker, users []uint, pe
 const CurrentIdentityBinding = "security.current_identity"
 
 // CurrentIdentity resolves the authenticated account in the trusted request realm.
-// A store failure returns an error matching ErrUnavailable, never "not found",
+// A store failure returns an error classified errs.Unavailable, never "not found",
 // so an outage does not sign anyone out (PERF-F2).
 type CurrentIdentity interface {
 	UserID(context.Context) (uint, error)
@@ -189,7 +189,7 @@ type TenantOwnerSummary struct {
 
 // TenantAccounts is implemented by access. Callers must authorize platform
 // tenant management, resolve the tenant, retain its operation lock and carry
-// its TenantScope for every call (exclusive for writes).
+// its kernel scope for every call (exclusive for writes).
 type TenantAccounts interface {
 	// ProvisionOwner creates the owner and returns its ID and, when Access
 	// generated it, the temporary password to show the operator once.
@@ -218,7 +218,7 @@ const TenantPermissionsBinding = "security.tenant_permissions"
 var ErrPermissionOutsideCatalogue = errors.New("permission is outside the tenant catalogue")
 
 // TenantPermissionInstaller adds a module's tenant permission catalogue to the
-// tenant in ctx's trusted TenantScope. Installing is idempotent. Granting adds
+// tenant in ctx's trusted kernel scope. Installing is idempotent. Granting adds
 // the definitions to the tenant's provisioned owner role only, as the initial
 // administrator receives registered permissions on the landlord; every other
 // role still needs an explicit grant. Callers hold the tenant operation lock.
@@ -250,7 +250,7 @@ type PermissionPrune struct {
 // PermissionDirectoryBinding resolves PermissionDirectory. Access binds it.
 const PermissionDirectoryBinding = "access.permission_directory"
 
-// PermissionDirectory reads the tenant realm in ctx's trusted TenantScope:
+// PermissionDirectory reads the tenant realm in ctx's trusted kernel scope:
 // the permissions installed there and the active accounts that hold one
 // (directly or through a role), for choosing grants and notice recipients.
 // Callers hold the tenant operation lock.
@@ -481,7 +481,7 @@ func (e *MemberEmailTakenError) Error() string {
 func (e *MemberEmailTakenError) Is(target error) bool { return target == ErrMemberEmailTaken }
 
 // MemberAccounts creates and reads tenant accounts for people, in the tenant
-// of ctx's trusted TenantScope (it refuses outside a tenant).
+// of ctx's trusted kernel scope (it refuses outside a tenant).
 //
 // InviteMember is idempotent on PersonID: a repeat of the same request
 // (email, name, language and roles compared as a whole) returns the same
@@ -525,7 +525,7 @@ type AccountPersonLink struct {
 }
 
 // AccountPersonLinks is a trusted capability, implemented by the module that
-// keeps people (Directory), for the tenant of ctx's TenantScope: it checks no
+// keeps people (Directory), for the tenant of ctx's kernel scope: it checks no
 // viewer permission, so callers authorize their own operation. A person has
 // at most one account and an account at most one person.
 //

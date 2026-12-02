@@ -9,7 +9,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/gorazana/core/contracts"
+	kernelscope "github.com/gorazana/core/kernel/scope"
+
 	"github.com/gorazana/core/facades"
 
 	contractshttp "github.com/goravel/framework/contracts/http"
@@ -220,7 +221,7 @@ func Pagination(path string, query url.Values, page, perPage int, total int64, s
 // app.url, so a forged Host header can never redirect a link elsewhere.
 func AbsoluteURL(ctx context.Context, path string) string {
 	if request, ok := ctx.(contractshttp.Context); ok && request != nil {
-		if _, scoped := contracts.TenantScopeFrom(ctx); scoped {
+		if kernelscope.From(ctx).Tenant != 0 {
 			if host := request.Request().Host(); host != "" {
 				scheme := "http"
 				if request.Request().Origin().TLS != nil || facades.Config().GetBool("session.secure") {

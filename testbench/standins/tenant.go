@@ -3,8 +3,10 @@ package standins
 import (
 	"context"
 	"fmt"
+
 	"github.com/gorazana/core/contracts"
 	"github.com/gorazana/core/facades"
+	kernelscope "github.com/gorazana/core/kernel/scope"
 )
 
 // Tenant has one fixed organisation; caller-supplied IDs never create tenants.
@@ -23,7 +25,7 @@ func (t Tenant) EnterTenant(ctx context.Context, id uint) (context.Context, func
 	if id != OrganisationID || t.Connection == "" {
 		return nil, nil, contracts.ErrTenantUnavailable
 	}
-	return contracts.WithTenantScope(ctx, contracts.TenantScope{TenantID: id, Connection: t.Connection}), func() {}, nil
+	return kernelscope.WithTenant(ctx, kernelscope.TenantID(id)), func() {}, nil
 }
 func (t Tenant) Tenants(ctx context.Context) ([]uint, error) {
 	if err := contextError(ctx); err != nil {
@@ -35,8 +37,9 @@ func (t Tenant) TenantDatabase(ctx context.Context) (contracts.TenantDatabase, e
 	if err := contextError(ctx); err != nil {
 		return contracts.TenantDatabase{}, err
 	}
-	scope, ok := contracts.TenantScopeFrom(ctx)
-	if !ok || scope.TenantID != OrganisationID || scope.Connection != t.Connection {
+	scope := kernelscope.From(ctx)
+	ok := scope.Tenant != 0
+	if !ok || uint(scope.Tenant) != OrganisationID || t.Connection == "" {
 		return contracts.TenantDatabase{}, fmt.Errorf("testbench tenant scope mismatch")
 	}
 	orm := facades.Orm().Connection(t.Connection)
@@ -54,8 +57,9 @@ func (t Tenant) ForUser(ctx context.Context, id uint) ([]contracts.WorkspaceTena
 	if id != UserID {
 		return []contracts.WorkspaceTenant{}, nil
 	}
-	scope, ok := contracts.TenantScopeFrom(ctx)
-	return []contracts.WorkspaceTenant{{ID: OrganisationID, Name: "Test organisation", Current: ok && scope.TenantID == OrganisationID}}, nil
+	scope := kernelscope.From(ctx)
+	ok := scope.Tenant != 0
+	return []contracts.WorkspaceTenant{{ID: OrganisationID, Name: "Test organisation", Current: ok && uint(scope.Tenant) == OrganisationID}}, nil
 }
 func (t Tenant) Select(ctx context.Context, user, id uint) error {
 	if err := contextError(ctx); err != nil {

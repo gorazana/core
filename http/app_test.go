@@ -7,6 +7,8 @@ import (
 	"slices"
 	"testing"
 
+	kernelscope "github.com/gorazana/core/kernel/scope"
+
 	"github.com/goravel/framework/foundation"
 	mocksconfig "github.com/goravel/framework/mocks/config"
 	mocksfoundation "github.com/goravel/framework/mocks/foundation"
@@ -139,7 +141,7 @@ func TestCurrentBrandUsesBatchAppearanceInheritance(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			ctx := t.Context()
 			if test.tenant {
-				ctx = contracts.WithTenantScope(ctx, contracts.TenantScope{TenantID: 7, Connection: "shared"})
+				ctx = kernelscope.WithTenant(ctx, kernelscope.TenantID(7))
 			}
 			reader := &appearanceBatchReader{values: map[string]contracts.SettingValue{
 				brand.Setting:      {Key: brand.Setting, Value: test.palette, Source: test.paletteFrom},

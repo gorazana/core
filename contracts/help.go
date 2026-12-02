@@ -9,6 +9,8 @@ import (
 	"context"
 	"errors"
 	"io/fs"
+
+	kernelscope "github.com/gorazana/core/kernel/scope"
 )
 
 const HelpRegistryBinding = "help.registry"
@@ -131,7 +133,8 @@ func (a HelpActor) CheckContext(ctx context.Context, owner string, audience Help
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	scope, scoped := TenantScopeFrom(ctx)
+	scope := kernelscope.From(ctx)
+	scoped := scope.Tenant != 0
 	if a.UserID() == 0 || !a.Enabled(owner) || a.Audience() != audience {
 		return ErrHelpCheckUnauthorized
 	}
@@ -141,7 +144,7 @@ func (a HelpActor) CheckContext(ctx context.Context, owner string, audience Help
 			return ErrHelpCheckUnauthorized
 		}
 	case HelpTenantAdmin, HelpMember:
-		if !scoped || scope.TenantID != a.TenantID() {
+		if !scoped || uint(scope.Tenant) != a.TenantID() {
 			return ErrHelpCheckUnauthorized
 		}
 	default:

@@ -3,6 +3,8 @@ package standins
 import (
 	"context"
 	"fmt"
+	"slices"
+
 	"github.com/goravel/framework/contracts/binding"
 	"github.com/goravel/framework/contracts/console"
 	"github.com/goravel/framework/contracts/console/command"
@@ -11,9 +13,9 @@ import (
 	"github.com/goravel/framework/support/path"
 	"github.com/gorazana/core/contracts"
 	"github.com/gorazana/core/facades"
+	kernelscope "github.com/gorazana/core/kernel/scope"
 	"github.com/gorazana/core/module"
 	"github.com/gorazana/core/requestcontext"
-	"slices"
 )
 
 func Module() module.Module {
@@ -67,12 +69,12 @@ func (m *scopeMiddleware) Handle(ctx frameworkhttp.Context) {
 		ctx.Request().Next()
 		return
 	}
-	if _, alreadyScoped := contracts.TenantScopeFrom(ctx); alreadyScoped {
+	if kernelscope.From(ctx).Tenant != 0 {
 		ctx.Request().Next()
 		return
 	}
 
-	scoped := contracts.WithTenantScope(requestcontext.Detach(ctx), contracts.TenantScope{TenantID: OrganisationID, Connection: facades.Config().GetString("database.default")})
+	scoped := kernelscope.WithTenant(requestcontext.Detach(ctx), kernelscope.TenantID(OrganisationID))
 	ctx.WithContext(scoped)
 	ctx.Request().Next()
 }

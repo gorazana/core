@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gorazana/core/contracts"
+	kernelscope "github.com/gorazana/core/kernel/scope"
 
 	frameworkjson "github.com/goravel/framework/foundation/json"
 	frameworklog "github.com/goravel/framework/log"
@@ -26,8 +26,7 @@ const (
 // requestContext mirrors what a failed request carries: a correlation ID, a
 // tenant scope, a credential stamp and flashed old input.
 func requestContext() context.Context {
-	ctx := context.WithValue(context.Background(), correlationKey{}, "corr-0123456789")
-	ctx = contracts.WithTenantScope(ctx, contracts.TenantScope{TenantID: 42, Connection: "tenant_42"})
+	ctx := kernelscope.With(context.Background(), kernelscope.Scope{Tenant: 42, Correlation: "corr-0123456789", Unit: "private.unit:99@42", Actor: kernelscope.Actor{ID: 17, Kind: kernelscope.Support}})
 	ctx = context.WithValue(ctx, credentialKey{"tenant"}, struct{ Stamp string }{secretStamp})
 	return context.WithValue(ctx, formKey{"login"}, FormState{Old: map[string]any{"email": secretOldEmail}})
 }
@@ -55,12 +54,12 @@ func TestRawRequestContextLeaksIntoGoravelLogs(t *testing.T) {
 
 func TestLogContextKeepsOnlyCorrelationAndTenant(t *testing.T) {
 	out := logThroughHandler(t, LogContext(requestContext()), nil)
-	for _, secret := range []string{secretStamp, secretOldEmail, "tenant_42"} {
+	for _, secret := range []string{secretStamp, secretOldEmail, "private.unit:99@42", "ID:17"} {
 		if strings.Contains(out, secret) {
 			t.Fatalf("log entry leaked %q:\n%s", secret, out)
 		}
 	}
-	for _, want := range []string{"correlation_id:corr-0123456789", "tenant_id:42", "Request failed: boom"} {
+	for _, want := range []string{"Correlation:corr-0123456789", "Tenant:42", "Request failed: boom"} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("log entry is missing %q:\n%s", want, out)
 		}
@@ -69,7 +68,7 @@ func TestLogContextKeepsOnlyCorrelationAndTenant(t *testing.T) {
 
 func TestLogContextWithoutRequestValues(t *testing.T) {
 	//lint:ignore SA1012 Verify the supported nil input produces an empty logging context.
-	if values := LogContext(nil); values.Value(LogCorrelation) != nil || values.Value(LogTenant) != nil {
+	if values := LogContext(nil); kernelscope.From(values) != (kernelscope.Scope{}) {
 		t.Fatal("a nil context must yield an empty log context")
 	}
 	out := logThroughHandler(t, LogContext(context.Background()), nil)

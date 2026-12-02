@@ -1,9 +1,9 @@
 package controllers
-import ("errors";{{if not .Plain}}corecontracts "{{.CorePath}}/contracts";{{end}}"{{.CorePath}}/facades";corehttp "{{.CorePath}}/http";"{{.Package}}/domain";"{{.Package}}/http/props";"{{.Package}}/usecases";"github.com/goravel/framework/contracts/http")
+import ("errors";{{if not .Plain}}"{{.CorePath}}/kernel/scope";{{end}}"{{.CorePath}}/facades";corehttp "{{.CorePath}}/http";"{{.Package}}/domain";"{{.Package}}/http/props";"{{.Package}}/usecases";"github.com/goravel/framework/contracts/http")
 type Controller struct{Items usecases.Items}
 func(c Controller)Index(ctx http.Context)http.Response{
  frame,err:=corehttp.WorkspacePage(ctx,corehttp.WorkspacePageOptions{Title:"{{.Title}}",Active:"{{.Name}}"});if err!=nil{return corehttp.WorkspaceFailure(ctx,err)}
- {{if not .Plain}}if _,ok:=corecontracts.TenantScopeFrom(ctx);!ok{return corehttp.NotFoundResponse(ctx,corehttp.ResponseOptions{})}{{end}}
+ {{if not .Plain}}if scope.From(ctx).Tenant==0{return corehttp.NotFoundResponse(ctx,corehttp.ResponseOptions{})}{{end}}
  id,err:=corehttp.{{if .Plain}}LandlordUserID{{else}}UserID{{end}}(ctx);if err!=nil{return corehttp.WorkspaceFailure(ctx,err)}
  actor:=usecases.Actor{UserID:id,Allows:func(ability string)bool{return facades.Gate(ctx).Allows(ability,nil)}}
  if !actor.Can("{{.Name}}.items.view"){return corehttp.ForbiddenResponse(ctx,corehttp.ResponseOptions{})}

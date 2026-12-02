@@ -10,7 +10,7 @@ The rules to enforce automatically, so the structure holds without reviewers rem
 | Entry points | `archtest.Core(t)` (core's own test) and `archtest.Package(t, archtest.Options{…})` (any package calls it from one test file) |
 | Loader | `golang.org/x/tools/go/packages` for imports and types; `go/ast` for word and shape rules |
 | CI | A separate job `architecture` in `ci.yml` running `go test ./testing/archtest/...`; and a line in the generated package workflow |
-| Roll-out | Step 1 of the migration plan: report-only, with a committed baseline of known violations per rule. A rule fails only on violations not in its baseline. Each migration step shrinks baselines. At v1.0.0 baselines must be empty |
+| Roll-out | Step 1 of the migration plan: report-only, with a committed baseline of known violations per rule. A rule fails only on violations not in its baseline. Each migration step shrinks baselines; a step that deletes old code deletes its baseline records in the same PR. At the end state (step 24) baselines must be empty |
 | Allow-list | `testing/archtest/allow.yaml`: one entry per exception with rule id, path, reason, owner, removal step. An entry without a reason fails |
 
 ## 2. Rules for core
@@ -19,11 +19,11 @@ The rules to enforce automatically, so the structure holds without reviewers rem
 
 | Id | Rule | Check |
 |---|---|---|
-| A-1 | Layer direction: L0 `kernel/*`, `blocks/*` → L1 `contracts/*` → L2 `module/*` → L3 mechanisms → L4 `http/*`, `ui/transport`, `console` → L5 `providers`, `facades`. A package imports only its own layer's allowed peers and lower layers | Import graph against a table in `layers.yaml` |
+| A-1 | Layer direction: L0 `kernel/*`, `blocks/*` → L1 `contracts/*` → L2 `module/*` → L3 mechanisms → L4 `http/*`, `ui/transport`, `console` → L5 `providers`, `facades`. A package imports only lower layers and the same-layer peers listed in `layers.yaml`. Approved peers (ADR-19): `kernel/scope → kernel/errs`; `kernel/subject → kernel/errs, kernel/scope, kernel/extension`; `blocks/fields → blocks/rules`. Nothing else without a reviewed entry | Import graph against `layers.yaml` |
 | A-2 | L0 imports only the Go standard library and `golang.org/x/text` | Import list |
 | A-3 | L1 imports only L0. No Goravel type in a port signature | Import list; exported signatures |
 | A-4 | `module/manifest` imports only the standard library | Import list |
-| A-5 | No import cycle between top-level packages, including through test packages | Graph |
+| A-5 | No import cycle between top-level packages, including through test packages. Findings are keyed by top-level pair (`from → to`): a new import along a pair already in the baseline is not new; a new pair that closes a cycle fails (ADR-19) | Graph |
 | A-6 | `internal/*` and `cmd/*` never import L3–L5; L0–L5 never import `internal/*` or `cmd/*` | Import list |
 | A-7 | Non-test code never imports `testing/*`, `*/fake`, `*/contracttest`, or the standard `testing` package | Import list |
 | A-8 | `ui` and `ui/std` import only L0 | Import list |
@@ -62,10 +62,11 @@ Current violations these would report: `contracts → workspace/domain`, `module
 | D-2 | No package-level registry: `var x = New…()` holding registrations is forbidden; registrations go through `extension.Point` | AST with allow-list for `sync.Pool` and compiled regexps |
 | D-3 | No `func init()` with side effects in non-test code | AST |
 | D-4 | Errors returned across a package boundary in L3–L5 are `*errs.Error` or wrapped by it; `errors.New` at an exported return site is reported | SSA-light: return statements in exported functions |
-| D-5 | `os.Exit` only in `cmd/*`; `panic` only in `must`-named helpers and never after boot begins | AST |
+| D-5 | `os.Exit` only in `cmd/*`; `panic` only in `Must…` helpers called during boot (boot ends when `(*module.Registry).Finalize` returns). `module.Of`, `module.For`, `extension.Define`, `(*Registry).Contribute` and the `subjects` package contain no panic (ADR-19) | AST |
 | D-6 | Context values: only `kernel/scope`, `requestmemo` and `authz/permissionset` may call `context.WithValue` | AST |
 | D-7 | Cache keys for scoped data are built with `scope.CacheKey` | Calls to Goravel cache `Put/Get/Remember…` whose key argument is not a `scope.CacheKey(…)` call are reported |
 | D-8 | Every write of an integration event goes through `events.Publisher.Publish` with a transaction; no direct insert into `core_events` outside `events` | String and call scan |
+| D-9 | No legacy shapes (owner decision "No legacy"): no `// Deprecated:` comment, no type alias or forwarding package pointing at another core package, no exported function whose whole body calls another exported core function with the same parameters | AST |
 
 ### E. No Goravel duplication
 
@@ -95,10 +96,10 @@ Current violations these would report: `contracts → workspace/domain`, `module
 | Id | Rule | Check |
 |---|---|---|
 | G-1 | The exported API of every non-`internal` package equals the committed snapshot `testing/archtest/api/<package>.txt` (format of `go doc -all` reduced to declarations) | Generate and diff |
-| G-2 | A change to a snapshot that removes or changes a declaration requires, in the same commit, a rule in the upgrade table and a line in `CHANGELOG.md` under "Breaking"; before v1.0.0 it also requires the old name to remain as deprecated | Diff inspection in CI |
-| G-3 | After v1.0.0: removals and signature changes fail unless the module path major changed | `golang.org/x/exp/apidiff` against the last tag |
+| G-2 | A change to a snapshot that removes or changes a declaration requires, in the same commit, the matching rule in the release's `upgrade-package` rule set and a line in `CHANGELOG.md` under "Breaking" | Diff inspection in CI |
+| G-3 | After the end state (step 24) and from the first v1.x tag: removals and signature changes fail unless the module path major changed | `golang.org/x/exp/apidiff` against the last tag |
 | G-4 | Binding names, extension point names, event names, error codes, core table names and the manifest and UI schemas each have a snapshot of their own | Generated lists and diff |
-| G-5 | Total exported identifiers per layer stay under a budget (set from the v1.0.0 baseline plus 10 %) | Count |
+| G-5 | Total exported identifiers per layer stay under a budget (set from the end-state baseline plus 10 %) | Count |
 
 ### H. Scale and safety
 
@@ -121,7 +122,7 @@ Current violations these would report: `contracts → workspace/domain`, `module
 | P-4 | The manifest equals what the package registers: provided and required capabilities match provider `Relationship()`; scoped tables match scoped migrations |
 | P-5 | Scoped models embed `database.Owned`; no query on a scoped table bypasses `database.Scoped` |
 | P-6 | Every integration event published is in the package's catalogue with a payload type; every listener names catalogued events or patterns |
-| P-7 | No import of `core/internal/*`, `core/testing/*` in non-test code, or deprecated core names (reported as warnings in v0.x, errors at v1) |
+| P-7 | No import of `core/internal/*` or `core/testing/*` in non-test code |
 | P-8 | `domain` and `usecases` import no Goravel package except contracts' value types |
 | P-9 | The package does not rely on open mode: if it declares a permission it requires `security.permissions` |
 

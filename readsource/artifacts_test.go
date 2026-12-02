@@ -2,12 +2,14 @@ package readsource
 
 import (
 	"context"
-	"github.com/gorazana/core/contracts"
 	"testing"
+
+	"github.com/gorazana/core/contracts"
+	kernelscope "github.com/gorazana/core/kernel/scope"
 )
 
 func TestArtifactReceiptStrictValidation(t *testing.T) {
-	ctx := contracts.WithTenantScope(context.Background(), contracts.TenantScope{TenantID: 1, Connection: "test"})
+	ctx := kernelscope.WithTenant(context.Background(), kernelscope.TenantID(1))
 	who := contracts.ReadActor{UserID: 2}
 	schema := contracts.ReadSourceSchema{SourceID: "test.source", DataSchema: contracts.DataSchema{ID: "test.record", Version: 1, Fields: []contracts.DataField{{Key: "name"}}}, MaxBatch: 10}
 	identity, err := NewArtifactIdentity(ctx, who, schema, []string{"1"}, []string{"name"})

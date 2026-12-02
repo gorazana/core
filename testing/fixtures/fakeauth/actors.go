@@ -5,6 +5,8 @@ import (
 	"errors"
 	"strings"
 
+	kernelscope "github.com/gorazana/core/kernel/scope"
+
 	"github.com/gorazana/core/contracts"
 )
 
@@ -16,10 +18,10 @@ func (f *Fixture) Find(ctx context.Context, id uint) (*contracts.WorkspaceActor,
 	if err := contextError(ctx); err != nil {
 		return nil, err
 	}
-	scope, _ := contracts.TenantScopeFrom(ctx)
+	scope := kernelscope.From(ctx)
 	f.mu.RLock()
 	defer f.mu.RUnlock()
-	return f.actor(principal{scope.TenantID, id}), nil
+	return f.actor(principal{uint(scope.Tenant), id}), nil
 }
 
 func (f *Fixture) FindByEmail(ctx context.Context, email string) (*contracts.WorkspaceActor, error) {
@@ -30,13 +32,14 @@ func (f *Fixture) FindByEmail(ctx context.Context, email string) (*contracts.Wor
 	if email == "" {
 		return nil, nil
 	}
-	scope, tenant := contracts.TenantScopeFrom(ctx)
+	scope := kernelscope.From(ctx)
+	tenant := scope.Tenant != 0
 	f.mu.RLock()
 	defer f.mu.RUnlock()
 	if tenant {
-		owner := f.owners[scope.TenantID]
+		owner := f.owners[uint(scope.Tenant)]
 		if strings.EqualFold(owner.Email, email) {
-			return f.actor(principal{scope.TenantID, owner.ID}), nil
+			return f.actor(principal{uint(scope.Tenant), owner.ID}), nil
 		}
 		return nil, nil
 	}

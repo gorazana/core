@@ -11,7 +11,7 @@ All Go below is a proposed shape for the implementation lane. None of it exists 
 3. **Goravel first.** A core package wraps a Goravel facility only to add scope, ownership, idempotency or safety. It never re-declares it.
 4. **Consumer owns the interface.** A port is declared by the package that calls it. Core declares the ports that many modules call (security, scope, audit …) and keeps each to the methods core or two real consumers use.
 5. **Optional means optional.** Core boots and passes its own tests with zero packages. Identity, tenancy, settings store, audit store, files, search and notifications each have a built-in default or a clean "not available" answer.
-6. **Stable surface.** Everything exported from a non-`internal` package is public API, snapshotted and diffed in CI. Breaking changes ship only in a major, with `gorazana upgrade-package` rules.
+6. **Stable surface at the end state.** Everything exported from a non-`internal` package is public API, snapshotted and diffed in CI. During 0.x every step builds the final shape directly and deletes the old one; each breaking `v0.MINOR.0` ships one `gorazana upgrade-package` rule set for third-party packages (owner decision "No legacy"). After the end state, breaking changes need a new major.
 
 ## 2. Layers
 
@@ -19,16 +19,18 @@ Imports go down only. An architecture test enforces the table (`architecture-tes
 
 | Layer | Packages | May import |
 |---|---|---|
-| L0 kernel | `kernel/errs`, `kernel/scope`, `kernel/subject`, `blocks/*` | Go standard library, `golang.org/x/text` |
+| L0 kernel | `kernel/errs`, `kernel/scope`, `kernel/extension`, `kernel/subject`, `blocks/*` | Go standard library, `golang.org/x/text`; inside L0 only the approved peers below |
 | L1 ports | `contracts/security`, `contracts/tenancy`, `contracts/settings`, `contracts/entitlement`, `contracts/audit`, `contracts/notify`, `contracts/search`, `contracts/files` | L0 |
-| L2 module kernel | `module`, `module/manifest`, `module/extension` | L0, L1, Goravel `contracts/*` |
-| L3 mechanisms | `database`, `events`, `jobs`, `data`, `storage`, `authz`, `i18n`, `observe`, `target`, `ui`, `requestcontext`, `requestmemo` | L0–L2, Goravel |
+| L2 module kernel | `module`, `module/manifest` | L0, L1, Goravel `contracts/*` |
+| L3 mechanisms | `subjects`, `database`, `events`, `jobs`, `data`, `storage`, `authz`, `i18n`, `observe`, `target`, `ui`, `requestcontext`, `requestmemo` | L0–L2, Goravel |
 | L4 delivery | `http/*`, `ui/transport`, `console` | L0–L3, Goravel |
 | L5 composition | `providers`, `facades` | everything above |
 | Tooling | `cmd/gorazana`, `internal/*` | L0, `module/manifest`; never L3–L5 at runtime |
 | Testing | `testing/*` | anything |
 
 `ui` (the page contract) imports only L0. It sits in L3 because `module` must not depend on it.
+
+Same-layer imports (ADR-19): inside L0, `kernel/errs` → `kernel/scope` → `kernel/extension` → `kernel/subject`, each importing only earlier ones; `blocks/fields` → `blocks/rules`. No other same-layer edge is allowed without a new `peers` entry in `layers.yaml`.
 
 ## 3. Kernel (L0)
 
@@ -138,7 +140,7 @@ type Actor struct {
 
 type Scope struct {
 	Tenant       TenantID
-	Unit         string // current working unit inside the tenant, as a subject.Ref string ("directory.organisation:12"); "" = the whole tenant (ADR-18)
+	Unit         string // current working unit inside the tenant, as a canonical subject.Ref string ("directory.organisation:12@7"); "" = the whole tenant (ADR-18)
 	Actor        Actor
 	Correlation  string // one per inbound request or root job
 	Causation    string // id of the event or job that caused this work
@@ -211,9 +213,16 @@ type Usage struct {
 }
 ```
 
-Extension points (defined in `module`, section 5): `subject.Types` (`core.subjects`), `subject.References` (`core.references`).
+Extension points, defined here in L0 with `kernel/extension` (ADR-19):
 
-Service (binding `core.subjects`, facade `facades.Subjects()`):
+```go
+var (
+	Types      = extension.Define[Type]("core.subjects", extension.Options[Type]{Key: func(t Type) string { return t.Kind }})
+	References = extension.Define[Reference]("core.references", extension.Options[Reference]{Key: func(r Reference) string { return r.Name }})
+)
+```
+
+Service interface (declared here; implemented by the L3 package `subjects`, bound as `core.subjects`, facade `facades.Subjects()`; fake in `testing/fakes`):
 
 ```go
 type Registry interface {
@@ -221,8 +230,11 @@ type Registry interface {
 	Describe(ctx context.Context, refs ...Ref) ([]Summary, error) // batches per kind; hides what CanView denies
 	Usages(ctx context.Context, ref Ref) ([]Usage, error)
 	Guard(ctx context.Context, ref Ref) error // errs.Conflict "core.subject.in_use" when any Usage.Count > 0
+	UnitOf(ctx context.Context, ref Ref) (string, error) // through Type.UnitOf; "" = tenant-wide
 }
 ```
+
+`Ref.String()` is `module.type:id@tenant`, the one text form. `Parse` accepts only it (module keys of 2–32 characters); `Scope.Unit` and unit columns store it too.
 
 Module view — own a type, guard a delete, announce it:
 
@@ -414,7 +426,7 @@ Why: a tenant (the XYZ group) holds several organisations (XYZ1, XYZ2); departme
 package units // binding "units.directory"; optional. Default: the tenant is the only unit
 
 type Unit struct {
-	Ref    string // subject.Ref string, e.g. "directory.organisation:12", "directory.team:7"
+	Ref    string // subject.Ref string, e.g. "directory.organisation:12@7", "directory.team:3@7"
 	Kind   string // defined by the provider: "organisation", "department", "team", "campus" …
 	Label  string
 	Parent string // "" for a top-level unit; a team that spans organisations has no parent
@@ -457,7 +469,7 @@ type Level struct {
 	Current func(ctx context.Context) (id string, ok bool) // which instance applies to the caller
 }
 
-var Levels = extension.Define("settings.levels", extension.Options[Level]{Key: func(l Level) string { return l.Name }, Owned: false})
+var Levels = extension.Define("settings.levels", extension.Options[Level]{Key: func(l Level) string { return l.Name }, Keys: extension.SharedKeys})
 
 type Definition struct {
 	Key      string   // "<module>.<name>"
@@ -592,30 +604,45 @@ Not core ports (moved out): calendar, CMS, comments, directory, documentation, m
 
 ## 5. Module kernel (L2)
 
-### 5.1 Descriptor and manifest (G-001 … G-014, ADR-04)
+### 5.1 Descriptor and manifest (G-001 … G-014, ADR-04, ADR-19)
 
 Why: tooling must read a package without compiling it; the app must boot it without parsing anything twice.
+
+Final shapes, built directly in step 5 (ADR-19 revision 2; no old names are kept):
 
 ```go
 package module
 
+// Module is what a package hands to the application: its manifest and its providers.
 type Module interface {
-	Manifest() manifest.Manifest               // parsed once from the embedded module.json
-	Providers() []foundation.ServiceProvider   // ordinary Goravel providers
+	Manifest() manifest.Manifest
+	Providers() []foundation.ServiceProvider
 }
 
-// New builds the usual descriptor. A package's module.go is these lines.
+// New builds the usual descriptor. A package's module.go is this one call.
+// An invalid manifest never panics; boot reports it.
 func New(manifestJSON []byte, providers ...foundation.ServiceProvider) Module
 
+// Configurer is implemented by a provider that adjusts framework configuration before any Register runs.
+type Configurer interface{ Configure(cfg config.Config) error }
+
 // Optional lifecycle. A module implements only what it needs. All must be idempotent.
-type Installer interface{ Install(ctx context.Context) error }               // after first migration
+type Installer interface{ Install(ctx context.Context) error }                   // after first migration
 type Upgrader  interface{ Upgrade(ctx context.Context, from, to Version) error } // after migrations of a new version
-type Remover   interface{ Remove(ctx context.Context) error }                // before unregistering; data stays
+type Remover   interface{ Remove(ctx context.Context) error }                    // before unregistering; data stays
 type Activator interface {
-	Enable(ctx context.Context, tenant scope.TenantID) error
-	Disable(ctx context.Context, tenant scope.TenantID) error
+	Enable(ctx context.Context, tenant scope.TenantID, unit string) error // unit "" = whole tenant
+	Disable(ctx context.Context, tenant scope.TenantID, unit string) error
 }
 type Purger interface{ Purge(ctx context.Context, tenant scope.TenantID, apply bool) (PurgeReport, error) }
+
+// Doctors is the point for diagnostics `module:doctor` runs (for example tenancy's retained-table inspection).
+var Doctors = extension.Define("core.doctors", extension.Options[Doctor]{Key: func(d Doctor) string { return d.Name }})
+
+type Doctor struct {
+	Name string
+	Run  func(ctx context.Context) ([]Finding, error)
+}
 ```
 
 Manifest v2 (`module/manifest`, stdlib only, importable by tooling and by native):
@@ -697,52 +724,94 @@ Boot order: providers are ordered by Goravel's relationship sorter; `module` val
 Why: launcher tiles, settings, permissions, help, search, widgets, events, jobs, data sources, health checks are all "a list of typed items, each owned by a module". One mechanism serves all of them and lets any package add its own.
 
 ```go
+// Layer L0 (kernel/extension), standard library only (ADR-19).
 package extension
 
-// Point is a typed, named list that modules contribute to during Register.
-type Point[T any] struct{ /* name, key func, validate func */ }
+type KeyRule uint8
+
+const (
+	OwnerKeys KeyRule = iota // default: key unique and starting with "<owner>."
+	SharedKeys               // key unique; any module may use any key
+	Unkeyed                  // no key; Options.Key must be nil
+)
 
 type Options[T any] struct {
-	Key      func(T) string             // unique key of an item; empty func = no uniqueness
+	Key      func(T) string                  // required unless Keys == Unkeyed
+	Keys     KeyRule                         // zero value OwnerKeys
 	Validate func(owner string, item T) error
-	Owned    bool                       // true: key must start with "<owner>." (the default)
 }
 
-func Define[T any](name string, opt Options[T]) *Point[T] // name "<owner>.<point>"
+type Descriptor struct {
+	Name     string
+	Keys     KeyRule
+	Key      func(item any) string
+	Validate func(owner string, item any) error
+	Err      error // set when Define got an invalid name or options; reported at boot
+}
 
-// Registrar is what a provider gets for its module during Register.
 type Registrar interface {
 	Owner() string
-	// unexported methods; implemented by module.Registry
+	Contribute(point Descriptor, items []any) // never panics; errors go to the registry
 }
 
-func (p *Point[T]) Name() string
-func (p *Point[T]) Add(r Registrar, items ...T)                 // only during Register; errors are collected, not panics
-func (p *Point[T]) All(src Source) []T                          // dependency order, then registration order
-func (p *Point[T]) Get(src Source, key string) (T, bool)
-func (p *Point[T]) ByOwner(src Source, owner string) []T
+type Contribution struct {
+	Owner string
+	Item  any
+}
 
-type Source interface{ /* implemented by module.Registry; facades.Modules() returns one */ }
+type Source interface {
+	Contributions(point string) []Contribution // dependency order, then registration order
+}
+
+type Point[T any] struct{ d Descriptor }
+
+// Under OwnerKeys the owner "core" may use any reserved owner prefix
+// (core, security, tenancy, units, settings, entitlement, audit, notify, search, files, target, ui).
+func Define[T any](name string, opt Options[T]) *Point[T] // never panics
+func (p *Point[T]) Name() string
+func (p *Point[T]) Descriptor() Descriptor
+func (p *Point[T]) Add(r Registrar, items ...T)
+func (p *Point[T]) All(s Source) []T
+func (p *Point[T]) Get(s Source, key string) (T, bool)
+func (p *Point[T]) ByOwner(s Source, owner string) []T
 ```
 
-Registry (binding `core.modules`, facade `facades.Modules()`):
+The registry is a concrete type, bound per application as `core.modules` (facade `facades.Modules()`):
 
 ```go
 package module
 
-type Registry interface {
-	extension.Source
-	Modules() []Module                       // dependency order
-	Module(key string) (Module, bool)
-	For(key string) extension.Registrar      // used by providers: module.For(app, "invoices")
-	Enabled(ctx context.Context, key string) bool
-	Errors() error                           // every registration and validation error, joined
-}
+type Registry struct{ /* unexported */ }
 
-func For(app foundation.Application, key string) extension.Registrar
+func NewRegistry(modules ...Module) *Registry // core is always the first owner
+
+func (r *Registry) Modules() []Module                                  // dependency order
+func (r *Registry) Module(key string) (Module, bool)
+func (r *Registry) Registrar(owner string) extension.Registrar
+func (r *Registry) Contributions(point string) []extension.Contribution // implements extension.Source
+func (r *Registry) Enabled(ctx context.Context, key string) bool        // entitlement for the tenant and unit in scope
+func (r *Registry) Err() error                                          // every boot problem, joined
+func (r *Registry) Finalize() error                                     // ends boot
+
+func Bind(app foundation.Application, r *Registry)
+func Of(app foundation.Application) (*Registry, error)                   // *errs.Error "core.modules.unavailable"; never panics
+func For(app foundation.Application, owner string) extension.Registrar   // in a provider's Register
 ```
 
-There is no package-level registry. Each application instance has its own, so tests run in parallel (G-022).
+Boot (generated `bootstrap/app.go`):
+
+```go
+registry := module.NewRegistry(Modules()...)
+module.Bind(app, registry)
+// providers: Configure, Register (contributing through module.For), Boot
+if err := registry.Finalize(); err != nil {
+	return err // the application refuses to start and prints every problem
+}
+```
+
+Boot ends when `Finalize` returns. Before that, errors are collected and the application refuses to start; only `Must…` helpers called from bootstrap or `Boot` may panic. After that, nothing in `module`, `kernel/extension` or `subjects` panics; runtime readers use `Of(app)` and fail closed (route ownership unknown → 503; module enablement unknown → disabled).
+
+There is no package-level registry: each application instance has its own, so tests run in parallel (G-022). Step 5 creates every point in the table below with its final item type, even where the mechanism that reads it comes later (ADR-19, decision 7).
 
 Points defined by core:
 
@@ -752,8 +821,13 @@ Points defined by core:
 | `database.ScopedMigrations` | `core.migrations.scoped` | `schema.Migration` | run on each tenant store |
 | `database.Seeders` | `core.seeders` | Goravel `seeder.Seeder` | `db:seed` |
 | `console.Commands` | `core.commands` | Goravel `console.Command` | Artisan |
-| `http.Routes` | `core.routes` | `func(route.Router)` | routing |
-| `http.Middleware` | `core.middleware` | `http.Stage{Before/After Session, Handler}` | pipeline |
+| `pipeline.Routes` | `core.routes` | `func(route.Router)` | routing |
+| `pipeline.Middleware` | `core.middleware` | `pipeline.Stage{When, Handler, Order}` | pipeline |
+| `pipeline.BodyLimits` | `core.body_limits` | `pipeline.BodyLimit{Route, Bytes}` | pipeline |
+| `pipeline.Paths` | `core.paths` | `pipeline.Path{Pattern, Kind}` (static, signed, probe) | pipeline |
+| `observe.SensitiveKeys` | `core.sensitive_keys` | context key (unkeyed) | logging |
+| `module.Doctors` | `core.doctors` | `module.Doctor` | `module:doctor` |
+| `ui.RouteKeys` | `core.ui.route_keys` | `ui.RouteKey{Key, Route}` | sign-in redirects, client routes |
 | `security.PermissionsPoint` | `core.permissions` | `security.Permission` | Gate, catalogue sync |
 | `settings.Definitions` | `core.settings` | `settings.Definition` | reader, settings UI |
 | `entitlement.Features` | `core.features` | `entitlement.Feature` | checker |
@@ -770,7 +844,7 @@ Points defined by core:
 | `notify.Types` | `core.notifications` | `notify.Type{Name, Label}` | notifier |
 | `search.Providers` | `core.search` | `search.Provider` | searcher |
 | `observe.Checks` | `core.health` | `observe.Check` | `/healthz`, `/readyz` |
-| `i18n.Catalogues` | `core.lang` | `fs.FS` | Goravel Lang loader |
+| `i18n.Catalogues` | `core.lang` | `i18n.Catalogue{Namespace, Files fs.FS}` | Goravel Lang loader |
 | `ui.Pages` | `core.ui.pages` | `ui.Module` | UI compiler |
 | `ui.Navigation` | `core.ui.navigation` | `ui.NavItem{Key, Label, Icon, Route, Permission, Group}` | any shell |
 | `ui.Widgets` | `core.ui.widgets` | `ui.WidgetSource{Key, Type, Permission, Load}` | dashboards |
@@ -794,7 +868,7 @@ type Pack struct {
 }
 
 var Packs = extension.Define("payroll.packs", extension.Options[Pack]{
-	Key: func(p Pack) string { return p.Country }, Owned: false,
+	Key: func(p Pack) string { return p.Country }, Keys: extension.SharedKeys,
 })
 
 // in package payroll-cm (a contributor)
@@ -1170,7 +1244,7 @@ func Allows(ctx context.Context, permission string, s ...subject.Ref) (bool, err
 
 No SQL. No import of `http` or `module` internals. Record-level rules use Goravel policies or the `subject` argument.
 
-**`i18n`** (G-140 … G-143): module catalogues (`i18n.Catalogues`, `fs.FS`) are merged into one filesystem given to Goravel through `app.lang_fs`; text is read with `facades.Lang(ctx)`. Core adds `i18n.Resolver` (optional binding `i18n.resolver`) for per-tenant and per-user locale, and CLDR plural categories in `blocks/labels`.
+**`i18n`** (G-140 … G-143): module catalogues (`i18n.Catalogues`, each an `fs.FS` with its namespace) are merged into one filesystem given to Goravel through `app.lang_fs`; text is read with `facades.Lang(ctx)`. Core adds `i18n.Resolver` (optional binding `i18n.resolver`) for per-tenant and per-user locale, and CLDR plural categories in `blocks/labels`.
 
 **`observe`** (G-010, G-133 … G-136, ADR-12):
 
@@ -1231,7 +1305,7 @@ Split of today's flat package (details in `proposed-structure.md`):
 |---|---|
 | `http/respond` | `Error`, `JSON`, `Created`, `NoContent`, `Redirect`, content negotiation |
 | `http/middleware` | scope (identity → tenant → locale), correlation, security headers, CSRF wrapper, body limit, access log |
-| `http/pipeline` | fixed order; reads `http.Middleware` point |
+| `http/pipeline` | fixed order; reads the `pipeline.Middleware`, `BodyLimits`, `Paths` and `Routes` points |
 | `http/server` | timeouts, failure page |
 | `http/session` | database, file and Redis session drivers |
 | `http/form` | flash, old input, validation messages over Goravel validation |
@@ -1295,7 +1369,7 @@ type ShellItem struct {
 }
 
 var (
-	Areas      = extension.Define("ui.areas", extension.Options[AreaDefault]{Key: func(a AreaDefault) string { return a.Name }, Owned: false})
+	Areas      = extension.Define("ui.areas", extension.Options[AreaDefault]{Key: func(a AreaDefault) string { return a.Name }, Keys: extension.SharedKeys})
 	ShellItems = extension.Define("ui.shell_items", extension.Options[ShellItem]{Key: func(i ShellItem) string { return i.Key }})
 )
 ```
