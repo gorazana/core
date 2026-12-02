@@ -166,10 +166,18 @@ func upgradePackageVerificationFixture(t *testing.T) string {
 
 func upgradePackageVerificationTool(t *testing.T) {
 	t.Helper()
+	realGo, err := exec.LookPath("go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("GORAZANA_UPGRADE_REAL_GO", realGo)
 	dir := t.TempDir()
 	source := `package main
-import ("fmt"; "os"; "strings"; "time")
+import ("fmt"; "os"; "os/exec"; "strings"; "time")
 func main() {
+ if len(os.Args) == 3 && os.Args[1] == "env" && os.Args[2] == "GOFLAGS" {
+  out, err := exec.Command(os.Getenv("GORAZANA_UPGRADE_REAL_GO"), "env", "GOFLAGS").Output(); if err != nil { panic(err) }; fmt.Print(string(out)); return
+ }
  if len(os.Args) != 4 || os.Args[2] != "-mod=mod" || os.Args[3] != "./..." { fmt.Fprintln(os.Stderr, "unexpected verification arguments"); os.Exit(2) }
  stage := os.Args[1]
  if stage != "build" && stage != "vet" && stage != "test" { os.Exit(2) }
