@@ -45,7 +45,12 @@ type Descriptor struct {
 	Key      func(item any) string
 	Validate func(owner string, item any) error
 	Err      error // set when Define got an invalid name or options; reported at boot
+	id       *definition // unexported identity, allocated once per Define call
 }
+
+// SameDefinition reports whether both descriptors come from the same Define call.
+// A Descriptor built by hand (nil identity) is never the same as anything, itself included.
+func (d Descriptor) SameDefinition(other Descriptor) bool
 
 type Registrar interface {
 	Owner() string
@@ -76,7 +81,7 @@ Rules:
 
 - `Define` runs in package-level `var` declarations and must not panic (D-5). A bad definition is reported by the registry at boot.
 - Key checks, uniqueness and `Validate` run in `(*module.Registry).Contribute`; errors go to `Registry.Err()`. A contribution after `Finalize` is an error that is logged; it is never a panic.
-- Two `Define` calls with the same name are a boot error.
+- Two `Define` calls with the same name are a boot error. The registry keeps the first descriptor it sees for each name; a later descriptor with that name must satisfy `SameDefinition`, otherwise boot fails with `core.extension.duplicate_point` naming both owners. A descriptor whose identity is nil (built by hand, not by `Define`) fails with `core.extension.undefined_point`. No global state, no `unsafe`, no comparison of function values. (Ruling on PR #12, 2026-12-02.)
 - Under `OwnerKeys`, the owner `core` may use any reserved owner prefix (`core`, `security`, `tenancy`, `units`, `settings`, `entitlement`, `audit`, `notify`, `search`, `files`, `target`, `ui`). A module keyed `invoices` may use only `invoices.`.
 
 ## Decision 2 — `Keys KeyRule`, not `Owned bool` (Q4)

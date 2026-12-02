@@ -747,7 +747,12 @@ type Descriptor struct {
 	Key      func(item any) string
 	Validate func(owner string, item any) error
 	Err      error // set when Define got an invalid name or options; reported at boot
+	id       *definition // unexported identity, allocated once per Define call
 }
+
+// SameDefinition reports whether both descriptors come from the same Define call.
+// A Descriptor built by hand (nil identity) is never the same as anything, itself included.
+func (d Descriptor) SameDefinition(other Descriptor) bool
 
 type Registrar interface {
 	Owner() string
