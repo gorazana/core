@@ -142,7 +142,7 @@ func (a *audit) readPolicy() error {
 	if err = json.Unmarshal(raw, &policy); err != nil {
 		return err
 	}
-	a.frozen = policy.Phase != "additive"
+	a.frozen = policy.Phase == "frozen"
 	return nil
 }
 

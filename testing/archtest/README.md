@@ -3,8 +3,9 @@
 `archtest` implements the 54 core rules (A–H) and nine companion rules (P) in
 [`architecture-tests.md`](../../docs/architecture/architecture-tests.md).
 [`owner-decisions.md`](../../docs/architecture/owner-decisions.md) overrides the
-older release language: A–E are additive; Phase F performs the breaking cutover
-on a `v0.MINOR.0` release. Tags always have three numbers. No v1 tag is authorized.
+older release language: each step builds its final shape, removes the replaced
+API, and updates affected companions together. Every breaking step uses the next
+`v0.MINOR.0` release. Tags always have three numbers. No v1 tag is authorized.
 
 ## Run
 
@@ -32,8 +33,14 @@ metadata, so they cannot hide a dependency on another companion's implementation
 
 Every rule has a JSON baseline. A known violation is identified by rule, path,
 declaration and diagnostic; line numbers are diagnostic only. Duplicate findings
-retain their multiplicity, so adding an identical violation still fails. Fixing a
-known violation never requires adding a replacement entry. H-6 remains advisory;
+retain their multiplicity, so adding an identical violation still fails, except
+for A-5: its identity is the directed top-level package pair. Historical A-5
+occurrence records accept only their existing pairs; another import along an
+accepted pair adds no debt. A new pair that closes a cycle fails once, including
+through nested packages or external tests. Path-specific exceptions are applied
+before choosing a representative source location for each pair. Warning and error
+identities remain distinct for every rule. Fixing a known violation never requires
+adding a replacement entry. H-6 remains advisory;
 P-7 deprecated-name usage is advisory during additive work and becomes an error
 at the freeze.
 
@@ -75,10 +82,60 @@ CI sets `GORAZANA_ARCHTEST_BASE` to the PR base SHA (or the preceding branch pus
 Manual and tag runs select the latest earlier reachable v0 release, excluding
 every tag on the candidate commit. Historical types are compared even when that
 release predates architecture snapshots. Locally, the base defaults to the merge
-base with `origin/main`. Missing history fails closed. The policy file starts in the `additive` phase. Phase F and the later
-freeze must use the owner-authorized upgrade table and an explicit v0 release;
-they cannot be activated by a v1 tag. Budget enforcement belongs to that cutover,
-not to the initial legacy baseline.
+base with `origin/main`. Missing history fails closed.
+
+The policy file uses `migration` until the end-state freeze. G-1 always requires
+snapshots to match the actual declarations. G-2 permits an incompatible API only
+when `api/policy.json` names the next full `v0.MINOR.0` after the latest release
+reachable from the comparison base, and points at that release's rule set:
+
+```json
+{
+  "phase": "migration",
+  "release": "v0.7.0",
+  "upgrade_rules": "internal/upgradepkg/rules/v0.7.0.json"
+}
+```
+
+The example omits the existing budget and freeze fields. It does not select a
+release for this guardrail-only change. A release's upgrade file has an explicit
+envelope and one complete record per semantic API change:
+
+```json
+{
+  "release": "v0.7.0",
+  "rules": [{
+    "id": "step-4-remove-example",
+    "kind": "remove",
+    "package": "github.com/gorazana/core/example",
+    "symbol": "Old",
+    "change": "example: Old: removed",
+    "replacement": "New",
+    "guide": "docs/guide/upgrade.md",
+    "step": 4
+  }]
+}
+```
+
+`change` must exactly match the actual `apidiff` diagnostic, and the same change
+must appear on a new line under a real `Breaking` heading in `CHANGELOG.md`.
+Neither a rule ID nor an otherwise identical rule from any accepted release
+table can be reused as new evidence. History includes all reachable published
+releases, even if an intermediate tree accidentally lost an older table. A different release in the envelope, a
+patch/v1 target, missing history, duplicate IDs, or incomplete records fails.
+On a tag-triggered run, the published tag must equal the declared breaking release.
+Published tables must remain present with the same records in the same order,
+even on a PR with no API changes. JSON formatting may change. Unreleased tables
+remain editable while their release cohort is assembled.
+The CLI consumes these per-release sets in order; its concrete transformations
+and companion PRs belong to each breaking step.
+
+The `frozen` policy requires a full release tag and its immutable recorded commit.
+It cannot return to `migration`, retarget its accepted freeze, or increase its
+accepted budgets. G-3 continues comparing with the latest accepted release, and
+G-5 enforces budgets only at that end state. Historical `additive` and `phase-f`
+policy files are understood when reading accepted Git history; they are not
+current policy modes.
 
 ## Static checks and executable proofs
 
@@ -90,7 +147,7 @@ not to the initial legacy baseline.
 | D-1–D-8 | Mechanism ownership, points, migrations, boundary errors, transaction use, task scope, cache keys and scope handling |
 | E-1–E-5 | Goravel forwarding limits, runners, schedules, commands and accounted shims |
 | F-1–F-8 | Package layout, size, names, grouping, documentation, deprecations, tracked artifacts and fixture placement |
-| G-1–G-5 | API snapshots, additive compatibility, frozen compatibility, protocol snapshots and surface budgets |
+| G-1–G-5 | API snapshots, release-bound migration evidence, frozen compatibility, protocol snapshots and surface budgets |
 | H-1–H-6 | Bounded reads, transactions, raw writes, detached scope, secret fields and injected clocks |
 | P-1–P-9 | Companion boundaries, entrypoints, ownership prefixes, contract suites, scoped models, event catalogues, deprecated imports, layout and manifest drift |
 

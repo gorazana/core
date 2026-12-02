@@ -189,7 +189,28 @@ func (a *audit) exempt(item finding) bool {
 }
 
 func identity(item finding) string {
+	if item.Rule == "A-5" {
+		// The diagnostic contains the canonical directed top-level pair. Paths,
+		// declarations and occurrence counts describe imports, not new cycles.
+		return strings.Join([]string{item.Rule, item.Detail, strconv.FormatBool(item.Warning)}, "\x00")
+	}
 	return strings.Join([]string{item.Rule, item.Path, item.Symbol, item.Detail, strconv.FormatBool(item.Warning)}, "\x00")
+}
+
+func uniqueCyclePairs(items []finding) []finding {
+	result := make([]finding, 0, len(items))
+	seen := map[string]bool{}
+	for _, item := range items {
+		if item.Rule == "A-5" {
+			key := identity(item)
+			if seen[key] {
+				continue
+			}
+			seen[key] = true
+		}
+		result = append(result, item)
+	}
+	return result
 }
 
 func unbaselined(current, baseline []finding) []finding {
@@ -198,7 +219,7 @@ func unbaselined(current, baseline []finding) []finding {
 		counts[identity(item)]++
 	}
 	var result []finding
-	for _, item := range current {
+	for _, item := range uniqueCyclePairs(current) {
 		key := identity(item)
 		if counts[key] > 0 {
 			counts[key]--

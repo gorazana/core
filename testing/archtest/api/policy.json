@@ -1,5 +1,5 @@
 {
-  "phase": "additive",
+  "phase": "migration",
   "freeze_ref": "",
   "budgets": {
     "L-1": 7,
@@ -12,5 +12,5 @@
     "L4": 1877,
     "L5": 44
   },
-  "upgrade_rules": "internal/upgradepkg/rules.json"
+  "upgrade_rules": ""
 }

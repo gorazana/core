@@ -87,6 +87,6 @@ func releaseBaseFixture(t *testing.T) (*audit, string) {
 	if err := os.WriteFile(filepath.Join(current.root, "core.go"), current.files[0].text, 0644); err != nil {
 		t.Fatal(err)
 	}
-	writeSurfaceFixture(t, current, "additive", "")
+	writeSurfaceFixture(t, current, "migration", "")
 	return current, previous
 }
