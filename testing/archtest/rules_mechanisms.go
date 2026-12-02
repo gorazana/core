@@ -17,6 +17,7 @@ func (a *audit) checkMechanisms() {
 		if !f.production || a.layer(f.pkg.PkgPath) == -3 {
 			continue
 		}
+		a.checkLegacyShapes(f)
 		for _, decl := range f.ast.Decls {
 			switch x := decl.(type) {
 			case *ast.GenDecl:
@@ -25,9 +26,8 @@ func (a *audit) checkMechanisms() {
 				}
 				for _, spec := range x.Specs {
 					value := spec.(*ast.ValueSpec)
-					exempt := mechanismPointOrEmbed(f, value)
-					for _, name := range value.Names {
-						if name.IsExported() && !exempt {
+					for i, name := range value.Names {
+						if name.IsExported() && !a.mechanismPointOrEmbed(f, value, i) {
 							a.add("D-1", f, name, "exported package variable is mutable")
 						}
 					}
@@ -104,32 +104,13 @@ func (a *audit) checkMechanisms() {
 	}
 }
 
-func mechanismPointOrEmbed(f *sourceFile, value *ast.ValueSpec) bool {
-	if value.Type != nil {
-		name := portTypeName(f, value.Type)
-		if name == "embed.FS" || strings.Contains(name, "/module/extension.Point[") {
-			return true
-		}
-	}
-	if len(value.Values) != len(value.Names) {
-		return false
-	}
-	for _, expr := range value.Values {
-		call, ok := expr.(*ast.CallExpr)
-		if !ok || !strings.HasSuffix(callName(f, call), "/module/extension.Define") {
-			return false
-		}
-	}
-	return len(value.Values) > 0
-}
-
 func mechanismRegistry(f *sourceFile, expr ast.Expr) bool {
 	call, ok := expr.(*ast.CallExpr)
 	if !ok {
 		return false
 	}
 	name := callName(f, call)
-	if strings.Contains(name, "/module/extension.Define") || strings.HasPrefix(name, "regexp.") {
+	if strings.HasPrefix(name, "regexp.") {
 		return false
 	}
 	bare := name[strings.LastIndex(name, ".")+1:]
@@ -461,4 +442,129 @@ func (a *audit) mechanismRuntimeCalls() map[string]bool {
 func mechanismExceptionPath(pattern, filename string) bool {
 	match, _ := path.Match(pattern, filename)
 	return match || strings.HasSuffix(pattern, "/**") && strings.HasPrefix(filename, strings.TrimSuffix(pattern, "**"))
+}
+
+func (a *audit) checkLegacyShapes(f *sourceFile) {
+	for _, comment := range f.ast.Comments {
+		for _, line := range strings.Split(comment.Text(), "\n") {
+			if strings.HasPrefix(strings.TrimSpace(line), "Deprecated:") {
+				for _, node := range legacyCommentNodes(f, comment) {
+					a.add("D-9", f, node, "deprecation marker retains a legacy shape")
+				}
+				break
+			}
+		}
+	}
+	for _, decl := range f.ast.Decls {
+		switch d := decl.(type) {
+		case *ast.GenDecl:
+			for _, spec := range d.Specs {
+				alias, ok := spec.(*ast.TypeSpec)
+				if !ok || !alias.Assign.IsValid() {
+					continue
+				}
+				obj, ok := legacyReferencedObject(f, alias.Type).(*types.TypeName)
+				if ok && obj.Pkg() != nil && obj.Pkg().Path() != f.pkg.PkgPath {
+					if _, own := a.abfCoreRelative(obj.Pkg().Path()); own {
+						a.add("D-9", f, alias, "type alias forwards another core package: "+obj.Pkg().Path()+"."+obj.Name())
+					}
+				}
+			}
+		case *ast.FuncDecl:
+			if d.Recv != nil || !d.Name.IsExported() {
+				continue
+			}
+			callee := legacyDelegate(f, d)
+			if callee != nil && callee.Pkg() != nil {
+				if _, own := a.abfCoreRelative(callee.Pkg().Path()); own {
+					a.add("D-9", f, d, "exported function forwards unchanged parameters to core function: "+callee.FullName())
+				}
+			}
+		}
+	}
+}
+
+func legacyCommentNodes(f *sourceFile, comment *ast.CommentGroup) []ast.Node {
+	var nodes []ast.Node
+	for _, decl := range f.ast.Decls {
+		switch d := decl.(type) {
+		case *ast.FuncDecl:
+			if d.Doc == comment {
+				nodes = append(nodes, d)
+			}
+		case *ast.GenDecl:
+			for _, spec := range d.Specs {
+				var doc, trailing *ast.CommentGroup
+				switch s := spec.(type) {
+				case *ast.TypeSpec:
+					doc, trailing = s.Doc, s.Comment
+				case *ast.ValueSpec:
+					doc, trailing = s.Doc, s.Comment
+				}
+				if d.Doc == comment || doc == comment || trailing == comment {
+					nodes = append(nodes, spec)
+				}
+			}
+		}
+	}
+	if len(nodes) == 0 {
+		return []ast.Node{comment}
+	}
+	return nodes
+}
+
+// Resolve the referenced declaration, retaining aliases' own package ownership.
+// Composite new shapes are not aliases of a single referenced declaration.
+func legacyReferencedObject(f *sourceFile, expr ast.Expr) types.Object {
+	if f.pkg.TypesInfo == nil {
+		return nil
+	}
+	switch x := ast.Unparen(expr).(type) {
+	case *ast.IndexExpr:
+		return legacyReferencedObject(f, x.X)
+	case *ast.IndexListExpr:
+		return legacyReferencedObject(f, x.X)
+	case *ast.StarExpr:
+		return legacyReferencedObject(f, x.X)
+	case *ast.Ident:
+		return f.pkg.TypesInfo.ObjectOf(x)
+	case *ast.SelectorExpr:
+		return f.pkg.TypesInfo.ObjectOf(x.Sel)
+	}
+	return nil
+}
+
+func legacyDelegate(f *sourceFile, fn *ast.FuncDecl) *types.Func {
+	if fn.Body == nil || len(fn.Body.List) != 1 || f.pkg.TypesInfo == nil {
+		return nil
+	}
+	var expr ast.Expr
+	switch body := fn.Body.List[0].(type) {
+	case *ast.ReturnStmt:
+		if len(body.Results) == 1 {
+			expr = body.Results[0]
+		}
+	case *ast.ExprStmt:
+		expr = body.X
+	}
+	call, ok := ast.Unparen(expr).(*ast.CallExpr)
+	if !ok {
+		return nil
+	}
+	callee, ok := legacyReferencedObject(f, call.Fun).(*types.Func)
+	caller, _ := f.pkg.TypesInfo.ObjectOf(fn.Name).(*types.Func)
+	if !ok || !callee.Exported() || caller == nil || callee == caller {
+		return nil
+	}
+	signature, ok := caller.Type().(*types.Signature)
+	if !ok || len(call.Args) != signature.Params().Len() {
+		return nil
+	}
+	for i, arg := range call.Args {
+		id, ok := ast.Unparen(arg).(*ast.Ident)
+		if !ok || f.pkg.TypesInfo.ObjectOf(id) != signature.Params().At(i) {
+			return nil
+		}
+	}
+	return callee
 }
