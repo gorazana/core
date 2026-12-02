@@ -6,7 +6,7 @@ The canonical destination is [gorazana/records](https://github.com/gorazana/reco
 
 The destination import is merged at [records `7c2bd1af1bf54b523ebc8203fa1547a62993365f`](https://github.com/gorazana/records/commit/7c2bd1af1bf54b523ebc8203fa1547a62993365f), tree `06fafa7d63d1745c79a4a3790adf0cd9c00ed49e`. Every imported remote blob identity, file mode and byte count matched its Core source before this cleanup.
 
-This move closes process-record gap **G-178**. The source copies are removed only after the destination import is published and verified; current architecture decisions and runnable Core fixtures remain in Core. No repository is archived.
+This move closes process-record gap **G-178**. The source copies are removed only after the destination import is published and verified; current architecture decisions and runnable Core fixtures remain in Core. The records move itself did not archive a repository; the separate testbench archive is recorded below.
 
 | Group | Tracked files |
 | --- | ---: |
@@ -189,6 +189,12 @@ The UI relocation candidate is excluded from this change. The complete legacy UI
 
 ### Accepted owner decision
 
-The owner approved moving this relocation to Phase F. That cutover must ship as a `v0.MINOR.0` release with the applicable upgrade rules and companion updates. The general UI hash algorithm remains unchanged during the additive phases.
+The owner approved moving this relocation to Phase F. That cutover must ship as a `v0.MINOR.0` release with the applicable upgrade rules and companion updates. The general UI hash algorithm remains unchanged during P-A. The later [No legacy owner decision](owner-decisions.md) governs the cutover: remove the old paths directly in its breaking 0.x release.
 
-Core file relocations for P-A step 3 are complete under the owner decisions: the records move closes G-178, and both fakeauth and core-v2 live under `testing/fixtures`. The UI named-type relocation remains part of the coordinated Phase F cutover. G-181 remains open: the actual `gorazana/testbench` repository archive is still pending despite the merged notice at `973d698`.
+Core file relocations for P-A step 3 are complete under the owner decisions: the records move closes G-178, and both fakeauth and core-v2 live under `testing/fixtures`. The UI named-type relocation remains part of the coordinated Phase F cutover.
+
+## Testbench archive
+
+On 2026-12-02, [gorazana/testbench](https://github.com/gorazana/testbench) was archived through the existing authenticated owner connection. An independent repository API read confirmed `archived: true`. This closes **G-181**. The earlier notice commit `973d69866910ecc252f7bdf0bfcede4a6047cab4` remains historical notice evidence; the repository setting supplies the actual archive acceptance.
+
+The [continuation record](https://github.com/gorazana/records/blob/6764972dfb705e123a9780acc9cf56dc2a53c900/core/architecture/phase-a/continuation-2026-12-02/README.md) and its [immutable acceptance snapshot](https://github.com/gorazana/records/blob/6764972dfb705e123a9780acc9cf56dc2a53c900/core/architecture/phase-a/continuation-2026-12-02/acceptance-2026-12-02T095340Z.json) preserve the archive result and the separate verification results with their exact source SHAs. The original architecture audit remains a historical snapshot.
