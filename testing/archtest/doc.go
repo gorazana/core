@@ -98,6 +98,9 @@ func (a *audit) activeFindings() []finding {
 			active = append(active, item)
 		}
 	}
+	// Apply path-specific exceptions before selecting a representative import,
+	// so an exempted occurrence cannot hide an unexempted import on the pair.
+	active = uniqueCyclePairs(active)
 	sort.SliceStable(active, func(i, j int) bool { return identity(active[i]) < identity(active[j]) })
 	return active
 }
