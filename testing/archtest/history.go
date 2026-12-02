@@ -178,7 +178,15 @@ func loadHistorical(root, ref string) ([]*packages.Package, string, error) {
 	return pkgs, module, nil
 }
 
-func extractArchive(reader io.Reader, dir string) error {
+func extractArchive(reader io.Reader, dir string) (result error) {
+	defer func() {
+		// A tar EOF can precede Git's final record padding. Consume the whole
+		// pipe, even after a rejected entry, so Git can exit before cmd.Wait.
+		_, err := io.Copy(io.Discard, reader)
+		if result == nil && err != nil {
+			result = fmt.Errorf("drain historical archive: %w", err)
+		}
+	}()
 	tarReader := tar.NewReader(reader)
 	for {
 		header, err := tarReader.Next()
