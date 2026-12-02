@@ -1,0 +1,297 @@
+package upgradepkg
+
+import (
+	"bytes"
+	"fmt"
+	"go/ast"
+	"go/format"
+	"go/parser"
+	"go/token"
+	"go/types"
+	"path"
+	"path/filepath"
+	"sort"
+	"strconv"
+
+	"golang.org/x/tools/go/ast/astutil"
+)
+
+type Source struct {
+	File string
+	Data []byte
+}
+type Edit struct {
+	File          string
+	Before, After []byte
+}
+type Diagnostic struct {
+	Release, RuleID, File, Message, Guide string
+	Line, Column                          int
+}
+
+const scopePath = "github.com/gorazana/core/kernel/scope"
+
+// Plan resolves lexical bindings without loading dependencies. The target API
+// may already have removed a name during a retry; only import identity and local
+// shadowing are needed here. The CLI performs real compilation after each stage.
+func Plan(sources []Source, set RuleSet) ([]Edit, []Diagnostic, error) {
+	edits, reports, err := planSources(sources, set)
+	if err != nil || len(edits) == 0 {
+		return edits, reports, err
+	}
+	// Diagnostics must refer to the files the user will see after import edits
+	// and formatting, not to stale line numbers from the input source.
+	updated := append([]Source(nil), sources...)
+	for i := range updated {
+		for _, edit := range edits {
+			if updated[i].File == edit.File {
+				updated[i].Data = edit.After
+			}
+		}
+	}
+	_, reports, err = planSources(updated, set)
+	return edits, reports, err
+}
+
+func planSources(sources []Source, set RuleSet) ([]Edit, []Diagnostic, error) {
+	if len(set.Rules) == 0 {
+		return nil, nil, nil
+	}
+	fset := token.NewFileSet()
+	parsed := make(map[string]*ast.File)
+	groups := make(map[string][]*ast.File)
+	reserved := make(map[string]bool)
+	for _, source := range sources {
+		file, err := parser.ParseFile(fset, source.File, source.Data, parser.ParseComments|parser.SkipObjectResolution)
+		if err != nil {
+			return nil, nil, err
+		}
+		parsed[source.File] = file
+		group := filepath.Dir(source.File) + "/" + file.Name.Name
+		groups[group] = append(groups[group], file)
+		ast.Inspect(file, func(node ast.Node) bool {
+			if id, ok := node.(*ast.Ident); ok {
+				reserved[id.Name] = true
+			}
+			return true
+		})
+	}
+	info := &types.Info{
+		Uses:      make(map[*ast.Ident]types.Object),
+		Defs:      make(map[*ast.Ident]types.Object),
+		Implicits: make(map[ast.Node]types.Object),
+		Scopes:    make(map[ast.Node]*types.Scope),
+	}
+	imports := bindingImporter{rules: set.Rules, packages: make(map[string]*types.Package)}
+	config := types.Config{Importer: imports, Error: func(error) {}}
+	for group, files := range groups {
+		_, _ = config.Check(group, fset, files, info)
+	}
+	var edits []Edit
+	var reports []Diagnostic
+	for _, source := range sources {
+		after, diagnostics, err := rewriteSource(fset, parsed[source.File], info, reserved, source, set)
+		if err != nil {
+			return nil, nil, err
+		}
+		reports = append(reports, diagnostics...)
+		if !bytes.Equal(source.Data, after) {
+			edits = append(edits, Edit{source.File, source.Data, after})
+		}
+	}
+	sort.Slice(reports, func(i, j int) bool {
+		a, b := reports[i], reports[j]
+		if a.File != b.File {
+			return a.File < b.File
+		}
+		if a.Line != b.Line {
+			return a.Line < b.Line
+		}
+		if a.Column != b.Column {
+			return a.Column < b.Column
+		}
+		return a.RuleID < b.RuleID
+	})
+	return edits, reports, nil
+}
+
+// Empty dependency packages are sufficient to resolve package qualifiers and
+// local declarations. Known removed names also identify dot-imported references;
+// they are always reported rather than rewritten.
+type bindingImporter struct {
+	rules    []Rule
+	packages map[string]*types.Package
+}
+
+func (i bindingImporter) Import(importPath string) (*types.Package, error) {
+	if pkg := i.packages[importPath]; pkg != nil {
+		return pkg, nil
+	}
+	pkg := types.NewPackage(importPath, path.Base(importPath))
+	for _, rule := range i.rules {
+		if rule.Package == importPath {
+			pkg.Scope().Insert(types.NewVar(token.NoPos, pkg, rule.Symbol, types.Typ[types.Invalid]))
+		}
+	}
+	pkg.MarkComplete()
+	i.packages[importPath] = pkg
+	return pkg, nil
+}
+
+type sourceChange struct {
+	start, end int
+	text       string
+}
+
+func rewriteSource(fset *token.FileSet, file *ast.File, info *types.Info, reserved map[string]bool, source Source, set RuleSet) ([]byte, []Diagnostic, error) {
+	rules := make(map[string]Rule)
+	for _, rule := range set.Rules {
+		rules[rule.Package+"."+rule.Symbol] = rule
+	}
+	calls := make(map[*ast.SelectorExpr]*ast.CallExpr)
+	discarded := make(map[*ast.CallExpr]bool)
+	selectors := make(map[*ast.Ident]bool)
+	ast.Inspect(file, func(node ast.Node) bool {
+		switch node := node.(type) {
+		case *ast.GoStmt:
+			discarded[node.Call] = true
+		case *ast.DeferStmt:
+			discarded[node.Call] = true
+		case *ast.ExprStmt:
+			if call, ok := ast.Unparen(node.X).(*ast.CallExpr); ok {
+				discarded[call] = true
+			}
+		}
+		if selector, ok := node.(*ast.SelectorExpr); ok {
+			selectors[selector.Sel] = true
+		}
+		if call, ok := node.(*ast.CallExpr); ok {
+			if selector, ok := call.Fun.(*ast.SelectorExpr); ok {
+				calls[selector] = call
+			}
+		}
+		return true
+	})
+	alias, existing := "scope", false
+	for _, spec := range file.Imports {
+		importPath, _ := strconv.Unquote(spec.Path.Value)
+		if importPath == scopePath {
+			existing = true
+			if spec.Name != nil {
+				alias = spec.Name.Name
+			}
+		}
+	}
+	if !existing {
+		for n := 2; reserved[alias]; n++ {
+			alias = fmt.Sprintf("scope%d", n)
+		}
+	}
+	var changes []sourceChange
+	var reports []Diagnostic
+	rewritten := make(map[*ast.Ident]bool)
+	report := func(node ast.Node, rule Rule) {
+		pos := fset.PositionFor(node.Pos(), false)
+		reports = append(reports, Diagnostic{Release: set.Release, RuleID: rule.ID, File: source.File, Line: pos.Line, Column: pos.Column, Message: "manual update of " + rule.Symbol + ": " + rule.Replacement, Guide: rule.Guide})
+	}
+	change := func(start, end token.Pos, text string) {
+		changes = append(changes, sourceChange{fset.PositionFor(start, false).Offset, fset.PositionFor(end, false).Offset, text})
+	}
+	ast.Inspect(file, func(node ast.Node) bool {
+		switch node := node.(type) {
+		case *ast.SelectorExpr:
+			id, ok := node.X.(*ast.Ident)
+			if !ok {
+				break
+			}
+			pkg, ok := info.Uses[id].(*types.PkgName)
+			if !ok {
+				break
+			}
+			rule, found := rules[pkg.Imported().Path()+"."+node.Sel.Name]
+			if !found {
+				break
+			}
+			call := calls[node]
+			usable := alias != "." && alias != "_"
+			if existing && usable {
+				scope := info.Scopes[file].Innermost(node.Pos())
+				_, object := scope.LookupParent(alias, node.Pos())
+				binding, ok := object.(*types.PkgName)
+				usable = ok && binding.Imported().Path() == scopePath
+			}
+			if rule.Kind != "call-rewrite" || call == nil || discarded[call] || len(call.Args) != 1 || call.Ellipsis.IsValid() || !usable {
+				report(node, rule)
+				break
+			}
+			change(id.Pos(), id.End(), alias)
+			change(node.Sel.Pos(), node.Sel.End(), "From")
+			change(call.End(), call.End(), ".Correlation")
+			rewritten[id] = true
+		case *ast.Ident:
+			if selectors[node] {
+				break
+			}
+			object := info.Uses[node]
+			if object == nil || object.Pkg() == nil {
+				break
+			}
+			if rule, found := rules[object.Pkg().Path()+"."+node.Name]; found {
+				report(node, rule)
+			}
+		}
+		return true
+	})
+	if len(changes) == 0 {
+		return source.Data, reports, nil
+	}
+	sort.Slice(changes, func(i, j int) bool { return changes[i].start > changes[j].start })
+	updated := bytes.Clone(source.Data)
+	for _, edit := range changes {
+		updated = append(updated[:edit.start], append([]byte(edit.text), updated[edit.end:]...)...)
+	}
+	result, err := parser.ParseFile(fset, source.File, updated, parser.ParseComments)
+	if err != nil {
+		return nil, nil, err
+	}
+	if !existing {
+		name := alias
+		if name == "scope" {
+			name = ""
+		}
+		astutil.AddNamedImport(fset, result, name, scopePath)
+	}
+	for _, spec := range file.Imports {
+		importPath, _ := strconv.Unquote(spec.Path.Value)
+		binding := info.Implicits[spec]
+		if spec.Name != nil {
+			binding = info.Defs[spec.Name]
+		}
+		if binding == nil {
+			continue
+		}
+		used, changed := false, false
+		for id, object := range info.Uses {
+			if object != binding {
+				continue
+			}
+			if rewritten[id] {
+				changed = true
+			} else {
+				used = true
+			}
+		}
+		if changed && !used {
+			name := ""
+			if spec.Name != nil {
+				name = spec.Name.Name
+			}
+			astutil.DeleteNamedImport(fset, result, name, importPath)
+		}
+	}
+	var buffer bytes.Buffer
+	if err := format.Node(&buffer, fset, result); err != nil {
+		return nil, nil, err
+	}
+	return buffer.Bytes(), reports, nil
+}

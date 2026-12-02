@@ -1,0 +1,15 @@
+# Versioned package upgrades
+
+Each breaking 0.x release adds `v0.MINOR.0.json` here. The JSON envelope has
+`release` and `rules`; each record has `id`, `kind`, `package`, `symbol`, `change`,
+`replacement`, `guide`, and `step`. `change` is the exact API diff message used
+by G-2. Published tables remain available and keep their semantic records and
+order so an older third-party package can apply every intervening release.
+
+The CLI currently executes the exact `http.CorrelationID(ctx)` call rewrite.
+`remove` records identify references that need the linked manual migration.
+Unsupported rule kinds fail explicitly; replacement text is not executable code.
+
+Release tables land together with the API removals they cover. An empty catalog
+does not authorize a future minor upgrade. Test fixtures exercise the engine
+without publishing a release table early.
