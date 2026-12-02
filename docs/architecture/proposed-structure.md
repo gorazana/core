@@ -12,14 +12,15 @@ core/                                    core/
 ├── authz/                               ├── kernel/                 L0  stdlib only
 │   └── permissionset/                   │   ├── errs/
 ├── blocks/                              │   ├── scope/
-│   ├── fields/ labels/ money/           │   └── subject/
-│   ├── payaccount/ rules/               ├── blocks/                 L0  value blocks
+│   ├── fields/ labels/ money/           │   ├── extension/          typed extension points (ADR-19)
+│   ├── payaccount/ rules/               │   └── subject/
+│                                        ├── blocks/                 L0  value blocks
 ├── brand/                               │   ├── fields/ labels/ money/ rules/
 ├── cmd/gorazana/                        │   └── regional/
 ├── console/                             ├── contracts/              L1  ports core declares
 │   ├── moduletools/                     │   ├── security/   (+fake, contracttest)
 │   │   ├── catalogue/ moduleops/        │   ├── tenancy/    (+fake, contracttest)
-│   ├── units/      (+fake, contracttest)
+│   │                                    │   ├── units/      (+fake, contracttest)
 │   │   ├── purge/ scaffold/ setup/      │   ├── settings/   (+fake)
 │   └── supervise/                       │   ├── entitlement/(+fake)
 ├── contracts/        (36 files)         │   ├── audit/      (+fake)
@@ -27,8 +28,9 @@ core/                                    core/
 │   ├── pipelines/ services/ teaching/   │   ├── search/     (+fake)
 ├── database/                            │   └── files/      (+fake, contracttest)
 │   └── migrations/                      ├── module/                 L2  descriptor, registry, lifecycle
-├── docs/                                │   ├── extension/          generic extension points
+├── docs/                                │   ├── (registry, capabilities, lifecycle)
 ├── domain/                              │   └── manifest/           module.json v2 (stdlib only)
+│                                        ├── subjects/               L3  subject registry implementation
 ├── facades/          (32 files)         ├── database/               L3  resilient, scoped persistence
 ├── fieldstore/                          │   └── migrations/
 ├── filesystem/                          ├── events/                 L3  outbox, inbox, relay, catalogue
@@ -101,8 +103,9 @@ Surface lists the exported identifiers a package author uses. Anything not liste
 | `contracts/notify` | Tell people something happened | `Notifier`, `Notice`, `Type`, `Types` |
 | `contracts/search` | Find records across modules | `Provider`, `Providers`, `Searcher`, `Query`, `Hit` |
 | `contracts/files` | Attach files to any record | `Attachments`, `Upload`, `File` |
-| `module` | Describe, order, validate and expose installed modules | `Module`, `New`, `Registry`, `For`, `Installer`, `Upgrader`, `Remover`, `Activator`, `Purger`, `PurgeReport`, `Version` |
-| `module/extension` | Typed extension points | `Point`, `Define`, `Options`, `Registrar`, `Source` |
+| `module` | Describe, order, validate and expose installed modules | `Module`, `Described` (until F), `Package`, `New`, `Registry`, `Modules`, `Bind`, `Of`, `For`, `Installer`, `Upgrader`, `Remover`, `Activator`, `Purger`, `PurgeReport`, `Version` |
+| `kernel/extension` | Typed extension points (L0, stdlib only; ADR-19) | `Point`, `Define`, `Options`, `KeyRule`, `Descriptor`, `Registrar`, `Contribution`, `Source` |
+| `subjects` | Implementation of `subject.Registry` (L3), bound as `core.subjects` | `Register` |
 | `module/manifest` | Read and validate `module.json` | `Manifest`, `Capability`, `Requirement`, `Decode`, `Validate`, `Schema` |
 | `database` | Resilient connections and tenant-scoped access | `DB`, `Tx`, `Scoped`, `Installation`, `Owned`, `TenantKey`, `Keyset`, `Page`, `Migrations`, `ScopedMigrations`, `Seeders`, driver and schema helpers as today |
 | `events` | Integration events: publish, deliver, retry, replay | `Definition`, `Event`, `Envelope`, `Decode`, `Publisher`, `Listener`, `Mode`, `DeadPolicy`, `Deleted`, `Catalogue`, `Listeners` |
@@ -241,12 +244,12 @@ Actions: **keep** (same place), **move** (new path, same content), **merge**, **
 
 | Current | Action | New place | Reason |
 |---|---|---|---|
-| `registry.go` | split | `module/registry.go` (modules, order, validation), `module/extension/*` (generic store) | 38 fields → one map |
+| `registry.go` | split | `module/registry.go` (modules, order, validation, point storage implementing `extension.Registrar`/`Source`); point type in `kernel/extension` | 38 fields → one map |
 | `module.go` (wrappers) | delete | — | `Point.Add` replaces them |
 | `definition.go` | reshape | `module/module.go` (`Module`, `New`, lifecycle interfaces) | Descriptor is manifest + providers |
 | `catalogue.go`, `core_metadata.go`, `target_metadata.go`, `version.go` | merge | `module/manifest` | One source of truth |
 | `collect.go` | merge | `http/pipeline` (reads `http.Middleware` point) | HTTP inputs are a point |
-| `frozen.go` | keep | `module/extension/frozen.go` | Still needed |
+| `frozen.go` | keep | `module/frozen.go` | Still needed |
 | `dependencies.go`, `provider_bindings.go` | merge | `module/capabilities.go` | Versioned capability graph |
 | `ownership.go`, `route_ownership.go`, `names.go`, `registered_names.go`, `named_routes.go` | merge, slim | `module/ownership.go`, `module/names.go` | Remove named-module special cases |
 | `entitlements.go` | split | `Enabled` → `module`; features → `contracts/entitlement` | — |

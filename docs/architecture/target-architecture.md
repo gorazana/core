@@ -19,16 +19,18 @@ Imports go down only. An architecture test enforces the table (`architecture-tes
 
 | Layer | Packages | May import |
 |---|---|---|
-| L0 kernel | `kernel/errs`, `kernel/scope`, `kernel/subject`, `blocks/*` | Go standard library, `golang.org/x/text` |
+| L0 kernel | `kernel/errs`, `kernel/scope`, `kernel/extension`, `kernel/subject`, `blocks/*` | Go standard library, `golang.org/x/text`; inside L0 only the approved peers below |
 | L1 ports | `contracts/security`, `contracts/tenancy`, `contracts/settings`, `contracts/entitlement`, `contracts/audit`, `contracts/notify`, `contracts/search`, `contracts/files` | L0 |
-| L2 module kernel | `module`, `module/manifest`, `module/extension` | L0, L1, Goravel `contracts/*` |
-| L3 mechanisms | `database`, `events`, `jobs`, `data`, `storage`, `authz`, `i18n`, `observe`, `target`, `ui`, `requestcontext`, `requestmemo` | L0–L2, Goravel |
+| L2 module kernel | `module`, `module/manifest` | L0, L1, Goravel `contracts/*` |
+| L3 mechanisms | `subjects`, `database`, `events`, `jobs`, `data`, `storage`, `authz`, `i18n`, `observe`, `target`, `ui`, `requestcontext`, `requestmemo` | L0–L2, Goravel |
 | L4 delivery | `http/*`, `ui/transport`, `console` | L0–L3, Goravel |
 | L5 composition | `providers`, `facades` | everything above |
 | Tooling | `cmd/gorazana`, `internal/*` | L0, `module/manifest`; never L3–L5 at runtime |
 | Testing | `testing/*` | anything |
 
 `ui` (the page contract) imports only L0. It sits in L3 because `module` must not depend on it.
+
+Same-layer imports (ADR-19): inside L0, `kernel/errs` → `kernel/scope` → `kernel/extension` → `kernel/subject`, each importing only earlier ones; `blocks/fields` → `blocks/rules`. No other same-layer edge is allowed without a new `peers` entry in `layers.yaml`.
 
 ## 3. Kernel (L0)
 
@@ -211,9 +213,16 @@ type Usage struct {
 }
 ```
 
-Extension points (defined in `module`, section 5): `subject.Types` (`core.subjects`), `subject.References` (`core.references`).
+Extension points, defined here in L0 with `kernel/extension` (ADR-19):
 
-Service (binding `core.subjects`, facade `facades.Subjects()`):
+```go
+var (
+	Types      = extension.Define[Type]("core.subjects", extension.Options[Type]{Key: func(t Type) string { return t.Kind }})
+	References = extension.Define[Reference]("core.references", extension.Options[Reference]{Key: func(r Reference) string { return r.Name }})
+)
+```
+
+Service interface (declared here; implemented by the L3 package `subjects`, bound as `core.subjects`, facade `facades.Subjects()`; fake in `testing/fakes`):
 
 ```go
 type Registry interface {
@@ -221,8 +230,11 @@ type Registry interface {
 	Describe(ctx context.Context, refs ...Ref) ([]Summary, error) // batches per kind; hides what CanView denies
 	Usages(ctx context.Context, ref Ref) ([]Usage, error)
 	Guard(ctx context.Context, ref Ref) error // errs.Conflict "core.subject.in_use" when any Usage.Count > 0
+	UnitOf(ctx context.Context, ref Ref) (string, error) // through Type.UnitOf; "" = tenant-wide
 }
 ```
+
+`Ref.String()` is `module.type:id@tenant`; `Ref.Local()` drops `@tenant` and is the form stored in `Scope.Unit` and in unit columns. `Parse` accepts both.
 
 Module view — own a type, guard a delete, announce it:
 
@@ -457,7 +469,7 @@ type Level struct {
 	Current func(ctx context.Context) (id string, ok bool) // which instance applies to the caller
 }
 
-var Levels = extension.Define("settings.levels", extension.Options[Level]{Key: func(l Level) string { return l.Name }, Owned: false})
+var Levels = extension.Define("settings.levels", extension.Options[Level]{Key: func(l Level) string { return l.Name }, Keys: extension.SharedKeys})
 
 type Definition struct {
 	Key      string   // "<module>.<name>"
@@ -592,20 +604,24 @@ Not core ports (moved out): calendar, CMS, comments, directory, documentation, m
 
 ## 5. Module kernel (L2)
 
-### 5.1 Descriptor and manifest (G-001 … G-014, ADR-04)
+### 5.1 Descriptor and manifest (G-001 … G-014, ADR-04, ADR-19)
 
 Why: tooling must read a package without compiling it; the app must boot it without parsing anything twice.
+
+Final shape after phase F. No exported name changes meaning on the way; ADR-19 has the full before/after table.
 
 ```go
 package module
 
 type Module interface {
-	Manifest() manifest.Manifest               // parsed once from the embedded module.json
-	Providers() []foundation.ServiceProvider   // ordinary Goravel providers
+	Name() string                            // == Manifest().Key
+	Manifest() manifest.Manifest             // parsed once from the embedded module.json
+	Providers() []foundation.ServiceProvider // ordinary Goravel providers
 }
 
-// New builds the usual descriptor. A package's module.go is these lines.
-func New(manifestJSON []byte, providers ...foundation.ServiceProvider) Module
+// Package builds the usual descriptor. A package's module.go is this one call.
+// An invalid manifest never panics; boot validation reports it.
+func Package(manifestJSON []byte, providers ...foundation.ServiceProvider) Module
 
 // Optional lifecycle. A module implements only what it needs. All must be idempotent.
 type Installer interface{ Install(ctx context.Context) error }               // after first migration
@@ -617,6 +633,8 @@ type Activator interface {
 }
 type Purger interface{ Purge(ctx context.Context, tenant scope.TenantID, apply bool) (PurgeReport, error) }
 ```
+
+Transitional (steps 7 … F): `Module` keeps today's two methods (`Name`, `Providers`); `Manifest()` comes from the optional interface `Described`, which `Package` and the schema 1 `Definition` both implement. `module.New(owners ...string) *Registry` keeps its meaning as the registry constructor.
 
 Manifest v2 (`module/manifest`, stdlib only, importable by tooling and by native):
 
@@ -697,52 +715,82 @@ Boot order: providers are ordered by Goravel's relationship sorter; `module` val
 Why: launcher tiles, settings, permissions, help, search, widgets, events, jobs, data sources, health checks are all "a list of typed items, each owned by a module". One mechanism serves all of them and lets any package add its own.
 
 ```go
+// Layer L0 (kernel/extension), standard library only (ADR-19).
 package extension
 
-// Point is a typed, named list that modules contribute to during Register.
-type Point[T any] struct{ /* name, key func, validate func */ }
+type KeyRule uint8
+
+const (
+	OwnerKeys KeyRule = iota // default: key unique and starting with "<owner>."
+	SharedKeys               // key unique; any module may use any key
+	Unkeyed                  // no key; Options.Key must be nil
+)
 
 type Options[T any] struct {
-	Key      func(T) string             // unique key of an item; empty func = no uniqueness
+	Key      func(T) string                  // required unless Keys == Unkeyed
+	Keys     KeyRule                         // zero value OwnerKeys
 	Validate func(owner string, item T) error
-	Owned    bool                       // true: key must start with "<owner>." (the default)
 }
 
-func Define[T any](name string, opt Options[T]) *Point[T] // name "<owner>.<point>"
+type Descriptor struct {
+	Name     string
+	Keys     KeyRule
+	Key      func(item any) string
+	Validate func(owner string, item any) error
+	Err      error // set when Define got an invalid name or options; reported at boot
+}
 
-// Registrar is what a provider gets for its module during Register.
 type Registrar interface {
 	Owner() string
-	// unexported methods; implemented by module.Registry
+	Contribute(point Descriptor, items []any) // never panics; errors go to the registry
 }
 
-func (p *Point[T]) Name() string
-func (p *Point[T]) Add(r Registrar, items ...T)                 // only during Register; errors are collected, not panics
-func (p *Point[T]) All(src Source) []T                          // dependency order, then registration order
-func (p *Point[T]) Get(src Source, key string) (T, bool)
-func (p *Point[T]) ByOwner(src Source, owner string) []T
+type Contribution struct {
+	Owner string
+	Item  any
+}
 
-type Source interface{ /* implemented by module.Registry; facades.Modules() returns one */ }
+type Source interface {
+	Contributions(point string) []Contribution // dependency order, then registration order
+}
+
+type Point[T any] struct{ d Descriptor }
+
+// Under OwnerKeys the owner "core" may use any reserved owner prefix
+// (core, security, tenancy, units, settings, entitlement, audit, notify, search, files, target, ui).
+func Define[T any](name string, opt Options[T]) *Point[T] // never panics
+func (p *Point[T]) Name() string
+func (p *Point[T]) Descriptor() Descriptor
+func (p *Point[T]) Add(r Registrar, items ...T)
+func (p *Point[T]) All(s Source) []T
+func (p *Point[T]) Get(s Source, key string) (T, bool)
+func (p *Point[T]) ByOwner(s Source, owner string) []T
 ```
 
-Registry (binding `core.modules`, facade `facades.Modules()`):
+The registry (binding `core.modules`, facade `facades.Modules()`) stays the concrete `*module.Registry`; consumers see it through an interface:
 
 ```go
 package module
 
-type Registry interface {
+type Modules interface {
 	extension.Source
-	Modules() []Module                       // dependency order
+	Modules() []Module
 	Module(key string) (Module, bool)
-	For(key string) extension.Registrar      // used by providers: module.For(app, "invoices")
+	Registrar(owner string) extension.Registrar
 	Enabled(ctx context.Context, key string) bool
-	Errors() error                           // every registration and validation error, joined
+	Err() error // every registration and validation error, joined
 }
 
-func For(app foundation.Application, key string) extension.Registrar
+func New(owners ...string) *Registry                                    // unchanged
+func Bind(app foundation.Application, r *Registry)                       // CoreProvider.Register: Bind(app, Current())
+func Of(app foundation.Application) (*Registry, error)                    // *errs.Error "core.modules.unavailable"; no panic
+func For(app foundation.Application, owner string) extension.Registrar    // used in provider Register
+func Current() *Registry                                                  // Deprecated (removed at F): process default pointer; never touches a container
 ```
 
-There is no package-level registry. Each application instance has its own, so tests run in parallel (G-022).
+Boot ends when `Finalize` returns. Before that, errors are collected in `Err()` and the application refuses to start; only `Must…` helpers called from bootstrap or `Boot` may panic. After that, nothing in `module` or `kernel/extension` panics; new APIs return `*errs.Error` and callers fail closed. Core's own runtime reads keep using `Current()` until F so unchanged companions stay green; at F they move to `Of(app)` (ADR-19, decision 5).
+
+After F there is no package-level registry: each application instance has its own, so tests run in parallel (G-022). Before F, new-style code and `testing/fakes.App` already get isolation through `Of`, `For` and `Bind`; legacy package-level helpers use the single process default.
 
 Points defined by core:
 
@@ -794,7 +842,7 @@ type Pack struct {
 }
 
 var Packs = extension.Define("payroll.packs", extension.Options[Pack]{
-	Key: func(p Pack) string { return p.Country }, Owned: false,
+	Key: func(p Pack) string { return p.Country }, Keys: extension.SharedKeys,
 })
 
 // in package payroll-cm (a contributor)
@@ -1295,7 +1343,7 @@ type ShellItem struct {
 }
 
 var (
-	Areas      = extension.Define("ui.areas", extension.Options[AreaDefault]{Key: func(a AreaDefault) string { return a.Name }, Owned: false})
+	Areas      = extension.Define("ui.areas", extension.Options[AreaDefault]{Key: func(a AreaDefault) string { return a.Name }, Keys: extension.SharedKeys})
 	ShellItems = extension.Define("ui.shell_items", extension.Options[ShellItem]{Key: func(i ShellItem) string { return i.Key }})
 )
 ```

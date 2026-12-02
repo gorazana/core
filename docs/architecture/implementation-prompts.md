@@ -76,23 +76,34 @@ section 5 of architecture-tests.md, and no existing test changed behaviour.
 ```text
 Branch: impl/b-kernel. Steps 4–7. R-07 (add only), R-03, R-04, R-05. ADR-02, 03, 04, 05, 09.
 
-4. Add kernel/errs, kernel/scope, kernel/subject exactly as target-architecture.md §3.
-   The HTTP pipeline also writes scope.Scope (tenant from the existing tenant
-   scope, actor from the current identity, correlation id, locale) so old and new
-   readers both work.
-5. Add module/extension (Point[T], Define, Options, Registrar, Source). Store all registry
-   data as points; bind the registry as "core.modules"; module.Current() returns the
-   bound instance; every module.X(owner, …) becomes a one-line call to its point.
-   Validate() returns all errors joined. Remove the package-level registry only behind
-   the deprecated wrapper; tests must be able to run two apps in parallel.
+Read adr/19-phase-b-shapes.md first: it corrects target §2, §3.3, §5.1 and §5.3 and
+wins over them.
+
+4. Add kernel/errs, kernel/scope, kernel/extension and kernel/subject (values, Registry
+   interface, the points subject.Types and subject.References) as target §3 and ADR-19.
+   Add the layers.yaml peers of ADR-19 decision 6 (and nothing else). The HTTP pipeline
+   also writes scope.Scope (tenant from the existing tenant scope, actor from the current
+   identity, correlation id, locale) so old and new readers both work. A-5: new imports
+   along an already-baselined top-level pair are not new findings (C2 implements the
+   pair-keyed check; do not edit baselines).
+5. *Registry implements extension.Registrar, extension.Source and module.Modules; one
+   map stores every point; add Bind, Of, For. CoreProvider.Register calls
+   Bind(app, Current()). Current() and Reset() keep returning/replacing the process
+   default pointer and never call Make or Instance; no lazy adoption, no mutex. Every
+   module.X(owner, …) becomes a one-line call to its point. Err() returns all errors;
+   nothing panics after Finalize. Add package subjects (L3) implementing subject.Registry,
+   bound as core.subjects. testing/fakes.App binds a fresh registry per test, so tests
+   using the new API run in parallel. Core runtime reads stay on Current() until step 24.
 6. Capabilities: versions on provided bindings (default 1.0), requires with ranges and
    optional flag, singular selection from config, all problems reported before boot.
-7. module/manifest (stdlib only) reading schema 1 and 2 into one type; module.New(json,
-   providers...); lock records observed contributions; drift check at boot when not in
+7. module/manifest (stdlib only) reading schema 1 and 2 into one type;
+   module.Package(json, providers...) and the optional Described interface (Definition
+   implements it); lock records observed contributions; drift check at boot when not in
    production; JSON Schema generated from the Go type with a parity test.
 
 Done when: defender, tenancy and native build and pass unchanged against this branch
-(core CI "packages" job), and the new packages have no architecture-rule violations.
+(core CI "packages" job and the standalone companion suites, with no companion fixture
+change), and the new packages have no architecture-rule violations.
 ```
 
 ### P-C1 Events (step 8)
@@ -101,7 +112,7 @@ Done when: defender, tenancy and native build and pass unchanged against this br
 Branch: impl/c-events. Step 8. R-09. ADR-08. Gaps G-050 … G-059, G-062.
 
 Implement the events package of target-architecture.md §6.2: catalogue and listener
-points, Publisher bound as "core.events" (publish only inside a transaction), migrations
+points (kernel/extension), the minimal database.Tx of ADR-19 decision 7, Publisher bound as "core.events" (publish only inside a transaction), migrations
 for core_events and core_event_deliveries (SQLite and PostgreSQL), relay as a Goravel
 runner plus an OnOneServer schedule tick, delivery as a Goravel queue job, ordering per
 listener and subject (FOR UPDATE SKIP LOCKED on PostgreSQL), retries with backoff,
@@ -120,7 +131,9 @@ delivery released by events:retry.
 ```text
 Branch: impl/c-jobs-observe. Steps 9 and 11. R-11, R-14. ADR-10, ADR-12.
 
-9. jobs package (§6.3): definitions and tasks registered into Goravel queue and schedule;
+9. jobs package (§6.3; prerequisites as ADR-19 decision 7: EachTenant walks
+   contracts.TenantOperations/TenantPages until step 15, and the worker starts through
+   target.JobRunners until step 21): definitions and tasks registered into Goravel queue and schedule;
    Dispatch and Handler carry scope and idempotency (table core_idempotency); errs kinds
    map to ShouldRetry; EachTenant tasks page through tenants; every task
    OnOneServer; target runs the Goravel worker as a runner when the mode has the
