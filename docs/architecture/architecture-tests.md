@@ -62,7 +62,7 @@ Current violations these would report: `contracts → workspace/domain`, `module
 | D-2 | No package-level registry: `var x = New…()` holding registrations is forbidden; registrations go through `extension.Point` | AST with allow-list for `sync.Pool` and compiled regexps |
 | D-3 | No `func init()` with side effects in non-test code | AST |
 | D-4 | Errors returned across a package boundary in L3–L5 are `*errs.Error` or wrapped by it; `errors.New` at an exported return site is reported | SSA-light: return statements in exported functions |
-| D-5 | `os.Exit` only in `cmd/*`; `panic` only in `Must…` helpers called during boot (boot ends when `module.Finalize` returns). `module.Of`, `module.For`, `extension.Define`, `(*Registry).Contribute` and the `subjects` package contain no panic (ADR-19) | AST |
+| D-5 | `os.Exit` only in `cmd/*`; `panic` only in `Must…` helpers called during boot (boot ends when `(*module.Registry).Finalize` returns). `module.Of`, `module.For`, `extension.Define`, `(*Registry).Contribute` and the `subjects` package contain no panic (ADR-19) | AST |
 | D-6 | Context values: only `kernel/scope`, `requestmemo` and `authz/permissionset` may call `context.WithValue` | AST |
 | D-7 | Cache keys for scoped data are built with `scope.CacheKey` | Calls to Goravel cache `Put/Get/Remember…` whose key argument is not a `scope.CacheKey(…)` call are reported |
 | D-8 | Every write of an integration event goes through `events.Publisher.Publish` with a transaction; no direct insert into `core_events` outside `events` | String and call scan |
