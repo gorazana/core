@@ -9,6 +9,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
+	"strconv"
 	"strings"
 
 	"golang.org/x/mod/semver"
@@ -118,22 +120,150 @@ func validateFreezePin(root, base string, policy surfacePolicy) error {
 }
 
 func latestReleaseTag(root, base string) (string, error) {
+	tags, err := reachableReleaseTags(root, base)
+	if err != nil {
+		return "", err
+	}
+	if len(tags) == 0 {
+		return "", fmt.Errorf("API comparison needs the latest reachable v0.MINOR.PATCH release tag")
+	}
+	return tags[len(tags)-1], nil
+}
+
+func validateMigrationRelease(root, base string, policy surfacePolicy) error {
+	if policy.Phase != "migration" || !fullCoreReleaseTag.MatchString(policy.Release) || !strings.HasSuffix(policy.Release, ".0") {
+		return fmt.Errorf("breaking API changes require migration policy and a full v0.MINOR.0 release")
+	}
+	if ref := os.Getenv("GITHUB_REF"); strings.HasPrefix(ref, "refs/tags/") && strings.TrimPrefix(ref, "refs/tags/") != policy.Release {
+		return fmt.Errorf("published tag %s does not match breaking release %s", strings.TrimPrefix(ref, "refs/tags/"), policy.Release)
+	}
+	latest, err := latestReleaseTag(root, base)
+	if err != nil {
+		return err
+	}
+	minor, err := strconv.Atoi(strings.Split(latest, ".")[1])
+	if err != nil {
+		return fmt.Errorf("invalid prior release minor: %w", err)
+	}
+	next := fmt.Sprintf("v0.%d.0", minor+1)
+	if policy.Release != next {
+		return fmt.Errorf("breaking API changes after %s require next minor %s, got %s", latest, next, policy.Release)
+	}
+	return nil
+}
+
+const upgradeRuleDirectory = "internal/upgradepkg/rules/"
+
+func reachableReleaseTags(root, base string) ([]string, error) {
 	cmd := exec.Command("git", "tag", "--merged", base, "--list", "v0.*.*")
 	cmd.Dir = root
 	raw, err := cmd.Output()
 	if err != nil {
-		return "", err
+		return nil, err
 	}
-	latest := ""
+	var tags []string
 	for _, ref := range strings.Fields(string(raw)) {
-		if fullCoreReleaseTag.MatchString(ref) && (latest == "" || semver.Compare(ref, latest) > 0) {
-			latest = ref
+		if fullCoreReleaseTag.MatchString(ref) {
+			tags = append(tags, ref)
 		}
 	}
-	if latest == "" {
-		return "", fmt.Errorf("frozen API comparison needs the latest reachable v0.MINOR.PATCH release tag")
+	semver.Sort(tags)
+	return tags, nil
+}
+
+func historicalUpgradeTables(root, ref string) (map[string][]upgradeRecord, error) {
+	cmd := exec.Command("git", "ls-tree", "-r", "--name-only", ref, "--", upgradeRuleDirectory)
+	cmd.Dir = root
+	raw, err := cmd.Output()
+	if err != nil {
+		return nil, err
 	}
-	return latest, nil
+	result := map[string][]upgradeRecord{}
+	for _, name := range strings.Split(strings.TrimSpace(string(raw)), "\n") {
+		if !strings.HasSuffix(name, ".json") {
+			continue
+		}
+		release := strings.TrimSuffix(strings.TrimPrefix(name, upgradeRuleDirectory), ".json")
+		content, _, err := historicalFile(root, ref, name)
+		if err != nil {
+			return nil, err
+		}
+		rules, err := readUpgradeRuleSet(content, release)
+		if err != nil {
+			return nil, fmt.Errorf("historical upgrade table %s at %s: %w", name, ref, err)
+		}
+		result[name] = rules
+	}
+	return result, nil
+}
+
+// Every reachable release contributes history, even if a later accepted tree
+// accidentally removed an older table. The first published table is retained;
+// future, still-unpublished tables remain editable on a release branch.
+func publishedUpgradeHistory(root, base string) (map[string][]upgradeRecord, []upgradeRecord, error) {
+	tags, err := reachableReleaseTags(root, base)
+	if err != nil {
+		return nil, nil, err
+	}
+	published := map[string][]upgradeRecord{}
+	var records []upgradeRecord
+	for _, ref := range tags {
+		tables, err := historicalUpgradeTables(root, ref)
+		if err != nil {
+			return nil, nil, err
+		}
+		for name, rules := range tables {
+			release := strings.TrimSuffix(strings.TrimPrefix(name, upgradeRuleDirectory), ".json")
+			if semver.Compare(release, ref) > 0 {
+				continue
+			}
+			if _, exists := published[name]; !exists {
+				published[name] = rules
+			}
+			records = append(records, rules...)
+		}
+	}
+	return published, records, nil
+}
+
+func historicalUpgradeRecords(root, base string) ([]upgradeRecord, error) {
+	_, result, err := publishedUpgradeHistory(root, base)
+	if err != nil {
+		return nil, err
+	}
+	tables, err := historicalUpgradeTables(root, base)
+	if err != nil {
+		return nil, err
+	}
+	for _, rules := range tables {
+		result = append(result, rules...)
+	}
+	return result, nil
+}
+
+func (a *audit) preservePublishedUpgradeTables(base string) error {
+	published, _, err := publishedUpgradeHistory(a.root, base)
+	if err != nil {
+		return err
+	}
+	var names []string
+	for name := range published {
+		names = append(names, name)
+	}
+	slices.Sort(names)
+	for _, name := range names {
+		release := strings.TrimSuffix(strings.TrimPrefix(name, upgradeRuleDirectory), ".json")
+		raw, err := os.ReadFile(filepath.Join(a.root, filepath.FromSlash(name)))
+		if err != nil {
+			a.report("G-2", name, release, "published upgrade table must remain available")
+			continue
+		}
+		rules, err := readUpgradeRuleSet(raw, release)
+		if err != nil || !slices.Equal(rules, published[name]) {
+			a.report("G-2", name, release, "published upgrade records and their order cannot change")
+		}
+	}
+	return nil
 }
 
 func loadHistorical(root, ref string) ([]*packages.Package, string, error) {

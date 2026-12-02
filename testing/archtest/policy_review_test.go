@@ -62,8 +62,7 @@ func TestPolicyCannotDowngradeOrRewriteFrozenState(t *testing.T) {
 		name, rule string
 		mutate     func(map[string]any)
 	}{
-		{"phase_f_downgrade", "G-3", func(p map[string]any) { p["phase"] = "phase-f" }},
-		{"additive_downgrade", "G-3", func(p map[string]any) { p["phase"] = "additive" }},
+		{"migration_downgrade", "G-3", func(p map[string]any) { p["phase"] = "migration" }},
 		{"freeze_ref_retarget", "G-3", func(p map[string]any) { p["freeze_ref"] = "v0.8.0" }},
 		{"budget_inflation", "G-5", func(p map[string]any) { p["budgets"] = map[string]int{"L0": 10000} }},
 	} {
@@ -167,6 +166,7 @@ func TestPolicyUpgradeExemptionRequiresNewRecordAndBreakingLine(t *testing.T) {
 	}{
 		{"valid", false, "# Changes\n", "# Changes\n## Breaking\n- " + change + "\n", nil, true},
 		{"reused_old_rule", true, "# Changes\n## Breaking\n- " + change + "\n", "# Changes\n## Breaking\n- " + change + "\n## Added\n- unrelated\n", nil, false},
+		{"renamed_old_rule", true, "# Changes\n", "## Breaking\n- " + change + "\n", func(r map[string]any) { r["id"] = "renamed-rule" }, false},
 		{"missing_id", false, "# Changes\n", "## Breaking\n- " + change + "\n", func(r map[string]any) { delete(r, "id") }, false},
 		{"missing_step", false, "# Changes\n", "## Breaking\n- " + change + "\n", func(r map[string]any) { delete(r, "step") }, false},
 		{"outside_breaking", false, "# Changes\n", "# Changes\n## Added\n- Breaking: " + change + "\n", nil, false},
@@ -179,7 +179,7 @@ func TestPolicyUpgradeExemptionRequiresNewRecordAndBreakingLine(t *testing.T) {
 			if tc.oldRule {
 				oldRules = append(oldRules, valid("change-1"))
 			}
-			policyReviewWrite(t, a.root, "rules.json", oldRules)
+			policyReviewWrite(t, a.root, "internal/upgradepkg/rules/v0.6.0.json", map[string]any{"release": "v0.6.0", "rules": oldRules})
 			policyReviewWrite(t, a.root, "CHANGELOG.md", tc.oldLog)
 			gitFixture(t, a.root, "init", "-q")
 			base := policyReviewCommit(t, a.root, "previous upgrade evidence")
@@ -194,9 +194,10 @@ func TestPolicyUpgradeExemptionRequiresNewRecordAndBreakingLine(t *testing.T) {
 				unrelated["change"] = "another change"
 				rules = append(rules, unrelated)
 			}
-			policyReviewWrite(t, a.root, "rules.json", rules)
+			policy := surfacePolicy{Release: "v0.7.0", UpgradeRules: "internal/upgradepkg/rules/v0.7.0.json"}
+			policyReviewWrite(t, a.root, policy.UpgradeRules, map[string]any{"release": policy.Release, "rules": rules})
 			policyReviewWrite(t, a.root, "CHANGELOG.md", tc.newLog)
-			if got := a.hasUpgradeRecord("rules.json", change); got != tc.want {
+			if got := a.hasUpgradeRecord(policy, change); got != tc.want {
 				t.Fatalf("upgrade exemption = %v; want %v", got, tc.want)
 			}
 		})

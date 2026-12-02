@@ -27,7 +27,7 @@ func TestCore(t *testing.T) {
 	}
 	policyPath := filepath.Join(a.root, "testing/archtest/api/policy.json")
 	policyRaw, err := os.ReadFile(policyPath)
-	policy := surfacePolicy{Phase: "additive", UpgradeRules: "internal/upgradepkg/rules.json"}
+	policy := surfacePolicy{Phase: "migration"}
 	if err != nil && !os.IsNotExist(err) {
 		t.Fatal(err)
 	}
@@ -36,7 +36,7 @@ func TestCore(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if policy.Phase == "additive" {
+	if policy.Phase == "migration" {
 		counts := apiCounts(a)
 		for layer, count := range counts {
 			counts[layer] = (count*110 + 99) / 100
