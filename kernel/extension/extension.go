@@ -39,15 +39,18 @@ type Descriptor struct {
 	Validate func(owner string, item any) error
 	Err      error
 
-	identity *byte
+	id *definition
 }
+
+// A definition has nonzero size so distinct allocations have distinct addresses.
+type definition struct{ _ byte }
 
 // SameDefinition reports whether both descriptors came from the same Define
 // call. It lets registries reject independently defined points with the same
 // name while accepting repeated contributions to one point. A zero descriptor
 // has no identity, even when compared with itself.
 func (d Descriptor) SameDefinition(other Descriptor) bool {
-	return d.identity != nil && d.identity == other.identity
+	return d.id != nil && d.id == other.id
 }
 
 // Registrar receives contributions for one provider's module during Register.
@@ -80,7 +83,7 @@ type Point[T any] struct{ d Descriptor }
 // Define never calls user callbacks or panics for invalid input; it records an
 // error in the descriptor so the registry can report the problem during boot.
 func Define[T any](name string, opt Options[T]) *Point[T] {
-	d := Descriptor{Name: name, Keys: opt.Keys, identity: new(byte)}
+	d := Descriptor{Name: name, Keys: opt.Keys, id: new(definition)}
 	if !validName(name) {
 		d.Err = fmt.Errorf("extension point %q: invalid name", name)
 	} else {
@@ -139,7 +142,7 @@ func (p *Point[T]) Name() string {
 // Descriptor returns a copy of the definition. Mutating its fields does not
 // change the point. Nil and zero points return a descriptor with an error.
 func (p *Point[T]) Descriptor() Descriptor {
-	if p == nil || p.d.identity == nil {
+	if p == nil || p.d.id == nil {
 		return Descriptor{Err: fmt.Errorf("extension point was not defined")}
 	}
 	return p.d
@@ -203,7 +206,7 @@ func (p *Point[T]) ByOwner(s Source, owner string) []T {
 }
 
 func (p *Point[T]) contributions(s Source) []Contribution {
-	if p == nil || p.d.identity == nil || p.d.Err != nil || isNil(s) {
+	if p == nil || p.d.id == nil || p.d.Err != nil || isNil(s) {
 		return nil
 	}
 	return s.Contributions(p.d.Name)
