@@ -1,6 +1,6 @@
 # Architecture guardrails
 
-`archtest` implements the 54 core rules (A–H) and nine companion rules (P) in
+`archtest` implements the 55 core rules (A–H) and nine companion rules (P) in
 [`architecture-tests.md`](../../docs/architecture/architecture-tests.md).
 [`owner-decisions.md`](../../docs/architecture/owner-decisions.md) overrides the
 older release language: each step builds its final shape, removes the replaced
@@ -40,9 +40,17 @@ accepted pair adds no debt. A new pair that closes a cycle fails once, including
 through nested packages or external tests. Path-specific exceptions are applied
 before choosing a representative source location for each pair. Warning and error
 identities remain distinct for every rule. Fixing a known violation never requires
-adding a replacement entry. H-6 remains advisory;
-P-7 deprecated-name usage is advisory during additive work and becomes an error
-at the freeze.
+adding a replacement entry. H-6 remains advisory.
+P-7 enforces the production import boundary for `core/internal/*` and
+`core/testing/*`; it does not impose a deprecated-symbol transition policy.
+
+D-9 checks production source in the mechanism rules' existing scope: deprecation
+markers, aliases of another core package's type, and exported package-level
+functions that only call another exported core function with their unchanged
+parameters. Calls and aliases use type information, including renamed imports,
+generic instantiations and method callees. The initial D-9 baseline is generated
+only from accepted main commit `f1e42c86dbfa078ceb336f496d7c4f1a4a8b01b6`.
+Implementation steps delete the affected legacy shapes and shrink their records.
 
 The initial baseline describes the accepted legacy code, including the audit's
 layer inversions, business vocabulary, legacy contracts, package size and unsafe
@@ -63,6 +71,15 @@ migration should reduce its relevant baseline, rather than refresh unrelated deb
 owner and removal step; E-5 shim exceptions additionally require an upstream issue.
 The checker's own forbidden-word lists and legacy API snapshots have explicit
 exceptions because their contents describe the rules and the existing surface.
+
+For C-3, ADR-19's erased boundary is recognized by exact package, member and type:
+`kernel/extension.Descriptor.Key func(any) string`, `Descriptor.Validate
+func(string, any) error`, `Contribution.Item any`, and
+`(*Point[T]).Descriptor() Descriptor` on `Point[T any]`, returning the local
+`Descriptor` struct. Other L0–L1 untyped fields,
+methods and functions still fail, including other signatures that contain a
+descriptor or contribution. Recursive payload detection and the existing scope
+of port-interface checks are unchanged; this is not a package-wide exception.
 
 ## API and protocol history
 
@@ -144,12 +161,12 @@ current policy modes.
 | A-1–A-8 | Layer imports, standard-library-only layers, external dependencies, collapsed cycles, dependency direction, tests and explicit exceptions |
 | B-1–B-7 | Vocabulary, foreign ownership, bindings, implementation locations, port families and unit neutrality |
 | C-1–C-7 | Port shape, context, errors, required suites, fakes, provider implementation and binding validation |
-| D-1–D-8 | Mechanism ownership, points, migrations, boundary errors, transaction use, task scope, cache keys and scope handling |
+| D-1–D-9 | Mechanism ownership, points, migrations, boundary errors, transaction use, task scope, cache keys, scope handling and legacy shapes |
 | E-1–E-5 | Goravel forwarding limits, runners, schedules, commands and accounted shims |
 | F-1–F-8 | Package layout, size, names, grouping, documentation, deprecations, tracked artifacts and fixture placement |
 | G-1–G-5 | API snapshots, release-bound migration evidence, frozen compatibility, protocol snapshots and surface budgets |
 | H-1–H-6 | Bounded reads, transactions, raw writes, detached scope, secret fields and injected clocks |
-| P-1–P-9 | Companion boundaries, entrypoints, ownership prefixes, contract suites, scoped models, event catalogues, deprecated imports, layout and manifest drift |
+| P-1–P-9 | Companion boundaries, entrypoints, ownership prefixes, contract suites, scoped models, event catalogues, implementation/test import boundaries, layout and manifest drift |
 
 AST checks intentionally prove the specified source patterns, not arbitrary
 whole-program data flow. Where a rule requires runtime behavior, named contract
@@ -173,7 +190,14 @@ These conflicts remain visible for the affected implementation steps:
   `Key` metadata fields in some target definitions.
 - F-1's root `core.go` restriction and F-5's package `doc.go` requirement need a
   clarified root-package convention.
-- Moving public UI example packages in step 3 requires additive forwarding until
-  Phase F, with narrow dependency exceptions if fixture forwarding crosses A-7.
+- D-9's package-level function predicate is explicit; should it also reject
+  exported caller methods, including framework lifecycle hooks such as a
+  provider's `Boot`? Method callees of package-level delegates are already checked.
+- D-9 names forwarding packages without defining an additional AST shape beyond
+  cross-package aliases and delegates. Should direct variable/constant reexports
+  also count, and how should they be distinguished from owned protocol constants?
+- D-9 explicitly qualifies type aliases with "another core package", while the
+  owner prohibits legacy aliases generally. Should same-package aliases such as
+  `ui.ReadProperty = Property` be part of this predicate too?
 
 These questions do not authorize a lane to redesign the affected public shapes.

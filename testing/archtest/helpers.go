@@ -235,7 +235,7 @@ func ruleIDs() []string {
 	for _, group := range []struct {
 		name string
 		n    int
-	}{{"A", 8}, {"B", 7}, {"C", 7}, {"D", 8}, {"E", 5}, {"F", 8}, {"G", 5}, {"H", 6}, {"P", 9}} {
+	}{{"A", 8}, {"B", 7}, {"C", 7}, {"D", 9}, {"E", 5}, {"F", 8}, {"G", 5}, {"H", 6}, {"P", 9}} {
 		for i := 1; i <= group.n; i++ {
 			result = append(result, fmt.Sprintf("%s-%d", group.name, i))
 		}
@@ -314,4 +314,68 @@ func writeBaselines(dir string, entries []finding) error {
 		}
 	}
 	return nil
+}
+
+// ADR-19 allows type erasure only at these kernel/extension members. Keep the
+// recursive C-3 type scan intact for every other use of Descriptor/Contribution.
+func (a *audit) portExtensionBoundaryField(f *sourceFile, ts *ast.TypeSpec, field *ast.Field) bool {
+	if f.pkg.PkgPath != a.modulePath+"/kernel/extension" || f.pkg.TypesInfo == nil || ts.Assign.IsValid() || ts.TypeParams.NumFields() != 0 || len(field.Names) != 1 {
+		return false
+	}
+	typ := f.pkg.TypesInfo.TypeOf(field.Type)
+	if typ == nil {
+		return false
+	}
+	anyType := types.Universe.Lookup("any").Type()
+	stringType := types.Typ[types.String]
+	switch ts.Name.Name + "." + field.Names[0].Name {
+	case "Descriptor.Key":
+		return portBoundarySignature(typ, []types.Type{anyType}, stringType)
+	case "Descriptor.Validate":
+		return portBoundarySignature(typ, []types.Type{stringType, anyType}, types.Universe.Lookup("error").Type())
+	case "Contribution.Item":
+		return types.Identical(typ, anyType)
+	}
+	return false
+}
+
+func portBoundarySignature(typ types.Type, params []types.Type, result types.Type) bool {
+	vars := make([]*types.Var, len(params))
+	for i, param := range params {
+		vars[i] = types.NewVar(token.NoPos, nil, "", param)
+	}
+	want := types.NewSignatureType(nil, nil, nil, types.NewTuple(vars...), types.NewTuple(types.NewVar(token.NoPos, nil, "", result)), false)
+	return types.Identical(typ, want)
+}
+
+func (a *audit) portExtensionBoundaryMethod(f *sourceFile, decl *ast.FuncDecl) bool {
+	if f.pkg.PkgPath != a.modulePath+"/kernel/extension" || f.pkg.TypesInfo == nil || decl.Name.Name != "Descriptor" {
+		return false
+	}
+	fn, ok := f.pkg.TypesInfo.Defs[decl.Name].(*types.Func)
+	if !ok {
+		return false
+	}
+	sig := fn.Type().(*types.Signature)
+	if sig.Recv() == nil || sig.RecvTypeParams().Len() != 1 || sig.Params().Len() != 0 || sig.Results().Len() != 1 {
+		return false
+	}
+	ptr, ok := sig.Recv().Type().(*types.Pointer)
+	if !ok {
+		return false
+	}
+	point, ok := ptr.Elem().(*types.Named)
+	if !ok || point.Obj().Pkg() != f.pkg.Types || point.Obj().Name() != "Point" || point.TypeArgs().Len() != 1 {
+		return false
+	}
+	param, ok := point.TypeArgs().At(0).(*types.TypeParam)
+	if !ok || !types.Identical(param.Constraint(), types.Universe.Lookup("any").Type()) {
+		return false
+	}
+	descriptor, ok := sig.Results().At(0).Type().(*types.Named)
+	if !ok || descriptor.Obj().Pkg() != f.pkg.Types || descriptor.Obj().Name() != "Descriptor" || descriptor.TypeArgs().Len() != 0 {
+		return false
+	}
+	_, ok = descriptor.Underlying().(*types.Struct)
+	return ok
 }

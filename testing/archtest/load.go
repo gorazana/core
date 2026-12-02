@@ -16,7 +16,7 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-//go:embed layers.yaml allow.yaml api/policy.json
+//go:embed layers.yaml allow.yaml
 var policyFiles embed.FS
 
 func loadAudit(opts Options, core bool) (*audit, error) {
@@ -134,15 +134,6 @@ func (a *audit) readPolicy() error {
 			return err
 		}
 	}
-	raw, err = policyFiles.ReadFile("api/policy.json")
-	if err != nil {
-		return err
-	}
-	var policy surfacePolicy
-	if err = json.Unmarshal(raw, &policy); err != nil {
-		return err
-	}
-	a.frozen = policy.Phase == "frozen"
 	return nil
 }
 

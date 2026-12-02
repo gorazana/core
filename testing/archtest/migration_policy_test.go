@@ -118,16 +118,6 @@ func TestMigrationCannotAuthorizeBreakWithUnboundEvidence(t *testing.T) {
 	}
 }
 
-func TestMigrationDoesNotActivateFrozenArchitectureChecks(t *testing.T) {
-	a, _ := migrationPolicyFixture(t)
-	if err := a.readPolicy(); err != nil {
-		t.Fatal(err)
-	}
-	if a.frozen {
-		t.Fatal("a migration incorrectly activated end-state checks")
-	}
-}
-
 func TestMigrationPublishedTagMustMatchDeclaredRelease(t *testing.T) {
 	for _, tag := range []string{"v0.6.4", "v0.7.0", "v0.8.0", "v1.0.0"} {
 		t.Run(tag, func(t *testing.T) {
