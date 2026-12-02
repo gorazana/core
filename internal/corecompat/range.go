@@ -12,7 +12,7 @@ import (
 	"golang.org/x/mod/semver"
 )
 
-const DevelopmentVersion = "v0.6.0"
+const DevelopmentVersion = "v0.7.0"
 const ModulePath = "github.com/gorazana/core"
 
 func EffectiveVersion(version string, local bool) string {
