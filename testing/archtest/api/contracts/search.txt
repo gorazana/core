@@ -1,0 +1,18 @@
+package github.com/gorazana/core/contracts/search
+field Hit.Detail string
+field Hit.Label string
+field Hit.Score float64
+field Hit.Subject github.com/gorazana/core/kernel/subject.Ref
+field Provider.Kinds []string
+field Provider.Name string
+field Provider.Permission string
+field Provider.Search func(ctx context.Context, q github.com/gorazana/core/contracts/search.Query) ([]github.com/gorazana/core/contracts/search.Hit, error)
+field Query.Limit int
+field Query.Text string
+field-order Hit: Subject, Label, Detail, Score
+field-order Provider: Name, Kinds, Permission, Search
+field-order Query: Text, Limit
+type Hit struct
+type Provider struct
+type Query struct
+var Providers *github.com/gorazana/core/kernel/extension.Point[github.com/gorazana/core/contracts/search.Provider]
