@@ -63,6 +63,15 @@ owner and removal step; E-5 shim exceptions additionally require an upstream iss
 The checker's own forbidden-word lists and legacy API snapshots have explicit
 exceptions because their contents describe the rules and the existing surface.
 
+For C-3, ADR-19's erased boundary is recognized by exact package, member and type:
+`kernel/extension.Descriptor.Key func(any) string`, `Descriptor.Validate
+func(string, any) error`, `Contribution.Item any`, and
+`(*Point[T]).Descriptor() Descriptor` on `Point[T any]`, returning the local
+`Descriptor` struct. Other L0–L1 untyped fields,
+methods and functions still fail, including other signatures that contain a
+descriptor or contribution. Recursive payload detection and the existing scope
+of port-interface checks are unchanged; this is not a package-wide exception.
+
 ## API and protocol history
 
 `api/*.txt` contains deterministic declarations, constants, aliases, generic
