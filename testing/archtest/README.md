@@ -156,6 +156,13 @@ current policy modes.
 
 ## Static checks and executable proofs
 
+D-1 recognizes extension point definitions only when type information resolves a
+direct call to the canonical `kernel/extension.Define` function returning its
+`*Point[T]`. Renamed and dot imports work; wrappers, stored function values,
+uninitialized pointers, point literals and similarly named packages do not gain
+an exemption. Each variable in a grouped declaration is checked separately.
+The `embed.FS` exemption applies to both explicit and inferred declarations.
+
 | Rules | Checks |
 | --- | --- |
 | A-1–A-8 | Layer imports, standard-library-only layers, external dependencies, collapsed cycles, dependency direction, tests and explicit exceptions |

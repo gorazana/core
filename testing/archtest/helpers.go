@@ -158,6 +158,54 @@ func callName(f *sourceFile, call *ast.CallExpr) string {
 	return nodeText(f, expr)
 }
 
+// Point variables are definitions, not arbitrary mutable values of Point type.
+func (a *audit) mechanismPointOrEmbed(f *sourceFile, value *ast.ValueSpec, index int) bool {
+	if f.pkg.TypesInfo == nil {
+		return false
+	}
+	info := f.pkg.TypesInfo
+	if obj := info.ObjectOf(value.Names[index]); obj != nil {
+		if named, ok := types.Unalias(obj.Type()).(*types.Named); ok && named.Obj().Pkg() != nil && named.Obj().Pkg().Path() == "embed" && named.Obj().Name() == "FS" {
+			return true
+		}
+	}
+	if len(value.Values) != len(value.Names) {
+		return false
+	}
+	call, ok := ast.Unparen(value.Values[index]).(*ast.CallExpr)
+	if !ok {
+		return false
+	}
+	expr := ast.Unparen(call.Fun)
+	switch x := expr.(type) {
+	case *ast.IndexExpr:
+		expr = ast.Unparen(x.X)
+	case *ast.IndexListExpr:
+		expr = ast.Unparen(x.X)
+	}
+	var id *ast.Ident
+	switch x := expr.(type) {
+	case *ast.Ident:
+		id = x
+	case *ast.SelectorExpr:
+		id = x.Sel
+	}
+	if id == nil {
+		return false
+	}
+	fn, ok := info.ObjectOf(id).(*types.Func)
+	pointPackage := a.modulePath + "/kernel/extension"
+	if !ok || fn.Pkg() == nil || fn.Pkg().Path() != pointPackage || fn.Name() != "Define" || fn.Type().(*types.Signature).Recv() != nil {
+		return false
+	}
+	ptr, ok := info.TypeOf(call).(*types.Pointer)
+	if !ok {
+		return false
+	}
+	named, ok := types.Unalias(ptr.Elem()).(*types.Named)
+	return ok && named.Obj().Pkg() != nil && named.Obj().Pkg().Path() == pointPackage && named.Obj().Name() == "Point"
+}
+
 func nodeText(f *sourceFile, node ast.Node) string {
 	var buf bytes.Buffer
 	fset := token.NewFileSet()
