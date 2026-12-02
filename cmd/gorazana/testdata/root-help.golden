@@ -32,7 +32,7 @@ Build
 
 Packages
   new-package       Scaffold a standalone module package
-  upgrade-package   Migrate the package to a new core major
+  upgrade-package   Migrate the package through core release rules
 
 Test bench
   testbench         Manage a disposable package test application
