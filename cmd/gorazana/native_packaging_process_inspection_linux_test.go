@@ -26,6 +26,7 @@ func TestNativePackagingStoppedProcessInspection(t *testing.T) {
 		{name: "dead", start: "100", state: "X"},
 		{name: "reused pid", start: "200", state: "R"},
 		{name: "missing proc entry", readErr: pathError(syscall.ENOENT)},
+		{name: "wrapped missing proc entry", readErr: fmt.Errorf("read status: %w", pathError(syscall.ENOENT))},
 		{name: "exited during read", readErr: pathError(syscall.ESRCH)},
 		{name: "wrapped exited during read", readErr: fmt.Errorf("read status: %w", pathError(syscall.ESRCH))},
 		{name: "permission denied", readErr: pathError(syscall.EACCES), want: "inspect stopped packaging process 42"},

@@ -70,7 +70,7 @@ func nativePackagingStoppedProcessError(pid int, expectedStart, start, state str
 	}
 	// A process may exit after its procfs entry is opened but before the read.
 	// Linux reports ESRCH for that read; ancestry capture remains strict.
-	if err != nil && !os.IsNotExist(err) && !errors.Is(err, syscall.ESRCH) {
+	if err != nil && !errors.Is(err, os.ErrNotExist) && !errors.Is(err, syscall.ESRCH) {
 		return fmt.Errorf("inspect stopped packaging process %d: %v", pid, err)
 	}
 	return nil
