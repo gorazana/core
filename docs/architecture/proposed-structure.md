@@ -94,7 +94,7 @@ Surface lists the exported identifiers a package author uses. Anything not liste
 | `blocks/rules` | Condition evaluation | as today |
 | `blocks/fields` | Custom form definitions and validation | as today |
 | `blocks/regional` | Server-side number, date and money formatting | `Regional`, `From`, `Valid` |
-| `contracts/security` | Identity and permission ports | `Identity`, `Permissions`, `Catalogue`, `Accounts`, `Permission`, `Account`, `Request`, 4 binding names, `PermissionsPoint` |
+| `contracts/security` | Identity and permission ports | `Identity`, `Permissions`, `Catalogue`, `Accounts`, `Permission`, `Account`, `Request`, 4 binding names, `Declarations` |
 | `contracts/units` | Optional structure inside a tenant | `Directory`, `Unit`, `DirectoryBinding` |
 | `contracts/tenancy` | Optional tenant scope ports | `Stores`, `Tenants`, `Store`, `Tenant`, 2 binding names |
 | `contracts/settings` | Setting definitions, level chain, reading, writing, storage | `Definition`, `Level`, `Levels`, `Reader`, `Writer`, `Store`, `Value`, `Definitions`, `String`, `Int`, `Bool`, `Duration`, `JSON` |

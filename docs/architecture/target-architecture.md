@@ -320,6 +320,7 @@ type Identity interface {
 
 // Request is the transport-neutral view an identity provider reads (cookie, header, token).
 type Request interface {
+	Host() string // request authority; X-Forwarded-Host only from trusted proxies (ADR-20 R10)
 	Header(name string) string
 	Cookie(name string) string
 	Session(key string) any
@@ -360,7 +361,7 @@ type Accounts interface {
 }
 ```
 
-Extension point: `security.PermissionsPoint` (`core.permissions`, item `Permission`).
+Extension point: `security.Declarations` (`core.permissions`, item `Permission`; ADR-20 R1).
 
 Sign-in pages are found by route key, never by path: `ui.RouteKey("auth.login")`, `"auth.logout"`, `"auth.account"` (the key mechanism exists today in `module/ui_routes.go`).
 
@@ -435,7 +436,8 @@ type Unit struct {
 type Directory interface {
 	Find(ctx context.Context, refs ...string) (map[string]Unit, error)
 	MemberOf(ctx context.Context, actor scope.ActorID) ([]string, error) // direct and inherited, teams included
-	Within(ctx context.Context, unit, inner string) (bool, error)        // inner equals unit, sits below it, or is a member of it
+	Within(ctx context.Context, unit, inner string) (bool, error)        // inner equals unit, sits below it, or is covered by it
+	Covered(ctx context.Context, unit string) ([]string, error)          // every inner with Within(unit, inner); Where returns their union (ADR-20 R10)
 	Resolve(ctx context.Context, req security.Request) (string, error)   // the working unit chosen in the session ("" = whole tenant)
 }
 ```
@@ -636,13 +638,7 @@ type Activator interface {
 }
 type Purger interface{ Purge(ctx context.Context, tenant scope.TenantID, apply bool) (PurgeReport, error) }
 
-// Doctors is the point for diagnostics `module:doctor` runs (for example tenancy's retained-table inspection).
-var Doctors = extension.Define("core.doctors", extension.Options[Doctor]{Key: func(d Doctor) string { return d.Name }})
-
-type Doctor struct {
-	Name string
-	Run  func(ctx context.Context) ([]Finding, error)
-}
+// StoreInspection (optional, on the Module value), Version, Purger, PurgeRequest and PurgeReport: ADR-20 R2 and R3.
 ```
 
 Manifest v2 (`module/manifest`, stdlib only, importable by tooling and by native):
@@ -831,9 +827,8 @@ Points defined by core:
 | `pipeline.BodyLimits` | `core.body_limits` | `pipeline.BodyLimit{Route, Bytes}` | pipeline |
 | `pipeline.Paths` | `core.paths` | `pipeline.Path{Pattern, Kind}` (static, signed, probe) | pipeline |
 | `observe.SensitiveKeys` | `core.sensitive_keys` | context key (unkeyed) | logging |
-| `module.Doctors` | `core.doctors` | `module.Doctor` | `module:doctor` |
 | `ui.RouteKeys` | `core.ui.route_keys` | `ui.RouteKey{Key, Route}` | sign-in redirects, client routes |
-| `security.PermissionsPoint` | `core.permissions` | `security.Permission` | Gate, catalogue sync |
+| `security.Declarations` | `core.permissions` | `security.Permission` | Gate, catalogue sync |
 | `settings.Definitions` | `core.settings` | `settings.Definition` | reader, settings UI |
 | `entitlement.Features` | `core.features` | `entitlement.Feature` | checker |
 | `events.Catalogue` | `core.events` | `events.Definition` | publisher, docs, sync |
@@ -857,7 +852,7 @@ Points defined by core:
 | `ui.Areas` | `ui.areas` | `ui.AreaDefault` | area resolution |
 | `ui.ShellItems` | `ui.shell_items` | `ui.ShellItem` | every shell renderer |
 | `settings.Levels` | `settings.levels` | `settings.Level` | settings reader |
-| `target.Targets` | `core.targets` | `target.Definition` | target selection |
+| (none: target data is in the manifest, ADR-20 R4) | — | `target.Definition` from manifest `target.modes` | target selection |
 
 "Launcher", "settings page", "navigation", "help", "search" and "widgets" in the brief map to `ui.Navigation`, `settings.Definitions`, `ui.Navigation`, `ui.Help`, `search.Providers`, `ui.Widgets`.
 
@@ -1298,7 +1293,7 @@ func Current(app foundation.Application) (Definition, Mode)
 func Has(app foundation.Application, c Capability) bool
 ```
 
-The server is a target like any other (`server` mode: `RemoteStore` or `LocalStore`, `Embedded`, `Background`). Mechanisms ask `target.Has`, never compare mode names. Targets register through `target.Targets.Add` in a provider, not `init()`. Inertia paths leave `target` (the kit installer sets them).
+The server is a target like any other (`server` mode: `RemoteStore` or `LocalStore`, `Embedded`, `Background`). Mechanisms ask `target.Has`, never compare mode names. Targets are declared in their manifest (`target.files`, `target.modes`; ADR-20 R4), not through `init()` or a provider. Inertia paths leave `target` (the kit installer sets them).
 
 ## 7. Delivery (L4)
 
