@@ -1,6 +1,6 @@
 // N25 phase 1: deterministic source inventory and independent CSS gate.
 // Uses the same ESLint rule objects for catalogue and installed sources.
-import { readFileSync, readdirSync, existsSync, writeFileSync, lstatSync } from 'node:fs'
+import { readFileSync, readdirSync, existsSync, writeFileSync, lstatSync, mkdirSync } from 'node:fs'
 import { dirname, resolve, relative, join, extname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { Linter, ESLint } from 'eslint'
@@ -202,9 +202,11 @@ function checkCSS() {
 }
 const command=process.argv[2]
 if(command==='--write'||command==='--verify') {
-  const result=report(), path=join(root,'docs/starter/handover/n25-page-audit.md')
-  if(command==='--write') writeFileSync(path,result.text)
-  else if(!existsSync(path)||readFileSync(path,'utf8')!==result.text) {console.error('N25 audit is stale; regenerate with --write');process.exitCode=1}
+  const result=report(), path=join(root,'docs/n25-page-audit.md')
+  if(command==='--write') {
+    mkdirSync(dirname(path),{recursive:true})
+    writeFileSync(path,result.text)
+  } else if(!existsSync(path)||readFileSync(path,'utf8')!==result.text) {console.error('N25 audit is stale; regenerate with --write');process.exitCode=1}
   console.log(`N25 inventory: ${result.pages} page/helper files, ${result.findings} findings`)
 } else if(command==='--check-css') process.exitCode=checkCSS()?1:0
 else if(command==='--lint') {
