@@ -89,12 +89,3 @@ func Currencies() []Currency {
 	sort.Slice(out, func(i, j int) bool { return out[i].Code < out[j].Code })
 	return out
 }
-
-// pow10 holds 10^n for the exponents in use and for rounding work.
-func pow10(n int) int64 {
-	p := int64(1)
-	for i := 0; i < n; i++ {
-		p *= 10
-	}
-	return p
-}

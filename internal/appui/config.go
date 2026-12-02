@@ -156,10 +156,12 @@ func renderConfig(root, manager string, selection Selection) (map[string][]byte,
 	const kitPlugin = "reactKit({ activeModules: activeReactModules() })"
 	if !strings.Contains(vite, importKit) {
 		if strings.Contains(vite, "reactKit") || strings.Contains(vite, "activeReactModules") || strings.Count(vite, "plugins: [") != 1 {
+			//lint:ignore ST1005 Vite is the tool name; preserve the established diagnostic.
 			return nil, fmt.Errorf("Vite config needs one explicit plugins: [ array for managed React integration; preserve the custom config and add the published reactKit plugin explicitly before retrying")
 		}
 		vite = importKit + strings.Replace(vite, "plugins: [", "plugins: ["+kitPlugin+", ", 1)
 	} else if strings.Count(vite, kitPlugin) != 1 {
+		//lint:ignore ST1005 Vite is the tool name; preserve the established diagnostic.
 		return nil, fmt.Errorf("Vite React plugin wiring differs from the managed integration")
 	}
 	result["vite.config.ts"] = []byte(vite)

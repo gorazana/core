@@ -36,7 +36,7 @@ func requestRegional(ctx context.Context) contracts.Regional {
 
 // pageI18n uses registered catalogues when Localisation is not installed.
 // Translator and locale resolver bindings remain independently authoritative.
-func pageI18n(ctx contractshttp.Context, component string, ownerKeys []string) *I18nView {
+func pageI18n(ctx contractshttp.Context, component, owner string, ownerKeys []string) *I18nView {
 	translator, _ := facades.Resolve[contracts.Translator](contracts.TranslatorBinding)
 	locales, _ := facades.Resolve[contracts.LocaleResolver](contracts.LocaleResolverBinding)
 	var catalogues catalogueMessages
@@ -53,7 +53,9 @@ func pageI18n(ctx contractshttp.Context, component string, ownerKeys []string) *
 		choices = catalogues.locales()
 	}
 	namespaces := []string{"core"}
-	owner, _, _ := strings.Cut(component, "/")
+	if owner == "" {
+		owner, _, _ = strings.Cut(component, "/")
+	}
 	if owner != "" && owner != "core" {
 		namespaces = append(namespaces, owner)
 	}

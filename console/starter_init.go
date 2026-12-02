@@ -16,10 +16,10 @@ import (
 	"github.com/goravel/framework/contracts/console/command"
 	"github.com/goravel/framework/support/color"
 	"github.com/goravel/framework/support/path"
-	"github.com/mattn/go-runewidth"
-	"github.com/pterm/pterm"
 	"github.com/gorazana/core/console/moduletools/setup"
 	"github.com/gorazana/core/facades"
+	"github.com/mattn/go-runewidth"
+	"github.com/pterm/pterm"
 )
 
 // StarterInit names a fresh clone. Without options on a terminal it runs the
@@ -175,9 +175,11 @@ func (c *StarterInit) fromOptions(ctx console.Context) error {
 	}
 	facts := host.Probe(context.Background())
 	if old := facts.Values["TENANT_ORGANISATION_MODE"]; old != "" && explicitMode && old != mode {
+		//lint:ignore ST1005 Preserve the established CLI diagnostic text for compatible setup failures.
 		return errors.New("Changing organisation mode requires a separate migration")
 	}
 	if !explicitMode && facts.Values["TENANT_ORGANISATION_MODE"] == "single" {
+		//lint:ignore ST1005 Preserve the established CLI diagnostic text for compatible installation retries.
 		return errors.New("Retry single mode with --organisation-mode=single and its existing organisation details")
 	}
 	if mode == "single" {
@@ -188,10 +190,12 @@ func (c *StarterInit) fromOptions(ctx console.Context) error {
 		}
 		// Reject a missing installation credential before any rename or migration.
 		if v["TENANT_DEFAULT_OWNER_EMAIL"] == "" && v["AUTH_SEED_PASSWORD"] == "" {
+			//lint:ignore ST1005 Preserve the established CLI diagnostic text for missing installation credentials.
 			return errors.New("Configure AUTH_SEED_PASSWORD before installing one organisation")
 		}
 		for _, h := range setup.SplitList(v["TENANT_LANDLORD_DOMAINS"]) {
 			if strings.EqualFold(h, ctx.Option("organisation-domain")) {
+				//lint:ignore ST1005 Preserve the established CLI diagnostic text for incompatible organisation hosts.
 				return errors.New("Organisation host must differ from the recovery host")
 			}
 		}
@@ -200,14 +204,17 @@ func (c *StarterInit) fromOptions(ctx console.Context) error {
 			return err
 		}
 		if state.TenantCount > 1 || (state.TenantCount > 0 && v["TENANT_ORGANISATION_MODE"] != "single") {
+			//lint:ignore ST1005 Preserve the established CLI diagnostic spelling and punctuation shared with setup tests.
 			return errors.New("Single organisation mode requires a fresh installation or its own retry.")
 		}
 		if old := facts.Values["TENANT_ORGANISATION_MODE"]; old != "" && old != "single" {
+			//lint:ignore ST1005 Preserve the established CLI diagnostic text for compatible setup failures.
 			return errors.New("Changing organisation mode requires a separate migration")
 		}
 		for _, v := range single {
 			if strings.HasPrefix(v.Key, "TENANT_DEFAULT_") {
 				if old := facts.Values[v.Key]; old != "" && old != v.Value {
+					//lint:ignore ST1005 Preserve the established CLI diagnostic text for compatible installation retries.
 					return errors.New("Default organisation configuration differs from prior installation")
 				}
 			}

@@ -40,7 +40,11 @@ func RunCapture(cmd *exec.Cmd, capture io.Writer) error {
 	if capture != nil {
 		stdout = append(stdout, capture)
 	}
-	cmd.Stdout, cmd.Stderr = Stream(io.MultiWriter(stdout...)), Stream(io.MultiWriter(stderr...))
+	// Separate streams preserve stdout-only capture, but os/exec copies them
+	// concurrently. Serialize complete writes when their destinations alias.
+	var outputMu sync.Mutex
+	cmd.Stdout = &commandStream{mu: &outputMu, writer: Stream(io.MultiWriter(stdout...))}
+	cmd.Stderr = &commandStream{mu: &outputMu, writer: Stream(io.MultiWriter(stderr...))}
 	if err := cmd.Run(); err != nil {
 		detail := tail.String()
 		if detail != "" && !Verbose() {
@@ -49,6 +53,19 @@ func RunCapture(cmd *exec.Cmd, capture io.Writer) error {
 		return err
 	}
 	return nil
+}
+
+// commandStream provides process-local synchronization for one command's
+// stdout/stderr copy goroutines and their shared in-process output writers.
+type commandStream struct {
+	mu     *sync.Mutex
+	writer io.Writer
+}
+
+func (s *commandStream) Write(p []byte) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.writer.Write(p)
 }
 
 type outputTail struct {

@@ -21,6 +21,7 @@ func NewRedis(config config.Config) (contractssession.Driver, error) {
 	// v1.18's client factory can return nil without an error after a failed PING.
 	// Reject that result before it becomes a nil client inside the session driver.
 	if client == nil {
+		//lint:ignore ST1005 Redis is the proper name of the unavailable session backend.
 		return nil, errors.New("Redis session connection is unavailable")
 	}
 	return redisfacades.Session("redis")

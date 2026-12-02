@@ -156,17 +156,20 @@ Total: **113 tracked files**.
 
 ## Fixture migration
 
-The checkout-only fakeauth fixture moves as follows:
+The checkout-only fixtures have moved as follows:
 
 | Previous checkout path | New checkout path | Go module identity |
 | --- | --- | --- |
 | `testdata/fakeauth` | `testing/fixtures/fakeauth` | `github.com/gorazana/core/testdata/fakeauth` (unchanged) |
+| `testdata/core-v2` | `testing/fixtures/core-v2` | `github.com/gorazana/core/v2` (unchanged) |
 
 The independent-package verification script now uses the relocated fakeauth directory. The fakeauth README updates its checkout commands and the relative path used to verify against local core. Published dependency requirements, exported names, and nested module identities stay unchanged. No public deprecations or upgrade-table entries are added by these filesystem moves.
 
-## Blocked: core-v2 fixture relocation
+## Core-v2 fixture relocation
 
-`testdata/core-v2` remains at its original path because the protected CLI test `TestGeneratedPackageMigratesToSimulatedMajor` in `cmd/gorazana/upgradepackage_test.go` resolves it with `filepath.Join(root, "testdata", "core-v2")`. Moving only the fixture would break that real-build test. The owning CLI lane must coordinate the one-line consumer update to `filepath.Join(root, "testing", "fixtures", "core-v2")` with the directory move. This step does not modify the protected CLI test or introduce a platform-dependent symlink.
+All six files from `testdata/core-v2` now live under `testing/fixtures/core-v2`, with their original bytes and module identity intact. The real-build CLI test `TestGeneratedPackageMigratesToSimulatedMajor` resolves the new directory with `filepath.Join(root, "testing", "fixtures", "core-v2")`. Its build, vet, test commands and assertions are unchanged. The owner authorized C2 to make this C1 consumer update alongside the directory move.
+
+The repository-wide `testdata` directory is now empty and removed. Its F-6 and F-8 baseline records are removed with it; no new baseline or compatibility alias is needed for these checkout-only paths.
 
 ## UI fixture relocation assigned to Phase F
 
@@ -188,4 +191,4 @@ The UI relocation candidate is excluded from this change. The complete legacy UI
 
 The owner approved moving this relocation to Phase F. That cutover must ship as a `v0.MINOR.0` release with the applicable upgrade rules and companion updates. The general UI hash algorithm remains unchanged during the additive phases.
 
-The records move closes G-178, and fakeauth is already under `testing/fixtures`. The remaining P-A fixture work is the core-v2 move with its CLI test consumer; the owner has authorized C2 to perform that C1 work directly. No separate coordination approval is required.
+Core file relocations for P-A step 3 are complete under the owner decisions: the records move closes G-178, and both fakeauth and core-v2 live under `testing/fixtures`. The UI named-type relocation remains part of the coordinated Phase F cutover. G-181 remains open: the actual `gorazana/testbench` repository archive is still pending despite the merged notice at `973d698`.

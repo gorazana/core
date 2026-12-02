@@ -221,7 +221,8 @@ func TestDetachWatchesOnlyTheCapturedChannel(t *testing.T) {
 
 func TestDetachCancellationMatrix(t *testing.T) {
 	t.Run("nil", func(t *testing.T) {
-		if Detach(nil) != nil { //nolint:staticcheck // nil is part of the contract
+		//lint:ignore SA1012 Verify the documented nil-preserving behavior of Detach.
+		if Detach(nil) != nil {
 			t.Fatal("nil stays nil")
 		}
 	})

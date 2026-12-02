@@ -52,9 +52,11 @@ func check(specs []string, run func(...string) (string, error)) error {
 			continue
 		}
 		if strings.Contains(output, "unknown revision") {
+			//lint:ignore ST1005 Go is the proper name of the toolchain in this diagnostic.
 			return fmt.Errorf("Go cannot resolve %s: unknown revision; check the requested release", spec)
 		}
 		private, _ := run("env", "GOPRIVATE")
+		//lint:ignore ST1005 Go is the proper name of the toolchain in this diagnostic.
 		return fmt.Errorf("Go cannot resolve %s: %w\n%s", spec, err, Fix(private, spec))
 	}
 	return nil

@@ -35,9 +35,11 @@ func (c *console) nativePackagingPreflight(ctx context.Context, dir, target, arc
 func (c *console) diagnoseNativePackaging(run probe, hostOS, hostArch, manager, target, arch string) error {
 	spec, ok := nativePackageTarget(target)
 	if !ok {
+		//lint:ignore ST1005 Native is the package name; preserve the established diagnostic.
 		return fmt.Errorf("Native package target must be linux, darwin, windows, android or ios")
 	}
 	if !slices.Contains(spec.hosts, hostOS+"/"+hostArch) || !slices.Contains(spec.architectures, arch) || !spec.experimental && hostArch != arch {
+		//lint:ignore ST1005 Native is the package name; preserve the established diagnostic.
 		return fmt.Errorf("Native %s/%s cannot be packaged on host %s/%s; use a supported host (%s) and target architecture (%s); desktop packages require the matching host architecture", target, arch, hostOS, hostArch, strings.Join(spec.hosts, ", "), strings.Join(spec.architectures, ", "))
 	}
 

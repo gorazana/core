@@ -108,6 +108,7 @@ func decodeManifest(raw, clientRaw []byte) (Manifest, error) {
 		return result, fmt.Errorf("decode React client manifest: %w", err)
 	}
 	if client.KitID != "gorazana.react" || client.BuildID != "0.2.0" || client.ContractDigest != ReactClientDigest || !reflect.DeepEqual(client.SchemaVersions, []ui.SchemaMajor{1, 2}) {
+		//lint:ignore ST1005 React is the kit name; preserve the established diagnostic.
 		return result, fmt.Errorf("React client manifest does not match the published candidate %s", ReactCommit)
 	}
 	// Core hashes the typed manifest with the digest field empty. Verify the
@@ -118,6 +119,7 @@ func decodeManifest(raw, clientRaw []byte) (Manifest, error) {
 		return result, err
 	}
 	if got := fmt.Sprintf("%x", sha256.Sum256(canonical)); got != ReactClientDigest {
+		//lint:ignore ST1005 React is the kit name; preserve the established diagnostic.
 		return result, fmt.Errorf("React client type metadata does not match its pinned contract digest")
 	}
 	client.ContractDigest = ReactClientDigest
@@ -133,6 +135,7 @@ func decodeManifest(raw, clientRaw []byte) (Manifest, error) {
 		return result, err
 	}
 	if !reflect.DeepEqual(actual, expected) {
+		//lint:ignore ST1005 React is the kit name; preserve the established diagnostic.
 		return result, fmt.Errorf("React install manifest differs from the published schema-1 contract at %s; install the pinned package with its normal preparation policy", ReactCommit)
 	}
 	if err := json.Unmarshal(raw, &result); err != nil {

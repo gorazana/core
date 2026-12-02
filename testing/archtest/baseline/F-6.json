@@ -79,12 +79,6 @@
   },
   {
     "rule": "F-6",
-    "path": "testdata",
-    "symbol": "path",
-    "detail": "unapproved top-level directory: testdata"
-  },
-  {
-    "rule": "F-6",
     "path": "uihttp",
     "symbol": "path",
     "detail": "unapproved top-level directory: uihttp"

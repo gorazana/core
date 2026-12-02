@@ -78,7 +78,7 @@ func DefineType[O any](spec TypeSpec[O]) Type[O] {
 	}
 	return Type[O]{definition: definition}
 }
-func (t Type[O]) Definition() TypeDefinition { return TypeDefinition{t.definition} }
+func (t Type[O]) Definition() TypeDefinition { return TypeDefinition(t) }
 func (d TypeDefinition) Ref() TypeRef {
 	if d.definition == nil {
 		return TypeRef{}

@@ -183,8 +183,8 @@ func catalogueProcessRunningWithStat(pid int, readStat func(string) ([]byte, err
 	if syscall.Kill(pid, 0) != nil {
 		return false
 	}
-	// Linux containers may not immediately reap adopted children. A zombie
-	// has stopped running and cannot retain the diagnostic output pipe.
+	// Linux containers may not immediately reap adopted children. Zombies (Z)
+	// and dead processes being reaped (X) cannot retain the output pipe.
 	stat, err := readStat(fmt.Sprintf("/proc/%d/stat", pid))
 	if err != nil {
 		// The process may have been reaped since the first probe. Rechecking
@@ -192,5 +192,28 @@ func catalogueProcessRunningWithStat(pid int, readStat func(string) ([]byte, err
 		return syscall.Kill(pid, 0) == nil
 	}
 	fields := strings.Fields(string(stat[bytes.LastIndexByte(stat, ')')+1:]))
-	return len(fields) == 0 || fields[0] != "Z"
+	return len(fields) == 0 || (fields[0] != "Z" && fields[0] != "X")
+}
+
+func TestCatalogueProcessRunningRecognizesExitedProcStates(t *testing.T) {
+	child := exec.Command("sleep", "60")
+	if err := child.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_ = child.Process.Kill()
+		_ = child.Wait()
+	})
+	// A signal probe may succeed while Linux is reaping a dead process.
+	for _, state := range []string{"R", "S", "D", "T", "t", "P", "I", "Z", "X"} {
+		t.Run(state, func(t *testing.T) {
+			running := catalogueProcessRunningWithStat(child.Process.Pid, func(string) ([]byte, error) {
+				return []byte(fmt.Sprintf("%d (sleep) %s 1 2 3", child.Process.Pid, state)), nil
+			})
+			want := state != "Z" && state != "X"
+			if running != want {
+				t.Fatalf("state %s classified running=%t, want %t", state, running, want)
+			}
+		})
+	}
 }
