@@ -1,8 +1,10 @@
 package appui
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"io/fs"
@@ -205,24 +207,113 @@ func TestPublishedNodeValidationAndActiveModules(t *testing.T) {
 			t.Fatalf("invalid generated JavaScript: %s: %v\n%s", name, err, raw)
 		}
 	}
-	run := func() ([]byte, error) {
+	run := func() (Manifest, string, error) {
 		cmd := exec.Command(node, "--input-type=module", "--eval", validateInstalledScript)
 		cmd.Dir = root
-		return cmd.CombinedOutput()
+		return runNodeValidator(cmd)
 	}
-	raw, err := run()
+	manifest, diagnostics, err := run()
 	if err != nil {
-		t.Fatalf("published validator refused valid active modules: %v\n%s", err, raw)
+		t.Fatalf("published validator refused valid active modules: %v\n%s", err, diagnostics)
 	}
-	var manifest Manifest
-	if err = json.Unmarshal(raw, &manifest); err != nil || manifest.ClientContractDigest != ReactClientDigest {
-		t.Fatalf("validator did not return pinned contract: %v\n%s", err, raw)
+	if manifest.ClientContractDigest != ReactClientDigest {
+		t.Fatalf("validator did not return pinned contract\n%s", diagnostics)
 	}
 	writeFixture(t, root, "modules/fixtures/described_fixture/ui/react/Surprise.tsx", "export default function Surprise() { return null }\n")
-	raw, err = run()
-	if err == nil || !strings.Contains(string(raw), "undeclared path") {
-		t.Fatalf("A2 accepted arbitrary module UI code: %v\n%s", err, raw)
+	_, diagnostics, err = run()
+	var exit *exec.ExitError
+	if !errors.As(err, &exit) || !strings.Contains(diagnostics, "undeclared path") {
+		t.Fatalf("A2 accepted arbitrary module UI code: %v\n%s", err, diagnostics)
 	}
+}
+
+func runNodeValidator(cmd *exec.Cmd) (Manifest, string, error) {
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	raw, err := cmd.Output()
+	var manifest Manifest
+	if err == nil {
+		err = json.Unmarshal(raw, &manifest)
+	}
+	return manifest, fmt.Sprintf("stdout:\n%s\nstderr:\n%s", raw, stderr.Bytes()), err
+}
+
+func TestNodeValidatorAcceptsJSONWithStderrWarning(t *testing.T) {
+	manifest, diagnostics, err := runNodeValidator(nodeValidatorChildCommand(t, "warning"))
+	if err != nil {
+		t.Fatalf("valid stdout JSON rejected: %v\n%s", err, diagnostics)
+	}
+	if manifest.ClientContractDigest != "fixture-digest" {
+		t.Fatalf("stdout JSON was not decoded: %+v", manifest)
+	}
+	if !strings.Contains(diagnostics, "[UNDICI-EHPA] Warning: validator diagnostic") {
+		t.Fatalf("stderr was not retained for assertion diagnostics: %s", diagnostics)
+	}
+}
+
+func TestNodeValidatorPreservesFailedCommandDiagnostics(t *testing.T) {
+	_, diagnostics, err := runNodeValidator(nodeValidatorChildCommand(t, "failure"))
+	var exit *exec.ExitError
+	if !errors.As(err, &exit) || exit.ExitCode() != 23 {
+		t.Fatalf("validator exit failure was lost: %v\n%s", err, diagnostics)
+	}
+	for _, output := range []string{"validator progress", "undeclared path: Surprise.tsx"} {
+		if !strings.Contains(diagnostics, output) {
+			t.Fatalf("validator diagnostic %q was lost: %s", output, diagnostics)
+		}
+	}
+}
+
+func TestNodeValidatorRejectsInvalidStdout(t *testing.T) {
+	for _, scenario := range []string{"stdout-warning", "trailing-json"} {
+		t.Run(scenario, func(t *testing.T) {
+			_, diagnostics, err := runNodeValidator(nodeValidatorChildCommand(t, scenario))
+			var syntax *json.SyntaxError
+			if !errors.As(err, &syntax) {
+				t.Fatalf("invalid stdout did not fail strict JSON decoding: %v\n%s", err, diagnostics)
+			}
+			if !strings.Contains(diagnostics, "stdout diagnostic") || !strings.Contains(diagnostics, "stderr diagnostic") {
+				t.Fatalf("invalid JSON failure lost process diagnostics: %s", diagnostics)
+			}
+		})
+	}
+}
+
+func nodeValidatorChildCommand(t *testing.T, scenario string) *exec.Cmd {
+	t.Helper()
+	executable, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(executable, "-test.run=^TestNodeValidatorProtocolChild$")
+	cmd.Env = append(os.Environ(), "GORAZANA_TEST_NODE_VALIDATOR="+scenario)
+	return cmd
+}
+
+func TestNodeValidatorProtocolChild(t *testing.T) {
+	scenario := os.Getenv("GORAZANA_TEST_NODE_VALIDATOR")
+	if scenario == "" {
+		return
+	}
+	switch scenario {
+	case "warning":
+		fmt.Fprintln(os.Stderr, "(node:123) [UNDICI-EHPA] Warning: validator diagnostic")
+		fmt.Fprintln(os.Stdout, `{"clientContractDigest":"fixture-digest"}`)
+	case "failure":
+		fmt.Fprintln(os.Stdout, "validator progress")
+		fmt.Fprintln(os.Stderr, "undeclared path: Surprise.tsx")
+		os.Exit(23)
+	case "stdout-warning":
+		fmt.Fprintln(os.Stderr, "stderr diagnostic")
+		fmt.Fprintln(os.Stdout, "(stdout diagnostic)")
+		fmt.Fprintln(os.Stdout, `{"clientContractDigest":"fixture-digest"}`)
+	case "trailing-json":
+		fmt.Fprintln(os.Stderr, "stderr diagnostic")
+		fmt.Fprintln(os.Stdout, `{"clientContractDigest":"fixture-digest"}{"stdout diagnostic":true}`)
+	default:
+		t.Fatalf("unexpected validator child scenario: %s", scenario)
+	}
+	os.Exit(0)
 }
 
 func TestUsePreservesEditsAtSnapshotBoundary(t *testing.T) {
