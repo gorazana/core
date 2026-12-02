@@ -108,7 +108,17 @@ function WorkspaceFrame({ children }: WorkspaceLayoutProps) {
   // Update body attributes matching shell before paint, so the account's
   // motion setting (data-motion) already holds for the first frame.
   useLayoutEffect(() => {
-    if (!shell?.actor) return
+    if (!shell?.actor) {
+      // The server root starts with the workspace grid, including on pages
+      // without a shell. Let standalone content fill the available canvas.
+      document.body.classList.remove('ui-ws')
+      delete document.body.dataset.wsRealm
+      delete document.body.dataset.realmPage
+      delete document.body.dataset.sidebar
+      delete document.body.dataset.dock
+      delete document.body.dataset.navOpen
+      return
+    }
     document.body.className = 'ui-foundation ui-ws'
     document.body.dataset.wsRealm = shell.realm
     document.body.dataset.realmPage = shell.realm
@@ -186,8 +196,8 @@ function WorkspaceFrame({ children }: WorkspaceLayoutProps) {
   // If there's no shell (e.g. public or auth pages using this layout), render simple container
   if (!shell?.actor) {
     return (
-      <div className="ui-foundation ui-ws">
-        <main id="workspace-main" tabIndex={-1}>
+      <div className="ui-foundation">
+        <main className="ui-ws-main" id="workspace-main" tabIndex={-1}>
           {children}
         </main>
         <Toaster />

@@ -11,6 +11,26 @@ prepared production renderer package or evidence of a remote Git installation.
 
 Contract: https://github.com/gorazana/ui-react/blob/721d35bad219275f3689dadbcb191befec805d87/docs/phase4/C1-HANDOFF.md
 
+## Generated host message-store regression
+
+`react/messages/messages.ts` and `react/messages/product.ts` are byte-exact copies
+of the accepted candidate's source paths below, with no local adaptations:
+
+| Source | SHA-256 |
+| --- | --- |
+| `src/lib/messages.ts` | `0da2a695df14a43437d86c85f78a0a71a9d0e7d465409a9965bb19eab5388149` |
+| `src/lib/product.ts` | `b9a13410b8b818b14ec081484010cecae409cf195b666d36557b35e15ce929a0` |
+
+`TestGeneratedHostSynchronizesBothMessageStores` verifies these hashes, generates
+the actual application and host, and runs `host-i18n.mjs` with current Core's
+message modules and page resolver plus the separate pinned kit store. Only
+React/Inertia mounting and unrelated transport dependencies are substituted.
+The test reads both real global `t()` stores and the generated host translator
+before initial mounting and described/special child rendering. It covers locale,
+product and back navigation, missing/null resets, fallback product labels and
+document language without a network dependency. This is a generated-code
+behavior regression, not a replacement for real npm/pnpm browser acceptance.
+
 # Application ownership fixture
 
 `react/application-lock.json` models the complete application lock shape for
