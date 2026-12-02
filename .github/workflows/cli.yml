@@ -236,13 +236,13 @@ jobs:
         env:
           GORAZANA_REQUIRE_NATIVE_PACKAGING: '1'
         run: go test ./cmd/gorazana -run '^TestNativePackaging' -count=1 -v
-      # Native candidate (core ^0.7): 70abe2a666a387d740780ba592a0b6b484569d63.
+      # Native v0.3.0 (core ^0.7): cb4aac11a0cfcb12f882b2ee4bf2ff724dae64d6.
       - name: Build installed Native target
         run: |
           go build -o "$RUNNER_TEMP/gorazana" ./cmd/gorazana
           "$RUNNER_TEMP/gorazana" new "$RUNNER_TEMP/cli-native" --core "$GITHUB_WORKSPACE" -n
           cd "$RUNNER_TEMP/cli-native"
-          "$RUNNER_TEMP/gorazana" add github.com/gorazana/native@v0.2.1-0.20261202084647-70abe2a666a3 -n
+          "$RUNNER_TEMP/gorazana" add github.com/gorazana/native@v0.3.0 -n
           "$RUNNER_TEMP/gorazana" build native --os linux --mode local -n
           test -s dist/native/linux/local/SHA256SUMS
           cd dist/native/linux/local

@@ -214,6 +214,10 @@ export interface I18nView {
 }
 
 //////////
+// source: i18n_catalogues.go
+
+
+//////////
 // source: inertia.go
 
 /**
@@ -226,6 +230,11 @@ export interface PageOptions {
    * OwnerMessageKeys optionally limits the page owner namespace; core shell messages always remain complete.
    */
   OwnerMessageKeys: string[];
+  /**
+   * MessageOwner is the trusted server-selected catalogue owner when a page
+   * uses a shared renderer. Empty preserves component-prefix inference.
+   */
+  MessageOwner: string;
 }
 /**
  * ShellActorView is the authenticated user representation in the shell.
@@ -535,21 +544,6 @@ export interface LabelForms {
 }
 
 //////////
-// source: log.go
-
-/**
- * LogField names the only request values a log entry may carry. Goravel's
- * Log().WithContext writes every context value with %+v (docs digest D17),
- * and request contexts hold credential stamps, flashed old input, session
- * state, tenant records and permission memos. Logging therefore never uses
- * the request context directly: LogContext projects it onto a fresh context
- * holding only these fields.
- */
-export type LogField = string;
-export const LogCorrelation: LogField = "correlation_id";
-export const LogTenant: LogField = "tenant_id";
-
-//////////
 // source: navigation.go
 
 /**
@@ -799,6 +793,10 @@ export interface ResponseOptions {
  * errors.
  */
 export const FieldsNotice = "core.fields_notice";
+
+//////////
+// source: scope.go
+
 
 //////////
 // source: security.go
