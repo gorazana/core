@@ -212,7 +212,32 @@ Give the package a repository matching its `go.mod` path, run its standalone and
 
 For private GitHub Actions jobs, configure a read-only credential that can fetch every required private dependency. Set the repository Actions secret **GORAZANA_CI_TOKEN**. Where supported by the workflow, **GORAZANA_READ_TOKEN** is the fallback (`secrets.GORAZANA_CI_TOKEN || secrets.GORAZANA_READ_TOKEN`). On GitHub Free, configure these secrets per private repository; ensure any package repository's generated workflow has the credential it references. [GitHub Actions secret access](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets)
 
-When a new core major exists, start on a clean package branch. Run `gorazana upgrade-package --to v2` to update the core import path to `github.com/gorazana/core/v2`, the Go requirement and manifest range. The tool runs Go build, vet and tests. On a compiler or test failure, the migrated source stays in the checkout so you can adapt changed APIs and rerun the gates. Then test the package on a bench built against that major. The example describes the migration mechanism; v2 is a future version.
+Start a package upgrade on a clean branch. `--to` is required; the command no
+longer guesses the next Go module major. For a breaking 0.x release, run
+`gorazana upgrade-package --to v0.7.0` with a CLI that bundles that release's
+rule table. The tool applies every intervening release in order, updates the
+core requirement and manifest range at each stage, and runs Go build, vet and
+tests. It stops at the first failed stage and reports manual changes with their
+file, line and guide. Prepared changes stay in the checkout; fix the reported
+uses and rerun the same target. A retry rechecks the current minor even if
+`go.mod` already names the target. Patch targets run a final verification at
+the exact requested version. An unknown future minor requires a newer CLI.
+
+Remove core `replace` directives before a 0.x upgrade. Verification uses
+`GOWORK=off`, so a workspace or local core checkout cannot silently stand in
+for the requested release. Unrelated replacements are preserved. Source
+overrides in effective `GOFLAGS` (`-modfile` and `-overlay`, including
+saved `go env` settings) must also be removed. Other Go flags are preserved and
+pinned for every verification stage. Build-tagged and test source references
+are scanned too; run your additional platform and
+tag configurations after the standard gates. The rule table distinguishes safe
+automatic changes from cases requiring application-specific decisions.
+
+When a new Go module major exists, `gorazana upgrade-package --to v2` updates
+core imports to `github.com/gorazana/core/v2`, the Go requirement and manifest
+range, then runs build, vet and tests. The v2 example describes future module
+major support; it does not announce a v2 release. Test the upgraded package on
+a bench built against its target core release.
 
 ## Release policy and ecosystem
 
