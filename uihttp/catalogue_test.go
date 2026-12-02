@@ -66,7 +66,7 @@ func describedCatalogueFixture(t *testing.T) (*Adapter, *pageCatalogueTranslator
 	}}
 	previousApp, previousInertia := foundation.App, inertiafacades.Inertia()
 	manager := goravelinertia.NewInertiaManager(goravelinertia.NewAdapter(petaki.New("http://localhost", "app", "test-build")), "http://localhost", "test-build")
-	foundation.App = cataloguePageApp{translator: translator}
+	foundation.App = cataloguePageApp{pageApp: newPageApp(nil), translator: translator}
 	inertiafacades.RegisterInertia(manager)
 	t.Cleanup(func() { foundation.App = previousApp; inertiafacades.RegisterInertia(previousInertia) })
 	return a, translator
