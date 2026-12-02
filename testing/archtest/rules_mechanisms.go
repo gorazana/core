@@ -26,9 +26,8 @@ func (a *audit) checkMechanisms() {
 				}
 				for _, spec := range x.Specs {
 					value := spec.(*ast.ValueSpec)
-					exempt := mechanismPointOrEmbed(f, value)
-					for _, name := range value.Names {
-						if name.IsExported() && !exempt {
+					for i, name := range value.Names {
+						if name.IsExported() && !a.mechanismPointOrEmbed(f, value, i) {
 							a.add("D-1", f, name, "exported package variable is mutable")
 						}
 					}
@@ -105,32 +104,13 @@ func (a *audit) checkMechanisms() {
 	}
 }
 
-func mechanismPointOrEmbed(f *sourceFile, value *ast.ValueSpec) bool {
-	if value.Type != nil {
-		name := portTypeName(f, value.Type)
-		if name == "embed.FS" || strings.Contains(name, "/module/extension.Point[") {
-			return true
-		}
-	}
-	if len(value.Values) != len(value.Names) {
-		return false
-	}
-	for _, expr := range value.Values {
-		call, ok := expr.(*ast.CallExpr)
-		if !ok || !strings.HasSuffix(callName(f, call), "/module/extension.Define") {
-			return false
-		}
-	}
-	return len(value.Values) > 0
-}
-
 func mechanismRegistry(f *sourceFile, expr ast.Expr) bool {
 	call, ok := expr.(*ast.CallExpr)
 	if !ok {
 		return false
 	}
 	name := callName(f, call)
-	if strings.Contains(name, "/module/extension.Define") || strings.HasPrefix(name, "regexp.") {
+	if strings.HasPrefix(name, "regexp.") {
 		return false
 	}
 	bare := name[strings.LastIndex(name, ".")+1:]

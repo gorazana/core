@@ -37,9 +37,10 @@ func mechanismTestPackage(path string) string {
 
 func TestMechanismExceptionsAreNarrow(t *testing.T) {
 	a := parseFixture(t, map[string]string{
-		"module/points.go":        "package module\nimport (\"embed\"; \"github.com/gorazana/core/module/extension\")\nvar Files embed.FS\nvar Points = extension.Define[string](\"core.points\", extension.Options[string]{})",
-		"kernel/scope/context.go": "package scope\nimport \"context\"\nfunc With(ctx context.Context) context.Context { return context.WithValue(ctx, 1, 2) }",
-		"cmd/tool/main.go":        "package main\nimport \"os\"\nfunc main() { os.Exit(1) }",
+		"kernel/extension/point.go": pointDefinitionFixture,
+		"module/points.go":          "package module\nimport (\"embed\"; \"github.com/gorazana/core/kernel/extension\")\nvar Files embed.FS\nvar Points = extension.Define[string](\"core.points\", extension.Options[string]{})",
+		"kernel/scope/context.go":   "package scope\nimport \"context\"\nfunc With(ctx context.Context) context.Context { return context.WithValue(ctx, 1, 2) }",
+		"cmd/tool/main.go":          "package main\nimport \"os\"\nfunc main() { os.Exit(1) }",
 	}, true)
 	a.checkMechanisms()
 	for _, rule := range []string{"D-1", "D-2", "D-5", "D-6"} {
