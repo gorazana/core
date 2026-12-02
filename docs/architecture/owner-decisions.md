@@ -53,3 +53,21 @@ These decisions supersede the earlier P-A blockers and inventory-only instructio
 
 All release rules above remain in force: full three-number tags on the 0.x line,
 no v1.x tag, and no force-push.
+
+## No legacy, build the new design directly (2026-12-02, overrides ADR-19 point 3 and every "additive", "alias", "deprecated" or "keep working until F" rule)
+
+1. **No old or legacy names are kept.** There is no deprecation period, no aliases, no forwarding packages,
+   no "old name delegates to new". Each step replaces the old shape with the final one and deletes the old
+   code in the same step. Use the final, best names now (e.g. the module API gets its final names directly;
+   `module.New`/`Registry` are kept only if they are the right final names, not for compatibility).
+2. **Breaking changes are allowed in every 0.x step.** Each breaking step is released as the next
+   `v0.MINOR.0` (three-part tags; still no v1.x tag).
+3. **Companions move in lockstep.** A step that breaks defender, tenancy, native or ui-react includes the
+   matching change in those repos (one PR each, merged together with the core PR), and all stay green.
+   Lanes owning those repos coordinate in the PRs.
+4. **Phase F becomes the end state, not a separate clean-up:** by the last step nothing deprecated remains,
+   the public surface is frozen and snapshotted, the CLI is in its own module (D-7), the four security ports
+   are the only security contracts (D-5). `gorazana upgrade-package` gets one rule set per breaking 0.x
+   release for third-party packages; first-party packages are updated directly.
+5. D1 updates ADR-19 and the plan to match (no "keep working until F", no Described-until-F, no Parse legacy
+   forms); implementation lanes follow this file where any doc still says otherwise.
