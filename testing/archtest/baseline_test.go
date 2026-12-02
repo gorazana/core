@@ -39,10 +39,10 @@ func TestExceptionRequiresAccountableMetadata(t *testing.T) {
 }
 
 func TestAdvisoryBaselineCannotSuppressAnEnforcedViolation(t *testing.T) {
-	old := finding{Rule: "P-7", Path: "sample.go", Symbol: "Legacy", Detail: "deprecated core name", Warning: true}
+	old := finding{Rule: "H-6", Path: "sample.go", Symbol: "Now", Detail: "direct clock use", Warning: true}
 	current := old
 	current.Warning = false
 	if got := unbaselined([]finding{current}, []finding{old}); len(got) != 1 {
-		t.Fatal("an additive-phase warning baseline cannot suppress the frozen error")
+		t.Fatal("a warning baseline cannot suppress an enforced error")
 	}
 }

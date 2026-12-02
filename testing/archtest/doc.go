@@ -17,7 +17,7 @@ import (
 func Core(t *testing.T) { t.Helper(); check(t, Options{Key: "core"}, true) }
 
 // Package checks a companion's boundaries, owned registrations and manifest.
-// Deprecated API usage is advisory during the additive phases.
+// Production imports may not use core implementation or testing packages.
 func Package(t *testing.T, opts Options) {
 	t.Helper()
 	if opts.Key == "" {
@@ -144,7 +144,6 @@ type audit struct {
 	goravel      []*packages.Package
 	proofs       []string
 	trackedFiles map[string]bool
-	frozen       bool
 }
 
 type layerPolicy struct {
