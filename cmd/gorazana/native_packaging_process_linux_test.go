@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"strconv"
@@ -56,11 +57,21 @@ func nativePackagingTrackProcesses(t *testing.T, compiler, helper, goRunner int)
 		t.Helper()
 		for _, p := range tracked {
 			_, start, state, err := read(p.pid)
-			if err == nil && start == p.start && state != "Z" && state != "X" {
-				t.Errorf("packaging process %d is still running after command cleanup (state %s)", p.pid, state)
-			} else if err != nil && !os.IsNotExist(err) {
-				t.Errorf("inspect stopped packaging process %d: %v", p.pid, err)
+			if err := nativePackagingStoppedProcessError(p.pid, p.start, start, state, err); err != nil {
+				t.Error(err)
 			}
 		}
 	}
+}
+
+func nativePackagingStoppedProcessError(pid int, expectedStart, start, state string, err error) error {
+	if err == nil && start == expectedStart && state != "Z" && state != "X" {
+		return fmt.Errorf("packaging process %d is still running after command cleanup (state %s)", pid, state)
+	}
+	// A process may exit after its procfs entry is opened but before the read.
+	// Linux reports ESRCH for that read; ancestry capture remains strict.
+	if err != nil && !os.IsNotExist(err) && !errors.Is(err, syscall.ESRCH) {
+		return fmt.Errorf("inspect stopped packaging process %d: %v", pid, err)
+	}
+	return nil
 }
