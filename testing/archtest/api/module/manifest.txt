@@ -1,0 +1,51 @@
+package github.com/gorazana/core/module/manifest
+field Capability.Capability string `json:"capability" check:"capability"`
+field Capability.Version string `json:"version" check:"interface-version"`
+field Manifest.Conflicts []github.com/gorazana/core/module/manifest.conflict `json:"conflicts,omitzero" unique:"Capability"`
+field Manifest.Core string `json:"core" check:"range"`
+field Manifest.Env []github.com/gorazana/core/module/manifest.environment `json:"env,omitzero" unique:"Name"`
+field Manifest.Key string `json:"key" check:"key"`
+field Manifest.Kind string `json:"kind,omitzero"`
+field Manifest.Licences []string `json:"licences,omitzero" items:"path" unique:"true"`
+field Manifest.Package string `json:"package"`
+field Manifest.Protected bool `json:"protected,omitempty"`
+field Manifest.Provides []github.com/gorazana/core/module/manifest.Capability `json:"provides,omitzero" unique:"Capability"`
+field Manifest.Requires []github.com/gorazana/core/module/manifest.Requirement `json:"requires,omitzero" unique:"Capability"`
+field Manifest.Schema int `json:"schema"`
+field Manifest.Storage github.com/gorazana/core/module/manifest.storage `json:"storage,omitzero"`
+field Manifest.Summary string `json:"summary"`
+field Manifest.Sync github.com/gorazana/core/module/manifest.sync `json:"sync,omitzero"`
+field Manifest.Title string `json:"title"`
+field Manifest.UI github.com/gorazana/core/module/manifest.ui `json:"ui,omitzero"`
+field Manifest.Version string `json:"version" check:"version"`
+field Requirement.Capability string `json:"capability" check:"capability"`
+field Requirement.Optional bool `json:"optional,omitempty"`
+field Requirement.Range string `json:"range" check:"range"`
+field conflict.Capability string `json:"capability" check:"capability"`
+field environment.Default encoding/json.RawMessage `json:"default,omitempty"`
+field environment.Name string `json:"name" check:"environment"`
+field environment.Secret bool `json:"secret,omitempty"`
+field storage.Installation []string `json:"installation,omitzero" unique:"true"`
+field storage.Scoped []string `json:"scoped,omitzero" unique:"true"`
+field sync.Events []string `json:"events,omitzero" unique:"true"`
+field ui.Pages bool `json:"pages,omitempty"`
+field ui.Special map[string][]string `json:"special,omitzero" keys:"kit"`
+field-order Capability: Capability, Version
+field-order Manifest: Schema, Key, Package, Version, Core, Title, Summary, Kind, Protected, Provides, Requires, Conflicts, Storage, Env, UI, Sync, Licences
+field-order Requirement: Capability, Range, Optional
+field-order conflict: Capability
+field-order environment: Name, Default, Secret
+field-order storage: Scoped, Installation
+field-order sync: Events
+field-order ui: Pages, Special
+func Decode(io.Reader) (github.com/gorazana/core/module/manifest.Manifest, error)
+func Schema() ([]byte, error)
+func Validate(github.com/gorazana/core/module/manifest.Manifest) error
+type Capability struct
+type Manifest struct
+type Requirement struct
+type conflict struct
+type environment struct
+type storage struct
+type sync struct
+type ui struct
