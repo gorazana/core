@@ -302,15 +302,42 @@ func TestAChildThatCannotStartStopsTheOnesAlreadyRunning(t *testing.T) {
 	}
 }
 
-// alive treats a zombie (killed, not yet reaped by its new parent) as gone.
+// alive treats zombies and dead processes being reaped as gone.
 func alive(pid int) bool {
+	return aliveWithStat(pid, os.ReadFile)
+}
+
+func aliveWithStat(pid int, readStat func(string) ([]byte, error)) bool {
 	if syscall.Kill(pid, 0) != nil {
 		return false
 	}
-	stat, err := os.ReadFile(fmt.Sprintf("/proc/%d/stat", pid))
+	stat, err := readStat(fmt.Sprintf("/proc/%d/stat", pid))
 	if err != nil {
 		return true
 	}
 	fields := strings.Fields(string(stat[bytes.LastIndexByte(stat, ')')+1:]))
-	return len(fields) == 0 || fields[0] != "Z"
+	return len(fields) == 0 || (fields[0] != "Z" && fields[0] != "X")
+}
+
+func TestAliveRecognizesExitedProcStates(t *testing.T) {
+	child := exec.Command("sleep", "60")
+	if err := child.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_ = child.Process.Kill()
+		_ = child.Wait()
+	})
+	// A signal probe may succeed while Linux is reaping a dead process.
+	for _, state := range []string{"R", "S", "D", "T", "t", "P", "I", "Z", "X"} {
+		t.Run(state, func(t *testing.T) {
+			running := aliveWithStat(child.Process.Pid, func(string) ([]byte, error) {
+				return []byte(fmt.Sprintf("%d (sleep) %s 1 2 3", child.Process.Pid, state)), nil
+			})
+			want := state != "Z" && state != "X"
+			if running != want {
+				t.Fatalf("state %s classified running=%t, want %t", state, running, want)
+			}
+		})
+	}
 }

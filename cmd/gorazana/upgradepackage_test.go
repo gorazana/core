@@ -34,7 +34,7 @@ func TestGeneratedPackageMigratesToSimulatedMajor(t *testing.T) {
 	}
 	// Both core APIs resolve locally. The v2 fixture forwards its API to the
 	// checkout so an unimplemented symbol or incorrect import fails a real build.
-	cmd := exec.Command("go", "mod", "edit", "-replace=github.com/gorazana/core="+root, "-replace=github.com/gorazana/core/v2="+filepath.Join(root, "testdata", "core-v2"))
+	cmd := exec.Command("go", "mod", "edit", "-replace=github.com/gorazana/core="+root, "-replace=github.com/gorazana/core/v2="+filepath.Join(root, "testing", "fixtures", "core-v2"))
 	cmd.Dir = dir
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("prepare fixture: %v: %s", err, out)

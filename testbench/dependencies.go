@@ -58,6 +58,7 @@ func selectPackages(app string, dirs []string) (selected, ordered []localPackage
 			return nil, nil, fmt.Errorf("group %q conflicts with a module key", p.Group)
 		}
 		if previous, clash := paths[p.mod]; clash && previous != key {
+			//lint:ignore ST1005 Go is the proper name of the module system in this diagnostic.
 			return nil, nil, fmt.Errorf("Go module %q declares both %q and %q", p.mod, previous, key)
 		}
 		paths[p.mod] = key

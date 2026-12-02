@@ -36,6 +36,7 @@ func (c *console) buildNativePackage(ctx context.Context, dir, target, arch, mod
 	}
 	spec, ok := nativePackageTarget(target)
 	if !ok {
+		//lint:ignore ST1005 Native is the package name; preserve the established diagnostic.
 		return fmt.Errorf("Native package target must be linux, darwin, windows, android or ios")
 	}
 	request := nativeBuildRequest{Schema: 1, Manager: manager, Target: target, Arch: arch, Mode: mode, Format: spec.format, Destination: spec.destination}
@@ -69,6 +70,7 @@ func (c *console) buildNativePackage(ctx context.Context, dir, target, arch, mod
 			child.Dir = dir
 			child.Env = nativePackagingEnvironment(os.Environ(), requestFile)
 			if err := clioutput.Run(child); err != nil {
+				//lint:ignore ST1005 Native is the package name; preserve the established diagnostic.
 				return fmt.Errorf("Native %s packaging failed: %w", target, err)
 			}
 			if err := ctx.Err(); err != nil {

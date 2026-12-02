@@ -68,6 +68,7 @@ func TestLogContextKeepsOnlyCorrelationAndTenant(t *testing.T) {
 }
 
 func TestLogContextWithoutRequestValues(t *testing.T) {
+	//lint:ignore SA1012 Verify the supported nil input produces an empty logging context.
 	if values := LogContext(nil); values.Value(LogCorrelation) != nil || values.Value(LogTenant) != nil {
 		t.Fatal("a nil context must yield an empty log context")
 	}

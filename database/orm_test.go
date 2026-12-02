@@ -34,6 +34,7 @@ func (r *recordingOrm) Connection(name string) orm.Orm {
 }
 
 func TestSafeOrmDetachesRequestContexts(t *testing.T) {
+	type contextKey struct{}
 	inner := &recordingOrm{cache: map[string]int{}}
 	safe := SafeOrm(inner)
 	if SafeOrm(safe) != safe {
@@ -44,19 +45,19 @@ func TestSafeOrmDetachesRequestContexts(t *testing.T) {
 	}
 
 	request := goravelgin.Background()
-	request.WithValue(struct{}{}, "v")
+	request.WithValue(contextKey{}, "v")
 	plain := context.Background()
-	cancellable, cancel := context.WithCancel(context.WithValue(plain, struct{}{}, "c"))
+	cancellable, cancel := context.WithCancel(context.WithValue(plain, contextKey{}, "c"))
 	defer cancel()
 	for _, ctx := range []context.Context{request, cancellable, plain} {
 		if _, ok := safe.WithContext(ctx).(safeOrm); !ok {
 			t.Fatal("WithContext must keep the adapter")
 		}
 	}
-	if _, wrapper := inner.contexts[0].(contractshttp.Context); wrapper || inner.contexts[0].Value(struct{}{}) != "v" {
+	if _, wrapper := inner.contexts[0].(contractshttp.Context); wrapper || inner.contexts[0].Value(contextKey{}) != "v" {
 		t.Fatal("a request wrapper reaches the ORM as a snapshot carrying its values")
 	}
-	if got := inner.contexts[1]; got == cancellable || got.Value(struct{}{}) != "c" || got.Done() != cancellable.Done() {
+	if got := inner.contexts[1]; got == cancellable || got.Value(contextKey{}) != "c" || got.Done() != cancellable.Done() {
 		t.Fatal("a cancellable context reaches the ORM detached, with its values and cancellation")
 	}
 	if inner.contexts[2] != plain {

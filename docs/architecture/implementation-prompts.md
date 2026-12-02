@@ -56,10 +56,16 @@ Branch: impl/a-guardrails. Steps 1–3 of migration-plan.md. Recommendations R-2
    (rule G-1) under testing/archtest/api/.
 2. Add a CI job "architecture" (report-only for rules with a baseline) and, after
    agreeing with lane B3, -race on Linux, staticcheck and govulncheck.
-3. Hygiene: move ui/examples and testdata/* under testing/fixtures (fix imports and CI
-   paths); list docs/LEAD-NOTICE.md, docs/release-v0.6-evidence.md, docs/evidence,
-   docs/development/*-verification.md and docs/ui/phase0..2 for the owner to move to a
-   records repository (do not delete them yourself).
+   Apply the owner's P-A continuation decisions: fix existing Staticcheck findings
+   without behavior changes or blanket exclusions; update flagged dependencies while
+   keeping Goravel exactly v1.18.0. Only the documented, expiring exceptions in
+   docs/security/vuln-exceptions.md may be allowed by the vulnerability gate.
+3. Hygiene: move the remaining testdata/* under testing/fixtures (fix imports and CI
+   paths). Move docs/LEAD-NOTICE.md, docs/release-v0.6-evidence.md, docs/evidence,
+   docs/development/*-verification.md and docs/ui/phase0..2 into gorazana/records,
+   preserving the evidence and reproduction files, with a README index and links back.
+   C2 owns the necessary C1 consumer fixes. The ui/examples named-type relocation is
+   assigned to Phase F by the owner; preserve its current identities and hashes here.
 
 Done when: CI shows the architecture job with baselines matching current-state.md
 section 5 of architecture-tests.md, and no existing test changed behaviour.
@@ -272,6 +278,10 @@ cmd/gorazana and internal/app* with lane C1.
     workspace tables; architecture tests enforcing with
     empty baselines; API snapshot becomes the v1 baseline; freeze UI schema v1 and
     manifest schema 2; prepare (do not push) the v1.0.0 tag for the owner.
+    Include the owner-deferred ui/examples named-type relocation into testing/fixtures,
+    with package-path upgrade rules and coordinated companion contract updates.
+    The binding owner release rule replaces the v1.0.0 wording with v0.MINOR.0;
+    do not create a v1.x tag.
 
 Done when: all companions released for core ^1.0 pass on the release candidate.
 ```

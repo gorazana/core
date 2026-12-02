@@ -181,8 +181,8 @@ func checkTargetReferences(root, appModule string, owned map[string]map[string]s
 			// Its replacement was inspected above, or this file is removed.
 			return nil
 		}
-		for _, changedOwner := range slices.Sorted(maps.Keys(declarations[path.Dir(relative)])) {
-			changed := declarations[path.Dir(relative)][changedOwner]
+		if changedOwners := slices.Sorted(maps.Keys(declarations[path.Dir(relative)])); len(changedOwners) != 0 {
+			changed := declarations[path.Dir(relative)][changedOwners[0]]
 			if managed {
 				return fmt.Errorf("%s is retained Go source owned by unplanned target %s in the package of changed target %s; reconcile both target plans before changing shared declarations", relative, owner, changed)
 			}
@@ -229,6 +229,7 @@ func targetReferenceSource(root, name string) ([]byte, error) {
 		return nil, err
 	}
 	if len(raw) > maxTargetFile {
+		//lint:ignore ST1005 Go is the language and toolchain name; preserve the established diagnostic.
 		return nil, fmt.Errorf("Go source %s exceeds the target reference inspection limit", name)
 	}
 	return raw, nil

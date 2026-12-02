@@ -89,6 +89,9 @@ type PageOptions struct {
 	Form   string // form namespace whose flashed errors, old input and message to share
 	// OwnerMessageKeys optionally limits the page owner namespace; core shell messages always remain complete.
 	OwnerMessageKeys []string
+	// MessageOwner is the trusted server-selected catalogue owner when a page
+	// uses a shared renderer. Empty preserves component-prefix inference.
+	MessageOwner string
 }
 
 // ShellActorView is the authenticated user representation in the shell.
@@ -366,6 +369,7 @@ func Page(ctx contractshttp.Context, component string, props any, frame *Frame, 
 	}
 	if status != 0 && status != contractshttp.StatusOK {
 		component = "core/workspace/Status"
+		opts.MessageOwner = ""
 	}
 
 	merged := make(map[string]any)
@@ -437,7 +441,7 @@ func Page(ctx contractshttp.Context, component string, props any, frame *Frame, 
 	merged["errors"] = errors
 	merged["message"] = message
 	merged["old"] = old
-	merged["i18n"] = pageI18n(ctx, component, opts.OwnerMessageKeys)
+	merged["i18n"] = pageI18n(ctx, component, opts.MessageOwner, opts.OwnerMessageKeys)
 
 	mergeProps(merged, props)
 	// The shared pager reloads every dynamic prop, excluding only the static

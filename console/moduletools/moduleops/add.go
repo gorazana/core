@@ -64,7 +64,6 @@ type addition struct {
 	group    string
 	manifest catalogue.Manifest
 	reason   string
-	files    []string
 }
 
 // sourceTree is where --from points: its root (the nearest go.mod), Go

@@ -25,10 +25,12 @@ func generationFixture(t *testing.T, installed bool) (string, func(string, bool)
 		t.Fatal(err)
 	}
 	goBinary := filepath.Join(bin, "go")
-	compiler := filepath.Join(runtime.GOROOT(), "bin", "go")
+	compiler, err := exec.LookPath("go")
+	if err != nil {
+		t.Fatalf("find Go compiler before installing the generator fixture: %v", err)
+	}
 	if runtime.GOOS == "windows" {
 		goBinary += ".exe"
-		compiler += ".exe"
 	}
 	source := filepath.Join(root, "fake-go.go")
 	writeFixture(t, root, "fake-go.go", `package main

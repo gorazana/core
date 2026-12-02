@@ -1,6 +1,0 @@
-{
-  "name": "gorazana-phase0-codegen-proof",
-  "private": true,
-  "type": "commonjs",
-  "description": "Throwaway contract/tygo proof; use the existing TypeScript compiler, do not install packages"
-}

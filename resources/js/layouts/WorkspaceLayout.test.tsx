@@ -163,6 +163,55 @@ describe('WorkspaceLayout', () => {
     expect(document.querySelector('.ui-ws-tenant')).toBeNull()
   })
 
+  it('renders a standalone content frame without retaining the server workspace grid', () => {
+    mockPageProps.shell = null
+    // The real Inertia root starts with these workspace body classes even
+    // when a valid Title-only page has no shell.
+    document.body.className = 'ui-foundation ui-ws'
+    document.body.dataset.wsRealm = 'landlord'
+    document.body.dataset.realmPage = 'landlord'
+    document.body.dataset.sidebar = 'collapsed'
+    document.body.dataset.dock = 'off'
+    document.body.dataset.navOpen = 'true'
+    document.documentElement.dataset.uiTheme = 'dark'
+
+    render(<WorkspaceLayout><h1>Described fixture records</h1></WorkspaceLayout>)
+
+    const main = screen.getByRole('main')
+    expect(main).toContainElement(screen.getByRole('heading', { name: 'Described fixture records' }))
+    expect(main).toHaveClass('ui-ws-main')
+    expect(main.closest('.ui-ws')).toBeNull()
+    expect(main).toHaveAttribute('id', 'workspace-main')
+    expect(main).toHaveAttribute('tabindex', '-1')
+    main.focus()
+    expect(main).toHaveFocus()
+    expect(document.body).toHaveClass('ui-foundation')
+    expect(document.body).not.toHaveClass('ui-ws')
+    for (const attribute of ['data-ws-realm', 'data-realm-page', 'data-sidebar', 'data-dock', 'data-nav-open']) {
+      expect(document.body).not.toHaveAttribute(attribute)
+    }
+    expect(document.documentElement).toHaveAttribute('data-ui-theme', 'dark')
+    expect(screen.queryByRole('banner')).toBeNull()
+    expect(screen.queryByRole('navigation', { name: 'Workspace navigation' })).toBeNull()
+  })
+
+  it('clears and restores the workspace grid when the page changes shell mode', () => {
+    const { rerender } = render(<WorkspaceLayout><h1>Workspace</h1></WorkspaceLayout>)
+    expect(document.body).toHaveClass('ui-ws')
+
+    mockPageProps.shell = null
+    rerender(<WorkspaceLayout><h1>Standalone</h1></WorkspaceLayout>)
+    expect(document.body).not.toHaveClass('ui-ws')
+
+    mockPageProps.shell = createMockShell()
+    rerender(<WorkspaceLayout><h1>Workspace</h1></WorkspaceLayout>)
+
+    expect(document.body).toHaveClass('ui-foundation', 'ui-ws')
+    expect(screen.getByRole('banner')).toBeInTheDocument()
+    expect(screen.getByRole('navigation', { name: 'Workspace navigation' })).toBeInTheDocument()
+    expect(screen.getByRole('main')).toContainElement(screen.getByRole('heading', { name: 'Workspace' }))
+  })
+
   it('renders breadcrumbs and active user details in topbar', () => {
     render(
       <WorkspaceLayout>
