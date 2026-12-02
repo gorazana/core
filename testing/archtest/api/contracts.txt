@@ -3,14 +3,6 @@ const APICredentialsBinding untyped string = "api.credentials"
 const APIIdentityBase uint = 6917529027641081856
 const APIPermissionCatalogueBinding untyped string = "access.api_permission_catalogue"
 const AccountPersonLinksBinding untyped string = "directory.account_links"
-const ActionAdapterRegistryBinding untyped string = "workflow.actions"
-const AssignAbility untyped string = "ability"
-const AssignAccount untyped string = "account"
-const AssignOrganisation untyped string = "organisation"
-const AssignPosition untyped string = "position"
-const AssignSite untyped string = "site"
-const AssignTeam untyped string = "team"
-const AssignUnit untyped string = "unit"
 const AuditAnonymous untyped string = "anonymous"
 const AuditDenied untyped string = "denied"
 const AuditFailed untyped string = "failed"
@@ -26,15 +18,11 @@ const BaseLocale untyped string = "en"
 const BetterDown untyped string = "down"
 const BetterUp untyped string = "up"
 const BusinessCalendarsBinding untyped string = "reference.calendars"
-const CalendarAgendaSourcesBinding untyped string = "calendar.agenda_sources"
-const CalendarOverlaysBinding untyped string = "calendar.overlays"
 const ChannelEmail untyped string = "email"
 const ChannelInApp untyped string = "in_app"
 const ChannelPush untyped string = "push"
 const ChannelSMS untyped string = "sms"
 const ChannelWhatsApp untyped string = "whatsapp"
-const ContentBlocksBinding untyped string = "cms.content_blocks"
-const ContentLinksBinding untyped string = "cms.content_links"
 const CurrentIdentityBinding untyped string = "security.current_identity"
 const DataBooleanKind untyped string = "boolean"
 const DataCapabilityBinding untyped string = "binding.paths.v1"
@@ -72,7 +60,6 @@ const DirectorySiteScope github.com/gorazana/core/contracts.DirectoryScopeKind =
 const DirectoryTeamScope github.com/gorazana/core/contracts.DirectoryScopeKind = "team"
 const DirectoryTenant github.com/gorazana/core/contracts.DirectoryScopeKind = "tenant"
 const DirectoryWritesBinding untyped string = "directory.writes"
-const DiscussionsBinding untyped string = "comments.discussions"
 const DocumentKindCertificate untyped string = "certificate"
 const DocumentKindCustom untyped string = "custom"
 const DocumentKindIDCard untyped string = "id_card"
@@ -175,18 +162,9 @@ const PrivacyConsentsBinding untyped string = "privacy.consents"
 const PrivacyDelete untyped string = "delete"
 const PrivacyRegistryBinding untyped string = "privacy.registry"
 const PrivacySubjectAccount untyped string = "account"
-const PublicSitesBinding untyped string = "cms.public_sites"
 const QuantityUnlimited int64 = -1
 const ReadSourceRegistryBinding untyped string = "read_sources.registry"
 const ReferenceDataBinding untyped string = "reference.data"
-const ReportAtLeast untyped string = "gte"
-const ReportAtMost untyped string = "lte"
-const ReportContains untyped string = "contains"
-const ReportDate untyped string = "date"
-const ReportEquals untyped string = "eq"
-const ReportNumber untyped string = "number"
-const ReportRegistryBinding untyped string = "reports.registry"
-const ReportText untyped string = "text"
 const SchedulePlatform untyped string = "platform"
 const ScheduleTenant untyped string = "tenant"
 const SearchAnyRealm untyped string = "any"
@@ -240,18 +218,6 @@ const TrendFlat untyped string = "flat"
 const TrendToneBad untyped string = "bad"
 const TrendToneGood untyped string = "good"
 const TrendUp untyped string = "up"
-const WorkflowAction untyped string = "action"
-const WorkflowApproval untyped string = "approval"
-const WorkflowApproved untyped string = "approved"
-const WorkflowCancelled untyped string = "cancelled"
-const WorkflowCompleted untyped string = "completed"
-const WorkflowDone untyped string = "done"
-const WorkflowEnd untyped string = "end"
-const WorkflowFinishedEvent untyped string = "workflow.instance.finished"
-const WorkflowNotify untyped string = "notify"
-const WorkflowRegistryBinding untyped string = "workflow.registry"
-const WorkflowRejected untyped string = "rejected"
-const WorkflowsBinding untyped string = "workflow.workflows"
 const WorkspaceActorsBinding untyped string = "workspace.actors"
 const WorkspacePreferencesBinding untyped string = "workspace.preferences"
 const WorkspaceRegistryBinding untyped string = "workspace.registry"
@@ -329,38 +295,8 @@ field BusinessPeriod.ID string
 field BusinessPeriod.Name string
 field BusinessPeriod.StartDate string
 field BusinessPeriod.Status string
-field CalendarAgendaItem.DueDate string
-field CalendarAgendaItem.Href string
-field CalendarAgendaItem.ID string
-field CalendarAgendaItem.Kind string
-field CalendarAgendaItem.Title string
-field CalendarAgendaPage.Items []github.com/gorazana/core/contracts.CalendarAgendaItem
-field CalendarAgendaPage.NextCursor string
-field CalendarAgendaQuery.Bucket string
-field CalendarAgendaQuery.Cursor string
-field CalendarAgendaQuery.Date string
-field CalendarAgendaQuery.Limit int
-field CalendarAgendaQuery.Zone string
-field CalendarAgendaSource.Ability string
-field CalendarAgendaSource.HrefPrefix string
-field CalendarAgendaSource.Items func(context.Context, uint, github.com/gorazana/core/contracts.CalendarAgendaQuery) (github.com/gorazana/core/contracts.CalendarAgendaPage, error)
-field CalendarAgendaSource.Key string
-field CalendarAgendaSource.Label string
-field CalendarAgendaSource.ListHref string
 field CalendarInfo.ID string
 field CalendarInfo.Name string
-field CalendarOverlay.Ability string
-field CalendarOverlay.Events func(ctx context.Context, viewer uint, from time.Time, to time.Time) ([]github.com/gorazana/core/contracts.CalendarOverlayEvent, error)
-field CalendarOverlay.Key string
-field CalendarOverlay.Label string
-field CalendarOverlayEvent.AllDay bool
-field CalendarOverlayEvent.EndAt time.Time
-field CalendarOverlayEvent.EndDate string
-field CalendarOverlayEvent.ID string
-field CalendarOverlayEvent.Link string
-field CalendarOverlayEvent.StartAt time.Time
-field CalendarOverlayEvent.StartDate string
-field CalendarOverlayEvent.Title string
 field ConsentState.CurrentVersion int
 field ConsentState.Given bool
 field ConsentState.NoticeVersion int
@@ -368,33 +304,6 @@ field ConsentState.Purpose string
 field ConsentState.Recorded bool
 field ConsentState.RecordedAt time.Time
 field ConsentState.Source string
-field ContentBlockField.Key string
-field ContentBlockField.Label string
-field ContentBlockField.Max int
-field ContentBlockField.Options []string
-field ContentBlockField.Required bool
-field ContentBlockField.Type string
-field ContentBlockItem.Meta string
-field ContentBlockItem.Text string
-field ContentBlockItem.Title string
-field ContentBlockItem.URL string
-field ContentBlockType.Fields []github.com/gorazana/core/contracts.ContentBlockField
-field ContentBlockType.Key string
-field ContentBlockType.Name string
-field ContentBlockType.Render func(ctx context.Context, data map[string]string, locale string) ([]github.com/gorazana/core/contracts.ContentBlockItem, error)
-field ContentBlockType.Validate func(data map[string]string) error
-field ContentLink.ID string
-field ContentLink.Kind string
-field ContentLink.Locale string
-field ContentLink.Summary string
-field ContentLink.Title string
-field ContentLink.URL string
-field ContentLink.UpdatedAt time.Time
-field ContentLinkQuery.Collection string
-field ContentLinkQuery.Limit int
-field ContentLinkQuery.Locale string
-field ContentLinkQuery.Site string
-field ContentLinkQuery.Text string
 field DataActor.UserID uint
 field DataBinding.Fields []github.com/gorazana/core/contracts.FieldBinding `json:"fields"`
 field DataBinding.SourceID string `json:"source_id"`
@@ -545,12 +454,6 @@ field DirectoryWriteRef.Module string
 field DirectoryWriteRef.Ref string
 field DirectoryWriteResult.Created bool
 field DirectoryWriteResult.ID string
-field DiscussionSubject.CanComment func(ctx context.Context, viewer uint, id string) bool
-field DiscussionSubject.CanView func(ctx context.Context, viewer uint, id string) bool
-field DiscussionSubject.CanViewEach func(ctx context.Context, viewers []uint, id string) (map[uint]bool, error)
-field DiscussionSubject.Link func(id string) string
-field DiscussionSubject.Title func(ctx context.Context, id string) string
-field DiscussionSubject.Type string
 field DocumentProfile.Descriptions map[string]string `json:"descriptions,omitempty"`
 field DocumentProfile.ID string `json:"id"`
 field DocumentProfile.Kinds []string `json:"kinds"`
@@ -944,16 +847,6 @@ field PersonalDataReport.Records int
 field PersonalDataReport.Retained int
 field PrivacySubject.ID string
 field PrivacySubject.Kind string
-field PublicLink.Children []github.com/gorazana/core/contracts.PublicLink
-field PublicLink.Href string
-field PublicLink.Label string
-field PublicSite.DefaultLocale string
-field PublicSite.Footer []github.com/gorazana/core/contracts.PublicLink
-field PublicSite.Header []github.com/gorazana/core/contracts.PublicLink
-field PublicSite.ID string
-field PublicSite.Locale string
-field PublicSite.Locales []string
-field PublicSite.Name string
 field ReadActor.UserID uint
 field ReadArtifactAccess.PolicyVersion int `json:"policy_version"`
 field ReadArtifactAccess.Proof encoding/json.RawMessage `json:"proof"`
@@ -1004,24 +897,6 @@ field RenderedDocument.TemplateID uint
 field RenderedDocument.VerifyCode string
 field RenderedDocument.VerifyURL string
 field RenderedDocument.Version int
-field ReportField.Key string
-field ReportField.Labels map[string]string
-field ReportField.Type string
-field ReportFilter.Field string `json:"field"`
-field ReportFilter.Op string `json:"op"`
-field ReportFilter.Value string `json:"value"`
-field ReportQuery.Filters []github.com/gorazana/core/contracts.ReportFilter
-field ReportQuery.Limit int
-field ReportQuery.Viewer uint
-field ReportSourceInfo.Abilities []string
-field ReportSourceInfo.Descriptions map[string]string
-field ReportSourceInfo.Fields []github.com/gorazana/core/contracts.ReportField
-field ReportSourceInfo.Freshness time.Duration
-field ReportSourceInfo.Key string
-field ReportSourceInfo.Labels map[string]string
-field ReportSourceInfo.MaxRows int
-field ReportSourceInfo.MinGroupSize int
-field ReportSourceInfo.Module string
 field RetainedTableRequest.Landlord []string
 field RetainedTableRequest.Tenant []string
 field RetainedTableRequest.TenantMigrations []string
@@ -1216,100 +1091,6 @@ field VerifiedExternalIdentity.Email string
 field VerifiedExternalIdentity.EmailVerified bool
 field VerifiedExternalIdentity.Name string
 field VerifiedExternalIdentity.Subject string
-field WorkflowActionAdapter.Handle func(ctx context.Context, run github.com/gorazana/core/contracts.WorkflowActionRun) error
-field WorkflowActionAdapter.Key string
-field WorkflowActionAdapter.Name string
-field WorkflowActionRun.DecidedBy uint
-field WorkflowActionRun.Definition string
-field WorkflowActionRun.Facts map[string]string
-field WorkflowActionRun.Instance string
-field WorkflowActionRun.Key string
-field WorkflowActionRun.RequestedBy uint
-field WorkflowActionRun.Step string
-field WorkflowActionRun.SubjectID string
-field WorkflowActionRun.SubjectKind string
-field WorkflowActionRun.Version int
-field WorkflowActor.Allows func(ability string) bool
-field WorkflowActor.UserID uint
-field WorkflowAssignee.IncludeCovering *bool `json:"include_covering,omitempty"`
-field WorkflowAssignee.Kind string `json:"kind"`
-field WorkflowAssignee.Ref string `json:"ref"`
-field WorkflowAssignee.ScopeKind github.com/gorazana/core/contracts.DirectoryScopeKind `json:"scope_kind,omitempty"`
-field WorkflowAssignee.Title string `json:"title,omitempty"`
-field WorkflowCancel.By uint
-field WorkflowCancel.Definition string
-field WorkflowCancel.Reason string
-field WorkflowCancel.SubjectID string
-field WorkflowCondition.Ability string `json:"ability,omitempty"`
-field WorkflowCondition.Fact string `json:"fact,omitempty"`
-field WorkflowCondition.Op string `json:"op"`
-field WorkflowCondition.Param string `json:"param,omitempty"`
-field WorkflowCondition.Value string `json:"value,omitempty"`
-field WorkflowDecision.Actor github.com/gorazana/core/contracts.WorkflowActor
-field WorkflowDecision.Decision string
-field WorkflowDecision.Reason string
-field WorkflowDecision.Task string
-field WorkflowDefinition.Description string
-field WorkflowDefinition.Key string
-field WorkflowDefinition.Name string
-field WorkflowDefinition.Parameters []github.com/gorazana/core/contracts.WorkflowParameter
-field WorkflowDefinition.Start string
-field WorkflowDefinition.StartAbility string
-field WorkflowDefinition.Steps []github.com/gorazana/core/contracts.WorkflowStep
-field WorkflowDefinition.Subject string
-field WorkflowDefinition.Summary func(ctx context.Context, subjectID string, viewer uint) (github.com/gorazana/core/contracts.WorkflowSummary, error)
-field WorkflowDefinition.Version int
-field WorkflowFinished.Definition string `json:"definition"`
-field WorkflowFinished.Instance string `json:"instance"`
-field WorkflowFinished.Outcome string `json:"outcome"`
-field WorkflowFinished.RequestedBy uint `json:"requested_by"`
-field WorkflowFinished.SubjectID string `json:"subject_id"`
-field WorkflowFinished.SubjectKind string `json:"subject_kind"`
-field WorkflowFinished.Version int `json:"version"`
-field WorkflowInstanceInfo.Definition string
-field WorkflowInstanceInfo.ID string
-field WorkflowInstanceInfo.Status string
-field WorkflowInstanceInfo.Step string
-field WorkflowInstanceInfo.SubjectID string
-field WorkflowInstanceInfo.Version int
-field WorkflowParameter.Default string `json:"default"`
-field WorkflowParameter.Key string `json:"key"`
-field WorkflowParameter.Name string `json:"name"`
-field WorkflowStart.Actor github.com/gorazana/core/contracts.WorkflowActor
-field WorkflowStart.Definition string
-field WorkflowStart.ExcludedActors []uint
-field WorkflowStart.Facts map[string]string
-field WorkflowStart.SubjectID string
-field WorkflowStart.SubjectLabel string
-field WorkflowStep.Ability string `json:"ability,omitempty"`
-field WorkflowStep.Action string `json:"action,omitempty"`
-field WorkflowStep.Approver github.com/gorazana/core/contracts.WorkflowAssignee `json:"approver"`
-field WorkflowStep.DueHours int `json:"due_hours,omitempty"`
-field WorkflowStep.EscalateHours int `json:"escalate_hours,omitempty"`
-field WorkflowStep.Escalation github.com/gorazana/core/contracts.WorkflowAssignee `json:"escalation"`
-field WorkflowStep.Independent bool `json:"independent,omitempty"`
-field WorkflowStep.Key string `json:"key"`
-field WorkflowStep.Kind string `json:"kind"`
-field WorkflowStep.Name string `json:"name"`
-field WorkflowStep.Next []github.com/gorazana/core/contracts.WorkflowTransition `json:"next,omitempty"`
-field WorkflowStep.Outcome string `json:"outcome,omitempty"`
-field WorkflowSummary.Fields []github.com/gorazana/core/contracts.WorkflowSummaryField
-field WorkflowSummary.Link string
-field WorkflowSummary.Title string
-field WorkflowSummaryField.Label string
-field WorkflowSummaryField.Value string
-field WorkflowTask.Definition string
-field WorkflowTask.DueAt int64
-field WorkflowTask.ID string
-field WorkflowTask.Instance string
-field WorkflowTask.Link string
-field WorkflowTask.Step string
-field WorkflowTask.SubjectID string
-field WorkflowTask.SubjectKind string
-field WorkflowTask.SubjectLabel string
-field WorkflowTransition.On string `json:"on"`
-field WorkflowTransition.To string `json:"to"`
-field WorkflowTransition.When []github.com/gorazana/core/contracts.WorkflowCondition `json:"when,omitempty"`
 field WorkspaceActor.AvatarURL string
 field WorkspaceActor.Email string
 field WorkspaceActor.ID uint
@@ -1382,19 +1163,8 @@ field-order AutoAccount: Module, Kind, PersonID, Email, Name, Locale, Actor
 field-order AutoAccountResult: Invited, Invitation, SkippedRoles
 field-order BackupSummary: Tenants, StaleDays, AsOf, StaleTenants, MissingTenants
 field-order BusinessPeriod: ID, Name, StartDate, EndDate, Status
-field-order CalendarAgendaItem: ID, Title, Href, DueDate, Kind
-field-order CalendarAgendaPage: Items, NextCursor
-field-order CalendarAgendaQuery: Date, Zone, Bucket, Cursor, Limit
-field-order CalendarAgendaSource: Key, Label, Ability, HrefPrefix, ListHref, Items
 field-order CalendarInfo: ID, Name
-field-order CalendarOverlay: Key, Label, Ability, Events
-field-order CalendarOverlayEvent: ID, Title, AllDay, StartDate, EndDate, StartAt, EndAt, Link
 field-order ConsentState: Purpose, Recorded, Given, NoticeVersion, CurrentVersion, Source, RecordedAt
-field-order ContentBlockField: Key, Label, Type, Options, Required, Max
-field-order ContentBlockItem: Title, Text, URL, Meta
-field-order ContentBlockType: Key, Name, Fields, Validate, Render
-field-order ContentLink: Kind, ID, Title, Summary, URL, Locale, UpdatedAt
-field-order ContentLinkQuery: Site, Collection, Text, Locale, Limit
 field-order DataActor: UserID
 field-order DataBinding: Version, TargetSchemaID, TargetSchemaVersion, SourceID, SourceSchemaID, SourceSchemaVersion, Fields
 field-order DataField: ID, Key, Labels, Type, Required, Nullable, Default, Sample
@@ -1426,7 +1196,6 @@ field-order DirectoryUnitOrganisation: UnitID, OrganisationID, SiteID, Effective
 field-order DirectoryUnitScope: UnitID, OrganisationID, SiteID, EffectiveFrom, ParentID, Scope
 field-order DirectoryWriteRef: Module, Ref
 field-order DirectoryWriteResult: ID, Created
-field-order DiscussionSubject: Type, CanView, CanViewEach, CanComment, Title, Link
 field-order DocumentProfile: ID, Labels, Descriptions, TemplateSchemaID, SourceSchemaID, SourceSchemaVersion, Kinds, RequiredCapabilities
 field-order DocumentRenderRef: Module, Ref
 field-order DocumentRenderRequest: Ref, TemplateID, TemplateKey, Source, RecordRef, RequestedBy, TenantName, BaseURL, Locale
@@ -1510,8 +1279,6 @@ field-order PersonalDataHold: Code, Count, Until
 field-order PersonalDataProvider: Key, Labels, Kinds, Order, Export, Erase, Holds
 field-order PersonalDataReport: Mode, Records, Retained, Codes
 field-order PrivacySubject: Kind, ID
-field-order PublicLink: Label, Href, Children
-field-order PublicSite: ID, Name, DefaultLocale, Locales, Locale, Header, Footer
 field-order ReadActor: UserID
 field-order ReadArtifactAccess: SourceID, SchemaID, SchemaVersion, PolicyVersion, Proof
 field-order ReadFilter: Key, Labels
@@ -1524,10 +1291,6 @@ field-order ReferenceItem: Code, ParentCode, Labels, Position, ActiveFrom, Activ
 field-order ReferenceListInfo: Key, Labels
 field-order Regional: Locale, TimeZone, DateFormat, NumberFormat, WeekStart
 field-order RenderedDocument: ArtifactID, FileName, ContentType, Content, VerifyCode, VerifyURL, TemplateID, Version, Pages, Checksum
-field-order ReportField: Key, Type, Labels
-field-order ReportFilter: Field, Op, Value
-field-order ReportQuery: Viewer, Filters, Limit
-field-order ReportSourceInfo: Key, Module, Labels, Descriptions, Fields, Abilities, Freshness, MinGroupSize, MaxRows
 field-order RetainedTableRequest: Landlord, Tenant, TenantMigrations
 field-order RetainedTableResult: Scope, Connection, TenantID, TenantStatus, Placement, Present, Missing, Recorded, Err
 field-order RolePresetDefinition: Key, Permissions
@@ -1570,23 +1333,6 @@ field-order TenantSnapshotValue: Kind, Data
 field-order TenantSummary: ID, Name, Status, Domains
 field-order TenantTableDefinition: Name, Columns, PrimaryKey, Retired, Engine, ColumnTypes, Purged
 field-order VerifiedExternalIdentity: Subject, Email, Name, EmailVerified
-field-order WorkflowActionAdapter: Key, Name, Handle
-field-order WorkflowActionRun: Instance, Definition, Version, Step, SubjectKind, SubjectID, Facts, RequestedBy, DecidedBy, Key
-field-order WorkflowActor: UserID, Allows
-field-order WorkflowAssignee: Kind, Ref, ScopeKind, Title, IncludeCovering
-field-order WorkflowCancel: Definition, SubjectID, By, Reason
-field-order WorkflowCondition: Fact, Op, Value, Param, Ability
-field-order WorkflowDecision: Task, Decision, Reason, Actor
-field-order WorkflowDefinition: Key, Name, Description, Version, Subject, StartAbility, Start, Steps, Parameters, Summary
-field-order WorkflowFinished: Instance, Definition, Version, SubjectKind, SubjectID, Outcome, RequestedBy
-field-order WorkflowInstanceInfo: ID, Definition, Version, SubjectID, Status, Step
-field-order WorkflowParameter: Key, Name, Default
-field-order WorkflowStart: Definition, SubjectID, SubjectLabel, Facts, Actor, ExcludedActors
-field-order WorkflowStep: Key, Kind, Name, Ability, Independent, Approver, DueHours, EscalateHours, Escalation, Action, Outcome, Next
-field-order WorkflowSummary: Title, Fields, Link
-field-order WorkflowSummaryField: Label, Value
-field-order WorkflowTask: ID, Instance, Definition, Step, SubjectKind, SubjectID, SubjectLabel, Link, DueAt
-field-order WorkflowTransition: On, To, When
 field-order WorkspaceActor: ID, Name, Email, Roles, AvatarURL
 field-order WorkspaceActorName: ID, Name, Email
 field-order WorkspaceApp: Key, Name, Description, Label, Icon, Href, Ability, Group, Tone, Order, Placeholder, Highlights, Within, Section, Setup, Primary, Sections
@@ -1633,7 +1379,6 @@ method *MemberEmailTakenError.Error() string
 method *MemberEmailTakenError.Is(error) bool
 method ConsentState.Valid() bool
 method DataValue.MarshalJSON() ([]byte, error)
-method DiscussionSubject.Viewers(context.Context, []uint, string) map[uint]bool
 method HelpActor.Allows(string) bool
 method HelpActor.Audience() github.com/gorazana/core/contracts.HelpAudience
 method HelpActor.CheckContext(context.Context, string, github.com/gorazana/core/contracts.HelpAudience, ...string) error
@@ -1656,7 +1401,6 @@ type APIErrorResponse struct
 type APIPermissionCatalogue interface{Available(context.Context, uint) ([]github.com/gorazana/core/contracts.PermissionDefinition, error)}
 type AccountPersonLink struct
 type AccountPersonLinks interface{AccountOfPerson(ctx context.Context, personID string) (uint, error); LinkAccount(ctx context.Context, link github.com/gorazana/core/contracts.AccountPersonLink) error; PeopleOf(ctx context.Context, accountIDs []uint) (map[uint]string, error); PersonOf(ctx context.Context, accountID uint) (string, error); UnlinkAccount(ctx context.Context, accountID uint, actor uint) error}
-type ActionAdapterRegistry interface{RegisterAction(adapter github.com/gorazana/core/contracts.WorkflowActionAdapter) error}
 type ArtifactSource interface{AuthorizeArtifact(context.Context, github.com/gorazana/core/contracts.ReadActor, github.com/gorazana/core/contracts.ReadArtifactAccess) error; ResolveArtifact(context.Context, github.com/gorazana/core/contracts.ReadActor, []string, []string) ([]github.com/gorazana/core/contracts.ReadRecord, github.com/gorazana/core/contracts.ReadArtifactAccess, error)}
 type AuditChange struct
 type AuditEvent struct
@@ -1673,24 +1417,9 @@ type BusinessCalendarCatalogue interface{Calendars(ctx context.Context) ([]githu
 type BusinessCalendars interface{AddWorkingDays(ctx context.Context, calendarID string, date string, days float64) (string, error); ForUnit(ctx context.Context, unitID string) (string, error); IsWorkingDay(ctx context.Context, calendarID string, date string) (bool, error); PeriodAt(ctx context.Context, calendarID string, date string) (github.com/gorazana/core/contracts.BusinessPeriod, error); WorkingDaysBetween(ctx context.Context, calendarID string, start string, end string) (float64, error)}
 type BusinessPeriod struct
 type BusinessPeriodCatalogue interface{Periods(ctx context.Context, calendarID string) ([]github.com/gorazana/core/contracts.BusinessPeriod, error)}
-type CalendarAgendaItem struct
-type CalendarAgendaPage struct
-type CalendarAgendaQuery struct
-type CalendarAgendaSource struct
-type CalendarAgendaSources interface{Register(github.com/gorazana/core/contracts.CalendarAgendaSource) error; Sources() []github.com/gorazana/core/contracts.CalendarAgendaSource}
 type CalendarInfo struct
-type CalendarOverlay struct
-type CalendarOverlayEvent struct
-type CalendarOverlays interface{Overlays() []github.com/gorazana/core/contracts.CalendarOverlay; Register(overlay github.com/gorazana/core/contracts.CalendarOverlay) error}
 type Channel interface{Deliver(ctx context.Context, message github.com/gorazana/core/contracts.Message) (string, error); Key() string}
 type ConsentState struct
-type ContentBlockField struct
-type ContentBlockItem struct
-type ContentBlockType struct
-type ContentBlocks interface{Blocks() []github.com/gorazana/core/contracts.ContentBlockType; RegisterBlock(block github.com/gorazana/core/contracts.ContentBlockType) error}
-type ContentLink struct
-type ContentLinkQuery struct
-type ContentLinks interface{Find(ctx context.Context, query github.com/gorazana/core/contracts.ContentLinkQuery) ([]github.com/gorazana/core/contracts.ContentLink, error)}
 type ContextJobRunner interface{RunContext(context.Context) error; github.com/gorazana/core/contracts.JobRunner}
 type CurrentIdentity interface{UserID(context.Context) (uint, error)}
 type DataActor struct
@@ -1739,8 +1468,6 @@ type DirectoryUnitScope struct
 type DirectoryWriteRef struct
 type DirectoryWriteResult struct
 type DirectoryWrites interface{LookupRef(ctx context.Context, ref github.com/gorazana/core/contracts.DirectoryWriteRef) (kind string, id string, found bool, err error); SetContactPoints(context.Context, github.com/gorazana/core/contracts.DirectoryContactWrite) error; WriteOrganisation(context.Context, github.com/gorazana/core/contracts.DirectoryOrganisationWrite) (github.com/gorazana/core/contracts.DirectoryWriteResult, error); WritePerson(context.Context, github.com/gorazana/core/contracts.DirectoryPersonWrite) (github.com/gorazana/core/contracts.DirectoryWriteResult, error)}
-type DiscussionSubject struct
-type Discussions interface{Link(ctx context.Context, viewer uint, subjectType string, id string) string; RegisterSubject(subject github.com/gorazana/core/contracts.DiscussionSubject) error}
 type DocumentPersonArtifactSource interface{AuthorizeArtifactForPerson(ctx context.Context, personID string, recordRef string, proof github.com/gorazana/core/contracts.ReadArtifactAccess) error}
 type DocumentPersonRenderer interface{DownloadForPerson(ctx context.Context, personID string, artifactID string) (github.com/gorazana/core/contracts.RenderedDocument, error)}
 type DocumentProfile struct
@@ -1886,9 +1613,6 @@ type PlatformSiteTenants interface{EnsurePlatformSiteTenant(ctx context.Context,
 type PrivacyConsents interface{Current(ctx context.Context, accountID uint, purpose string) (github.com/gorazana/core/contracts.ConsentState, error); Restricted(ctx context.Context, accountID uint) (bool, error)}
 type PrivacyRegistry interface{PersonalData() []github.com/gorazana/core/contracts.PersonalDataProvider; RegisterPersonalData(provider github.com/gorazana/core/contracts.PersonalDataProvider) error}
 type PrivacySubject struct
-type PublicLink struct
-type PublicSite struct
-type PublicSites interface{Site(ctx context.Context, host string, locale string) (github.com/gorazana/core/contracts.PublicSite, bool, error)}
 type ReadActor struct
 type ReadArtifactAccess struct
 type ReadFilter struct
@@ -1905,13 +1629,6 @@ type ReferenceListCatalogue interface{Lists(ctx context.Context) ([]github.com/g
 type ReferenceListInfo struct
 type Regional struct
 type RenderedDocument struct
-type ReportField struct
-type ReportFilter struct
-type ReportQuery struct
-type ReportRegistry interface{RegisterReportSource(source github.com/gorazana/core/contracts.ReportSource) error; ReportSource(key string) (github.com/gorazana/core/contracts.ReportSource, bool); ReportSources() []github.com/gorazana/core/contracts.ReportSource}
-type ReportRow map[string]string
-type ReportSource interface{Info() github.com/gorazana/core/contracts.ReportSourceInfo; Rows(ctx context.Context, query github.com/gorazana/core/contracts.ReportQuery) ([]github.com/gorazana/core/contracts.ReportRow, error)}
-type ReportSourceInfo struct
 type RetainedTableInspector interface{InspectRetainedTables(context.Context, github.com/gorazana/core/contracts.RetainedTableRequest) ([]github.com/gorazana/core/contracts.RetainedTableResult, error)}
 type RetainedTableRequest struct
 type RetainedTableResult struct
@@ -1986,25 +1703,6 @@ type TenantTransactionPermissionChecker interface{AllowsInTenantTransaction(ctx 
 type TenantURLs interface{URL(ctx context.Context, path string) (string, error)}
 type Translator interface{Messages(ctx context.Context, namespaces ...string) map[string]string; Text(ctx context.Context, key string, params map[string]any) string}
 type VerifiedExternalIdentity struct
-type WorkflowActionAdapter struct
-type WorkflowActionRun struct
-type WorkflowActor struct
-type WorkflowAssignee struct
-type WorkflowCancel struct
-type WorkflowCondition struct
-type WorkflowDecision struct
-type WorkflowDefinition struct
-type WorkflowFinished struct
-type WorkflowInstanceInfo struct
-type WorkflowParameter struct
-type WorkflowRegistry interface{RegisterWorkflow(definition github.com/gorazana/core/contracts.WorkflowDefinition) error}
-type WorkflowStart struct
-type WorkflowStep struct
-type WorkflowSummary struct
-type WorkflowSummaryField struct
-type WorkflowTask struct
-type WorkflowTransition struct
-type Workflows interface{Cancel(ctx context.Context, cancel github.com/gorazana/core/contracts.WorkflowCancel) error; Decide(ctx context.Context, decision github.com/gorazana/core/contracts.WorkflowDecision) error; Latest(ctx context.Context, definition string, subjectID string) (*github.com/gorazana/core/contracts.WorkflowInstanceInfo, error); Pending(ctx context.Context, actor github.com/gorazana/core/contracts.WorkflowActor) ([]github.com/gorazana/core/contracts.WorkflowTask, error); Start(ctx context.Context, start github.com/gorazana/core/contracts.WorkflowStart) (github.com/gorazana/core/contracts.WorkflowInstanceInfo, error)}
 type WorkspaceActor struct
 type WorkspaceActorName struct
 type WorkspaceActorNames interface{Names(ctx context.Context, ids []uint) (map[uint]github.com/gorazana/core/contracts.WorkspaceActorName, error)}
@@ -2037,7 +1735,6 @@ var ErrDirectoryMembershipOverlap error
 var ErrDirectoryNoLinkedPerson error
 var ErrDirectoryPersonShared error
 var ErrDirectoryRefConflict error
-var ErrDiscussionSubject error
 var ErrDocumentApprovalRequired error
 var ErrDocumentNotRenderable error
 var ErrDocumentRefConflict error
@@ -2082,7 +1779,6 @@ var ErrReadRecordNotFound error
 var ErrReadUnsupported error
 var ErrReferenceInvalid error
 var ErrReferenceNotFound error
-var ErrReportAccessDenied error
 var ErrReservationState error
 var ErrRestoreBusy error
 var ErrRestoreTargetMissing error
@@ -2094,6 +1790,3 @@ var ErrTenantOwnerExists error
 var ErrTenantOwnerInvitationLimited error
 var ErrTenantOwnerMissing error
 var ErrTenantUnavailable error
-var ErrWorkflowConflict error
-var ErrWorkflowDenied error
-var ErrWorkflowUnknown error

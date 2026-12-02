@@ -108,8 +108,8 @@ var (
 //	{"version":1,"fields":[{"key":"previous_school","type":"text","label":"Previous school","public":true}],
 //	 "sections":[{"key":"history","title":"History","fields":["previous_school"]}]}
 //
-// Version is the JSON shape's version; consumers keep the form's revision
-// beside it (core/fieldstore does).
+// Version identifies the JSON shape. Consumers track revisions to individual
+// forms separately.
 type Form struct {
 	Version  int       `json:"version"`
 	Fields   []Field   `json:"fields"`

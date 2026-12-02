@@ -10,7 +10,7 @@
 // A fact is a typed, named value about a subject ("receivables.item.paid"
 // about a pipelines entry). A Rule is a versioned JSON document of AND/OR
 // groups of conditions using the operators eq, ne, gt, gte, lt, lte, in,
-// present and absent (the value operators of Workflow guards). Evaluate
+// present and absent. Evaluate
 // returns met, unmet or unknown with one reason per condition; Validate
 // checks a rule against the registered facts. Consumers store their own
 // versioned conditions (docs/architecture/rules-and-fields.md).
