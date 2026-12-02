@@ -15,6 +15,7 @@ import (
 
 type surfacePolicy struct {
 	Phase        string         `json:"phase"`
+	Release      string         `json:"release,omitempty"`
 	FreezeRef    string         `json:"freeze_ref"`
 	FreezeSHA    string         `json:"freeze_sha,omitempty"`
 	Budgets      map[string]int `json:"budgets"`
@@ -37,7 +38,7 @@ func (a *audit) checkSurface() error {
 	if err = json.Unmarshal(raw, &policy); err != nil {
 		return err
 	}
-	if policy.Phase != "additive" && policy.Phase != "phase-f" && policy.Phase != "frozen" {
+	if policy.Phase != "migration" && policy.Phase != "frozen" {
 		return fmt.Errorf("unknown API policy phase %q", policy.Phase)
 	}
 	base, err := baseReference(a.root)
@@ -46,6 +47,9 @@ func (a *audit) checkSurface() error {
 	}
 	policy, freezeValid, err := a.enforceSurfacePolicy(base, policy)
 	if err != nil {
+		return err
+	}
+	if err := a.preservePublishedUpgradeTables(base); err != nil {
 		return err
 	}
 	old, err := historicalSnapshots(a.root, base)
@@ -57,13 +61,16 @@ func (a *audit) checkSurface() error {
 		if err != nil {
 			return err
 		}
-		for _, change := range incompatibleAPI(before, a.packages, beforePath, a.modulePath) {
-			if policy.Phase != "phase-f" {
-				a.report("G-2", "testing/archtest/api", base, "additive release changes public API: "+change)
-				continue
-			}
-			if !a.hasUpgradeRecord(policy.UpgradeRules, change) {
-				a.report("G-2", "testing/archtest/api", base, "Phase F change lacks same-change upgrade rule and Breaking changelog entry: "+change)
+		changes := incompatibleAPI(before, a.packages, beforePath, a.modulePath)
+		if len(changes) > 0 {
+			if err := validateMigrationRelease(a.root, base, policy); err != nil {
+				a.report("G-2", "testing/archtest/api/policy.json", "release", err.Error())
+			} else {
+				for _, change := range changes {
+					if !a.hasUpgradeRecord(policy, change) {
+						a.report("G-2", "testing/archtest/api", base, "breaking release lacks a new release-bound upgrade rule and Breaking changelog entry: "+change)
+					}
+				}
 			}
 		}
 	}
@@ -87,7 +94,7 @@ func (a *audit) checkSurface() error {
 			}
 		}
 	}
-	if policy.Phase != "additive" {
+	if policy.Phase == "frozen" {
 		for layer, count := range apiCounts(a) {
 			limit, ok := policy.Budgets[layer]
 			if !ok || count > limit {
@@ -103,21 +110,16 @@ func (a *audit) enforceSurfacePolicy(base string, current surfacePolicy) (surfac
 	if err != nil {
 		return current, false, err
 	}
-	if !exists {
-		previous.Phase = "additive"
+	// Historical policies predate the owner's repeated 0.x cutovers. They are
+	// interpreted only when reading accepted history, never as current modes.
+	if !exists || previous.Phase == "additive" || previous.Phase == "phase-f" {
+		previous.Phase = "migration"
 	}
-	ranks := map[string]int{"additive": 0, "phase-f": 1, "frozen": 2}
-	oldRank, valid := ranks[previous.Phase]
-	if !valid {
+	if previous.Phase != "migration" && previous.Phase != "frozen" {
 		return current, false, fmt.Errorf("unknown historical API policy phase %q", previous.Phase)
 	}
-	newRank := ranks[current.Phase]
-	if newRank < oldRank || newRank > oldRank+1 {
-		rule := "G-2"
-		if previous.Phase == "frozen" || current.Phase == "frozen" {
-			rule = "G-3"
-		}
-		a.report(rule, "testing/archtest/api/policy.json", "phase", "API phase must advance additive -> phase-f -> frozen without downgrades or skipped phases")
+	if previous.Phase == "frozen" && current.Phase != "frozen" {
+		a.report("G-3", "testing/archtest/api/policy.json", "phase", "the accepted frozen API policy cannot return to migration")
 	}
 	if current.Phase == "frozen" {
 		if err := validateFreezePin(a.root, base, current); err != nil {
@@ -195,34 +197,25 @@ func (a *audit) compareSnapshotFiles(rule, dir string, current map[string]string
 	})
 }
 
-func (a *audit) hasUpgradeRecord(filename, change string) bool {
-	if !filepath.IsLocal(filename) {
+func (a *audit) hasUpgradeRecord(policy surfacePolicy, change string) bool {
+	filename := "internal/upgradepkg/rules/" + policy.Release + ".json"
+	if !fullCoreReleaseTag.MatchString(policy.Release) || !strings.HasSuffix(policy.Release, ".0") || policy.UpgradeRules != filename {
 		return false
 	}
 	raw, err := os.ReadFile(filepath.Join(a.root, filename))
 	if err != nil {
 		return false
 	}
-	var rules []upgradeRecord
-	if json.Unmarshal(raw, &rules) != nil {
+	rules, err := readUpgradeRuleSet(raw, policy.Release)
+	if err != nil {
 		return false
 	}
 	base, err := baseReference(a.root)
 	if err != nil {
 		return false
 	}
-	oldFilename := filename
-	if previous, exists, err := historicalPolicy(a.root, base); err != nil {
-		return false
-	} else if exists && previous.UpgradeRules != "" {
-		oldFilename = previous.UpgradeRules
-	}
-	oldRaw, _, err := historicalFile(a.root, base, oldFilename)
+	oldRules, err := historicalUpgradeRecords(a.root, base)
 	if err != nil {
-		return false
-	}
-	var oldRules []upgradeRecord
-	if len(oldRaw) > 0 && json.Unmarshal(oldRaw, &oldRules) != nil {
 		return false
 	}
 	changelog, err := os.ReadFile(filepath.Join(a.root, "CHANGELOG.md"))
@@ -233,26 +226,44 @@ func (a *audit) hasUpgradeRecord(filename, change string) bool {
 	if err != nil || !newBreakingLine(string(oldLog), string(changelog), change) {
 		return false
 	}
-	oldIDs, oldMeaning, seen := map[string]bool{}, map[string]bool{}, map[string]bool{}
+	oldIDs, oldMeaning := map[string]bool{}, map[string]bool{}
 	for _, rule := range oldRules {
 		oldIDs[rule.ID] = true
 		oldMeaning[rule.meaning()] = true
 	}
 	for _, rule := range rules {
-		if rule.ID == "" || seen[rule.ID] {
-			return false
-		}
-		seen[rule.ID] = true
-	}
-	for _, rule := range rules {
-		if rule.Change == change && rule.valid() && !oldIDs[rule.ID] && !oldMeaning[rule.meaning()] {
+		if rule.Change == change && !oldIDs[rule.ID] && !oldMeaning[rule.meaning()] {
 			return true
 		}
 	}
 	return false
 }
 
-// Phase F Go API breaks require a new exact record in the shared upgrade table.
+// Each breaking minor has its own table, shared with the upgrade-package CLI.
+type upgradeRuleSet struct {
+	Release string          `json:"release"`
+	Rules   []upgradeRecord `json:"rules"`
+}
+
+func readUpgradeRuleSet(raw []byte, release string) ([]upgradeRecord, error) {
+	var set upgradeRuleSet
+	if err := json.Unmarshal(raw, &set); err != nil {
+		return nil, err
+	}
+	if !fullCoreReleaseTag.MatchString(release) || !strings.HasSuffix(release, ".0") || set.Release != release {
+		return nil, fmt.Errorf("upgrade table must name its v0.MINOR.0 release")
+	}
+	seen := map[string]bool{}
+	for _, rule := range set.Rules {
+		if !rule.valid() || seen[rule.ID] {
+			return nil, fmt.Errorf("upgrade table has an incomplete or duplicate rule")
+		}
+		seen[rule.ID] = true
+	}
+	return set.Rules, nil
+}
+
+// Go API breaks require a new exact record in the release's upgrade table.
 // Step is the numeric migration-plan step, 1..24; package-wide rules use symbol
 // "*". Change carries the exact semantic API-diff message, without paraphrase.
 type upgradeRecord struct {

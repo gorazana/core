@@ -11,7 +11,7 @@ import (
 
 func TestSurfaceRulesCannotHideBreaksByRegeneratingSnapshots(t *testing.T) {
 	old := parseFixture(t, map[string]string{"go.mod": "module github.com/gorazana/core\n\ngo 1.26.11\n", "core.go": "// Package core is a fixture.\npackage core\nconst Kept=1\n"}, true)
-	writeSurfaceFixture(t, old, "additive", "")
+	writeSurfaceFixture(t, old, "migration", "")
 	gitFixture(t, old.root, "init", "-q")
 	gitFixture(t, old.root, "add", ".")
 	gitFixture(t, old.root, "-c", "user.name=Architecture Test", "-c", "user.email=archtest@example.test", "commit", "-qm", "accepted API")
@@ -23,7 +23,7 @@ func TestSurfaceRulesCannotHideBreaksByRegeneratingSnapshots(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(current.root, "core.go"), current.files[0].text, 0644); err != nil {
 		t.Fatal(err)
 	}
-	writeSurfaceFixture(t, current, "additive", "")
+	writeSurfaceFixture(t, current, "migration", "")
 	if err := current.checkSurface(); err != nil {
 		t.Fatal(err)
 	}
@@ -58,7 +58,7 @@ func writeSurfaceFixture(t *testing.T, a *audit, phase, freeze string) {
 	if err := writeSnapshots(a.root, "testing/archtest/surfaces", surfaceInventory(a)); err != nil {
 		t.Fatal(err)
 	}
-	policy := surfacePolicy{Phase: phase, FreezeRef: freeze, Budgets: map[string]int{"L-1": 0}, UpgradeRules: "internal/upgradepkg/rules.json"}
+	policy := surfacePolicy{Phase: phase, FreezeRef: freeze, Budgets: map[string]int{"L-1": 0}}
 	raw, err := json.Marshal(policy)
 	if err != nil {
 		t.Fatal(err)
