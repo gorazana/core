@@ -2,6 +2,8 @@
 // library. A point contains a definition and delegates registration and reads to
 // the application's registry through Registrar and Source; it owns no storage.
 //
+// Layer: L0.
+//
 // Definitions are safe to create in package variables. Invalid names or options
 // become Descriptor.Err values for the registry to report at boot. The registry
 // also enforces owner prefixes, unique keys, validation, duplicate definitions,
