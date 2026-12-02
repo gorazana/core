@@ -244,8 +244,9 @@ func (a *audit) abfTopLevelCycles() {
 			edges = append(edges, edge{from, to, f, imp})
 		}
 	}
-	// Reachability is small (the graph has one node per top-level directory), and
-	// retaining each cyclic edge gives baseline keys that survive unrelated fixes.
+	// Reachability is small (the graph has one node per top-level directory).
+	// Keep each occurrence until path exceptions have been applied; activeFindings
+	// then reports each directed top-level pair once (ADR-19).
 	cache := map[string]map[string]bool{}
 	for from := range graph {
 		seen := map[string]bool{}

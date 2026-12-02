@@ -32,8 +32,14 @@ metadata, so they cannot hide a dependency on another companion's implementation
 
 Every rule has a JSON baseline. A known violation is identified by rule, path,
 declaration and diagnostic; line numbers are diagnostic only. Duplicate findings
-retain their multiplicity, so adding an identical violation still fails. Fixing a
-known violation never requires adding a replacement entry. H-6 remains advisory;
+retain their multiplicity, so adding an identical violation still fails, except
+for A-5: its identity is the directed top-level package pair. Historical A-5
+occurrence records accept only their existing pairs; another import along an
+accepted pair adds no debt. A new pair that closes a cycle fails once, including
+through nested packages or external tests. Path-specific exceptions are applied
+before choosing a representative source location for each pair. Warning and error
+identities remain distinct for every rule. Fixing a known violation never requires
+adding a replacement entry. H-6 remains advisory;
 P-7 deprecated-name usage is advisory during additive work and becomes an error
 at the freeze.
 
