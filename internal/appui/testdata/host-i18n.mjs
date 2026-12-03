@@ -14,6 +14,7 @@ const modules = new Map()
 let options, rendererHost, expected, expectedUI, pageIndex, pageResolver
 let mounts = 0
 let children = 0
+let titles = []
 let checkMount = false
 const noop = () => {}
 const passChildren = props => props.children
@@ -76,6 +77,7 @@ function link(specifier, parent) {
   })
   if (specifier === '@inertiajs/react') return synthetic(specifier, {
     createInertiaApp: value => { options = value },
+    Head: ({ title }) => { titles.push(title); return null },
     router: { visit: () => { throw new Error('Unexpected HTTP navigation') } },
     usePage: () => { throw new Error('This regression must exercise the global stores, not useT()') },
   })
@@ -188,7 +190,10 @@ async function visit(name, props, wanted, direct = false) {
   const before = JSON.stringify(pageProps)
   const page = direct ? (await pageIndex[name]()).default : await options.resolve(name)
   const count = children
+  const titleCount = titles.length
   render(createElement(page, pageProps))
+  assert.equal(titles.length, titleCount + 1, 'each described or special render registers its Head')
+  assert.equal(titles.at(-1), typeof props.title === 'string' ? props.title : undefined, 'Head follows the authoritative server title without stale fallback')
   assert.equal(children, count + 1, 'each visit reaches its described child')
   assert.equal(JSON.stringify(pageProps), before, 'synchronization leaves page props unchanged')
   return page
@@ -208,6 +213,16 @@ switch (scenario) {
     const page = await visit('kit/DescribedPage', second, secondExpected)
     assert.equal(await visit('kit/DescribedPage', first, firstExpected), page, 'same-page navigation keeps the cached component')
     await visit('kit/DescribedPage', second, secondExpected)
+    break
+  }
+  case 'described-title': {
+    const english = 'Described fixture records · Compass'
+    const french = 'Registres · Boussole'
+    await visit('kit/DescribedPage', { ...first, title: english }, firstExpected)
+    await visit('proof/schedule', { ...second, title: french }, secondExpected)
+    await visit('kit/DescribedPage', { ...first, title: english }, firstExpected)
+    await visit('kit/DescribedPage', { ...first, title: null }, firstExpected)
+    assert.deepEqual(titles, [english, french, english, undefined])
     break
   }
   case 'special-navigation':

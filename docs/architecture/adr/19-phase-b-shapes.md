@@ -1,6 +1,6 @@
 # ADR-19: Phase B shapes, built directly in their final form
 
-Status: proposed by D1, 2026-12-02. Revision 2 follows the owner decision "No legacy, build the new design directly" (`owner-decisions.md`): no deprecation period, no aliases, no forwarding packages, breaking changes in any 0.x step, companions changed in lockstep. Revision 1 (PR #28) kept old names working until phase F; that part is withdrawn. Where this record and older text disagree, this record wins.
+Status: proposed by D1, 2026-12-02. **Amended by ADR-20** (point name `security.Declarations`, `module.StoreInspection` instead of `module.Doctors`, target data in the manifest, `pipeline.RouteRules`, versions, purge, settings and event types). Revision 2 follows the owner decision "No legacy, build the new design directly" (`owner-decisions.md`): no deprecation period, no aliases, no forwarding packages, breaking changes in any 0.x step, companions changed in lockstep. Revision 1 (PR #28) kept old names working until phase F; that part is withdrawn. Where this record and older text disagree, this record wins.
 
 ## Context
 
@@ -225,7 +225,7 @@ Because old shapes may not coexist with new ones, step 5 removes every per-point
 | `Definition.StaticAssets`, `SignedEndpoints`, `Probes` | `pipeline.Paths` | `http/pipeline` | `pipeline.Path{Pattern string; Kind PathKind}` (Static, Signed, Probe) |
 | `Definition.SensitiveContextKeys` | `observe.SensitiveKeys` | `observe` | `any` (Unkeyed) |
 | `Definition.ConfigureFramework` | `module.Configurer` on a provider | `module` | — |
-| `Definition.DiagnosticTables` | `module.Doctors` | `module` | `module.Doctor{Name string; Run func(ctx) ([]Finding, error)}` |
+| `Definition.DiagnosticTables` | optional `module.StoreInspection` on the Module value (no point; ADR-20 R2) | `module` | — |
 | `Migrations` (phases) | `database.Migrations` | `database` | `schema.Migration`; order = dependency order |
 | `TenantMigrations` | `database.ScopedMigrations` | `database` | `database.ScopedMigration{Signature string; Up func(ctx, schema.Schema) error}` |
 | `Seeders` (phases) | `database.Seeders` | `database` | `database.Seeder{Seeder seeder.Seeder; Demo bool}` |
@@ -234,7 +234,7 @@ Because old shapes may not coexist with new ones, step 5 removes every per-point
 | `UIDescriptions` | `ui.Pages` | `ui` | `ui.Module` |
 | `UIRoutes` | `ui.RouteKeys` | `ui` | `ui.RouteKey{Key, Route string}` |
 | `Help` | `ui.Help` | `ui` | `ui.HelpItem{Key, Title string; Body fs.FS; Route string}` |
-| permissions (provider fields), `TenantPermissions` | `security.Permissions` | `contracts/security` | `security.Permission{Name, Label string; Installation bool}` |
+| permissions (provider fields), `TenantPermissions` | `security.Declarations` (ADR-20 R1) | `contracts/security` | `security.Permission{Name, Label string; Installation bool}` |
 | `Settings` | `settings.Definitions` (+ `settings.Levels`) | `contracts/settings` | target §4.3 `settings.Definition` |
 | `Features` | `entitlement.Features` | `contracts/entitlement` | `entitlement.Feature{Key, Label string; Default bool}` |
 | `AuditTypes` | `audit.Types` | `contracts/audit` | `audit.Type{Name string; Version int}` |
@@ -244,11 +244,12 @@ Because old shapes may not coexist with new ones, step 5 removes every per-point
 | `ScheduledTasks` | `jobs.Schedule` | `jobs` | target §6.3 `jobs.Task` |
 | `EventSubscribers` | `events.Listeners` | `events` | target §6.2 `events.Listener` |
 | — | `events.Catalogue` | `events` | target §6.2 `events.Definition` |
-| `PurgeHandlers` | `module.Purger` on the Module | `module` | — |
+| `PurgeHandlers` | `module.Purger` on the Module (`PurgeRequest`, `PurgeReport`; ADR-20 R3) | `module` | — |
 | `LandlordTables`, core metadata | manifest `storage.installation` | `module/manifest` | — |
-| native `init()` → `target.Register` | `target.Targets` | `target` | `target.Definition{Name; Modes []target.Mode{Name; Capabilities}}`; `target.Has` lands with it |
+| native `init()` → `target.Register` | manifest `target.files` and `target.modes` (no point; ADR-20 R4) | `module/manifest`, `target` | `target.Definition` built from the manifest; `target.Has` lands with it |
 | defender's use of `RolePresetList` | `access.RolePresets`, defined by defender | defender | defender's type |
-| `NotificationResolvers`, `FilePolicies`, `Sequences`, `APIOperations`, `AutoAccounts`, `ConversionTargets`, `CustomFields`, `PayrollPacks`, `RolePresets`, `RuleFacts` | deleted (types staged under `docs/contracts-staging/`) | — | — |
+| `APIOperations` | `pipeline.RouteRules` (authorization fields; ADR-20 R5) | `http/pipeline` | `pipeline.RouteRule{Method, Path; Public; Permission; AnyActor}` |
+| `NotificationResolvers`, `FilePolicies`, `Sequences`, `AutoAccounts`, `ConversionTargets`, `CustomFields`, `PayrollPacks`, `RolePresets`, `RuleFacts` | deleted (types staged under `docs/contracts-staging/`) | — | — |
 
 ## Re-check of the later steps
 

@@ -82,7 +82,7 @@ section 5 of architecture-tests.md, and no existing test changed behaviour.
 
 ```text
 Branch: impl/b-kernel (step 4), impl/b-module (step 5). R-07, R-03, R-04, R-05, R-01, R-02.
-Read adr/19-phase-b-shapes.md (revision 2) first; it wins over target §2, §3.3, §5.
+Read adr/19-phase-b-shapes.md (revision 2) and adr/20-step5-and-ports-rulings.md first; they win over target §2, §3.3, §5.
 
 Step 4, kernel cutover, released alone:
 - kernel/errs, kernel/scope, kernel/extension, kernel/subject exactly as ADR-19 and
@@ -287,14 +287,14 @@ areas and account menu shell item, http sub-packages). Pass the core contract su
 
 P-X2 tenancy. Apply the tenancy row of migration-plan.md section 4: step 4
 (scope.WithTenant in the domain middleware), step 5 (module.New, schema 2, pipeline
-middleware, module.Doctors, module.Purger, points), steps 14–15 (provide tenancy.stores and
+middleware, module.StoreInspection, module.Purger, route rules, points), steps 14–15 (provide tenancy.stores and
 tenancy.tenants with Single and paged After; consume security ports; take in licensing,
 platform site, snapshots, restores, URLs, purges, retained tables, LandlordPool,
 DetachAccountForeignKeys, TENANT_* env, tenant e2e specs and test helpers), step 17,
 steps 9–10, steps 18–21 (tenant switcher as a ui.ShellItem). Pass the core contract suites.
 
 P-X3 native. Apply the native row: step 4 (scope in syncproof), step 5 (module.New,
-schema 2, target registered through target.Targets in a provider with mode capabilities,
+schema 2 with target.files and target.modes in the manifest (ADR-20 R4), sync.json for the proof,
 core/module/manifest instead of the tooling package), steps 14–15 (Tenants.Single,
 security.Permissions), step 8 (receive core/outbox into internal/syncproof/outbox),
 step 18 (host capabilities instead of its own DeviceCapabilities type), step 21
