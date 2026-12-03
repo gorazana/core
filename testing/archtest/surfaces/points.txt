@@ -6,5 +6,6 @@ core.notifications
 core.permissions
 core.references
 core.search
+core.settings
 core.subjects
 settings.levels
