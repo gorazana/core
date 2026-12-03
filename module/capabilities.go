@@ -225,7 +225,13 @@ func (p *providerPlan) checkVersionsAndConflicts() {
 	for _, owner := range capabilityKeys(p.state.manifests) {
 		for _, capability := range capabilityKeys(p.required[owner]) {
 			requirement := p.required[owner][capability]
-			if provider, ok := p.selected[capability]; ok && !apiVersionInRange(provider.version, requirement.Range) {
+			constraint, err := ParseRange(requirement.Range)
+			if err != nil {
+				p.issues = append(p.issues, selectionIssue{owner: owner, index: -1, capability: capability,
+					err: fmt.Errorf("module %q capability %q range: %w", owner, capability, err)})
+				continue
+			}
+			if provider, ok := p.selected[capability]; ok && !constraint.AllowsAPI(provider.version) {
 				p.issues = append(p.issues, capabilityIssue(owner, -1, capability, errs.New(errs.Invalid, "core.capability.version", "core.capability.version"), map[string]string{
 					"module": owner, "capability": capability, "range": requirement.Range,
 					"provider_module": provider.owner, "version": fmt.Sprintf("%d.%d", provider.version.Major, provider.version.Minor),
@@ -393,85 +399,4 @@ func (p *providerPlan) orderedProviders() []providerDeclaration {
 		return cmp.Compare(a.index, b.index)
 	})
 	return declarations
-}
-
-func apiVersionInRange(version manifest.APIVersion, constraint string) bool {
-	if version.Major < 0 || version.Minor < 0 {
-		return false
-	}
-	value := Version{Major: version.Major, Minor: version.Minor}
-	return versionInRange(value, constraint, true)
-}
-
-func versionInRange(value Version, constraint string, capability bool) bool {
-	for _, alternative := range strings.Split(constraint, "||") {
-		terms := strings.Fields(alternative)
-		matches := len(terms) != 0
-		for _, term := range terms {
-			if !versionMatchesTerm(value, term, capability) {
-				matches = false
-				break
-			}
-		}
-		if matches {
-			return true
-		}
-	}
-	return false
-}
-
-func versionMatchesTerm(value Version, term string, capability bool) bool {
-	op := ""
-	for _, prefix := range []string{">=", "<=", ">", "<", "^", "~", "="} {
-		if strings.HasPrefix(term, prefix) {
-			op, term = prefix, strings.TrimPrefix(term, prefix)
-			break
-		}
-	}
-	term = strings.TrimPrefix(term, "v")
-	term, _, _ = strings.Cut(term, "+")
-	core, pre, hasPre := strings.Cut(term, "-")
-	parts := strings.Split(core, ".")
-	precision := len(parts)
-	if precision < 1 || precision > 3 {
-		return false
-	}
-	for len(parts) < 3 {
-		parts = append(parts, "0")
-	}
-	canonical := strings.Join(parts, ".")
-	if hasPre {
-		canonical += "-" + pre
-	}
-	want, err := ParseVersion(canonical)
-	if err != nil {
-		return false
-	}
-	comparison := value.Compare(want)
-	switch op {
-	case ">=":
-		return comparison >= 0
-	case "<=":
-		return comparison <= 0
-	case ">":
-		return comparison > 0
-	case "<":
-		return comparison < 0
-	case "^":
-		// Capability compatibility is its major; minor is a minimum (ADR-20).
-		if comparison < 0 || value.Major != want.Major {
-			return false
-		}
-		if capability || want.Major != 0 || precision == 1 {
-			return true
-		}
-		if value.Minor != want.Minor {
-			return false
-		}
-		return want.Minor != 0 || precision == 2 || value.Patch == want.Patch
-	case "~":
-		return comparison >= 0 && value.Major == want.Major && (precision == 1 || value.Minor == want.Minor)
-	default:
-		return comparison == 0
-	}
 }

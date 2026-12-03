@@ -47,6 +47,21 @@ inventory, never service resolution. The compiled core version for this source
 cohort is private in `core_version.go`; a breaking cohort updates it together
 with its upgrade rules.
 
+## Version ranges
+
+`ParseRange` is the range parser for manifest `core` and capability requirements.
+Its `String` preserves the input text. `Allows(Version)` uses package SemVer
+precedence, including the precision rules for caret and tilde constraints. A
+prerelease is admitted only by a matching alternative that names a prerelease
+of the same major, minor and patch. `AllowsAPI(manifest.APIVersion)` evaluates
+`Major.Minor.0`; a caret retains the same interface major, including major zero.
+An empty or malformed range returns `core.module.invalid_range`.
+
+The registry uses these methods for both its compiled-core compatibility and
+its capability selection checks. Range syntax accepts the same ASCII
+whitespace and version spelling as `manifest.Validate`; build metadata affects
+neither comparison nor compatibility.
+
 ## Runtime
 
 Consumers use `module.Of(app)`. Missing or invalid application bindings return
