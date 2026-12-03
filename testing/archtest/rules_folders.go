@@ -44,8 +44,8 @@ func (a *audit) checkFolders() {
 	}
 	for _, filename := range a.allFiles {
 		if strings.HasSuffix(filename, ".go") {
-			if path.Dir(filename) == "." && filename != "core.go" {
-				a.report("F-1", filename, "path", "only core.go may contain Go source at the repository root")
+			if path.Dir(filename) == "." && filename != "core.go" && filename != "doc.go" {
+				a.report("F-1", filename, "path", "only core.go and doc.go may contain Go source at the repository root")
 			}
 			if !strings.HasSuffix(filename, "_test.go") {
 				packageFiles[path.Dir(filename)] = append(packageFiles[path.Dir(filename)], filename)

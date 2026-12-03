@@ -71,6 +71,69 @@ func TestFolderRulePackageDocumentation(t *testing.T) {
 	}
 }
 
+func TestFolderRuleRootPackageFiles(t *testing.T) {
+	for _, tc := range []struct {
+		name, extra string
+	}{
+		{"core_and_documentation", ""},
+		{"extra_source", "extra.go"},
+		{"platform_source", "core_linux.go"},
+		{"test_source", "core_test.go"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			files := map[string]string{
+				"core.go": "package core\n",
+				"doc.go":  "// Package core supplies shared foundations.\n// Layer: L0\npackage core\n",
+			}
+			if tc.extra != "" {
+				files[tc.extra] = "package core\n"
+			}
+			a := parseFixture(t, files, true)
+			a.layers.Packages[""] = 0
+			a.checkFolders()
+			var paths []string
+			for _, finding := range a.findings {
+				if finding.Rule == "F-1" {
+					paths = append(paths, finding.Path)
+				}
+			}
+			if tc.extra == "" {
+				if len(paths) != 0 {
+					t.Fatalf("core.go and doc.go must be allowed at the root: %v", paths)
+				}
+			} else if len(paths) != 1 || paths[0] != tc.extra {
+				t.Fatalf("expected only %s to violate F-1, got %v", tc.extra, paths)
+			}
+		})
+	}
+}
+
+func TestFolderRuleRootPackageDocumentation(t *testing.T) {
+	for _, tc := range []struct {
+		name, core, doc string
+		want            bool
+	}{
+		{"missing_doc", "package core\n", "", true},
+		{"comment_in_core_file", "// Package core supplies shared foundations.\n// Layer: L0\npackage core\n", "", true},
+		{"missing_comment", "package core\n", "package core\n", true},
+		{"wrong_name", "package core\n", "// Package other supplies shared foundations.\n// Layer: L0\npackage core\n", true},
+		{"missing_layer", "package core\n", "// Package core supplies shared foundations.\npackage core\n", true},
+		{"wrong_layer", "package core\n", "// Package core supplies shared foundations.\n// Layer: L2\npackage core\n", true},
+		{"good", "package core\n", "// Package core supplies shared foundations.\n// Layer: L0\npackage core\n", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			files := map[string]string{"core.go": tc.core}
+			if tc.doc != "" {
+				files["doc.go"] = tc.doc
+			}
+			a := parseFixture(t, files, true)
+			a.layers.Packages[""] = 0
+			a.checkFolders()
+			assertABFRule(t, a, "F-5", tc.want)
+		})
+	}
+}
+
 func TestFolderRuleAllowsPackageOwnedTestdata(t *testing.T) {
 	a := parseFixture(t, map[string]string{"module/testdata/invalid.go": "package invalid\n"}, true)
 	a.checkFolders()
