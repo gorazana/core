@@ -6,7 +6,7 @@ import (
 
 	"github.com/gorazana/core/console/moduletools/catalogue"
 	"github.com/gorazana/core/internal/apppackages"
-	"github.com/gorazana/core/module"
+	"github.com/gorazana/core/internal/modulelayout"
 	"github.com/gorazana/core/testbench/standins"
 )
 
@@ -24,7 +24,7 @@ func selectPackages(app string, dirs []string) (selected, ordered []localPackage
 		}
 		packages[p.Key], requested[p.Key] = p, true
 	}
-	installed, err := module.Directories(app)
+	installed, err := modulelayout.Directories(app)
 	if err != nil {
 		return nil, nil, err
 	}
