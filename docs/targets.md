@@ -1,7 +1,7 @@
 # Application targets and in-process HTTP
 
 Core keeps the ordinary web application as the default. A second entry point
-can explicitly select a registered target, configure its data paths before
+can explicitly select a target declared in its module manifest, configure its data paths before
 providers start, serve the existing router in process, and retain the
 application's non-HTTP runners. These hooks use Goravel **v1.18.0** unchanged.
 
@@ -9,18 +9,22 @@ application's non-HTTP runners. These hooks use Goravel **v1.18.0** unchanged.
 
 | API | Purpose |
 | --- | --- |
-| `target.Register(target.Definition{Name, Modes}) error` | Register an available target once during package initialization. This does not activate it. |
-| `target.Lookup(name) (target.Definition, bool)` | Inspect a copied declaration. |
+| `module.NewRegistry(modules...)` | Validate the installed manifests, including each target's files, modes and capabilities. |
+| `target.Current(app) (target.Definition, target.Mode)` | Read independent copies of this application's accepted target selection. |
+| `target.Has(app, capability) bool` | Check a capability of the selected mode; missing or stale app state fails closed. |
 | `target.Options{Name, Mode, Paths, Configure}` | Select one target and its settings for this application startup. Zero options mean web. |
-| `target.Options.Validate() error` | Reject unknown targets, unsupported modes, and relative path overrides. |
-| `bootstrap.SetupFor(target.Options)` | Configure the generated application's builder before `Create`. Invalid options and configuration errors panic, consistently with the existing bootstrap. |
+| `(*target.Options).Validate(registry) error` | Check target selection and absolute paths, and retain this explicit registry for configuration before Bind. |
+| `bootstrap.SetupFor(target.Options)` | Validate options before creating the application, then configure it before providers are selected. Boot problems are printed and startup exits non-zero. |
 | `server.Handler(app) (http.Handler, error)` | Obtain the created application's decorated HTTP handler without starting a listener. |
 | `target.Run(ctx, app) error` | Start and stop the selected non-HTTP runners with the host's lifetime. Call once instead of `app.Start()`. |
 
-The `target` package defines modes `Local`, `Client`, `RemoteDB`, and `Synced`.
-A target declares which modes it supports. The target package chooses actual
-database and transport settings; selecting a mode in Core alone does not
-configure PostgreSQL, synchronize records, or create a native window.
+Each target manifest declares named modes and their capabilities: `store.local`,
+`store.remote`, `app.embedded`, `background`, `sync`, and `device`. Mode names
+are strings chosen by the target. Backend startup depends on `app.embedded`,
+not the spelling of a mode name. The default web server supplies exactly
+`app.embedded` and `background`; it does not infer a store capability. The target
+package chooses database and transport settings. Selecting a mode in Core alone
+does not configure PostgreSQL, synchronize records, or create a native window.
 
 The generated `bootstrap.Setup()` calls `SetupFor(target.Options{})`.
 `bootstrap.Boot()` still calls `Setup().Create()`. Merely importing or installing
@@ -41,17 +45,31 @@ an ordinary web build.
 
 After that preparation, `SetupFor(options).Create()` applies these steps:
 
-1. Validate the selected target and reject client mode before building a local
-   application.
+1. Construct one module registry, validate the selected target against it, and
+   reject modes without `app.embedded` before building a local application.
 2. Apply the ordinary Core framework paths, followed by nonempty target
    `Storage`, `Public`, and `Resources` absolute path overrides.
-3. Build the module registry and load host configuration as usual.
+3. Load host configuration in `WithConfig`; the module registry is not bound yet.
 4. Rebase the path values that host config initializers already computed.
 5. Call `options.Configure(config.Config) error` for explicit target settings.
 6. Record `target.name` and `target.mode`, and append only `goravel:http` to the
    configured disabled runners if it is not already there.
-7. Prepare SQLite when it remains the default connection, configure modules,
-   and create providers, routes, and runners through the normal bootstrap.
+7. Prepare SQLite when it remains the default connection. In `WithProviders`,
+   bind the same registry to the application, configure the UI transport, and
+   select providers through `registry.Providers(cfg)`. Finalize the registry
+   after provider registration and boot.
+
+Keep options in an addressable variable when calling `Validate(registry)`.
+`ApplyConfiguration(app)` uses only that explicitly validated registry and
+rechecks the current options and manifest. A failed `Validate` clears the prior
+validation. Calling `ApplyPaths` alone does not validate options for subsequent
+application configuration. Custom bootstrap code must preserve this order; the
+generated `SetupFor` already does so.
+
+Target capabilities remain unavailable until the same registry is bound to the
+application. Applying configuration to an application already bound to a different
+registry fails before writing config. There is no process registry or automatic
+adoption from an application binding.
 
 The configuration callback runs before SQLite preparation and module/provider
 configuration. It can choose a remote database or override a rebased path.
@@ -155,10 +173,11 @@ normal behavior, including any non-HTTP listeners they explicitly own.
 
 ## Verification
 
-`go test ./target ./http/server ./contracts` covers target registration and mode
+`go test ./target ./http/server ./contracts` covers manifest target selection and mode
 validation, unchanged web defaults, both framework and precomputed paths,
-callback precedence, client refusal, handler parity, optional binding failure
-cases, and cancellation before startup. Subprocess fixtures use the actual
+callback precedence, configuration before registry binding, failed revalidation,
+client refusal, handler parity, optional binding failure cases, and cancellation
+before startup. Subprocess fixtures use the actual
 Goravel 1.18 application builder to exercise provider workers, optional jobs,
 signature deduplication, startup errors, and drain after cancellation. The
 fixture also includes Core's real HTTP runner with a deliberately unusable

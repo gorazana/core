@@ -1,36 +1,36 @@
 package github.com/gorazana/core/target
-const Client github.com/gorazana/core/target.Mode = "client"
+const Background github.com/gorazana/core/target.Capability = "background"
+const Device github.com/gorazana/core/target.Capability = "device"
+const Embedded github.com/gorazana/core/target.Capability = "app.embedded"
 const HTTPRunner untyped string = "goravel:http"
-const Local github.com/gorazana/core/target.Mode = "local"
-const RemoteDB github.com/gorazana/core/target.Mode = "remote-db"
-const Synced github.com/gorazana/core/target.Mode = "synced"
+const LocalStore github.com/gorazana/core/target.Capability = "store.local"
+const RemoteStore github.com/gorazana/core/target.Capability = "store.remote"
+const Sync github.com/gorazana/core/target.Capability = "sync"
 field Definition.Modes []github.com/gorazana/core/target.Mode
 field Definition.Name string
+field Mode.Capabilities []github.com/gorazana/core/target.Capability
+field Mode.Name string
 field Options.Configure func(github.com/goravel/framework/contracts/config.Config) error
-field Options.Mode github.com/gorazana/core/target.Mode
+field Options.Mode string
 field Options.Name string
 field Options.Paths github.com/gorazana/core/target.Paths
 field Paths.Public string
 field Paths.Resources string
 field Paths.Storage string
 field-order Definition: Name, Modes
+field-order Mode: Name, Capabilities
 field-order Options: Name, Mode, Paths, Configure
 field-order Paths: Storage, Public, Resources
-field-order Registry:
+func Current(github.com/goravel/framework/contracts/foundation.Application) (github.com/gorazana/core/target.Definition, github.com/gorazana/core/target.Mode)
+func Has(github.com/goravel/framework/contracts/foundation.Application, github.com/gorazana/core/target.Capability) bool
 func JobRunners(github.com/goravel/framework/contracts/foundation.Application) ([]github.com/goravel/framework/contracts/foundation.Runner, error)
-func Lookup(string) (github.com/gorazana/core/target.Definition, bool)
-func NewRegistry() *github.com/gorazana/core/target.Registry
-func Register(github.com/gorazana/core/target.Definition) error
 func Run(context.Context, github.com/goravel/framework/contracts/foundation.Application) error
-method *Registry.Lookup(string) (github.com/gorazana/core/target.Definition, bool)
-method *Registry.Register(github.com/gorazana/core/target.Definition) error
-method *Registry.Validate(github.com/gorazana/core/target.Options) error
-method Options.ApplyConfiguration(github.com/goravel/framework/contracts/config.Config) error
-method Options.ApplyPaths(github.com/goravel/framework/contracts/foundation/configuration.Paths) error
+method *Options.Validate(*github.com/gorazana/core/module.Registry) error
+method Options.ApplyConfiguration(github.com/goravel/framework/contracts/foundation.Application) error
+method Options.ApplyPaths(*github.com/gorazana/core/module.Registry, github.com/goravel/framework/contracts/foundation/configuration.Paths) error
 method Options.IsWeb() bool
-method Options.Validate() error
+type Capability string
 type Definition struct
-type Mode string
+type Mode struct
 type Options struct
 type Paths struct
-type Registry struct

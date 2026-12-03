@@ -49,23 +49,35 @@ type Paths struct {
 // Its zero value preserves web startup. Configure runs after path defaults are
 // rebased and before SQLite preparation or module/provider configuration.
 // Native environment/key preparation must precede host config initializers.
+// Call Validate on the options value before ApplyConfiguration, passing the
+// registry that bootstrap will bind to the application in WithProviders.
 type Options struct {
 	Name      string
 	Mode      string
 	Paths     Paths
 	Configure func(config.Config) error
+	registry  *module.Registry
 }
 
 func (o Options) IsWeb() bool {
 	return o.Name == "" && o.Mode == "" && o.Paths == (Paths{}) && o.Configure == nil
 }
 
-// Validate checks static target selection and paths before runtime setup. It
-// does not consult provider-selection errors that configuration may resolve at
-// module.Bind, and it never starts providers or reads deployment configuration.
-func (o Options) Validate(registry *module.Registry) error {
-	_, _, err := o.selectMode(registry)
-	return err
+// Validate checks static target selection and paths before runtime setup and
+// retains the explicit registry for application configuration before Bind. It
+// does not consult provider-selection errors that configuration may resolve in
+// Registry.Providers, and never starts providers or reads deployment config.
+// Failed validation discards an earlier accepted registry.
+func (o *Options) Validate(registry *module.Registry) error {
+	if o == nil {
+		return fmt.Errorf("target selection requires options")
+	}
+	o.registry = nil
+	if _, _, err := o.selectMode(registry); err != nil {
+		return err
+	}
+	o.registry = registry
+	return nil
 }
 
 func (o Options) selectMode(registry *module.Registry) (Definition, Mode, error) {

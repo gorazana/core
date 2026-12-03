@@ -161,20 +161,30 @@ func runFrameworkFixture(t *testing.T, scenario string) {
 		jobs.runErr = wantStartError
 	}
 	options := Options{Name: "fixture", Mode: "local"}
+	r := fixtureRegistry()
+	if err := options.Validate(r); err != nil {
+		t.Fatal(err)
+	}
 	app = framework.Setup().
 		WithConfig(func() {
-			module.Bind(app, fixtureRegistry())
 			if err := options.ApplyConfiguration(app); err != nil {
 				panic(err)
 			}
 		}).
-		WithProviders(func() []foundation.ServiceProvider { return []foundation.ServiceProvider{provider} }).
+		WithProviders(func() []foundation.ServiceProvider {
+			module.Bind(app, r)
+			return append(r.Providers(cfg), provider)
+		}).
 		WithRunners(func() []foundation.Runner {
 			runners, err := JobRunners(app)
 			if err != nil {
 				panic(err)
 			}
 			return runners
+		}).WithCallback(func() {
+			if err := r.Finalize(); err != nil {
+				panic(err)
+			}
 		}).Create()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -325,8 +335,9 @@ func configuredPortApplication(t *testing.T, ctx context.Context, value any, fai
 		targetApplication: &targetApplication{cfg: cfg, instances: map[any]any{}, cached: map[any]any{}},
 		ctx:               ctx, cfg: cfg, value: value, err: failure,
 	}
-	module.Bind(app, fixtureRegistry())
-	if err := (Options{Name: "fixture", Mode: "local"}).ApplyConfiguration(app); err != nil {
+	r := fixtureRegistry()
+	module.Bind(app, r)
+	if err := validatedOptions(t, r, Options{Name: "fixture", Mode: "local"}).ApplyConfiguration(app); err != nil {
 		t.Fatal(err)
 	}
 	return app
@@ -334,8 +345,9 @@ func configuredPortApplication(t *testing.T, ctx context.Context, value any, fai
 
 func TestJobRunnersRequireBackgroundCapability(t *testing.T) {
 	app := configuredPortApplication(t, context.Background(), newFixtureWorker("fixture:jobs"), nil)
-	module.Bind(app, module.NewRegistry(targetModule("fixture", `[{"name":"foreground","capabilities":["app.embedded"]}]`)))
-	if err := (Options{Name: "fixture", Mode: "foreground"}).ApplyConfiguration(app); err != nil {
+	r := module.NewRegistry(coreModule(), targetModule("fixture", `[{"name":"foreground","capabilities":["app.embedded"]}]`))
+	module.Bind(app, r)
+	if err := validatedOptions(t, r, Options{Name: "fixture", Mode: "foreground"}).ApplyConfiguration(app); err != nil {
 		t.Fatal(err)
 	}
 	runners, err := JobRunners(app)
