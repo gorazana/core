@@ -15,7 +15,6 @@ import (
 	"github.com/gorazana/core/contracts"
 	coredatabase "github.com/gorazana/core/database"
 	"github.com/gorazana/core/facades"
-	"github.com/gorazana/core/module"
 	"github.com/gorazana/core/workspace"
 	"github.com/gorazana/core/workspace/domain"
 	"github.com/gorazana/core/workspace/usecases"
@@ -178,7 +177,11 @@ func WorkspacePage(ctx contractshttp.Context, options WorkspacePageOptions) (*Fr
 		shell.Inbox = &ShellInbox{URL: target, Unread: unread}
 	}
 	if _, err := facades.Resolve[contracts.Searcher](contracts.SearchBinding); err == nil {
-		shell.Search = clientSearchRoutes(module.ClientRoutes())
+		routes, err := ClientRoutes(facades.App())
+		if err != nil {
+			return nil, registryUnavailable(err)
+		}
+		shell.Search = clientSearchRoutes(routes)
 	}
 	shell.Support = supportBanner(ctx, actor.ID)
 	if shell.Settings, err = service.Settings(ctx, actor.ID); err != nil {
