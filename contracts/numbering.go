@@ -39,26 +39,6 @@ const (
 	SequenceGapless = "gapless"
 )
 
-// SequenceDefinition is a sequence's default, declared by its owner.
-//
-// Format tokens: {prefix}, {yyyy}, {yy}, {mm}, {unit} and {seq:N} (the
-// counter, zero-padded to N digits, 1–12); other characters are literal
-// (letters, digits, space and - _ / . #). A yearly reset needs a year token,
-// a monthly reset a year and {mm}, a unit scope {unit}, so references never
-// repeat.
-type SequenceDefinition struct {
-	Key    string // "<owner>.<name>"
-	Label  string // translation key, e.g. "billing.sequence_invoices"
-	Prefix string
-	Format string
-	Reset  string
-	Scope  string
-	// Gapless declares that the owner always allocates with Allocate inside
-	// its own business transaction, so tenants may choose the gapless
-	// policy. Sequences that do not declare it are always gaps_allowed.
-	Gapless bool
-}
-
 // NumberRequest asks for the next value of a sequence.
 type NumberRequest struct {
 	Sequence string

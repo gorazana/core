@@ -10,10 +10,12 @@ import (
 	kernelerrs "github.com/gorazana/core/kernel/errs"
 
 	contractsaccess "github.com/goravel/framework/contracts/auth/access"
+	"github.com/goravel/framework/contracts/foundation"
 	contractslog "github.com/goravel/framework/contracts/log"
 	"github.com/jackc/pgx/v5/pgconn"
 
 	corecontracts "github.com/gorazana/core/contracts"
+	"github.com/gorazana/core/contracts/security"
 	coredatabase "github.com/gorazana/core/database"
 	corehttp "github.com/gorazana/core/http"
 )
@@ -61,12 +63,17 @@ func (c *failingChecker) Allows(context.Context, uint, string) (bool, error) {
 // abilities defines 10 abilities and returns them with the audit count.
 func defineAbilities(t *testing.T, checker corecontracts.PermissionChecker) (*capturedGate, []string, *countingLog, *int) {
 	t.Helper()
+	return defineAbilitiesWithApp(t, permissionsFixture(t), checker)
+}
+
+func defineAbilitiesWithApp(t *testing.T, app foundation.Application, checker corecontracts.PermissionChecker) (*capturedGate, []string, *countingLog, *int) {
+	t.Helper()
 	gate := &capturedGate{defined: map[string]func(context.Context, map[string]any) contractsaccess.Response{}}
-	var definitions []corecontracts.PermissionDefinition
+	var definitions []security.Permission
 	var names []string
 	for i := 0; i < 10; i++ {
 		name := fmt.Sprintf("core.things_%d.view", i)
-		definitions = append(definitions, corecontracts.PermissionDefinition{Name: name, Module: "core"})
+		definitions = append(definitions, security.Permission{Name: name})
 		names = append(names, name)
 	}
 	logger := &countingLog{}
@@ -75,7 +82,9 @@ func defineAbilities(t *testing.T, checker corecontracts.PermissionChecker) (*ca
 	recordLookupFailure = func(context.Context, uint, string, error) { audits++ }
 	lookupLimiter = coredatabase.NewLimiter(coredatabase.FailureLogWindow, coredatabase.FailureLogKeys, nil)
 	t.Cleanup(func() { recordLookupFailure, lookupLimiter = previous, previousLimiter })
-	RegisterPermissions(gate, definitions, func(context.Context) (uint, error) { return 7, nil }, checker, logger)
+	if err := RegisterPermissions(app, gate, "core", definitions, func(context.Context) (uint, error) { return 7, nil }, checker, logger); err != nil {
+		t.Fatal(err)
+	}
 	return gate, names, logger, &audits
 }
 
@@ -164,11 +173,9 @@ func TestGateUnclassifiedErrorLogsAndAuditsOncePerRequest(t *testing.T) {
 // those would log one warning per ability and wait for a connection each.
 func TestGateDoneOrMarkedRequestMakesNoEntitlementLookups(t *testing.T) {
 	checker := &failingChecker{}
-	gate, names, logger, _ := defineAbilities(t, checker)
-	lookups := 0
-	previous := moduleEnabled
-	moduleEnabled = func(context.Context, string) bool { lookups++; return true }
-	t.Cleanup(func() { moduleEnabled = previous })
+	app := &countingPermissionApp{Application: permissionsFixture(t)}
+	gate, names, logger, _ := defineAbilitiesWithApp(t, app, checker)
+	app.lookups = 0
 
 	cancelled, _ := markedRequest("GET")
 	cancelled.err = context.Canceled
@@ -179,7 +186,21 @@ func TestGateDoneOrMarkedRequestMakesNoEntitlementLookups(t *testing.T) {
 			t.Fatal("allowed")
 		}
 	}
-	if lookups != 0 || checker.calls != 0 || logger.warnings != 0 || logger.errors != 0 {
-		t.Fatalf("lookups=%d checks=%d warnings=%d errors=%d, want 0", lookups, checker.calls, logger.warnings, logger.errors)
+	if app.lookups != 0 || checker.calls != 0 || logger.warnings != 0 || logger.errors != 0 {
+		t.Fatalf("lookups=%d checks=%d warnings=%d errors=%d, want 0", app.lookups, checker.calls, logger.warnings, logger.errors)
 	}
+}
+
+// Counting the actual application boundary proves canceled/marked requests do
+// not even resolve registry enablement, without replacing a process function.
+type countingPermissionApp struct {
+	foundation.Application
+	lookups int
+}
+
+func (app *countingPermissionApp) Make(key any) (any, error) {
+	if key == "core.modules" {
+		app.lookups++
+	}
+	return app.Application.Make(key)
 }

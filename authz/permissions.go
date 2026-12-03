@@ -3,13 +3,17 @@ package authz
 import (
 	"context"
 	"fmt"
+	"reflect"
 
 	"github.com/gorazana/core/facades"
 	corehttp "github.com/gorazana/core/http"
 	kernelscope "github.com/gorazana/core/kernel/scope"
 
+	"github.com/goravel/framework/contracts/foundation"
 	corecontracts "github.com/gorazana/core/contracts"
+	"github.com/gorazana/core/contracts/security"
 	coredatabase "github.com/gorazana/core/database"
+	"github.com/gorazana/core/kernel/errs"
 	"github.com/gorazana/core/module"
 
 	"github.com/goravel/framework/auth/access"
@@ -18,7 +22,8 @@ import (
 )
 
 // RegisterPermissions defines named abilities backed by current persisted grants.
-// Invalid names or owners panic before any permission is observed or defined.
+// The owner and complete batch are validated before changing the Gate.
+// Declarations are contributed separately through security.Declarations.
 //
 // Every check goes to checker (PERF-F4, PA-05): the access checker answers
 // from the request's or job attempt's permission set (core/authz/permissionset),
@@ -34,15 +39,24 @@ import (
 //     not 403) and logs one warning per request, with no audit row;
 //   - any other lookup error also marks the request (never a false 403) and
 //     keeps one Errorf and one lookup_failed audit row per request.
-func RegisterPermissions(gate contractsaccess.Gate, definitions []corecontracts.PermissionDefinition, identity func(context.Context) (uint, error), checker corecontracts.PermissionChecker, logger contractslog.Log) {
+func RegisterPermissions(app foundation.Application, gate contractsaccess.Gate, owner string, definitions []security.Permission, identity func(context.Context) (uint, error), checker corecontracts.PermissionChecker, logger contractslog.Log) error {
 	for _, definition := range definitions {
-		if !ValidPermissionName(definition.Name, definition.Module) {
-			panic(fmt.Errorf("invalid permission %q for module %q: name must be <module>.<resource>.<action> with the declared module prefix", definition.Name, definition.Module))
+		if !ValidPermissionName(definition.Name, owner) {
+			return errs.Wrap(fmt.Errorf("invalid permission %q for module %q: name must be <module>.<resource>.<action> with the declared module prefix", definition.Name, owner), errs.Invalid, "core.authz.invalid_permission")
 		}
 	}
-	module.Current().ObservePermissions(definitions)
+	if missingPermissionDependency(gate) || identity == nil || missingPermissionDependency(checker) {
+		return errs.New(errs.Invalid, "core.authz.invalid_permission_registration", "core.errors.invalid")
+	}
+	registry, err := module.Of(app)
+	if err != nil {
+		return err
+	}
+	if err := registry.Err(); err != nil {
+		return errs.Wrap(err, errs.Unavailable, "core.modules.unavailable")
+	}
 	for _, definition := range definitions {
-		permission, owner := definition.Name, definition.Module
+		permission := definition.Name
 		gate.Define(permission, func(ctx context.Context, _ map[string]any) contractsaccess.Response {
 			// Before any lookup, the module's enablement included: a
 			// cancelled or failed request makes no entitlement or grant
@@ -52,7 +66,12 @@ func RegisterPermissions(gate contractsaccess.Gate, definitions []corecontracts.
 			}
 			// A disabled module's abilities deny, which hides its launcher
 			// app, sections, insights, report sources and searches.
-			if !moduleEnabled(ctx, owner) {
+			registry, err := module.Of(app)
+			if err != nil {
+				corehttp.MarkUnavailable(ctx, err)
+				return access.NewDenyResponse("The service is temporarily unavailable.")
+			}
+			if !registry.Enabled(ctx, owner) {
 				return access.NewDenyResponse("The module is disabled.")
 			}
 			userID, err := identity(ctx)
@@ -70,10 +89,21 @@ func RegisterPermissions(gate contractsaccess.Gate, definitions []corecontracts.
 			return access.NewDenyResponse("Permission is required.")
 		})
 	}
+	return nil
 }
 
-// moduleEnabled is module.Enabled (a seam for tests).
-var moduleEnabled = module.Enabled
+func missingPermissionDependency(value any) bool {
+	if value == nil {
+		return true
+	}
+	reflected := reflect.ValueOf(value)
+	switch reflected.Kind() {
+	case reflect.Chan, reflect.Func, reflect.Interface, reflect.Map, reflect.Pointer, reflect.Slice:
+		return reflected.IsNil()
+	default:
+		return false
+	}
+}
 
 // lookupError handles a failed permission lookup (see RegisterPermissions).
 func lookupError(ctx context.Context, logger contractslog.Log, userID uint, permission string, err error) {

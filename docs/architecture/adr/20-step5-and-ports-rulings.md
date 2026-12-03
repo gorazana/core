@@ -1,6 +1,6 @@
 # ADR-20: Rulings for step 5 and the ports (questions from B3 and C2)
 
-Status: D1 rulings, 2026-12-02. They amend ADR-19 and the target architecture where stated; this record wins over older text. Questions: core PR #24 (body, "D1 corrections requested"), PR #51, PR #29 comment 7341745676, and the open items in `testing/archtest/README.md`. Every ruling keeps the owner decision "No legacy": no adapters, no aliases, the old shape deleted in the same step.
+Status: D1 rulings, 2026-12-02. They amend ADR-19 and the target architecture where stated; this record wins over older text. Questions: core PR #24 (body, "D1 corrections requested"), PR #51, PR #29 comment 7341745676, and the open items in `testing/archtest/README.md`. **Amended by ADR-22:** R2's zero-inspector mapping (ADR-22 R23) and R3's store-purge port, which is created in step 5 (ADR-22 R27.3). Every ruling keeps the owner decision "No legacy": no adapters, no aliases, the old shape deleted in the same step.
 
 ## R1 — Permission point name
 
@@ -64,7 +64,7 @@ Semantics, carried over unchanged from `contracts/retained_tables.go`:
 - Archived tenants and every non-empty transfer placement are included.
 - Observations are not a globally stable snapshot of tenant moves.
 
-Discovery: the generated `bootstrap/diagnostics.go` iterates `Modules()` and asserts `module.StoreInspection` on each Module value. More than one is an error. When none is installed, core's single-store default inspects the default connection itself, as `InstallationStore` results only.
+Discovery: the generated `bootstrap/diagnostics.go` iterates `Modules()` and asserts `module.StoreInspection` on each Module value. More than one is an error. When none is installed, core's single-store default inspects the default connection itself: installation names as an `InstallationStore` observation, scoped names and migrations as a shared `ScopedStore` observation of the same connection (ADR-22 R23).
 
 Deleted in step 5: `contracts.RetainedTableInspector`, `RetainedTableRequest`, `RetainedTableResult`, `module.RetainedTableProvider`, `Definition.DiagnosticTables`.
 
@@ -115,7 +115,7 @@ type PurgeReport struct {
 
 A Purger may return partial reports together with an `*errs.Error`; the command prints both and marks the purge incomplete.
 
-Dropping a purged module's own scoped tables in every store needs the store owner. It becomes the optional tenancy capability `tenancy.purges` (`contracts/tenancy.StorePurges`), declared in step 15. It is today's `TenantModulePurges` port with neutral names: `TenantPurgeTenant` → `PurgedTenant{Tenant scope.TenantID; Name, Status, Connection string; Shared bool; Rows map[string]int64; Blocked string}`, `TenantPurgeStore` → `PurgedStore{Connection string; Shared bool; Rows map[string]int64; Copies, Dropped []string; Failed *errs.Error}`, `TenantPurgeReport` → `StorePurgeReport{Tenants; Stores; Uninspected []string; Complete bool}`, with the existing completeness semantics kept. Without tenancy, core purges the single store itself.
+Dropping a purged module's own scoped tables in every store needs the store owner. It becomes the optional tenancy capability `tenancy.purges` (`contracts/tenancy.StorePurges`), declared in step 5 with its request type `StorePurge` (ADR-22 R27.3). It is today's `TenantModulePurges` port with neutral names: `TenantPurgeTenant` → `PurgedTenant{Tenant scope.TenantID; Name, Status, Connection string; Shared bool; Rows map[string]int64; Blocked string}`, `TenantPurgeStore` → `PurgedStore{Connection string; Shared bool; Rows map[string]int64; Copies, Dropped []string; Failed *errs.Error}`, `TenantPurgeReport` → `StorePurgeReport{Tenants; Stores; Uninspected []string; Complete bool}`, with the existing completeness semantics kept. Without tenancy, core purges the single store itself.
 
 ## R4 — Native target inputs and validation timing
 

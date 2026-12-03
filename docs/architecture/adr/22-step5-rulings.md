@@ -1,0 +1,579 @@
+# ADR-22: Step-5 rulings (questions from B4, C3 and A4)
+
+Status: D2 rulings, 2026-12-03. They amend ADR-19, ADR-20, ADR-21, the target architecture, the migration plan and the architecture tests where stated; this record wins over older text. Questions: the ledger in core PR #54 and its comments, and PRs #63, #82, #85, #90, #93, #97. Every ruling keeps the owner decisions: no legacy names, no aliases, no adapters, the old shape deleted in the same step, companions in lockstep, release as core v0.8.0.
+
+Everything here is part of the unreleased step-5 cohort. A shape that an earlier PR of the cohort already merged is changed in place (R26 explains how the upgrade-rule check treats that).
+
+Implementing lanes: **B4** registry, runtime and the defender, tenancy and native companions; **C3** tooling, CLI, generated bootstrap, checker and upgrade rules; **A4** ui-react and the copied UI fixture.
+
+| Ruling | Subject | Lane |
+|---|---|---|
+| R12 | One version-range implementation: `module.Range` | B4 (type), C3 (callers) |
+| R13 | Key and group grammar in `module/manifest` | B4 (functions), C3 (callers) |
+| R14 | Static manifest check and the core version | B4 (`CheckManifests`, `CoreVersion`), C3 (tooling) |
+| R15 | Where a first install is published | C3 |
+| R16 | Removed presentation fields and the vocabulary gate | C3 |
+| R17 | No automatic acquisition | C3 |
+| R18 | Observed facts, retirement and retained data | B4 (`Observe`, `database.Retained`), C3 (lock, capture) |
+| R19 | Configurer write attribution | B4 |
+| R20 | Sensitive context keys before the first log entry | B4 (registry, companions), C3 (stub, test) |
+| R21 | The generated `bootstrap/app.go` | C3 |
+| R22 | C-6 and engine catalogues | C3 |
+| R23 | Store inspection when no store owner is installed | C3 |
+| R24 | Where a permission can be granted | B4 (type, readers, companions), C3 (standins), A4 (fixtures) |
+| R25 | Generated output of a linked package | C3 |
+| R26 | G-2 inside one unreleased cohort | C3 |
+| R27 | Remaining ledger items | see each item |
+
+---
+
+## R12 — One version-range implementation
+
+**Decision.** Ranges are parsed and evaluated in one place: package `module` (L2). The runtime, the L4 catalogue commands and `internal/*` tooling all call it (A-6 lets `internal` and `cmd` import L0–L2). `internal/corecompat`'s `Validate`, `Check`, `parse` and `comparator`, and `module`'s private `versionInRange`, `apiVersionInRange` and `versionMatchesTerm`, are deleted. `internal/upgradepkg/manifest_range.go` keeps only what writes ranges, and evaluates through `module.Range`.
+
+**Reason.** The two existing implementations disagree (`^0`, `^0.0`, `~1`, prereleases). A range needs `module.Version` (ADR-20 R3), which `module/manifest` cannot import (A-4, standard library only), so the home is `module`.
+
+```go
+package module
+
+// Range is a parsed manifest range: the "core" field and requires[].range.
+type Range struct{ /* unexported */ }
+
+// ParseRange accepts exactly the grammar that manifest.Validate accepts for a
+// "range" value. Error: *errs.Error, kind Invalid, code "core.module.invalid_range".
+func ParseRange(s string) (Range, error)
+
+func (r Range) String() string                       // the text given to ParseRange
+func (r Range) Allows(v Version) bool                // package and core versions
+func (r Range) AllowsAPI(v manifest.APIVersion) bool // capability interface versions
+```
+
+Semantics (one table, used by both methods unless stated):
+
+| Item | Rule |
+|---|---|
+| Structure | alternatives separated by `||`; an alternative is one or more terms separated by white space; all terms of one alternative must match |
+| Term | optional operator `>=`, `<=`, `>`, `<`, `^`, `~`, `=` (none means `=`), then 1 to 3 numeric components. A leading `v` and build metadata are accepted and ignored. Missing components are zero for comparison; the number of components given (the precision) matters for `^` and `~` |
+| Comparison | semantic-versioning precedence (`Version.Compare`) |
+| `^` in `Allows` | not lower than the term, and: same major when major > 0 or only the major was given; otherwise same minor when minor > 0 or exactly two components were given; otherwise the same patch. So `^1.2.3` is `>=1.2.3 <2.0.0`, `^0.8.0` is `>=0.8.0 <0.9.0`, `^0.0.3` is exactly `0.0.3`, `^0` is `<1.0.0`, `^0.0` is `<0.1.0` |
+| `^` in `AllowsAPI` | same major, and not lower than the term (ADR-20 R3: major is compatibility, minor is the minimum). This also holds for major 0 |
+| `~` | not lower than the term, same major, and the same minor unless only the major was given |
+| Prerelease | `Allows(v)` with `v.Pre != ""` is true only for an alternative in which every term matches **and** at least one term names a prerelease of the same major.minor.patch. A release never needs this. API versions have no prerelease |
+| `AllowsAPI` | evaluates the version as `Major.Minor.0` |
+| Empty text | invalid (schema 2 requires `core` and `range`) |
+
+Required tests (B4, package `module`): the table above row by row; every case of the two deleted implementations' tests, with the expected value changed only where this table says so and each such change listed in the PR.
+
+Callers: `NewRegistry` (core range, `requires` ranges), `module.CheckManifests` (R14), catalogue checks and `gorazana add` (C3, replacing the `manifest.range_unchecked` diagnostic of #97), the historical upgrader.
+
+## R13 — Key and group grammar
+
+**Decision.** The grammar of module keys and group directory names belongs to `module/manifest` (L2, standard library only), which already owns the key pattern. `module.ValidateKey`, `ValidateGroup`, `NamePattern`, `ReservedNames`, `NamingRules`, `NameRules` and `internal/modulelayout/names.go` are deleted.
+
+```go
+package manifest
+
+// CheckKey reports whether key is a valid module key: the manifest "key"
+// pattern (2–32 characters) and not a reserved name.
+func CheckKey(key string) error
+
+// CheckGroup reports whether group is a valid group directory name:
+// ^[a-z][a-z0-9_]{0,31}$ and not a reserved name. "" is not a group; callers
+// treat an absent group separately (R15).
+func CheckGroup(group string) error
+
+// Names is the rule set exported for the Node module discovery script.
+type Names struct {
+	Key             string            `json:"key"`             // pattern
+	Group           string            `json:"group"`           // pattern
+	Reserved        map[string]string `json:"reserved"`        // name → reason; keys and groups
+	KeyOnlyReserved map[string]string `json:"keyOnlyReserved"` // name → reason; keys only
+}
+
+func NameRules() Names // an independent copy
+```
+
+- The reserved tables move unchanged from `module/names.go`. `manifest.Validate` calls `CheckKey` for `key`, so a reserved key is now rejected by the strict decoder as well.
+- `cmd/internal/exportmodulenames` generates `stubs/scripts/module-names.json` from `manifest.NameRules()`.
+- **Rule for every other shared helper** (#54 comment 7373753051, #80): code that both an in-application command (`console/*`, L4) and the CLI need must be pure and live in L0–L2. Code that touches the application's files (directory discovery, publication, ownership, target file planning) lives in `internal/*` and is reached by L4 only through explicit inputs: the generated `bootstrap.PackageSources()` and `bootstrap.PublicationDirectories()` maps and command arguments. `console/moduletools/scaffold` therefore imports `module/manifest` (R13) and `module` (R12, R14) and neither `internal/modulelayout` nor `internal/corecompat`. No layer mapping, baseline or allow-list changes. The two existing baselined `console/moduletools → internal` imports leave with step 23.
+- Target destination rules are already part of `manifest.Validate`; `internal/modulelayout.ValidateTargetDestination` is deleted in favour of it if the rules are equal, otherwise it stays internal with its `internal` callers.
+
+## R14 — Static manifest check and the core version
+
+**Decision.** There is one validation engine. The part that needs only manifests is exported, and `NewRegistry` calls the same function.
+
+```go
+package module
+
+// CoreVersion is the version of this core source. It equals "version" in
+// providers/module.json; a test in package providers asserts it.
+const CoreVersion = "0.8.0"
+
+// CheckManifests applies every check NewRegistry makes that needs no provider:
+// manifest validity, duplicate keys, the "core" range of each module against
+// the version of the manifest whose key is "core", conflicts, and for every
+// non-optional requirement a providing module with a version in range.
+// selection is "core.capabilities" (ADR-21 R11.1); nil means none.
+// It returns nil or the joined *errs.Error values, with the codes of ADR-21
+// R11.4 and "core.module.*". It reads no file, provider or configuration.
+func CheckManifests(manifests []manifest.Manifest, selection map[string]string) error
+```
+
+- `compiledCoreVersion` becomes `CoreVersion`. `module.StarterVersion`, `corecompat.DevelopmentVersion` and `corecompat.EffectiveVersion` are deleted. The scaffold writes `"core": "^" + module.CoreVersion`.
+- **Selected-Core source for tooling.** The manifest of the Core release an application selects is the file `providers/module.json` in the Core source found by #97's read-only Go module lookup. Its `version` is the Core version for range checks, and its `provides` are Core's capability versions. Tooling passes it as the `core` manifest to `CheckManifests`. Nothing is compiled or executed. The compiled `CoreBindings` snapshot stays deleted.
+- Tooling passes `selection == nil`. `core.capability.ambiguous` is then reported by `gorazana add` and `gorazana doctor` as advice with the config line (ADR-21, tooling paragraph); every other code is a failure. Boot remains authoritative.
+- Checks that need providers (`undeclared`, `inseparable`, integrations) stay in `Registry.Providers` only.
+
+## R15 — Where a first install is published
+
+**Decision.** The manifest no longer suggests a group. A new installation is published **flat**, at `modules/<key>`, unless the operator passes `--group <group>` to `gorazana add`, which publishes at `modules/<group>/<key>`.
+
+- The lock already has this representation: `"group"` absent or `""` means `modules/<key>` (`catalogue.LockedModule`). `packageownership.Record.Group` and the `internal/apppackages` state validation accept `""` with the same meaning.
+- `--group` is checked with `manifest.CheckGroup` and must not equal an installed module key (existing rule). With several packages in one `add`, the flag applies to each newly installed one.
+- An already installed module keeps its recorded group; `--group` for it is an error that names `module:move`. `module:move <key> --group <group>` is unchanged.
+- `gorazana new-package` loses `--group` (it only filled the removed field). The catalogue index rule "a catalogue module lives in its default group" is deleted; an entry's group is the directory it is in.
+- Upgrade rule (C3): manual diagnostic for the removed `defaultGroup`, pointing to `--group`.
+
+## R16 — Removed presentation fields and the vocabulary gate
+
+- **`area`, `icons`, `launcher`:** no replacement in the manifest and none in static tooling. `module:list` shows key, title, summary, kind, version and group. At run time navigation and icons are registrations (`ui.Navigation`; areas arrive with step 20). Icon files are package resources, read through `bootstrap.PackageSources()`.
+- **`vocabulary`:** core no longer classifies packages as neutral or industry. The gate is narrowed, explicitly:
+  - the rules `developer.tenant`, `productName`, `tenantLabel` and `tenantLabelPlural` apply to core and to every installed package, as today;
+  - the `industry.*` rules apply to **core's own** catalogues and help files only.
+  
+  Reason: target §5.1 removes the field as starter-era data, and core's neutrality is core's rule (ADR-01, B-1), not a property core assigns to other packages. Exceptions in `vocabulary-policy.json` for another module against an `industry.*` rule are deleted in the same PR (they would otherwise be reported unused). Every other assertion of the gate stays.
+
+## R17 — No automatic acquisition
+
+`requires.modules`, `enhances` and `autoWith` are gone, and a capability does not name a package. `gorazana add` installs exactly the packages named on the command line. It then runs `module.CheckManifests` over the installed and the new manifests; an unmet requirement (`core.capability.missing`, `core.capability.version`) stops the command before anything is written. When a manifest in the local catalogue provides the missing capability, the message names that module; it is not installed for the operator. No resolver and no registry of providers is added (YAGNI).
+
+## R18 — Observed facts, retirement and retained data
+
+**Decision.** Three sources, each with one owner:
+
+| Fact | Source |
+|---|---|
+| Tables of a module | its manifest `storage.installation` and `storage.scoped` (declared; P-4 checks them against the migrations). **Order is significant: parents before children** |
+| Names and migration signatures a module registered | observation of the booted application: `Registry.Observe()` |
+| What a removed module left behind | the lock's `retired` and `purged` entries, written from the two rows above |
+
+```go
+package module
+
+// Observation is what one module contributed in this application.
+type Observation struct {
+	Module string
+	Points map[string][]string // point name → contributed keys, in registration order; keyed points only
+}
+
+// Observe returns one Observation per installed module, in dependency order.
+// Before Finalize it returns *errs.Error "core.modules.not_finalized".
+func (r *Registry) Observe() ([]Observation, error)
+```
+
+`module` knows no point of a higher layer; tooling maps the result:
+
+- `Points["core.migrations"]` → installation migration signatures;
+- `Points["core.migrations.scoped"]` → scoped migration signatures;
+- the keys of all other points, sorted and without duplicates → the module's **names**.
+
+**Capture.** `module:describe` gains the output `observed` (the existing isolated child boots the application under its current capability selection and prints `Observe()` as JSON). The lifecycle engine runs it after a successful install or upgrade and stores the result in the lock:
+
+```json
+"modules": { "invoices": { "origin": "local", "version": "1.3.0",
+  "observed": { "names": ["invoices.remind", "…"],
+                "migrations": { "landlord": ["…"], "tenant": ["…"] } } } }
+```
+
+- `observed.migrations` uses the lock's existing `ScopedNames` type, so its wire names are the ones `retired` already uses. Renaming persisted lock fields is not part of step 5; `LockSchemaVersion` does not change (`observed` is optional).
+- If the child fails, the install or upgrade is not recorded (existing transaction rollback). A declaration is never stored as an observation.
+- `module:remove` writes `retired[key]` = `{removedAt, tables: manifest storage of the installed version, migrations: observed.migrations, names: observed.names}`. An upgrade writes a `leftover` record with `old observed − new observed`, as today. If the lock entry has no `observed` (installed before v0.8.0), remove and upgrade first capture it from the still-installed application; if that fails they stop. `gorazana upgrade` to v0.8.0 captures it for every installed module.
+- `module:purge` takes `PurgeRequest.Names` from the live `Observe()` for an installed module and from the `retired` entry for a removed one. Existing `retired`/`purged` records, purge acknowledgements and removal rollback keep their bytes and behaviour.
+- The non-production comparison (target §5.1, ADR-21): `gorazana doctor` compares `Observe()` with `observed` and reports differences. It is a report, not a boot failure.
+
+**Retained data at run time.** `module.RetiredModule`, `RetiredNames`, `(*Registry).RetiredTables`, `PurgedTables` and `catalogue.RenderRetired`'s use of them are deleted. The store owner learns about retained tables through a point:
+
+```go
+package database
+
+// Retained is data kept after a module was removed, or left by an earlier
+// version of an installed one. Only core's provider contributes it, from the
+// generated bootstrap.Retained() (the lock's "retired" and "purged" entries).
+type Retained struct {
+	Module           string
+	Installation     []string // tables
+	Scoped           []string // tables, parents before children
+	ScopedMigrations []string // signatures still recorded in scoped stores
+	Purged           bool     // the data was purged; the tables may be absent
+}
+
+var RetainedData = extension.Define("core.retained", extension.Options[Retained]{Keys: extension.Unkeyed})
+```
+
+Core's provider reports `core.storage.retained_conflict` (kind `Invalid`) at boot when a retained table has the name of a `storage` table of a different installed module. Core's module constructor takes one value, so the list of inputs does not grow again:
+
+```go
+package providers
+
+type Inputs struct {
+	Sources      map[string]string   // bootstrap.PackageSources(): read authority
+	Publications map[string]string   // bootstrap.PublicationDirectories(): write authority
+	Retained     []database.Retained // bootstrap.Retained()
+}
+
+func Module(in Inputs) module.Module // clones its inputs
+```
+
+This replaces the two-map `providers.Module(sources, publications)` of #75 before it is released.
+
+## R19 — Configurer write attribution
+
+**Decision.** `Registry.Providers(cfg)` does not hand `cfg` itself to a Configurer. It hands an **owner-bound view**: reads go to `cfg`; `Add(key, value)` is checked against the claim rule below for the module that owns the provider. A refused write is **not applied**, is recorded as `core.config.foreign_write` and reported by `Finalize`; nothing panics (ADR-19 decision 5). The claims belong to the registry, so two applications in one process are independent.
+
+`Configurer`'s signature is unchanged (`Configure(cfg config.Config) error`). `facades.ConfigFor`, `facades.GuardConfigWrites`, `(*Registry).ConfigWriteClaim`, the app stub's `ConfigFor`/`GuardConfigWrites` and the container guard binding are deleted.
+
+Claim rule for `Add(key, …)` by module `owner` (keys compared in lower case, as Goravel's configuration does; an empty path element is refused):
+
+1. `owner == "core"` (core's own providers): allowed unless the first element is the key of another installed module. The claim is the first element.
+2. first element `== owner`: allowed; the claim is the first element.
+3. `database.connections.<name>…` and `auth.guards.<name>…`: allowed; the claim is the three-element path, and the first writer owns it.
+4. `http.clients.<name>…`: allowed when `<name> == owner`; the claim is the three-element path.
+5. anything else is refused: another module's root, or a framework root (`app`, `logging`, `session`, …), which belongs to the application.
+
+Further, unchanged from today's guard:
+- a claim path that already has a value when `Providers` starts belongs to the application (written by `config.Boot`); a module may not take it over;
+- a write to a parent key that would replace another owner's claim is refused;
+- a claim is held for the life of the registry.
+
+The `access`/`auth` special cases are deleted (ADR-19 decision 7); rule 3 gives defender its guard entries by the neutral rule.
+
+Error: `core.config.foreign_write`, kind `errs.Invalid`, fields `module`, `key`, `owner` (the claim holder, or `application`). Configuration values never appear in it.
+
+**Where modules may write configuration.** Only inside `Configure`, through the `cfg` argument. New package rule **P-10** (C3): package code calls `Add` on a Goravel `config.Config` only inside a `Configure(cfg config.Config) error` method and only on that parameter.
+
+Required tests (B4, real `NewRegistry`, `testing/fakes.App` config): each rule row allowed and refused; a refused write leaves the old value; first-writer ownership of a connection and a guard; the application-owned pre-existing value; parent-replacement refusal; two registries do not share claims; tenancy's and defender's existing guarded-write assertions unchanged.
+
+## R20 — Sensitive context keys before the first log entry
+
+**Decision.** Sensitive context keys are a **static declaration on the provider**, read by `Registry.Providers(cfg)` before anything can log. The point `observe.SensitiveKeys` (`core.sensitive_keys`) is deleted: a point is filled in `Register`, which is too late, because Goravel v1.18.0 caches `logging.context.exclude` at the first log entry that has context (`log/logger/handler.go`, `sync.Once`).
+
+```go
+package module
+
+// SensitiveContext is implemented by a provider whose package stores private
+// values in a context. It returns one sample value of each private key type.
+// It must not read configuration or resolve services.
+type SensitiveContext interface{ SensitiveContextKeys() []any }
+```
+
+In `Registry.Providers(cfg)`, after selection (ADR-21 steps 1–5) and **before** step 6 (`Configure`):
+
+1. For each provider that runs and implements `SensitiveContext`, take each sample's type name `PkgPath + "." + Name`. A nil sample or an unnamed or predeclared type is `core.module.sensitive_key` (kind `Invalid`, fields `module`, `provider`).
+2. Set `logging.context.exclude` on `cfg` to the list already configured there (the application's `config/logging.go`, which keeps core's own three keys) followed by the collected names, sorted, without duplicates. The registry writes this itself; it is not a module write (R19 rule 5 keeps modules out of `logging`).
+3. `Providers` writes no log entry.
+
+Because the generated bootstrap calls `Providers` inside `WithProviders`, before any provider's `Register`, the exclusions are in place before a provider can log. An omitted provider's keys are not added, which is correct: it puts nothing into a context.
+
+- Generated code and `config.Boot` must not log with a non-empty context before `Providers` returns (C3: stated in the stub).
+- Deleted: `observe.SensitiveKeys`, `Definition.SensitiveContextKeys`, `Collection.LogContextExclusions`, the stub's `ConfigureLogContext(moduleKeys)` (its static list stays in `config/logging.go`).
+- Companions (B4): defender's providers and the `fakeauth` fixture return their key samples from `SensitiveContextKeys()` instead of adding to the point.
+
+Required tests: (B4) names collected only from running providers, sorted, merged with a pre-set list, bad samples rejected, second `Providers` call does not write again. (C3) the real pinned `NewIOHandler` probe from #54 comment 7375776032, in a generated application: a provider that logs a contextual entry in `Register` and again in `Boot` never writes a value stored under a declared key.
+
+## R21 — The generated `bootstrap/app.go`
+
+This is the complete cutover. Names marked *(lane)* are the publishing lane's to finalise; the order of effects is binding.
+
+```go
+package bootstrap
+
+func Boot() contractsfoundation.Application { return Setup().Create() }
+
+func Setup() contractsfoundation.ApplicationBuilder { return SetupFor(target.Options{}) }
+
+func SetupFor(options target.Options) contractsfoundation.ApplicationBuilder {
+	// 1. Passive: Modules() only constructs values (module.New); nothing is opened or read.
+	registry := module.NewRegistry(Modules()...)
+	if err := options.Validate(registry); err != nil { // manifest target.modes (ADR-20 R4)
+		fail(err)
+	}
+	builder := foundation.Setup().
+		WithPaths(func(paths contractsconfiguration.Paths) {
+			paths.App("core").Facades("app/facades").Database("core/database").
+				Migrations("core/database/migrations").Routes("core/routes").Resources("core/resources")
+			if err := options.ApplyPaths(registry, paths); err != nil {
+				fail(err)
+			}
+		}).
+		// 2. Application configuration. No module code runs here and nothing logs with context (R20).
+		WithConfig(func() {
+			config.Boot()
+			if err := options.ApplyConfiguration(facades.App()); err != nil {
+				fail(err)
+			}
+			prepareSQLite()
+		}).
+		// 3. Before any provider Register: bind, configure the UI transport, choose providers.
+		//    Providers applies selection and integrations (ADR-21), sets the log exclusions (R20)
+		//    and calls each running Configurer with its owner-bound view (R19).
+		WithProviders(func() []contractsfoundation.ServiceProvider {
+			app := facades.App()
+			module.Bind(app, registry)
+			if err := configureUI(app); err != nil { // kit-owned helper, written by the kit installer (A4)
+				fail(err)
+			}
+			return append(frameworkProviders(), registry.Providers(facades.Config())...)
+		}).
+		WithRouting(routing).       // (lane B4) reads pipeline.Routes of the bound registry; #78
+		WithMiddleware(Middleware). // reads pipeline.Middleware of the bound registry
+		// 4. End of boot: every problem is printed and the process exits non-zero.
+		WithCallback(func() {
+			if err := registry.Finalize(); err != nil {
+				fail(err)
+			}
+			if err := uihttp.Finalize(facades.App()); err != nil {
+				fail(err)
+			}
+			refuseProductionCommand()
+		}).
+		WithCommandsFilter(CommandsFilter)
+	if !options.IsWeb() {
+		builder.WithRunners(runners) // unchanged until step 9; takes facades.App()
+	}
+	return builder
+}
+```
+
+Generated beside it (C3):
+
+```go
+func Modules() []module.Module {
+	return []module.Module{
+		providers.Module(providers.Inputs{Sources: PackageSources(), Publications: PublicationDirectories(), Retained: Retained()}),
+		// installed modules, in the order of the lock
+	}
+}
+func ModuleKeys() []string                      // the same keys, as constants; used by CommandsFilter and GuardArtisan
+func PackageSources() map[string]string         // #93
+func PublicationDirectories() map[string]string // #93, R25
+func Retained() []database.Retained             // from the lock's "retired" and "purged" (R18)
+func fail(err error)                            // prints every joined problem to stderr, exits 1
+```
+
+Rules:
+
+- `Modules()` is called **once** per `SetupFor`; the registry holds the only set of Module values. Code that needs only keys uses `ModuleKeys()`.
+- A client target never builds the application: `SetupFor` refuses a mode without `app.embedded` before step 1's `foundation.Setup()` (existing behaviour, now read from the manifest mode).
+- **Removed from the stub**, with no replacement call: `module.Collect`, `Reset`, `Current`, `SetDescriptors`, `SetModules`, `DescribeModules`, `CollectUIDescriptions`, `RetiredTables`, `PurgedTables`, `Validate`, `module.RegisterRoutes`, `module.Finalize()`, `uihttp.Reset`, `facades.GuardConfigWrites`, `config.ConfigureLogContext`, the `module.Configurer` loop over modules, `configure()`/`configureFor`, and `m.Name()`.
+- `internal/appui/host.go` no longer looks for a `configureFor` hook: the kit installer writes `configureUI(app foundation.Application) error` (A4, ui-react #3) and checks that `WithProviders` calls it after `module.Bind` (C3, #92).
+- `bootstrap/diagnostics.go` stays as ADR-20 R2 defines it and never calls `SetupFor`.
+- `testing/fakes.App` follows the same order in tests: `Bind`, `Providers(cfg)`, register, `Finalize`.
+
+Required test (C3): the generated application boots; a deliberately broken module set (ambiguous capability, foreign config write, bad sensitive key) prints all problems and exits 1 without running any provider `Register`.
+
+## R22 — C-6 and engine catalogues
+
+**Decision.** C-6 is about application tables. A **read** of the database engine's own catalogue is not a finding. The rule text becomes: "…never issues SQL against a table it does not migrate; a `SELECT` from an engine catalogue is not such a table".
+
+Exact checker rule (C3): a table reference is exempt from C-6 when **both** hold:
+1. the name is `sqlite_schema`, or is qualified with the schema `pg_catalog` or `information_schema`;
+2. the SQL text it appears in is a single statement that starts with `SELECT` (after white space) and contains none of `INSERT`, `UPDATE`, `DELETE`, `CREATE`, `ALTER`, `DROP`, `TRUNCATE` as a keyword.
+
+Negative controls that must still fail: an unqualified `pg_class`; `sqlite_master`; any write statement naming a catalogue; any other table core does not migrate; a catalogue name built by concatenation (H-4 already covers it). No baseline record and no `allow.yaml` entry is added; #82's three findings disappear by the rule.
+
+## R23 — Store inspection when no store owner is installed
+
+**Decision.** Without a `module.StoreInspection`, the application has one physical store: the default connection. Core's default inspector maps a request onto it as follows. This replaces the sentence "as `InstallationStore` results only" in ADR-20 R2.
+
+| Request part | Observation |
+|---|---|
+| `Installation` names | one observation: `Scope: InstallationStore`, `Placement: "installation"`, `Tenant: 0`, `Connection`: the default connection's configured name |
+| `Scoped` names and `ScopedMigrations` (when either is non-empty) | one more observation for the **same** connection: `Scope: ScopedStore`, `Placement: "shared"`, `Tenant: 0`, `TenantStatus: ""`. `Present`/`Missing` cover the `Scoped` names; `Recorded` lists the requested signatures found in that connection's migration history |
+
+- The migration history is Goravel's migration table of the default connection: the table named by `database.migrations.table` (Goravel's default when unset), with the connection's prefix. It is the only history a single-store application has, and it is where core's single-store default records scoped migrations (step 15). The name comes from configuration, so there is no table literal.
+- If that table does not exist, `Recorded` is empty and this is not an error: nothing was ever recorded. If the store cannot be read, both observations carry `Err`; absence is never reported for a store that was not inspected.
+- A module that keeps scoped tables or their history anywhere else is a store owner and must implement `StoreInspection`; the default is then not used, also not after that owner fails (as #82 already does).
+
+## R24 — Where a permission can be granted
+
+**Decision.** Three cases exist today (inside a tenant only; outside any tenant only; both, which defender declares), so one flag cannot be the final shape. `Permission.Installation bool` is replaced:
+
+```go
+package security
+
+// Availability says in which catalogue a permission can be granted.
+type Availability uint8
+
+const (
+	TenantOnly       Availability = iota // default: inside a tenant
+	InstallationOnly                     // outside any tenant
+	Everywhere                           // both
+)
+
+type Permission struct {
+	Name      string       // "<module>.<resource>.<action>"
+	Label     string       // translation key
+	Available Availability
+}
+```
+
+- A name is still declared once (`Declarations` key = `Name`). The dual declaration is `Available: security.Everywhere`.
+- **Filters**, the same for every reader until step 14 replaces them with `security.Catalogue`: the tenant catalogue is every declaration with `Available != InstallationOnly`; the installation catalogue is every declaration with `Available != TenantOnly`. A value above `Everywhere` is rejected by the point's `Validate` (`core.permissions.invalid_availability`).
+- Conversion from the old lists (first-party code, and the upgrade rule's manual diagnostic): in the tenant list only → `TenantOnly`; in the installation list only → `InstallationOnly`; in both → `Everywhere`. The conversion changes no grant.
+- Held readers now have their rule: `http/featuretest/browser.go` and `fakeauth`'s default `Registered` (#81, B4) and `Identity.InstallRegistered` (#85, C3) use the tenant filter where they read the old tenant list and the installation filter where they read the old installation list. The owner grant-count assertion stays as written.
+- A4: the ui-react fixtures and the copied fixture (#88) replace `Installation: true` by the value that matches the old lists the fixture was in (its existing outside-tenant grant is `InstallationOnly`, or `Everywhere` if the permission was also in the tenant list).
+
+## R25 — Generated output of a linked package
+
+**Decision.** Generated files of a package (today the route file written by `routes:generate`) are written into that package's publication. For a **linked** package the publication is the developer's checkout behind the link leaf `modules/[<group>/]<key>`, and it is writable only when the lock records the link. The module cache is never a destination.
+
+- **Ownership record:** the lock entry of the module, with a new origin:
+  ```json
+  "modules": { "notes": { "origin": "linked", "group": "records", "from": "../notes" } }
+  ```
+  `origin: "linked"` requires `from` (the checkout as linked, absolute or relative to the application root) and has no `version`, `files` or `source`. It is written by the command that creates the link (today `testbench`) in the same transaction, and removed when the link is removed.
+- **`PublicationDirectories()`** contains a linked owner's leaf path (the link path, not its target) only when all hold at generation time: the lock entry has `origin: "linked"`; the leaf is a symbolic link; its target resolves to the recorded `from`; the target is an existing directory outside the application root. Otherwise the owner appears in `PackageSources()` only, as today, and `routes:generate` keeps failing closed for it with a message that names the missing link record.
+- `WriteRoutes` keeps every guard of #83/#94 (no write through an unexpected link, no hard link, output beneath the recorded leaf).
+- A package read from the module cache or through a `replace` without a link record is read-only; its generated files must be committed in the package.
+
+## R26 — G-2 inside one unreleased cohort
+
+**Decision.** G-2 asks for an upgrade rule and a Breaking line that are new **for the release**, not new for the pull request. The checker's "new" comparisons use the **latest published release tag reachable from the base** as their reference; API-change detection keeps using the pull-request base.
+
+Exact rule for `hasUpgradeRecord` (C3, `testing/archtest/rules_surface.go`): a breaking change found against the base is covered when the release's table (`internal/upgradepkg/rules/<policy.Release>.json`) contains a rule whose `Change` equals the change text, and
+
+1. `policy.Release` has no tag (the release is unreleased);
+2. the rule's id and its meaning occur in no **published** table (the tables of tagged releases, which `preservePublishedUpgradeTables` already loads);
+3. `CHANGELOG.md` has a Breaking line for the change that is not in the changelog at the latest published tag.
+
+It no longer matters whether the rule or the line was added in this pull request or in an earlier one of the same cohort. Nothing else changes: published tables stay byte-identical; a rule id is never renamed or duplicated to pass the check; the comparison base, baselines and allow-list are untouched.
+
+- A declaration that the cohort itself introduced and then changed (for example `manifest.Capability.Version`, `security.Permission`, `providers.Module`) needs its rule only if the declaration existed at the latest published tag. If it did not, there is nothing for a third party to upgrade from: the checker reports no G-2 finding for a change to a declaration that is absent from the API snapshot at that tag, and C3 removes a rule prepared for such a change before release.
+- The authoritative gate is unchanged: the release pull request (#54, `release/v0.8` → `main`) is checked against `main`, where the cohort is one diff.
+
+Required controls (C3): a rule prepared in an earlier cohort PR passes; a rule copied from a published table fails; a missing Breaking line fails; a change to a published declaration with no rule fails; a change to a cohort-only declaration passes without a rule.
+
+## R27 — Remaining ledger items
+
+### R27.1 Invalid manifest behind a wrapper (ledger 3) — B4
+Approved as implemented: `NewRegistry` validates the manifest every Module returns and fails closed with `core.module.invalid_manifest`, naming the module's key (when readable) and Go type. Only a value returned directly by `module.New` carries the original decode cause. No public API is added for wrappers; the exact JSON diagnostic is available from `module:check` and `gorazana doctor`, which decode the file.
+
+### R27.2 Store capability of the default server target (ledger 4) — B4
+The built-in server mode has exactly `app.embedded` and `background`. It has **neither** `store.local` nor `store.remote`: where a server's database runs is a deployment detail that no core reader needs, and it is not inferred from the driver. The two store capabilities distinguish target modes that a target module declares (native). Target §6.5 is amended.
+
+### R27.3 Scoped-store purge port (ledger 5) — B4
+`contracts.ModulePurge` cannot stay and `module.PurgeRequest` cannot be used by an L1 port. The neutral port of ADR-20 R3 is created **now**, in its final package, instead of in step 15:
+
+```go
+package tenancy // contracts/tenancy
+
+const StorePurgesBinding = "tenancy.purges"
+
+type StorePurge struct {
+	Module            string
+	Tables            []string // scoped tables, parents before children
+	Migrations        []string // scoped migration signatures
+	AcceptUninspected bool     // today's acknowledgement, unchanged
+}
+
+type StorePurges interface {
+	Inspect(ctx context.Context, p StorePurge, each func(scoped context.Context, tenant scope.TenantID) error) (StorePurgeReport, error)
+	Purge(ctx context.Context, p StorePurge, each func(scoped context.Context, tenant scope.TenantID) error) (StorePurgeReport, error)
+}
+```
+
+`PurgedTenant`, `PurgedStore` and `StorePurgeReport` are as ADR-20 R3 lists them. Semantics, locking and completeness are today's. `Names` and `ExactNames` are not in this request: core passes them to each `module.Purger` inside `each`. Deleted in step 5: `contracts.ModulePurge`, `TenantModulePurges`, `TenantPurgeTenant`, `TenantPurgeStore`, `TenantPurgeReport`. Tenancy provides `tenancy.purges` 1.0 in its step-5 manifest. Step 15 adds `Stores` and `Tenants` to the same package and does not touch this port.
+
+### R27.4 Help (ledger 7) — B4
+`ui.HelpItem{Key, Title, Body, Route}` is content only.
+- **Who sees an item:** an item with a `Route` is listed for an actor who may open that route (its `pipeline.RouteRule`, the same decision as the request would get); an item without a `Route` is listed for every authenticated actor. This replaces audience, required ability and the own-account marker: an item about the actor's own account points at the `auth.account` route.
+- **Completion checks and guide steps** are not a core concept after step 5. A module that has them keeps the logic private and shows it on its own page. Core's help reader lists items and articles only; the Breaking entry says so. Tests of the removed core behaviour are removed with it; companion tests of who may see an item are kept, expressed through the route.
+
+### R27.5 Search results (ledger 8) — B4 (defender)
+- `Hit.Subject` is a `subject.Ref` whose kind the provider declares in `subject.Types`. Records with separate id spaces are separate kinds; defender declares one kind for tenant accounts and one for installation accounts and names them itself (under `access.`).
+- `Hit.Label` = the old title. `Hit.Detail` = the old labelled field **values**, in their old order, joined with `" · "`, empty values skipped. `Hit.Score` = the provider's rank, or 0.
+- Removed: the URL (a result links through the subject type's summary) and facets (no query can filter by them).
+
+### R27.6 Column and key metadata for scoped tables (ledger 9) — B4 (tenancy)
+No declaration carries columns or keys. The store owner reads them from the live store with Goravel's schema facility (`Schema().GetColumns`, `GetIndexes`) when it transfers, snapshots or restores. The set and order of tables is the manifests' `storage.scoped` (parents before children, R18) plus `database.RetainedData`. An empty target store gets its tables from `database.ScopedMigrations` and is then read the same way. Tenancy's transfer, snapshot and restore assertions stay.
+
+### R27.7 Jobs until step 9 (ledger 10) — B4
+The handler shape is final: `func(ctx context.Context, payload P) error`. `jobs.Definition` gains one field with a live consumer:
+
+```go
+Backoff time.Duration // wait before each retry; 0 = retry at once
+```
+
+| Old | Step 5 |
+|---|---|
+| `JobRun.Cancelled` | the runner cancels the handler's `ctx`; the handler returns `ctx.Err()`, recorded as cancelled |
+| `JobRun.Stage` (progress) | no core sink. A handler that reports progress writes its own record (tenancy: the transfer's `moving`/`moved` state); an error of that write is the handler's error. Session pruning reports through its return value |
+| `JobRun.Payload` | the typed payload; an empty struct for pruning |
+| `JobRun.RequestedBy` | `scope.From(ctx).Actor` |
+| `Ability` re-check | the first statement of the handler checks the permission for the actor in scope and returns `errs.Forbidden`, which is not retried |
+| `Backoff` | `Definition.Backoff` |
+| `Concurrency: type` | `Unique: true`, dispatched with a constant `Options.Key` |
+
+Until step 9 deletes it, the existing runner port is the reader of `jobs.Jobs`; it decodes the payload and supplies the cancelling context. No `JobRun` reaches a handler. Tenancy's transfer keeps permission `tenancy.databases.transfer`, a one-minute backoff and one run at a time.
+
+### R27.8 Settings: canonical text and operator-only editing (ledger 16) — B4
+- **No `Normalise`.** A value is validated on write and brought to canonical form on read. The owner keeps its normalising function unexported: `Definition.Validate` calls it and returns only the error; the owner's reader calls it on the stored text. Stored text may therefore differ in spelling from the canonical form, and no stored value is migrated. Assertions on the canonical result move to the owner's function and reader.
+- **Operator-only editing** is `Definition.Edit` naming a permission whose availability is `security.InstallationOnly` (R24): only an installation operator can hold it. A product that lets organisations edit declares that permission as `security.Everywhere`. No `Operator` field and no second mechanism.
+
+### R27.9 Demo seeding (ledger 17) — B4
+A Goravel seeder has no context and no size, so it cannot be the demo shape. Two points, each with one meaning:
+
+```go
+package database
+
+var Seeders = extension.Define("core.seeders", extension.Options[seeder.Seeder]{
+	Key: func(s seeder.Seeder) string { return s.Signature() }, Keys: extension.SharedKeys,
+})
+
+// DemoSeeder creates demonstration rows in the scope carried by ctx.
+type DemoSeeder struct {
+	Name string // "<module>.<name>"
+	Seed func(ctx context.Context, rows int) error
+}
+
+var DemoSeeders = extension.Define("core.seeders.demo", extension.Options[DemoSeeder]{
+	Key: func(d DemoSeeder) string { return d.Name },
+})
+```
+
+`database.Seeder{Seeder, Demo}` is deleted. `demo:seed` enters the tenant scope as today and calls each `Seed(scoped, rows)` with `--size small` = 5 and `medium` = 25.
+
+### R27.10 Capability or private binding in the package check (#90) — C3
+For `archtest.Package`, a name in a provider's `Relationship()` is classified without knowing any other package:
+
+| Name | Class | P-4 requires |
+|---|---|---|
+| starts with `goravel.` | framework | nothing |
+| in `Bindings`, starts with `<key>.`, not in the manifest `provides` | private | nothing |
+| any other name in `Bindings` | capability | listed in `provides` |
+| in `Dependencies`, bound by the same provider | own binding | nothing |
+| any other name in `Dependencies` | capability | listed in `requires` (ADR-21 step 4 for a sibling provider's binding) |
+
+A package's own contract that other packages may require must be in `provides`; that is what makes it a capability.
+
+### R27.11 Items already settled
+Ledger 1 (ADR-21); 2 (R15); 11 (R14); 12 (R18); 13 (R16); 14 (R13); 15 (R22, R23); 18 (R19); 19 (R20); 20 (R26); 6 (R24).
+
+---
+
+## Deleted in step 5 by these rulings (in addition to the migration plan)
+
+`internal/corecompat` range functions and `DevelopmentVersion`/`EffectiveVersion`; `module.StarterVersion`; `module` name helpers and `internal/modulelayout/names.go`; `module.RetiredModule`, `RetiredNames`, `RetiredTables`, `PurgedTables`; `facades.ConfigFor`, `GuardConfigWrites`, `Registry.ConfigWriteClaim`; `observe.SensitiveKeys`; `security.Permission.Installation`; `database.Seeder`; `contracts.ModulePurge`, `TenantModulePurges` and the three `TenantPurge*` types; `gorazana new-package --group`; catalogue fields and checks for `defaultGroup`, `area`, `icons`, `vocabulary`, `requires.modules`.
+
+## Upgrade rules and Breaking entries (C3, v0.8.0 table)
+
+Only for declarations that exist at v0.7.2 (R26): `module.ValidateKey`/`ValidateGroup`/`NameRules` → `manifest.CheckKey`/`CheckGroup`/`NameRules` (rewrite); `facades.ConfigFor`, `GuardConfigWrites` → manual, pointing to `module.Configurer`; `SensitiveContextKeys` field → manual, pointing to `module.SensitiveContext`; permission lists → `security.Permission` with `Available` (manual, R24 conversion); `contracts.ModulePurge`/`TenantModulePurges` → `tenancy.StorePurge`/`StorePurges` (manual); seeders with demo data → `database.DemoSeeders` (manual); `StarterVersion` → `module.CoreVersion` (manual); manifest fields `defaultGroup`, `area`, `icons`, `vocabulary`, `requires.modules` → dropped by the schema 1 → 2 conversion with a note.
+
+## Companions
+
+| Repository | Change from these rulings (same step-5 PR) |
+|---|---|
+| defender #2 | `Available` on every permission, `Everywhere` for the dual ones (R24); `SensitiveContextKeys()` on its providers (R20); configuration writes only in `Configure` (R19); search hits (R27.5); help items by route (R27.4); session-prune handler (R27.7); settings (R27.8) |
+| tenancy #2 | `tenancy.purges` with `StorePurges` (R27.3); reads `database.RetainedData` and live schema metadata (R18, R27.6); transfer job (R27.7); guarded writes through `Configure` (R19); `InstallationOnly` permissions (R24) |
+| native #2 | `providers.Inputs` in its generated asset command if it builds Core's module; otherwise none |
+| ui-react #3 | `Available` in both Go fixtures; `configureUI(app)` placement as R21 |
