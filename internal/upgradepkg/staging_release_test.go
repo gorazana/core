@@ -48,8 +48,8 @@ func stagingChangesV080(t *testing.T) map[string]string {
 			symbols++
 		}
 	}
-	if packages != 9 || symbols != 86 {
-		t.Fatalf("staging API fixture has %d package and %d symbol removals; want 9 and 86", packages, symbols)
+	if packages != 14 || symbols != 86 {
+		t.Fatalf("staging API fixture has %d package and %d symbol removals; want 14 and 86", packages, symbols)
 	}
 	return owners
 }
@@ -60,6 +60,20 @@ func TestV080StagingCatalogAndGuides(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	changelog, err := os.ReadFile("../../CHANGELOG.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, releaseNotes, found := strings.Cut(string(changelog), "\n## v0.8.0")
+	if !found || releaseNotes == "" || releaseNotes[0] != '\n' && releaseNotes[0] != ' ' {
+		t.Fatal("staging removals lack their v0.8.0 changelog section")
+	}
+	releaseNotes, _, _ = strings.Cut(releaseNotes, "\n## ")
+	_, breaking, found := strings.Cut(releaseNotes, "### Breaking\n")
+	if !found {
+		t.Fatal("staging removals lack a Breaking heading")
+	}
+	breaking, _, _ = strings.Cut(breaking, "\n### ")
 	seen, owners := make(map[string]bool), make(map[string]bool)
 	for _, rule := range set.Rules {
 		owner, covered := expected[rule.Change]
@@ -73,6 +87,9 @@ func TestV080StagingCatalogAndGuides(t *testing.T) {
 			t.Fatalf("repeated or invalid staging removal: %#v", rule)
 		}
 		seen[rule.Change], owners[owner] = true, true
+		if !strings.Contains(breaking, "- `"+rule.Change+"`.") {
+			t.Fatalf("staging removal has no exact release-bound Breaking entry: %s", rule.Change)
+		}
 		wantPackage, wantSymbol := "github.com/gorazana/core/contracts", strings.TrimSuffix(strings.TrimPrefix(rule.Change, "./contracts."), ": removed")
 		if strings.HasPrefix(rule.Change, "package ") {
 			wantPackage = strings.TrimSuffix(strings.TrimPrefix(rule.Change, "package "), ": removed")
@@ -92,8 +109,48 @@ func TestV080StagingCatalogAndGuides(t *testing.T) {
 			t.Fatalf("staging destination for %s is absent: %v", rule.ID, err)
 		}
 	}
-	if len(seen) != len(expected) || len(owners) != 11 {
-		t.Fatalf("catalog covers %d/%d actual removals and %d/11 destinations", len(seen), len(expected), len(owners))
+	if len(seen) != len(expected) || len(owners) != 13 {
+		t.Fatalf("catalog covers %d/%d actual removals and %d/13 destinations", len(seen), len(expected), len(owners))
+	}
+}
+
+func TestV080StagingHRGuidancePreservesSplitOwnership(t *testing.T) {
+	set := stagingReleaseV080(t)
+	for _, packagePath := range []string{"github.com/gorazana/core/contracts/hr", "github.com/gorazana/core/contracts/hr/hrtest"} {
+		t.Run(packagePath, func(t *testing.T) {
+			var selected *Rule
+			for i := range set.Rules {
+				if set.Rules[i].Package == packagePath {
+					selected = &set.Rules[i]
+				}
+			}
+			if selected == nil {
+				t.Fatal("removed HR import lacks migration guidance")
+			}
+			for _, owner := range []string{"people", "payroll"} {
+				if !strings.Contains(selected.Replacement, "docs/contracts-staging/"+owner+"/") {
+					t.Fatalf("HR migration loses the %s owner: %s", owner, selected.Replacement)
+				}
+			}
+			guidePath, anchor, found := strings.Cut(selected.Guide, "#")
+			if !found {
+				t.Fatal("HR migration guide has no section")
+			}
+			guide, err := os.ReadFile(filepath.Join("../..", guidePath))
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, section, found := strings.Cut(string(guide), "<a id=\""+anchor+"\"></a>")
+			if !found {
+				t.Fatal("HR migration guide section is absent")
+			}
+			section, _, _ = strings.Cut(section, "<a id=\"")
+			for _, owner := range []string{"people", "payroll"} {
+				if !strings.Contains(section, "../contracts-staging/"+owner+"/README.md") {
+					t.Fatalf("HR guide section does not link the %s source mapping", owner)
+				}
+			}
+		})
 	}
 }
 
