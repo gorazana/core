@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/gorazana/core/console/moduletools/catalogue"
+	"github.com/gorazana/core/internal/packageownership"
 )
 
 func targetFixture(t *testing.T, f *packageFixture) string {
@@ -63,7 +64,7 @@ func TestTargetAddAndRemoveOwnsOnlyPublishedFiles(t *testing.T) {
 	if err != nil || !bytes.Contains(raw, []byte("\"myapp/bootstrap\"")) || !bytes.Contains(raw, []byte("// myapp myapp")) {
 		t.Fatalf("rendered target: %s, %v", raw, err)
 	}
-	state, err := readState(f.app)
+	state, err := packageownership.Read(f.app)
 	if err != nil {
 		t.Fatal(err)
 	}

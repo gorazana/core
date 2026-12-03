@@ -12,11 +12,12 @@ import (
 	"strings"
 
 	"github.com/gorazana/core/internal/appui"
+	"github.com/gorazana/core/internal/packageownership"
 )
 
 // outsideReferences refuses references whose source this operation does not
 // own. Generated frontend declarations are rebuilt after deactivation.
-func outsideReferences(root string, packages map[string]Package, state installationState, remove map[string]bool) error {
+func outsideReferences(root string, packages map[string]Package, state packageownership.State, remove map[string]bool) error {
 	removedDirectories := map[string]bool{}
 	removedTargets := map[string]bool{}
 	for key := range remove {
