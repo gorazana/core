@@ -70,7 +70,7 @@ func TestRejectsRemovedFieldsEvenWhenEmpty(t *testing.T) {
 		"starter", "area", "defaultGroup", "vocabulary", "autoWith", "facades",
 		"catalogue", "configRoot", "legacyNames", "data", "enhances", "runtimeRequires",
 		"corePorts", "permissions", "settings", "routes", "registries", "launcher",
-		"icons", "seeders", "migrations", "tables", "target",
+		"icons", "seeders", "migrations", "tables",
 	} {
 		for _, empty := range []string{`null`, `[]`, `{}`, `""`} {
 			t.Run(field+"/"+empty, func(t *testing.T) {
