@@ -2,7 +2,6 @@ package apppackages
 
 import (
 	"bytes"
-	"encoding/json"
 	"fmt"
 	"maps"
 	"os"
@@ -136,18 +135,4 @@ func sourceHashes(files map[string]string) map[string]string {
 		out[name] = hash
 	}
 	return out
-}
-func writeJSON(root, relative string, value any) error {
-	raw, err := json.MarshalIndent(value, "", "  ")
-	if err != nil {
-		return err
-	}
-	return writeSource(root, relative, append(raw, '\n'))
-}
-func writeSource(root, relative string, raw []byte) error {
-	path := filepath.Join(root, filepath.FromSlash(relative))
-	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
-		return err
-	}
-	return os.WriteFile(path, raw, 0644)
 }

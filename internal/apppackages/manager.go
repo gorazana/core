@@ -23,7 +23,7 @@ import (
 	"github.com/gorazana/core/internal/goenv"
 	"github.com/gorazana/core/internal/packagemanager"
 	"github.com/gorazana/core/internal/packageownership"
-	"github.com/gorazana/core/module"
+	"github.com/gorazana/core/module/manifest"
 	"golang.org/x/mod/modfile"
 	"golang.org/x/mod/semver"
 )
@@ -103,7 +103,7 @@ func Add(options Options, inputs []string) error {
 		}
 		targetPackages := make([]TargetPackage, 0, len(ordered))
 		for _, pkg := range ordered {
-			targetPackages = append(targetPackages, TargetPackage{Key: pkg.Manifest.Key, Dir: pkg.Dir, Kind: pkg.Manifest.Kind, Target: pkg.Manifest.Target})
+			targetPackages = append(targetPackages, TargetPackage{Dir: pkg.Dir, Manifest: pkg.Manifest})
 		}
 		targetPlans, err := prepareTargets(m.root, w.lock.ModulePath, ownedTargets, targetPackages)
 		if err != nil {
@@ -147,9 +147,6 @@ func Add(options Options, inputs []string) error {
 			if err != nil {
 				return false, err
 			}
-			if err := canonicalizePublishedManifest(target, pkg.ModulePath); err != nil {
-				return false, fmt.Errorf("publish %s manifest: %w", key, err)
-			}
 			targetFiles, err := applyTargetFiles(m.root, tx, old.TargetFiles, targetPlans[key])
 			if err != nil {
 				return false, fmt.Errorf("publish %s target: %w", key, err)
@@ -190,11 +187,6 @@ func Add(options Options, inputs []string) error {
 			return true, fmt.Errorf("packages installed; migration failed: %w; resolve the migration error and rerun go run . artisan migrate", err)
 		}
 		fmt.Fprintln(m.output, "Packages installed.")
-		for _, pkg := range ordered {
-			for _, name := range slices.Sorted(maps.Keys(pkg.Manifest.Facades)) {
-				fmt.Fprintf(m.output, "  %s/facades.%s() resolves %s\n", pkg.ModulePath, name, pkg.Manifest.Facades[name])
-			}
-		}
 		return true, nil
 	})
 }
@@ -229,8 +221,8 @@ func Remove(options Options, inputs []string) error {
 					return false, fmt.Errorf("package %s is not installed by gorazana add", spec.Path)
 				}
 			}
-			if module.Base(key) {
-				return false, fmt.Errorf("%s is a base module and cannot be removed or retired", key)
+			if w.packages[key].Manifest.Protected {
+				return false, fmt.Errorf("%s is a protected module and cannot be removed or retired", key)
 			}
 			remove[key] = true
 		}
@@ -260,7 +252,7 @@ func Remove(options Options, inputs []string) error {
 			return false, err
 		}
 		composition := w.composition
-		removed := []catalogue.Manifest{}
+		removed := []manifest.Manifest{}
 		activations, err := ReadComposition(composition)
 		if err != nil {
 			return false, err

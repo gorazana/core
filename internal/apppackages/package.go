@@ -14,102 +14,11 @@ import (
 
 	"github.com/gorazana/core/console/moduletools/catalogue"
 	"github.com/gorazana/core/internal/corecompat"
-	"golang.org/x/mod/modfile"
+	"github.com/gorazana/core/module/manifest"
 )
 
-// Package is the selected Go module and its portable application metadata.
-// Dir is always the effective source directory, including a local replacement.
-type Package struct {
-	ModulePath string
-	Version    string
-	Dir        string
-	Name       string
-	Manifest   catalogue.Manifest
-}
-
-type goModule struct {
-	Path    string
-	Version string
-	Dir     string
-	Replace *goModule
-	Error   *struct{ Err string }
-}
-
-func (m goModule) sourceDirectory() string {
-	if m.Replace != nil && m.Replace.Dir != "" {
-		return m.Replace.Dir
-	}
-	return m.Dir
-}
-func (m goModule) sourceIdentity() string {
-	if m.Replace != nil {
-		if m.Replace.Version == "" {
-			return filepath.Clean(m.Replace.Dir)
-		}
-		return m.Replace.Path + "@" + m.Replace.Version
-	}
-	return m.Path + "@" + m.Version
-}
-
-func readPackage(selected goModule) (Package, error) {
-	dir := selected.sourceDirectory()
-	if dir == "" {
-		return Package{}, fmt.Errorf("%s has no source directory in go list -m", selected.Path)
-	}
-	absolute, err := filepath.Abs(dir)
-	if err != nil {
-		return Package{}, err
-	}
-	dir, err = filepath.EvalSymlinks(absolute)
-	if err != nil {
-		return Package{}, err
-	}
-	read := func(name string) ([]byte, error) {
-		path := filepath.Join(dir, name)
-		info, err := os.Lstat(path)
-		if err != nil {
-			return nil, fmt.Errorf("%s: %w", path, err)
-		}
-		if !info.Mode().IsRegular() {
-			return nil, fmt.Errorf("%s must be a regular file", path)
-		}
-		return os.ReadFile(path)
-	}
-	raw, err := read("module.json")
-	if err != nil {
-		return Package{}, err
-	}
-	manifest, _, err := decodePackageManifest(raw, selected.Path)
-	if err != nil {
-		return Package{}, fmt.Errorf("%s/module.json: %w", selected.Path, err)
-	}
-	raw, err = read("go.mod")
-	if err != nil {
-		return Package{}, err
-	}
-	goFile, err := modfile.Parse(filepath.Join(dir, "go.mod"), raw, nil)
-	if err != nil {
-		return Package{}, err
-	}
-	if goFile.Module == nil || goFile.Module.Mod.Path != selected.Path {
-		return Package{}, fmt.Errorf("%s source go.mod must declare the selected module path", selected.Path)
-	}
-	raw, err = read("module.go")
-	if err != nil {
-		return Package{}, err
-	}
-	source, err := parser.ParseFile(token.NewFileSet(), "module.go", raw, parser.PackageClauseOnly)
-	if err != nil {
-		return Package{}, err
-	}
-	if source.Name.Name == "main" {
-		return Package{}, fmt.Errorf("%s is an executable, not an application package", selected.Path)
-	}
-	return Package{ModulePath: selected.Path, Version: selected.Version, Dir: dir, Name: source.Name.Name, Manifest: manifest}, nil
-}
-
-func packageManifests(packages map[string]Package) map[string]catalogue.Manifest {
-	out := map[string]catalogue.Manifest{}
+func packageManifests(packages map[string]Package) map[string]manifest.Manifest {
+	out := map[string]manifest.Manifest{}
 	for key, pkg := range packages {
 		out[key] = pkg.Manifest
 	}
@@ -170,7 +79,7 @@ func preflightPackages(root string, core goModule, packages map[string]Package) 
 	for name := range npm.DevDependencies {
 		options.NPMPackages = append(options.NPMPackages, name)
 	}
-	manifests := []catalogue.Manifest{}
+	manifests := []manifest.Manifest{}
 	for _, key := range sortedPackageKeys(packages) {
 		pkg := packages[key]
 		version := core.Version
@@ -187,7 +96,7 @@ func preflightPackages(root string, core goModule, packages map[string]Package) 
 		if err := corecompat.Check(key, pkg.Manifest.Core, version); err != nil {
 			return err
 		}
-		if _, err := catalogue.CheckUIFiles(pkg.Dir, pkg.Manifest.UI, catalogue.DefaultUIKit); err != nil {
+		if _, err := catalogue.CheckUIFiles(pkg.Dir, pkg.Manifest.UI.Special, catalogue.DefaultUIKit); err != nil {
 			return fmt.Errorf("module %s UI preflight: %w", key, err)
 		}
 		manifests = append(manifests, pkg.Manifest)
