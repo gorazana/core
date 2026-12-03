@@ -68,14 +68,6 @@ func (r *Registry) validateProviderDeclarations() {
 			}
 		}
 	}
-	available := map[string]bool{}
-	if !nilValue(s.app) {
-		var err error
-		available, err = applicationBindings(s.app)
-		if err != nil {
-			s.graph = append(s.graph, bootProblem("core.modules.unavailable", "application bindings cannot be inspected", err))
-		}
-	}
 	keys := make([]string, 0, len(claims))
 	for key := range claims {
 		keys = append(keys, key)
@@ -93,21 +85,6 @@ func (r *Registry) validateProviderDeclarations() {
 		}
 		if len(selected) > 1 {
 			s.graph = append(s.graph, bootProblem("core.module.duplicate_binding", fmt.Sprintf("binding %q is claimed by %s provider[%d] and %s provider[%d]", key, selected[0].owner, selected[0].index, selected[1].owner, selected[1].index), nil))
-		}
-		if len(selected) != 0 {
-			available[key] = true
-		}
-	}
-	// Framework bindings are read from this application, never from a fixed
-	// base list. Before Bind they are deliberately not guessed.
-	if nilValue(s.app) {
-		return
-	}
-	for _, provider := range s.providers {
-		for _, dependency := range provider.dependencies {
-			if !available[dependency] {
-				s.graph = append(s.graph, bootProblem("core.module.missing_binding", fmt.Sprintf("module %q provider[%d] requires missing binding %q", provider.owner, provider.index, dependency), nil))
-			}
 		}
 	}
 }
@@ -131,6 +108,9 @@ func applicationBindings(app foundation.Application) (bindings map[string]bool, 
 }
 
 func (r *Registry) validateRegisteredBindings() {
+	// Bind runs during configuration, before framework providers Register.
+	// Inspect actual binding presence only at this final boot boundary; never
+	// guess an external provider's bindings or resolve services to validate them.
 	s := r.boot
 	needed := len(s.selected) != 0
 	for _, provider := range s.providers {

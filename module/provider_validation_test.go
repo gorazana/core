@@ -76,14 +76,41 @@ func TestRegistryFinalCapabilityMustActuallyBeRegistered(t *testing.T) {
 }
 
 func TestRegistryFinalProviderDependenciesUseActualFrameworkBindings(t *testing.T) {
-	provider := &finalBindingProvider{dependencies: []string{"framework.present", "framework.missing"}}
-	r := NewRegistry(New(finalManifest("alpha", ""), provider))
-	app := newFinalApp()
-	app.Instance("framework.present", struct{}{})
-	Bind(app, r)
-	if err := r.Err(); !errs.Is(err, "core.module.missing_binding") {
-		t.Fatalf("missing relationship dependency accepted: %v", err)
+	for _, register := range []bool{false, true} {
+		t.Run(map[bool]string{false: "missing at finalization", true: "framework registers after Bind"}[register], func(t *testing.T) {
+			provider := &finalBindingProvider{dependencies: []string{"framework.external"}}
+			r := NewRegistry(New(finalManifest("alpha", ""), provider))
+			app := &finalBindingOnlyApp{finalApp: newFinalApp()}
+			// Goravel runs WithConfig and Bind before framework providers Register.
+			Bind(app, r)
+			if err := r.Err(); err != nil {
+				t.Errorf("Bind rejected a dependency before providers could register: %v", err)
+			}
+			if register {
+				app.Instance("framework.external", struct{}{})
+			}
+			err := r.Finalize()
+			if register && err != nil {
+				t.Fatalf("registered framework dependency retained a stale boot error: %v", err)
+			}
+			if !register && !errs.Is(err, "core.module.unregistered_binding") {
+				t.Fatalf("missing relationship dependency accepted: %v", err)
+			}
+			if app.resolved != 0 {
+				t.Fatalf("binding validation resolved %d services", app.resolved)
+			}
+		})
 	}
+}
+
+type finalBindingOnlyApp struct {
+	*finalApp
+	resolved int
+}
+
+func (a *finalBindingOnlyApp) Make(key any) (any, error) {
+	a.resolved++
+	return a.finalApp.Make(key)
 }
 
 type finalEntitlements struct {
