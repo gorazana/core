@@ -1,9 +1,13 @@
 
 core.database.connection_wait
 core.database.unavailable
+core.jobs.invalid_handler
+core.module.invalid_version
 core.scope.tenant_required
 core.service.unavailable
 core.session.unavailable
+core.settings.invalid_type
+core.settings.type_mismatch
 core.subject.invalid
 core.ui.forbidden
 core.ui.identity_unavailable

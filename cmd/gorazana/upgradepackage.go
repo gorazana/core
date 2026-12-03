@@ -119,7 +119,12 @@ func migratePackageRelease(root, target string, sets []upgradepkg.RuleSet) error
 		}
 		var failures []error
 		for _, report := range reports {
-			failures = append(failures, fmt.Errorf("%s:%d:%d [%s/%s] %s; guide: %s", report.File, report.Line, report.Column, report.Release, report.RuleID, report.Message, report.Guide))
+			detail := fmt.Sprintf("%s:%d:%d [%s/%s] %s; guide: %s", report.File, report.Line, report.Column, report.Release, report.RuleID, report.Message, report.Guide)
+			if report.Advisory {
+				fmt.Fprintf(clioutput.Writer(), "advisory: %s\n", detail)
+			} else {
+				failures = append(failures, errors.New(detail))
+			}
 		}
 		for _, stage := range []string{"build", "vet", "test"} {
 			if err := verifyPackage(root, []string{stage}, true, flags); err != nil {
