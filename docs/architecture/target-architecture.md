@@ -686,7 +686,7 @@ A **capability** is a named, versioned contract bound in the Goravel container.
 
 - Name: `<owner>.<name>`, lower snake case. `<owner>` is the package that *declares the interface* (the consumer, or core for cross-cutting ports). Reserved owners: `core`, `security`, `tenancy`, `settings`, `entitlement`, `audit`, `notify`, `search`, `files`, `target`, `ui`, `goravel`.
 - Version: `major.minor` of the interface. Adding a method to an interface is a major. Adding an optional companion capability is a minor.
-- **Singular** capability: one provider at a time (identity, stores). Two providers selected → install error, unless the app picks one in `config/core.go` (`"capabilities": {"security.identity": "oidc"}`).
+- **Singular** capability: one provider at a time (identity, stores). Two providers selected → boot error `core.capability.ambiguous`, unless the app picks one in `config/core.go` (`"capabilities": {"security.identity": "oidc"}`). The unit of selection is the **provider** (ADR-21): the losing module's provider of that capability is omitted, and must bind nothing else (`core.capability.inseparable`). A module whose capabilities are replaceable one by one binds each in its own provider. `Registry.Providers(cfg)` applies the selection and the `module.Integration` fixpoint.
 - **Plural** capability: use an extension point instead (search providers, data sources). Never a second binding.
 - Optional behaviour is a separate capability (`security.permissions.batch`), never a type assertion.
 
@@ -713,7 +713,7 @@ posting, ok := facades.Optional[InvoicePosting]("invoices.posting") // optional
 posting := facades.Must[InvoicePosting]("invoices.posting")         // required; missing fails at boot, not at call time
 ```
 
-Boot order: providers are ordered by Goravel's relationship sorter; `module` validates before boot that every required capability has exactly one provider with a version in range, and reports **all** problems at once.
+Boot order: `Registry.Providers(cfg)` chooses the providers that run (ADR-21 R11.3), then Goravel's relationship sorter orders them; `module` validates before any `Register` that every required capability has exactly one provider with a version in range, and reports **all** problems at once (`core.capability.*`, ADR-21 R11.4).
 
 ### 5.3 Extension points (G-020, G-021, ADR-03)
 
@@ -785,6 +785,12 @@ package module
 type Registry struct{ /* unexported */ }
 
 func NewRegistry(modules ...Module) *Registry // core is always the first owner
+
+// Providers returns the providers that run: selection and integrations applied (ADR-21).
+func (r *Registry) Providers(cfg config.Config) []foundation.ServiceProvider
+
+// Integration: a provider that runs only when every listed (optional) capability is bound.
+type Integration interface{ Integrates() []string }
 
 func (r *Registry) Modules() []Module                                  // dependency order
 func (r *Registry) Module(key string) (Module, bool)

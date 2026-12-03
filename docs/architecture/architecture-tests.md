@@ -48,7 +48,7 @@ Current violations these would report: `contracts → workspace/domain`, `module
 |---|---|---|
 | C-1 | An interface in `contracts/*` has at most 5 methods | Type info |
 | C-2 | Every method of a port takes `context.Context` first, unless it is a pure accessor returning a value type | Signatures |
-| C-3 | No `any`, `interface{}` or `map[string]any` in exported port signatures or exported struct fields of L0–L1, except `events.Event.Payload`, `jobs` payloads, `settings.Definition.Default` and the exact ADR-19 extension boundary below | Type info with allow-list |
+| C-3 | No `any`, `interface{}` or `map[string]any` in exported port signatures or exported struct fields of L0–L1, except `events.Event.Payload`, `jobs` payloads, `settings.Definition.Default`, `settings.Definition.Validate func(value any) error`, the method `(settings.Value).Decode(into any) error` (ADR-20 R8) and the exact ADR-19 extension boundary below | Type info with allow-list |
 | C-4 | Every port package has a `fake` and (for provider-implemented ports) a `contracttest` sub-package, and the fake passes the contract test | Directory check plus running the suite |
 | C-5 | No type assertion from one port interface to another exported interface (optional behaviour must be a capability) | AST: `x.(pkg.Iface)` where both are in `contracts/*` |
 | C-6 | Core never implements a port for a specific provider and never issues SQL against a table it does not migrate | Scan for table names in string literals and `TableName()` methods against B-4's list |
@@ -131,7 +131,7 @@ the scope of the port-interface checks is unchanged.
 | P-1 | A package imports no other module package except through that package's `contracts` or `facades` sub-package, and never its `internal`, `database`, `usecases` or `http` |
 | P-2 | Layering inside a package: `domain` imports nothing of the package; `usecases` imports `domain` and `contracts`; `database` and `http` import `usecases`, `domain`, `contracts`; `providers` may import all |
 | P-3 | Every name the package registers (permissions, events, jobs, sources, settings, tables, routes, error codes) starts with its module key |
-| P-4 | The manifest equals what the package registers: provided and required capabilities match provider `Relationship()`; scoped tables match scoped migrations |
+| P-4 | The manifest equals what the package registers: provided and required capabilities match provider `Relationship()`; each provided capability is bound by exactly one provider of the package; a capability one provider depends on and another provider of the package binds is in `requires`; each `module.Integration.Integrates()` name is an optional `requires` (ADR-21); scoped tables match scoped migrations |
 | P-5 | Scoped models embed `database.Owned`; no query on a scoped table bypasses `database.Scoped` |
 | P-6 | Every integration event published is in the package's catalogue with a payload type; every listener names catalogued events or patterns |
 | P-7 | No import of `core/internal/*` or `core/testing/*` in non-test code |
