@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gorazana/core/facades"
 	"github.com/gorazana/core/module"
 	sqlite3 "github.com/ncruces/go-sqlite3"
 	_ "github.com/ncruces/go-sqlite3/embed"
@@ -23,6 +24,20 @@ func clearDatabaseEnvironment(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+}
+
+func configureSQLite(t *testing.T, path string) {
+	t.Helper()
+	cfg := facades.Config()
+	previous := cfg.Get("database")
+	t.Cleanup(func() { cfg.Add("database", previous) })
+	cfg.Add("database", map[string]any{
+		"default": "sqlite",
+		"connections": map[string]any{"sqlite": map[string]any{
+			"diagnostic_driver": "sqlite", "database": path, "prefix": "",
+			"via": func() { panic(privateDetail) },
+		}},
+	})
 }
 
 func writeApplicationFile(t *testing.T, root, name, data string) {
@@ -101,6 +116,7 @@ func TestBootstrapNoOwnerUsesRealReadOnlySQLiteInspector(t *testing.T) {
 			t.Error(err)
 		}
 	})
+	configureSQLite(t, "storage/observed.sqlite")
 	before := snapshot(t, root)
 	count := track(t)
 	response := invoke(t, t.Context(), installationRequest, []module.Module{passiveModule{count: count}, configuredModule{passiveModule{count: count}}}, true)
@@ -124,6 +140,7 @@ func TestBootstrapNoOwnerMissingDatabaseDoesNotCreateFiles(t *testing.T) {
 	root := t.TempDir()
 	t.Chdir(root)
 	writeApplicationFile(t, root, ".env", "DB_CONNECTION=sqlite\nDB_DATABASE=uncreated/nested/"+privateDetail+".sqlite\n")
+	configureSQLite(t, "uncreated/nested/"+privateDetail+".sqlite")
 	before := snapshot(t, root)
 	response := invoke(t, t.Context(), installationRequest, nil, true)
 	if response.Error != "" || len(response.Observations) != 1 {

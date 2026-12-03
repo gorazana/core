@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"errors"
+	"maps"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -58,7 +59,9 @@ func TestSingleStorePostgresAcceptance(t *testing.T) {
 		if !reflect.DeepEqual(request.Installation, input) {
 			t.Fatal("PostgreSQL inspection mutated the request")
 		}
-		t.Setenv("DB_SCHEMA", fixture.schemas[1])
+		profile := maps.Clone(fixture.profile)
+		profile["schema"] = fixture.schemas[1]
+		singleStoreTestConfiguration(t, "postgres", profile)
 		observations, err = inspector.InspectTables(t.Context(), module.TableRequest{Installation: []string{"other_only", "kept_rows", "kept_view"}})
 		got = singleStorePostgresAcceptanceObservation(t, observations, err)
 		if got.Err != nil || !reflect.DeepEqual(got.Present, []string{"kept_rows", "other_only"}) || !reflect.DeepEqual(got.Missing, []string{"kept_view"}) {
@@ -72,8 +75,9 @@ func TestSingleStorePostgresAcceptance(t *testing.T) {
 
 	t.Run("unavailable connection is sanitized", func(t *testing.T) {
 		username, password := "missing_role_"+fixture.suffix, "private-test-password-"+fixture.suffix
-		t.Setenv("DB_USERNAME", username)
-		t.Setenv("DB_PASSWORD", password)
+		profile := maps.Clone(fixture.profile)
+		profile["username"], profile["password"] = username, password
+		singleStoreTestConfiguration(t, "postgres", profile)
 		observations, err := inspector.InspectTables(t.Context(), module.TableRequest{Installation: []string{"kept_rows"}})
 		got := singleStorePostgresAcceptanceObservation(t, observations, err)
 		if got.Err == nil || got.Err.Kind != errs.Unavailable || len(got.Present)+len(got.Missing)+len(got.Recorded) != 0 {
@@ -101,6 +105,7 @@ type singleStorePostgresAcceptanceFixture struct {
 	database    string
 	schemas     []string
 	suffix      string
+	profile     map[string]any
 }
 
 func singleStorePostgresAcceptanceDatabase(t *testing.T, endpoint string) singleStorePostgresAcceptanceFixture {
@@ -173,14 +178,13 @@ func singleStorePostgresAcceptanceDatabase(t *testing.T, endpoint string) single
 	if sslmode == "" {
 		sslmode = "prefer"
 	}
-	for key, value := range map[string]string{
-		"DB_CONNECTION": "postgres", "DB_HOST": config.Host, "DB_PORT": strconv.Itoa(int(config.Port)),
-		"DB_DATABASE": database, "DB_USERNAME": config.User, "DB_PASSWORD": config.Password,
-		"DB_SCHEMA": schemas[0], "DB_SSLMODE": sslmode,
-	} {
-		t.Setenv(key, value)
+	profile := map[string]any{
+		"diagnostic_driver": "postgres", "host": config.Host, "port": strconv.Itoa(int(config.Port)),
+		"database": database, "username": config.User, "password": config.Password,
+		"schema": schemas[0], "sslmode": sslmode, "prefix": "",
 	}
-	return singleStorePostgresAcceptanceFixture{admin: admin, conn: conn, database: database, schemas: schemas, suffix: suffix}
+	singleStoreTestConfiguration(t, "postgres", profile)
+	return singleStorePostgresAcceptanceFixture{admin: admin, conn: conn, database: database, schemas: schemas, suffix: suffix, profile: profile}
 }
 
 func singleStorePostgresAcceptanceClose(t *testing.T, conn *pgx.Conn) {

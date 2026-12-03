@@ -3,6 +3,7 @@ package catalogue
 import (
 	"context"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/gorazana/core/kernel/errs"
@@ -33,8 +34,8 @@ func (s singleStoreInspector) InspectTables(ctx context.Context, request module.
 	}
 	observation := module.TableObservation{Scope: module.InstallationStore, Connection: "<invalid>", Placement: "installation"}
 	settings, configErr := singleStoreConfiguration(s.root)
-	if settings.driver == "sqlite" || settings.driver == "postgres" {
-		observation.Connection = settings.driver
+	if doctorConnectionName.MatchString(settings.connection) {
+		observation.Connection = settings.connection
 	}
 	if configErr != nil {
 		observation.Err = configErr
@@ -44,12 +45,16 @@ func (s singleStoreInspector) InspectTables(ctx context.Context, request module.
 	defer cancel()
 	names := slices.Clone(request.Installation)
 	slices.Sort(names)
+	physical := make([]string, len(names))
+	for index, name := range names {
+		physical[index] = settings.prefix + name
+	}
 	var present []string
 	var err error
 	if settings.driver == "sqlite" {
-		present, err = singleStoreSQLiteTables(ctx, settings.database, names)
+		present, err = singleStoreSQLiteTables(ctx, settings.database, physical)
 	} else {
-		present, err = singleStorePostgresTables(ctx, settings, names)
+		present, err = singleStorePostgresTables(ctx, settings, physical)
 	}
 	if err != nil {
 		kind := errs.Unavailable
@@ -60,6 +65,9 @@ func (s singleStoreInspector) InspectTables(ctx context.Context, request module.
 		// Neither the public message nor a private wrapped cause retains them.
 		observation.Err = errs.New(kind, "core.module.inspection_unavailable", "")
 		return []module.TableObservation{observation}, ctx.Err()
+	}
+	for index, name := range present {
+		present[index] = strings.TrimPrefix(name, settings.prefix)
 	}
 	slices.Sort(present)
 	observation.Present = present

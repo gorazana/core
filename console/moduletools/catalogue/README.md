@@ -811,6 +811,18 @@ connection openers. Unlike metadata description, this stage must inspect the
 configured stores. Explicit `diagnostic_driver` metadata selects the supported
 SQLite or PostgreSQL adapter; it does not execute arbitrary `via` callbacks.
 
+Without an inspection owner, `SingleStoreInspector(root)` retains only the
+application root. Inside `InspectTables`, it reads the already initialized
+`facades.Config()`: `database.default` selects the existing connection profile,
+`diagnostic_driver` identifies its adapter, and its prefix maps physical table
+names back to the logical names in the request. The observation carries the
+safe configured connection name. Environment variables and `.env` are not a
+second connection authority. A missing, malformed or unsupported selected
+profile returns a sanitized per-store `Err` with empty `Present`, `Missing` and
+`Recorded` lists. This includes DSN overrides, read/write replica profiles and
+PostgreSQL settings whose store or namespace cannot be identified unambiguously,
+including fields whose URI interpretation would change the selected identity.
+
 Profile metadata errors are kept per connection. An unused unsupported profile
 does not block valid observations. A selected unavailable profile is reported
 without table-presence claims while healthy stores retain their results. The

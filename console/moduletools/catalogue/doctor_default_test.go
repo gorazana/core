@@ -43,11 +43,12 @@ func singleStoreTestDatabase(t *testing.T, path string) *sqlite3.Conn {
 	return conn
 }
 
-func TestSingleStoreDefaultReadsEnvironmentWithoutChangingIt(t *testing.T) {
+func TestSingleStoreDefaultReadsConfiguredProfileWithoutChangingInputs(t *testing.T) {
 	singleStoreTestEnvironment(t)
 	root := t.TempDir()
 	file := filepath.Join(root, "storage", "a database.sqlite")
 	singleStoreTestDatabase(t, file)
+	singleStoreTestSQLiteConfiguration(t, "storage/a database.sqlite")
 	const env = "export DB_CONNECTION='sqlite'\nDB_DATABASE='storage/a database.sqlite'\nDB_PASSWORD='synthetic-password'\nUNRELATED=keep\n"
 	if err := os.WriteFile(filepath.Join(root, ".env"), []byte(env), 0600); err != nil {
 		t.Fatal(err)
@@ -78,24 +79,25 @@ func TestSingleStoreDefaultReadsEnvironmentWithoutChangingIt(t *testing.T) {
 	}
 }
 
-func TestSingleStoreDefaultUsesDefaultsAndProcessPrecedence(t *testing.T) {
+func TestSingleStoreDefaultKeepsConfiguredProfileDespiteEnvironment(t *testing.T) {
 	singleStoreTestEnvironment(t)
 	root := t.TempDir()
 	singleStoreTestDatabase(t, filepath.Join(root, "storage", "database.sqlite"))
+	singleStoreTestSQLiteConfiguration(t, "storage/database.sqlite")
 	inspector := SingleStoreInspector(root)
 	request := module.TableRequest{Installation: []string{"sample_items"}}
 	result, err := inspector.InspectTables(t.Context(), request)
 	if err != nil || len(result) != 1 || result[0].Err != nil || !reflect.DeepEqual(result[0].Present, request.Installation) {
-		t.Fatalf("configuration defaults = %#v, %v", result, err)
+		t.Fatalf("configured profile = %#v, %v", result, err)
 	}
 	if err := os.WriteFile(filepath.Join(root, ".env"), []byte("DB_CONNECTION=postgres\nDB_DATABASE=wrong\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("DB_CONNECTION", "sqlite")
-	t.Setenv("DB_DATABASE", filepath.Join(root, "storage", "database.sqlite"))
+	t.Setenv("DB_CONNECTION", "postgres")
+	t.Setenv("DB_DATABASE", "private-unselected.sqlite")
 	result, err = inspector.InspectTables(t.Context(), request)
 	if err != nil || len(result) != 1 || result[0].Err != nil || !reflect.DeepEqual(result[0].Present, request.Installation) {
-		t.Fatalf("process settings did not override file: %#v, %v", result, err)
+		t.Fatalf("deployment environment replaced the configured profile: %#v, %v", result, err)
 	}
 }
 
@@ -103,6 +105,7 @@ func TestSingleStoreDefaultCancelledSQLiteWaitIsIncomplete(t *testing.T) {
 	singleStoreTestEnvironment(t)
 	root := t.TempDir()
 	conn := singleStoreTestDatabase(t, filepath.Join(root, "storage", "database.sqlite"))
+	singleStoreTestSQLiteConfiguration(t, "storage/database.sqlite")
 	if err := conn.Exec("BEGIN EXCLUSIVE"); err != nil {
 		t.Fatal(err)
 	}
@@ -121,14 +124,17 @@ func TestSingleStoreDefaultCancelledSQLiteWaitIsIncomplete(t *testing.T) {
 }
 
 func TestSingleStoreDefaultMalformedConfigurationIsSanitized(t *testing.T) {
-	for _, input := range []string{"DB_CONNECTION='unterminated-synthetic-password", strings.Repeat("#", (1<<20)+1), "DB_CONNECTION=postgres\nDB_HOST=127.0.0.1\nDB_DATABASE=synthetic-db\nDB_PORT=not-a-port\n", "DB_CONNECTION=postgres\nDB_HOST=127.0.0.1\nDB_DATABASE=synthetic-db\nDB_SSLMODE=synthetic-password\n"} {
-		t.Run(input[:min(30, len(input))], func(t *testing.T) {
+	for _, field := range []string{"port", "sslmode", "host", "schema"} {
+		t.Run(field, func(t *testing.T) {
 			singleStoreTestEnvironment(t)
-			root := t.TempDir()
-			if err := os.WriteFile(filepath.Join(root, ".env"), []byte(input), 0600); err != nil {
-				t.Fatal(err)
+			profile := map[string]any{
+				"diagnostic_driver": "postgres", "host": "127.0.0.1", "port": "5432",
+				"database": "synthetic-db", "username": "diagnostic", "password": "synthetic-password",
+				"schema": "public", "sslmode": "disable",
 			}
-			result, err := SingleStoreInspector(root).InspectTables(t.Context(), module.TableRequest{Installation: []string{"sample_items"}})
+			profile[field] = "synthetic-password\x00invalid"
+			singleStoreTestConfiguration(t, "postgres", profile)
+			result, err := SingleStoreInspector(t.TempDir()).InspectTables(t.Context(), module.TableRequest{Installation: []string{"sample_items"}})
 			if err != nil || len(result) != 1 || result[0].Err == nil || result[0].Err.Kind != errs.Invalid || errors.Unwrap(result[0].Err) != nil || strings.Contains(result[0].Err.Error(), "synthetic") {
 				t.Fatalf("unsafe configuration error: %#v, %v", result, err)
 			}

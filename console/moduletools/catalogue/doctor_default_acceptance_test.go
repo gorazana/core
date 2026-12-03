@@ -46,7 +46,7 @@ func TestSingleStoreAcceptanceConstructionDefersConfiguration(t *testing.T) {
 		{"first.sqlite", "first_only", "second_only"},
 		{"second.sqlite", "second_only", "first_only"},
 	} {
-		t.Setenv("DB_DATABASE", tc.file)
+		singleStoreTestSQLiteConfiguration(t, tc.file)
 		before = singleStoreAcceptanceSnapshot(t, root)
 		observations, err := singleStoreAcceptanceInspect(t, inspector, t.Context(), req)
 		if err != nil {
@@ -66,8 +66,7 @@ func TestSingleStoreAcceptanceMissingDatabaseAndParentRemainAbsent(t *testing.T)
 	singleStoreAcceptanceClearEnvironment(t)
 	root := t.TempDir()
 	database := filepath.Join(root, "uncreated", "nested", "private-database.sqlite")
-	t.Setenv("DB_CONNECTION", "sqlite")
-	t.Setenv("DB_DATABASE", database)
+	singleStoreTestSQLiteConfiguration(t, database)
 	before := singleStoreAcceptanceSnapshot(t, root)
 	observations, err := singleStoreAcceptanceInspect(t, SingleStoreInspector(root), t.Context(), module.TableRequest{Installation: []string{"expected_rows"}})
 	if err != nil {
@@ -96,6 +95,7 @@ CREATE TABLE "semi;colon" (id INTEGER);
 CREATE TABLE unrelated (id INTEGER);
 PRAGMA user_version=17;
 `)
+	singleStoreTestSQLiteConfiguration(t, "storage/observed.sqlite")
 	if err := os.WriteFile(filepath.Join(root, ".env"), []byte("DB_CONNECTION=sqlite\nDB_DATABASE=storage/observed.sqlite\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -160,8 +160,7 @@ func TestSingleStoreAcceptanceInvalidRequestDoesNotInspectAStore(t *testing.T) {
 			root := t.TempDir()
 			// Configuration itself cannot produce a valid observation. Invalid
 			// request validation must still win before store discovery begins.
-			t.Setenv("DB_CONNECTION", "invalid-store-driver")
-			t.Setenv("DB_DATABASE", filepath.Join(root, "uncreated", "database.sqlite"))
+			singleStoreTestConfiguration(t, "unavailable", nil)
 			before := singleStoreAcceptanceSnapshot(t, root)
 			observations, err := singleStoreAcceptanceInspect(t, SingleStoreInspector(root), t.Context(), module.TableRequest{Installation: tc.tables})
 			var typed *errs.Error
@@ -182,8 +181,7 @@ func TestSingleStoreAcceptanceCancellationPreservesErrorIdentity(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			singleStoreAcceptanceClearEnvironment(t)
 			root := t.TempDir()
-			t.Setenv("DB_CONNECTION", "invalid-before-cancellation-check")
-			t.Setenv("DB_DATABASE", filepath.Join(root, "uncreated", "database.sqlite"))
+			singleStoreTestConfiguration(t, "unavailable", nil)
 			ctx, cancel := context.WithCancel(t.Context())
 			want := context.Canceled
 			if expired {
@@ -216,8 +214,7 @@ func TestSingleStoreAcceptanceRedactsUninspectableStores(t *testing.T) {
 			if err := os.WriteFile(database, []byte("not a SQLite database: "+secret), 0o600); err != nil {
 				t.Fatal(err)
 			}
-			t.Setenv("DB_CONNECTION", tc.connection)
-			t.Setenv("DB_DATABASE", database)
+			singleStoreTestConfiguration(t, tc.connection, map[string]any{"diagnostic_driver": tc.connection, "database": database, "prefix": ""})
 			before := singleStoreAcceptanceSnapshot(t, root)
 			observations, err := singleStoreAcceptanceInspect(t, SingleStoreInspector(root), t.Context(), module.TableRequest{Installation: []string{"requested_rows"}})
 			if err != nil {

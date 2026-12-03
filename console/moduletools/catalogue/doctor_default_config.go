@@ -1,124 +1,173 @@
 package catalogue
 
 import (
-	"bytes"
-	"errors"
-	"io"
+	"fmt"
 	"net"
 	"net/url"
-	"os"
 	"path/filepath"
+	"reflect"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 
+	"github.com/goravel/framework/facades"
+	"github.com/gorazana/core/database"
 	"github.com/gorazana/core/kernel/errs"
 	"github.com/jackc/pgx/v5"
-	"github.com/subosito/gotenv"
 )
 
 type singleStoreSettings struct {
-	driver, database, host, port, user, password, schema, sslmode string
+	connection, driver, database, prefix, host, port, user, password, schema, sslmode, timezone string
 }
 
-// Resolve the generated database configuration's supported connections without
-// executing config, framework facades, providers, or a runtime driver factory.
+// Root config initialization has already populated the framework config. Read
+// its selected profile at inspection time; never replay environment defaults,
+// invoke its via factory, or run a module's configuration hooks.
 func singleStoreConfiguration(root string) (singleStoreSettings, *errs.Error) {
 	invalid := errs.New(errs.Invalid, "core.module.inspection_config", "")
-	values, err := singleStoreEnvironment(root)
-	if err != nil {
-		return singleStoreSettings{}, invalid
+	settings := singleStoreSettings{}
+	cfg := facades.Config()
+	name, ok := cfg.Get("database.default").(string)
+	if !ok || !doctorConnectionName.MatchString(name) {
+		return settings, invalid
 	}
-	get := func(key, fallback string) string {
-		if value, found := os.LookupEnv(key); found {
-			return value
-		}
-		if value, found := values[key]; found {
-			return value
-		}
-		return fallback
+	settings.connection = name
+	profile, ok := database.ConnectionProfile(cfg, name)
+	if !ok || len(profile) == 0 {
+		return settings, invalid
 	}
-	settings := singleStoreSettings{driver: get("DB_CONNECTION", "sqlite")}
-	switch settings.driver {
-	case "sqlite":
-		settings.database = get("DB_DATABASE", "storage/database.sqlite")
-		if settings.database == "" {
-			settings.database = "storage/database.sqlite"
+	// Replicas can override the base database. Even an explicitly empty writer
+	// list means no writer in the pinned driver; do not choose the base store.
+	for _, key := range []string{"read", "write"} {
+		if _, present := profile[key]; present {
+			return settings, invalid
 		}
-		if strings.ContainsRune(settings.database, 0) || settings.database == ":memory:" || strings.HasPrefix(settings.database, "file:") {
+	}
+	get := func(key, fallback string) (string, bool) {
+		value, present := profile[key]
+		if !present {
+			return fallback, true
+		}
+		text, ok := value.(string)
+		return text, ok && !strings.ContainsRune(text, 0)
+	}
+	dsn, ok := get("dsn", "")
+	if !ok || dsn != "" {
+		return settings, invalid
+	}
+	settings.driver, ok = get("diagnostic_driver", "")
+	if !ok || !slices.Contains([]string{"sqlite", "postgres"}, settings.driver) {
+		return settings, invalid
+	}
+	settings.prefix, ok = get("prefix", "")
+	if !ok {
+		return settings, invalid
+	}
+	settings.database, ok = get("database", "")
+	if !ok || settings.database == "" {
+		return settings, invalid
+	}
+	if settings.driver == "sqlite" {
+		if settings.database == ":memory:" || strings.HasPrefix(settings.database, "file:") {
 			return settings, invalid
 		}
 		if !filepath.IsAbs(settings.database) {
 			settings.database = filepath.Join(root, settings.database)
 		}
-	case "postgres":
-		settings.host, settings.port = get("DB_HOST", ""), get("DB_PORT", "5432")
-		settings.database = get("DB_DATABASE", "")
-		settings.user, settings.password = get("DB_USERNAME", ""), get("DB_PASSWORD", "")
-		settings.schema, settings.sslmode = get("DB_SCHEMA", "public"), get("DB_SSLMODE", "disable")
-		if settings.schema == "" {
-			settings.schema = "public"
-		}
-		if settings.sslmode == "" {
-			settings.sslmode = "disable"
-		}
-		port, err := strconv.ParseUint(settings.port, 10, 16)
-		if err != nil || port == 0 || settings.host == "" || settings.database == "" || !slices.Contains([]string{"disable", "allow", "prefer", "require", "verify-ca", "verify-full"}, settings.sslmode) {
+		return settings, nil
+	}
+	for _, field := range []struct {
+		key, fallback string
+		target        *string
+	}{
+		{"host", "", &settings.host}, {"username", "", &settings.user},
+		{"password", "", &settings.password}, {"schema", "public", &settings.schema},
+		{"sslmode", "", &settings.sslmode}, {"timezone", "", &settings.timezone},
+	} {
+		value, ok := get(field.key, field.fallback)
+		if !ok {
 			return settings, invalid
 		}
-		for _, value := range []string{settings.host, settings.database, settings.user, settings.password, settings.schema} {
-			if strings.ContainsRune(value, 0) {
-				return settings, invalid
-			}
+		*field.target = value
+	}
+	if settings.timezone == "" {
+		settings.timezone, ok = cfg.Get("app.timezone", "UTC").(string)
+		if !ok || settings.timezone == "" || strings.ContainsRune(settings.timezone, 0) {
+			return settings, invalid
 		}
-	default:
-		return singleStoreSettings{}, invalid
+	}
+	settings.port, ok = singleStorePort(profile["port"])
+	if !ok || settings.host == "" || settings.user == "" || strings.Contains(settings.host, ",") || !singleStoreSchema.MatchString(settings.schema) ||
+		!slices.Contains([]string{"disable", "allow", "prefer", "require", "verify-ca", "verify-full"}, settings.sslmode) {
+		return settings, invalid
+	}
+	if !singleStorePostgresIdentityMatches(settings) {
+		return settings, invalid
 	}
 	return settings, nil
 }
 
-func singleStoreEnvironment(root string) (map[string]string, error) {
-	absolute, err := inventoryRoot(root)
+// A schema setting is a PostgreSQL search_path. Support a single unquoted name
+// whose spelling survives that interpretation. Lists, quotes, and $user are
+// reported as uninspectable instead of choosing a namespace.
+var singleStoreSchema = regexp.MustCompile(`^[a-z_][a-z0-9_$]*$`)
+
+func singleStorePort(value any) (string, bool) {
+	var port uint64
+	v := reflect.ValueOf(value)
+	switch v.Kind() {
+	case reflect.String:
+		var err error
+		port, err = strconv.ParseUint(v.String(), 10, 16)
+		// The pinned framework's integer cast detects a leading zero as an
+		// octal representation. Only canonical decimal strings have the same
+		// interpretation here; unsupported representations remain uninspectable.
+		if err != nil || strconv.FormatUint(port, 10) != v.String() {
+			return "", false
+		}
+	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
+		if v.Int() <= 0 {
+			return "", false
+		}
+		port = uint64(v.Int())
+	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
+		port = v.Uint()
+	default:
+		return "", false
+	}
+	return strconv.FormatUint(port, 10), port > 0 && port <= 65535
+}
+
+func singleStorePostgresIdentityMatches(settings singleStoreSettings) bool {
+	// Goravel postgres v1.18.0 interpolates these fields into a URI without
+	// escaping them. Parse that exact form only to check its meaning; never use
+	// it to connect or expose its parse errors. The diagnostic connection below
+	// uses escaped components and must identify the same store and credentials.
+	runtimeURI := fmt.Sprintf("postgres://%s:%s@%s:%s/%s?sslmode=%s&timezone=%s&search_path=%s",
+		settings.user, settings.password, settings.host, settings.port, settings.database,
+		settings.sslmode, settings.timezone, settings.schema)
+	uri, err := url.Parse(runtimeURI)
+	if err != nil || uri.Fragment != "" {
+		return false
+	}
+	query, err := url.ParseQuery(uri.RawQuery)
+	if err != nil || len(query) != 3 {
+		return false
+	}
+	for key, value := range map[string]string{"sslmode": settings.sslmode, "timezone": settings.timezone, "search_path": settings.schema} {
+		if values := query[key]; len(values) != 1 || values[0] != value {
+			return false
+		}
+	}
+	runtime, err := pgx.ParseConfig(runtimeURI)
 	if err != nil {
-		return nil, err
+		return false
 	}
-	info, err := inventoryPathInfo(absolute, ".env")
-	if errors.Is(err, os.ErrNotExist) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	if !info.Mode().IsRegular() {
-		return nil, errors.New("environment input is not a regular file")
-	}
-	directory, err := os.OpenRoot(absolute)
-	if err != nil {
-		return nil, err
-	}
-	defer directory.Close()
-	file, err := directory.Open(".env")
-	if err != nil {
-		return nil, err
-	}
-	defer file.Close()
-	opened, err := file.Stat()
-	if err != nil {
-		return nil, err
-	}
-	if !opened.Mode().IsRegular() || !os.SameFile(info, opened) {
-		return nil, errors.New("environment input changed while reading")
-	}
-	const limit = 1 << 20
-	raw, err := io.ReadAll(io.LimitReader(file, limit+1))
-	if err != nil {
-		return nil, err
-	}
-	if len(raw) > limit {
-		return nil, errors.New("environment input exceeds its size limit")
-	}
-	values, err := gotenv.StrictParse(bytes.NewReader(raw))
-	return values, err
+	inspection, err := singleStorePostgresConfig(settings)
+	return err == nil && runtime.Host == inspection.Host && runtime.Port == inspection.Port &&
+		runtime.Database == inspection.Database && runtime.User == inspection.User && runtime.Password == inspection.Password &&
+		runtime.RuntimeParams["search_path"] == settings.schema
 }
 
 func singleStorePostgresConfig(settings singleStoreSettings) (*pgx.ConnConfig, error) {
