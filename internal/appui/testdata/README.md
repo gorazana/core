@@ -1,6 +1,9 @@
 # React installer contract fixture
 
-Source: gorazana/ui-react at `721d35bad219275f3689dadbcb191befec805d87`.
+Source: gorazana/ui-react at `b216d7202cede706406aff8d38e17519a9f546e6`.
+
+This candidate supports Core `^0.7.0`. Its protocol build `0.2.0` and client
+contract digest are unchanged from the previous candidate.
 
 The base manifest, validation and Vite modules, client manifest, package metadata,
 and templates are copied from that exact published candidate. `dist/install.json`
@@ -9,7 +12,7 @@ schema-1 rule: add the client contract digest to the installer and each plugin.
 This fixture tests the real manifest and binding validation contract; it is not a
 prepared production renderer package or evidence of a remote Git installation.
 
-Contract: https://github.com/gorazana/ui-react/blob/721d35bad219275f3689dadbcb191befec805d87/docs/phase4/C1-HANDOFF.md
+Contract: https://github.com/gorazana/ui-react/blob/b216d7202cede706406aff8d38e17519a9f546e6/docs/phase4/C1-HANDOFF.md
 
 ## Generated host message-store regression
 
@@ -36,6 +39,7 @@ behavior regression, not a replacement for real npm/pnpm browser acceptance.
 `react/application-lock.json` models the complete application lock shape for
 the pinned candidate. Its 92 file hashes are deterministic placeholders
 (`sha256("fixture content for " + path + "\n")`) for transaction tests, and
-its Go pseudo-version is a test value. It is not an installation proof or a
-lock to copy into an application. Tests replace the hashes for files whose
+its Go pseudo-version `v0.0.0-20261203085247-b216d7202ced` matches the candidate's
+public Go origin. This synthetic lock is not an installation proof or a lock
+to copy into an application. Tests replace the hashes for files whose
 before/after bytes they exercise.

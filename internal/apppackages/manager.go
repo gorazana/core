@@ -22,7 +22,8 @@ import (
 	"github.com/gorazana/core/internal/clioutput"
 	"github.com/gorazana/core/internal/goenv"
 	"github.com/gorazana/core/internal/packagemanager"
-	"github.com/gorazana/core/module"
+	"github.com/gorazana/core/internal/packageownership"
+	"github.com/gorazana/core/module/manifest"
 	"golang.org/x/mod/modfile"
 	"golang.org/x/mod/semver"
 )
@@ -102,7 +103,7 @@ func Add(options Options, inputs []string) error {
 		}
 		targetPackages := make([]TargetPackage, 0, len(ordered))
 		for _, pkg := range ordered {
-			targetPackages = append(targetPackages, TargetPackage{Key: pkg.Manifest.Key, Dir: pkg.Dir, Kind: pkg.Manifest.Kind, Target: pkg.Manifest.Target})
+			targetPackages = append(targetPackages, TargetPackage{Dir: pkg.Dir, Manifest: pkg.Manifest})
 		}
 		targetPlans, err := prepareTargets(m.root, w.lock.ModulePath, ownedTargets, targetPackages)
 		if err != nil {
@@ -146,14 +147,11 @@ func Add(options Options, inputs []string) error {
 			if err != nil {
 				return false, err
 			}
-			if err := canonicalizePublishedManifest(target, pkg.ModulePath); err != nil {
-				return false, fmt.Errorf("publish %s manifest: %w", key, err)
-			}
 			targetFiles, err := applyTargetFiles(m.root, tx, old.TargetFiles, targetPlans[key])
 			if err != nil {
 				return false, fmt.Errorf("publish %s target: %w", key, err)
 			}
-			w.state.Packages[key] = packageRecord{ModulePath: pkg.ModulePath, Version: pkg.Version, Name: pkg.Name, Group: group, Files: map[string]string{}, SourceFiles: sourceFiles, TargetFiles: targetFiles}
+			w.state.Packages[key] = packageownership.Record{ModulePath: pkg.ModulePath, Version: pkg.Version, Name: pkg.Name, Group: group, Files: map[string]string{}, SourceFiles: sourceFiles, TargetFiles: targetFiles}
 			installedAt := w.lock.Modules[key].InstalledAt
 			if installedAt == "" {
 				installedAt = time.Now().UTC().Format(time.DateOnly)
@@ -189,11 +187,6 @@ func Add(options Options, inputs []string) error {
 			return true, fmt.Errorf("packages installed; migration failed: %w; resolve the migration error and rerun go run . artisan migrate", err)
 		}
 		fmt.Fprintln(m.output, "Packages installed.")
-		for _, pkg := range ordered {
-			for _, name := range slices.Sorted(maps.Keys(pkg.Manifest.Facades)) {
-				fmt.Fprintf(m.output, "  %s/facades.%s() resolves %s\n", pkg.ModulePath, name, pkg.Manifest.Facades[name])
-			}
-		}
 		return true, nil
 	})
 }
@@ -228,8 +221,8 @@ func Remove(options Options, inputs []string) error {
 					return false, fmt.Errorf("package %s is not installed by gorazana add", spec.Path)
 				}
 			}
-			if module.Base(key) {
-				return false, fmt.Errorf("%s is a base module and cannot be removed or retired", key)
+			if w.packages[key].Manifest.Protected {
+				return false, fmt.Errorf("%s is a protected module and cannot be removed or retired", key)
 			}
 			remove[key] = true
 		}
@@ -259,7 +252,7 @@ func Remove(options Options, inputs []string) error {
 			return false, err
 		}
 		composition := w.composition
-		removed := []catalogue.Manifest{}
+		removed := []manifest.Manifest{}
 		activations, err := ReadComposition(composition)
 		if err != nil {
 			return false, err
@@ -443,7 +436,7 @@ func (m *manager) change(action func(*workspace, *transaction) (bool, error)) (e
 		}
 	}()
 	for _, relative := range []string{"go.mod", "go.sum", "bootstrap/modules.go", "bootstrap/retired.go", "modules.lock.json",
-		statePath, "tsconfig.json", "tygo.yaml", "core/resources", "public/build", "tools/loadtest/catalogue/modules.generated.go",
+		packageownership.Path, "tsconfig.json", "tygo.yaml", "core/resources", "public/build", "tools/loadtest/catalogue/modules.generated.go",
 		"gorazana.ui.lock.json", "ui/generated", "internal/uiassets/wire"} {
 		if err := tx.Watch(relative); err != nil {
 			return err
@@ -676,7 +669,7 @@ func (w *workspace) writeMetadata() error {
 	if err := writeJSON(w.root, "modules.lock.json", w.lock); err != nil {
 		return err
 	}
-	return writeJSON(w.root, statePath, w.state)
+	return writeJSON(w.root, packageownership.Path, w.state)
 }
 func (w *workspace) recordPublication() error {
 	for key, record := range w.state.Packages {

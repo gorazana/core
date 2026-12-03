@@ -1,0 +1,170 @@
+{
+  "schema": 2,
+  "key": "native",
+  "package": "github.com/gorazana/native",
+  "version": "0.4.0",
+  "core": "^0.8.0",
+  "title": "Native application",
+  "summary": "Run the same application through a configured native desktop entry point.",
+  "kind": "target",
+  "env": [
+    {
+      "name": "NATIVE_SETTINGS",
+      "secret": false
+    },
+    {
+      "name": "NATIVE_MODE",
+      "default": "local",
+      "secret": false
+    },
+    {
+      "name": "NATIVE_REMOTE_URL",
+      "secret": false
+    }
+  ],
+  "ui": {
+    "special": {
+      "react": []
+    }
+  },
+  "target": {
+    "files": [
+      {
+        "source": "stubs/cmd/native-assets/main.go.stub",
+        "destination": "cmd/native-assets/main.go",
+        "template": true
+      },
+      {
+        "source": "stubs/cmd/native/main.go.stub",
+        "destination": "cmd/native/main.go",
+        "template": true
+      },
+      {
+        "source": "stubs/cmd/native/main_ios.go.stub",
+        "destination": "cmd/native/main_ios.go",
+        "template": true
+      },
+      {
+        "source": "stubs/cmd/native/main_android.go.stub",
+        "destination": "cmd/native/main_android.go",
+        "template": true
+      },
+      {
+        "source": "stubs/config/native_target.go.stub",
+        "destination": "config/native_target.go",
+        "template": true
+      },
+      {
+        "source": "stubs/internal/nativeinit/init.go.stub",
+        "destination": "internal/nativeinit/init.go",
+        "template": true
+      },
+      {
+        "source": "stubs/internal/nativeassets/assets.go.stub",
+        "destination": "internal/nativeassets/assets.go",
+        "template": true
+      },
+      {
+        "source": "stubs/internal/nativeassets/data/README.stub",
+        "destination": "internal/nativeassets/data/README.txt",
+        "template": true
+      },
+      {
+        "source": "stubs/Taskfile.native.yml.stub",
+        "destination": "Taskfile.native.yml",
+        "template": true
+      },
+      {
+        "source": "stubs/build/native/config.yml.stub",
+        "destination": "build/native/config.yml",
+        "template": true
+      },
+      {
+        "source": "stubs/build/native/manifest.json.stub",
+        "destination": "build/native/manifest.json",
+        "template": true
+      },
+      {
+        "source": "stubs/build/native/settings.example.json.stub",
+        "destination": "build/native/settings.example.json",
+        "template": true
+      },
+      {
+        "source": "stubs/NATIVE.md.stub",
+        "destination": "NATIVE.md",
+        "template": true
+      },
+      {
+        "source": "stubs/build/native/icons/application.svg",
+        "destination": "build/native/icons/application.svg",
+        "template": false
+      },
+      {
+        "source": "stubs/build/native/icons/installer.svg",
+        "destination": "build/native/icons/installer.svg",
+        "template": false
+      },
+      {
+        "source": "stubs/build/native/icons/tray.svg",
+        "destination": "build/native/icons/tray.svg",
+        "template": false
+      },
+      {
+        "source": "stubs/build/native/package.json.stub",
+        "destination": "build/native/package.json",
+        "template": true
+      },
+      {
+        "source": "stubs/build/native/contract.json.stub",
+        "destination": "build/native/contract.json",
+        "template": true
+      },
+      {
+        "source": "stubs/build/native/android/NativeStorage.java",
+        "destination": "build/native/android/NativeStorage.java",
+        "template": false
+      },
+      {
+        "source": "stubs/build/native/icons/application.png",
+        "destination": "build/native/icons/application.png",
+        "template": false
+      }
+    ],
+    "modes": [
+      {
+        "name": "local",
+        "capabilities": [
+          "store.local",
+          "app.embedded",
+          "background",
+          "device"
+        ]
+      },
+      {
+        "name": "client",
+        "capabilities": [
+          "device"
+        ]
+      },
+      {
+        "name": "remote-db",
+        "capabilities": [
+          "store.remote",
+          "app.embedded",
+          "background",
+          "device"
+        ]
+      },
+      {
+        "name": "synced",
+        "capabilities": [
+          "store.local",
+          "app.embedded",
+          "background",
+          "sync",
+          "device"
+        ]
+      }
+    ]
+  }
+}
