@@ -48,7 +48,7 @@ func finalDeclaredModule(raw []byte) Module {
 
 func TestRegistryFinalCapabilityNeedsItsProviderRelationship(t *testing.T) {
 	r := NewRegistry(New(finalManifest("alpha", `,"provides":[{"capability":"alpha.reader","version":"1.0"}]`), &finalBindingProvider{bindings: []string{"alpha.other"}}))
-	if err := r.Err(); !errs.Is(err, "core.module.undeclared_binding") {
+	if err := r.Err(); !errs.Is(err, "core.capability.undeclared") {
 		t.Fatalf("manifest claim has no matching provider relationship: %v", err)
 	}
 }

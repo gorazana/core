@@ -1,10 +1,13 @@
 package module
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"log/slog"
 	"reflect"
+	"slices"
+	"strings"
 
 	"github.com/gorazana/core/kernel/errs"
 )
@@ -68,4 +71,67 @@ func (r *Registry) errorWithLate(base error) error {
 		all = append(all, late[i])
 	}
 	return errors.Join(all...)
+}
+
+type selectionIssue struct {
+	owner      string
+	index      int
+	capability string
+	err        error
+}
+
+func capabilityIssue(owner string, index int, capability string, problem *errs.Error, params map[string]string, cause error) selectionIssue {
+	code := problem.Code
+	if cause != nil {
+		problem = errs.Wrap(cause, errs.Invalid, code)
+		problem.Message = code
+	}
+	problem.Params = make(map[string]string, len(params))
+	var detail []string
+	for _, name := range capabilityKeys(params) {
+		problem.Params[name] = params[name]
+		// Field paths are the ADR's named metadata. Values are safe translation
+		// parameters; Field.Message remains a translation key, as errs requires.
+		problem.Fields = append(problem.Fields, errs.Field{Path: name, Code: code, Message: code})
+		detail = append(detail, fmt.Sprintf("%s=%q", name, params[name]))
+	}
+	if index >= 0 {
+		detail = append(detail, fmt.Sprintf("provider[%d]", index))
+	}
+	return selectionIssue{owner: owner, index: index, capability: capability,
+		err: fmt.Errorf("%s: %w", strings.Join(detail, ", "), problem)}
+}
+
+func providerIssue(provider providerDeclaration, detail string, cause error) selectionIssue {
+	return selectionIssue{owner: provider.owner, index: provider.index,
+		err: bootProblem("core.module.invalid_provider", fmt.Sprintf("module %q provider[%d] %T %s", provider.owner, provider.index, provider.provider, detail), cause)}
+}
+
+func orderedSelectionErrors(issues []selectionIssue) []error {
+	slices.SortStableFunc(issues, func(a, b selectionIssue) int {
+		if order := cmp.Compare(a.owner, b.owner); order != 0 {
+			return order
+		}
+		if order := cmp.Compare(a.index, b.index); order != 0 {
+			return order
+		}
+		if order := cmp.Compare(a.capability, b.capability); order != 0 {
+			return order
+		}
+		return cmp.Compare(a.err.Error(), b.err.Error())
+	})
+	problems := make([]error, 0, len(issues))
+	for _, issue := range issues {
+		problems = append(problems, issue.err)
+	}
+	return problems
+}
+
+func capabilityKeys[V any](values map[string]V) []string {
+	keys := make([]string, 0, len(values))
+	for key := range values {
+		keys = append(keys, key)
+	}
+	slices.Sort(keys)
+	return keys
 }

@@ -22,6 +22,12 @@ type Configurer interface {
 	Configure(cfg config.Config) error
 }
 
+// Integration runs only when every listed optional capability is bound by a
+// provider that survives selection. Every name must be an optional requirement.
+type Integration interface {
+	Integrates() []string
+}
+
 type descriptor struct {
 	manifest  manifest.Manifest
 	providers []foundation.ServiceProvider

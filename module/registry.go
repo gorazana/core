@@ -24,21 +24,24 @@ type Registry struct {
 }
 
 type registryState struct {
-	app       foundation.Application
-	keys      []string
-	modules   []Module
-	byKey     map[string]Module
-	manifests map[string]manifest.Manifest
-	providers []providerDeclaration
-	selected  map[string]capabilityProvider
-	order     map[string]int
-	points    map[string]*pointValues
-	problems  []error
-	graph     []error
-	err       error
-	routes    map[string]ownedRoute
-	named     map[string]NamedRoute
-	captures  []*routeCapture
+	app             foundation.Application
+	keys            []string
+	modules         []Module
+	byKey           map[string]Module
+	manifests       map[string]manifest.Manifest
+	providers       []providerDeclaration
+	active          []bool
+	providersCalled bool
+	providerResult  []foundation.ServiceProvider
+	selected        map[string]capabilityProvider
+	order           map[string]int
+	points          map[string]*pointValues
+	problems        []error
+	graph           []error
+	err             error
+	routes          map[string]ownedRoute
+	named           map[string]NamedRoute
+	captures        []*routeCapture
 }
 
 type pointValues struct {
@@ -92,14 +95,16 @@ func NewRegistry(modules ...Module) *Registry {
 		r.recordProviderDeclarations(metadata.Key, providers)
 	}
 	r.validateCoreVersions()
-	r.resolveCapabilities(nil)
+	// Static diagnostics and ordering are provisional until Providers reads the
+	// application's selection. No Integrates or Configure method runs here.
+	r.applyProviderPlan(r.planProviders(capabilitySelection{}, false))
 	return r
 }
 
 func readModule(m Module) (metadata manifest.Manifest, providers []foundation.ServiceProvider, err error) {
 	defer func() {
-		if recover() != nil {
-			err = errors.New("module descriptor panicked")
+		if value := recover(); value != nil {
+			err = recoveredProviderError(value, "module descriptor panicked")
 		}
 	}()
 	return m.Manifest(), m.Providers(), nil
