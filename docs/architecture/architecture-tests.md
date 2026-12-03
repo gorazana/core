@@ -121,7 +121,7 @@ the scope of the port-interface checks is unchanged.
 | H-2 | No exported function in L1–L3 returns `[]byte` for file content or accepts a slice of rows for import; streams (`io.Reader`, `iter.Seq2`) only | Signatures |
 | H-3 | No `sync.Mutex`/`RWMutex` guarding state that must be shared across nodes (anything not listed as process-local in `allow.yaml`) | Listing of package-level and long-lived mutexes |
 | H-4 | No SQL built by string concatenation with non-constant input | `go vet`-style analyzer |
-| H-5 | Secrets: struct fields named `Password`, `Secret`, `Token`, `Key` in exported L1 types are forbidden; settings marked `Secret` never appear in a `ui` payload | Type scan; a test on the transport |
+| H-5 | Secrets: an exported field of an L1 type whose type is `string`, `[]byte` or a named string type and whose name is, or ends with, `Password`, `Passphrase`, `Secret`, `Token`, `Credential(s)`, `APIKey`, `AccessKey`, `SecretKey` or `PrivateKey` is forbidden; the bare identifier `Key` and boolean flags such as `Secret bool` are not secret-shaped (ADR-20 R9); settings marked `Secret` never appear in a `ui` payload | Type scan; a test on the transport |
 | H-6 | Every `time.Now()` in L0–L3 outside `observe` is reported (use the injected clock) | AST. **Could**; start in report-only |
 
 ## 3. Rules a package runs (`archtest.Package`)

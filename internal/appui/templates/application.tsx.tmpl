@@ -1,5 +1,6 @@
 // Generated Gorazana React host. Existing Core startup hooks are retained below.
 __CORE_IMPORTS__
+import { Head as DescribedHead } from '@inertiajs/react'
 import { syncI18n as syncKitI18n } from '@gorazana/ui-react'
 import { createDescribedPage, createReactRegistry, type WorkspaceLoaders } from '@gorazana/ui-react/renderers'
 import { createRendererHost } from './host'
@@ -20,7 +21,13 @@ export function startReactKit({ workspaceLoaders, specialPages }: ReactKitInputs
   const DescribedPage = createDescribedPage({ registry: createReactRegistry({ workspaceLoaders: loaders }), host })
   const describedPage: PageComponent = (props: Record<string, unknown>) => {
     syncReactKitPage(props)
-    return createElement(DescribedPage, { ui: props.ui })
+    // Inertia owns the server's data-inertia title and removes it unless a
+    // client Head supplies it. Described pages also need their title while
+    // loading the schema, before either of the kit's layouts is mounted.
+    return [
+      createElement(DescribedHead, { key: 'title', title: typeof props.title === 'string' ? props.title : undefined }),
+      createElement(DescribedPage, { key: 'page', ui: props.ui }),
+    ]
   }
 
 __CORE_STARTUP__
