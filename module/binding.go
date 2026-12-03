@@ -36,13 +36,6 @@ func Bind(app foundation.Application, r *Registry) {
 	r.boot.app = app
 	app.Instance("core.modules", r)
 	app.Fresh("core.modules")
-	selection := map[string]string{}
-	if cfg := app.MakeConfig(); !nilValue(cfg) {
-		if err := cfg.UnmarshalKey("core.capabilities", &selection); err != nil {
-			r.boot.problems = append(r.boot.problems, bootProblem("core.module.invalid_selection", "core.capabilities cannot be read", err))
-		}
-	}
-	r.resolveCapabilities(selection)
 }
 
 // Of resolves only the application's explicit core.modules binding. It never

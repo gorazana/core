@@ -249,6 +249,7 @@ func readReleaseTestFile(t *testing.T, dir, name string) string {
 
 func packageReleaseTool(t *testing.T) {
 	t.Helper()
+	t.Setenv("GORAZANA_UPGRADE_CORE_SOURCE", upgradeCoreAuthorityFixture(t))
 	realGo, err := exec.LookPath("go")
 	if err != nil {
 		t.Fatal(err)
@@ -256,12 +257,26 @@ func packageReleaseTool(t *testing.T) {
 	t.Setenv("GORAZANA_UPGRADE_REAL_GO", realGo)
 	dir := t.TempDir()
 	source := `package main
-import ("fmt"; "os"; "os/exec"; "strings")
+	import ("encoding/json"; "fmt"; "os"; "os/exec"; "path/filepath"; "strings")
 func main() {
  if len(os.Args) == 3 && os.Args[1] == "env" && os.Args[2] == "GOFLAGS" {
   out, err := exec.Command(os.Getenv("GORAZANA_UPGRADE_REAL_GO"), "env", "GOFLAGS").Output(); if err != nil { panic(err) }
   if os.Getenv("GORAZANA_UPGRADE_TOOL_MODE") == "changeflags" { if err := os.WriteFile(os.Getenv("GOENV"), []byte("GOFLAGS=-modfile=changed.mod\n"), 0600); err != nil { panic(err) } }
   fmt.Print(string(out)); return
+ }
+ if len(os.Args) >= 4 && os.Args[1] == "mod" && os.Args[2] == "download" {
+  if os.Getenv("GOWORK") != "off" || os.Getenv("GOTOOLCHAIN") != "local" { os.Exit(2) }
+  spec := os.Args[len(os.Args)-1]; name, version, ok := strings.Cut(spec, "@"); if !ok { os.Exit(2) }
+  managed := ""; for _, arg := range os.Args { if strings.HasPrefix(arg, "-modfile=") { managed = strings.TrimPrefix(arg, "-modfile=") } }
+  if managed == "" { fmt.Fprintln(os.Stderr, "authority resolution must isolate module writes"); os.Exit(2) }
+  if err := os.WriteFile(strings.TrimSuffix(managed, ".mod")+".sum", []byte("resolution changed only the temporary sum\n"), 0600); err != nil { panic(err) }
+  json.NewEncoder(os.Stdout).Encode(map[string]string{"Path":name,"Version":version,"Dir":os.Getenv("GORAZANA_UPGRADE_CORE_SOURCE")}); return
+ }
+ if len(os.Args) >= 3 && os.Args[1] == "list" && os.Args[2] == "-m" {
+  if os.Getenv("GOWORK") != "off" || os.Getenv("GOTOOLCHAIN") != "local" { os.Exit(2) }
+  managed := false; for _, arg := range os.Args { if strings.HasPrefix(arg, "-modfile=") { managed = true } }; if !managed { os.Exit(2) }
+  root, _ := os.Getwd(); json.NewEncoder(os.Stdout).Encode(map[string]any{"Path":"github.com/gorazana/inventory","Main":true,"Dir":root})
+  if file := os.Getenv("GORAZANA_UPGRADE_PROVIDER_LIST"); file != "" { raw, err := os.ReadFile(file); if err != nil { panic(err) }; fmt.Print(string(raw)) }; return
  }
  if len(os.Args) != 4 || os.Args[2] != "-mod=mod" || os.Args[3] != "./..." || os.Getenv("GOWORK") != "off" { fmt.Fprintln(os.Stderr, "unexpected command/environment"); os.Exit(2) }
  if want := os.Getenv("GORAZANA_UPGRADE_EXPECT_GOFLAGS"); want != "" && os.Getenv("GOFLAGS") != want { fmt.Fprintln(os.Stderr, "checked GOFLAGS were not preserved"); os.Exit(2) }
@@ -271,6 +286,8 @@ func main() {
  version := ""
  for _, line := range strings.Split(string(mod), "\n") { fields := strings.Fields(line); for i, value := range fields { if value == "github.com/gorazana/core" && i+1 < len(fields) { version = fields[i+1] } } }
  log, err := os.OpenFile("stages.log", os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0600); if err != nil { panic(err) }; fmt.Fprintln(log, version, stage); log.Close()
+ var metadata struct{ Schema int; Core string }; raw, err := os.ReadFile(filepath.Join(".", "module.json")); if err != nil { panic(err) }; if err = json.Unmarshal(raw, &metadata); err != nil { panic(err) }
+ schemaLog, err := os.OpenFile("manifest-stages.log", os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0600); if err != nil { panic(err) }; fmt.Fprintln(schemaLog, version, stage, metadata.Schema, metadata.Core); schemaLog.Close()
  fmt.Printf("\x1b[36m%s stdout\x1b[0m\n", stage); fmt.Fprintf(os.Stderr, "\x1b[31m%s stderr\x1b[0m\n", stage)
  if os.Getenv("GORAZANA_UPGRADE_TOOL_MODE") == "fail" { fmt.Fprintln(os.Stderr, "migration.go:3: undefined: BrokenAPI"); os.Exit(2) }
  if os.Getenv("GORAZANA_UPGRADE_TOOL_MODE") == "advance" { if err := os.WriteFile("go.mod", []byte(strings.ReplaceAll(string(mod), "v0.7.0", "v0.8.0")+"\nrequire example.org/updated v1.2.3\n"), 0600); err != nil { panic(err) } }

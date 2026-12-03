@@ -166,7 +166,7 @@ func TestGeneratedHostRunsRealBootstrapWithoutStorage(t *testing.T) {
 		t.Fatal(err)
 	}
 	mod = bytes.Replace(mod, []byte("module github.com/gorazana/core"), []byte("module "+applicationModule), 1)
-	mod = append(mod, []byte("\nrequire github.com/gorazana/core v0.6.0\nreplace github.com/gorazana/core => "+strconv.Quote(coreRoot)+"\n")...)
+	mod = append(mod, []byte("\nrequire github.com/gorazana/core v0.7.0\nreplace github.com/gorazana/core => "+strconv.Quote(coreRoot)+"\n")...)
 	mod = append(mod, []byte("require github.com/gorazana/ui-react v0.0.0\nreplace github.com/gorazana/ui-react => "+strconv.Quote(filepath.Join(fixtureRoot, "kit"))+"\n")...)
 	mod = append(mod, []byte("require github.com/gorazana/ui-react/fixtures/described-module v0.0.0\nreplace github.com/gorazana/ui-react/fixtures/described-module => ./modules/proofs/described_fixture\n")...)
 	writeHostTestFile(t, root, "go.mod", mod)
@@ -228,7 +228,7 @@ func TestGeneratedHostContractsCompileAndDecodeRealApplication(t *testing.T) {
 	if testing.Short() {
 		t.Skip("generated application subprocess verification")
 	}
-	for _, version := range []string{"current", "v0.3.0"} {
+	for _, version := range []string{"current", "v0.7.0"} {
 		t.Run(version, func(t *testing.T) {
 			testGeneratedHostContracts(t, version)
 		})
@@ -243,7 +243,7 @@ func testGeneratedHostContracts(t *testing.T, coreVersion string) {
 		t.Fatal(err)
 	}
 	writeHostTestFile(t, root, "tools/gorazana-ui/main.go", files["tools/gorazana-ui/main.go"])
-	variantTest := strings.ReplaceAll(generatedHostVariantContractTest, "__EXPECT_NAMED_VARIANTS__", strconv.FormatBool(coreVersion == "current"))
+	variantTest := strings.ReplaceAll(generatedHostVariantContractTest, "__EXPECT_NAMED_VARIANTS__", strconv.FormatBool(coreVersion == "current" || coreVersion == "v0.7.0"))
 	writeHostTestFile(t, root, "tools/gorazana-ui/main_test.go", []byte(generatedHostContractTest+variantTest))
 	writeHostTestFile(t, root, "bootstrap/app.go", []byte("package bootstrap\nimport foundation \"github.com/goravel/framework/contracts/foundation\"\nfunc Setup() foundation.ApplicationBuilder { return nil }\n"))
 	core, err := filepath.Abs(filepath.Join("..", ".."))
@@ -622,5 +622,5 @@ for (const selection of selections) {
   assert.equal(endpoint.searchParams.get('variant'), variant === '' ? null : variant)
   assert.deepEqual([...endpoint.searchParams.keys()].sort(), variant === '' ? ['version'] : ['variant', 'version'])
 }
-console.log('Generated default and named variant contracts verified, including legacy-Core fail-closed lookup')
+console.log('Generated default and named variant contracts verified against supported Core')
 `

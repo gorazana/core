@@ -1,0 +1,44 @@
+package github.com/gorazana/core/events
+const AfterCommit github.com/gorazana/core/events.Mode = 1
+const Async github.com/gorazana/core/events.Mode = 0
+const BlockSubject github.com/gorazana/core/events.DeadPolicy = 0
+const Skip github.com/gorazana/core/events.DeadPolicy = 1
+field Definition.Description string
+field Definition.Name string
+field Definition.Payload any
+field Definition.Sync bool
+field Definition.Version int
+field Envelope.ID string
+field Envelope.Name string
+field Envelope.OccurredAt time.Time
+field Envelope.Payload encoding/json.RawMessage
+field Envelope.Scope github.com/gorazana/core/kernel/scope.Scope
+field Envelope.Sequence uint64
+field Envelope.Subject github.com/gorazana/core/kernel/subject.Ref
+field Envelope.Version int
+field Event.Key string
+field Event.Name string
+field Event.Payload any
+field Event.Subject github.com/gorazana/core/kernel/subject.Ref
+field Event.Version int
+field Listener.Backoff func(attempt int) time.Duration
+field Listener.Events []string
+field Listener.Handle func(ctx context.Context, e github.com/gorazana/core/events.Envelope) error
+field Listener.MaxAttempts int
+field Listener.Mode github.com/gorazana/core/events.Mode
+field Listener.Name string
+field Listener.OnDead github.com/gorazana/core/events.DeadPolicy
+field-order Definition: Name, Version, Payload, Description, Sync
+field-order Envelope: ID, Name, Version, Subject, Sequence, OccurredAt, Scope, Payload
+field-order Event: Name, Version, Subject, Payload, Key
+field-order Listener: Name, Events, Mode, MaxAttempts, Backoff, OnDead, Handle
+func Key(string, int) string
+func Latest(github.com/gorazana/core/kernel/extension.Source, string) (github.com/gorazana/core/events.Definition, bool)
+type DeadPolicy uint8
+type Definition struct
+type Envelope struct
+type Event struct
+type Listener struct
+type Mode uint8
+var Catalogue *github.com/gorazana/core/kernel/extension.Point[github.com/gorazana/core/events.Definition]
+var Listeners *github.com/gorazana/core/kernel/extension.Point[github.com/gorazana/core/events.Listener]

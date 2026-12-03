@@ -111,4 +111,3 @@ export function validateInstallManifest(manifest, client) {
   requireMatch(manifest, expected, 'installManifest')
   return expected
 }
-

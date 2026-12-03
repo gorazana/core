@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 // Core prop types that module props may embed (core/http).
 export const sharedCoreTypes = ['Pager','PageLink','PageSize', 'HelpArticleView', 'RegisterView']
 export const projectRoot = fileURLToPath(new URL('../', import.meta.url))
-// Generated from core/module/names.go by go generate ./module.
+// Generated from core/internal/modulelayout/names.go by go generate ./internal/modulelayout.
 const nameRules = JSON.parse(readFileSync(new URL('./module-names.json', import.meta.url), 'utf8'))
 const namePattern = new RegExp(nameRules.pattern)
 export const reservedNames = Object.keys(nameRules.reserved).sort()
@@ -29,7 +29,7 @@ const subdirectories = (directory, linkedPackages = false) => readdirSync(direct
  .map(entry=>entry.name).sort()
 
 
-// moduleDirectories mirrors core/module.Directories: a module is a directory
+// moduleDirectories mirrors core/internal/modulelayout.Directories: a module is a directory
 // holding module.go, at modules/<key> or one group level down at
 // modules/<group>/<key>; the key is the directory's base name. modules/examples
 // is skipped. Duplicate keys, a key equal to a group name, reserved and
