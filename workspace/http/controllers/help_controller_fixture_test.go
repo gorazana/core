@@ -23,7 +23,7 @@ import (
 type helpPageIdentity struct{}
 
 func (helpPageIdentity) UserID(ctx context.Context) (uint, error) {
-	return scope.From(ctx).Actor.ID, nil
+	return uint(scope.From(ctx).Actor.ID), nil
 }
 
 type helpPageActors struct{ contracts.WorkspaceActors }
@@ -46,8 +46,8 @@ func (helpPageTranslator) Text(_ context.Context, key string, _ map[string]any) 
 type helpPageLog struct{ contractslog.Log }
 
 func (l *helpPageLog) WithContext(context.Context) contractslog.Log { return l }
-func (*helpPageLog) Warningf(string, ...any)                       {}
-func (*helpPageLog) Errorf(string, ...any)                         {}
+func (*helpPageLog) Warningf(string, ...any)                        {}
+func (*helpPageLog) Errorf(string, ...any)                          {}
 
 func helpPageController(t *testing.T, f helpFixture) *WorkspaceController {
 	t.Helper()
@@ -65,9 +65,9 @@ func helpPageController(t *testing.T, f helpFixture) *WorkspaceController {
 
 type helpPageRequest struct{ contractshttp.ContextRequest }
 
-func (helpPageRequest) Method() string           { return "GET" }
-func (helpPageRequest) Path() string             { return "/help" }
-func (helpPageRequest) HasSession() bool         { return false }
+func (helpPageRequest) Method() string                  { return "GET" }
+func (helpPageRequest) Path() string                    { return "/help" }
+func (helpPageRequest) HasSession() bool                { return false }
 func (helpPageRequest) Cookie(string, ...string) string { return "" }
 func (helpPageRequest) Header(name string, _ ...string) string {
 	if name == "Accept" {
@@ -79,22 +79,22 @@ func (helpPageRequest) Header(name string, _ ...string) string {
 type helpPageContextBase = contractshttp.Context
 type helpPageContext struct {
 	helpPageContextBase
-	base context.Context
+	base     context.Context
 	response *helpPageResponse
 }
 
-func (c helpPageContext) Deadline() (time.Time, bool)                 { return c.base.Deadline() }
-func (c helpPageContext) Done() <-chan struct{}                      { return c.base.Done() }
-func (c helpPageContext) Err() error                                 { return c.base.Err() }
-func (c helpPageContext) Value(key any) any                          { return c.base.Value(key) }
-func (c helpPageContext) Request() contractshttp.ContextRequest      { return helpPageRequest{} }
-func (c helpPageContext) Response() contractshttp.ContextResponse    { return c.response }
+func (c helpPageContext) Deadline() (time.Time, bool)             { return c.base.Deadline() }
+func (c helpPageContext) Done() <-chan struct{}                   { return c.base.Done() }
+func (c helpPageContext) Err() error                              { return c.base.Err() }
+func (c helpPageContext) Value(key any) any                       { return c.base.Value(key) }
+func (c helpPageContext) Request() contractshttp.ContextRequest   { return helpPageRequest{} }
+func (c helpPageContext) Response() contractshttp.ContextResponse { return c.response }
 
 type helpPageResponse struct {
 	contractshttp.ContextResponse
-	status int
+	status  int
 	headers map[string]string
-	body []byte
+	body    []byte
 }
 
 type helpPageReply struct{}
