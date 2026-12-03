@@ -136,7 +136,7 @@ func TestTenantOwnerLifecycleRequiresScope(t *testing.T) {
 func TestCataloguesDoNotImplicitlyAuthorizeAndPruneOnlyTheirRealm(t *testing.T) {
 	f := fakeauth.New()
 	ctx := context.Background()
-	definitions := []coresecurity.Permission{{Name: "example.items.view", Label: "View synthetic items"}}
+	definitions := []coresecurity.Permission{{Name: "example.items.view", Label: "View synthetic items", Available: coresecurity.Everywhere}}
 	f.Registered = func() ([]coresecurity.Permission, error) { return definitions, nil }
 	if err := f.SeedLandlordPermissions(ctx, "example", definitions); err != nil {
 		t.Fatal(err)

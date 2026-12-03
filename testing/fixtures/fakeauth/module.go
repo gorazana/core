@@ -46,6 +46,7 @@ func (p *Provider) Register(app foundation.Application) {
 		p.Fixture = New()
 	}
 	fixture := p.Fixture
+	fixture.app = app
 	for _, key := range p.Relationship().Bindings {
 		app.Singleton(key, func(foundation.Application) (any, error) { return fixture, nil })
 	}

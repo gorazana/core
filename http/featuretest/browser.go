@@ -124,7 +124,7 @@ func SeedBrowserTenant(t *testing.T, app foundation.Application) {
 	ChooseOwnPassword(t, app.MakeRoute(), BrowserTenantHost, BrowserOwnerEmail, temporary, BrowserPassword)
 	// Creating the tenant installed every registered tenant catalogue and
 	// provisioning its owner granted all of them: no per-module commands.
-	registered, err := module.Current().TenantPermissionList()
+	registered, err := tenantPermissions(app)
 	if err != nil {
 		t.Fatal(err)
 	}

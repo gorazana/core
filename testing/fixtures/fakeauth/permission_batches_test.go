@@ -12,13 +12,13 @@ import (
 
 func TestLandlordCatalogueRejectsWholeInvalidOwnerBatch(t *testing.T) {
 	for _, invalid := range []security.Permission{
-		{Name: "another.items.view", Label: "Foreign owner"},
-		{Name: "example..view", Label: "Malformed name"},
-		{Name: "example.items.update", Label: " "},
+		{Name: "another.items.view", Label: "Foreign owner", Available: security.InstallationOnly},
+		{Name: "example..view", Label: "Malformed name", Available: security.InstallationOnly},
+		{Name: "example.items.update", Label: " ", Available: security.InstallationOnly},
 	} {
 		t.Run(invalid.Name, func(t *testing.T) {
 			fixture := fakeauth.New()
-			valid := security.Permission{Name: "example.items.view", Label: "View items"}
+			valid := security.Permission{Name: "example.items.view", Label: "View items", Available: security.InstallationOnly}
 			if err := fixture.SeedLandlordPermissions(t.Context(), "example", []security.Permission{valid, invalid}); err == nil {
 				t.Fatal("invalid catalogue batch was accepted")
 			}

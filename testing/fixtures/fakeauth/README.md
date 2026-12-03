@@ -107,8 +107,12 @@ The landlord catalogue capability lets normal core permission seeders and the
 workspace shell run without an identity provider's SQL schema.
 
 Tenant installation accepts only names and owners declared in the registered
-tenant catalogue. `InstallRegistered` reads `module.Current().TenantPermissionList()`
-by default. A unit test can set `Fixture.Registered` before concurrent use.
+tenant catalogue. The provider binds its owning application before use;
+`InstallRegistered` reads that application's `module.Of(app)` registry through
+`security.Declarations` by default. `TenantOnly` (the zero value) and `Everywhere`
+enter the tenant catalogue; `InstallationOnly` does not. Missing or invalid
+registries return an error without installing or granting permissions. A unit
+test can set `Fixture.Registered` before concurrent use.
 Installation is idempotent; `grantOwner=true` grants only that tenant's owner.
 Pruning removes the selected module's definitions and grants in one realm.
 The `fakeauth`, `access`, and `tenancy` catalogues are protected from pruning.

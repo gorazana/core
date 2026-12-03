@@ -8,6 +8,7 @@ import (
 	"github.com/gorazana/core/authz"
 	"github.com/gorazana/core/contracts"
 	coresecurity "github.com/gorazana/core/contracts/security"
+	"github.com/gorazana/core/module"
 )
 
 // SeedLandlordPermissions records definitions without granting any account.
@@ -106,6 +107,23 @@ func (f *Fixture) registered() ([]coresecurity.Permission, error) {
 		return nil, nil
 	}
 	return f.Registered()
+}
+
+func (f *Fixture) registeredPermissions() ([]coresecurity.Permission, error) {
+	registry, err := module.Of(f.app)
+	if err != nil {
+		return nil, err
+	}
+	if err := registry.Err(); err != nil {
+		return nil, err
+	}
+	var permissions []coresecurity.Permission
+	for _, permission := range coresecurity.Declarations.All(registry) {
+		if permission.Available != coresecurity.InstallationOnly {
+			permissions = append(permissions, permission)
+		}
+	}
+	return permissions, nil
 }
 
 func (f *Fixture) Prunable(ctx context.Context, owner string) (contracts.PermissionPrune, error) {
