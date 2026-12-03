@@ -4,10 +4,14 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
 	"testing/fstest"
+
+	frameworkconfig "github.com/goravel/framework/config"
+	"github.com/goravel/framework/contracts/binding"
 
 	"github.com/gorazana/core/kernel/errs"
 	"github.com/gorazana/core/module"
@@ -90,8 +94,9 @@ func TestHelpArticleDeclarationPreservesTheCompleteReadFailure(t *testing.T) {
 func helpDeclaration(t *testing.T, body fs.FS) *module.Registry {
 	t.Helper()
 	app := fakes.App(t)
-	cfg := app.MakeConfig()
-	cfg.Add("core.capabilities", map[string]string{})
+	cfg := frameworkconfig.NewApplication(filepath.Join(t.TempDir(), "missing.env"))
+	cfg.Add("core", map[string]any{"capabilities": map[string]string{}})
+	app.Instance(binding.Config, cfg)
 	core := module.New([]byte(fmt.Sprintf("{\"schema\":2,\"key\":\"core\",\"package\":%q,\"version\":%q,\"core\":%q,\"title\":\"Core\",\"summary\":\"Help validation\"}", manifest.CorePackage, module.CoreVersion, "^"+module.CoreVersion)))
 	files := module.New([]byte(fmt.Sprintf("{\"schema\":2,\"key\":\"files\",\"package\":\"example.test/files\",\"version\":\"1.0.0\",\"core\":%q,\"title\":\"Files\",\"summary\":\"Help validation\"}", "^"+module.CoreVersion)))
 	registry := module.NewRegistry(core, files)
