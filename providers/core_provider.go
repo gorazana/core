@@ -14,20 +14,32 @@ import (
 	"github.com/gorazana/core/readsource"
 	"github.com/gorazana/core/resources/lang"
 	"github.com/gorazana/core/routes"
+	"github.com/gorazana/core/subjects"
 	"github.com/gorazana/core/workspace"
 )
 
 // CoreProvider owns infrastructure and the launcher registry; it deliberately
 // does not depend on identity, avoiding a cycle with modules contributing apps.
-type CoreProvider struct{}
+type CoreProvider struct {
+	// SourceDirectories authorizes installed linked-package resource roots.
+	SourceDirectories map[string]string
+}
 
 func (*CoreProvider) Relationship() binding.Relationship {
 	return binding.Relationship{
-		Bindings:     []string{contracts.WorkspaceRegistryBinding, contracts.ReadSourceRegistryBinding},
+		Bindings:     []string{"core.modules", "core.subjects", contracts.WorkspaceRegistryBinding, contracts.ReadSourceRegistryBinding},
 		Dependencies: []string{binding.Orm, binding.Route, binding.Schema, binding.Seeder},
 	}
 }
 func (*CoreProvider) Register(app foundation.Application) {
+	app.Bind("core.subjects", func(foundation.Application) (any, error) {
+		registry, err := module.Of(app)
+		if err != nil {
+			return nil, err
+		}
+		return subjects.New(registry), nil
+	})
+	app.Fresh("core.subjects")
 	// Failed SQL statements are logged as request-scoped warnings without
 	// stack traces (PERF-F2, core/database statementlog.go).
 	coredatabase.SetFailureLog(corehttp.StatementFailureLog())
