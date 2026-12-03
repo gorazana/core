@@ -4,7 +4,7 @@
 // JobDispatcher  JobDispatcherBinding   Jobs            modules that start background work
 // Outbox         OutboxBinding          Jobs            tenant writers that announce events
 // JobStatistics  JobStatisticsBinding   Jobs            Health (job failure alert rules)
-// Job types are declared with core/module.JobTypes by the module that
+// Job types are declared with jobs.Jobs by the module that
 // handles them; a module never runs another module's handler directly.
 package contracts
 
@@ -46,26 +46,6 @@ const (
 	JobConcurrencyType   = "type"   // one running execution of the type
 	JobConcurrencyTenant = "tenant" // one running execution of the type per tenant
 )
-
-// JobDefinition declares a handler. Every attempt runs with the definition's
-// timeout; a failed attempt is retried after Backoff, doubled each time and
-// capped at one hour, until MaxAttempts. Handlers must be idempotent: an
-// attempt may be repeated after a lost worker.
-type JobDefinition struct {
-	Type        string // "<module>.<name>"
-	Version     int
-	Timeout     time.Duration
-	MaxAttempts int
-	Backoff     time.Duration
-	Concurrency string
-	// Tenant jobs run inside the requesting tenant, re-entered through
-	// TenantOperations for each attempt.
-	Tenant bool
-	// Ability is rechecked for the requester before every attempt; a revoked
-	// permission fails the execution without running the handler.
-	Ability string
-	Handle  func(ctx context.Context, run JobRun) error
-}
 
 // JobRun is what a handler sees of its execution.
 type JobRun interface {
@@ -135,19 +115,6 @@ const (
 	ScheduleTenant   = "tenant"   // one run per tenant, inside it
 )
 
-// ScheduledTask is a task type a module offers on a schedule. People may
-// change only whether it runs, its time (cron) and its time zone, per
-// scope; never what it runs. The job type must be declared with
-// module.JobTypes and match the scope (tenant tasks run tenant jobs).
-type ScheduledTask struct {
-	Key      string // "<module>.<name>"
-	Job      string // job type dispatched for each due slot
-	Cron     string // default, standard five fields
-	TimeZone string // default IANA zone; "" is UTC
-	Scope    string
-	Enabled  bool // default
-}
-
 // OutboxEvent is announced by a tenant write. Payloads carry identifiers and
 // facts, never secrets.
 type OutboxEvent struct {
@@ -182,17 +149,6 @@ type DeliveredEvent struct {
 	TenantID  uint
 	Payload   json.RawMessage
 	CreatedAt time.Time
-}
-
-// EventSubscriber handles events of the given types. Delivery is at least
-// once: handlers must be idempotent, for example by keying effects on the
-// event ID. Each subscriber's delivery is recorded separately.
-type EventSubscriber struct {
-	Key string // "<module>.<name>"
-	// Types the subscriber receives; "*" receives every event (for
-	// dispatchers such as Notify's resolvers).
-	Types  []string
-	Handle func(ctx context.Context, event DeliveredEvent) error
 }
 
 // PendingOutbox is an optional owner-cutover read capability on Outbox. It reads
