@@ -79,6 +79,9 @@ func featureAllowed(app foundation.Application, ctx context.Context, key string)
 	if err := r.Err(); err != nil {
 		return false, registryUnavailable(err)
 	}
+	if _, err := r.NamedRoutes(); err != nil {
+		return false, err
+	}
 	installed := false
 	for _, binding := range app.Bindings() {
 		if name, ok := binding.(string); ok && name == contracts.EntitlementsBinding {

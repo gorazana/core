@@ -104,3 +104,11 @@ func TestFeatureResolutionFailsClosedForInvalidApplicationBindings(t *testing.T)
 		t.Fatalf("nil app = %v, %v", got, err)
 	}
 }
+
+func TestFeatureDefaultsRequireFinalizedApplicationRegistry(t *testing.T) {
+	app := fakes.App(t)
+	entitlement.Features.Add(module.For(app, "core"), entitlement.Feature{Key: "core.testing", Default: true})
+	if allowed, err := featureAllowed(app, t.Context(), "core.testing"); allowed || errs.KindOf(err) != errs.Unavailable {
+		t.Fatalf("unfinalized feature = %v, %v", allowed, err)
+	}
+}

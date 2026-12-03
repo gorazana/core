@@ -441,7 +441,13 @@ func Page(ctx contractshttp.Context, component string, props any, frame *Frame, 
 		return ctx.Response().Data(contractshttp.StatusServiceUnavailable, "text/plain; charset=utf-8", []byte("Service Unavailable"))
 	}
 	merged["urls"] = urls
-	if includesHostTenant(shell, component) {
+	includeHost, err := includesHostTenant(corefacades.App(), shell, component)
+	if err != nil {
+		MarkUnavailable(ctx, err)
+		unavailableHeaders(ctx)
+		return ctx.Response().Data(contractshttp.StatusServiceUnavailable, "text/plain; charset=utf-8", []byte("Service Unavailable"))
+	}
+	if includeHost {
 		// The signed-in tenant shell and declared branded public pages share
 		// the host's profile; landlord and unrelated public pages skip it.
 		if host := CurrentHostTenant(ctx); host != nil {
