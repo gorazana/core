@@ -125,8 +125,17 @@ dependencies. The published v0.7 migration rule bytes remain unchanged.
 ## Capability interface versions in Go
 
 `manifest.Capability.Version` changes from `string` to `manifest.APIVersion`.
-Replace string values in Go literals with their existing major and minor
-components. For example, a version of `"1.0"` becomes:
+The Go value contains integer `Major` and `Minor` fields. Preserve the existing
+interface version when replacing a string literal. Before:
+
+```go
+capability := manifest.Capability{
+    Capability: "inventory.items",
+    Version:    "1.0",
+}
+```
+
+After:
 
 ```go
 capability := manifest.Capability{
@@ -134,6 +143,32 @@ capability := manifest.Capability{
     Version:    manifest.APIVersion{Major: 1, Minor: 0},
 }
 ```
+
+Update consumers that used string operations on the field as well. Core's
+historical upgrader forms a requirement from an installed provider's strictly
+decoded capability. Before, it extracted the major component from a string:
+
+```go
+major, _, _ := strings.Cut(provider.Version, ".")
+requirement := manifest.Requirement{
+    Capability: provider.Capability,
+    Range:      "^" + major,
+}
+```
+
+After, read the typed major directly:
+
+```go
+requirement := manifest.Requirement{
+    Capability: provider.Capability,
+    Range:      fmt.Sprintf("^%d", provider.Version.Major),
+}
+```
+
+This is the same consumer change used by the historical upgrader. A provider's
+interface version `5.6` still produces `^5`, regardless of its package release.
+Callers that need the minor revision read `provider.Version.Minor` directly;
+there is no need to format the value and split it again.
 
 The JSON wire representation stays a major.minor string: `"version": "1.0"`.
 Continue reading a complete manifest with `manifest.Decode`. For an isolated
@@ -147,9 +182,15 @@ if err := json.Unmarshal(rawJSON, &version); err != nil {
 ```
 
 Here `rawJSON` contains a JSON string such as `"1.0"`, including its quotes.
-`APIVersion` validates the components when decoding and marshaling. Use its
-`Major` and `Minor` fields in Go code; the interface version remains independent
-of the package's semantic version.
+`APIVersion` validates the components when decoding and marshaling. The actual
+API has no exported `ParseAPIVersion` function or `String` method. Read `Major`
+and `Minor` for Go logic, and use `encoding/json` when exchanging the JSON string.
+
+These changes preserve the interface-version authorities described above. Core's
+target-release capability table and each installed provider's schema-2 manifest
+still supply their versions. The first schema-2 version of a package's own
+historical contract remains `1.0` under ADR-20 R6; do not reset an existing
+schema-2 version or derive an interface version from a package release.
 
 The release's `manual` rule reports this exact field change at each import of
 `github.com/gorazana/core/module/manifest`, including renamed, blank, dot and
