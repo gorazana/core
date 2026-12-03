@@ -18,7 +18,8 @@ import (
 	"text/template"
 
 	"github.com/gorazana/core/console/moduletools/catalogue"
-	"github.com/gorazana/core/module"
+	"github.com/gorazana/core/internal/modulelayout"
+	"github.com/gorazana/core/internal/packageownership"
 	gomodule "golang.org/x/mod/module"
 )
 
@@ -106,10 +107,10 @@ func targetHash(raw []byte) string { return fmt.Sprintf("sha256:%x", sha256.Sum2
 
 func checkTargetFiles(root string, owned map[string]string) error {
 	for _, name := range slices.Sorted(maps.Keys(owned)) {
-		if err := catalogue.ValidateTargetDestination(name); err != nil {
+		if err := modulelayout.ValidateTargetDestination(name); err != nil {
 			return err
 		}
-		if !ownershipHash.MatchString(owned[name]) {
+		if !packageownership.ValidHash(owned[name]) {
 			return fmt.Errorf("invalid target ownership hash for %s", name)
 		}
 		f, err := filesOpenRegular(filepath.Join(root, filepath.FromSlash(name)))
@@ -127,11 +128,6 @@ func checkTargetFiles(root string, owned map[string]string) error {
 	return nil
 }
 
-func targetPathsOverlap(a, b string) bool {
-	a, b = strings.ToLower(a), strings.ToLower(b)
-	return a == b || strings.HasPrefix(a, b+"/") || strings.HasPrefix(b, a+"/")
-}
-
 // prepareTargets checks the whole selection before the first target is written.
 // Existing ownership cannot be transferred between packages by an upgrade.
 func prepareTargets(root, appModule string, owned map[string]map[string]string, packages []TargetPackage) (map[string][]targetFile, error) {
@@ -142,7 +138,7 @@ func prepareTargets(root, appModule string, owned map[string]map[string]string, 
 		}
 		for name := range owned[key] {
 			for previous, owner := range owners {
-				if targetPathsOverlap(name, previous) {
+				if modulelayout.TargetPathsOverlap(name, previous) {
 					return nil, fmt.Errorf("target ownership overlaps between %s and %s", key, owner)
 				}
 			}
@@ -152,7 +148,7 @@ func prepareTargets(root, appModule string, owned map[string]map[string]string, 
 	plans := map[string][]targetFile{}
 	planned := map[string]string{}
 	for _, pkg := range packages {
-		if err := module.ValidateKey(pkg.Key); err != nil {
+		if err := modulelayout.ValidateKey(pkg.Key); err != nil {
 			return nil, err
 		}
 		if _, duplicate := plans[pkg.Key]; duplicate {
@@ -164,12 +160,12 @@ func prepareTargets(root, appModule string, owned map[string]map[string]string, 
 		}
 		for _, file := range files {
 			for name, owner := range owners {
-				if targetPathsOverlap(name, file.name) && (owner != pkg.Key || name != file.name) {
+				if modulelayout.TargetPathsOverlap(name, file.name) && (owner != pkg.Key || name != file.name) {
 					return nil, fmt.Errorf("target %s conflicts with %s owned by %s", file.name, name, owner)
 				}
 			}
 			for name, owner := range planned {
-				if targetPathsOverlap(name, file.name) {
+				if modulelayout.TargetPathsOverlap(name, file.name) {
 					return nil, fmt.Errorf("target %s conflicts with %s planned by %s", file.name, name, owner)
 				}
 			}
@@ -278,7 +274,7 @@ func PublishBenchTargets(root, appModule string, packages []TargetPackage) (fini
 		}
 	}
 	for key := range owned {
-		if err := module.ValidateKey(key); err != nil {
+		if err := modulelayout.ValidateKey(key); err != nil {
 			return nil, err
 		}
 	}

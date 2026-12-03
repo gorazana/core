@@ -42,7 +42,7 @@ func TestUsePreservesCompatibleCorePatch(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		writeFixture(t, root, name, strings.ReplaceAll(string(raw), "v0.6.0", "v0.6.1"))
+		writeFixture(t, root, name, strings.ReplaceAll(string(raw), "v0.7.0", "v0.7.1"))
 	}
 	var calls []string
 	if _, err := Use(context.Background(), Options{Dir: root, Kit: "react", Run: fixtureRunner(t, "npm", &calls, ""), Output: io.Discard}); err != nil {
@@ -52,7 +52,7 @@ func TestUsePreservesCompatibleCorePatch(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := requiredVersion(f, "github.com/gorazana/core"); got != "v0.6.1" {
+	if got := requiredVersion(f, "github.com/gorazana/core"); got != "v0.7.1" {
 		t.Fatalf("changed compatible Core pin: %s", got)
 	}
 }
@@ -83,7 +83,7 @@ func TestUseNormalizesOnlyLocalCorePlaceholder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := requiredVersion(after, "github.com/gorazana/core"); got != "v0.6.0" {
+	if got := requiredVersion(after, "github.com/gorazana/core"); got != "v0.7.0" {
 		t.Fatalf("local placeholder did not normalize to recorded Core publication: %s", got)
 	}
 	if replacementIdentity(after)["github.com/gorazana/core@"] != checkout+"@" {

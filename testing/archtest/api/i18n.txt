@@ -1,0 +1,6 @@
+package github.com/gorazana/core/i18n
+field Catalogue.Files io/fs.FS
+field Catalogue.Namespace string
+field-order Catalogue: Namespace, Files
+type Catalogue struct
+var Catalogues *github.com/gorazana/core/kernel/extension.Point[github.com/gorazana/core/i18n.Catalogue]
