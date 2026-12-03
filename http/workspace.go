@@ -377,7 +377,12 @@ func WorkspaceFailure(ctx contractshttp.Context, err error) contractshttp.Respon
 		return UnavailableResponse(ctx)
 	}
 	if errors.Is(err, ErrUnauthenticated) {
-		return UnauthorizedResponse(ctx, ResponseOptions{Redirect: "/login", Namespace: "auth"})
+		location, routeErr := loginLocation(facades.App())
+		if routeErr != nil {
+			ReportFailure(ctx, "Sign-in route", routeErr)
+			return UnavailableResponse(ctx)
+		}
+		return UnauthorizedResponse(ctx, ResponseOptions{Redirect: location, Namespace: "auth"})
 	}
 	return ErrorResponse(ctx, err, ResponseOptions{Redirect: "/", Namespace: "auth"})
 }

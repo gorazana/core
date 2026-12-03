@@ -3,14 +3,14 @@ package http
 import (
 	"context"
 	"encoding/json"
-	"errors"
+	"fmt"
 	nethttp "net/http"
 	"strings"
 	"testing"
 
+	contractfoundation "github.com/goravel/framework/contracts/foundation"
 	contractshttp "github.com/goravel/framework/contracts/http"
 	"github.com/goravel/framework/foundation"
-	mocksfoundation "github.com/goravel/framework/mocks/foundation"
 
 	"github.com/gorazana/core/contracts"
 )
@@ -18,16 +18,21 @@ import (
 type publicRequest struct {
 	contractshttp.ContextRequest
 	method, path string
+	browser      bool
 }
 
 func (r publicRequest) Method() string { return r.method }
 func (r publicRequest) Path() string   { return r.path }
 func (r publicRequest) Header(name string, defaults ...string) string {
 	if name == "Accept" {
+		if r.browser {
+			return "text/html"
+		}
 		return "application/json"
 	}
 	return ""
 }
+func (r publicRequest) HasSession() bool { return false }
 
 type publicContextBase = contractshttp.Context
 
@@ -47,6 +52,7 @@ type publicResponse struct {
 	status                int
 	contentType, location string
 	body                  []byte
+	headers               map[string]string
 }
 
 type publicReply struct{}
@@ -66,6 +72,27 @@ func (r *publicResponse) Json(status int, body any) contractshttp.AbortableRespo
 	data, _ := json.Marshal(body)
 	return r.Data(status, "application/json", data)
 }
+func (r *publicResponse) Header(name, value string) contractshttp.ContextResponse {
+	if r.headers == nil {
+		r.headers = map[string]string{}
+	}
+	r.headers[name] = value
+	return r
+}
+func (r *publicResponse) Status(status int) contractshttp.ResponseStatus {
+	r.status = status
+	return publicStatus{response: r}
+}
+
+type publicStatus struct {
+	contractshttp.ResponseStatus
+	response *publicResponse
+}
+
+func (r publicStatus) String(format string, args ...any) contractshttp.AbortableResponse {
+	r.response.body = []byte(fmt.Sprintf(format, args...))
+	return publicReply{}
+}
 
 type publicPagesFunc func(contractshttp.Context) (contractshttp.Response, bool)
 
@@ -73,21 +100,19 @@ func (f publicPagesFunc) Serve(ctx contractshttp.Context) (contractshttp.Respons
 	return f(ctx)
 }
 
-func publicApp(t *testing.T, pages PublicPages, identity contracts.CurrentIdentity) {
+func publicApp(t *testing.T, pages PublicPages, identity contracts.CurrentIdentity) contractfoundation.Application {
 	t.Helper()
 	old := foundation.App
-	app := mocksfoundation.NewApplication(t)
+	app := loginApplication(t, "/sign-in", "GET|HEAD", true, true)
 	foundation.App = app
 	t.Cleanup(func() { foundation.App = old })
-	var pagesErr, identityErr error
-	if pages == nil {
-		pagesErr = errors.New("not installed")
+	if pages != nil {
+		app.Instance(PublicPagesBinding, pages)
 	}
-	if identity == nil {
-		identityErr = errors.New("not installed")
+	if identity != nil {
+		app.Instance(contracts.CurrentIdentityBinding, identity)
 	}
-	app.EXPECT().Make(PublicPagesBinding).Return(pages, pagesErr).Maybe()
-	app.EXPECT().Make(contracts.CurrentIdentityBinding).Return(identity, identityErr).Maybe()
+	return app
 }
 
 type publicIdentity struct{}
@@ -120,7 +145,7 @@ func TestPublicHomeKeepsSignInWhenIdentityIsInstalled(t *testing.T) {
 	for _, method := range []string{nethttp.MethodGet, nethttp.MethodHead} {
 		response := &publicResponse{}
 		FallbackResponse(publicContext{request: publicRequest{method: method, path: "/"}, response: response})
-		if response.status != 302 || response.location != "/login" {
+		if response.status != 302 || response.location != "/sign-in" {
 			t.Fatalf("%s home = %d %q", method, response.status, response.location)
 		}
 	}
