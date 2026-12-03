@@ -56,7 +56,7 @@ func TestDecodeFinalMetadata(t *testing.T) {
 	if m.Schema != 2 || m.Key != "sample" || m.Package != "example.test/sample" || m.Version != "1.2.3" || m.Core != "^0.7" {
 		t.Fatalf("lost identity: %#v", m)
 	}
-	if !reflect.DeepEqual(m.Provides, []manifest.Capability{{Capability: "consumer.reader", Version: "1.2"}}) {
+	if !reflect.DeepEqual(m.Provides, []manifest.Capability{{Capability: "consumer.reader", Version: manifest.APIVersion{Major: 1, Minor: 2}}}) {
 		t.Fatalf("consumer-owned capability changed: %#v", m.Provides)
 	}
 	if len(m.Requires) != 2 || m.Requires[0].Optional || !m.Requires[1].Optional {
@@ -129,7 +129,7 @@ func TestDecodePreservesErrorAlongsideFinalBytes(t *testing.T) {
 	want := errors.New("last read failed")
 	for name, input := range map[string]string{
 		"complete document": sampleManifest,
-		"partial document": `{"schema": 2,`,
+		"partial document":  `{"schema": 2,`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			m, err := manifest.Decode(&finalErrorReader{data: []byte(input), err: want})
@@ -163,12 +163,11 @@ func TestValidateDoesNotMutateOrAccumulate(t *testing.T) {
 	if len(m.Provides) != 1 || len(m.Env) != 1 {
 		t.Fatal("fixture declarations were not decoded")
 	}
-	m.Key = "x"
-	m.Provides[0].Version = "latest"
-	m.Env[0].Name = "lowercase"
-	before, err := json.Marshal(m)
-	if err != nil {
-		t.Fatal(err)
+	before := decode(t, sampleManifest)
+	for _, value := range []*manifest.Manifest{&m, &before} {
+		value.Key = "x"
+		value.Provides[0].Version = manifest.APIVersion{Major: -1}
+		value.Env[0].Name = "lowercase"
 	}
 	first := manifest.Validate(m)
 	if first == nil {
@@ -183,8 +182,7 @@ func TestValidateDoesNotMutateOrAccumulate(t *testing.T) {
 	if second == nil || second.Error() != first.Error() {
 		t.Fatalf("validation changed between calls: %v then %v", first, second)
 	}
-	after, err := json.Marshal(m)
-	if err != nil || string(before) != string(after) {
-		t.Fatalf("validation mutated input: %s -> %s (%v)", before, after, err)
+	if !reflect.DeepEqual(before, m) {
+		t.Fatalf("validation mutated input: %#v -> %#v", before, m)
 	}
 }
