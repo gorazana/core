@@ -130,7 +130,7 @@ func (c *DemoSeed) Handle(ctx console.Context) (err error) {
 }
 
 type demoContribution struct {
-	owner string
+	owner  string
 	seeder database.DemoSeeder
 }
 
