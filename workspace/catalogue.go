@@ -3,8 +3,8 @@ package workspace
 import "github.com/gorazana/core/contracts"
 
 // PlaceholderAbility gates every reserved workspace. It is the general
-// workspace-access permission declared by the Access module's catalogue.
-const PlaceholderAbility = "access.dashboard.view"
+// workspace-access permission declared by Core's catalogue.
+const PlaceholderAbility = "core.home.view"
 
 // Sidebar sections used by WorkspaceApp.Section.
 const SectionPrimary = "primary"
