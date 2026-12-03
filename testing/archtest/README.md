@@ -183,25 +183,35 @@ tests must actually pass; a missing or skipped proof does not count. Regression
 fixtures cover both invalid and accepted forms, with real-loader integration
 tests for the exported companion entrypoint.
 
+## Resolved architecture decisions
+
+ADR-19 and [ADR-20 R9](../../docs/architecture/adr/20-step5-and-ports-rulings.md#r9--h-5-secret-shaped-fields-and-the-other-open-checker-items)
+settle the earlier checker conflicts:
+
+- A-1 uses the explicit kernel and block peers in `layers.yaml`. Extension points
+  live in L0 `kernel/extension`, resolving the former A-2/A-3 dependency conflict.
+- B-3 includes `units.` among the reserved owner prefixes. B-6 includes the
+  explicit `contracts/units` family required by ADR-18.
+- H-5 checks exported fields of exported L1 struct types using resolved Go types.
+  A credential name is, or ends with, `Password`, `Passphrase`, `Secret`, `Token`,
+  `Credential`, `Credentials`, `APIKey`, `AccessKey`, `SecretKey` or `PrivateKey`.
+  It is rejected only on `string`, named strings, or `[]byte` (including aliases
+  with the same Go type identity). `Key` identifiers and `Secret bool` flags pass.
+  Grouped and embedded fields remain checked individually. The separate
+  executable secret-settings transport proof is unchanged.
+- F-1 allows exactly `core.go` and `doc.go` at the repository root. F-5 still
+  requires the root's package sentence and layer in `doc.go`, as for other packages.
+- D-9's delegation predicate applies only to exported package-level functions.
+  Caller methods, including provider `Boot` and lifecycle hooks, are outside that
+  predicate; a package-level delegate to a method is still checked.
+
+These corrections do not add baseline entries or allow-list exemptions.
+
 ## Questions requiring architecture decisions
 
 The current implementation enforces the written rules without broad exemptions.
-These conflicts remain visible for the affected implementation steps:
+These additional D-9 questions are outside ADR-20 R9's resolved caller scope:
 
-- A-1 does not enumerate permitted same-layer peers; `layers.yaml` starts with no
-  cross-package peer exemptions.
-- A-2/A-3 forbid the L0/L1 imports of `module/extension` prescribed for subject and
-  port points elsewhere in the target architecture.
-- ADR-18 explicitly adds `contracts/units`; B-6 says eight port families and B-3
-  does not list the `units.` binding prefix. The explicit family is included, while
-  the binding-prefix question remains open.
-- H-5's literal field-name rule conflicts with the proposed public `Secret` and
-  `Key` metadata fields in some target definitions.
-- F-1's root `core.go` restriction and F-5's package `doc.go` requirement need a
-  clarified root-package convention.
-- D-9's package-level function predicate is explicit; should it also reject
-  exported caller methods, including framework lifecycle hooks such as a
-  provider's `Boot`? Method callees of package-level delegates are already checked.
 - D-9 names forwarding packages without defining an additional AST shape beyond
   cross-package aliases and delegates. Should direct variable/constant reexports
   also count, and how should they be distinguished from owned protocol constants?

@@ -83,6 +83,34 @@ func TestNameRulesBindingConstantsAndSQLTables(t *testing.T) {
 	}
 }
 
+func TestNameRulesUnitsBindingOwner(t *testing.T) {
+	for _, tc := range []struct {
+		name, value string
+		want        bool
+	}{
+		{"units_owner", `"units.directory"`, false},
+		{"units_constant_expression", `"units." + "directory"`, false},
+		{"existing_core_owner", `"core.directory"`, false},
+		{"foreign_owner", `"custom.directory"`, true},
+		{"lookalike_owner", `"unitsx.directory"`, true},
+		{"prefixed_owner", `"xunits.directory"`, true},
+		{"singular_owner", `"unit.directory"`, true},
+		{"wrong_case", `"Units.directory"`, true},
+		{"missing_separator", `"units"`, true},
+		{"empty_name", `"units."`, true},
+		{"empty_owner", `".directory"`, true},
+		{"empty_binding", `""`, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			a := parseFixture(t, map[string]string{
+				"contracts/units/directory.go": "package units\nconst DirectoryBinding = " + tc.value + "\n",
+			}, true)
+			a.checkNames()
+			assertABFRule(t, a, "B-3", tc.want)
+		})
+	}
+}
+
 func TestNameRulesDoNotMistakeStructFieldsForModuleLists(t *testing.T) {
 	a := parseFixture(t, map[string]string{"module/config.go": "package module\ntype Config struct{ Name string }; var value = Config{Name:\"native\"}\n"}, true)
 	a.checkNames()
