@@ -10,6 +10,7 @@ import (
 
 	access "github.com/goravel/framework/auth/access"
 	contractsaccess "github.com/goravel/framework/contracts/auth/access"
+	"github.com/goravel/framework/contracts/binding"
 	"github.com/goravel/framework/contracts/config"
 	contractfoundation "github.com/goravel/framework/contracts/foundation"
 	contractshttp "github.com/goravel/framework/contracts/http"
@@ -55,13 +56,16 @@ type pageApp struct {
 
 func (pageApp) MakeConfig() config.Config        { return testConfig{} }
 func (a pageApp) MakeGate() contractsaccess.Gate { return a.gate }
-func (pageApp) Make(key any) (any, error) {
+func (a pageApp) Make(key any) (any, error) {
 	switch key {
 	case corecontracts.TranslatorBinding:
 		return testTranslator{}, nil
 	case corecontracts.LocaleResolverBinding:
 		return testLocales{}, nil
 	default:
+		if a.Application != nil {
+			return a.Application.Make(key)
+		}
 		return nil, fmt.Errorf("binding %v is not installed in test", key)
 	}
 }
@@ -92,7 +96,7 @@ func TestActualCoreInertiaPageAlwaysSendsAnAtomicSnapshot(t *testing.T) {
 	a.config.Component = "kit/DescribedPage"
 	previousApp, previousInertia := foundation.App, inertiafacades.Inertia()
 	manager := goravelinertia.NewInertiaManager(goravelinertia.NewAdapter(petaki.New("http://localhost", "app", "test-build")), "http://localhost", "test-build")
-	foundation.App = pageApp{}
+	foundation.App = pageApp{Application: a.app}
 	inertiafacades.RegisterInertia(manager)
 	t.Cleanup(func() { foundation.App = previousApp; inertiafacades.RegisterInertia(previousInertia) })
 	// Use the actual corehttp.Page bridge and actual Goravel/Petaki manager.
@@ -212,7 +216,7 @@ func historyAdapter(t *testing.T) *Adapter {
 	a.config.Component = "kit/DescribedPage"
 	previousApp, previousInertia := foundation.App, inertiafacades.Inertia()
 	manager := goravelinertia.NewInertiaManager(goravelinertia.NewAdapter(petaki.New("http://localhost", "app", "test-build")), "http://localhost", "test-build")
-	foundation.App = pageApp{}
+	foundation.App = pageApp{Application: a.app}
 	inertiafacades.RegisterInertia(manager)
 	t.Cleanup(func() { foundation.App = previousApp; inertiafacades.RegisterInertia(previousInertia) })
 	return a
@@ -399,19 +403,17 @@ func TestHistoryHintDoesNotAuthorizeOrSelectIdentity(t *testing.T) {
 }
 
 func TestDefaultAdapterUsesActualRequestGateAndPreservesFailures(t *testing.T) {
-	cfg, registry := fixture(t, ui.Policy{Permission: "access.members.read"})
-	a, err := New(cfg)
+	cfg, app := fixture(t, ui.Policy{Permission: "access.members.read"})
+	a, err := New(app, cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := a.Compile(registry); err != nil {
+	if err := a.Compile(); err != nil {
 		t.Fatal(err)
 	}
 	a.access.enabled = func(context.Context, string) bool { return true }
 	gate := access.NewGate(context.Background())
-	previousApp := foundation.App
-	foundation.App = pageApp{gate: gate}
-	t.Cleanup(func() { foundation.App = previousApp })
+	app.Instance(binding.Gate, gate)
 	for _, mode := range []string{"allow", "deny", "unavailable"} {
 		ctx := request(t)
 		ctx.request.origin.Header.Set("If-None-Match", "*")
@@ -447,5 +449,43 @@ func TestPageDoesNotAttachSuccessfulDataWhenShellBecomesUnavailable(t *testing.T
 	render(t, a.Page(ctx, selection(), memberData{Rows: []member{}}, ui.Controls{}, nil, nil))
 	if ctx.response.recorder.Code != 503 {
 		t.Fatalf("shell outage became success: %d", ctx.response.recorder.Code)
+	}
+}
+
+type missingPageRegistryApp struct {
+	pageApp
+	lookups int
+	cancel  context.CancelFunc
+}
+
+func (app *missingPageRegistryApp) Make(key any) (any, error) {
+	if key == "core.modules" {
+		app.lookups++
+		// Bound an erroneous recursive error-render path so the test can report it.
+		if app.lookups > 1 {
+			app.cancel()
+		}
+		return nil, errors.New("fixture registry unavailable")
+	}
+	return app.pageApp.Make(key)
+}
+
+func TestCorePageRegistryFailureReturnsOnceWithoutSuccessfulProps(t *testing.T) {
+	a := historyAdapter(t)
+	ctx := request(t)
+	ctx.request.origin.Header.Set("X-Inertia", "true")
+	base, cancel := context.WithCancel(ctx.base)
+	defer cancel()
+	ctx.base = base
+	previous := foundation.App
+	failed := &missingPageRegistryApp{pageApp: pageApp{Application: a.app}, cancel: cancel}
+	foundation.App = failed
+	t.Cleanup(func() { foundation.App = previous })
+	render(t, corehttp.Page(ctx, "kit/DescribedPage", map[string]string{"private": "must-not-render"}, nil))
+	if failed.lookups != 1 {
+		t.Fatalf("registry failure recursively rendered another page: %d reads", failed.lookups)
+	}
+	if ctx.response.recorder.Code != 503 || strings.Contains(ctx.response.recorder.Body.String(), "must-not-render") || ctx.response.recorder.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("registry failure response = %d %s", ctx.response.recorder.Code, ctx.response.recorder.Body)
 	}
 }

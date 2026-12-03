@@ -172,3 +172,22 @@ func TestRegistryFinalEnablementFailsClosedForInvalidService(t *testing.T) {
 		t.Fatal("errored service resolution enabled a module")
 	}
 }
+
+func TestRegistryFinalEnablementRequiresFinalization(t *testing.T) {
+	r := NewRegistry(finalModule("alpha"))
+	app := newFinalApp()
+	Bind(app, r)
+	for _, owner := range []string{"core", "alpha"} {
+		if r.Enabled(context.Background(), owner) {
+			t.Errorf("unfinalized registry enabled %s", owner)
+		}
+	}
+	if err := r.Finalize(); err != nil {
+		t.Fatal(err)
+	}
+	for _, owner := range []string{"core", "alpha"} {
+		if !r.Enabled(context.Background(), owner) {
+			t.Errorf("finalized registry disabled %s without an entitlement provider", owner)
+		}
+	}
+}
