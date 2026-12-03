@@ -1,4 +1,6 @@
 core.audit
+core.events
+core.listeners
 core.notifications
 core.references
 core.search
