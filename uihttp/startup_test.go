@@ -17,12 +17,24 @@ import (
 	"github.com/gorazana/core/ui"
 )
 
+func uiBootApplication(t *testing.T) foundation.Application {
+	t.Helper()
+	app := fakes.App(t)
+	modules := module.NewRegistry()
+	module.Bind(app, modules)
+	modules.Providers(app.MakeConfig())
+	if err := modules.Err(); err != nil {
+		t.Fatal(err)
+	}
+	return app
+}
+
 func TestUIConfigurationIsApplicationLocal(t *testing.T) {
 	cfg, _ := fixture(t, ui.Policy{Permission: "access.members.read"})
 	for _, component := range []string{"first/Kit", "second/Kit"} {
 		t.Run(component, func(t *testing.T) {
 			t.Parallel()
-			app := fakes.App(t)
+			app := uiBootApplication(t)
 			router := &testRoute{}
 			app.Instance(binding.Route, router)
 			selected := cfg
@@ -64,7 +76,7 @@ func TestUIConfigurationIsApplicationLocal(t *testing.T) {
 
 func TestUIConfigureRejectsDuplicateWithoutReplacingApplicationState(t *testing.T) {
 	cfg, _ := fixture(t, ui.Policy{Permission: "access.members.read"})
-	app := fakes.App(t)
+	app := uiBootApplication(t)
 	if err := Configure(app, cfg); err != nil {
 		t.Fatal(err)
 	}
@@ -134,7 +146,7 @@ func TestUIFinalizeRequiresConfigurationOnlyForDescribedModules(t *testing.T) {
 	if err := Finalize(described); errs.KindOf(err) != errs.Invalid {
 		t.Fatalf("described application without configuration = %v", err)
 	}
-	if err := Finalize(fakes.App(t)); errs.KindOf(err) != errs.Unavailable {
+	if err := Finalize(uiBootApplication(t)); errs.KindOf(err) != errs.Unavailable || !errs.Is(err, "core.modules.unavailable") {
 		t.Fatalf("unfinalized module registry accepted: %v", err)
 	}
 }
