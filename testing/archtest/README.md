@@ -44,6 +44,26 @@ adding a replacement entry. H-6 remains advisory.
 P-7 enforces the production import boundary for `core/internal/*` and
 `core/testing/*`; it does not impose a deprecated-symbol transition policy.
 
+Package manifests are decoded by `module/manifest.Decode`, with the same strict
+schema-2 wire and value rules as runtime metadata. Schema 1 is an input only to
+`upgrade-package`. Ownership evidence comes from final point item types, including
+`security.Permission`, `ui.RouteKey.Route` and `database.ScopedMigration.Up`.
+Scoped migration checks follow explicit callback literals, named callbacks and
+literal collections; computed registrations require an observed contract test.
+The protocol snapshot records actual schema creation in migration code and typed
+scoped callbacks, rather than removed table metadata declarations.
+
+P-4 counts provider instances in statically declared `Module.Providers()` slices
+and direct `module.New` arguments. Unused receiver declarations are not providers;
+two instances of one type remain two claims. Computed, written or escaped source
+inventories need an observed provider/manifest contract test. ADR-21 also requires
+an own cross-provider capability dependency in `requires`, except when the same
+provider binds it, and each `Integrates()` name in optional `requires`. Two-way
+parity compares all requirements with dependencies and integration gates. The
+checker does not infer an installed application's external capability universe
+or filter unknown framework/private bindings; that classification remains a
+separate static-checker decision.
+
 D-9 checks production source in the mechanism rules' existing scope: deprecation
 markers, aliases of another core package's type, and exported package-level
 functions that only call another exported core function with their unchanged

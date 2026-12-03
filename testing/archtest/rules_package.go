@@ -40,6 +40,7 @@ func (a *audit) checkPackage() {
 		a.packageCalls(f, s)
 		a.packageScopedModels(f, s)
 	}
+	a.packageProviderChecks(s)
 	a.packageParity(s)
 	a.packageEvents(s)
 	if s.permissions && !s.manifest.required["security.permissions"] {
@@ -132,27 +133,13 @@ func packageValueImport(f *sourceFile, imp string) bool {
 }
 
 func (a *audit) packageDeclarations(f *sourceFile, s *packageEvidence) {
-	ast.Inspect(f.ast, func(n ast.Node) bool {
-		if spec, ok := n.(*ast.ValueSpec); ok {
-			for i, name := range spec.Names {
-				if i < len(spec.Values) {
-					s.values[f.pkg.PkgPath+"."+name.Name] = packageValue{file: f, expr: spec.Values[i]}
-				}
-			}
-		}
-		return true
-	})
+	packageValues(f, s)
 	for _, d := range f.ast.Decls {
 		fn, ok := d.(*ast.FuncDecl)
 		if !ok || fn.Body == nil {
 			continue
 		}
-		if fn.Name.Name == "Relationship" {
-			a.packageRelationship(f, fn, s)
-		}
-		if strings.Contains(f.path, "migrations/") {
-			packageMigrationTables(f, fn, s)
-		}
+		packageMigrationTables(f, fn, s)
 		if fn.Recv != nil && len(fn.Recv.List) == 1 {
 			receiver := packageQualified(f, fn.Recv.List[0].Type)
 			if value, ok := packageReturnString(f, fn); ok {
@@ -192,11 +179,7 @@ func (a *audit) packageDeclarations(f *sourceFile, s *packageEvidence) {
 			s.events[value] = packageEvent{file: f, node: lit, payload: payload, typed: present, known: known}
 		}
 		if kind == "listener" {
-			field := "Events"
-			if packageLiteralType(f, lit) == packageCorePath+"/contracts.EventSubscriber" {
-				field = "Types"
-			}
-			values, complete := packageStringList(f, fields[field])
+			values, complete := packageStringList(f, fields["Events"])
 			if !complete {
 				a.add("P-6", f, lit, "computed listener events need a catalogue contract test")
 			}
@@ -211,18 +194,8 @@ func (a *audit) packageDeclarations(f *sourceFile, s *packageEvidence) {
 func packageRegistrationField(f *sourceFile, lit *ast.CompositeLit) (string, string) {
 	q := strings.TrimPrefix(packageLiteralType(f, lit), packageCorePath+"/")
 	switch q {
-	case "contracts.PermissionDefinition":
-		return "Name", "permission"
 	case "contracts/security.Permission":
 		return "Name", "permission"
-	case "contracts.JobDefinition":
-		return "Type", "job"
-	case "contracts.ScheduledTask":
-		return "Key", "job"
-	case "contracts.SettingDefinition":
-		return "Key", "setting"
-	case "contracts.EventSubscriber":
-		return "Key", "listener"
 	case "events.Definition":
 		return "Name", "event"
 	case "events.Listener":
@@ -231,8 +204,12 @@ func packageRegistrationField(f *sourceFile, lit *ast.CompositeLit) (string, str
 		return "Name", "job"
 	case "contracts/settings.Definition":
 		return "Key", "setting"
-	case "module.UIRoute":
-		return "Name", "route"
+	case "contracts/entitlement.Feature":
+		return "Key", "feature"
+	case "ui.HelpItem":
+		return "Key", "help"
+	case "ui.RouteKey":
+		return "Route", "route"
 	case "contracts.ReadSourceSchema":
 		return "SourceID", "source"
 	case "contracts/audit.Type", "contracts/notify.Type", "contracts/search.Provider":
@@ -438,6 +415,58 @@ func packageString(f *sourceFile, expr ast.Expr) (string, bool) {
 		return s, err == nil
 	}
 	return "", false
+}
+
+func packageValueKey(f *sourceFile, expr ast.Expr) string {
+	var identifier *ast.Ident
+	switch value := ast.Unparen(expr).(type) {
+	case *ast.Ident:
+		identifier = value
+	case *ast.SelectorExpr:
+		identifier = value.Sel
+	}
+	if identifier != nil && f.pkg.TypesInfo != nil {
+		if object := f.pkg.TypesInfo.ObjectOf(identifier); object != nil && object.Pkg() != nil {
+			return object.Pkg().Path() + "." + object.Name() + "@" + strconv.Itoa(int(object.Pos()))
+		}
+	}
+	return packageQualified(f, expr)
+}
+
+func packageSchemaCreate(f *sourceFile, call *ast.CallExpr) bool {
+	sel, ok := call.Fun.(*ast.SelectorExpr)
+	if !ok || sel.Sel.Name != "Create" && sel.Sel.Name != "CreateIfNotExists" {
+		return false
+	}
+	if f.pkg.TypesInfo != nil {
+		if object := f.pkg.TypesInfo.Uses[sel.Sel]; object != nil {
+			fn, ok := object.(*types.Func)
+			return ok && fn.Pkg() != nil && fn.Pkg().Path() == "github.com/goravel/framework/contracts/database/schema"
+		}
+	}
+	// Syntax-only fixtures have no imported method object. Production audits
+	// are fully type checked by loadAudit before reaching this rule.
+	return true
+}
+
+func packageFunctionReference(f *sourceFile, expr ast.Expr) bool {
+	var identifier *ast.Ident
+	switch value := ast.Unparen(expr).(type) {
+	case *ast.Ident:
+		identifier = value
+	case *ast.SelectorExpr:
+		identifier = value.Sel
+	}
+	if identifier == nil {
+		return false
+	}
+	if f.pkg.TypesInfo != nil {
+		if object := f.pkg.TypesInfo.ObjectOf(identifier); object != nil {
+			_, function := object.(*types.Func)
+			return function
+		}
+	}
+	return identifier.Obj == nil || identifier.Obj.Kind == ast.Fun
 }
 
 func packageStringList(f *sourceFile, expr ast.Expr) ([]string, bool) {
