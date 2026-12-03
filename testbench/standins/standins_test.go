@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/gorazana/core/contracts"
+	"github.com/gorazana/core/contracts/security"
 	kernelscope "github.com/gorazana/core/kernel/scope"
 )
 
@@ -23,7 +24,7 @@ func TestOnlyDeclaredPermissionsBelongToOneIdentity(t *testing.T) {
 			t.Fatalf("%+v: %v %v", c, got, err)
 		}
 	}
-	if err := f.SeedLandlordPermissions(t.Context(), []contracts.PermissionDefinition{{Name: "invoices.items.edit", Module: "invoices"}}); err != nil {
+	if err := f.SeedLandlordPermissions(t.Context(), "invoices", []security.Permission{{Name: "invoices.items.edit"}}); err != nil {
 		t.Fatal(err)
 	}
 	if allowed, _ := f.Allows(t.Context(), UserID, "invoices.items.edit"); allowed {

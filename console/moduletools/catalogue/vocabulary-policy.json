@@ -2,38 +2,6 @@
   "schema": 1,
   "exceptions": [
     {
-      "module": "access",
-      "language": "fr",
-      "key": "ask_for_a_new_invitation",
-      "rule": "industry.guest",
-      "sha256": "f054bb1d44a57f6e10fd027f901752b26ec698d3da27e63a65b2e87198bc7fb1",
-      "reason": "Invité is the ordinary participle describing a person who sent an account invitation."
-    },
-    {
-      "module": "access",
-      "language": "fr",
-      "key": "event_user_invited",
-      "rule": "industry.guest",
-      "sha256": "e480fe312a34fc2c8238571c364c65f73e967fca252cace7b073ef8a9dd0338e",
-      "reason": "Invité describes an account invitation event, not an industry-specific guest role."
-    },
-    {
-      "module": "access",
-      "language": "fr",
-      "key": "mail_invite_body",
-      "rule": "industry.guest",
-      "sha256": "0640fb37678c7c76314d037a919f883df0bc0b652b9af5ba1dd57d1a0b037d1f",
-      "reason": "Invité is the ordinary participle in an account invitation email; {name} remains the supplied record/product name."
-    },
-    {
-      "module": "access",
-      "language": "fr",
-      "key": "mail_invite_subject",
-      "rule": "industry.guest",
-      "sha256": "c47f06857fc1853f624764a4261d9b6cde28817887e40db9a1b258adf36320ec",
-      "reason": "Invité is the ordinary participle in an account invitation email subject; {name} remains the supplied record/product name."
-    },
-    {
       "module": "calendar",
       "language": "en",
       "key": "audience_organisation",
@@ -45,65 +13,9 @@
       "module": "calendar",
       "language": "en",
       "key": "audiences_help",
-      "rule": "industry.guest",
-      "sha256": "c1e99b5654b957269909112dcf0b4a25d0f97949c9ba33fd5e02dd9c74803eb6",
-      "reason": "Describes Directory entity audiences and actual people invited to an event; guest is an event attendee, not industry vocabulary for a product tenant."
-    },
-    {
-      "module": "calendar",
-      "language": "en",
-      "key": "audiences_help",
       "rule": "tenantLabelPlural",
       "sha256": "c1e99b5654b957269909112dcf0b4a25d0f97949c9ba33fd5e02dd9c74803eb6",
       "reason": "Describes Directory entity audiences and actual people invited to an event; guest is an event attendee, not industry vocabulary for a product tenant."
-    },
-    {
-      "module": "calendar",
-      "language": "en",
-      "key": "error_directory",
-      "rule": "industry.guest",
-      "sha256": "bff179e70664b6d92c4b63644bb29334d22103b6dcc5495b5d10254e89033bb1",
-      "reason": "Refers to actual calendar event invitees and their audience selectors backed by the people directory."
-    },
-    {
-      "module": "calendar",
-      "language": "en",
-      "key": "error_guests",
-      "rule": "industry.guest",
-      "sha256": "9ce925b9e71418caa0d012fe3cb9fc2acd7925026ba8aa600437a74719773486",
-      "reason": "Validates actual calendar event invitees selected from the people directory."
-    },
-    {
-      "module": "calendar",
-      "language": "en",
-      "key": "error_too_many",
-      "rule": "industry.guest",
-      "sha256": "148aad9139d28f86292bf682c4f7f65f802ddd7c38a6be1b91008ab27ae35feb",
-      "reason": "Limits the number of people invited to a calendar event."
-    },
-    {
-      "module": "calendar",
-      "language": "en",
-      "key": "guests",
-      "rule": "industry.guest",
-      "sha256": "3c8e0fde6fcc71e03103f055350e7243ca6f76448aa18b944a5a1e775c5ebbcd",
-      "reason": "Labels actual people selected by PersonPicker or displayed in an event attendee list."
-    },
-    {
-      "module": "calendar",
-      "language": "en",
-      "key": "series_editor_guest_restore",
-      "rule": "industry.guest",
-      "sha256": "daaa5d6bb03ed621dec9c0024038e9ce62fa8597f9c2c0a2c136862a7d93c5ff",
-      "reason": "Describes restoring selections of people invited to a recurring calendar event."
-    },
-    {
-      "module": "calendar",
-      "language": "en",
-      "key": "visibility_help",
-      "rule": "industry.guest",
-      "sha256": "4ce22744f072f2927b23f832d5b4a1fe7e7fbe07af595030241ef6c3a6938cc8",
-      "reason": "Explains visibility for people invited to the calendar event."
     },
     {
       "module": "calendar",
@@ -117,89 +29,9 @@
       "module": "calendar",
       "language": "fr",
       "key": "audiences_help",
-      "rule": "industry.guest",
-      "sha256": "a153e56c3937d956bb53f083fa1310edcac45967842db2b4c84e7a62d0d1cbbe",
-      "reason": "Describes Directory entity audiences and actual people invited to an event; guest is an event attendee, not industry vocabulary for a product tenant."
-    },
-    {
-      "module": "calendar",
-      "language": "fr",
-      "key": "audiences_help",
       "rule": "tenantLabelPlural",
       "sha256": "a153e56c3937d956bb53f083fa1310edcac45967842db2b4c84e7a62d0d1cbbe",
       "reason": "Describes Directory entity audiences and actual people invited to an event; guest is an event attendee, not industry vocabulary for a product tenant."
-    },
-    {
-      "module": "calendar",
-      "language": "fr",
-      "key": "error_directory",
-      "rule": "industry.guest",
-      "sha256": "591fccfd74bc10a8295d958332cae8a9b29aefef006a3e4a3e95dc442f34151b",
-      "reason": "Refers to actual calendar event invitees and their audience selectors backed by the people directory."
-    },
-    {
-      "module": "calendar",
-      "language": "fr",
-      "key": "error_guests",
-      "rule": "industry.guest",
-      "sha256": "2f8b44464d4ffbda97af4d51a999f40221f1b8f1679e7e108258e72873384797",
-      "reason": "Validates actual calendar event invitees selected from the people directory."
-    },
-    {
-      "module": "calendar",
-      "language": "fr",
-      "key": "error_no_account",
-      "rule": "industry.guest",
-      "sha256": "ba5c7ca28eb4bfed6ac8aab2d8b893aac1be259d8fa517ccafcb440946093c38",
-      "reason": "Invitée is the ordinary participle for inviting a person to a calendar event, not a hospitality role."
-    },
-    {
-      "module": "calendar",
-      "language": "fr",
-      "key": "error_too_many",
-      "rule": "industry.guest",
-      "sha256": "d44422d0df52e2653ef95d67b5333aaee604d5a20db3db8bc9b297a56e6396ce",
-      "reason": "Limits the number of people invited to a calendar event."
-    },
-    {
-      "module": "calendar",
-      "language": "fr",
-      "key": "guests",
-      "rule": "industry.guest",
-      "sha256": "ea68f511d4431af098795ed759333b4d120a4b499a365f8476f48bd1724d4ab5",
-      "reason": "Labels actual people selected by PersonPicker or displayed in an event attendee list."
-    },
-    {
-      "module": "calendar",
-      "language": "fr",
-      "key": "notice_invited_body",
-      "rule": "industry.guest",
-      "sha256": "4d24e771746dccd399f1a925dee5397745fcdb2755921a0f25876bae772748ef",
-      "reason": "Invité is the ordinary participle in an event invitation notice."
-    },
-    {
-      "module": "calendar",
-      "language": "fr",
-      "key": "notice_series_invited_body",
-      "rule": "industry.guest",
-      "sha256": "dd37ba19ea826520193e8c0bebd55a0f6377d141f2bfc126beb133cb31846d9c",
-      "reason": "Invité is the ordinary participle in a recurring-event invitation notice."
-    },
-    {
-      "module": "calendar",
-      "language": "fr",
-      "key": "series_editor_guest_restore",
-      "rule": "industry.guest",
-      "sha256": "9a7604db5cb43cc78f509406eaa548fcb3c13634d0b4af6311f3c050689b5909",
-      "reason": "Describes restoring selections of people invited to a recurring calendar event."
-    },
-    {
-      "module": "calendar",
-      "language": "fr",
-      "key": "visibility_help",
-      "rule": "industry.guest",
-      "sha256": "d0a165e9081535dff580610ace63ca3a9a56a9f4f042c26840a48d47f13f81b8",
-      "reason": "Explains visibility for people invited to the calendar event."
     },
     {
       "module": "cms",
@@ -496,14 +328,6 @@
       "rule": "developer.tenant",
       "sha256": "8b2df91492a4bc0dffa92c175342abeeeb15fc72195c678ab9fdcdf47eb3cfe5",
       "reason": "Exact developer command identifier artisan tenant:migrate; renaming it would make the documented command incorrect."
-    },
-    {
-      "module": "tenancy",
-      "language": "fr",
-      "key": "owner_invited",
-      "rule": "industry.guest",
-      "sha256": "3140df2289bd2a15326dba54b1f212ae7b8f7b47e5c767fe9ffbd6ce3031b240",
-      "reason": "Invité labels the owner account invitation status mapped from status invited, not an industry-specific guest role."
     },
     {
       "module": "tenancy",

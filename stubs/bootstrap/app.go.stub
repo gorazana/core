@@ -12,10 +12,10 @@ import (
 	"github.com/gorazana/core/console"
 	"github.com/gorazana/core/console/moduletools/setup"
 	coredatabase "github.com/gorazana/core/database"
-	"starter/app/facades"
 	"github.com/gorazana/core/module"
 	"github.com/gorazana/core/target"
 	"github.com/gorazana/core/uihttp"
+	"starter/app/facades"
 	"starter/config"
 )
 
@@ -30,42 +30,61 @@ func Setup() contractsfoundation.ApplicationBuilder {
 // runners are created. Its zero options preserve ordinary web startup. Client
 // targets open a remote application and must not create a local backend.
 func SetupFor(options target.Options) contractsfoundation.ApplicationBuilder {
-	if err := options.Validate(); err != nil {
-		panic(err)
+	registry := module.NewRegistry(Modules()...)
+	if err := options.Validate(registry); err != nil {
+		fail(err)
 	}
-	if options.Mode == target.Client {
-		panic("client target must not create the local application")
+	if err := requireEmbedded(registry, options); err != nil {
+		fail(err)
 	}
 	builder := foundation.Setup().
-		WithRouting(module.RegisterRoutes).
+		WithPaths(func(paths contractsconfiguration.Paths) {
+			paths.App("core").Facades("app/facades").Database("core/database").
+				Migrations("core/database/migrations").Routes("core/routes").Resources("core/resources")
+			if err := options.ApplyPaths(registry, paths); err != nil {
+				fail(err)
+			}
+		}).
+		WithConfig(func() {
+			// Module code runs later. Nothing here may log with a non-empty context:
+			// registry.Providers must publish the sensitive key exclusions first.
+			config.Boot()
+			if err := options.ApplyConfiguration(facades.App()); err != nil {
+				fail(err)
+			}
+			prepareSQLite()
+		}).
+		WithProviders(func() []contractsfoundation.ServiceProvider {
+			app := facades.App()
+			module.Bind(app, registry)
+			if err := configureUI(app); err != nil {
+				fail(err)
+			}
+			providers := registry.Providers(facades.Config())
+			// Stop before any provider Register. Providers has collected selection,
+			// sensitive-key and owner-bound Configure problems into this one error.
+			if err := registry.Err(); err != nil {
+				fail(err)
+			}
+			return append(frameworkProviders(), providers...)
+		}).
+		WithRouting(routing).
+		WithMiddleware(Middleware).
 		WithCallback(func() {
-			module.Finalize()
-			if err := uihttp.Finalize(); err != nil {
-				panic(err)
+			if err := registry.Finalize(); err != nil {
+				fail(err)
+			}
+			if err := uihttp.Finalize(facades.App()); err != nil {
+				fail(err)
 			}
 			refuseProductionCommand()
 		}).
-		WithMiddleware(Middleware).
-		WithPaths(func(paths contractsconfiguration.Paths) {
-			paths.
-				App("core").
-				Facades("app/facades").
-				Database("core/database").
-				Migrations("core/database/migrations").
-				Routes("core/routes").
-				Resources("core/resources")
-			if err := options.ApplyPaths(paths); err != nil {
-				panic(err)
-			}
-		}).
-		WithProviders(Providers).
-		WithConfig(func() { configureFor(options) }).
 		WithCommandsFilter(CommandsFilter)
 	if !options.IsWeb() {
 		builder.WithRunners(func() []contractsfoundation.Runner {
 			runners, err := target.JobRunners(facades.App())
 			if err != nil {
-				panic(err)
+				fail(err)
 			}
 			return runners
 		})
@@ -73,43 +92,41 @@ func SetupFor(options target.Options) contractsfoundation.ApplicationBuilder {
 	return builder
 }
 
-// configure resets the startup registry with "core" and the module owners,
-// loads configuration and runs each module's pre-provider framework setup.
-func configure() {
-	configureFor(target.Options{})
-}
-
-func configureFor(options target.Options) {
-	modules := Modules()
-	c, err := module.Collect(modules, nil)
-	if err != nil {
-		panic(err)
+// requireEmbedded reads the validated manifest mode before foundation.Setup can
+// create a backend. A client entry point opens its remote application itself.
+func requireEmbedded(registry *module.Registry, options target.Options) (err error) {
+	if options.IsWeb() {
+		return nil
 	}
-	module.Reset(c.Owners...)
-	uihttp.Reset()
-	module.Current().SetDescriptors(modules)
-	module.Current().SetModules(module.DescribeModules(modules))
-	if err := module.Current().CollectUIDescriptions(modules); err != nil {
-		panic(err)
+	defer func() {
+		if recover() != nil {
+			err = fmt.Errorf("target %s mode %q cannot be read", options.Name, options.Mode)
+		}
+	}()
+	descriptor, exists := registry.Module(options.Name)
+	if !exists {
+		return fmt.Errorf("target %s is not installed", options.Name)
 	}
-	// Retained tables of removed modules stay known to the tenant store.
-	module.Current().RetiredTables(RetiredModules()...)
-	module.Current().PurgedTables(PurgedTables()...)
-	if err := module.Current().Validate(); err != nil {
-		panic(err)
-	}
-	facades.GuardConfigWrites(module.Current().ConfigWriteClaim)
-	config.Boot()
-	config.ConfigureLogContext(c.LogContextExclusions)
-	if err := options.ApplyConfiguration(facades.Config()); err != nil {
-		panic(err)
-	}
-	prepareSQLite()
-	for _, m := range modules {
-		if configurer, ok := m.(module.Configurer); ok {
-			configurer.Configure()
+	metadata := descriptor.Manifest()
+	if metadata.Target != nil {
+		for _, mode := range metadata.Target.Modes {
+			if mode.Name != options.Mode {
+				continue
+			}
+			for _, capability := range mode.Capabilities {
+				if capability == string(target.Embedded) {
+					return nil
+				}
+			}
 		}
 	}
+	return fmt.Errorf("target %s mode %q must not create the local application without app.embedded", options.Name, options.Mode)
+}
+
+// fail prints joined boot problems without dropping any cause.
+func fail(err error) {
+	fmt.Fprintln(os.Stderr, err)
+	os.Exit(1)
 }
 
 // prepareSQLite gives the configured SQLite database its directory before the
@@ -133,12 +150,7 @@ func prepareSQLite() {
 // key:generate, …) are not registered. Goravel runs it once at Build, after
 // WithConfig, so configuration is loaded.
 func CommandsFilter() []string {
-	modules := Modules()
-	names := make([]string, 0, len(modules))
-	for _, m := range modules {
-		names = append(names, m.Name())
-	}
-	filter := console.CommandsFilter(facades.Config().GetString("app.env"), names)
+	filter := console.CommandsFilter(facades.Config().GetString("app.env"), ModuleKeys())
 	return console.FreshCheckoutFilter(filter, setup.FreshCheckout(path.Base()))
 }
 

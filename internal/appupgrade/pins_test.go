@@ -16,7 +16,7 @@ func TestUpgradeFutureMinorCannotChangeRequiredToolchainPins(t *testing.T) {
 			f.target.version = "v0.7.0"
 			put(t, f.target.dir, "go.mod", "module "+corePath+"\ngo "+test.goVersion+"\n"+test.toolchain+"require "+framework+" "+test.frameworkVersion+"\n")
 			before := get(t, f.root, "go.mod")
-			err := f.invoke(t, f.target.version, false, nil)
+			err := f.invoke(t, f.target.version, false)
 			if err == nil || !strings.Contains(err.Error(), "Go 1.26.11") || !strings.Contains(err.Error(), "Goravel v1.18.0") {
 				t.Fatalf("pin drift not explained: %v", err)
 			}

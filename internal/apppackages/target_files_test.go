@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gorazana/core/console/moduletools/catalogue"
 	"github.com/gorazana/core/internal/packageownership"
+	"github.com/gorazana/core/module/manifest"
 )
 
 func targetFixture(t *testing.T, f *packageFixture) string {
@@ -21,23 +21,7 @@ func targetFixture(t *testing.T, f *packageFixture) string {
 		t.Fatal(err)
 	}
 	manifestFile := filepath.Join(dir, "module.json")
-	raw, err := os.ReadFile(manifestFile)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var manifest catalogue.Manifest
-	if err := json.Unmarshal(raw, &manifest); err != nil {
-		t.Fatal(err)
-	}
-	manifest.Kind = "target"
-	manifest.Target.Files = []catalogue.TargetFile{
-		{Source: "native.go.stub", Destination: "cmd/native/main.go", Template: true},
-		{Source: "task.stub", Destination: "Taskfile.native.yml", Template: true},
-	}
-	raw, err = json.Marshal(manifest)
-	if err != nil {
-		t.Fatal(err)
-	}
+	raw := []byte(`{"schema":2,"key":"native","package":"github.com/gorazana/native","version":"0.4.0","core":"^0.8.0","title":"Native","summary":"Native target","kind":"target","target":{"files":[{"source":"native.go.stub","destination":"cmd/native/main.go","template":true},{"source":"task.stub","destination":"Taskfile.native.yml","template":true}],"modes":[{"name":"client","capabilities":["device"]}]}}`)
 	if err := os.Chmod(manifestFile, 0644); err != nil {
 		t.Fatal(err)
 	}
@@ -179,12 +163,12 @@ func TestTargetUpgradeRemovesObsoleteOwnedFileAndProtectsHostReferences(t *testi
 	if err != nil {
 		t.Fatal(err)
 	}
-	var manifest catalogue.Manifest
-	if err := json.Unmarshal(raw, &manifest); err != nil {
+	metadata, err := manifest.Decode(bytes.NewReader(raw))
+	if err != nil {
 		t.Fatal(err)
 	}
-	manifest.Target.Files[1].Destination = "Taskfile.desktop.yml"
-	raw, _ = json.Marshal(manifest)
+	metadata.Target.Files[1].Destination = "Taskfile.desktop.yml"
+	raw, _ = json.Marshal(metadata)
 	if err := os.WriteFile(manifestFile, raw, 0644); err != nil {
 		t.Fatal(err)
 	}
@@ -217,7 +201,7 @@ func TestBenchTargetPublicationCommitRollbackAndFailedMetadataWrite(t *testing.T
 		if err != nil {
 			t.Fatal(err)
 		}
-		finish, err := PublishBenchTargets(f.app, "example.com/myapp", []TargetPackage{{Key: "native", Dir: pkg.Dir, Kind: pkg.Manifest.Kind, Target: pkg.Manifest.Target}})
+		finish, err := PublishBenchTargets(f.app, "example.com/myapp", []TargetPackage{{Dir: pkg.Dir, Manifest: pkg.Manifest}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -246,38 +230,11 @@ func TestBenchTargetPublicationCommitRollbackAndFailedMetadataWrite(t *testing.T
 	if err := os.Symlink(t.TempDir(), filepath.Join(f.app, ".gorazana")); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := PublishBenchTargets(f.app, "myapp", []TargetPackage{{Key: "native", Dir: pkg.Dir, Kind: pkg.Manifest.Kind, Target: pkg.Manifest.Target}}); err == nil {
+	if _, err := PublishBenchTargets(f.app, "myapp", []TargetPackage{{Dir: pkg.Dir, Manifest: pkg.Manifest}}); err == nil {
 		t.Fatal("accepted metadata symlink")
 	}
 	if _, err := os.Stat(filepath.Join(f.app, "cmd/native/main.go")); !os.IsNotExist(err) {
 		t.Fatalf("target changed on metadata failure: %v", err)
-	}
-}
-
-func TestTargetAppDataIdentityIsStableBoundedAndDistinguishesModules(t *testing.T) {
-	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "id.stub"), []byte("{{.AppID}}"), 0644); err != nil {
-		t.Fatal(err)
-	}
-	pkg := TargetPackage{Key: "native", Dir: dir, Kind: "target", Target: catalogue.Target{Files: []catalogue.TargetFile{{Source: "id.stub", Destination: "build/native/id", Template: true}}}}
-	seen := map[string]string{}
-	for _, module := range []string{"myapp", "example.com/foo/bar", "example.com/foo.bar", "example.com/" + strings.Repeat("long/", 40) + "app"} {
-		files, err := renderTarget(pkg, module)
-		if err != nil {
-			t.Fatal(err)
-		}
-		id := string(files[0].data)
-		if len(id) > 128 || len(id) == 0 || strings.ContainsAny(id, "/\\:") {
-			t.Fatalf("invalid app data identity %q", id)
-		}
-		if previous, duplicate := seen[id]; duplicate {
-			t.Fatalf("%s and %s share app data identity %s", module, previous, id)
-		}
-		again, err := renderTarget(pkg, module)
-		if err != nil || string(again[0].data) != id {
-			t.Fatalf("unstable app data identity: %v", err)
-		}
-		seen[id] = module
 	}
 }
 

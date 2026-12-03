@@ -15,6 +15,7 @@ func fixtureBench(t *testing.T) string {
 	t.Helper()
 	app := t.TempDir()
 	put(t, app, "go.mod", "module example.com/bench\n")
+	benchLinkedLockFixture(t, app)
 	put(t, app, "bootstrap/modules.go", bare)
 	put(t, app, standins.MarkerName, standins.MarkerValue)
 	return app
@@ -70,6 +71,7 @@ func TestAutomaticFixturesAreReplacedByRealProviders(t *testing.T) {
 func TestFixturesNeverAddedToAnUnmarkedApp(t *testing.T) {
 	app := t.TempDir()
 	put(t, app, "go.mod", "module example.com/bench\n")
+	benchLinkedLockFixture(t, app)
 	put(t, app, "bootstrap/modules.go", bare)
 	consumer := dependencyFixture(t, "invoices", "finance")
 	put(t, consumer, "module.json", `{"key":"invoices","defaultGroup":"finance","requires":{"bindings":["security.current_identity"]}}`)

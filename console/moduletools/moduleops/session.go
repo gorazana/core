@@ -28,7 +28,7 @@ import (
 // ownedFiles are the product files the commands may rewrite. All of them are
 // restored together on failure.
 var ownedFiles = []string{
-	"bootstrap/modules.go", "bootstrap/retired.go", "tsconfig.json", "tygo.yaml",
+	"bootstrap/modules.go", "bootstrap/retired.go", "bootstrap/package_paths.generated.go", "tsconfig.json", "tygo.yaml",
 	".env.example", "modules.lock.json", loadtestImports, glyphStyles, coreRoutes, catalogue.ModulesDocPath,
 	catalogue.ProductLabelsPath,
 }
@@ -47,7 +47,7 @@ const glyphStyles = "core/resources/styles/glyphs.generated.css"
 
 // optionalFile reports owned files a product may lack.
 func optionalFile(name string) bool {
-	return name == ".env.example" || name == "bootstrap/retired.go" || name == loadtestImports || name == glyphStyles || name == coreRoutes ||
+	return name == ".env.example" || name == "bootstrap/retired.go" || name == "bootstrap/package_paths.generated.go" || name == loadtestImports || name == glyphStyles || name == coreRoutes ||
 		name == catalogue.ModulesDocPath || name == catalogue.ProductLabelsPath
 }
 

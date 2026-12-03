@@ -16,7 +16,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gorazana/core/internal/corecompat"
 	"github.com/gorazana/core/internal/upgradepkg"
 	"github.com/gorazana/core/module/manifest"
 	"golang.org/x/mod/sumdb/dirhash"
@@ -35,13 +34,13 @@ func TestPackageManifestAuthoritiesRealGo(t *testing.T) {
 			const providerVersion = "v31.9.0"
 			const table = "{\n  \"schema\": 1, \"release\": \"v0.8.0\",\n  \"capabilities\": [{\"name\":\"core.clock\",\"version\":\"7.4\",\"previous_names\":[]}]\n}\n"
 			const provider = `{"schema":2,"key":"directory","package":"example.test/directory/v31","version":"31.9.0","core":"^0.8.0","title":"Directory","summary":"A separate interface authority.","provides":[{"capability":"directory.people","version":"5.6"}]}` + "\n"
-			coreMod := "module " + corecompat.ModulePath + "\n\ngo 1.26.11\n"
+			coreMod := "module " + manifest.CorePackage + "\n\ngo 1.26.11\n"
 			providerMod := "module " + providerPath + "\n\ngo 1.26.11\n"
-			writeManifestProxyModule(t, proxy, corecompat.ModulePath, "v0.7.0", map[string]string{
+			writeManifestProxyModule(t, proxy, manifest.CorePackage, "v0.7.0", map[string]string{
 				"go.mod":                            coreMod,
 				"module/manifest/capabilities.json": strings.ReplaceAll(strings.ReplaceAll(table, "v0.8.0", "v0.7.0"), "7.4", "2.1"),
 			})
-			writeManifestProxyModule(t, proxy, corecompat.ModulePath, "v0.8.0", map[string]string{
+			writeManifestProxyModule(t, proxy, manifest.CorePackage, "v0.8.0", map[string]string{
 				"go.mod": coreMod, "module/manifest/capabilities.json": table,
 			})
 			proxyProvider := provider
@@ -55,7 +54,7 @@ func TestPackageManifestAuthoritiesRealGo(t *testing.T) {
 			})
 			seed := t.TempDir()
 			writeReleaseTestFile(t, filepath.Join(seed, "go.mod"), "module example.test/cacheseed\n\ngo 1.26.11\n")
-			command := exec.Command(realGo, "mod", "download", "-json", corecompat.ModulePath+"@v0.7.0", providerPath+"@"+providerVersion)
+			command := exec.Command(realGo, "mod", "download", "-json", manifest.CorePackage+"@v0.7.0", providerPath+"@"+providerVersion)
 			command.Dir = seed
 			if output, err := command.CombinedOutput(); err != nil {
 				t.Fatalf("populate installed module cache: %v\n%s", err, output)
@@ -66,7 +65,7 @@ func TestPackageManifestAuthoritiesRealGo(t *testing.T) {
 			if err := os.Mkdir(root, 0700); err != nil {
 				t.Fatal(err)
 			}
-			mod := "// Preserve this source formatting.\nmodule " + packagePath + "\n\ngo 1.26.11\n\nrequire (\n\t" + corecompat.ModulePath + " v0.7.0\n\t" + providerPath + " " + providerVersion + "\n)\n"
+			mod := "// Preserve this source formatting.\nmodule " + packagePath + "\n\ngo 1.26.11\n\nrequire (\n\t" + manifest.CorePackage + " v0.7.0\n\t" + providerPath + " " + providerVersion + "\n)\n"
 			providerDir := filepath.Join(cache, filepath.FromSlash(providerPath)+"@"+providerVersion)
 			if replacement {
 				providerDir = filepath.Join(workspace, "directory")
@@ -85,7 +84,7 @@ func TestPackageManifestAuthoritiesRealGo(t *testing.T) {
 			}
 			// Keep an older valid checksum. Resolving the current graph must
 			// add its v0.7.0 checksum to stage.sum, never to this source file.
-			sum := corecompat.ModulePath + " v0.6.0/go.mod " + modHash + "\n\n"
+			sum := manifest.CorePackage + " v0.6.0/go.mod " + modHash + "\n\n"
 			raw, err := os.ReadFile(filepath.Join("testdata", "upgrades", "schema1", "module.json"))
 			if err != nil {
 				t.Fatal(err)
@@ -160,7 +159,7 @@ func assertManifestGoCommands(t *testing.T, file, root, sourceMod, sourceSum str
 		t.Fatalf("commands did not share one private stage.mod: %#v", calls)
 	}
 	for i, want := range [][]string{
-		{"mod", "download", "-json", "-modfile=" + modFile, corecompat.ModulePath + "@v0.8.0"},
+		{"mod", "download", "-json", "-modfile=" + modFile, manifest.CorePackage + "@v0.8.0"},
 		{"list", "-m", "-json", "-mod=mod", "-modfile=" + modFile, "all"},
 	} {
 		if !slices.Equal(calls[i].Args, want) || calls[i].Dir != root || calls[i].Work != "off" || calls[i].Toolchain != "local" || calls[i].Flags != "" {

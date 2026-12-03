@@ -13,6 +13,7 @@ func TestBenchTargetUsesAppModuleAndRestoresTargetsOnFailure(t *testing.T) {
 	for _, fail := range []bool{false, true} {
 		app := t.TempDir()
 		put(t, app, "go.mod", "module example.com/myapp\n")
+		benchLinkedLockFixture(t, app)
 		put(t, app, "bootstrap/modules.go", bare)
 		dir := dependencyFixture(t, "native", "platform")
 		put(t, dir, "module.json", `{"key":"native","defaultGroup":"platform","kind":"target","ui":{"react":[]},"target":{"files":[{"source":"main.stub","destination":"cmd/native/main.go","template":true}]}}`)

@@ -15,8 +15,8 @@ import (
 )
 
 func checkModuleRegistryBootAndMigrationLifecycle(t *testing.T, app foundation.Application) {
-	hasTenancy := featuretest.ModuleInstalled("tenancy")
-	hasDefender := featuretest.ModuleInstalled("access")
+	hasTenancy := featuretest.ModuleInstalled(app, "tenancy")
+	hasDefender := featuretest.ModuleInstalled(app, "access")
 	registered, err := module.Current().MigrationList()
 	if err != nil {
 		t.Fatal(err)
@@ -90,7 +90,7 @@ func checkModuleRegistryBootAndMigrationLifecycle(t *testing.T, app foundation.A
 	if hasTenancy {
 		routeKeys = append(routeKeys, "GET /admin/tenants")
 	}
-	if featuretest.ModuleInstalled("documentation") {
+	if featuretest.ModuleInstalled(app, "documentation") {
 		routeKeys = append(routeKeys, "GET /documentation/templates")
 	}
 	for _, key := range routeKeys {
@@ -185,10 +185,10 @@ func checkTenantRegistryForeignKeyOrder(t *testing.T, app foundation.Application
 			t.Fatalf("non-idempotent %s: %v", m.Signature, err)
 		}
 	}
-	if featuretest.ModuleInstalled("access") && foreignKeys == 0 {
+	if featuretest.ModuleInstalled(app, "access") && foreignKeys == 0 {
 		t.Fatal("no foreign key metadata inspected")
 	}
-	if featuretest.ModuleInstalled("access") {
+	if featuretest.ModuleInstalled(app, "access") {
 		requireIndexes(t, app, map[string][]string{
 			"member_role_user": {"tenant_id", "user_id"}, "member_permission_user": {"tenant_id", "user_id"}, "member_permission_role": {"tenant_id", "role_id"},
 		})

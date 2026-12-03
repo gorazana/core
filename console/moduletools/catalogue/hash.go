@@ -4,8 +4,11 @@ import (
 	"crypto/sha256"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
+	"unicode"
 )
 
 // HashFiles hashes only the supplied module-relative source inventory. Callers
@@ -77,4 +80,79 @@ func plainDirectories(directory string) error {
 		}
 		directory = parent
 	}
+}
+
+type inventorySymlinkError struct{ relative string }
+
+func (err *inventorySymlinkError) Error() string {
+	return fmt.Sprintf("refusing symlink at %s", err.relative)
+}
+
+func inventoryRoot(root string) (string, error) {
+	if root == "" {
+		return "", fmt.Errorf("inventory root is empty")
+	}
+	absolute, err := filepath.Abs(root)
+	if err != nil {
+		return "", err
+	}
+	if err := plainDirectories(absolute); err != nil {
+		return "", err
+	}
+	return absolute, nil
+}
+
+// inventoryPathInfo checks each component before any read follows it. root has
+// already been checked by inventoryRoot; relative paths use portable slash form.
+func inventoryPathInfo(root, relative string) (fs.FileInfo, error) {
+	if !portableRelativePath(relative) {
+		return nil, fmt.Errorf("inventory path %q must be relative to the root", relative)
+	}
+	parts := strings.Split(relative, "/")
+	var info fs.FileInfo
+	for i := range parts {
+		prefix := strings.Join(parts[:i+1], "/")
+		var err error
+		info, err = os.Lstat(filepath.Join(root, filepath.FromSlash(prefix)))
+		if err != nil {
+			return nil, fmt.Errorf("inspect %s: %w", prefix, err)
+		}
+		if info.Mode()&os.ModeSymlink != 0 {
+			return nil, &inventorySymlinkError{prefix}
+		}
+		if i < len(parts)-1 && !info.IsDir() {
+			return nil, fmt.Errorf("inventory parent %s is not a directory", prefix)
+		}
+	}
+	return info, nil
+}
+
+// readInventoryFile is shared by filesystem-only catalogue checks. Its errors
+// contain paths and reasons, never file contents or environment values.
+func readInventoryFile(root, relative string) ([]byte, error) {
+	absolute, err := inventoryRoot(root)
+	if err != nil {
+		return nil, err
+	}
+	info, err := inventoryPathInfo(absolute, relative)
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() {
+		return nil, fmt.Errorf("inventory file %s is not a regular file", relative)
+	}
+	directory, err := os.OpenRoot(absolute)
+	if err != nil {
+		return nil, err
+	}
+	defer directory.Close()
+	return directory.ReadFile(filepath.FromSlash(relative))
+}
+
+func portableRelativePath(name string) bool {
+	return name != "." && fs.ValidPath(name) && !strings.ContainsAny(name, `\:`) && strings.IndexFunc(name, unicode.IsControl) < 0
+}
+
+func generatedTypeScript(name string) bool {
+	return strings.HasSuffix(name, ".generated.ts")
 }

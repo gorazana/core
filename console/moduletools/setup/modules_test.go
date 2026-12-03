@@ -16,12 +16,12 @@ func menuCatalogue() ModuleCatalogue {
 	return ModuleCatalogue{
 		Base: []string{"access", "files", "jobs", "notifications", "settings"},
 		Offers: []ModuleOffer{
-			{Key: "health", Installed: true, Title: "Health", Area: "platform", Group: "platform", DefaultGroup: "platform", Requires: []string{"jobs"}},
-			{Key: "messages", Installed: true, Title: "Messages", Area: "collaboration", Group: "collaboration", DefaultGroup: "collaboration", Requires: []string{"files", "jobs", "notifications", "settings"}},
-			{Key: "directory", Installed: true, Title: "Directory", Area: "records", Group: "records", DefaultGroup: "records", Requires: []string{"access"}},
-			{Key: "reports", Installed: true, Title: "Reports", Area: "records", Group: "records", DefaultGroup: "records", Requires: []string{"directory"}},
-			{Key: "tasks", Installed: true, Title: "Tasks", Area: "work", Group: "collaboration", DefaultGroup: "collaboration", Requires: []string{}},
-			{Key: "cms", Installed: true, Title: "Pages", Area: "content", Group: "content", DefaultGroup: "content", Demo: []string{"CmsDemoSeeder"}},
+			{Key: "health", Installed: true, Title: "Health", Group: "platform", DefaultGroup: "platform", Requires: []string{"jobs"}},
+			{Key: "messages", Installed: true, Title: "Messages", Group: "collaboration", DefaultGroup: "collaboration", Requires: []string{"files", "jobs", "notifications", "settings"}},
+			{Key: "directory", Installed: true, Title: "Directory", Group: "records", DefaultGroup: "records", Requires: []string{"access"}},
+			{Key: "reports", Installed: true, Title: "Reports", Group: "records", DefaultGroup: "records", Requires: []string{"directory"}},
+			{Key: "tasks", Installed: true, Title: "Tasks", Group: "collaboration", DefaultGroup: "collaboration", Requires: []string{}},
+			{Key: "cms", Installed: true, Title: "Pages", Group: "content", DefaultGroup: "content", Demo: []string{"CmsDemoSeeder"}},
 		},
 		Profiles: []modulecatalogue.Profile{{Schema: 1, Key: "sample", Title: "Sample", Summary: "Synthetic.", DefaultVariant: "small",
 			Variants: []modulecatalogue.ProfileVariant{
@@ -31,7 +31,7 @@ func menuCatalogue() ModuleCatalogue {
 				{Key: "reports", Mark: "required", Reason: "Dashboards."},
 				{Key: "messages", Mark: "recommended", Reason: "Talk."},
 				{Key: "tasks", Mark: "optional", Reason: "Follow-ups.", Variants: map[string]string{"large": "required"}},
-				{Key: "rosters", Mark: "required", Reason: "Shifts.", Area: "hr"}},
+				{Key: "rosters", Mark: "required", Reason: "Shifts."}},
 			Labels: map[string]map[string]modulecatalogue.LabelValue{"reports.labels.report": {"*": {En: "Summary"}}},
 			Packs:  []modulecatalogue.ProfilePack{{Key: "sample.codes", UsedBy: []string{"reports"}}, {Key: "sample.demo", UsedBy: []string{}, Demo: true}}}},
 	}

@@ -55,10 +55,6 @@ func Config() config.Config {
 	return corefacades.Config()
 }
 
-func ConfigFor(owner string) config.Config {
-	return corefacades.ConfigFor(owner)
-}
-
 func Crypt() crypt.Crypt {
 	return corefacades.Crypt()
 }
@@ -73,10 +69,6 @@ func Event() event.Instance {
 
 func Gate(ctx ...http.Context) access.Gate {
 	return corefacades.Gate(ctx...)
-}
-
-func GuardConfigWrites(policy func(owner, key string) (claim string, err error)) {
-	corefacades.GuardConfigWrites(policy)
 }
 
 func Hash() hash.Hash {

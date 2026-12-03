@@ -78,7 +78,7 @@ func (r *Report) Write(out io.Writer, asJSON bool) error {
 // mention a module without depending on it.
 func referenceExempt(name string) bool {
 	switch name {
-	case "bootstrap/modules.go", "bootstrap/retired.go", "modules.lock.json", "tsconfig.json", "tygo.yaml",
+	case "bootstrap/modules.go", "bootstrap/retired.go", "bootstrap/package_paths.generated.go", "modules.lock.json", "tsconfig.json", "tygo.yaml",
 		".env.example", "package-lock.json", loadtestImports, glyphStyles:
 		return true
 	}

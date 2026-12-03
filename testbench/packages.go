@@ -17,6 +17,8 @@ import (
 	"github.com/gorazana/core/internal/apppackages"
 	"github.com/gorazana/core/internal/corecompat"
 	"github.com/gorazana/core/internal/modulelayout"
+	coremodule "github.com/gorazana/core/module"
+	"github.com/gorazana/core/module/manifest"
 	"github.com/gorazana/core/testbench/standins"
 	"golang.org/x/mod/modfile"
 	"golang.org/x/mod/module"
@@ -78,7 +80,7 @@ func readPackage(dir string) (localPackage, error) {
 		if err := json.Unmarshal(value, &p.Core); err != nil || strings.TrimSpace(p.Core) == "" {
 			return p, fmt.Errorf("%s/module.json: core must be a non-empty version range", p.dir)
 		}
-		if err := corecompat.Validate(p.Core); err != nil {
+		if _, err := coremodule.ParseRange(p.Core); err != nil {
 			return p, fmt.Errorf("%s/module.json: %w", p.dir, err)
 		}
 	}
@@ -89,14 +91,16 @@ func readPackage(dir string) (localPackage, error) {
 	if err := metadata.ValidateTarget(p.Kind, p.Target); err != nil {
 		return p, fmt.Errorf("%s/module.json: %w", p.dir, err)
 	}
-	if err = modulelayout.ValidateKey(p.Key); err != nil {
+	if err = manifest.CheckKey(p.Key); err != nil {
 		return p, fmt.Errorf("%s/module.json: %w", p.dir, err)
 	}
-	if err = modulelayout.ValidateGroup(p.Group); err != nil {
-		return p, fmt.Errorf("%s/module.json: %w", p.dir, err)
+	if p.Group != "" {
+		if err = manifest.CheckGroup(p.Group); err != nil {
+			return p, fmt.Errorf("%s/module.json: %w", p.dir, err)
+		}
 	}
 	for _, key := range p.Requires.Modules {
-		if err = modulelayout.ValidateKey(key); err != nil {
+		if err = manifest.CheckKey(key); err != nil {
 			return p, fmt.Errorf("%s/module.json requires.modules: %w", p.dir, err)
 		}
 	}
@@ -235,8 +239,19 @@ func addPackages(app string, dirs []string, execute executor) (err error) {
 		return err
 	}
 	defer func() { file.Close(); os.Remove(guard) }()
+	appModule, err := modulePath(app)
+	if err != nil {
+		return err
+	}
+	linkedLock, err := readBenchLinkedLock(app, appModule)
+	if err != nil {
+		return err
+	}
 	selected, ordered, err := selectPackages(app, dirs)
 	if err != nil {
+		return err
+	}
+	if err := linkedLock.check(app, selected); err != nil {
 		return err
 	}
 	for _, p := range ordered {
@@ -267,10 +282,6 @@ func addPackages(app string, dirs []string, execute executor) (err error) {
 	if err != nil {
 		return err
 	}
-	appModule, err := modulePath(app)
-	if err != nil {
-		return err
-	}
 	targetPackages := make([]apppackages.TargetPackage, 0, len(ordered))
 	for _, p := range ordered {
 		if p.fixture {
@@ -278,7 +289,7 @@ func addPackages(app string, dirs []string, execute executor) (err error) {
 		}
 		targetPackages = append(targetPackages, apppackages.TargetPackage{Key: p.Key, Dir: p.dir, Kind: p.Kind, Target: p.Target})
 	}
-	finishFiles, err := apppackages.WatchBenchFiles(app, "go.mod", "go.sum", "bootstrap/modules.go", standins.ConfigName, "tygo.yaml", "tsconfig.json", "core/resources", "public/build", "public/site.webmanifest", "vitest.setup.ts")
+	finishFiles, err := apppackages.WatchBenchFiles(app, "go.mod", "go.sum", "modules.lock.json", "bootstrap/modules.go", "bootstrap/package_paths.generated.go", standins.ConfigName, "tygo.yaml", "tsconfig.json", "core/resources", "public/build", "public/site.webmanifest", "vitest.setup.ts")
 	if err != nil {
 		return err
 	}
@@ -306,6 +317,9 @@ func addPackages(app string, dirs []string, execute executor) (err error) {
 		if err = links.install(app, p); err != nil {
 			return err
 		}
+		if err = linkedLock.record(app, p); err != nil {
+			return err
+		}
 		version := "v0.0.0"
 		if _, major, ok := module.SplitPathVersion(p.mod); ok && major != "" {
 			version = strings.TrimLeft(major, "./") + ".0.0"
@@ -313,7 +327,10 @@ func addPackages(app string, dirs []string, execute executor) (err error) {
 		if err = run(execute, app, "go", "mod", "edit", "-require="+p.mod+"@"+version, "-replace="+p.mod+"="+p.dir); err != nil {
 			return err
 		}
-		fmt.Printf("Linked %s as modules/%s/%s\n", p.mod, p.Group, p.Key)
+		fmt.Printf("Linked %s as %s\n", p.mod, filepath.ToSlash(filepath.Join("modules", p.Group, p.Key)))
+	}
+	if err = linkedLock.write(); err != nil {
+		return err
 	}
 	if !bytes.Equal(src, updated) {
 		if err = writeModules(modules, updated); err != nil {

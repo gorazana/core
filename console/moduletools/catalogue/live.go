@@ -9,13 +9,16 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"unicode/utf8"
+
+	"github.com/gorazana/core/module/manifest"
 )
 
 // DescribeLive compiles the target source in a fresh process. Metadata boot
 // uses isolated synthetic local storage, not the product's operational stores.
-// This verifies registrations; it does not certify deployment credentials or
-// external services. The Go build may populate its ordinary external cache.
-func DescribeLive(ctx context.Context, root string) ([]Manifest, error) {
+// The child returns declared manifests; observed registrations need their own
+// evidence. The Go build may populate its ordinary external cache.
+func DescribeLive(ctx context.Context, root string) ([]manifest.Manifest, error) {
 	temporary, err := os.MkdirTemp("", "starter-module-describe-")
 	if err != nil {
 		return nil, err
@@ -49,15 +52,25 @@ func DescribeLive(ctx context.Context, root string) ([]Manifest, error) {
 	if err != nil {
 		// Strict decoding remains detailed for direct source readers, but its
 		// errors can quote child-provided field names or invalid values.
-		return nil, fmt.Errorf("fresh module:describe returned invalid registration metadata; child output is omitted because it may contain configuration values")
+		return nil, fmt.Errorf("fresh module:describe returned invalid declared metadata; child output is omitted because it may contain configuration values")
 	}
 	return descriptions, nil
 }
 
 // DecodeDescriptions requires one JSON array with strictly valid, uniquely
 // keyed manifests. Successful parsing is separate from live/file parity.
-func DecodeDescriptions(reader io.Reader) ([]Manifest, error) {
-	decoder := json.NewDecoder(reader)
+func DecodeDescriptions(reader io.Reader) ([]manifest.Manifest, error) {
+	if reader == nil {
+		return nil, fmt.Errorf("live module descriptions reader is nil")
+	}
+	input, err := io.ReadAll(reader)
+	if err != nil {
+		return nil, fmt.Errorf("read live module descriptions: %w", err)
+	}
+	if !utf8.Valid(input) {
+		return nil, fmt.Errorf("live module descriptions must be valid UTF-8")
+	}
+	decoder := json.NewDecoder(bytes.NewReader(input))
 	var raw []json.RawMessage
 	if err := decoder.Decode(&raw); err != nil {
 		return nil, fmt.Errorf("decode live module descriptions: %w", err)
@@ -69,17 +82,17 @@ func DecodeDescriptions(reader io.Reader) ([]Manifest, error) {
 	if err := decoder.Decode(&trailing); err != io.EOF {
 		return nil, fmt.Errorf("live module descriptions must contain one JSON document")
 	}
-	result, keys := []Manifest{}, map[string]bool{}
+	result, keys := []manifest.Manifest{}, map[string]bool{}
 	for _, item := range raw {
-		manifest, err := DecodeManifest(bytes.NewReader(item))
+		declaration, err := manifest.Decode(bytes.NewReader(item))
 		if err != nil {
 			return nil, err
 		}
-		if keys[manifest.Key] {
-			return nil, fmt.Errorf("live export repeats module %q", manifest.Key)
+		if keys[declaration.Key] {
+			return nil, fmt.Errorf("live export repeats module %q", declaration.Key)
 		}
-		keys[manifest.Key] = true
-		result = append(result, manifest)
+		keys[declaration.Key] = true
+		result = append(result, declaration)
 	}
 	return result, nil
 }

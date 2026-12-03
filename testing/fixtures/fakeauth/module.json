@@ -1,43 +1,45 @@
 {
-  "schema": 1,
+  "schema": 2,
   "key": "fakeauth",
-  "area": "identity",
-  "version": "0.4.0",
+  "package": "github.com/gorazana/core/testdata/fakeauth",
+  "version": "0.8.0",
+  "core": "^0.8.0",
   "title": "Synthetic identity fixture",
   "summary": "Synthetic in-memory identity fixture for disposable testbench applications.",
-  "defaultGroup": "identity",
-  "starter": ">=0.4.0",
-  "requires": {"modules": [], "bindings": ["goravel.config"]},
-  "enhances": {"modules": [], "bindings": []},
-  "conflicts": [],
-  "provides": {
-    "bindings": [
-      "fakeauth.fixture",
-      "security.current_identity",
-      "security.landlord_accounts",
-      "security.permission_checker",
-      "security.tenant_accounts",
-      "security.tenant_permissions",
-      "workspace.actors"
-    ],
-    "corePorts": []
-  },
-  "runtimeRequires": [],
-  "configRoot": "fakeauth",
-  "env": [{"name": "FAKEAUTH_TEST_ONLY", "default": "0", "required": false, "secret": false}],
-  "settings": [],
-  "permissions": [],
-  "tables": {"landlord": [], "tenant": []},
-  "migrations": {"landlord": [], "tenant": []},
-  "seeders": {"required": [], "demo": []},
-  "routes": {"web": [], "api": [], "admin": []},
-  "launcher": [],
-  "icons": [],
-  "catalogue": "fakeauth",
-  "registries": {"jobTypes": [], "auditTypes": [], "features": [], "scheduledTasks": [], "sequences": []},
-  "licences": [],
-  "legacyNames": ["workspace.actors"],
-  "vocabulary": "neutral",
-  "data": {"retainable": false},
-  "ui": {"react": []}
+  "provides": [
+    {
+      "capability": "fakeauth.fixture",
+      "version": "1.0"
+    },
+    {
+      "capability": "security.current_identity",
+      "version": "1.0"
+    },
+    {
+      "capability": "security.landlord_accounts",
+      "version": "1.0"
+    },
+    {
+      "capability": "security.permission_checker",
+      "version": "1.0"
+    },
+    {
+      "capability": "security.tenant_accounts",
+      "version": "1.0"
+    },
+    {
+      "capability": "security.tenant_permissions",
+      "version": "1.0"
+    },
+    {
+      "capability": "workspace.actors",
+      "version": "1.0"
+    }
+  ],
+  "env": [
+    {
+      "name": "FAKEAUTH_TEST_ONLY",
+      "default": "0"
+    }
+  ]
 }

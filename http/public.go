@@ -31,7 +31,12 @@ func FallbackResponse(ctx contractshttp.Context) contractshttp.Response {
 	request := ctx.Request()
 	if request.Path() == "/" && (request.Method() == nethttp.MethodGet || request.Method() == nethttp.MethodHead) {
 		if _, installed := resolveIdentity(); installed {
-			return ctx.Response().Redirect(nethttp.StatusFound, "/login")
+			location, err := loginLocation(facades.App())
+			if err != nil {
+				ReportFailure(ctx, "Sign-in route", err)
+				return UnavailableResponse(ctx)
+			}
+			return ctx.Response().Redirect(nethttp.StatusFound, location)
 		}
 		var body []byte
 		if request.Method() == nethttp.MethodGet {

@@ -185,12 +185,9 @@ func checkAliasFree(file *ast.File, importPath, alias string) error {
 
 // AddComposition registers a module in bootstrap/modules.go: it imports
 // importPath as "<key>module" and adds one "<key>module.Module()" line at
-// the end of the list, after every module already there, so the base modules
-// always come first and modules added together keep the order they were
-// added in (catalogue plan section 5, module:add step 4). Every module it
-// requires (aliases "<required>module") must already be listed, so the
-// composition stays in dependency order. Every other line is kept.
-func AddComposition(source []byte, importPath, key string, requires []string) ([]byte, error) {
+// the end of the list. Existing activation order and every other line are
+// kept. The registry determines capability dependency order at runtime.
+func AddComposition(source []byte, importPath, key string) ([]byte, error) {
 	parsed, err := parseComposition(source)
 	if err != nil {
 		return nil, err
@@ -200,15 +197,6 @@ func AddComposition(source []byte, importPath, key string, requires []string) ([
 		return nil, err
 	}
 	elements := parsed.list.Elts
-	listed := map[string]bool{}
-	for _, element := range elements {
-		listed[descriptorAlias(element)] = true
-	}
-	for _, required := range requires {
-		if !listed[required+"module"] {
-			return nil, fmt.Errorf("composition: %s requires %s, which bootstrap/modules.go does not activate", key, required)
-		}
-	}
 	if len(elements) == 0 {
 		// Nothing to follow: the descriptor goes before the closing brace.
 		at := parsed.fset.Position(parsed.list.Rbrace).Offset

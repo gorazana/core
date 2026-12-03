@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 )
 
@@ -17,7 +18,11 @@ func Schema() ([]byte, error) {
 	}
 	schema["$schema"] = "https://json-schema.org/draft/2020-12/schema"
 	schema["title"] = "Module manifest, schema 2"
-	schema["$comment"] = "Generated from module/manifest.Manifest. Decode also rejects duplicate JSON keys and duplicate capability or environment names whose other fields differ. Provider selection, ownership, repository identity and file existence are checked by their consumers, never by this parser."
+	schema["$comment"] = "Generated from module/manifest.Manifest. Decode also rejects duplicate JSON keys, duplicate capability, environment or target mode names whose other fields differ, and overlapping target destinations. Provider selection, ownership, repository identity and file existence are checked by their consumers, never by this parser."
+	schema["if"] = schemaObject{"properties": schemaObject{"kind": schemaObject{"const": "target"}}, "required": []string{"kind"}}
+	schema["then"] = schemaObject{"required": []string{"target"}}
+	schema["else"] = schemaObject{"not": schemaObject{"required": []string{"target"}}}
+	schema["allOf"] = []schemaObject{schemaKeyIdentity()}
 	raw, err := json.MarshalIndent(schema, "", "  ")
 	if err != nil {
 		return nil, fmt.Errorf("encode manifest schema: %w", err)
@@ -27,11 +32,36 @@ func Schema() ([]byte, error) {
 
 type schemaObject map[string]any
 
+func schemaKeyIdentity() schemaObject {
+	names := make([]string, 0, len(reservedNameReasons)+len(reservedKeyReasons))
+	for name := range reservedNameReasons {
+		names = append(names, name)
+	}
+	for name := range reservedKeyReasons {
+		names = append(names, name)
+	}
+	slices.Sort(names)
+	return schemaObject{
+		"if": schemaObject{
+			"properties": schemaObject{"package": schemaObject{"const": CorePackage}},
+			"required":   []string{"package"},
+		},
+		"then": schemaObject{"properties": schemaObject{"key": schemaObject{"const": "core"}}},
+		"else": schemaObject{"properties": schemaObject{"key": schemaObject{"not": schemaObject{"enum": names}}}},
+	}
+}
+
 // Go's TrimSpace uses Unicode White_Space. ECMAScript's \S differs for NEL
 // and the byte-order mark, so the generated schema spells out the same set.
 const nonBlankPattern = "[^\u0009-\u000d\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"
 
 func schemaType(typ reflect.Type, tag reflect.StructTag) (schemaObject, error) {
+	if typ.Kind() == reflect.Pointer {
+		typ = typ.Elem()
+	}
+	if typ == reflect.TypeFor[APIVersion]() {
+		return schemaString("interface-version"), nil
+	}
 	if typ == reflect.TypeFor[json.RawMessage]() {
 		return schemaObject{
 			"type":        []string{"string", "number", "boolean", "null"},
@@ -53,6 +83,10 @@ func schemaType(typ reflect.Type, tag reflect.StructTag) (schemaObject, error) {
 			if !optional {
 				required = append(required, name)
 			}
+		}
+		if typ == reflect.TypeFor[target]() {
+			properties["files"].(schemaObject)["maxItems"] = 512
+			properties["modes"].(schemaObject)["minItems"] = 1
 		}
 		schema := schemaObject{"type": "object", "properties": properties, "additionalProperties": false}
 		if len(required) > 0 {
@@ -93,7 +127,10 @@ func schemaType(typ reflect.Type, tag reflect.StructTag) (schemaObject, error) {
 func schemaString(check string) schemaObject {
 	schema := schemaObject{"type": "string", "minLength": 1, "pattern": nonBlankPattern}
 	var pattern string
-	if check == "path" {
+	if check == "target-source" {
+		delete(schema, "pattern")
+	}
+	if check == "path" || check == "target-source" || check == "target-destination" {
 		pattern = pathPattern
 	} else if value := checkPattern(check); value != nil {
 		pattern = value.String()
@@ -102,6 +139,9 @@ func schemaString(check string) schemaObject {
 		// Some schema validators let $ match before a final newline. The
 		// negative lookahead preserves Go's exact end-of-input semantics.
 		schema["allOf"] = []schemaObject{{"pattern": strings.TrimSuffix(pattern, "$") + `$(?![\s\S])`}}
+	}
+	if check == "target-destination" {
+		schema["allOf"] = append(schema["allOf"].([]schemaObject), schemaObject{"pattern": strings.TrimSuffix(targetDestinationPattern, "$") + `$(?![\s\S])`})
 	}
 	return schema
 }

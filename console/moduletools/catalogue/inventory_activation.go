@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/gorazana/core/module"
+	"github.com/gorazana/core/module/manifest"
 )
 
 func readInventoryActivation(root, modulePath string) ([]Activation, []Diagnostic, bool) {
@@ -160,13 +160,13 @@ func readInventoryActivation(root, modulePath string) ([]Activation, []Diagnosti
 			continue
 		}
 		key := parts[len(parts)-1]
-		if err := module.ValidateKey(key); err != nil {
+		if err := manifest.CheckKey(key); err != nil {
 			report("inventory.activation", key, err.Error())
 			complete = false
 			continue
 		}
 		if len(parts) == 2 {
-			if err := module.ValidateGroup(parts[0]); err != nil {
+			if err := manifest.CheckGroup(parts[0]); err != nil {
 				report("inventory.activation", key, err.Error())
 				complete = false
 				continue

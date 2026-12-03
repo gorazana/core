@@ -40,7 +40,7 @@ func ReadModuleCatalogue(root string) (ModuleCatalogue, error) {
 		}
 		offered[entry.Key] = true
 		m := entry.Manifest
-		c.Offers = append(c.Offers, ModuleOffer{Key: m.Key, Title: m.Title, Summary: m.Summary, Area: m.Area, Installed: installed, Group: entry.Group,
+		c.Offers = append(c.Offers, ModuleOffer{Key: m.Key, Title: m.Title, Summary: m.Summary, Installed: installed, Group: entry.Group,
 			DefaultGroup: m.DefaultGroup, Requires: slices.Clone(m.Requires.Modules), Demo: slices.Clone(m.Seeders.Demo)})
 	}
 	for _, entry := range inventory.Installed {

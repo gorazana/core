@@ -31,11 +31,17 @@ func run() error {
 	}
 	app := bootstrap.Setup().WithRunners(func() []contractsfoundation.Runner { return nil }).Create()
 	defer app.Shutdown()
-	registry := uihttp.Current().Registry()
-	if registry == nil { return fmt.Errorf("select and configure a UI kit before generating its application contracts") }
-	inputs, err := module.Current().UIInputs()
+	adapter, err := uihttp.Of(app)
 	if err != nil { return err }
-	files, err := buildContracts(registry, inputs, module.Current().NamedRoutes())
+	registry := adapter.Registry()
+	if registry == nil { return fmt.Errorf("select and configure a UI kit before generating its application contracts") }
+	modules, err := module.Of(app)
+	if err != nil { return err }
+	namedRoutes, err := modules.NamedRoutes()
+	if err != nil { return err }
+	definitions, err := contractRouteDefinitions(modules, namedRoutes)
+	if err != nil { return err }
+	files, err := buildContracts(registry, definitions, namedRoutes)
 	if err != nil { return err }
 	paths := make([]string, 0, len(files))
 	for path := range files { paths = append(paths, path) }
@@ -63,9 +69,32 @@ type routeLocation struct {
 	Parameters []string `json:"parameters"`
 }
 
+// Route exposure comes from the application's selected contributions. Paths,
+// owners and methods come only from its finalized, independently copied routes.
+func contractRouteDefinitions(modules *module.Registry, namedRoutes []module.NamedRoute) ([]ui.RouteDefinition, error) {
+	exposed := map[string]bool{}
+	for _, key := range ui.RouteKeys.All(modules) { exposed[key.Route] = true }
+	var definitions []ui.RouteDefinition
+	for _, named := range namedRoutes {
+		if !exposed[named.Name] { continue }
+		definitions = append(definitions, ui.RouteDefinition{
+			Name: ui.RouteName(named.Name), Owner: ui.ModuleID(named.Owner), Method: named.Method,
+			Parameters: append([]string(nil), named.Params...), Exposed: true,
+		})
+		delete(exposed, named.Name)
+	}
+	if len(exposed) > 0 {
+		missing := make([]string, 0, len(exposed))
+		for name := range exposed { missing = append(missing, name) }
+		sort.Strings(missing)
+		return nil, fmt.Errorf("exposed UI route has no finalized path: %s", missing[0])
+	}
+	return definitions, nil
+}
+
 // buildContracts receives the compiled application, never a fabricated client
 // manifest or a scan of Go source files. All outputs are computed before writes.
-func buildContracts(registry *ui.Registry, inputs module.UIInputs, namedRoutes []module.NamedRoute) (map[string][]byte, error) {
+func buildContracts(registry *ui.Registry, definitions []ui.RouteDefinition, namedRoutes []module.NamedRoute) (map[string][]byte, error) {
 	if registry == nil { return nil, fmt.Errorf("UI application registry is required") }
 	names := map[ui.PageID]string{}
 	schemas := map[string]schemaLocation{}
@@ -73,12 +102,7 @@ func buildContracts(registry *ui.Registry, inputs module.UIInputs, namedRoutes [
 	for index, page := range registry.Pages() {
 		name := fmt.Sprintf("ApplicationPage%03dResponse", index+1)
 		names[page.ID()] = name
-		// The optional accessor keeps generated tools compatible with older
-		// cores, whose lookup remains default-only and fails closed for names.
-		variants := []ui.VariantID{""}
-		if named, ok := any(page).(interface { Variants() []ui.VariantID }); ok {
-			variants = append(variants, named.Variants()...)
-		}
+		variants := append([]ui.VariantID{""}, page.Variants()...)
 		for _, variant := range variants {
 			for _, major := range []ui.SchemaMajor{ui.SchemaV1, ui.SchemaV2} {
 				document, err := page.Schema(variant, major)
@@ -104,7 +128,7 @@ func buildContracts(registry *ui.Registry, inputs module.UIInputs, namedRoutes [
 	})
 	if err != nil { return nil, err }
 	exposed := map[string]ui.RouteDefinition{}
-	for _, route := range inputs.Routes { if route.Exposed { exposed[string(route.Name)] = route } }
+	for _, route := range definitions { if route.Exposed { exposed[string(route.Name)] = route } }
 	routes := map[string]routeLocation{}
 	for _, named := range namedRoutes {
 		definition, ok := exposed[named.Name]

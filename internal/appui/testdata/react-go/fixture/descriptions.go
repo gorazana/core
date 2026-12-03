@@ -16,7 +16,7 @@ const (
 
 func message(key string) ui.Message { return ui.Message{Key: Key + ".records." + key} }
 
-func (descriptor) UIDescriptions() ui.Module {
+func descriptions() ui.Module {
 	key := ui.Binding{Model: rowModel, Property: "key"}
 	search := ui.Binding{Model: queryModel, Property: "search"}
 	column := func(id string) ui.Column {

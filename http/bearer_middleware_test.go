@@ -5,11 +5,11 @@ import (
 	"errors"
 	contractshttp "github.com/goravel/framework/contracts/http"
 	mockshttp "github.com/goravel/framework/mocks/http"
+	corecontracts "github.com/gorazana/core/contracts"
+	"github.com/gorazana/core/kernel/errs"
 	"github.com/stretchr/testify/mock"
 	nethttp "net/http"
 	"net/http/httptest"
-	corecontracts "github.com/gorazana/core/contracts"
-	"github.com/gorazana/core/module"
 	"testing"
 )
 
@@ -69,8 +69,8 @@ func TestBearerCSRFNeverSkipsCookieRequestsOrPages(t *testing.T) {
 			} else if tc.auth > 0 {
 				ctx.EXPECT().WithValue(mock.Anything, mock.Anything).Once()
 			}
-			m := &bearerCSRF{inner: csrf, cookie: func() string { return "session" }, credentials: func() (corecontracts.APICredentials, error) { return svc, nil }, operation: func(string, string) (module.APIOperation, bool) {
-				return module.APIOperation{Ability: "access.accounts.view"}, true
+			m := &bearerCSRF{inner: csrf, cookie: func() (string, error) { return "session", nil }, credentials: func() (corecontracts.APICredentials, error) { return svc, nil }, rule: func(string, string) (bool, string, bool, bool, error) {
+				return false, "access.accounts.view", false, true, nil
 			}}
 			m.Handle(ctx)
 			if tc.next == 0 {
@@ -132,6 +132,12 @@ func TestLegacySignedEndpointsIgnoreStaleSessionCookie(t *testing.T) {
 	}
 }
 
+type testAuthorizationRule struct {
+	Public     bool
+	Permission string
+	AnyActor   bool
+}
+
 type admissionService struct {
 	bearerService
 	allowed bool
@@ -145,24 +151,25 @@ func (s *admissionService) Allows(_ context.Context, _ string, _ uint, ability s
 }
 
 // A credential reaches only declared, non-public operations whose ability its
-// scope allows (or AnyPrincipal ones); identity-only routes stay session-only.
+// scope allows (or AnyActor ones); identity-only routes stay session-only.
 func TestBearerAdmissionRequiresAnAbilityProtectedOperation(t *testing.T) {
 	for _, tc := range []struct {
 		name      string
-		operation module.APIOperation
+		operation testAuthorizationRule
 		found     bool
 		allowed   bool
 		err       error
 		status    int
 	}{
-		{"undeclared", module.APIOperation{}, false, true, nil, 403},
-		{"public", module.APIOperation{Public: true}, true, true, nil, 403},
-		{"identity-only", module.APIOperation{}, true, true, nil, 403},
-		{"ability denied", module.APIOperation{Ability: "access.accounts.view"}, true, false, nil, 403},
-		{"ability unavailable", module.APIOperation{Ability: "access.accounts.view"}, true, false, corecontracts.ErrAPIUnavailable, 503},
-		{"ability revoked", module.APIOperation{Ability: "access.accounts.view"}, true, false, errors.New("revoked"), 401},
-		{"ability allowed", module.APIOperation{Ability: "access.accounts.view"}, true, true, nil, 0},
-		{"any principal", module.APIOperation{AnyPrincipal: true}, true, false, nil, 0},
+		{"undeclared", testAuthorizationRule{}, false, true, nil, 403},
+		{"registry unavailable", testAuthorizationRule{}, false, true, nil, 503},
+		{"public", testAuthorizationRule{Public: true}, true, true, nil, 403},
+		{"identity-only", testAuthorizationRule{}, true, true, nil, 403},
+		{"ability denied", testAuthorizationRule{Permission: "access.accounts.view"}, true, false, nil, 403},
+		{"ability unavailable", testAuthorizationRule{Permission: "access.accounts.view"}, true, false, corecontracts.ErrAPIUnavailable, 503},
+		{"ability revoked", testAuthorizationRule{Permission: "access.accounts.view"}, true, false, errors.New("revoked"), 401},
+		{"ability allowed", testAuthorizationRule{Permission: "access.accounts.view"}, true, true, nil, 0},
+		{"any principal", testAuthorizationRule{AnyActor: true}, true, false, nil, 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx := mockshttp.NewContext(t)
@@ -190,20 +197,23 @@ func TestBearerAdmissionRequiresAnAbilityProtectedOperation(t *testing.T) {
 			}
 			svc := &admissionService{allowed: tc.allowed, err: tc.err}
 			csrf := &countingCSRF{}
-			m := &bearerCSRF{inner: csrf, cookie: func() string { return "session" }, credentials: func() (corecontracts.APICredentials, error) { return svc, nil }, operation: func(method, pattern string) (module.APIOperation, bool) {
+			m := &bearerCSRF{inner: csrf, cookie: func() (string, error) { return "session", nil }, credentials: func() (corecontracts.APICredentials, error) { return svc, nil }, rule: func(method, pattern string) (bool, string, bool, bool, error) {
 				if method != "GET" || pattern != "/api/me" {
 					t.Errorf("looked up %s %s", method, pattern)
 				}
-				return tc.operation, tc.found
+				if tc.name == "registry unavailable" {
+					return false, "", false, false, errs.New(errs.Unavailable, "core.modules.unavailable", "")
+				}
+				return tc.operation.Public, tc.operation.Permission, tc.operation.AnyActor, tc.found, nil
 			}}
 			m.Handle(ctx)
 			if csrf.calls != 0 {
 				t.Fatal("bearer request fell back to session CSRF")
 			}
-			if tc.operation.Ability != "" && (len(svc.asked) != 1 || svc.asked[0] != tc.operation.Ability) {
+			if tc.operation.Permission != "" && (len(svc.asked) != 1 || svc.asked[0] != tc.operation.Permission) {
 				t.Fatalf("ability not rechecked: %v", svc.asked)
 			}
-			if tc.operation.Ability == "" && len(svc.asked) != 0 {
+			if tc.operation.Permission == "" && len(svc.asked) != 0 {
 				t.Fatalf("unexpected ability check: %v", svc.asked)
 			}
 			if tc.status != 0 {

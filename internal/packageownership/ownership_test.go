@@ -126,6 +126,10 @@ func TestReadRejectsInvalidOwnershipValues(t *testing.T) {
 			s.Packages["Alpha"] = s.Packages["alpha"]
 			delete(s.Packages, "alpha")
 		}},
+		{"one character key", func(s *packageownership.State) {
+			s.Packages["a"] = s.Packages["alpha"]
+			delete(s.Packages, "alpha")
+		}},
 		{"reserved key", func(s *packageownership.State) {
 			s.Packages["platform"] = s.Packages["alpha"]
 			delete(s.Packages, "alpha")
@@ -136,7 +140,6 @@ func TestReadRejectsInvalidOwnershipValues(t *testing.T) {
 		name   string
 		change func(*packageownership.Record)
 	}{
-		{"empty group", func(r *packageownership.Record) { r.Group = "" }},
 		{"invalid group", func(r *packageownership.Record) { r.Group = "MyTeam" }},
 		{"reserved group", func(r *packageownership.Record) { r.Group = "core" }},
 		{"key equals group", func(r *packageownership.Record) { r.Group = "alpha" }},
@@ -239,5 +242,39 @@ func TestValidHash(t *testing.T) {
 		if packageownership.ValidHash(hash) {
 			t.Fatalf("noncanonical digest accepted: %q", hash)
 		}
+	}
+}
+
+func TestReadFlatPlacementPreservesSourceAndPublicationOwnership(t *testing.T) {
+	root := t.TempDir()
+	want := validState()
+	record := want.Packages["alpha"]
+	record.Group = ""
+	want.Packages["alpha"] = record
+	raw := encodeState(t, want)
+	writeMetadata(t, root, raw)
+	got, err := packageownership.Read(root)
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Fatalf("flat ownership was not preserved: %#v, %v", got, err)
+	}
+	after, err := os.ReadFile(filepath.Join(root, packageownership.Path))
+	if err != nil || !bytes.Equal(after, raw) {
+		t.Fatalf("reading flat ownership changed metadata: %v", err)
+	}
+}
+
+func TestReadRejectsGroupThatIsAnotherInstalledKey(t *testing.T) {
+	root := t.TempDir()
+	state := validState()
+	alpha := state.Packages["alpha"]
+	alpha.Group = "beta"
+	state.Packages["alpha"] = alpha
+	state.Packages["beta"] = packageownership.Record{
+		ModulePath: "example.com/beta", Version: "v1.0.0", Name: "Beta", Group: "",
+		Files: map[string]string{}, SourceFiles: map[string]string{},
+	}
+	writeMetadata(t, root, encodeState(t, state))
+	if _, err := packageownership.Read(root); err == nil || !strings.Contains(err.Error(), "installed module key") {
+		t.Fatalf("a group that is another installed key was accepted: %v", err)
 	}
 }

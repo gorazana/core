@@ -2,12 +2,17 @@ package bootstrap
 
 import (
 	"github.com/gorazana/core/module"
+	"github.com/gorazana/core/providers"
 )
 
 // Modules is the only application module list. Each descriptor owns its
-// providers. The bare core has none: install packages (for example
-// gorazana/defender, gorazana/tenancy) and add their descriptors here, in
-// dependency order (identity and tenancy first).
+// providers. Core receives distinct read-only source and writable publication
+// inventories. Add installed package descriptors after Core.
 func Modules() []module.Module {
-	return []module.Module{}
+	return []module.Module{
+		providers.Module(providers.Inputs{Sources: PackageSources(), Publications: PublicationDirectories(), Retained: Retained()}),
+	}
 }
+
+// ModuleKeys mirrors Modules without constructing a second set of values.
+func ModuleKeys() []string { return []string{"core"} }

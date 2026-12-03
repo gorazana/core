@@ -82,7 +82,7 @@ func uiUpgradeMetadata(t *testing.T, raw string) map[string]string {
 func TestUpgradeReconcilesUIOwnedBootstrapWithMetadataIntact(t *testing.T) {
 	f := uiUpgradeFixture(t)
 	before := get(t, f.root, uiOwnershipLock)
-	if err := f.invoke(t, "v0.6.0", false, nil); err != nil {
+	if err := f.invoke(t, "v0.6.0", false); err != nil {
 		t.Fatal(err)
 	}
 	merged := get(t, f.root, "bootstrap/app.go")
@@ -102,7 +102,7 @@ func TestUpgradeMergesAppEditsWithoutClaimingUIOwnership(t *testing.T) {
 	before := get(t, f.root, uiOwnershipLock)
 	local := strings.Replace(get(t, f.root, "bootstrap/app.go"), "uihttp.Reset()", "uihttp.Reset()\n\t// Keep this application edit.", 1)
 	put(t, f.root, "bootstrap/app.go", local)
-	if err := f.invoke(t, "v0.6.0", false, nil); err != nil {
+	if err := f.invoke(t, "v0.6.0", false); err != nil {
 		t.Fatal(err)
 	}
 	merged := get(t, f.root, "bootstrap/app.go")
@@ -123,7 +123,7 @@ func TestUpgradeUIOwnershipRollsBackWithDependenciesAndSurvivesResume(t *testing
 			f := uiUpgradeFixture(t)
 			before, bootstrap := get(t, f.root, uiOwnershipLock), get(t, f.root, "bootstrap/app.go")
 			f.fail = fail
-			if err := f.invoke(t, "v0.6.0", false, nil); err == nil || !strings.Contains(err.Error(), "simulated failure") {
+			if err := f.invoke(t, "v0.6.0", false); err == nil || !strings.Contains(err.Error(), "simulated failure") {
 				t.Fatalf("expected dependency failure: %v", err)
 			}
 			if get(t, f.root, uiOwnershipLock) != before || get(t, f.root, "bootstrap/app.go") != bootstrap || get(t, f.root, "go.mod") != goMod(f.previous.version) {
@@ -133,7 +133,7 @@ func TestUpgradeUIOwnershipRollsBackWithDependenciesAndSurvivesResume(t *testing
 	}
 	f := uiUpgradeFixture(t)
 	f.fail = "npm run build"
-	if err := f.invoke(t, "v0.6.0", false, nil); err == nil {
+	if err := f.invoke(t, "v0.6.0", false); err == nil {
 		t.Fatal("expected late build failure")
 	}
 	if uiUpgradeManaged(t, f)["bootstrap/app.go"] != corepublication.Digest([]byte(get(t, f.root, "bootstrap/app.go"))) {
@@ -141,7 +141,7 @@ func TestUpgradeUIOwnershipRollsBackWithDependenciesAndSurvivesResume(t *testing
 	}
 	lock := get(t, f.root, uiOwnershipLock)
 	f.fail, f.commands = "", nil
-	if err := f.invoke(t, "v0.6.0", false, nil); err != nil {
+	if err := f.invoke(t, "v0.6.0", false); err != nil {
 		t.Fatal(err)
 	}
 	if get(t, f.root, uiOwnershipLock) != lock || !slices.Equal(f.commands, []string{"npm run build", "go run . artisan migrate"}) {
@@ -152,14 +152,14 @@ func TestUpgradeUIOwnershipRollsBackWithDependenciesAndSurvivesResume(t *testing
 func TestUpgradeUIOwnershipDryRunAndProtectedLedger(t *testing.T) {
 	f := uiUpgradeFixture(t)
 	before, bootstrap := get(t, f.root, uiOwnershipLock), get(t, f.root, "bootstrap/app.go")
-	if err := f.invoke(t, "v0.6.0", true, nil); err != nil {
+	if err := f.invoke(t, "v0.6.0", true); err != nil {
 		t.Fatal(err)
 	}
 	if get(t, f.root, uiOwnershipLock) != before || get(t, f.root, "bootstrap/app.go") != bootstrap || len(f.commands) != 0 {
 		t.Fatal("dry run changed shared source, ownership or dependencies")
 	}
 	put(t, f.target.dir, "stubs/"+uiOwnershipLock, `{"replacement":"Core must not own this ledger"}`)
-	if err := f.invoke(t, "v0.6.0", false, nil); err == nil || !strings.Contains(err.Error(), "protected app path") {
+	if err := f.invoke(t, "v0.6.0", false); err == nil || !strings.Contains(err.Error(), "protected app path") {
 		t.Fatalf("accepted a Core-owned UI ledger: %v", err)
 	}
 	if get(t, f.root, uiOwnershipLock) != before || get(t, f.root, "bootstrap/app.go") != bootstrap || len(f.commands) != 0 {
@@ -189,7 +189,7 @@ func TestUpgradeRefusesDeletionOfRequiredUIAsset(t *testing.T) {
 	}
 	put(t, f.root, uiOwnershipLock, string(raw))
 	before, bootstrap := get(t, f.root, uiOwnershipLock), get(t, f.root, "bootstrap/app.go")
-	if err := f.invoke(t, "v0.6.0", false, nil); err == nil || !strings.Contains(err.Error(), name) {
+	if err := f.invoke(t, "v0.6.0", false); err == nil || !strings.Contains(err.Error(), name) {
 		t.Fatalf("accepted deletion of a required UI asset: %v", err)
 	}
 	if get(t, f.root, uiOwnershipLock) != before || get(t, f.root, name) != content || get(t, f.root, "bootstrap/app.go") != bootstrap || len(f.commands) != 0 {

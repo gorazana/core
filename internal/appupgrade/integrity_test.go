@@ -5,7 +5,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 )
@@ -67,7 +66,7 @@ func TestUpgradePinsSafeGoFlagsForChildCommands(t *testing.T) {
 	}
 }
 
-func TestMajorUpgradeRollsBackIfOldCoreRemainsDirect(t *testing.T) {
+func TestMajorUpgradeRejectsDifferentCorePackageBeforeMutation(t *testing.T) {
 	f := setup(t)
 	f.target.version = "v2.0.0"
 	f.target.path = modulePath(f.target.version)
@@ -75,8 +74,8 @@ func TestMajorUpgradeRollsBackIfOldCoreRemainsDirect(t *testing.T) {
 	f.retainedCore = corePath + " " + f.previous.version
 	lock := get(t, f.root, "modules.lock.json")
 	resource := get(t, f.root, "core/resources/js/app.ts")
-	err := f.invoke(t, f.target.version, false, nil)
-	if err == nil || !strings.Contains(err.Error(), "update app-owned imports") || !strings.Contains(err.Error(), f.target.path) || !strings.Contains(err.Error(), f.previous.version) {
+	err := f.invoke(t, f.target.version, false)
+	if err == nil || !strings.Contains(err.Error(), "must declare") || !strings.Contains(err.Error(), corePath) {
 		t.Fatalf("unexpected major upgrade result %v", err)
 	}
 	if get(t, f.root, "go.mod") != goMod(f.previous.version) || get(t, f.root, "modules.lock.json") != lock || get(t, f.root, "core/resources/js/app.ts") != resource {
@@ -85,7 +84,17 @@ func TestMajorUpgradeRollsBackIfOldCoreRemainsDirect(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(f.root, "go.sum")); !os.IsNotExist(err) {
 		t.Fatal("upgrade did not restore original absent go.sum")
 	}
-	if len(f.commands) != 2 || !slices.Contains(f.commands, "go mod tidy") {
-		t.Fatalf("continued beyond dependency verification: %v", f.commands)
+	if len(f.commands) != 0 {
+		t.Fatalf("continued beyond source identity verification: %v", f.commands)
+	}
+}
+
+func TestDependencyVerificationRejectsTwoDirectCoreMajors(t *testing.T) {
+	f := setup(t)
+	target := release{path: corePath + "/v2", version: "v2.0.0"}
+	put(t, f.root, "go.mod", goMod(target.version)+"\nrequire "+corePath+" "+f.previous.version+"\n")
+	err := verifyDependencies(f.root, target, pins{framework, "v1.18.0", "1.26.11"})
+	if err == nil || !strings.Contains(err.Error(), "update app-owned imports") || !strings.Contains(err.Error(), target.path) || !strings.Contains(err.Error(), f.previous.version) {
+		t.Fatalf("mixed major dependency graph accepted: %v", err)
 	}
 }

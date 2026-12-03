@@ -2,13 +2,14 @@ package catalogue
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
 	"slices"
 	"strings"
 
-	"github.com/gorazana/core/module"
+	"github.com/gorazana/core/module/manifest"
 )
 
 // IndexFile is the catalogue index (catalogue plan section 4): the modules
@@ -24,8 +25,8 @@ const IndexSchemaVersion = 1
 // Index is catalogue/catalogue.json.
 type Index struct {
 	Schema int `json:"schema"`
-	// Version is the catalogue version: one per starter release (owner
-	// decision 8), the starter's compatibility version.
+	// Version is the selected Core descriptor's package release. It is
+	// independent of capability API versions and each package's own version.
 	Version string       `json:"version"`
 	Modules []IndexEntry `json:"modules"`
 }
@@ -35,7 +36,7 @@ type IndexEntry struct {
 	Key      string   `json:"key"`
 	Group    string   `json:"group"`
 	Path     string   `json:"path"`
-	Area     string   `json:"area"`
+	Kind     string   `json:"kind"`
 	Version  string   `json:"version"`
 	Title    string   `json:"title"`
 	Summary  string   `json:"summary"`
@@ -108,17 +109,18 @@ func BuildIndex(root string) (Index, error) {
 			return Index{}, fmt.Errorf("%s %s: %s", diagnostic.Code, diagnostic.Path, diagnostic.Message)
 		}
 	}
-	index := Index{Schema: IndexSchemaVersion, Version: module.StarterVersion, Modules: []IndexEntry{}}
+	core, err := readSelectedCoreManifest(context.Background(), inventory.Root)
+	if err != nil {
+		return Index{}, err
+	}
+	index := Index{Schema: IndexSchemaVersion, Version: core.Version, Modules: []IndexEntry{}}
 	for _, entry := range inventory.Available {
 		if entry.Manifest == nil {
 			return Index{}, fmt.Errorf("%s has no valid module.json", entry.Path)
 		}
 		m := entry.Manifest
-		if entry.Group != m.DefaultGroup {
-			return Index{}, fmt.Errorf("%s: a catalogue module lives in its default group %q", entry.Path, m.DefaultGroup)
-		}
 		index.Modules = append(index.Modules, IndexEntry{
-			Key: m.Key, Group: entry.Group, Path: entry.Path, Area: m.Area, Version: m.Version, Title: m.Title, Summary: m.Summary,
+			Key: m.Key, Group: entry.Group, Path: entry.Path, Kind: m.Kind, Version: m.Version, Title: m.Title, Summary: m.Summary,
 			Requires: nonNil(m.Requires.Modules), Enhances: nonNil(m.Enhances.Modules),
 		})
 	}
@@ -154,10 +156,10 @@ func DecodeIndex(r io.Reader) (Index, error) {
 	}
 	seen := map[string]bool{}
 	for _, entry := range index.Modules {
-		if err := module.ValidateKey(entry.Key); err != nil {
+		if err := manifest.CheckKey(entry.Key); err != nil {
 			return Index{}, fmt.Errorf("catalogue index: %w", err)
 		}
-		if err := module.ValidateGroup(entry.Group); err != nil {
+		if err := manifest.CheckGroup(entry.Group); err != nil {
 			return Index{}, fmt.Errorf("catalogue index %s: %w", entry.Key, err)
 		}
 		if entry.Path != "catalogue/"+entry.Group+"/"+entry.Key {

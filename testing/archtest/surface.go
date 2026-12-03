@@ -488,3 +488,84 @@ func surfaceMigrationTable(f *sourceFile, node ast.Node, tables map[string]bool)
 }
 
 var tableCreate = regexp.MustCompile("(?i)create\\s+table\\s+(?:if\\s+not\\s+exists\\s+)?[`\"]?([a-z_][a-z0-9_]*)")
+
+func portSQLReferences(tokens []portSQLToken) []portSQLReference {
+	var result []portSQLReference
+	keyword := func(i int, word string) bool {
+		return i < len(tokens) && tokens[i].word && strings.EqualFold(tokens[i].text, word)
+	}
+	add := func(start int) {
+		if start >= len(tokens) || !tokens[start].identifier && !tokens[start].literal {
+			return
+		}
+		name := func(token portSQLToken) string {
+			if token.literal {
+				return strings.ReplaceAll(token.text[1:len(token.text)-1], "''", "'")
+			}
+			return token.text
+		}
+		parts := []string{name(tokens[start])}
+		for j := start + 1; j+1 < len(tokens) && tokens[j].text == "." && !tokens[j].identifier && (tokens[j+1].identifier || tokens[j+1].literal); j += 2 {
+			parts = append(parts, name(tokens[j+1]))
+		}
+		schema := parts[0]
+		if tokens[start].word {
+			schema = strings.ToLower(schema)
+		}
+		catalogue := len(parts) == 1 && strings.EqualFold(parts[0], "sqlite_schema") || len(parts) == 2 && (schema == "pg_catalog" || schema == "information_schema")
+		result = append(result, portSQLReference{name: strings.Join(parts, "."), catalogue: catalogue})
+	}
+	for i, token := range tokens {
+		if !token.word {
+			continue
+		}
+		start := i + 1
+		switch strings.ToUpper(token.text) {
+		case "FROM", "JOIN", "INTO", "UPDATE":
+		case "CREATE", "ALTER", "DROP", "TRUNCATE":
+			if keyword(start, "TABLE") {
+				start++
+			} else if !strings.EqualFold(token.text, "TRUNCATE") {
+				continue
+			}
+			if keyword(start, "IF") {
+				start++
+				if keyword(start, "NOT") {
+					start++
+				}
+				if keyword(start, "EXISTS") {
+					start++
+				}
+			}
+		default:
+			continue
+		}
+		add(start)
+		if !strings.EqualFold(token.text, "FROM") {
+			continue
+		}
+		// Commas in the FROM clause introduce tables too. Commas in select
+		// columns, predicates and nested queries do not belong to this clause.
+		depth := 0
+		for _, next := range tokens[start:] {
+			terminator := !next.identifier && !next.literal && (next.text == ";" || next.text == ")")
+			if depth == 0 && (terminator || next.word && strings.Contains(" WHERE GROUP ORDER HAVING UNION EXCEPT INTERSECT LIMIT OFFSET WINDOW FOR FETCH RETURNING ", " "+strings.ToUpper(next.text)+" ")) {
+				break
+			}
+			if !next.identifier && !next.literal {
+				switch next.text {
+				case "(":
+					depth++
+				case ")":
+					depth--
+				case ",":
+					if depth == 0 {
+						add(start + 1)
+					}
+				}
+			}
+			start++
+		}
+	}
+	return result
+}

@@ -73,24 +73,18 @@ func TestAddCompositionAppendsAfterEveryModule(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	out, err := AddComposition(removed, compositionBase+"records/numbering", "numbering", []string{"access", "tenancy"})
+	out, err := AddComposition(removed, compositionBase+"records/numbering", "numbering")
 	if err != nil {
 		t.Fatal(err)
 	}
 	compareGolden(t, "add_numbering", out)
-	// After every module, base modules included, never right after its last
-	// requirement: modules added one after another keep that order.
+	// Modules added one after another retain their explicit activation order.
 	if !strings.Contains(string(out), "tasksmodule.Module(),\n\t\tnumberingmodule.Module(),\n\t}") {
 		t.Fatalf("numbering not appended:\n%s", out)
 	}
-	then, err := AddComposition(out, compositionBase+"records/ledger", "ledger", []string{"numbering"})
+	then, err := AddComposition(out, compositionBase+"records/ledger", "ledger")
 	if err != nil || !strings.Contains(string(then), "numberingmodule.Module(),\n\t\tledgermodule.Module(),\n\t}") {
 		t.Fatalf("second addition not after the first: %v\n%s", err, then)
-	}
-	// A requirement that is not activated is refused: the list stays in
-	// dependency order.
-	if _, err := AddComposition(removed, compositionBase+"records/numbering", "numbering", []string{"access", "payroll"}); err == nil || !strings.Contains(err.Error(), "payroll") {
-		t.Fatalf("missing requirement accepted: %v", err)
 	}
 }
 
@@ -102,21 +96,14 @@ func TestCompositionRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	restored, err := AddComposition(removed, compositionBase+"collaboration/tasks", "tasks", []string{"access", "jobs", "notifications", "tenancy"})
+	restored, err := AddComposition(removed, compositionBase+"collaboration/tasks", "tasks")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !bytes.Equal(restored, source) {
-		t.Fatalf("round trip with requirements changed the file:\n%s", restored)
+		t.Fatalf("round trip changed the file:\n%s", restored)
 	}
-	appended, err := AddComposition(removed, compositionBase+"collaboration/tasks", "tasks", nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !bytes.Equal(appended, source) {
-		t.Fatalf("round trip changed the file:\n%s", appended)
-	}
-	if _, err := AddComposition(source, compositionBase+"collaboration/tasks", "tasks", nil); err == nil {
+	if _, err := AddComposition(source, compositionBase+"collaboration/tasks", "tasks"); err == nil {
 		t.Fatal("duplicate registration accepted")
 	}
 }
@@ -161,7 +148,7 @@ func TestRemoveCompositionRefusals(t *testing.T) {
 func TestAddCompositionKeepsComments(t *testing.T) {
 	source := []byte("package bootstrap\n\nimport (\n\t\"example.test/starter/core/module\"\n\t// first\n\tamodule \"example.test/starter/modules/a\"\n)\n\n" +
 		"func Modules() []module.Module {\n\treturn []module.Module{\n\t\t// a comes first\n\t\tamodule.Module(), // inline\n\t}\n}\n")
-	out, err := AddComposition(source, compositionBase+"b", "b", []string{"a"})
+	out, err := AddComposition(source, compositionBase+"b", "b")
 	if err != nil {
 		t.Fatal(err)
 	}

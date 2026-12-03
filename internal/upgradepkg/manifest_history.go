@@ -12,7 +12,7 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/gorazana/core/internal/corecompat"
+	"github.com/gorazana/core/module"
 	gomodule "golang.org/x/mod/module"
 	"golang.org/x/mod/semver"
 )
@@ -58,8 +58,12 @@ func decodeHistorical(raw []byte, root *jsonValue, packagePath string) (historic
 	if !historicalVersion.MatchString(m.Version) || !semver.IsValid("v"+m.Version) {
 		return m, fmt.Errorf("manifest.version must be a semantic version with major, minor and patch numbers")
 	}
-	if err := corecompat.Validate(m.Core); err != nil {
-		return m, fmt.Errorf("manifest.core: %w", err)
+	// Schema 1 allowed an absent core range. Any declared historical range
+	// follows the same grammar as current manifests.
+	if m.Core != "" {
+		if _, err := module.ParseRange(m.Core); err != nil {
+			return m, fmt.Errorf("manifest.core: %w", err)
+		}
 	}
 	for name, binding := range m.Facades {
 		if !token.IsIdentifier(name) || !ast.IsExported(name) || !slices.Contains(m.Provides.Bindings, binding) {

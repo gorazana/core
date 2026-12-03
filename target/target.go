@@ -1,83 +1,40 @@
-// Package target configures an explicitly selected application entry point.
-// Registering an available target never activates it or changes web startup.
 package target
 
 import (
 	"fmt"
 	"path/filepath"
-	"regexp"
 	"slices"
-	"sync"
 
 	"github.com/goravel/framework/contracts/config"
+	"github.com/goravel/framework/contracts/foundation"
+
+	"github.com/gorazana/core/module"
+	"github.com/gorazana/core/module/manifest"
 )
 
-type Mode string
+// Capability describes a facility supplied by the selected target mode.
+type Capability string
 
 const (
-	Local    Mode = "local"
-	Client   Mode = "client"
-	RemoteDB Mode = "remote-db"
-	Synced   Mode = "synced"
+	LocalStore  Capability = "store.local"
+	RemoteStore Capability = "store.remote"
+	Embedded    Capability = "app.embedded"
+	Background  Capability = "background"
+	Sync        Capability = "sync"
+	Device      Capability = "device"
 )
 
-// Definition describes the modes an available target accepts. Registration
-// belongs in the target package's initialization, never its Module method.
+// Mode names a manifest-declared selection and the facilities it supplies.
+type Mode struct {
+	Name         string
+	Capabilities []Capability
+}
+
+// Definition describes a target owned by its manifest's module key.
 type Definition struct {
 	Name  string
 	Modes []Mode
 }
-
-// Registry is independent of application configuration. Its values are copied;
-// neither registration nor lookup can mutate the caller's declarations.
-type Registry struct {
-	mu      sync.RWMutex
-	targets map[string]Definition
-}
-
-func NewRegistry() *Registry { return &Registry{targets: make(map[string]Definition)} }
-
-var identifier = regexp.MustCompile(`^[a-z][a-z0-9_-]*$`)
-
-func (r *Registry) Register(definition Definition) error {
-	if !identifier.MatchString(definition.Name) || definition.Name == "web" {
-		return fmt.Errorf("invalid target name %q", definition.Name)
-	}
-	if len(definition.Modes) == 0 {
-		return fmt.Errorf("target %s must declare its supported modes", definition.Name)
-	}
-	seen := make(map[Mode]bool, len(definition.Modes))
-	for _, mode := range definition.Modes {
-		if !identifier.MatchString(string(mode)) || seen[mode] {
-			return fmt.Errorf("target %s has invalid or repeated mode %q", definition.Name, mode)
-		}
-		seen[mode] = true
-	}
-	definition.Modes = slices.Clone(definition.Modes)
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if r.targets == nil {
-		r.targets = make(map[string]Definition)
-	}
-	if _, exists := r.targets[definition.Name]; exists {
-		return fmt.Errorf("target %s is already registered", definition.Name)
-	}
-	r.targets[definition.Name] = definition
-	return nil
-}
-
-func (r *Registry) Lookup(name string) (Definition, bool) {
-	r.mu.RLock()
-	defer r.mu.RUnlock()
-	definition, exists := r.targets[name]
-	definition.Modes = slices.Clone(definition.Modes)
-	return definition, exists
-}
-
-var available = NewRegistry()
-
-func Register(definition Definition) error  { return available.Register(definition) }
-func Lookup(name string) (Definition, bool) { return available.Lookup(name) }
 
 // Paths are absolute target-owned locations. Resources contains Core's
 // inertia/app.gohtml; Public contains the built frontend. Storage contains
@@ -88,13 +45,13 @@ type Paths struct {
 	Resources string
 }
 
-// Options selects one registered target. Its zero value preserves web startup.
-// Configure runs after path defaults are rebased and before SQLite preparation
-// or module/provider configuration, so it can select SQLite or PostgreSQL.
+// Options selects a target and a named mode from the application's manifests.
+// Its zero value preserves web startup. Configure runs after path defaults are
+// rebased and before SQLite preparation or module/provider configuration.
 // Native environment/key preparation must precede host config initializers.
 type Options struct {
 	Name      string
-	Mode      Mode
+	Mode      string
 	Paths     Paths
 	Configure func(config.Config) error
 }
@@ -103,25 +60,116 @@ func (o Options) IsWeb() bool {
 	return o.Name == "" && o.Mode == "" && o.Paths == (Paths{}) && o.Configure == nil
 }
 
-func (o Options) Validate() error { return available.Validate(o) }
+// Validate checks static target selection and paths before runtime setup. It
+// does not consult provider-selection errors that configuration may resolve at
+// module.Bind, and it never starts providers or reads deployment configuration.
+func (o Options) Validate(registry *module.Registry) error {
+	_, _, err := o.selectMode(registry)
+	return err
+}
 
-func (r *Registry) Validate(options Options) error {
-	if options.IsWeb() {
-		return nil
+func (o Options) selectMode(registry *module.Registry) (Definition, Mode, error) {
+	if registry == nil {
+		return Definition{}, Mode{}, fmt.Errorf("target selection requires a module registry")
 	}
-	definition, exists := r.Lookup(options.Name)
+	if o.IsWeb() {
+		mode := Mode{Name: "server", Capabilities: []Capability{Embedded, Background}}
+		return Definition{Name: "web", Modes: []Mode{mode}}, mode, nil
+	}
+	m, exists := registry.Module(o.Name)
 	if !exists {
-		return fmt.Errorf("target %q is not registered", options.Name)
+		return Definition{}, Mode{}, fmt.Errorf("target %q is not installed", o.Name)
 	}
-	if !slices.Contains(definition.Modes, options.Mode) {
-		return fmt.Errorf("target %s does not support mode %q", options.Name, options.Mode)
+	metadata, err := readTargetManifest(m)
+	if err != nil {
+		return Definition{}, Mode{}, fmt.Errorf("read target %q: %w", o.Name, err)
 	}
-	for _, location := range []struct{ name, value string }{
-		{"storage", options.Paths.Storage}, {"public", options.Paths.Public}, {"resources", options.Paths.Resources},
-	} {
-		if location.value != "" && !filepath.IsAbs(location.value) {
-			return fmt.Errorf("target %s %s path must be absolute", options.Name, location.name)
+	if err := manifest.Validate(metadata); err != nil {
+		return Definition{}, Mode{}, fmt.Errorf("invalid target %q: %w", o.Name, err)
+	}
+	if metadata.Key != o.Name || metadata.Kind != "target" || metadata.Target == nil || o.Name == "web" {
+		return Definition{}, Mode{}, fmt.Errorf("module %q does not declare an available target", o.Name)
+	}
+	definition := Definition{Name: metadata.Key, Modes: make([]Mode, len(metadata.Target.Modes))}
+	var selected Mode
+	for i, declared := range metadata.Target.Modes {
+		mode := Mode{Name: declared.Name, Capabilities: make([]Capability, len(declared.Capabilities))}
+		for j, capability := range declared.Capabilities {
+			mode.Capabilities[j] = Capability(capability)
+		}
+		definition.Modes[i] = mode
+		if mode.Name == o.Mode {
+			selected = mode
 		}
 	}
-	return nil
+	if selected.Name == "" {
+		return Definition{}, Mode{}, fmt.Errorf("target %s does not support mode %q", o.Name, o.Mode)
+	}
+	for _, location := range []struct{ name, value string }{
+		{"storage", o.Paths.Storage}, {"public", o.Paths.Public}, {"resources", o.Paths.Resources},
+	} {
+		if location.value != "" && !filepath.IsAbs(location.value) {
+			return Definition{}, Mode{}, fmt.Errorf("target %s %s path must be absolute", o.Name, location.name)
+		}
+	}
+	return definition, selected, nil
+}
+
+func readTargetManifest(m module.Module) (metadata manifest.Manifest, err error) {
+	defer func() {
+		if recover() != nil {
+			metadata, err = manifest.Manifest{}, fmt.Errorf("manifest could not be read")
+		}
+	}()
+	return m.Manifest(), nil
+}
+
+const selectionBinding = "core.target"
+
+type selectedTarget struct {
+	registry   *module.Registry
+	definition Definition
+	mode       Mode
+}
+
+// Current returns independent copies of the target selected during application
+// configuration. Missing, invalid or stale application state returns zero values.
+// It never falls back to another application or to process-global registration.
+func Current(app foundation.Application) (definition Definition, mode Mode) {
+	defer func() {
+		if recover() != nil {
+			definition, mode = Definition{}, Mode{}
+		}
+	}()
+	registry, err := module.Of(app)
+	if err != nil {
+		return Definition{}, Mode{}
+	}
+	value, err := app.Make(selectionBinding)
+	if err != nil {
+		return Definition{}, Mode{}
+	}
+	selected, ok := value.(*selectedTarget)
+	if !ok || selected == nil || selected.registry != registry {
+		return Definition{}, Mode{}
+	}
+	definition = selected.definition
+	definition.Modes = slices.Clone(definition.Modes)
+	for i := range definition.Modes {
+		definition.Modes[i].Capabilities = slices.Clone(definition.Modes[i].Capabilities)
+	}
+	mode = selected.mode
+	mode.Capabilities = slices.Clone(mode.Capabilities)
+	return definition, mode
+}
+
+// Has reports a capability of this application's accepted target selection.
+func Has(app foundation.Application, capability Capability) bool {
+	_, mode := Current(app)
+	return slices.Contains(mode.Capabilities, capability)
+}
+
+func publishSelection(app foundation.Application, registry *module.Registry, definition Definition, mode Mode) {
+	app.Fresh(selectionBinding)
+	app.Instance(selectionBinding, &selectedTarget{registry: registry, definition: definition, mode: mode})
 }

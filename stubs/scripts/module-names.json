@@ -1,5 +1,6 @@
 {
-  "pattern": "^[a-z][a-z0-9_]{0,31}$",
+  "key": "^[a-z][a-z0-9_]{1,31}$",
+  "group": "^[a-z][a-z0-9_]{0,31}$",
   "reserved": {
     "ai": "a framework config root",
     "app": "a framework config root",

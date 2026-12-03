@@ -13,6 +13,7 @@ func TestAddPackagesChecksEveryUIBeforeAnyLinkOrCommand(t *testing.T) {
 		t.Run(declaration, func(t *testing.T) {
 			app := t.TempDir()
 			put(t, app, "go.mod", "module example.com/bench\n")
+			benchLinkedLockFixture(t, app)
 			put(t, app, "bootstrap/modules.go", bare)
 			access := dependencyFixture(t, "access", "identity")
 			tenancy := dependencyFixture(t, "tenancy", "platform", "access")
@@ -57,6 +58,7 @@ func TestAddPackagesAcceptsExplicitReactSupportAndNestedSpecialPage(t *testing.T
 	for _, special := range []bool{false, true} {
 		app := t.TempDir()
 		put(t, app, "go.mod", "module example.com/bench\n")
+		benchLinkedLockFixture(t, app)
 		put(t, app, "bootstrap/modules.go", bare)
 		dir := dependencyFixture(t, "access", "identity")
 		declaration := `{"react":[]}`

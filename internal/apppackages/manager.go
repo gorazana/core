@@ -23,7 +23,7 @@ import (
 	"github.com/gorazana/core/internal/goenv"
 	"github.com/gorazana/core/internal/packagemanager"
 	"github.com/gorazana/core/internal/packageownership"
-	"github.com/gorazana/core/module"
+	"github.com/gorazana/core/module/manifest"
 	"golang.org/x/mod/modfile"
 	"golang.org/x/mod/semver"
 )
@@ -32,6 +32,7 @@ import (
 // production uses exec.Cmd.Run and inherits the caller's Go authentication.
 type Options struct {
 	Dir    string
+	Group  string // First-install placement; empty publishes at modules/<key>.
 	Run    func(*exec.Cmd) error
 	Output io.Writer
 }
@@ -47,12 +48,17 @@ type manager struct {
 	goBaselineSet      bool
 }
 
-// Add acquires packages, resolves hard module dependencies, publishes writable
+// Add acquires exactly the requested packages, validates their capabilities, publishes writable
 // source, verifies the app, then runs migrations. Failed verification restores
 // managed source. A failed migration leaves the verified installation in place.
 func Add(options Options, inputs []string) error {
 	if len(inputs) == 0 {
 		return fmt.Errorf("add requires at least one package")
+	}
+	if options.Group != "" {
+		if err := manifest.CheckGroup(options.Group); err != nil {
+			return err
+		}
 	}
 	specs := []packageSpec{}
 	requested := map[string]string{}
@@ -75,6 +81,16 @@ func Add(options Options, inputs []string) error {
 		return err
 	}
 	return m.change(func(w *workspace, tx *transaction) (bool, error) {
+		if options.Group != "" {
+			for key, pkg := range w.packages {
+				if _, explicit := requested[pkg.ModulePath]; explicit {
+					return false, fmt.Errorf("%s is already installed; change its group with module:move %s --group %s", key, key, options.Group)
+				}
+			}
+			if _, installed := w.lock.Modules[options.Group]; installed {
+				return false, fmt.Errorf("group %s conflicts with an installed module key", options.Group)
+			}
+		}
 		if err := m.prepareGoEnvironment(); err != nil {
 			return false, err
 		}
@@ -88,6 +104,9 @@ func Add(options Options, inputs []string) error {
 		packages, err := m.stageSelection(w, core, specs)
 		if err != nil {
 			return false, err
+		}
+		if _, clash := packages[options.Group]; options.Group != "" && clash {
+			return false, fmt.Errorf("group %s conflicts with a selected module key", options.Group)
 		}
 		ordered, err := orderedPackages(packages)
 		if err != nil {
@@ -103,7 +122,7 @@ func Add(options Options, inputs []string) error {
 		}
 		targetPackages := make([]TargetPackage, 0, len(ordered))
 		for _, pkg := range ordered {
-			targetPackages = append(targetPackages, TargetPackage{Key: pkg.Manifest.Key, Dir: pkg.Dir, Kind: pkg.Manifest.Kind, Target: pkg.Manifest.Target})
+			targetPackages = append(targetPackages, TargetPackage{Dir: pkg.Dir, Manifest: pkg.Manifest})
 		}
 		targetPlans, err := prepareTargets(m.root, w.lock.ModulePath, ownedTargets, targetPackages)
 		if err != nil {
@@ -111,7 +130,7 @@ func Add(options Options, inputs []string) error {
 		}
 		for _, pkg := range ordered {
 			key := pkg.Manifest.Key
-			group := pkg.Manifest.DefaultGroup
+			group := options.Group
 			old, installed := w.state.Packages[key]
 			if installed {
 				group = old.Group
@@ -146,9 +165,6 @@ func Add(options Options, inputs []string) error {
 			sourceFiles, err := hashTree(target)
 			if err != nil {
 				return false, err
-			}
-			if err := canonicalizePublishedManifest(target, pkg.ModulePath); err != nil {
-				return false, fmt.Errorf("publish %s manifest: %w", key, err)
 			}
 			targetFiles, err := applyTargetFiles(m.root, tx, old.TargetFiles, targetPlans[key])
 			if err != nil {
@@ -190,11 +206,6 @@ func Add(options Options, inputs []string) error {
 			return true, fmt.Errorf("packages installed; migration failed: %w; resolve the migration error and rerun go run . artisan migrate", err)
 		}
 		fmt.Fprintln(m.output, "Packages installed.")
-		for _, pkg := range ordered {
-			for _, name := range slices.Sorted(maps.Keys(pkg.Manifest.Facades)) {
-				fmt.Fprintf(m.output, "  %s/facades.%s() resolves %s\n", pkg.ModulePath, name, pkg.Manifest.Facades[name])
-			}
-		}
 		return true, nil
 	})
 }
@@ -229,8 +240,8 @@ func Remove(options Options, inputs []string) error {
 					return false, fmt.Errorf("package %s is not installed by gorazana add", spec.Path)
 				}
 			}
-			if module.Base(key) {
-				return false, fmt.Errorf("%s is a base module and cannot be removed or retired", key)
+			if w.packages[key].Manifest.Protected {
+				return false, fmt.Errorf("%s is a protected module and cannot be removed or retired", key)
 			}
 			remove[key] = true
 		}
@@ -260,7 +271,7 @@ func Remove(options Options, inputs []string) error {
 			return false, err
 		}
 		composition := w.composition
-		removed := []catalogue.Manifest{}
+		removed := []manifest.Manifest{}
 		activations, err := ReadComposition(composition)
 		if err != nil {
 			return false, err
@@ -443,7 +454,7 @@ func (m *manager) change(action func(*workspace, *transaction) (bool, error)) (e
 			err = fmt.Errorf("%w; source changes restored", err)
 		}
 	}()
-	for _, relative := range []string{"go.mod", "go.sum", "bootstrap/modules.go", "bootstrap/retired.go", "modules.lock.json",
+	for _, relative := range []string{"go.mod", "go.sum", "bootstrap/modules.go", "bootstrap/retired.go", "bootstrap/package_paths.generated.go", "modules.lock.json",
 		packageownership.Path, "tsconfig.json", "tygo.yaml", "core/resources", "public/build", "tools/loadtest/catalogue/modules.generated.go",
 		"gorazana.ui.lock.json", "ui/generated", "internal/uiassets/wire"} {
 		if err := tx.Watch(relative); err != nil {

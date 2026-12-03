@@ -1,4 +1,4 @@
-// Package modulelayout defines tool-owned module naming and source placement rules.
+// Package modulelayout discovers module directories and checks publication paths.
 //
 // Layer: tooling
 package modulelayout

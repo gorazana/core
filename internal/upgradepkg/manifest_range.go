@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/gorazana/core/internal/corecompat"
+	"github.com/gorazana/core/module"
 	"github.com/gorazana/core/module/manifest"
 )
 
@@ -35,7 +35,7 @@ func SetCoreRange(raw []byte, packagePath, expr string) ([]byte, error) {
 	if expr == "" {
 		return nil, fmt.Errorf("core range is required")
 	}
-	if err := corecompat.Validate(expr); err != nil {
+	if _, err := module.ParseRange(expr); err != nil {
 		return nil, err
 	}
 	encoded, err := json.Marshal(expr)

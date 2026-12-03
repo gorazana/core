@@ -1,6 +1,8 @@
 package github.com/gorazana/core/module/manifest
+field APIVersion.Major int
+field APIVersion.Minor int
 field Capability.Capability string `json:"capability" check:"capability"`
-field Capability.Version string `json:"version" check:"interface-version"`
+field Capability.Version github.com/gorazana/core/module/manifest.APIVersion `json:"version"`
 field Manifest.Conflicts []github.com/gorazana/core/module/manifest.conflict `json:"conflicts,omitzero" unique:"Capability"`
 field Manifest.Core string `json:"core" check:"range"`
 field Manifest.Env []github.com/gorazana/core/module/manifest.environment `json:"env,omitzero" unique:"Name"`
@@ -15,6 +17,7 @@ field Manifest.Schema int `json:"schema"`
 field Manifest.Storage github.com/gorazana/core/module/manifest.storage `json:"storage,omitzero"`
 field Manifest.Summary string `json:"summary"`
 field Manifest.Sync github.com/gorazana/core/module/manifest.sync `json:"sync,omitzero"`
+field Manifest.Target *github.com/gorazana/core/module/manifest.target `json:"target,omitzero"`
 field Manifest.Title string `json:"title"`
 field Manifest.UI github.com/gorazana/core/module/manifest.ui `json:"ui,omitzero"`
 field Manifest.Version string `json:"version" check:"version"`
@@ -28,19 +31,34 @@ field environment.Secret bool `json:"secret,omitempty"`
 field storage.Installation []string `json:"installation,omitzero" unique:"true"`
 field storage.Scoped []string `json:"scoped,omitzero" unique:"true"`
 field sync.Events []string `json:"events,omitzero" unique:"true"`
+field target.Files []github.com/gorazana/core/module/manifest.targetFile `json:"files,omitzero"`
+field target.Modes []github.com/gorazana/core/module/manifest.targetMode `json:"modes" unique:"Name"`
+field targetFile.Destination string `json:"destination" check:"target-destination"`
+field targetFile.Executable bool `json:"executable,omitempty"`
+field targetFile.Source string `json:"source" check:"target-source"`
+field targetFile.Template bool `json:"template,omitempty"`
+field targetMode.Capabilities []string `json:"capabilities" items:"target-capability" unique:"true"`
+field targetMode.Name string `json:"name" check:"target-mode"`
 field ui.Pages bool `json:"pages,omitempty"`
 field ui.Special map[string][]string `json:"special,omitzero" keys:"kit"`
+field-order APIVersion: Major, Minor
 field-order Capability: Capability, Version
-field-order Manifest: Schema, Key, Package, Version, Core, Title, Summary, Kind, Protected, Provides, Requires, Conflicts, Storage, Env, UI, Sync, Licences
+field-order Manifest: Schema, Key, Package, Version, Core, Title, Summary, Kind, Protected, Provides, Requires, Conflicts, Storage, Env, UI, Sync, Target, Licences
 field-order Requirement: Capability, Range, Optional
 field-order conflict: Capability
 field-order environment: Name, Default, Secret
 field-order storage: Scoped, Installation
 field-order sync: Events
+field-order target: Files, Modes
+field-order targetFile: Source, Destination, Template, Executable
+field-order targetMode: Name, Capabilities
 field-order ui: Pages, Special
 func Decode(io.Reader) (github.com/gorazana/core/module/manifest.Manifest, error)
 func Schema() ([]byte, error)
 func Validate(github.com/gorazana/core/module/manifest.Manifest) error
+method *APIVersion.UnmarshalJSON([]byte) error
+method APIVersion.MarshalJSON() ([]byte, error)
+type APIVersion struct
 type Capability struct
 type Manifest struct
 type Requirement struct
@@ -48,4 +66,7 @@ type conflict struct
 type environment struct
 type storage struct
 type sync struct
+type target struct
+type targetFile struct
+type targetMode struct
 type ui struct

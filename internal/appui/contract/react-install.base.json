@@ -8,7 +8,7 @@
   "source": {
     "repository": "https://github.com/gorazana/ui-react.git"
   },
-  "core": "^0.7.0",
+  "core": "^0.8.0",
   "node": ">=22.12.0",
   "peerDependencies": {
     "@inertiajs/react": "^3.3.1",

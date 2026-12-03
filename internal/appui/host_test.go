@@ -73,8 +73,13 @@ func TestRenderHostPreservesBootstrapAndProducesCodegen(t *testing.T) {
 		t.Error("relocated bootstrap kept broken relative imports")
 	}
 	bootstrap := string(files["bootstrap/app.go"])
-	if strings.Count(bootstrap, "configureUI()") != 1 || strings.Index(bootstrap, "configureUI()") < strings.Index(bootstrap, "uihttp.Reset()") {
-		t.Fatal("kit configuration must run once after registry reset")
+	if strings.Count(bootstrap, "configureUI(app)") != 1 || !strings.Contains(bootstrap, "if err := configureUI(app); err != nil") {
+		t.Fatal("kit configuration must run once in the application hook and return its error")
+	}
+	bind := strings.Index(bootstrap, "module.Bind(app, registry)")
+	configure := strings.Index(bootstrap, "configureUI(app)")
+	if bind < 0 || configure < bind {
+		t.Fatal("application configuration must run after the owning registry is bound")
 	}
 	for _, path := range []string{"bootstrap/app.go", "tools/gorazana-ui/main.go"} {
 		if _, err := parser.ParseFile(token.NewFileSet(), path, files[path], parser.AllErrors); err != nil {
@@ -82,7 +87,7 @@ func TestRenderHostPreservesBootstrapAndProducesCodegen(t *testing.T) {
 		}
 	}
 	tool := string(files["tools/gorazana-ui/main.go"])
-	for _, contract := range []string{"uihttp.Current().Registry()", "codegen.Generate(", "module.Current().UIInputs()", "../../core/resources/js/lib/ui/contract", "ui/generated/wire.ts", "ui/generated/registry.ts", "internal/uiassets/wire/wire_gen.go"} {
+	for _, contract := range []string{"uihttp.Of(app)", "codegen.Generate(", "module.Of(app)", "ui.RouteKeys.All(modules)", "modules.NamedRoutes()", "../../core/resources/js/lib/ui/contract", "ui/generated/wire.ts", "ui/generated/registry.ts", "internal/uiassets/wire/wire_gen.go"} {
 		if !strings.Contains(tool, contract) {
 			t.Errorf("missing real codegen contract %q", contract)
 		}
@@ -159,7 +164,11 @@ func TestGeneratedHostRunsRealBootstrapWithoutStorage(t *testing.T) {
 		t.Fatal(err)
 	}
 	modules := bytes.Replace(published["bootstrap/modules.go"], []byte(`"github.com/gorazana/core/module"`), []byte("\"github.com/gorazana/core/module\"\nfixture \"github.com/gorazana/ui-react/fixtures/described-module\""), 1)
-	modules = bytes.Replace(modules, []byte("return []module.Module{}"), []byte("return []module.Module{fixture.Module()}"), 1)
+	const coreDescriptor = "providers.Module(providers.Inputs{Sources: PackageSources(), Publications: PublicationDirectories(), Retained: Retained()}),"
+	if !bytes.Contains(modules, []byte(coreDescriptor)) {
+		t.Fatal("generated composition lacks the explicit Core descriptor")
+	}
+	modules = bytes.Replace(modules, []byte(coreDescriptor), []byte(coreDescriptor+"\nfixture.Module(),"), 1)
 	writeHostTestFile(t, root, "bootstrap/modules.go", modules)
 	mod, err := os.ReadFile(filepath.Join(coreRoot, "go.mod"))
 	if err != nil {
@@ -381,6 +390,7 @@ import (
  "path/filepath"
  "testing"
  "github.com/gorazana/core/module"
+ "github.com/gorazana/core/testing/fakes"
  "github.com/gorazana/core/ui"
  "github.com/gorazana/core/ui/examples"
  "github.com/gorazana/ui-react/contract"
@@ -390,7 +400,7 @@ func TestCompiledApplicationOutput(t *testing.T) {
  registry, err := examples.Candidate()
  if err != nil { t.Fatal(err) }
  specification := examples.Application(registry.Manifest())
- inputs := module.UIInputs{Routes: specification.Routes}
+ inputs := specification.Routes
  var routes []module.NamedRoute
  for _, declared := range specification.Routes {
   routes = append(routes, module.NamedRoute{Name:string(declared.Name), Owner:string(declared.Owner), Method:declared.Method, Path:"/fixture/"+string(declared.Name), Params:declared.Parameters})
@@ -417,14 +427,21 @@ func TestPublishedReactFixture(t *testing.T) {
  manifest, err := ui.BuildManifest(contract.KitID, contract.BuildID, contract.Types())
  if err != nil { t.Fatal(err) }
  if manifest.ContractDigest != "7158036c07242d04e5dd8c9da827e8166dbe2792e6b35d25d3ec99709ccdc741" { t.Fatal("pinned kit contract changed") }
- descriptions := fixture.Module().(module.UIDescriptionProvider).UIDescriptions()
+ descriptor := fixture.Module()
+ app := fakes.App(t)
+ modules := module.NewRegistry(descriptor)
+ module.Bind(app, modules)
+ for _, provider := range descriptor.Providers() { provider.Register(app) }
+ if err := modules.Err(); err != nil { t.Fatal(err) }
+ descriptions := ui.Pages.ByOwner(modules, fixture.Key)
+ if len(descriptions) != 1 { t.Fatalf("fixture registered %d UI modules, want one", len(descriptions)) }
  spec := ui.Application{KitID:contract.KitID, BuildID:contract.BuildID, Types:contract.Types(), ClientManifest:manifest,
-  Modules: []ui.Module{descriptions}, Permissions: []ui.PermissionID{fixture.ViewPermission},
+  Modules: descriptions, Permissions: []ui.PermissionID{fixture.ViewPermission},
   Routes: []ui.RouteDefinition{ {Name:ui.RouteName(fixture.ListPageID), Owner:ui.ModuleID(fixture.Key), Method:"GET", Exposed:true} },
  }
  registry, err := ui.Compile(spec)
  if err != nil { t.Fatal(err) }
- inputs := module.UIInputs{Modules:spec.Modules, Routes:spec.Routes, Permissions:spec.Permissions}
+ inputs := spec.Routes
  named := []module.NamedRoute{ {Name:string(fixture.ListPageID), Owner:fixture.Key, Method:"GET", Path:fixture.ListPath} }
  files, err := buildContracts(registry, inputs, named)
  if err != nil { t.Fatal(err) }
@@ -542,7 +559,7 @@ func TestNamedVariantContracts(t *testing.T) {
    if err != nil { t.Fatal(err) }
    page, err := registry.Page(original.ID())
    if err != nil { t.Fatal(err) }
-   inputs := module.UIInputs{Routes:specification.Routes}
+   inputs := specification.Routes
    var routes []module.NamedRoute
    for _, declared := range specification.Routes {
     routes = append(routes, module.NamedRoute{Name:string(declared.Name), Owner:string(declared.Owner), Method:declared.Method, Path:"/fixture/"+string(declared.Name), Params:declared.Parameters})

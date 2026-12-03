@@ -33,6 +33,7 @@ func gateFixture(t *testing.T) (string, localPackage) {
 	}
 	put(t, app, "bootstrap/modules.go", string(composition))
 	put(t, app, "go.mod", "module example.com/bench\nrequire "+p.mod+" v0.0.0\nreplace "+p.mod+" => "+fmt.Sprintf("%q", p.dir)+"\n")
+	benchLinkedLockFixture(t, app)
 	put(t, app, "tests/packages/access/keep.txt", "previous copied tests")
 	return app, p
 }

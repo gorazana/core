@@ -18,20 +18,21 @@ import (
 const (
 	numberPattern = `(0|[1-9][0-9]*)`
 	preIdentifier = `(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)`
-	versionSuffix = `(-` + preIdentifier + `(\.` + preIdentifier + `)*)?(\+[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?`
-	fullVersion   = numberPattern + `\.` + numberPattern + `\.` + numberPattern + versionSuffix
+	preSuffix     = `(-` + preIdentifier + `(\.` + preIdentifier + `)*)?`
+	versionSuffix = preSuffix + `(\+[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?`
 	rangeVersion  = `v?` + numberPattern + `(\.` + numberPattern + `(\.` + numberPattern + versionSuffix + `)?)?`
 	rangeTerm     = `(>=|<=|>|<|\^|~|=)?` + rangeVersion
 	rangeGroup    = rangeTerm + `([ \t\r\n]+` + rangeTerm + `)*`
 	rangePattern  = `^[ \t\r\n]*` + rangeGroup + `([ \t\r\n]*\|\|[ \t\r\n]*` + rangeGroup + `)*[ \t\r\n]*$`
 	// This schema pattern expresses fs.ValidPath plus the relative path rules.
-	pathPattern = `^(?!\.{1,2}(?:/|$))(?!.*/\.{1,2}(?:/|$))[^/\\:\u0000-\u001f\u007f-\u009f]+(?:/[^/\\:\u0000-\u001f\u007f-\u009f]+)*$`
+	pathPattern = `^(?!\.{1,2}(?:/|$))(?![\s\S]*/\.{1,2}(?:/|$))[^/\\:\u0000-\u001f\u007f-\u009f]+(?:/[^/\\:\u0000-\u001f\u007f-\u009f]+)*$`
 )
 
 var (
-	keyCheck              = regexp.MustCompile(`^[a-z][a-z0-9_]{1,31}$`)
+	semanticNumber        = integerPattern()
+	fullVersion           = semanticNumber + `\.` + semanticNumber + `\.` + semanticNumber + preSuffix
 	capabilityCheck       = regexp.MustCompile(`^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$`)
-	interfaceVersionCheck = regexp.MustCompile(`^` + numberPattern + `\.` + numberPattern + `$`)
+	interfaceVersionCheck = regexp.MustCompile(`^` + semanticNumber + `\.` + semanticNumber + `$`)
 	versionCheck          = regexp.MustCompile(`^` + fullVersion + `$`)
 	rangeCheck            = regexp.MustCompile(rangePattern)
 	environmentCheck      = regexp.MustCompile(`^[A-Z][A-Z0-9_]*$`)
@@ -43,11 +44,18 @@ var (
 // Optional declarations may be omitted. Explicit empty declarations stay empty;
 // duplicate names are rejected even when the other declaration fields differ.
 func Validate(m Manifest) error {
-	return errors.Join(validateValue(reflect.ValueOf(m), "manifest", reflect.StructTag(""))...)
+	problems := validateValue(reflect.ValueOf(m), "manifest", reflect.StructTag(""))
+	return errors.Join(append(problems, validateTarget(m)...)...)
 }
 
 func validateValue(value reflect.Value, path string, tag reflect.StructTag) []error {
 	var problems []error
+	if value.Type() == reflect.TypeFor[APIVersion]() {
+		if err := value.Interface().(APIVersion).validate(); err != nil {
+			problems = append(problems, fmt.Errorf("%s: %w", path, err))
+		}
+		return problems
+	}
 	if value.Type() == reflect.TypeFor[json.RawMessage]() {
 		if err := validateDefault(value.Bytes()); err != nil {
 			problems = append(problems, fmt.Errorf("%s: %w", path, err))
@@ -55,6 +63,11 @@ func validateValue(value reflect.Value, path string, tag reflect.StructTag) []er
 		return problems
 	}
 	switch value.Kind() {
+	case reflect.Pointer:
+		if value.IsNil() {
+			return []error{fmt.Errorf("%s must be an object, not null", path)}
+		}
+		return validateValue(value.Elem(), path, tag)
 	case reflect.Struct:
 		typ := value.Type()
 		for i := range typ.NumField() {
@@ -62,6 +75,12 @@ func validateValue(value reflect.Value, path string, tag reflect.StructTag) []er
 			name, optional := jsonField(field)
 			item := value.Field(i)
 			if optional && item.IsZero() {
+				continue
+			}
+			if typ == reflect.TypeFor[Manifest]() && name == "key" {
+				if err := validateManifestKey(value.Interface().(Manifest)); err != nil {
+					problems = append(problems, fmt.Errorf("%s.%s: %w", path, name, err))
+				}
 				continue
 			}
 			problems = append(problems, validateValue(item, path+"."+name, field.Tag)...)
@@ -115,10 +134,13 @@ func validateString(value, check string) error {
 	if !utf8.ValidString(value) {
 		return fmt.Errorf("must be valid UTF-8")
 	}
-	if strings.TrimSpace(value) == "" {
+	if check != "target-source" && strings.TrimSpace(value) == "" {
 		return fmt.Errorf("must be a non-empty string")
 	}
-	if check == "path" {
+	if check == "target-destination" {
+		return validateTargetDestination(value)
+	}
+	if check == "path" || check == "target-source" {
 		if value == "." || !fs.ValidPath(value) || strings.ContainsAny(value, `\:`) || strings.IndexFunc(value, unicode.IsControl) >= 0 {
 			return fmt.Errorf("must be a slash-separated file path relative to the module root")
 		}
@@ -144,8 +166,10 @@ func checkPattern(check string) *regexp.Regexp {
 		return rangeCheck
 	case "environment":
 		return environmentCheck
-	case "kit":
+	case "kit", "target-mode":
 		return kitCheck
+	case "target-capability":
+		return targetCapabilityCheck
 	default:
 		return nil
 	}

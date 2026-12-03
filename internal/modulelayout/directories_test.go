@@ -7,6 +7,8 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+
+	"github.com/gorazana/core/module/manifest"
 )
 
 func layout(t *testing.T, modules ...string) string {
@@ -70,6 +72,41 @@ func TestDirectoriesWithoutModulesFolder(t *testing.T) {
 	}
 }
 
+func TestDirectoriesDiscoverFlatLinkAndRejectDuplicateGroupedKey(t *testing.T) {
+	root, checkout := t.TempDir(), t.TempDir()
+	if err := os.WriteFile(filepath.Join(checkout, "module.go"), []byte("package notes\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(root, "modules"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	leaf := filepath.Join(root, "modules", "notes")
+	if err := os.Symlink(checkout, leaf); err != nil {
+		t.Fatal(err)
+	}
+	dirs, err := Directories(root)
+	if err != nil || len(dirs) != 1 || dirs["notes"] != leaf {
+		t.Fatalf("flat linked source was not discovered at its leaf: %#v, %v", dirs, err)
+	}
+	grouped := filepath.Join(root, "modules", "records", "notes")
+	if err := os.MkdirAll(grouped, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(grouped, "module.go"), []byte("package notes\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Directories(root); err == nil {
+		t.Fatal("a flat linked source hid a duplicate grouped module key")
+	}
+	if err := os.RemoveAll(checkout); err != nil {
+		t.Fatal(err)
+	}
+	dirs, err = Directories(root)
+	if err != nil || len(dirs) != 1 || dirs["notes"] != grouped {
+		t.Fatalf("dangling flat link prevented repair: %#v, %v", dirs, err)
+	}
+}
+
 func TestDirectoriesRefusesAmbiguousLayouts(t *testing.T) {
 	for name, modules := range map[string][]string{
 		"duplicate across groups":  {"records/alpha", "identity/alpha"},
@@ -77,6 +114,7 @@ func TestDirectoriesRefusesAmbiguousLayouts(t *testing.T) {
 		"key equals group":         {"records/records"},
 		"key equals another group": {"records/identity", "identity/beta"},
 		"reserved key":             {"records/core"},
+		"one-character key":        {"records/a"},
 		"reserved target key":      {"platform/target"},
 		"reserved group":           {"tests/alpha"},
 		"examples key":             {"records/examples"},
@@ -104,7 +142,7 @@ func TestDirectoriesUseCatalogueNameRules(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			// Windows rejects control characters before the catalogue can inspect the directory.
 			if runtime.GOOS == "windows" && strings.Contains(name, "\n") {
-				if ValidateKey(name) == nil || ValidateGroup(name) == nil {
+				if manifest.CheckKey(name) == nil || manifest.CheckGroup(name) == nil {
 					t.Errorf("accepted invalid catalogue name %q", name)
 				}
 				return
@@ -122,7 +160,7 @@ func TestDirectoriesUseCatalogueNameRules(t *testing.T) {
 }
 
 func TestDirectoriesAllowCatalogueExceptionsAndBoundaries(t *testing.T) {
-	root := layout(t, "platform/api", "records/a", "records/a_1", "records/"+strings.Repeat("x", 32), "records/constructor")
+	root := layout(t, "platform/api", "a/aa", "records/a_1", "records/"+strings.Repeat("x", 32), "records/constructor")
 	if err := os.MkdirAll(filepath.Join(root, "modules", "not-a-group", "notes"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -131,7 +169,7 @@ func TestDirectoriesAllowCatalogueExceptionsAndBoundaries(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := map[string]string{
-		"api": "modules/platform/api", "a": "modules/records/a", "a_1": "modules/records/a_1",
+		"api": "modules/platform/api", "aa": "modules/a/aa", "a_1": "modules/records/a_1",
 		strings.Repeat("x", 32): "modules/records/" + strings.Repeat("x", 32),
 		"constructor":           "modules/records/constructor",
 	}

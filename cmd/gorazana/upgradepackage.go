@@ -14,9 +14,9 @@ import (
 	"strings"
 
 	"github.com/gorazana/core/internal/clioutput"
-	"github.com/gorazana/core/internal/corecompat"
 	"github.com/gorazana/core/internal/goenv"
 	"github.com/gorazana/core/internal/upgradepkg"
+	"github.com/gorazana/core/module/manifest"
 	"golang.org/x/mod/modfile"
 	"golang.org/x/mod/module"
 	"golang.org/x/mod/semver"
@@ -77,7 +77,7 @@ func migratePackageRelease(root, target string, sets []upgradepkg.RuleSet) error
 		if err != nil {
 			return err
 		}
-		if err := mod.AddRequire(corecompat.ModulePath, version); err != nil {
+		if err := mod.AddRequire(manifest.CorePackage, version); err != nil {
 			return err
 		}
 		mod.Cleanup()
@@ -148,7 +148,7 @@ func migratePackageRelease(root, target string, sets []upgradepkg.RuleSet) error
 			return fmt.Errorf("upgrade stopped at %s; prepared changes remain in the checkout. Fix the reported errors and rerun the same --to target: %w", version, err)
 		}
 	}
-	fmt.Fprintf(clioutput.Writer(), "Package migrated to %s@%s. Build, vet and tests passed.\n", corecompat.ModulePath, target)
+	fmt.Fprintf(clioutput.Writer(), "Package migrated to %s@%s. Build, vet and tests passed.\n", manifest.CorePackage, target)
 	return nil
 }
 
@@ -189,23 +189,23 @@ func packageReleaseModule(root string) (*modfile.File, []byte, string, error) {
 		return nil, nil, "", fmt.Errorf("go.mod has no module identity")
 	}
 	for _, replacement := range mod.Replace {
-		if replacement.Old.Path == corecompat.ModulePath {
+		if replacement.Old.Path == manifest.CorePackage {
 			return nil, nil, "", fmt.Errorf("remove the core replace directive before upgrading: it can verify a local checkout or fork instead of the requested release")
 		}
 	}
 	current := ""
 	for _, require := range mod.Require {
 		prefix, _, ok := module.SplitPathVersion(require.Mod.Path)
-		if !ok || prefix != corecompat.ModulePath || require.Indirect {
+		if !ok || prefix != manifest.CorePackage || require.Indirect {
 			continue
 		}
-		if current != "" || require.Mod.Path != corecompat.ModulePath {
-			return nil, nil, "", fmt.Errorf("0.x upgrades require exactly one direct %s requirement", corecompat.ModulePath)
+		if current != "" || require.Mod.Path != manifest.CorePackage {
+			return nil, nil, "", fmt.Errorf("0.x upgrades require exactly one direct %s requirement", manifest.CorePackage)
 		}
 		current = require.Mod.Version
 	}
 	if current == "" {
-		return nil, nil, "", fmt.Errorf("go.mod must directly require %s", corecompat.ModulePath)
+		return nil, nil, "", fmt.Errorf("go.mod must directly require %s", manifest.CorePackage)
 	}
 	return mod, raw, current, nil
 }
@@ -218,7 +218,7 @@ func retainPackageReleasePin(root, version string) error {
 	problem := fmt.Errorf("verification selected core %s instead of %s; resolve the dependency requirement before continuing", actual, version)
 	// Keep the attempted stage discoverable on retry even when Go's module
 	// selection raised the direct requirement while resolving dependencies.
-	if err := mod.AddRequire(corecompat.ModulePath, version); err != nil {
+	if err := mod.AddRequire(manifest.CorePackage, version); err != nil {
 		return errors.Join(problem, err)
 	}
 	updated, err := mod.Format()
@@ -250,7 +250,7 @@ func migratePackageMajor(root, target string) error {
 	var current *modfile.Require
 	for _, r := range mod.Require {
 		prefix, _, ok := module.SplitPathVersion(r.Mod.Path)
-		if ok && prefix == corecompat.ModulePath && !r.Indirect {
+		if ok && prefix == manifest.CorePackage && !r.Indirect {
 			if current != nil {
 				return fmt.Errorf("multiple direct core requirements in go.mod")
 			}
@@ -258,7 +258,7 @@ func migratePackageMajor(root, target string) error {
 		}
 	}
 	if current == nil {
-		return fmt.Errorf("go.mod must directly require %s", corecompat.ModulePath)
+		return fmt.Errorf("go.mod must directly require %s", manifest.CorePackage)
 	}
 	major, err := strconv.Atoi(strings.TrimPrefix(semver.Major(current.Mod.Version), "v"))
 	if err != nil {
@@ -272,7 +272,7 @@ func migratePackageMajor(root, target string) error {
 	if err != nil {
 		return err
 	}
-	next := corecompat.ModulePath + "/" + target
+	next := manifest.CorePackage + "/" + target
 	vers := target + ".0.0"
 	old := current.Mod.Path
 	if err := mod.DropRequire(old); err != nil {
@@ -295,7 +295,7 @@ func migratePackageMajor(root, target string) error {
 	if mod.Module == nil {
 		return fmt.Errorf("go.mod has no module identity")
 	}
-	updated, err = upgradepkg.SetCoreRange(raw, mod.Module.Mod.Path, corecompat.GeneratedRange(vers))
+	updated, err = upgradepkg.SetCoreRange(raw, mod.Module.Mod.Path, "^"+strings.TrimPrefix(vers, "v"))
 	if err != nil {
 		return err
 	}
@@ -433,7 +433,7 @@ func rewriteCoreImports(name string, raw []byte, old, next string) ([]byte, erro
 			continue
 		}
 		suffix := strings.TrimPrefix(imported, old)
-		if old == corecompat.ModulePath {
+		if old == manifest.CorePackage {
 			first, _, _ := strings.Cut(strings.TrimPrefix(suffix, "/"), "/")
 			if _, major, ok := module.SplitPathVersion(old + "/" + first); ok && major != "" {
 				continue

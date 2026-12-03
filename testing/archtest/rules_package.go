@@ -39,6 +39,7 @@ func (a *audit) checkPackage() {
 		}
 		a.packageCalls(f, s)
 		a.packageScopedModels(f, s)
+		a.packageConfigWrites(f)
 	}
 	a.packageProviderChecks(s)
 	a.packageParity(s)

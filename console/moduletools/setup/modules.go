@@ -23,7 +23,7 @@ const DefaultModule = "health"
 // ModuleOffer is one module the menu can tick: an installed module of this
 // checkout that is not a base module, or a module of its catalogue/.
 type ModuleOffer struct {
-	Key, Title, Summary, Area string
+	Key, Title, Summary string
 	// Installed is true for a module in modules/; false for one the module
 	// step adds from catalogue/.
 	Installed    bool

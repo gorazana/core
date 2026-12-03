@@ -1,15 +1,32 @@
 # Upgrading a package to core v0.8.0
 
-The step 5 staging cutover removes nine public import paths and 86 exported
+The step 5 staging cutover removes fourteen public import paths and 86 exported
 identifiers from the root `contracts` package. Their source and tests are
-preserved as documentation in the 11 owner folders linked below. The
+preserved as documentation in the 13 owner folders linked below. The
 [release rule table](../../internal/upgradepkg/rules/v0.8.0.json) and
 [Breaking changelog](../../CHANGELOG.md) list every exact removal.
 
 This guide covers the staging removals, historical manifest conversion and
-typed capability-version change. The runtime, bootstrap and companion changes
+typed capability-version change, and provider integrations. The runtime, bootstrap and companion changes
 belong to the same coordinated step 5 release and must be completed before
 that release is published.
+
+## Package placement
+
+The manifest no longer contains `defaultGroup`. A first installation is published
+at `modules/<key>` unless the operator explicitly supplies `gorazana add <package>
+--group <group>`. One group flag applies to every newly installed package named in
+that command. An installed package keeps its recorded group; use `module:move
+<key> --group <group>` to move it.
+
+`gorazana new-package` takes no group flag. Call `scaffold.RenderPackage(name,
+importPath)` or `scaffold.RenderPackageStorage(name, importPath, storage)` without
+the old group argument, and remove `scaffold.Data.DefaultGroup` references.
+Application module rendering still takes an explicit placement group.
+
+Historical schema-1 conversion drops `defaultGroup` and reports this placement
+change for manual review. It does not move an application directory or rewrite
+an existing installation's recorded group.
 
 ## Applying the manual migrations
 
@@ -44,6 +61,80 @@ After adapting the reported uses, rerun the same upgrade command and complete
 its build, vet and test gates. Test every platform and build-tag configuration
 your package supports. Earlier packages still apply the immutable
 [v0.7.0 migration](upgrade-v0.7.0.md) before this release.
+
+<a id="integrations"></a>
+## Provider integrations
+
+ADR-21 replaces `module.OptionalProvider` with `module.Integration` and its
+`EnabledWithBindings() []string` method with `Integrates() []string`.
+The listed capability names retain their meaning: the whole provider runs only
+when every name is supplied by a provider that survives selection.
+
+Before:
+
+```go
+var _ module.OptionalProvider = (*DocumentsProvider)(nil)
+
+func (*DocumentsProvider) EnabledWithBindings() []string {
+	return []string{"documents.reader"}
+}
+```
+
+After:
+
+```go
+var _ module.Integration = (*DocumentsProvider)(nil)
+
+func (*DocumentsProvider) Integrates() []string {
+	return []string{"documents.reader"}
+}
+```
+
+The upgrader renames exact imported type references and concrete local provider
+methods whose Goravel `Register(foundation.Application)` and
+`Boot(foundation.Application)` signatures are proved. It follows method object
+identity for calls, method values and method expressions. Import aliases and
+local type aliases are supported; unrelated names, comments and strings are
+left unchanged. The planner does not execute providers or load dependencies.
+
+An unresolved receiver, ambiguous declaration, unproved embedded owner,
+type-dependent generic signature or conflicting `Integrates` member produces
+a located blocking diagnostic. An embedded `OptionalProvider` field also
+needs a manual migration of its field keys and references. An extended
+interface that retains an explicit old method needs its complete contract
+migrated together. These cases leave the integration renames for the supplied
+package sources unchanged.
+Resolve the reported owner or conflict manually, then retry. Other prepared
+stage edits retain the command's existing failure-and-retry behavior. Verify
+every supported platform and build-tag combination; the planner does not infer
+which of competing source declarations should win.
+
+**Every name returned by `Integrates` must also appear in that module's
+manifest `requires` with `optional: true`.** Take its version range from the
+actual interface authority described below. The rename does not manufacture
+requirements, change capability versions or derive them from package releases.
+Review existing requirements and add or correct them explicitly. For example,
+if the published interface major is 2, the corresponding entry is:
+
+```json
+{"capability":"documents.reader","range":"^2","optional":true}
+```
+
+The CLI prints this requirement as advisory guidance at the resulting
+`Integration` reference or `Integrates` declaration, including on retries.
+Advisory guidance does not block a caller whose build, vet and tests pass.
+The registry enforces the optional requirement at boot; test the provider with
+the dependency both present and absent and include an integration chain.
+
+`module.EnabledProviders`, `module.ValidateProviders` and
+`module.ValidateRuntimeRequirements` have no independent replacements.
+Their references remain blocking manual migrations to
+`Registry.Providers(cfg)`. Create the registry from the Modules, bind it
+before any provider registers, obtain its selected providers after root
+configuration is available, and fail boot when `Finalize` reports errors.
+Do not retain an old filter, call both selection paths, or add an old-name
+adapter. `Registry.Providers` performs capability selection, the integration
+fixpoint and configuration of surviving providers as one operation.
 
 ## Manifest
 
@@ -125,8 +216,17 @@ dependencies. The published v0.7 migration rule bytes remain unchanged.
 ## Capability interface versions in Go
 
 `manifest.Capability.Version` changes from `string` to `manifest.APIVersion`.
-Replace string values in Go literals with their existing major and minor
-components. For example, a version of `"1.0"` becomes:
+The Go value contains integer `Major` and `Minor` fields. Preserve the existing
+interface version when replacing a string literal. Before:
+
+```go
+capability := manifest.Capability{
+    Capability: "inventory.items",
+    Version:    "1.0",
+}
+```
+
+After:
 
 ```go
 capability := manifest.Capability{
@@ -134,6 +234,32 @@ capability := manifest.Capability{
     Version:    manifest.APIVersion{Major: 1, Minor: 0},
 }
 ```
+
+Update consumers that used string operations on the field as well. Core's
+historical upgrader forms a requirement from an installed provider's strictly
+decoded capability. Before, it extracted the major component from a string:
+
+```go
+major, _, _ := strings.Cut(provider.Version, ".")
+requirement := manifest.Requirement{
+    Capability: provider.Capability,
+    Range:      "^" + major,
+}
+```
+
+After, read the typed major directly:
+
+```go
+requirement := manifest.Requirement{
+    Capability: provider.Capability,
+    Range:      fmt.Sprintf("^%d", provider.Version.Major),
+}
+```
+
+This is the same consumer change used by the historical upgrader. A provider's
+interface version `5.6` still produces `^5`, regardless of its package release.
+Callers that need the minor revision read `provider.Version.Minor` directly;
+there is no need to format the value and split it again.
 
 The JSON wire representation stays a major.minor string: `"version": "1.0"`.
 Continue reading a complete manifest with `manifest.Decode`. For an isolated
@@ -147,9 +273,15 @@ if err := json.Unmarshal(rawJSON, &version); err != nil {
 ```
 
 Here `rawJSON` contains a JSON string such as `"1.0"`, including its quotes.
-`APIVersion` validates the components when decoding and marshaling. Use its
-`Major` and `Minor` fields in Go code; the interface version remains independent
-of the package's semantic version.
+`APIVersion` validates the components when decoding and marshaling. The actual
+API has no exported `ParseAPIVersion` function or `String` method. Read `Major`
+and `Minor` for Go logic, and use `encoding/json` when exchanging the JSON string.
+
+These changes preserve the interface-version authorities described above. Core's
+target-release capability table and each installed provider's schema-2 manifest
+still supply their versions. The first schema-2 version of a package's own
+historical contract remains `1.0` under ADR-20 R6; do not reset an existing
+schema-2 version or derive an interface version from a package release.
 
 The release's `manual` rule reports this exact field change at each import of
 `github.com/gorazana/core/module/manifest`, including renamed, blank, dot and
@@ -159,6 +291,54 @@ prints the guidance and runs build, vet and test; all three must pass before it
 reports completion. A corrected caller can finish even though it still imports
 the manifest package. Removed-symbol diagnostics continue to block completion.
 
+<a id="store-inspection"></a>
+## Store inspection before application boot
+
+The diagnostic bootstrap discovers `module.StoreInspection` on each installed
+Module value. Its `StoreInspector()` method constructs a passive
+`module.StoreInspector`; construction must not read runtime configuration, open
+stores, resolve container services or register providers. Configuration and
+read-only store access happen inside `InspectTables(ctx, request)`.
+
+Only one installed Module may own inspection. Multiple owners fail before any
+factory is invoked. A failing or nil factory is an error. Without an owner, the
+Core default inspects the default connection and returns installation-store
+observations. The default must not create databases or directories or modify
+schema or rows. It cannot substitute an empty successful observation for an
+uninspectable store.
+
+Direct users of `catalogue.ReadDatabaseDoctorRequest` and
+`catalogue.WriteDatabaseDoctorResponse` must use the new module types:
+
+| Previous field | New field or value |
+|---|---|
+| Request `Landlord` | `module.TableRequest.Installation` |
+| Request `Tenant` | `module.TableRequest.Scoped` |
+| Request `TenantMigrations` | `module.TableRequest.ScopedMigrations` |
+| Result `Scope: "landlord"` | `module.InstallationStore` |
+| Result `Scope: "tenant"` | `module.ScopedStore` |
+| Result `TenantID uint` | `Tenant scope.TenantID` |
+| Result `Placement: "landlord"` | `Placement: "installation"` |
+| Result `Err error` | A sanitized `*errs.Error` |
+
+`Present`, `Missing`, `Recorded`, `Connection`, `TenantStatus`, and the scoped
+placements `shared`, `current`, `pending`, and `cleanup` retain their meanings.
+A per-store error requires all three result lists to be empty. A method error
+means incomplete enumeration, cancellation or an invalid request; keep any
+partial observations and report the error. Include archived tenants and every
+non-empty transfer placement. The observations are a point-in-time view.
+
+The internal child protocol uses `installation`, `scoped` and
+`scopedMigrations` request fields and `installation`/`scoped` observation scopes.
+Unknown, duplicated, incorrectly cased or removed fields fail strict decoding.
+The response serializes safe typed messages and fixed cancellation messages;
+unclassified driver/factory error text and private causes are not forwarded.
+The generated main dispatches this child before ordinary application boot.
+
+The two release rules identify the changed catalogue function signatures at
+exact imports. They give advisory migration guidance; actual build, vet and test
+success is still required for the package upgrade to complete.
+
 ## Removed import paths
 
 All paths in the first column are relative to `github.com/gorazana/core/`.
@@ -166,8 +346,13 @@ All paths in the first column are relative to `github.com/gorazana/core/`.
 | Removed path | Preserved owner design |
 |---|---|
 | `blocks/payaccount` | [People](#people) |
+| `contracts/facts` | [Custom fields and rule facts](#customfields) |
 | `contracts/finance` | [Finance](#finance) |
 | `contracts/finance/financetest` | [Finance provider tests](#finance) |
+| `contracts/hr` | [People and Payroll](#payroll) |
+| `contracts/hr/hrtest` | [People and Payroll provider tests](#payroll) |
+| `contracts/pipelines` | [Pipelines](#pipelines) |
+| `contracts/pipelines/pipelinestest` | [Pipelines provider tests](#pipelines) |
 | `contracts/services` | [Services](#services) |
 | `contracts/services/servicestest` | [Services provider tests](#services) |
 | `contracts/teaching` | [Teaching](#teaching) |
@@ -208,9 +393,18 @@ matching. The preserved error name does not establish a new package sentinel.
 ## Custom fields
 
 [Custom-fields staging](../contracts-staging/customfields/README.md) preserves
-the removed `fieldstore` package's store, migration and tests. Manually assign
-custom-field persistence and schema lifecycle to the owning package; review
-existing stored values and migrations before replacing the storage calls.
+the removed `fieldstore` package's store, migration and tests, plus the
+`contracts/facts` provider contract and the former rule-fact/custom-field
+registration implementation. Manually assign custom-field persistence, schema
+lifecycle and fact-provider registration to the owning package; review existing
+stored values and migrations before replacing the storage calls.
+
+For `contracts/facts`, review the preserved
+[`RuleFacts` design](../contracts-staging/customfields/contracts/facts/rule_facts.go.txt).
+Adapt provider implementations and consumers together, preserving tenant scope,
+requested-key filtering, and the distinction between an absent fact and an
+unknown value. The neutral `blocks/rules` and `blocks/fields` packages remain in
+core; their presence does not supply the removed provider or registry contract.
 
 <a id="data-xlsx"></a>
 ## XLSX data codec
@@ -233,9 +427,47 @@ contract, retaining posting and receivables invariants.
 ## People
 
 [People staging](../contracts-staging/people/README.md) preserves the removed
-`blocks/payaccount` values, validation and tests. Manually move pay-account
-behavior to the people owner's supported API and verify the validation relied
-on by existing callers.
+`blocks/payaccount` values, validation and tests, and the workforce and worker
+declaration contracts from `contracts/hr/people.go`. Manually move those uses to
+the people owner's supported API and verify the validation and workforce reads
+relied on by existing callers. The removed HR import also contained payroll
+contracts; follow the [People and Payroll split](#payroll) for production and
+test imports that used both owners.
+
+<a id="payroll"></a>
+## People and Payroll contracts and tests
+
+The removed `contracts/hr` import spans two owners.
+[People staging](../contracts-staging/people/README.md) preserves workforce
+reads, employment-contract facts and worker pay declarations in `people.go`.
+[Payroll staging](../contracts-staging/payroll/README.md) preserves payroll
+rules, packs, voucher events and the shared HR package documentation. Split each
+caller's uses by responsibility and confirm each owner's supported contract
+before selecting imports or bindings. Review historical workforce-date queries,
+pay calculations and voucher/event consumers when adapting their callers.
+
+The removed `contracts/hr/hrtest` package combined workforce fakes and contract
+tests with payroll-rule fakes. Its original files are preserved under
+[`payroll/contracts/hr/hrtest/`](../contracts-staging/payroll/contracts/hr/hrtest/doc.go.txt).
+Adapt the workforce tests to the People contract and the payroll tests to the
+Payroll contract; retain each provider's existing behavioral checks. The shared
+archive location does not assign workforce ownership to Payroll.
+
+<a id="pipelines"></a>
+## Pipelines
+
+[Pipelines staging](../contracts-staging/pipelines/README.md) preserves the
+removed `contracts/pipelines` conversion-target contracts, the
+`contracts/pipelines/pipelinestest` fakes and contract tests, and the former
+combined payroll/conversion registry implementation. Manually adapt conversion
+target registration, lookup, conversion results and error handling to the
+Pipelines owner's supported contract. Review the payroll portion of the shared
+registry with the [Payroll owner](#payroll).
+
+Migrate production and provider-test imports together. Preserve the original
+tests for tenant-scoped idempotency, including repeated conversion requests and
+lookup after a lost reply. The staged registry implementation is design history;
+it does not establish a replacement core registry or a published owner import.
 
 <a id="reports"></a>
 ## Reports
@@ -272,3 +504,68 @@ the 43 removed workflow and action-adapter declarations, including assignment
 kinds, transitions, completion events, registry bindings and error values.
 Review persisted workflow state and action execution with the owning package
 before changing those callers.
+
+<a id="catalogue-schema-two"></a>
+## Catalogue declarations and source maps
+
+Use `module/manifest.Manifest`, `manifest.Decode` and `manifest.Validate`
+directly. The former catalogue `Manifest`, its schema-1 component types,
+`SchemaVersion`, `DecodeManifest` and `BuildManifests` are removed, with no alias
+or forwarding decoder. `CheckManifests`, `InventoryEntry.Manifest`,
+`DecodeDescriptions`, `DescribeLive`, `RenderModulesDoc` and the static selection
+boundary take the final declaration type. Removed observed fields do not become
+empty declarations: permissions, migrations, settings, routes and other runtime
+facts require their actual observed evidence.
+
+Use the final manifest's `target` files and explicit modes. Validate the whole
+declaration with `manifest.Validate`; the catalogue `Target`, `TargetFile`,
+`Sync`, `SyncEntity`, `ValidateTarget` and `ValidateTargetDestination` carriers
+and validators are removed. Core `sync` declares events only; native entity
+policies belong to the native-owned `sync.json` migration described above.
+
+`ManifestCheckOptions` retains npm package names only. It no longer takes a
+`StarterVersion`, environment-presence map or bool `CoreBindings` map. Read the
+actual selected Core descriptor with `catalogue.ReadCoreManifest(coreSource)`
+and include it in the `[]manifest.Manifest` input. Its source `go.mod` and
+`providers/module.json` must independently name Core, including replacements.
+Package versions are not interface versions. The reader does not infer source
+identity from the host application's root module or from lock origin labels.
+
+The read-only command interfaces remain unchanged:
+
+```go
+console.ModuleCatalogueCommands()
+catalogue.Run(ctx, root, args, writer)
+```
+
+Source-only checks read metadata after parsing the target root, including
+`--root` selecting another product. They do not import or execute bootstrap or
+installed providers. The runtime's `PackageSources` maps describe resources;
+catalogue checks neither consume them nor require a generated map before
+reading source metadata. The standalone entry point remains available when
+broken application code prevents compiling the application's main package.
+
+Declared command checks and `BuildIndex` resolve Core separately using fixed
+Go module-list arguments in the target root and validate the effective source
+with `ReadCoreManifest`, including local or versioned replacements. They never
+borrow the caller's module, a copied resource root or a guessed cache path.
+The lookup disables workspace selection and toolchain downloads, checks and
+pins effective Go flags against `-modfile`/`-overlay` redirects, and has a shared
+30-second subprocess deadline. Cancellation remains distinguishable. It uses
+`-mod=readonly` without compiling or booting application code; ordinary Go
+metadata network/cache activity remains possible under the caller's Go
+configuration. Application and selected-source metadata bytes are preserved.
+
+`module:describe` returns declared schema-2 metadata. Its optional fresh child
+still boots an isolated application before Artisan; equality with the source
+manifest establishes declared parity only. It must not be used as substitute
+proof of observed registrations or retirement capture.
+
+ADR-21 duplicate capability reports list all providers and the exact
+`config/core.go` choices; tooling never selects or omits a provider. Capability
+range acceptance is still pending access to the registry's authoritative
+predicate. A `manifest.range_unchecked` diagnostic is an incomplete check, not
+a compatibility pass. Static auto-acquisition from capability requirements,
+first-install grouping, removed vocabulary metadata and observed retirement
+capture must follow their coordinated owner rulings; do not infer module keys
+from capability prefixes or populate invented empty lock facts.

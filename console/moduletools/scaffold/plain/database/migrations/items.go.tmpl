@@ -1,8 +1,17 @@
 package migrations
-import ("{{.CorePath}}/facades";"github.com/goravel/framework/contracts/database/schema")
-type Items struct{}
+
+import (
+ "github.com/goravel/framework/contracts/foundation"
+ "github.com/goravel/framework/contracts/database/schema"
+)
+
+type Items struct { App foundation.Application }
 func (*Items) Signature() string { return "00000000000000_create_{{.Name}}_items" }
-func (*Items) Up() error {
- return facades.Schema().Create("{{.Name}}_items",func(t schema.Blueprint){t.String("id",64);t.String("name",200);t.Primary("id")})
+func (m *Items) Up() error {
+ return m.App.MakeSchema().Create("{{.Name}}_items", func(t schema.Blueprint) {
+  t.String("id", 64)
+  t.String("name", 200)
+  t.Primary("id")
+ })
 }
-func (*Items) Down() error {return facades.Schema().DropIfExists("{{.Name}}_items")}
+func (m *Items) Down() error { return m.App.MakeSchema().DropIfExists("{{.Name}}_items") }

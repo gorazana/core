@@ -15,7 +15,7 @@ func manualCapabilityRule() Rule {
 	return Rule{
 		ID: "v0.8.0-step5-capability-api-version", Kind: "manual", Package: "github.com/gorazana/core/module/manifest", Symbol: "Capability.Version",
 		Change:      "./module/manifest.Capability.Version: changed from string to APIVersion",
-		Replacement: "Use manifest.APIVersion with the existing major/minor values (for example, manifest.APIVersion{Major: 1, Minor: 0}); decode JSON input into manifest.APIVersion. The JSON major.minor string is unchanged.",
+		Replacement: "Construct manifest.APIVersion with the existing Major and Minor values (for example, manifest.APIVersion{Major: 1, Minor: 0}); replace string splitting with direct Version.Major and Version.Minor reads. Form provider requirements with fmt.Sprintf(\"^%d\", provider.Version.Major). Decode textual JSON versions with json.Unmarshal into manifest.APIVersion; no exported parser or String helper exists. The JSON major.minor string and interface-version authorities are unchanged.",
 		Guide:       "docs/guide/upgrade-v0.8.0.md#capability-api-version", Step: 5,
 	}
 }

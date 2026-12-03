@@ -19,6 +19,8 @@ import (
 	"github.com/gorazana/core/console/moduletools/catalogue"
 	"github.com/gorazana/core/internal/corepublication"
 	"github.com/gorazana/core/internal/packagemanager"
+	"github.com/gorazana/core/module"
+	"github.com/gorazana/core/module/manifest"
 	"golang.org/x/mod/semver"
 )
 
@@ -26,7 +28,6 @@ type Options struct {
 	Root, To string
 	DryRun   bool
 	Out      io.Writer
-	Check    func(packageKey, requirement, target string) error
 }
 
 func Run(ctx context.Context, opts Options) error {
@@ -97,13 +98,13 @@ func upgrade(ctx context.Context, o Options, s services) error {
 		s.changelog(ctx, current, target, o.Out)
 		return errors.Join(
 			fmt.Errorf("crossing a core major requires an explicit gorazana upgrade --to %s", target.version),
-			checkInstalled(root, lock, target.version, o.Check),
+			checkInstalled(root, lock, target),
 		)
 	}
 	if semver.Compare(target.version, current.version) < 0 {
 		return fmt.Errorf("target %s is older than installed core %s", target.version, current.version)
 	}
-	if err = checkInstalled(root, lock, target.version, o.Check); err != nil {
+	if err = checkInstalled(root, lock, target); err != nil {
 		return err
 	}
 	if target.version == current.version && lock.Publication.Pending == "" {
@@ -223,7 +224,12 @@ func upgrade(ctx context.Context, o Options, s services) error {
 	fmt.Fprintf(o.Out, "Updated %d, merged %d, conflicts 0\n", len(p.updated), len(p.merged))
 	return finish(ctx, root, o.Out, &lock, s)
 }
-func checkInstalled(root string, lock catalogue.Lock, target string, check func(string, string, string) error) error {
+func checkInstalled(root string, lock catalogue.Lock, target release) error {
+	core, err := catalogue.ReadCoreManifest(target.dir)
+	if err != nil {
+		return err
+	}
+	manifests := []manifest.Manifest{core}
 	var blockers []error
 	for _, key := range slices.Sorted(maps.Keys(lock.Modules)) {
 		item := lock.Modules[key]
@@ -232,17 +238,18 @@ func checkInstalled(root string, lock catalogue.Lock, target string, check func(
 		if err != nil {
 			return err
 		}
-		var manifest struct {
-			Core string `json:"core"`
+		declaration, err := manifest.Decode(bytes.NewReader(f.data))
+		if err != nil {
+			blockers = append(blockers, fmt.Errorf("read %s: %w", name, err))
+			continue
 		}
-		if err = json.Unmarshal(f.data, &manifest); err != nil {
-			return fmt.Errorf("read %s: %w", name, err)
+		if declaration.Key != key {
+			blockers = append(blockers, fmt.Errorf("manifest at %s declares key %q, expected %q", name, declaration.Key, key))
+			continue
 		}
-		if check == nil {
-			return fmt.Errorf("missing core compatibility checker")
-		}
-		blockers = append(blockers, check(key, manifest.Core, target))
+		manifests = append(manifests, declaration)
 	}
+	blockers = append(blockers, module.CheckManifests(manifests, nil))
 	return errors.Join(blockers...)
 }
 func saveLock(root string, lock *catalogue.Lock) error {

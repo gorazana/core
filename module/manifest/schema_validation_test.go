@@ -87,7 +87,7 @@ func TestSchemaAndDecodeAgreeOnWireValues(t *testing.T) {
 		{"short key", `"key": "sample"`, `"key": "s"`, false},
 		{"two-letter key", `"key": "sample"`, `"key": "sa"`, true},
 		{"key final newline", `"key": "sample"`, `"key": "sample\n"`, false},
-		{"package semver", `"version": "1.2.3"`, `"version": "1.2.3-rc.1+build.5"`, true},
+		{"package semver", `"version": "1.2.3"`, `"version": "1.2.3-rc.1+build.5"`, false},
 		{"short package version", `"version": "1.2.3"`, `"version": "1.2"`, false},
 		{"interface semver", `"version": "1.2"`, `"version": "1.2.3"`, false},
 		{"dotted capability", `"consumer.reader"`, `"security.permissions.batch"`, true},

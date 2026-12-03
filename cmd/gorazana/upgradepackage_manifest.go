@@ -11,8 +11,8 @@ import (
 	"strings"
 
 	"github.com/gorazana/core/internal/clioutput"
-	"github.com/gorazana/core/internal/corecompat"
 	"github.com/gorazana/core/internal/upgradepkg"
+	"github.com/gorazana/core/module/manifest"
 	"golang.org/x/mod/modfile"
 	"golang.org/x/mod/semver"
 )
@@ -82,7 +82,7 @@ func packageManifestAuthorities(root, packagePath, release, flags string) (upgra
 			return upgradepkg.Source{}, nil, err
 		}
 	}
-	output, err := packageAuthorityCommand(root, flags, "mod", "download", "-json", "-modfile="+modPath, corecompat.ModulePath+"@"+release)
+	output, err := packageAuthorityCommand(root, flags, "mod", "download", "-json", "-modfile="+modPath, manifest.CorePackage+"@"+release)
 	if err != nil {
 		return upgradepkg.Source{}, nil, fmt.Errorf("resolve capability table for %s: %w", release, err)
 	}
@@ -90,8 +90,8 @@ func packageManifestAuthorities(root, packagePath, release, flags string) (upgra
 	if err := json.Unmarshal(output, &downloaded); err != nil {
 		return upgradepkg.Source{}, nil, fmt.Errorf("decode target core source: %w", err)
 	}
-	if downloaded.Error != "" || downloaded.Path != corecompat.ModulePath || downloaded.Version != release || downloaded.Dir == "" {
-		return upgradepkg.Source{}, nil, fmt.Errorf("target capability authority must resolve exactly %s@%s: %s", corecompat.ModulePath, release, downloaded.Error)
+	if downloaded.Error != "" || downloaded.Path != manifest.CorePackage || downloaded.Version != release || downloaded.Dir == "" {
+		return upgradepkg.Source{}, nil, fmt.Errorf("target capability authority must resolve exactly %s@%s: %s", manifest.CorePackage, release, downloaded.Error)
 	}
 	if err := checkPackageAuthorityIdentity(downloaded.Dir, downloaded.Path); err != nil {
 		return upgradepkg.Source{}, nil, err
@@ -131,7 +131,7 @@ func packageManifestAuthorities(root, packagePath, release, flags string) (upgra
 			sawMain = true
 			continue
 		}
-		if selected.Path == corecompat.ModulePath {
+		if selected.Path == manifest.CorePackage {
 			continue
 		}
 		dir := selected.Dir

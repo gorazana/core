@@ -6,7 +6,7 @@ import (
 
 	contractsaccess "github.com/goravel/framework/contracts/auth/access"
 	contractshttp "github.com/goravel/framework/contracts/http"
-	corecontracts "github.com/gorazana/core/contracts"
+	"github.com/gorazana/core/contracts/security"
 )
 
 type countingChecker struct {
@@ -49,14 +49,14 @@ func newRequest(method string) *requestContext {
 // The Gate keeps no memo (PERF-F4): every check, for any method, reaches the
 // checker, which owns the per-request permission set.
 func TestGateDelegatesEveryCheckToTheChecker(t *testing.T) {
-	previous := moduleEnabled
-	moduleEnabled = func(context.Context, string) bool { return true }
-	t.Cleanup(func() { moduleEnabled = previous })
+	app := permissionsFixture(t, "access")
 	for _, method := range []string{"GET", "POST"} {
 		checker := &countingChecker{}
 		gate := &capturedGate{defined: map[string]func(context.Context, map[string]any) contractsaccess.Response{}}
-		definitions := []corecontracts.PermissionDefinition{{Name: "access.users.view", Module: "access"}, {Name: "access.users.delete", Module: "access"}}
-		RegisterPermissions(gate, definitions, func(context.Context) (uint, error) { return 7, nil }, checker, &countingLog{})
+		definitions := []security.Permission{{Name: "access.users.view"}, {Name: "access.users.delete"}}
+		if err := RegisterPermissions(app, gate, "access", definitions, func(context.Context) (uint, error) { return 7, nil }, checker, &countingLog{}); err != nil {
+			t.Fatal(err)
+		}
 		request := newRequest(method)
 		for i := 0; i < 3; i++ {
 			if !gate.defined["access.users.view"](request, nil).Allowed() {

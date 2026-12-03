@@ -5,12 +5,9 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"reflect"
 	"slices"
 	"strings"
 	"testing"
-
-	"github.com/gorazana/core/module"
 )
 
 func retiredLock() Lock {
@@ -39,12 +36,12 @@ func TestRenderRetiredIsDeterministicAndKeepsTableOrder(t *testing.T) {
 	}
 	source := string(first)
 	for _, want := range []string{
-		`import "product/core/module"`,
-		`Key:        "alpha"`,
-		`Tables:     module.RetiredNames{Landlord: []string{"alpha_runs"}, Tenant: nil}`,
+		`import "github.com/gorazana/core/database"`,
+		`Module:           "alpha"`,
+		`Installation:     []string{"alpha_runs"}`,
 		// Parents stay before children: purge drops in reverse.
-		`Tenant: []string{"zeta_parents", "zeta_children"}`,
-		`Migrations: module.RetiredNames{Landlord: nil, Tenant: []string{"20270101000000_create_zeta_tables"}}`,
+		`Scoped:           []string{"zeta_parents", "zeta_children"}`,
+		`ScopedMigrations: []string{"20270101000000_create_zeta_tables"}`,
 	} {
 		if !strings.Contains(source, want) {
 			t.Errorf("rendered source lacks %q:\n%s", want, source)
@@ -53,8 +50,8 @@ func TestRenderRetiredIsDeterministicAndKeepsTableOrder(t *testing.T) {
 	if strings.Index(source, `"alpha"`) > strings.Index(source, `"zeta"`) {
 		t.Error("retired modules are not rendered in key order")
 	}
-	retired := RetiredModules(retiredLock())
-	if len(retired) != 2 || retired[0].Key != "alpha" || retired[1].Tables.Tenant[1] != "zeta_children" {
+	retired := Retained(retiredLock())
+	if len(retired) != 2 || retired[0].Module != "alpha" || retired[1].Scoped[1] != "zeta_children" {
 		t.Fatalf("retired modules = %+v", retired)
 	}
 }
@@ -66,7 +63,7 @@ func TestRenderRetiredForAnEmptyLockReturnsNil(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(source), "return nil") || strings.Contains(string(source), "RetiredNames{") {
+	if !strings.Contains(string(source), "return nil") || strings.Contains(string(source), "[]database.Retained{") {
 		t.Fatalf("empty lock rendered:\n%s", source)
 	}
 }
@@ -90,6 +87,11 @@ func TestCheckRetiredSource(t *testing.T) {
 	if err := CheckRetiredSource(root, lock); err == nil || !strings.Contains(err.Error(), "is missing") {
 		t.Fatalf("missing file error = %v", err)
 	}
+	purgedOnly := empty
+	purgedOnly.Purged = map[string]PurgedModule{"old_notes": {PurgedAt: "2026-12-03", Tables: []string{"old_notes_rows"}}}
+	if err := CheckRetiredSource(root, purgedOnly); err == nil || !strings.Contains(err.Error(), "is missing") {
+		t.Fatalf("purged backup exclusions lost their required runtime input: %v", err)
+	}
 	if err := os.Mkdir(filepath.Join(root, "bootstrap"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -98,7 +100,7 @@ func TestCheckRetiredSource(t *testing.T) {
 	if err := os.WriteFile(file, stale, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := CheckRetiredSource(root, lock); err == nil || !strings.Contains(err.Error(), "differs from the retired entry") {
+	if err := CheckRetiredSource(root, lock); err == nil || !strings.Contains(err.Error(), "differs from the retired and purged entries") {
 		t.Fatalf("stale file error = %v", err)
 	}
 	current, _ := RenderRetired(lock)
@@ -170,7 +172,7 @@ func TestRemoveRetiredUpdatesTheLockAndTheRegistryTogether(t *testing.T) {
 		t.Fatalf("purged record = %+v", lock.Purged)
 	}
 	source, err := os.ReadFile(filepath.Join(root, "bootstrap", "retired.go"))
-	if err != nil || !strings.Contains(string(source), `return []string{"zeta_parents", "zeta_children"}`) {
+	if err != nil || !strings.Contains(string(source), `Scoped:           []string{"zeta_parents", "zeta_children"}`) {
 		t.Fatalf("the registry file does not list the purged tables: %v\n%s", err, source)
 	}
 	// The other record and the registry file follow the lock exactly.
@@ -248,23 +250,19 @@ func TestRemoveRetiredRestoresTheLockWhenTheRegistryCannotBeWritten(t *testing.T
 	}
 }
 
-// Review F3: the lock writes an empty list as [], the rendered source as nil
-// and the registry returns nil. All three must compare equal, or the
-// bootstrap parity test fails for a correctly generated file.
-func TestRetiredModulesNormaliseEmptyLists(t *testing.T) {
+// Empty runtime slices are nil, as generated source expresses them. Lock
+// lists remain explicit arrays so absent capture is never inferred from them.
+func TestRetainedNormalisesEmptyListsAndOwnsItsSlices(t *testing.T) {
 	lock := retiredLock()
-	retired := RetiredModules(lock)
-	if retired[0].Key != "alpha" || retired[0].Tables.Tenant != nil || retired[0].Migrations.Tenant != nil || retired[1].Tables.Landlord != nil {
-		t.Fatalf("empty lists were not normalised to nil: %+v", retired)
+	retained := Retained(lock)
+	if retained[0].Module != "alpha" || retained[0].Scoped != nil || retained[0].ScopedMigrations != nil || retained[1].Installation != nil {
+		t.Fatalf("empty lists were not normalised to nil: %+v", retained)
 	}
-	registry := module.New("core")
-	registry.RetiredTables(retired...)
-	registered, err := registry.RetiredModuleList()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !reflect.DeepEqual(registered, retired) {
-		t.Fatalf("registry returns %+v, the lock converts to %+v", registered, retired)
+	retained[0].Installation[0] = "mutated"
+	retained[1].Scoped[0] = "mutated"
+	retained[1].ScopedMigrations[0] = "mutated"
+	if lock.Retired["alpha"].Tables.Landlord[0] != "alpha_runs" || lock.Retired["zeta"].Tables.Tenant[0] != "zeta_parents" || lock.Retired["zeta"].Migrations.Tenant[0] != "20270101000000_create_zeta_tables" {
+		t.Fatal("runtime inputs alias the persisted lock")
 	}
 }
 
@@ -274,7 +272,7 @@ func TestLockPurgedRecordIsValidated(t *testing.T) {
 	if err := lock.Validate(); err != nil {
 		t.Fatal(err)
 	}
-	if got := PurgedTables(lock); !slices.Equal(got, []string{"ledger_accounts"}) {
+	if got := Retained(lock); got[1].Module != "ledger" || !got[1].Purged || !slices.Equal(got[1].Scoped, []string{"ledger_accounts"}) {
 		t.Fatalf("purged tables = %v", got)
 	}
 	for name, change := range map[string]func(*Lock){
@@ -294,17 +292,18 @@ func TestLockPurgedRecordIsValidated(t *testing.T) {
 			t.Errorf("%s: accepted", name)
 		}
 	}
-	// Owner decision P2: no base module is ever retired or purged.
+	// ADR-21 removed the old mandatory-base set. Ordinary provider modules
+	// can retain data after removal; reserved Core identity still fails above.
 	for _, key := range []string{"access", "tenancy", "localisation", "settings", "jobs", "notifications", "files", "audit"} {
 		broken := retiredLock()
 		broken.Purged = map[string]PurgedModule{key: {PurgedAt: "2027-03-01", Tables: []string{key + "_rows"}}}
-		if err := broken.Validate(); err == nil || !strings.Contains(err.Error(), "base module") {
-			t.Errorf("purged base module %s: %v", key, err)
+		if err := broken.Validate(); err != nil {
+			t.Errorf("purged provider module %s: %v", key, err)
 		}
 		broken = retiredLock()
 		broken.Retired[key] = RetiredModule{RemovedAt: "2027-01-31", Tables: ScopedNames{Landlord: []string{}, Tenant: []string{key + "_rows"}}, Migrations: ScopedNames{Landlord: []string{}, Tenant: []string{}}}
-		if err := broken.Validate(); err == nil || !strings.Contains(err.Error(), "base module") {
-			t.Errorf("retired base module %s: %v", key, err)
+		if err := broken.Validate(); err != nil {
+			t.Errorf("retired provider module %s: %v", key, err)
 		}
 	}
 	// A lock written before the record existed has no "purged" member.
@@ -330,9 +329,9 @@ func TestRemoveRetiredMergesAnEarlierPurgedRecord(t *testing.T) {
 	}
 }
 
-// P4: a retired record keeps every registry name the module registered, in
-// the lock and in the compiled registry, whatever its namespace.
-func TestRetiredNamesAreRecordedAndRendered(t *testing.T) {
+// ADR-22 R18 keeps observed names in the lock for purge. Runtime retained
+// data carries only the storage facts owned by database.Retained.
+func TestRetiredNamesRemainInTheLock(t *testing.T) {
 	lock := retiredLock()
 	zeta := lock.Retired["zeta"]
 	zeta.Names = []string{"notify.zeta_digest", "zeta.items.view", "zeta.settings.mode"}
@@ -355,11 +354,10 @@ func TestRetiredNamesAreRecordedAndRendered(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(source), `Names:      []string{"notify.zeta_digest", "zeta.items.view", "zeta.settings.mode"},`) {
-		t.Fatalf("names not rendered:\n%s", source)
-	}
-	if got := RetiredModules(lock); !slices.Equal(got[1].Names, zeta.Names) || got[0].Names != nil {
-		t.Fatalf("registry records = %+v", got)
+	for _, name := range zeta.Names {
+		if strings.Contains(string(source), name) {
+			t.Fatalf("purge names were copied into runtime retained storage:\n%s", source)
+		}
 	}
 	for _, bad := range [][]string{{"x", "x"}, {""}, {" padded"}} {
 		zeta.Names = bad

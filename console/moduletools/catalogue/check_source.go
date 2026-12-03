@@ -22,22 +22,8 @@ import (
 )
 
 func sourceCheckOptions(root string) (ManifestCheckOptions, []Diagnostic) {
-	options := ManifestCheckOptions{EnvironmentKeys: map[string]bool{}, CoreBindings: map[string]bool{}, NPMPackages: []string{}}
+	options := ManifestCheckOptions{NPMPackages: []string{}}
 	diagnostics := []Diagnostic{}
-	var err error
-	options.StarterVersion, err = ReadStarterVersion(root)
-	if err != nil {
-		diagnostics = append(diagnostics, inventoryIODiagnostic(root, "source.starter", "", "core/module/version.go", err))
-	}
-	options.CoreBindings, err = ReadCoreBindings(root)
-	if err != nil {
-		diagnostics = append(diagnostics, inventoryIODiagnostic(root, "source.bindings", "", "core/console/moduletools/catalogue/core-bindings.json", err))
-	}
-	values, environmentDiagnostics := readSourceEnvironment(root)
-	diagnostics = append(diagnostics, environmentDiagnostics...)
-	for name, value := range values {
-		options.EnvironmentKeys[name] = value != ""
-	}
 	packageFile := "package.json"
 	if raw, err := readInventoryFile(root, packageFile); err != nil {
 		diagnostics = append(diagnostics, inventoryIODiagnostic(root, "source.npm", "", packageFile, err))
@@ -94,7 +80,7 @@ func readSourceEnvironment(root string) (map[string]string, []Diagnostic) {
 func CheckSourceFiles(root string, entries []InventoryEntry) ([]Diagnostic, []string) {
 	diagnostics := []Diagnostic{}
 	coverage := []string{
-		"Source checks read English/French catalogue keys and placeholders, declared role SVGs/licence files and Go import declarations.",
+		"Source checks read English/French catalogue keys and placeholders, declared licence files and Go import declarations.",
 		"The generated glyph stylesheet and all static glyph references require the separate node scripts/glyphs.mjs --check gate.",
 	}
 	modulePath := ""
@@ -107,22 +93,6 @@ func CheckSourceFiles(root string, entries []InventoryEntry) ([]Diagnostic, []st
 		if entry.Manifest == nil {
 			continue
 		}
-		for _, icon := range entry.Manifest.Icons {
-			if !roleName.MatchString(icon) {
-				diagnostics = append(diagnostics, Diagnostic{Code: "source.icon", Module: entry.Key, Path: entry.Path + "/module.json", Message: "icon must be a role name using letters, digits, underscores or hyphens"})
-				continue
-			}
-			// A module's own artwork comes first; shared roles stay in core.
-			file := path.Join(entry.Path, "resources/brand/icons", icon+".svg")
-			if _, err := inventoryPathInfo(root, file); errors.Is(err, fs.ErrNotExist) {
-				file = "core/resources/brand/icons/" + icon + ".svg"
-			}
-			if raw, err := readInventoryFile(root, file); err != nil {
-				diagnostics = append(diagnostics, inventoryIODiagnostic(root, "source.icon", entry.Key, file, err))
-			} else if !bytes.Contains(raw, []byte("<svg")) {
-				diagnostics = append(diagnostics, Diagnostic{Code: "source.icon", Module: entry.Key, Path: file, Message: "role artwork is not an SVG document"})
-			}
-		}
 		for _, licence := range entry.Manifest.Licences {
 			file := path.Join(entry.Path, licence)
 			if raw, err := readInventoryFile(root, file); err != nil {
@@ -134,7 +104,7 @@ func CheckSourceFiles(root string, entries []InventoryEntry) ([]Diagnostic, []st
 		diagnostics = append(diagnostics, checkSourceCatalogues(root, entry.Key, entry.Path, true)...)
 		diagnostics = append(diagnostics, checkSourceImports(root, modulePath, entry)...)
 	}
-	// Core is not a module, but its ordinary-user copy follows the same rules.
+	// Core's own catalogue copy follows the same source rules.
 	if _, err := readInventoryFile(root, "core/resources/lang/en.json"); !errors.Is(err, fs.ErrNotExist) {
 		diagnostics = append(diagnostics, checkSourceCatalogues(root, "core", "core", false)...)
 	} else if _, err := readInventoryFile(root, "core/resources/lang/fr.json"); !errors.Is(err, fs.ErrNotExist) {
@@ -147,10 +117,7 @@ func CheckSourceFiles(root string, entries []InventoryEntry) ([]Diagnostic, []st
 	return slices.Compact(diagnostics), coverage
 }
 
-var (
-	roleName          = regexp.MustCompile("^[a-z][a-z0-9_-]*$")
-	sourcePlaceholder = regexp.MustCompile(`\{[^{}]+\}`)
-)
+var sourcePlaceholder = regexp.MustCompile(`\{[^{}]+\}`)
 
 func readSourceCatalogue(root, file string) (map[string]string, error) {
 	raw, err := readInventoryFile(root, file)
@@ -297,9 +264,9 @@ func checkSourceImports(root, modulePath string, entry InventoryEntry) []Diagnos
 	return diagnostics
 }
 
-// SourceCheckOptions reads what CheckManifests needs from a product source:
-// its starter version, core bindings, npm package names and input names
-// (never values). The module commands check a planned selection with it.
+// SourceCheckOptions reads npm package names from the product source.
+// Selected Core declarations come from ReadCoreManifest and package identities
+// are validated independently; deployment environment values are not inputs.
 func SourceCheckOptions(root string) (ManifestCheckOptions, []Diagnostic) {
 	return sourceCheckOptions(root)
 }

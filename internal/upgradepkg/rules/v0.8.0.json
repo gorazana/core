@@ -2,12 +2,32 @@
   "release": "v0.8.0",
   "rules": [
     {
+      "id": "v0.8.0-step5-doctor-read-module-port",
+      "kind": "manual",
+      "package": "github.com/gorazana/core/console/moduletools/catalogue",
+      "symbol": "ReadDatabaseDoctorRequest",
+      "change": "./console/moduletools/catalogue.ReadDatabaseDoctorRequest: changed from func(io.Reader) (github.com/gorazana/core/contracts.RetainedTableRequest, error) to func(io.Reader) (github.com/gorazana/core/module.TableRequest, error)",
+      "replacement": "Use module.TableRequest with Installation, Scoped and ScopedMigrations; the diagnostic child accepts only the neutral strict request shape.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#store-inspection",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-doctor-write-module-port",
+      "kind": "manual",
+      "package": "github.com/gorazana/core/console/moduletools/catalogue",
+      "symbol": "WriteDatabaseDoctorResponse",
+      "change": "./console/moduletools/catalogue.WriteDatabaseDoctorResponse: changed from func(io.Writer, []github.com/gorazana/core/contracts.RetainedTableResult, error) error to func(io.Writer, []github.com/gorazana/core/module.TableObservation, error) error",
+      "replacement": "Use module.TableObservation with StoreScope, scope.TenantID and a sanitized *errs.Error; preserve partial observations and the method-level completion error.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#store-inspection",
+      "step": 5
+    },
+    {
       "id": "v0.8.0-step5-capability-api-version",
       "kind": "manual",
       "package": "github.com/gorazana/core/module/manifest",
       "symbol": "Capability.Version",
       "change": "./module/manifest.Capability.Version: changed from string to APIVersion",
-      "replacement": "Use manifest.APIVersion with the existing major/minor values (for example, manifest.APIVersion{Major: 1, Minor: 0}); decode JSON input into manifest.APIVersion. The JSON major.minor string is unchanged.",
+      "replacement": "Construct manifest.APIVersion with the existing Major and Minor values (for example, manifest.APIVersion{Major: 1, Minor: 0}); replace string splitting with direct Version.Major and Version.Minor reads. Form provider requirements with fmt.Sprintf(\"^%d\", provider.Version.Major). Decode textual JSON versions with json.Unmarshal into manifest.APIVersion; no exported parser or String helper exists. The JSON major.minor string and interface-version authorities are unchanged.",
       "guide": "docs/guide/upgrade-v0.8.0.md#capability-api-version",
       "step": 5
     },
@@ -882,6 +902,16 @@
       "step": 5
     },
     {
+      "id": "v0.8.0-step5-stage-package-contracts-facts",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts/facts",
+      "symbol": "*",
+      "change": "package github.com/gorazana/core/contracts/facts: removed",
+      "replacement": "Manually migrate rule-fact providers using the preserved design in docs/contracts-staging/customfields/; preserve requested-key filtering, scope and absent-versus-unknown values, and confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#customfields",
+      "step": 5
+    },
+    {
       "id": "v0.8.0-step5-stage-package-contracts-finance-financetest",
       "kind": "remove",
       "package": "github.com/gorazana/core/contracts/finance/financetest",
@@ -899,6 +929,46 @@
       "change": "package github.com/gorazana/core/contracts/finance: removed",
       "replacement": "Manually migrate posting, payment and receivables contracts and their provider tests using the preserved design in docs/contracts-staging/finance/; confirm the owning package's public contract before choosing imports or bindings.",
       "guide": "docs/guide/upgrade-v0.8.0.md#finance",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-package-contracts-hr-hrtest",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts/hr/hrtest",
+      "symbol": "*",
+      "change": "package github.com/gorazana/core/contracts/hr/hrtest: removed",
+      "replacement": "Manually migrate the combined workforce and payroll provider tests preserved in docs/contracts-staging/payroll/contracts/hr/hrtest/; use docs/contracts-staging/people/ for workforce contracts and docs/contracts-staging/payroll/ for payroll rules, confirming each owner's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#payroll",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-package-contracts-hr",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts/hr",
+      "symbol": "*",
+      "change": "package github.com/gorazana/core/contracts/hr: removed",
+      "replacement": "Manually split workforce and worker-declaration uses using docs/contracts-staging/people/ from payroll rules and voucher uses using docs/contracts-staging/payroll/; confirm each owner's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#payroll",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-package-contracts-pipelines-pipelinestest",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts/pipelines/pipelinestest",
+      "symbol": "*",
+      "change": "package github.com/gorazana/core/contracts/pipelines/pipelinestest: removed",
+      "replacement": "Manually migrate conversion-target fakes, registry tests and provider contract tests using the preserved design in docs/contracts-staging/pipelines/; retain tenant-scoped idempotency checks and confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#pipelines",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-package-contracts-pipelines",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts/pipelines",
+      "symbol": "*",
+      "change": "package github.com/gorazana/core/contracts/pipelines: removed",
+      "replacement": "Manually migrate conversion targets, registry uses and error handling using the preserved design in docs/contracts-staging/pipelines/; retain tenant-scoped idempotency and confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#pipelines",
       "step": 5
     },
     {
@@ -959,6 +1029,356 @@
       "change": "package github.com/gorazana/core/support/xlsx: removed",
       "replacement": "Manually migrate XLSX import and export codecs using the preserved design in docs/contracts-staging/data-xlsx/; confirm the owning package's public contract before choosing imports or bindings.",
       "guide": "docs/guide/upgrade-v0.8.0.md#data-xlsx",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-schema2-catalogue-build-manifests",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/console/moduletools/catalogue",
+      "symbol": "BuildManifests",
+      "change": "./console/moduletools/catalogue.BuildManifests: removed",
+      "replacement": "Use module/manifest.Manifest, manifest.Decode and manifest.Validate directly. Preserve required source identity and copied manifest bytes. Declared module:describe parity does not supply observed registrations; keep actual runtime and retirement evidence separate, with no schema-1 alias or invented empty fields.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#catalogue-schema-two",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-schema2-catalogue-check-manifests",
+      "kind": "manual",
+      "package": "github.com/gorazana/core/console/moduletools/catalogue",
+      "symbol": "CheckManifests",
+      "change": "./console/moduletools/catalogue.CheckManifests: changed from func([]Manifest, ManifestCheckOptions) []Diagnostic to func([]github.com/gorazana/core/module/manifest.Manifest, ManifestCheckOptions) []Diagnostic",
+      "replacement": "Use module/manifest.Manifest, manifest.Decode and manifest.Validate directly. Preserve required source identity and copied manifest bytes. Declared module:describe parity does not supply observed registrations; keep actual runtime and retirement evidence separate, with no schema-1 alias or invented empty fields.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#catalogue-schema-two",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-schema2-catalogue-data",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/console/moduletools/catalogue",
+      "symbol": "Data",
+      "change": "./console/moduletools/catalogue.Data: removed",
+      "replacement": "Use module/manifest.Manifest, manifest.Decode and manifest.Validate directly. Preserve required source identity and copied manifest bytes. Declared module:describe parity does not supply observed registrations; keep actual runtime and retirement evidence separate, with no schema-1 alias or invented empty fields.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#catalogue-schema-two",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-schema2-catalogue-decode-descriptions",
+      "kind": "manual",
+      "package": "github.com/gorazana/core/console/moduletools/catalogue",
+      "symbol": "DecodeDescriptions",
+      "change": "./console/moduletools/catalogue.DecodeDescriptions: changed from func(io.Reader) ([]Manifest, error) to func(io.Reader) ([]github.com/gorazana/core/module/manifest.Manifest, error)",
+      "replacement": "Use module/manifest.Manifest, manifest.Decode and manifest.Validate directly. Preserve required source identity and copied manifest bytes. Declared module:describe parity does not supply observed registrations; keep actual runtime and retirement evidence separate, with no schema-1 alias or invented empty fields.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#catalogue-schema-two",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-schema2-catalogue-decode-manifest",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/console/moduletools/catalogue",
+      "symbol": "DecodeManifest",
+      "change": "./console/moduletools/catalogue.DecodeManifest: removed",
+      "replacement": "Use module/manifest.Manifest, manifest.Decode and manifest.Validate directly. Preserve required source identity and copied manifest bytes. Declared module:describe parity does not supply observed registrations; keep actual runtime and retirement evidence separate, with no schema-1 alias or invented empty fields.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#catalogue-schema-two",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-schema2-catalogue-dependencies",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/console/moduletools/catalogue",
+      "symbol": "Dependencies",
+      "change": "./console/moduletools/catalogue.Dependencies: removed",
+      "replacement": "Use module/manifest.Manifest, manifest.Decode and manifest.Validate directly. Preserve required source identity and copied manifest bytes. Declared module:describe parity does not supply observed registrations; keep actual runtime and retirement evidence separate, with no schema-1 alias or invented empty fields.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#catalogue-schema-two",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-schema2-catalogue-describe-live",
+      "kind": "manual",
+      "package": "github.com/gorazana/core/console/moduletools/catalogue",
+      "symbol": "DescribeLive",
+      "change": "./console/moduletools/catalogue.DescribeLive: changed from func(context.Context, string) ([]Manifest, error) to func(context.Context, string) ([]github.com/gorazana/core/module/manifest.Manifest, error)",
+      "replacement": "Use module/manifest.Manifest, manifest.Decode and manifest.Validate directly. Preserve required source identity and copied manifest bytes. Declared module:describe parity does not supply observed registrations; keep actual runtime and retirement evidence separate, with no schema-1 alias or invented empty fields.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#catalogue-schema-two",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-schema2-catalogue-env-var",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/console/moduletools/catalogue",
+      "symbol": "EnvVar",
+      "change": "./console/moduletools/catalogue.EnvVar: removed",
+      "replacement": "Use module/manifest.Manifest, manifest.Decode and manifest.Validate directly. Preserve required source identity and copied manifest bytes. Declared module:describe parity does not supply observed registrations; keep actual runtime and retirement evidence separate, with no schema-1 alias or invented empty fields.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#catalogue-schema-two",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-schema2-catalogue-inventory-entry-manifest",
+      "kind": "manual",
+      "package": "github.com/gorazana/core/console/moduletools/catalogue",
+      "symbol": "InventoryEntry.Manifest",
+      "change": "./console/moduletools/catalogue.InventoryEntry.Manifest: changed from *Manifest to *github.com/gorazana/core/module/manifest.Manifest",
+      "replacement": "Use module/manifest.Manifest, manifest.Decode and manifest.Validate directly. Preserve required source identity and copied manifest bytes. Declared module:describe parity does not supply observed registrations; keep actual runtime and retirement evidence separate, with no schema-1 alias or invented empty fields.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#catalogue-schema-two",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-schema2-catalogue-manifest",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/console/moduletools/catalogue",
+      "symbol": "Manifest",
+      "change": "./console/moduletools/catalogue.Manifest: removed",
+      "replacement": "Use module/manifest.Manifest, manifest.Decode and manifest.Validate directly. Preserve required source identity and copied manifest bytes. Declared module:describe parity does not supply observed registrations; keep actual runtime and retirement evidence separate, with no schema-1 alias or invented empty fields.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#catalogue-schema-two",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-schema2-catalogue-manifest-check-options-core-bindings",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/console/moduletools/catalogue",
+      "symbol": "ManifestCheckOptions.CoreBindings",
+      "change": "./console/moduletools/catalogue.ManifestCheckOptions.CoreBindings: removed",
+      "replacement": "Read the selected Core providers/module.json with ReadCoreManifest after independently validating its effective source go.mod, and include that actual manifest in CheckManifests. Do not fabricate capability versions from a bool binding map.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#catalogue-schema-two",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-schema2-catalogue-manifest-check-options-environment-keys",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/console/moduletools/catalogue",
+      "symbol": "ManifestCheckOptions.EnvironmentKeys",
+      "change": "./console/moduletools/catalogue.ManifestCheckOptions.EnvironmentKeys: removed",
+      "replacement": "Remove environment-presence options from declared schema-2 checks. Environment entries describe names, literal scalar defaults and secrecy; they do not contain a required-input flag or resolved deployment values.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#catalogue-schema-two",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-schema2-catalogue-manifest-check-options-starter-version",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/console/moduletools/catalogue",
+      "symbol": "ManifestCheckOptions.StarterVersion",
+      "change": "./console/moduletools/catalogue.ManifestCheckOptions.StarterVersion: removed",
+      "replacement": "Use the selected Core descriptor and actual selected Go source/version. StarterVersion is not a package identity or capability interface-version authority.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#catalogue-schema-two",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-schema2-catalogue-provides",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/console/moduletools/catalogue",
+      "symbol": "Provides",
+      "change": "./console/moduletools/catalogue.Provides: removed",
+      "replacement": "Use module/manifest.Manifest, manifest.Decode and manifest.Validate directly. Preserve required source identity and copied manifest bytes. Declared module:describe parity does not supply observed registrations; keep actual runtime and retirement evidence separate, with no schema-1 alias or invented empty fields.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#catalogue-schema-two",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-schema2-catalogue-read-core-bindings",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/console/moduletools/catalogue",
+      "symbol": "ReadCoreBindings",
+      "change": "./console/moduletools/catalogue.ReadCoreBindings: removed",
+      "replacement": "Read the selected Core providers/module.json with ReadCoreManifest after independently validating its effective source go.mod, and include that actual manifest in CheckManifests. Do not fabricate capability versions from a bool binding map.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#catalogue-schema-two",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-schema2-catalogue-read-starter-version",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/console/moduletools/catalogue",
+      "symbol": "ReadStarterVersion",
+      "change": "./console/moduletools/catalogue.ReadStarterVersion: removed",
+      "replacement": "Use the selected Core descriptor and actual selected Go source/version. StarterVersion is not a package identity or capability interface-version authority.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#catalogue-schema-two",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-schema2-catalogue-registries",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/console/moduletools/catalogue",
+      "symbol": "Registries",
+      "change": "./console/moduletools/catalogue.Registries: removed",
+      "replacement": "Use module/manifest.Manifest, manifest.Decode and manifest.Validate directly. Preserve required source identity and copied manifest bytes. Declared module:describe parity does not supply observed registrations; keep actual runtime and retirement evidence separate, with no schema-1 alias or invented empty fields.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#catalogue-schema-two",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-schema2-catalogue-render-modules-doc",
+      "kind": "manual",
+      "package": "github.com/gorazana/core/console/moduletools/catalogue",
+      "symbol": "RenderModulesDoc",
+      "change": "./console/moduletools/catalogue.RenderModulesDoc: changed from func(Lock, map[string]Manifest, map[string]bool) []byte to func(Lock, map[string]github.com/gorazana/core/module/manifest.Manifest, map[string]bool) []byte",
+      "replacement": "Use module/manifest.Manifest, manifest.Decode and manifest.Validate directly. Preserve required source identity and copied manifest bytes. Declared module:describe parity does not supply observed registrations; keep actual runtime and retirement evidence separate, with no schema-1 alias or invented empty fields.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#catalogue-schema-two",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-schema2-catalogue-routes",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/console/moduletools/catalogue",
+      "symbol": "Routes",
+      "change": "./console/moduletools/catalogue.Routes: removed",
+      "replacement": "Use module/manifest.Manifest, manifest.Decode and manifest.Validate directly. Preserve required source identity and copied manifest bytes. Declared module:describe parity does not supply observed registrations; keep actual runtime and retirement evidence separate, with no schema-1 alias or invented empty fields.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#catalogue-schema-two",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-schema2-catalogue-schema-version",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/console/moduletools/catalogue",
+      "symbol": "SchemaVersion",
+      "change": "./console/moduletools/catalogue.SchemaVersion: removed",
+      "replacement": "Use module/manifest.Manifest, manifest.Decode and manifest.Validate directly. Preserve required source identity and copied manifest bytes. Declared module:describe parity does not supply observed registrations; keep actual runtime and retirement evidence separate, with no schema-1 alias or invented empty fields.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#catalogue-schema-two",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-schema2-catalogue-seeders",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/console/moduletools/catalogue",
+      "symbol": "Seeders",
+      "change": "./console/moduletools/catalogue.Seeders: removed",
+      "replacement": "Use module/manifest.Manifest, manifest.Decode and manifest.Validate directly. Preserve required source identity and copied manifest bytes. Declared module:describe parity does not supply observed registrations; keep actual runtime and retirement evidence separate, with no schema-1 alias or invented empty fields.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#catalogue-schema-two",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-schema2-catalogue-selected-dependencies",
+      "kind": "manual",
+      "package": "github.com/gorazana/core/console/moduletools/catalogue",
+      "symbol": "SelectedDependencies",
+      "change": "./console/moduletools/catalogue.SelectedDependencies: changed from func(Manifest, map[string]Manifest) []string to func(github.com/gorazana/core/module/manifest.Manifest, map[string]github.com/gorazana/core/module/manifest.Manifest) []string",
+      "replacement": "Use the actual manifest.Manifest type. Static package acquisition from capability requirements remains an owner-reviewed integration boundary; do not infer module keys from capability spelling or copy the runtime provider-selection engine.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#catalogue-schema-two",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-schema2-catalogue-sync",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/console/moduletools/catalogue",
+      "symbol": "Sync",
+      "change": "./console/moduletools/catalogue.Sync: removed",
+      "replacement": "Core manifests retain sync.events only. Preserve native entity identifiers, revision fields and conflict policies in the native-owned sync.json declaration; do not recreate the removed Core carrier.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#catalogue-schema-two",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-schema2-catalogue-sync-entity",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/console/moduletools/catalogue",
+      "symbol": "SyncEntity",
+      "change": "./console/moduletools/catalogue.SyncEntity: removed",
+      "replacement": "Core manifests retain sync.events only. Preserve native entity identifiers, revision fields and conflict policies in the native-owned sync.json declaration; do not recreate the removed Core carrier.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#catalogue-schema-two",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-schema2-catalogue-target",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/console/moduletools/catalogue",
+      "symbol": "Target",
+      "change": "./console/moduletools/catalogue.Target: removed",
+      "replacement": "Decode the final target declaration with manifest.Decode and validate the complete manifest with manifest.Validate, preserving all file fields, path-safety checks and explicit target modes. Do not retain a catalogue target alias or forwarding validator.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#catalogue-schema-two",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-schema2-catalogue-target-file",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/console/moduletools/catalogue",
+      "symbol": "TargetFile",
+      "change": "./console/moduletools/catalogue.TargetFile: removed",
+      "replacement": "Decode the final target declaration with manifest.Decode and validate the complete manifest with manifest.Validate, preserving all file fields, path-safety checks and explicit target modes. Do not retain a catalogue target alias or forwarding validator.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#catalogue-schema-two",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-schema2-catalogue-validate-target",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/console/moduletools/catalogue",
+      "symbol": "ValidateTarget",
+      "change": "./console/moduletools/catalogue.ValidateTarget: removed",
+      "replacement": "Decode the final target declaration with manifest.Decode and validate the complete manifest with manifest.Validate, preserving all file fields, path-safety checks and explicit target modes. Do not retain a catalogue target alias or forwarding validator.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#catalogue-schema-two",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-schema2-catalogue-validate-target-destination",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/console/moduletools/catalogue",
+      "symbol": "ValidateTargetDestination",
+      "change": "./console/moduletools/catalogue.ValidateTargetDestination: removed",
+      "replacement": "Decode the final target declaration with manifest.Decode and validate the complete manifest with manifest.Validate, preserving all file fields, path-safety checks and explicit target modes. Do not retain a catalogue target alias or forwarding validator.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#catalogue-schema-two",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-provider-integration",
+      "kind": "interface-rename",
+      "package": "github.com/gorazana/core/module",
+      "symbol": "OptionalProvider",
+      "change": "./module.OptionalProvider: removed",
+      "replacement": "Use module.Integration and Integrates() []string; declare every listed capability in the owning manifest requires with optional: true.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#integrations",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-remove-enabled-providers",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/module",
+      "symbol": "EnabledProviders",
+      "change": "./module.EnabledProviders: removed",
+      "replacement": "Manually migrate provider selection and validation to Registry.Providers(cfg), after NewRegistry and Bind; report the registry errors through Finalize.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#integrations",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-remove-validate-providers",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/module",
+      "symbol": "ValidateProviders",
+      "change": "./module.ValidateProviders: removed",
+      "replacement": "Manually migrate provider selection and validation to Registry.Providers(cfg), after NewRegistry and Bind; report the registry errors through Finalize.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#integrations",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-remove-validate-runtime-requirements",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/module",
+      "symbol": "ValidateRuntimeRequirements",
+      "change": "./module.ValidateRuntimeRequirements: removed",
+      "replacement": "Manually migrate provider selection and validation to Registry.Providers(cfg), after NewRegistry and Bind; report the registry errors through Finalize.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#integrations",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-placement-data-default-group",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/console/moduletools/scaffold",
+      "symbol": "Data.DefaultGroup",
+      "change": "./console/moduletools/scaffold.Data.DefaultGroup: removed",
+      "replacement": "Standalone packages have no placement group. Remove the old group argument or Data.DefaultGroup reference. First installs are flat; choose gorazana add --group explicitly, or use module:move for an installed module.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#package-placement",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-placement-render-package",
+      "kind": "manual",
+      "package": "github.com/gorazana/core/console/moduletools/scaffold",
+      "symbol": "RenderPackage",
+      "change": "./console/moduletools/scaffold.RenderPackage: changed from func(string, string, string) (map[string][]byte, error) to func(string, string) (map[string][]byte, error)",
+      "replacement": "Standalone packages have no placement group. Remove the old group argument or Data.DefaultGroup reference. First installs are flat; choose gorazana add --group explicitly, or use module:move for an installed module.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#package-placement",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-placement-render-package-storage",
+      "kind": "manual",
+      "package": "github.com/gorazana/core/console/moduletools/scaffold",
+      "symbol": "RenderPackageStorage",
+      "change": "./console/moduletools/scaffold.RenderPackageStorage: changed from func(string, string, string, string) (map[string][]byte, error) to func(string, string, string) (map[string][]byte, error)",
+      "replacement": "Standalone packages have no placement group. Remove the old group argument or Data.DefaultGroup reference. First installs are flat; choose gorazana add --group explicitly, or use module:move for an installed module.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#package-placement",
       "step": 5
     }
   ]

@@ -31,6 +31,7 @@ func dependencyFixture(t *testing.T, key, group string, dependencies ...string) 
 func TestBenchOrdersContractProviderWithoutNamedModuleDependency(t *testing.T) {
 	app := t.TempDir()
 	put(t, app, "go.mod", "module example.com/bench\n")
+	benchLinkedLockFixture(t, app)
 	put(t, app, "bootstrap/modules.go", bare)
 	provider := dependencyFixture(t, "zauth", "identity")
 	consumer := dependencyFixture(t, "tenancy", "platform")
@@ -48,6 +49,7 @@ func TestBenchOrdersContractProviderWithoutNamedModuleDependency(t *testing.T) {
 func TestAddPackagesOrdersCompactManifestDependencies(t *testing.T) {
 	app := t.TempDir()
 	put(t, app, "go.mod", "module example.com/bench\n")
+	benchLinkedLockFixture(t, app)
 	put(t, app, "bootstrap/modules.go", bare)
 	access := dependencyFixture(t, "access", "identity")
 	tenancy := dependencyFixture(t, "tenancy", "platform", "access")
@@ -90,6 +92,7 @@ func TestAddPackagesOrdersCompactManifestDependencies(t *testing.T) {
 func TestAddPackagesUsesInstalledDependenciesAndRepairsTheirOrder(t *testing.T) {
 	app := t.TempDir()
 	put(t, app, "go.mod", "module example.com/bench\n")
+	benchLinkedLockFixture(t, app)
 	access := dependencyFixture(t, "access", "identity")
 	tenancy := dependencyFixture(t, "tenancy", "platform", "access")
 	source := []byte(bare)
@@ -121,6 +124,7 @@ func TestAddPackagesRejectsDependencyErrorsBeforeChanges(t *testing.T) {
 		t.Run(scenario, func(t *testing.T) {
 			app := t.TempDir()
 			put(t, app, "go.mod", "module example.com/bench\n")
+			benchLinkedLockFixture(t, app)
 			put(t, app, "bootstrap/modules.go", bare)
 			var dirs []string
 			switch scenario {

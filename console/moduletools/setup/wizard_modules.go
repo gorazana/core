@@ -152,21 +152,7 @@ func (w *Wizard) chooseProfile(sel *Selection) error {
 }
 
 func (w *Wizard) checklist(sel *Selection) error {
-	offers := append([]ModuleOffer(nil), sel.Catalogue.Offers...)
-	sort.Slice(offers, func(i, j int) bool {
-		if offers[i].Area != offers[j].Area {
-			return offers[i].Area < offers[j].Area
-		}
-		return offers[i].Key < offers[j].Key
-	})
-	var options []Option
-	for _, o := range offers {
-		label := fmt.Sprintf("%s · %s — %s", o.Area, o.Key, o.Title)
-		if mark, _ := sel.Mark(o.Key); mark != "" {
-			label += " (" + mark + ")"
-		}
-		options = append(options, Option{label, o.Key})
-	}
+	options := moduleChoices(sel)
 	if len(options) == 0 {
 		return nil
 	}
@@ -182,6 +168,25 @@ func (w *Wizard) checklist(sel *Selection) error {
 		w.Console.Say(Comment, text("mod.demo.none"))
 	}
 	return nil
+}
+
+func moduleChoices(sel *Selection) []Option {
+	offers := append([]ModuleOffer(nil), sel.Catalogue.Offers...)
+	sort.Slice(offers, func(i, j int) bool {
+		return offers[i].Key < offers[j].Key
+	})
+	var options []Option
+	for _, o := range offers {
+		label := fmt.Sprintf("%s — %s", o.Key, o.Title)
+		if o.Summary != "" {
+			label += ": " + o.Summary
+		}
+		if mark, _ := sel.Mark(o.Key); mark != "" {
+			label += " (" + mark + ")"
+		}
+		options = append(options, Option{label, o.Key})
+	}
+	return options
 }
 
 // SelectionSummary is printed once after the checklist: how many modules

@@ -80,7 +80,7 @@ func TestPlanManifestConvertsHistoricalMetadata(t *testing.T) {
 	if m.Schema != 2 || m.Key != "sample" || m.Package != "example.test/sample" || m.Version != "9.4.0" || m.Core != "^0.8.0" {
 		t.Fatalf("converted identity = %#v", m)
 	}
-	if !reflect.DeepEqual(m.Provides, []manifest.Capability{{Capability: "sample.reader", Version: "1.0"}}) ||
+	if !reflect.DeepEqual(m.Provides, []manifest.Capability{{Capability: "sample.reader", Version: manifest.APIVersion{Major: 1}}}) ||
 		!reflect.DeepEqual(m.Requires, []manifest.Requirement{{Capability: "security.current_identity", Range: "^3"}}) {
 		t.Fatalf("capabilities = %#v / %#v", m.Provides, m.Requires)
 	}
@@ -103,6 +103,9 @@ func TestPlanManifestConvertsHistoricalMetadata(t *testing.T) {
 	}
 	if len(plan.Notes) == 0 || !strings.Contains(strings.Join(plan.Notes, " "), "enhances") {
 		t.Fatalf("missing derived-metadata notes: %#v", plan.Notes)
+	}
+	if notes := strings.Join(plan.Notes, " "); !strings.Contains(notes, "defaultGroup") || !strings.Contains(notes, "gorazana add") || !strings.Contains(notes, "--group") || !strings.Contains(notes, "module:move") {
+		t.Fatalf("removed placement has no manual installation guidance: %#v", plan.Notes)
 	}
 }
 
@@ -204,8 +207,8 @@ func TestPlanManifestRequiresIndependentPackageIdentity(t *testing.T) {
 }
 
 func TestSetCoreRangeValidatesResultingCurrentSchema(t *testing.T) {
-	// Historical range parsing accepts all strings.Fields whitespace. Schema 2
-	// deliberately limits its wire grammar to space, tab, CR and LF.
+	// Shared range parsing and the schema-2 wire grammar both limit whitespace
+	// to space, tab, CR and LF.
 	if _, err := SetCoreRange([]byte(currentManifestFixture), "example.test/sample", ">=0.8.0\v<0.9.0"); err == nil {
 		t.Fatal("accepted a changed range that the strict schema-2 decoder rejects")
 	}

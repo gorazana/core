@@ -7,7 +7,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/gorazana/core/internal/corecompat"
 	"github.com/gorazana/core/module/manifest"
 	"golang.org/x/mod/semver"
 )
@@ -62,7 +61,7 @@ func PlanManifest(source Source, opts ManifestOptions) (ManifestPlan, error) {
 		return plan, nil
 	}
 	if schema == "2" || semver.Compare(opts.Release, "v0.8.0") < 0 {
-		after, err := SetCoreRange(source.Data, opts.Package, corecompat.GeneratedRange(opts.Release))
+		after, err := SetCoreRange(source.Data, opts.Package, "^"+strings.TrimPrefix(opts.Release, "v"))
 		if err != nil {
 			return plan, err
 		}
@@ -92,6 +91,9 @@ func PlanManifest(source Source, opts ManifestOptions) (ManifestPlan, error) {
 		if root.at(strings.Split(name, ".")...) != nil {
 			plan.Notes = append(plan.Notes, "Removed derived metadata "+name+"; capabilities declare dependencies.")
 		}
+	}
+	if root.at("defaultGroup") != nil {
+		plan.Notes = append(plan.Notes, "Removed placement metadata defaultGroup. First installs are flat; choose a group explicitly with gorazana add --group. Move an already installed module with module:move --group.")
 	}
 	if len(plan.Diagnostics) != 0 {
 		return plan, nil
@@ -139,7 +141,7 @@ func convertHistoricalManifest(raw []byte, root *jsonValue, old historicalManife
 	}
 	fields["schema"] = json.RawMessage("2")
 	fields["package"], _ = json.Marshal(opts.Package)
-	fields["core"], _ = json.Marshal(corecompat.GeneratedRange(opts.Release))
+	fields["core"], _ = json.Marshal("^" + strings.TrimPrefix(opts.Release, "v"))
 	if len(provided) != 0 {
 		fields["provides"], _ = json.Marshal(provided)
 	}
