@@ -311,11 +311,26 @@ func surfaceInventory(a *audit) map[string]string {
 	for _, kind := range []string{"bindings", "points", "events", "errors", "tables"} {
 		names[kind] = map[string]bool{}
 	}
+	migrations := newPackageEvidence(packageManifestData{})
+	for _, f := range a.files {
+		if !f.production || a.layer(f.pkg.PkgPath) == -3 {
+			continue
+		}
+		packageValues(f, migrations)
+		for _, decl := range f.ast.Decls {
+			if fn, ok := decl.(*ast.FuncDecl); ok && fn.Body != nil {
+				packageMigrationTables(f, fn, migrations)
+			}
+		}
+	}
 	for _, f := range a.files {
 		if !f.production || a.layer(f.pkg.PkgPath) == -3 {
 			continue
 		}
 		ast.Inspect(f.ast, func(node ast.Node) bool {
+			if abfMigrationFile(f.path) {
+				surfaceMigrationTable(f, node, names["tables"])
+			}
 			switch n := node.(type) {
 			case *ast.ValueSpec:
 				for i, id := range n.Names {
@@ -332,13 +347,13 @@ func surfaceInventory(a *audit) map[string]string {
 						typ = named.Obj().Name()
 					}
 				}
-				if typ == "TenantTableDefinition" || strings.HasSuffix(typ, ".TenantTableDefinition") {
-					for _, elem := range n.Elts {
-						if kv, ok := elem.(*ast.KeyValueExpr); ok && nodeText(f, kv.Key) == "Name" {
-							if value, ok := abfConstantString(f, kv.Value); ok {
-								names["tables"][value] = true
-							}
-						}
+				if packageLiteralType(f, n) == packageCorePath+"/database.ScopedMigration" {
+					callbacks, _ := packageMigrationContribution(f, n, migrations, false)
+					for _, callback := range callbacks {
+						ast.Inspect(callback.node, func(child ast.Node) bool {
+							surfaceMigrationTable(callback.file, child, names["tables"])
+							return true
+						})
 					}
 				}
 				if strings.HasSuffix(typ, "Definition") && (strings.Contains(typ, "event") || strings.HasPrefix(f.path, "events/")) {
@@ -368,21 +383,6 @@ func surfaceInventory(a *audit) map[string]string {
 					if index < len(n.Args) {
 						if value, ok := abfConstantString(f, n.Args[index]); ok {
 							names["errors"][value] = true
-						}
-					}
-				}
-				if strings.Contains(f.path, "/migrations/") && (strings.HasSuffix(name, ".Create") || strings.HasSuffix(text, ".Create")) {
-					if len(n.Args) > 0 {
-						if value, ok := abfConstantString(f, n.Args[0]); ok {
-							names["tables"][value] = true
-						}
-					}
-				}
-			case *ast.BasicLit:
-				if n.Kind == token.STRING && strings.Contains(f.path, "/migrations/") {
-					if value, ok := stringValue(n); ok {
-						for _, match := range tableCreate.FindAllStringSubmatch(value, -1) {
-							names["tables"][match[1]] = true
 						}
 					}
 				}
@@ -460,6 +460,31 @@ func surfaceInventory(a *audit) map[string]string {
 	sort.Strings(ui)
 	result["ui-schema.txt"] = strings.Join(ui, "\n")
 	return result
+}
+
+func surfaceMigrationTable(f *sourceFile, node ast.Node, tables map[string]bool) {
+	switch n := node.(type) {
+	case *ast.RangeStmt:
+		for _, names := range packageMigrationRanges(f, n) {
+			for _, name := range names {
+				tables[name] = true
+			}
+		}
+	case *ast.CallExpr:
+		if len(n.Args) > 0 && packageSchemaCreate(f, n) {
+			if value, ok := abfConstantString(f, n.Args[0]); ok {
+				tables[value] = true
+			}
+		}
+	case *ast.BasicLit:
+		if n.Kind == token.STRING {
+			if value, ok := stringValue(n); ok {
+				for _, match := range tableCreate.FindAllStringSubmatch(value, -1) {
+					tables[match[1]] = true
+				}
+			}
+		}
+	}
 }
 
 var tableCreate = regexp.MustCompile("(?i)create\\s+table\\s+(?:if\\s+not\\s+exists\\s+)?[`\"]?([a-z_][a-z0-9_]*)")

@@ -125,8 +125,17 @@ dependencies. The published v0.7 migration rule bytes remain unchanged.
 ## Capability interface versions in Go
 
 `manifest.Capability.Version` changes from `string` to `manifest.APIVersion`.
-Replace string values in Go literals with their existing major and minor
-components. For example, a version of `"1.0"` becomes:
+The Go value contains integer `Major` and `Minor` fields. Preserve the existing
+interface version when replacing a string literal. Before:
+
+```go
+capability := manifest.Capability{
+    Capability: "inventory.items",
+    Version:    "1.0",
+}
+```
+
+After:
 
 ```go
 capability := manifest.Capability{
@@ -134,6 +143,32 @@ capability := manifest.Capability{
     Version:    manifest.APIVersion{Major: 1, Minor: 0},
 }
 ```
+
+Update consumers that used string operations on the field as well. Core's
+historical upgrader forms a requirement from an installed provider's strictly
+decoded capability. Before, it extracted the major component from a string:
+
+```go
+major, _, _ := strings.Cut(provider.Version, ".")
+requirement := manifest.Requirement{
+    Capability: provider.Capability,
+    Range:      "^" + major,
+}
+```
+
+After, read the typed major directly:
+
+```go
+requirement := manifest.Requirement{
+    Capability: provider.Capability,
+    Range:      fmt.Sprintf("^%d", provider.Version.Major),
+}
+```
+
+This is the same consumer change used by the historical upgrader. A provider's
+interface version `5.6` still produces `^5`, regardless of its package release.
+Callers that need the minor revision read `provider.Version.Minor` directly;
+there is no need to format the value and split it again.
 
 The JSON wire representation stays a major.minor string: `"version": "1.0"`.
 Continue reading a complete manifest with `manifest.Decode`. For an isolated
@@ -147,9 +182,15 @@ if err := json.Unmarshal(rawJSON, &version); err != nil {
 ```
 
 Here `rawJSON` contains a JSON string such as `"1.0"`, including its quotes.
-`APIVersion` validates the components when decoding and marshaling. Use its
-`Major` and `Minor` fields in Go code; the interface version remains independent
-of the package's semantic version.
+`APIVersion` validates the components when decoding and marshaling. The actual
+API has no exported `ParseAPIVersion` function or `String` method. Read `Major`
+and `Minor` for Go logic, and use `encoding/json` when exchanging the JSON string.
+
+These changes preserve the interface-version authorities described above. Core's
+target-release capability table and each installed provider's schema-2 manifest
+still supply their versions. The first schema-2 version of a package's own
+historical contract remains `1.0` under ADR-20 R6; do not reset an existing
+schema-2 version or derive an interface version from a package release.
 
 The release's `manual` rule reports this exact field change at each import of
 `github.com/gorazana/core/module/manifest`, including renamed, blank, dot and
@@ -272,3 +313,68 @@ the 43 removed workflow and action-adapter declarations, including assignment
 kinds, transitions, completion events, registry bindings and error values.
 Review persisted workflow state and action execution with the owning package
 before changing those callers.
+
+<a id="catalogue-schema-two"></a>
+## Catalogue declarations and source maps
+
+Use `module/manifest.Manifest`, `manifest.Decode` and `manifest.Validate`
+directly. The former catalogue `Manifest`, its schema-1 component types,
+`SchemaVersion`, `DecodeManifest` and `BuildManifests` are removed, with no alias
+or forwarding decoder. `CheckManifests`, `InventoryEntry.Manifest`,
+`DecodeDescriptions`, `DescribeLive`, `RenderModulesDoc` and the static selection
+boundary take the final declaration type. Removed observed fields do not become
+empty declarations: permissions, migrations, settings, routes and other runtime
+facts require their actual observed evidence.
+
+Use the final manifest's `target` files and explicit modes. Validate the whole
+declaration with `manifest.Validate`; the catalogue `Target`, `TargetFile`,
+`Sync`, `SyncEntity`, `ValidateTarget` and `ValidateTargetDestination` carriers
+and validators are removed. Core `sync` declares events only; native entity
+policies belong to the native-owned `sync.json` migration described above.
+
+`ManifestCheckOptions` retains npm package names only. It no longer takes a
+`StarterVersion`, environment-presence map or bool `CoreBindings` map. Read the
+actual selected Core descriptor with `catalogue.ReadCoreManifest(coreSource)`
+and include it in the `[]manifest.Manifest` input. Its source `go.mod` and
+`providers/module.json` must independently name Core, including replacements.
+Package versions are not interface versions. The reader does not infer source
+identity from the host application's root module or from lock origin labels.
+
+The read-only command interfaces remain unchanged:
+
+```go
+console.ModuleCatalogueCommands()
+catalogue.Run(ctx, root, args, writer)
+```
+
+Source-only checks read metadata after parsing the target root, including
+`--root` selecting another product. They do not import or execute bootstrap or
+installed providers. The runtime's `PackageSources` maps describe resources;
+catalogue checks neither consume them nor require a generated map before
+reading source metadata. The standalone entry point remains available when
+broken application code prevents compiling the application's main package.
+
+Declared command checks and `BuildIndex` resolve Core separately using fixed
+Go module-list arguments in the target root and validate the effective source
+with `ReadCoreManifest`, including local or versioned replacements. They never
+borrow the caller's module, a copied resource root or a guessed cache path.
+The lookup disables workspace selection and toolchain downloads, checks and
+pins effective Go flags against `-modfile`/`-overlay` redirects, and has a shared
+30-second subprocess deadline. Cancellation remains distinguishable. It uses
+`-mod=readonly` without compiling or booting application code; ordinary Go
+metadata network/cache activity remains possible under the caller's Go
+configuration. Application and selected-source metadata bytes are preserved.
+
+`module:describe` returns declared schema-2 metadata. Its optional fresh child
+still boots an isolated application before Artisan; equality with the source
+manifest establishes declared parity only. It must not be used as substitute
+proof of observed registrations or retirement capture.
+
+ADR-21 duplicate capability reports list all providers and the exact
+`config/core.go` choices; tooling never selects or omits a provider. Capability
+range acceptance is still pending access to the registry's authoritative
+predicate. A `manifest.range_unchecked` diagnostic is an incomplete check, not
+a compatibility pass. Static auto-acquisition from capability requirements,
+first-install grouping, removed vocabulary metadata and observed retirement
+capture must follow their coordinated owner rulings; do not infer module keys
+from capability prefixes or populate invented empty lock facts.

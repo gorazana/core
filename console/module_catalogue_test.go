@@ -16,8 +16,8 @@ import (
 	frameworkconsole "github.com/goravel/framework/console"
 	contractsconsole "github.com/goravel/framework/contracts/console"
 	"github.com/goravel/framework/contracts/console/command"
-	"github.com/urfave/cli/v3"
 	"github.com/gorazana/core/console/moduletools/catalogue"
+	"github.com/urfave/cli/v3"
 )
 
 func TestModuleCatalogueAdaptersAdvertiseReadOnlyCommandsAndNativeHelp(t *testing.T) {

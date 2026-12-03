@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"github.com/gorazana/core/module"
+	"github.com/gorazana/core/module/manifest"
 )
 
 // ReadOnlyArguments selects exact commands that can run before application
@@ -48,10 +49,14 @@ type commandOptions struct {
 // Run executes the read-only catalogue commands. It does not activate a
 // module, rewrite files or treat a saved manifest as live execution evidence.
 func Run(ctx context.Context, root string, args []string, out io.Writer) error {
-	return runCommand(ctx, root, args, out, DescribeLive)
+	err := runCommand(ctx, root, args, out, DescribeLive)
+	if ctx.Err() != nil {
+		return errors.Join(err, ctx.Err())
+	}
+	return err
 }
 
-func runCommand(ctx context.Context, root string, args []string, out io.Writer, live func(context.Context, string) ([]Manifest, error)) error {
+func runCommand(ctx context.Context, root string, args []string, out io.Writer, live func(context.Context, string) ([]manifest.Manifest, error)) error {
 	if out == nil {
 		return errors.New("catalogue output writer is required")
 	}
@@ -140,6 +145,8 @@ func runCommand(ctx context.Context, root string, args []string, out io.Writer, 
 		}
 		return nil
 	case "module:doctor":
+		inventory.Diagnostics = append(inventory.Diagnostics, checkDeclaredInventory(ctx, inventory, inventory.Installed)...)
+		sortDiagnostics(inventory.Diagnostics)
 		return runDoctor(ctx, inventory, options, out)
 	}
 	return errors.New("unsupported catalogue command")
@@ -300,7 +307,7 @@ func listInventory(inventory Inventory, options commandOptions) (listResult, err
 		result.Diagnostics = []Diagnostic{}
 	}
 	installed, available := map[string]InventoryEntry{}, map[string]InventoryEntry{}
-	selected := map[string]Manifest{}
+	selected := map[string]manifest.Manifest{}
 	keys := map[string]bool{}
 	for _, entry := range inventory.Installed {
 		installed[entry.Key] = entry
@@ -391,15 +398,15 @@ func profileListing(inventory Inventory, options commandOptions, listed listResu
 }
 
 type showResult struct {
-	Manifest    Manifest     `json:"manifest"`
-	Requires    []string     `json:"requires"`
-	Dependents  []string     `json:"dependents"`
-	Diagnostics []Diagnostic `json:"diagnostics"`
+	Manifest    manifest.Manifest `json:"manifest"`
+	Requires    []string          `json:"requires"`
+	Dependents  []string          `json:"dependents"`
+	Diagnostics []Diagnostic      `json:"diagnostics"`
 }
 
 func showInventory(inventory Inventory, key string) (showResult, error) {
 	byKey := inventoryManifests(inventory)
-	selected := map[string]Manifest{}
+	selected := map[string]manifest.Manifest{}
 	for _, entry := range inventory.Installed {
 		if entry.Manifest != nil {
 			selected[entry.Key] = *entry.Manifest
@@ -445,8 +452,8 @@ func showInventory(inventory Inventory, key string) (showResult, error) {
 	return result, nil
 }
 
-func inventoryManifests(inventory Inventory) map[string]Manifest {
-	result := map[string]Manifest{}
+func inventoryManifests(inventory Inventory) map[string]manifest.Manifest {
+	result := map[string]manifest.Manifest{}
 	for _, entries := range [][]InventoryEntry{inventory.Available, inventory.Installed} {
 		for _, entry := range entries {
 			if entry.Manifest != nil {
@@ -457,7 +464,7 @@ func inventoryManifests(inventory Inventory) map[string]Manifest {
 	return result
 }
 
-func dependsOn(current, target string, manifests map[string]Manifest, seen map[string]bool) bool {
+func dependsOn(current, target string, manifests map[string]manifest.Manifest, seen map[string]bool) bool {
 	if seen[current] {
 		return false
 	}
@@ -482,9 +489,10 @@ type checkResult struct {
 	Coverage []string     `json:"coverage"`
 }
 
-func checkInventory(ctx context.Context, inventory Inventory, options commandOptions, live func(context.Context, string) ([]Manifest, error)) checkResult {
+func checkInventory(ctx context.Context, inventory Inventory, options commandOptions, live func(context.Context, string) ([]manifest.Manifest, error)) checkResult {
 	result := checkResult{Stage1: append([]Diagnostic{}, inventory.Diagnostics...), Stage2: liveResult{State: "not_requested", Diagnostics: []Diagnostic{}}, Coverage: []string{
 		"Stage 1 reads source metadata and files without executing modules.",
+		"Stage 2 boots an isolated fresh application before Artisan and compares declared manifests; it does not prove observed registrations.",
 		"Named routes, static/signed endpoint declarations and actual configuration writes are verified by the live runtime guards, not inferred from manifests.",
 	}}
 	entries := slices.Clone(inventory.Installed)
@@ -512,23 +520,7 @@ func checkInventory(ctx context.Context, inventory Inventory, options commandOpt
 			}
 		}
 	}
-	manifests := []Manifest{}
-	for _, entry := range entries {
-		if entry.Manifest != nil {
-			manifests = append(manifests, *entry.Manifest)
-		}
-	}
-	checkOptions, metadataProblems := sourceCheckOptions(inventory.Root)
-	result.Stage1 = append(result.Stage1, metadataProblems...)
-	for _, problem := range CheckManifests(manifests, checkOptions) {
-		for _, entry := range entries {
-			if entry.Key == problem.Module && problem.Path == "module.json" {
-				problem.Path = filepath.ToSlash(filepath.Join(entry.Path, "module.json"))
-				break
-			}
-		}
-		result.Stage1 = append(result.Stage1, problem)
-	}
+	result.Stage1 = append(result.Stage1, checkDeclaredInventory(ctx, inventory, entries)...)
 	fileProblems, coverage := CheckSourceFiles(inventory.Root, entries)
 	result.Stage1 = append(result.Stage1, fileProblems...)
 	result.Coverage = append(result.Coverage, coverage...)
@@ -542,7 +534,7 @@ func checkInventory(ctx context.Context, inventory Inventory, options commandOpt
 			result.Stage2 = compareLive(inventory.Installed, exported)
 			if candidateUnverified {
 				result.Coverage = append(result.Coverage, "The candidate is not activated; live parity covers installed modules only. Candidate execution remains unverified until staged installation.")
-				result.Stage2.Diagnostics = append(result.Stage2.Diagnostics, Diagnostic{Code: "live.candidate_unverified", Module: options.key, Message: "candidate is not activated; only installed modules have fresh live registration evidence"})
+				result.Stage2.Diagnostics = append(result.Stage2.Diagnostics, Diagnostic{Code: "live.candidate_unverified", Module: options.key, Message: "candidate is not activated; only installed modules have fresh declaration parity evidence"})
 				if result.Stage2.State == "passed" {
 					result.Stage2.State = "partial"
 				}
@@ -554,9 +546,37 @@ func checkInventory(ctx context.Context, inventory Inventory, options commandOpt
 	return result
 }
 
-func compareLive(entries []InventoryEntry, live []Manifest) liveResult {
+func checkDeclaredInventory(ctx context.Context, inventory Inventory, entries []InventoryEntry) []Diagnostic {
+	diagnostics := []Diagnostic{}
+	manifests := []manifest.Manifest{}
+	for _, entry := range entries {
+		if entry.Manifest != nil {
+			manifests = append(manifests, *entry.Manifest)
+		}
+	}
+	if core, err := readSelectedCoreManifest(ctx, inventory.Root); err != nil {
+		diagnostics = append(diagnostics, Diagnostic{Code: "source.core", Module: "core", Path: "go.mod", Message: err.Error()})
+	} else {
+		manifests = append(manifests, core)
+	}
+	checkOptions, metadataProblems := sourceCheckOptions(inventory.Root)
+	diagnostics = append(diagnostics, metadataProblems...)
+	for _, problem := range CheckManifests(manifests, checkOptions) {
+		for _, entry := range entries {
+			if entry.Key == problem.Module && problem.Path == "module.json" {
+				problem.Path = filepath.ToSlash(filepath.Join(entry.Path, "module.json"))
+				break
+			}
+		}
+		diagnostics = append(diagnostics, problem)
+	}
+	sortDiagnostics(diagnostics)
+	return diagnostics
+}
+
+func compareLive(entries []InventoryEntry, live []manifest.Manifest) liveResult {
 	result := liveResult{State: "passed", Diagnostics: []Diagnostic{}}
-	actual := map[string]Manifest{}
+	actual := map[string]manifest.Manifest{}
 	for _, manifest := range live {
 		if _, duplicate := actual[manifest.Key]; duplicate {
 			result.Diagnostics = append(result.Diagnostics, Diagnostic{Code: "live.duplicate", Module: manifest.Key, Message: "fresh export repeats a module"})
@@ -568,7 +588,7 @@ func compareLive(entries []InventoryEntry, live []Manifest) liveResult {
 		if !exists {
 			result.Diagnostics = append(result.Diagnostics, Diagnostic{Code: "live.missing", Module: entry.Key, Message: "module is absent from fresh application export"})
 		} else if entry.Manifest == nil || !reflect.DeepEqual(*entry.Manifest, manifest) {
-			result.Diagnostics = append(result.Diagnostics, Diagnostic{Code: "live.drift", Module: entry.Key, Path: entry.Path + "/module.json", Message: "saved manifest differs from fresh registrations; review module:describe output"})
+			result.Diagnostics = append(result.Diagnostics, Diagnostic{Code: "live.drift", Module: entry.Key, Path: entry.Path + "/module.json", Message: "saved manifest differs from the fresh declared manifest; review module:describe output"})
 		}
 		delete(actual, entry.Key)
 	}
@@ -580,22 +600,6 @@ func compareLive(entries []InventoryEntry, live []Manifest) liveResult {
 		result.State = "failed"
 	}
 	return result
-}
-
-func sortDiagnostics(problems []Diagnostic) {
-	sort.SliceStable(problems, func(i, j int) bool {
-		a, b := problems[i], problems[j]
-		if a.Module != b.Module {
-			return a.Module < b.Module
-		}
-		if a.Path != b.Path {
-			return a.Path < b.Path
-		}
-		if a.Code != b.Code {
-			return a.Code < b.Code
-		}
-		return a.Message < b.Message
-	})
 }
 
 func diagnosticError(problems []Diagnostic) error {

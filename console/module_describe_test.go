@@ -10,15 +10,15 @@ import (
 	"testing"
 
 	goravelconsole "github.com/goravel/framework/console"
+	"github.com/gorazana/core/module/manifest"
 	"github.com/urfave/cli/v3"
-	"github.com/gorazana/core/console/moduletools/catalogue"
 )
 
 func describeJSONTo(writer io.Writer) error {
 	cmd := &cli.Command{
 		Name: "describe", Writer: writer, Flags: []cli.Flag{&cli.BoolFlag{Name: "json"}},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
-			return writeModuleDescription(goravelconsole.NewCliContext(ctx, cmd, nil), []catalogue.Manifest{{Key: "alpha", Starter: ">=1.0.0"}})
+			return writeModuleDescription(goravelconsole.NewCliContext(ctx, cmd, nil), []manifest.Manifest{{Key: "alpha", Core: ">=1.0.0"}})
 		},
 	}
 	return cmd.Run(context.Background(), []string{"describe", "--json"})

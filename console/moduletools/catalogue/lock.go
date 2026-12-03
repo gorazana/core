@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"io/fs"
 	"maps"
 	"path"
 	"reflect"
@@ -112,6 +111,20 @@ type LockedModule struct {
 	// copied from a local folder or this repository's catalogue/.
 	Source LockSource `json:"source,omitzero"`
 }
+
+// ScopedNames is the retained lock-file wire shape. It is not a package manifest
+// declaration; observed retirement records remain separate from schema 2.
+type ScopedNames struct {
+	Landlord []string `json:"landlord"`
+	Tenant   []string `json:"tenant"`
+}
+
+type namedList struct {
+	name   string
+	values []string
+}
+
+var versionPattern = regexp.MustCompile(`^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-((0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(\.(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*))?(\+[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$`)
 
 // RetiredModule records retained data without installing or dropping anything.
 // Tenant tables keep their registration order (parents before children):
@@ -339,12 +352,4 @@ func validLockDate(value string) bool {
 	}
 	date, err := time.Parse("2006-01-02", value)
 	return err == nil && date.Year() > 0
-}
-
-func portableRelativePath(name string) bool {
-	return name != "." && fs.ValidPath(name) && !strings.ContainsAny(name, `\:`) && strings.IndexFunc(name, unicode.IsControl) < 0
-}
-
-func generatedTypeScript(name string) bool {
-	return strings.HasSuffix(name, ".generated.ts")
 }
