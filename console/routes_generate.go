@@ -2,6 +2,8 @@ package console
 
 import (
 	"bytes"
+	"crypto/rand"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -147,24 +149,35 @@ func WriteRoutes(root string, publicationDirectories map[string]string, routes [
 		}
 		want[filepath.Join(dir, "resources", "js", RoutesFile)] = content
 	}
+	// Validate every final output before changing any publication. A linked
+	// publication directory is explicit ownership; a final file link is not.
+	previous := make(map[string]routeOutput, len(owners))
+	for _, owner := range owners {
+		file := filepath.Join(dirs[owner], "resources", "js", RoutesFile)
+		output, err := readRouteOutput(file)
+		if err != nil {
+			return nil, err
+		}
+		previous[file] = output
+	}
 	var changed []string
 	for _, owner := range owners {
 		dir := dirs[owner]
 		file := filepath.Join(dir, "resources", "js", RoutesFile)
-		existing, readErr := os.ReadFile(file)
+		existing := previous[file]
 		content, wanted := want[file]
 		switch {
-		case wanted && (readErr != nil || string(existing) != content):
+		case wanted && (!existing.exists || string(existing.data) != content):
 			changed = append(changed, rel(root, file))
 			if !check {
 				if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
 					return nil, err
 				}
-				if err := os.WriteFile(file, []byte(content), 0o644); err != nil {
+				if err := replaceRouteOutput(file, []byte(content), existing); err != nil {
 					return nil, err
 				}
 			}
-		case !wanted && readErr == nil && bytes.HasPrefix(existing, []byte(routesHeader)):
+		case !wanted && existing.exists && bytes.HasPrefix(existing.data, []byte(routesHeader)):
 			changed = append(changed, rel(root, file))
 			if !check {
 				if err := os.Remove(file); err != nil {
@@ -175,6 +188,63 @@ func WriteRoutes(root string, publicationDirectories map[string]string, routes [
 	}
 	sort.Strings(changed)
 	return changed, nil
+}
+
+type routeOutput struct {
+	data   []byte
+	mode   os.FileMode
+	exists bool
+}
+
+func readRouteOutput(filename string) (routeOutput, error) {
+	info, err := os.Lstat(filename)
+	if os.IsNotExist(err) {
+		return routeOutput{mode: 0o644}, nil
+	}
+	if err != nil {
+		return routeOutput{}, err
+	}
+	if !info.Mode().IsRegular() {
+		return routeOutput{}, fmt.Errorf("route output %s must be a regular file without a symbolic link", filename)
+	}
+	data, err := os.ReadFile(filename)
+	return routeOutput{data: data, mode: info.Mode().Perm(), exists: true}, err
+}
+
+// replaceRouteOutput writes a complete private file before replacing only the
+// publication entry. An existing hardlink's external inode is never modified.
+func replaceRouteOutput(filename string, data []byte, previous routeOutput) error {
+	directory, err := os.OpenRoot(filepath.Dir(filename))
+	if err != nil {
+		return err
+	}
+	defer directory.Close()
+	temporary := ".routes-write-" + rand.Text()
+	file, err := directory.OpenFile(temporary, os.O_WRONLY|os.O_CREATE|os.O_EXCL, previous.mode)
+	if err != nil {
+		return err
+	}
+	defer directory.Remove(temporary)
+	// Preserve an existing mode exactly. For a new output, creation retains
+	// the caller's umask just as os.WriteFile did.
+	if previous.exists {
+		if err := file.Chmod(previous.mode); err != nil {
+			return errors.Join(err, file.Close())
+		}
+	}
+	if _, err := file.Write(data); err != nil {
+		return errors.Join(err, file.Close())
+	}
+	if err := file.Close(); err != nil {
+		return err
+	}
+	name := filepath.Base(filename)
+	if info, err := directory.Lstat(name); err != nil && !os.IsNotExist(err) {
+		return err
+	} else if err == nil && !info.Mode().IsRegular() {
+		return fmt.Errorf("route output %s must remain a regular file without a symbolic link", filename)
+	}
+	return directory.Rename(temporary, name)
 }
 
 func rel(root, file string) string {
