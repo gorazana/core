@@ -241,7 +241,7 @@ func (c *WorkspaceController) App(ctx contractshttp.Context) contractshttp.Respo
 func (c *WorkspaceController) Pin(ctx contractshttp.Context) contractshttp.Response {
 	userID, err := corehttp.UserID(ctx)
 	if err != nil {
-		return corehttp.UnauthorizedResponse(ctx, corehttp.ResponseOptions{Redirect: "/login"})
+		return signInResponse(ctx)
 	}
 	key := ctx.Request().Input("app")
 	back := corehttp.LocalPath(ctx.Request().Input("return"), "/apps")
@@ -272,7 +272,7 @@ func (c *WorkspaceController) Pin(ctx contractshttp.Context) contractshttp.Respo
 func (c *WorkspaceController) Tenant(ctx contractshttp.Context) contractshttp.Response {
 	userID, err := corehttp.UserID(ctx)
 	if err != nil {
-		return corehttp.UnauthorizedResponse(ctx, corehttp.ResponseOptions{Redirect: "/login"})
+		return signInResponse(ctx)
 	}
 	back := corehttp.LocalPath(ctx.Request().Input("return"), "/dashboard")
 	id, err := strconv.ParseUint(ctx.Request().Input("tenant"), 10, strconv.IntSize)
@@ -347,7 +347,7 @@ func (c *WorkspaceController) Settings(ctx contractshttp.Context) contractshttp.
 func (c *WorkspaceController) SaveSettings(ctx contractshttp.Context) contractshttp.Response {
 	userID, err := corehttp.UserID(ctx)
 	if err != nil {
-		return corehttp.UnauthorizedResponse(ctx, corehttp.ResponseOptions{Redirect: "/login"})
+		return signInResponse(ctx)
 	}
 	request := ctx.Request()
 	if request.Input("reset") == "all" {
@@ -381,7 +381,7 @@ func (c *WorkspaceController) SaveSettings(ctx contractshttp.Context) contractsh
 func (c *WorkspaceController) Theme(ctx contractshttp.Context) contractshttp.Response {
 	userID, err := corehttp.UserID(ctx)
 	if err != nil {
-		return corehttp.UnauthorizedResponse(ctx, corehttp.ResponseOptions{Redirect: "/login"})
+		return signInResponse(ctx)
 	}
 	back := corehttp.LocalPath(ctx.Request().Input("return"), "/dashboard")
 	theme := ctx.Request().Input("theme")
@@ -404,7 +404,7 @@ func (c *WorkspaceController) Theme(ctx contractshttp.Context) contractshttp.Res
 func (c *WorkspaceController) Arrange(ctx contractshttp.Context) contractshttp.Response {
 	userID, err := corehttp.UserID(ctx)
 	if err != nil {
-		return corehttp.UnauthorizedResponse(ctx, corehttp.ResponseOptions{Redirect: "/login"})
+		return signInResponse(ctx)
 	}
 	request := ctx.Request()
 	if action := request.Input("action"); action == "home-show" || action == "home-hide" {
@@ -435,7 +435,7 @@ func (c *WorkspaceController) Arrange(ctx contractshttp.Context) contractshttp.R
 func (c *WorkspaceController) HomeApp(ctx contractshttp.Context) contractshttp.Response {
 	actor, err := corehttp.UserID(ctx)
 	if err != nil {
-		return corehttp.UnauthorizedResponse(ctx, corehttp.ResponseOptions{Redirect: "/login"})
+		return signInResponse(ctx)
 	}
 	key := strings.TrimSpace(ctx.Request().Input("app"))
 	back := corehttp.LocalPath(ctx.Request().Input("return"), "/apps")

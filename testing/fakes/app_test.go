@@ -1,0 +1,126 @@
+package fakes_test
+
+import (
+	"testing"
+
+	contractsfoundation "github.com/goravel/framework/contracts/foundation"
+	"github.com/goravel/framework/foundation"
+
+	"github.com/gorazana/core/kernel/subject"
+	"github.com/gorazana/core/module"
+	"github.com/gorazana/core/subjects"
+	"github.com/gorazana/core/testing/fakes"
+)
+
+func TestAppIsolatesParallelContainersAndFactories(t *testing.T) {
+	global := foundation.App
+	apps := []contractsfoundation.Application{fakes.App(t), fakes.App(t)}
+	first, err := module.Of(apps[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := module.Of(apps[1])
+	if err != nil || first == second {
+		t.Fatalf("App shared module registries: %p / %p (%v)", first, second, err)
+	}
+	for _, app := range apps {
+		if app.Context() != t.Context() {
+			t.Fatal("App did not retain the test context")
+		}
+	}
+	t.Run("parallel", func(t *testing.T) {
+		for i, app := range apps {
+			t.Run([]string{"first", "second"}[i], func(t *testing.T) {
+				t.Parallel()
+				calls := 0
+				app.Bind("test.transient", func(injected contractsfoundation.Application) (any, error) {
+					if injected != app {
+						t.Fatal("Bind injected another application")
+					}
+					calls++
+					return i, nil
+				})
+				for range 2 {
+					if got, err := app.Make("test.transient"); err != nil || got != i {
+						t.Fatalf("transient = %v, %v", got, err)
+					}
+				}
+				if calls != 2 {
+					t.Fatalf("transient calls = %d", calls)
+				}
+				app.BindWith("test.parameters", func(injected contractsfoundation.Application, params map[string]any) (any, error) {
+					if injected != app {
+						t.Fatal("BindWith injected another application")
+					}
+					return params["value"], nil
+				})
+				if got, err := app.MakeWith("test.parameters", map[string]any{"value": i}); err != nil || got != i {
+					t.Fatalf("parameter factory = %v, %v", got, err)
+				}
+				sharedCalls := 0
+				value := new(int)
+				*value = i
+				app.Singleton("test.shared", func(injected contractsfoundation.Application) (any, error) {
+					if injected != app {
+						t.Fatal("Singleton injected another application")
+					}
+					sharedCalls++
+					return value, nil
+				})
+				for range 2 {
+					if got, err := app.Make("test.shared"); err != nil || got != value {
+						t.Fatalf("singleton = %v, %v", got, err)
+					}
+				}
+				if sharedCalls != 1 {
+					t.Fatalf("singleton calls = %d", sharedCalls)
+				}
+				app.Instance("test.instance", value)
+				if got, err := app.Make("test.instance"); err != nil || got != value {
+					t.Fatalf("instance = %v, %v", got, err)
+				}
+				subject.Types.Add(module.For(app, "core"), subject.Type{Kind: []string{"core.first", "core.second"}[i]})
+				registry, err := subjects.Of(app)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if _, ok := registry.Type([]string{"core.first", "core.second"}[i]); !ok {
+					t.Fatal("own subject missing")
+				}
+				if _, ok := registry.Type([]string{"core.second", "core.first"}[i]); ok {
+					t.Fatal("subject leaked between applications")
+				}
+			})
+		}
+	})
+	if foundation.App != global {
+		t.Fatal("App changed the process application")
+	}
+}
+
+func TestAppSubjectsFollowExplicitModuleRebinding(t *testing.T) {
+	app := fakes.App(t)
+	initial, err := module.Of(app)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := subjects.Of(app); err != nil {
+		t.Fatal(err)
+	}
+	replacement := module.NewRegistry()
+	module.Bind(app, replacement)
+	if got, err := module.Of(app); err != nil || got != replacement || got == initial {
+		t.Fatalf("explicit rebind = %p, %v", got, err)
+	}
+	subject.Types.Add(module.For(app, "core"), subject.Type{Kind: "core.rebound"})
+	registry, err := subjects.Of(app)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := registry.Type("core.rebound"); !ok {
+		t.Fatal("subjects retained the initial registry")
+	}
+	if err := replacement.Err(); err != nil {
+		t.Fatalf("replacement registry = %v", err)
+	}
+}

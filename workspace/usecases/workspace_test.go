@@ -165,13 +165,13 @@ func TestPinsAreGatedDeduplicatedAndLimited(t *testing.T) {
 	prefs := newPreferences()
 	ws := usecases.NewWorkspace(registry(t), prefs, nil)
 	ctx := context.Background()
-	if err := ws.Pin(ctx, 1, "users", allow("access.dashboard.view")); !errors.Is(err, usecases.ErrWorkspaceAppUnavailable) {
+	if err := ws.Pin(ctx, 1, "users", allow("core.home.view")); !errors.Is(err, usecases.ErrWorkspaceAppUnavailable) {
 		t.Fatal("pinned an app without its ability")
 	}
-	if err := ws.Pin(ctx, 1, "missing", allow("access.dashboard.view")); err == nil {
+	if err := ws.Pin(ctx, 1, "missing", allow("core.home.view")); err == nil {
 		t.Fatal("pinned an unknown app")
 	}
-	all := allow("access.dashboard.view", "access.users.view")
+	all := allow("core.home.view", "access.users.view")
 	for i := 0; i < 2; i++ {
 		if err := ws.Pin(ctx, 1, "directory", all); err != nil {
 			t.Fatal(err)
@@ -198,7 +198,7 @@ func TestPinsAreGatedDeduplicatedAndLimited(t *testing.T) {
 
 func TestTilesSkipSidebarAppsAndOfferMore(t *testing.T) {
 	ws := usecases.NewWorkspace(registry(t), newPreferences(), nil)
-	tiles, more := usecases.Tiles(ws.Visible(allow("access.dashboard.view", "access.users.view")))
+	tiles, more := usecases.Tiles(ws.Visible(allow("core.home.view", "access.users.view")))
 	if len(tiles) != usecases.HomeTileLimit || !more {
 		t.Fatalf("tiles = %d more=%t", len(tiles), more)
 	}
@@ -338,7 +338,7 @@ func TestSectionWorkspacesOpenTheirFirstPermittedSection(t *testing.T) {
 		t.Fatal(err)
 	}
 	ws := usecases.NewWorkspace(reg, newPreferences(), nil)
-	if apps := ws.Visible(allow("access.dashboard.view")); len(apps) != 0 {
+	if apps := ws.Visible(allow("core.home.view")); len(apps) != 0 {
 		t.Fatal("a workspace without any permitted section was visible")
 	}
 	apps := ws.Visible(allow("access.roles.view"))
@@ -361,7 +361,7 @@ func TestLauncherOrderAndPreferences(t *testing.T) {
 	prefs := newPreferences()
 	ws := usecases.NewWorkspace(registry(t), prefs, nil)
 	ctx := context.Background()
-	all := allow("access.dashboard.view", "access.users.view")
+	all := allow("core.home.view", "access.users.view")
 	if err := ws.Arrange(ctx, 1, []string{"users", "finance", "messages", "not-registered"}, allow("access.users.view")); err != nil {
 		t.Fatal(err)
 	}
@@ -512,7 +512,7 @@ func TestHomeVisibilityIsPerAccountAndRequiresAppAccess(t *testing.T) {
 	prefs := newPreferences()
 	ws := usecases.NewWorkspace(registry(t), prefs, nil)
 	ctx := context.Background()
-	allowed := allow("access.dashboard.view", "access.users.view")
+	allowed := allow("core.home.view", "access.users.view")
 	if err := ws.SetHomeVisible(ctx, 1, "users", false, allowed); err != nil {
 		t.Fatal(err)
 	}

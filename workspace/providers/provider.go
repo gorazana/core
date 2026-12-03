@@ -5,12 +5,14 @@ package providers
 import (
 	"github.com/goravel/framework/contracts/binding"
 	"github.com/goravel/framework/contracts/foundation"
+	"github.com/goravel/framework/contracts/route"
 
 	"github.com/gorazana/core/contracts"
+	coredatabase "github.com/gorazana/core/database"
+	"github.com/gorazana/core/http/pipeline"
 	"github.com/gorazana/core/module"
 	workspacemigrations "github.com/gorazana/core/workspace/database/migrations"
 	"github.com/gorazana/core/workspace/database/repositories"
-	"github.com/gorazana/core/workspace/usecases"
 )
 
 // WorkspaceProvider binds workspace preference storage and the workspace use
@@ -27,27 +29,28 @@ func (*WorkspaceProvider) Relationship() binding.Relationship {
 }
 
 func (*WorkspaceProvider) Register(app foundation.Application) {
+	// D2 retains the existing Help authorization/completion declaration until
+	// its final representation is approved.
 	registerHelp()
-	module.Routes("core", Routes)
-	module.UIRoutes("core", module.UIRoute{Key: "search.page", Name: "core.workspace.search.index", Optional: true})
-	module.Migrations("core", module.WorkspaceMigrations, &workspacemigrations.CreateWorkspacePreferencesTables{}, &workspacemigrations.CreateWorkspaceSettingsTable{}, &workspacemigrations.DetachWorkspaceAccounts{})
+	registrar := module.For(app, "core")
+	pipeline.Routes.Add(registrar, func(router route.Router) { mustWorkspaceRoutes(app, router) })
+	coredatabase.Migrations.Add(registrar, &workspacemigrations.CreateWorkspacePreferencesTables{}, &workspacemigrations.CreateWorkspaceSettingsTable{}, &workspacemigrations.DetachWorkspaceAccounts{})
+	// D2 retains the scoped migration's Columns/PrimaryKey metadata. Converting
+	// only Signature/Up here would discard that inspection contract.
 	module.TenantMigrations("core", module.WorkspaceMigrations, module.CoreTenantMigrations()...)
-	// module:purge removes pins and visits of a purged module's launcher apps.
-	module.PurgeHandlers("core", contracts.ModulePurger{Key: "core.workspace_apps", Label: "launcher pins and visits",
-		Landlord: repositories.PurgePlatformApps, Tenant: repositories.PurgeMemberApps})
 
 	app.Singleton(contracts.WorkspacePreferencesBinding, func(foundation.Application) (any, error) { return repositories.NewWorkspacePreferences(), nil })
 	app.Singleton(contracts.WorkspaceServiceBinding, func(app foundation.Application) (any, error) {
-		registry, err := app.Make(contracts.WorkspaceRegistryBinding)
-		if err != nil {
-			return nil, err
-		}
-		preferences, err := app.Make(contracts.WorkspacePreferencesBinding)
-		if err != nil {
-			return nil, err
-		}
-		return usecases.NewWorkspace(registry.(contracts.WorkspaceRegistry), preferences.(contracts.WorkspacePreferences), nil), nil
+		return makeWorkspace(app)
 	})
 }
 
 func (*WorkspaceProvider) Boot(foundation.Application) {}
+
+// mustWorkspaceRoutes is reachable only through the core.routes boot callback.
+// The registry captures its failure and rejects Finalize before serving.
+func mustWorkspaceRoutes(app foundation.Application, router route.Router) {
+	if err := Routes(app, router); err != nil {
+		panic(err)
+	}
+}
