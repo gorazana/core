@@ -4,6 +4,8 @@ import (
 	"embed"
 	"encoding/json"
 	"fmt"
+	"go/ast"
+	"go/token"
 	"io/fs"
 	"path"
 	"sort"
@@ -92,6 +94,22 @@ func (r Rule) validate() error {
 	case "call-rewrite":
 		if r.Package != "github.com/gorazana/core/http" || r.Symbol != "CorrelationID" || r.Replacement != "scope.From(ctx).Correlation" {
 			return fmt.Errorf("rule %q requires an unsupported call rewrite", r.ID)
+		}
+	case "manual":
+		if module.CheckImportPath(r.Package) != nil || strings.Contains(r.Package, "...") {
+			return fmt.Errorf("rule %q must name one exact import path", r.ID)
+		}
+		parts := strings.Split(r.Symbol, ".")
+		if len(parts) > 2 {
+			return fmt.Errorf("rule %q must name an exported symbol or Type.Member", r.ID)
+		}
+		for _, part := range parts {
+			if !token.IsIdentifier(part) || !ast.IsExported(part) {
+				return fmt.Errorf("rule %q must name an exported symbol or Type.Member", r.ID)
+			}
+		}
+		if strings.HasSuffix(strings.TrimSpace(r.Change), ": removed") {
+			return fmt.Errorf("rule %q must use a removal rule for a removed API", r.ID)
 		}
 	default:
 		return fmt.Errorf("rule %q has unsupported kind %q; update the CLI", r.ID, r.Kind)
