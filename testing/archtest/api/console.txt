@@ -172,6 +172,7 @@ type Prompter struct
 type RoutesGenerate struct
 type StarterInit struct
 type interruptible struct
+var Commands *github.com/gorazana/core/kernel/extension.Point[github.com/goravel/framework/contracts/console.Command]
 var ErrDevInterrupted error
 var ErrNotDrained error
 var ProductionCatalogueCommands []string

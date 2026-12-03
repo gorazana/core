@@ -2,6 +2,7 @@ package standins
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"slices"
 
@@ -11,10 +12,14 @@ import (
 	"github.com/goravel/framework/contracts/foundation"
 	frameworkhttp "github.com/goravel/framework/contracts/http"
 	"github.com/goravel/framework/support/path"
+	coreconsole "github.com/gorazana/core/console"
 	"github.com/gorazana/core/contracts"
+	"github.com/gorazana/core/database"
 	"github.com/gorazana/core/facades"
+	"github.com/gorazana/core/http/pipeline"
 	kernelscope "github.com/gorazana/core/kernel/scope"
 	"github.com/gorazana/core/module"
+	"github.com/gorazana/core/module/manifest"
 	"github.com/gorazana/core/requestcontext"
 )
 
@@ -24,11 +29,16 @@ func Module() module.Module {
 		panic(err)
 	}
 	provider := &Provider{config: c, identity: NewIdentity(c.Permissions)}
-	d := module.Definition{Key: Key, Catalogue: module.CatalogueMetadata{Area: "development", Version: "0.6.0", DefaultGroup: "development", Summary: "Disposable contract stand-ins", Vocabulary: "neutral", LegacyNames: slices.Clone(c.Bindings), UI: map[string][]string{"react": {}}}, Services: []foundation.ServiceProvider{provider}}
-	if c.Tenant() {
-		d.BeforeSession = func() []frameworkhttp.Middleware { return []frameworkhttp.Middleware{&scopeMiddleware{config: c}} }
+	d := manifest.Manifest{Schema: 2, Key: Key, Package: ImportPath, Version: "0.6.0", Core: "^0.8.0", Title: "Testbench stand-ins", Summary: "Disposable contract stand-ins"}
+	// These retained neutral ports have published interface version 1.0.
+	for _, name := range c.Bindings {
+		d.Provides = append(d.Provides, manifest.Capability{Capability: name, Version: manifest.APIVersion{Major: 1}})
 	}
-	return d
+	encoded, err := json.Marshal(d)
+	if err != nil {
+		panic(err)
+	}
+	return module.New(encoded, provider)
 }
 
 type Provider struct {
@@ -55,8 +65,12 @@ func (p *Provider) Register(app foundation.Application) {
 		}
 		app.Singleton(key, func(foundation.Application) (any, error) { return value, nil })
 	}
+	registrar := module.For(app, Key)
+	if p.config.Tenant() {
+		pipeline.Middleware.Add(registrar, pipeline.Stage{When: pipeline.BeforeSession, Handler: &scopeMiddleware{config: p.config}})
+	}
 	if p.config.OwnsDatabase() {
-		module.Commands(Key, &migrate{})
+		coreconsole.Commands.Add(registrar, &migrate{})
 	}
 }
 func (*Provider) Boot(foundation.Application) {}
@@ -103,10 +117,14 @@ func Migrate(ctx context.Context) error {
 		return err
 	}
 	defer release()
-	migrations, err := module.Current().TenantMigrationList()
+	registry, err := module.Of(facades.App())
 	if err != nil {
 		return err
 	}
+	if err := registry.Err(); err != nil {
+		return err
+	}
+	migrations := database.ScopedMigrations.All(registry)
 	schema := facades.Schema().Connection(connection)
 	for _, m := range migrations {
 		if err := m.Up(scoped, schema); err != nil {

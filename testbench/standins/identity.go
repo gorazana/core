@@ -7,6 +7,7 @@ import (
 	"sync"
 
 	"github.com/gorazana/core/contracts"
+	"github.com/gorazana/core/contracts/security"
 	kernelscope "github.com/gorazana/core/kernel/scope"
 	"github.com/gorazana/core/module"
 )
@@ -16,11 +17,11 @@ import (
 type Identity struct {
 	mu          sync.RWMutex
 	grants      map[string]bool
-	definitions map[string]contracts.PermissionDefinition
+	definitions map[string]string
 }
 
 func NewIdentity(permissions []string) *Identity {
-	f := &Identity{grants: map[string]bool{}, definitions: map[string]contracts.PermissionDefinition{}}
+	f := &Identity{grants: map[string]bool{}, definitions: map[string]string{}}
 	for _, p := range permissions {
 		f.grants[p] = true
 	}
@@ -119,14 +120,14 @@ func (f *Identity) Owner(ctx context.Context) (contracts.TenantOwnerSummary, boo
 	}
 	return contracts.TenantOwnerSummary{ID: UserID, Name: "Test bench developer", Email: Email, Status: "active"}, true, nil
 }
-func (f *Identity) SeedLandlordPermissions(ctx context.Context, defs []contracts.PermissionDefinition) error {
+func (f *Identity) SeedLandlordPermissions(ctx context.Context, owner string, defs []security.Permission) error {
 	if err := contextError(ctx); err != nil {
 		return err
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	for _, d := range defs {
-		f.definitions[d.Name] = d
+		f.definitions[d.Name] = owner
 	}
 	return nil
 }
@@ -149,8 +150,8 @@ func (f *Identity) PrunableLandlordPermissions(ctx context.Context, owner string
 	f.mu.RLock()
 	defer f.mu.RUnlock()
 	var out contracts.PermissionPrune
-	for _, d := range f.definitions {
-		if d.Module == owner {
+	for _, declaredOwner := range f.definitions {
+		if declaredOwner == owner {
 			out.Permissions++
 		}
 	}
@@ -163,8 +164,8 @@ func (f *Identity) PruneLandlordPermissions(ctx context.Context, owner string) (
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	var out contracts.PermissionPrune
-	for name, d := range f.definitions {
-		if d.Module == owner {
+	for name, declaredOwner := range f.definitions {
+		if declaredOwner == owner {
 			delete(f.definitions, name)
 			delete(f.grants, name)
 			out.Permissions++
@@ -172,12 +173,15 @@ func (f *Identity) PruneLandlordPermissions(ctx context.Context, owner string) (
 	}
 	return out, nil
 }
-func (f *Identity) Install(ctx context.Context, defs []contracts.PermissionDefinition, _ bool) (int, error) {
+func (f *Identity) Install(ctx context.Context, defs []security.Permission, _ bool) (int, error) {
 	if err := requireScope(ctx); err != nil {
 		return 0, err
 	}
-	if err := f.SeedLandlordPermissions(ctx, defs); err != nil {
-		return 0, err
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, d := range defs {
+		owner, _, _ := strings.Cut(d.Name, ".")
+		f.definitions[d.Name] = owner
 	}
 	return len(defs), nil
 }

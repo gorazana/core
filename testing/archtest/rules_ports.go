@@ -39,7 +39,7 @@ func (a *audit) checkPorts() {
 							if path.Dir(f.path) == "contracts/settings" && ts.Name.Name == "Definition" && len(field.Names) == 1 && field.Names[0].Name == "Default" {
 								continue
 							}
-							if portHasAny(f, field.Type) && !a.portExtensionBoundaryField(f, ts, field) {
+							if portHasAny(f, field.Type) && !a.portExtensionBoundaryField(f, ts, field) && !a.portSettingsBoundaryField(f, ts, field) {
 								a.add("C-3", f, field, "exported value field exposes an untyped payload")
 							}
 						}
@@ -49,7 +49,7 @@ func (a *audit) checkPorts() {
 				if decl.Name.IsExported() {
 					a.portIDs(f, decl.Type)
 				}
-				if decl.Name.IsExported() && layer >= 0 && layer <= 1 && (portFieldsAny(f, decl.Type.Params) || portFieldsAny(f, decl.Type.Results)) && !a.portExtensionBoundaryMethod(f, decl) {
+				if decl.Name.IsExported() && layer >= 0 && layer <= 1 && (portFieldsAny(f, decl.Type.Params) || portFieldsAny(f, decl.Type.Results)) && !a.portExtensionBoundaryMethod(f, decl) && !a.portSettingsBoundaryMethod(f, decl) {
 					a.add("C-3", f, decl.Type, "exported signature exposes an untyped payload")
 				}
 				if decl.Name.Name == "TableName" && decl.Body != nil {

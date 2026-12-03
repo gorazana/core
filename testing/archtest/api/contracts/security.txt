@@ -1,0 +1,7 @@
+package github.com/gorazana/core/contracts/security
+field Permission.Installation bool
+field Permission.Label string
+field Permission.Name string
+field-order Permission: Name, Label, Installation
+type Permission struct
+var Declarations *github.com/gorazana/core/kernel/extension.Point[github.com/gorazana/core/contracts/security.Permission]
