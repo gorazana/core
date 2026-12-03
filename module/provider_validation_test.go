@@ -4,9 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"path/filepath"
 	"slices"
 	"testing"
 
+	frameworkconfig "github.com/goravel/framework/config"
 	"github.com/goravel/framework/contracts/binding"
 	"github.com/goravel/framework/contracts/foundation"
 
@@ -64,7 +66,7 @@ func TestRegistryFinalCapabilityMustActuallyBeRegistered(t *testing.T) {
 			r := finalRegistry(New(finalManifest("alpha", `,"provides":[{"capability":"alpha.reader","version":"1.0"}]`), provider))
 			app := newFinalApp()
 			Bind(app, r)
-			providers := r.Providers(finalConfig{})
+			providers := r.Providers(frameworkconfig.NewApplication(filepath.Join(t.TempDir(), "missing.env")))
 			if err := r.Err(); err != nil {
 				t.Fatal(err)
 			}
@@ -90,7 +92,7 @@ func TestRegistryFinalProviderDependenciesUseActualFrameworkBindings(t *testing.
 			app := &finalBindingOnlyApp{finalApp: newFinalApp()}
 			// Goravel runs WithConfig and Bind before framework providers Register.
 			Bind(app, r)
-			r.Providers(finalConfig{})
+			r.Providers(frameworkconfig.NewApplication(filepath.Join(t.TempDir(), "missing.env")))
 			if err := r.Err(); err != nil {
 				t.Errorf("Bind rejected a dependency before providers could register: %v", err)
 			}

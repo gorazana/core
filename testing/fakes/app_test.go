@@ -79,7 +79,13 @@ func TestAppIsolatesParallelContainersAndFactories(t *testing.T) {
 				if got, err := app.Make("test.instance"); err != nil || got != value {
 					t.Fatalf("instance = %v, %v", got, err)
 				}
+				modules := module.NewRegistry()
+				module.Bind(app, modules)
+				modules.Providers(app.MakeConfig())
 				subject.Types.Add(module.For(app, "core"), subject.Type{Kind: []string{"core.first", "core.second"}[i]})
+				if err := modules.Finalize(); err != nil {
+					t.Fatal(err)
+				}
 				registry, err := subjects.Of(app)
 				if err != nil {
 					t.Fatal(err)
@@ -112,7 +118,11 @@ func TestAppSubjectsFollowExplicitModuleRebinding(t *testing.T) {
 	if got, err := module.Of(app); err != nil || got != replacement || got == initial {
 		t.Fatalf("explicit rebind = %p, %v", got, err)
 	}
+	replacement.Providers(app.MakeConfig())
 	subject.Types.Add(module.For(app, "core"), subject.Type{Kind: "core.rebound"})
+	if err := replacement.Finalize(); err != nil {
+		t.Fatal(err)
+	}
 	registry, err := subjects.Of(app)
 	if err != nil {
 		t.Fatal(err)
