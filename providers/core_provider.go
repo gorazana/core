@@ -12,6 +12,7 @@ import (
 	"github.com/gorazana/core/contracts"
 	"github.com/gorazana/core/contracts/audit"
 	"github.com/gorazana/core/contracts/security"
+	"github.com/gorazana/core/contracts/settings"
 	coredatabase "github.com/gorazana/core/database"
 	coremigrations "github.com/gorazana/core/database/migrations"
 	corefilesystem "github.com/gorazana/core/filesystem"
@@ -76,10 +77,12 @@ func (p *CoreProvider) Register(app foundation.Application) {
 	// Read through core/settings with configuration fallbacks; the Settings
 	// module lets operators and tenants change them.
 	config := app.MakeConfig()
-	module.Settings("core",
+	settings.Definitions.Add(registrar,
 		brand.TokenDefinition(),
-		contracts.SettingDefinition{Key: brand.Setting, Type: contracts.SettingEnum, Options: brand.Names(), Default: brand.Default(),
-			Scopes: []string{contracts.SettingPlatform, contracts.SettingTenant}, Update: "settings.branding.update"},
+		settings.Definition{Key: brand.Setting, Type: settings.TypeEnum, Options: brand.Names(), Default: brand.Default(),
+			Levels: []string{"installation", "tenant"}, Edit: "settings.branding.update"},
+	)
+	module.Settings("core",
 		contracts.SettingDefinition{Key: corehttp.TenantLabelSetting, Type: contracts.SettingString, Min: 1, Max: 40,
 			Default: config.GetString("app.tenant_label", "Organisation"), Scopes: []string{contracts.SettingPlatform}},
 		contracts.SettingDefinition{Key: corehttp.TenantLabelPluralSetting, Type: contracts.SettingString, Min: 1, Max: 40,

@@ -1,4 +1,5 @@
 
+core.brand.invalid_document
 core.database.connection_wait
 core.database.migration_required
 core.database.unavailable
