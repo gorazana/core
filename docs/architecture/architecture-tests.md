@@ -24,7 +24,7 @@ The rules to enforce automatically, so the structure holds without reviewers rem
 | A-3 | L1 imports only L0. No Goravel type in a port signature | Import list; exported signatures |
 | A-4 | `module/manifest` imports only the standard library | Import list |
 | A-5 | No import cycle between top-level packages, including through test packages. Findings are keyed by top-level pair (`from → to`): a new import along a pair already in the baseline is not new; a new pair that closes a cycle fails (ADR-19) | Graph |
-| A-6 | `internal/*` and `cmd/*` never import L3–L5; L0–L5 never import `internal/*` or `cmd/*` | Import list |
+| A-6 | `internal/*` and `cmd/*` never import L3–L5; L0–L5 never import `internal/*` or `cmd/*`. Pure helpers that both sides need live in L0–L2 (`module/manifest`: key and group grammar; `module`: ranges, `CoreVersion`, `CheckManifests`); file-system helpers stay in `internal/*` and reach L4 only as explicit inputs (ADR-22 R13) | Import list |
 | A-7 | Non-test code never imports `testing/*`, `*/fake`, `*/contracttest`, or the standard `testing` package | Import list |
 | A-8 | `ui` and `ui/std` import only L0 | Import list |
 
@@ -51,7 +51,7 @@ Current violations these would report: `contracts → workspace/domain`, `module
 | C-3 | No `any`, `interface{}` or `map[string]any` in exported port signatures or exported struct fields of L0–L1, except `events.Event.Payload`, `jobs` payloads, `settings.Definition.Default`, `settings.Definition.Validate func(value any) error`, the method `(settings.Value).Decode(into any) error` (ADR-20 R8) and the exact ADR-19 extension boundary below | Type info with allow-list |
 | C-4 | Every port package has a `fake` and (for provider-implemented ports) a `contracttest` sub-package, and the fake passes the contract test | Directory check plus running the suite |
 | C-5 | No type assertion from one port interface to another exported interface (optional behaviour must be a capability) | AST: `x.(pkg.Iface)` where both are in `contracts/*` |
-| C-6 | Core never implements a port for a specific provider and never issues SQL against a table it does not migrate | Scan for table names in string literals and `TableName()` methods against B-4's list |
+| C-6 | Core never implements a port for a specific provider and never issues SQL against a table it does not migrate. A single `SELECT` statement reading an engine catalogue (`sqlite_schema`, or a name qualified with `pg_catalog` or `information_schema`) is not such a table; writes to them and unqualified catalogue names are still reported (ADR-22 R22) | Scan for table names in string literals and `TableName()` methods against B-4's list |
 | C-7 | Identifiers for actors and tenants use `scope.ActorID` and `scope.TenantID`, never bare `uint`/`uint64` in exported signatures named `userID`, `tenantID`, `actorID`; units are subject reference strings | Signature scan |
 
 ADR-19 decision 1 requires an erased storage boundary in `kernel/extension`.
@@ -108,7 +108,7 @@ the scope of the port-interface checks is unchanged.
 | Id | Rule | Check |
 |---|---|---|
 | G-1 | The exported API of every non-`internal` package equals the committed snapshot `testing/archtest/api/<package>.txt` (format of `go doc -all` reduced to declarations) | Generate and diff |
-| G-2 | A change to a snapshot that removes or changes a declaration requires, in the same commit, the matching rule in the release's `upgrade-package` rule set and a line in `CHANGELOG.md` under "Breaking" | Diff inspection in CI |
+| G-2 | A change to a snapshot that removes or changes a declaration requires, in the same commit, the matching rule in the release's `upgrade-package` rule set and a line in `CHANGELOG.md` under "Breaking". "New" is measured against the latest published release tag, not the pull-request base: a rule and line added by an earlier pull request of the same unreleased release count; a rule id or meaning from a published table does not. A change to a declaration that does not exist at that tag needs no rule (ADR-22 R26) | Diff inspection in CI |
 | G-3 | After the end state (step 24) and from the first v1.x tag: removals and signature changes fail unless the module path major changed | `golang.org/x/exp/apidiff` against the last tag |
 | G-4 | Binding names, extension point names, event names, error codes, core table names and the manifest and UI schemas each have a snapshot of their own | Generated lists and diff |
 | G-5 | Total exported identifiers per layer stay under a budget (set from the end-state baseline plus 10 %) | Count |
@@ -131,12 +131,13 @@ the scope of the port-interface checks is unchanged.
 | P-1 | A package imports no other module package except through that package's `contracts` or `facades` sub-package, and never its `internal`, `database`, `usecases` or `http` |
 | P-2 | Layering inside a package: `domain` imports nothing of the package; `usecases` imports `domain` and `contracts`; `database` and `http` import `usecases`, `domain`, `contracts`; `providers` may import all |
 | P-3 | Every name the package registers (permissions, events, jobs, sources, settings, tables, routes, error codes) starts with its module key |
-| P-4 | The manifest equals what the package registers: provided and required capabilities match provider `Relationship()`; each provided capability is bound by exactly one provider of the package; a capability one provider depends on and another provider of the package binds is in `requires`; each `module.Integration.Integrates()` name is an optional `requires` (ADR-21); scoped tables match scoped migrations |
+| P-4 | The manifest equals what the package registers: provided and required capabilities match provider `Relationship()`; each provided capability is bound by exactly one provider of the package; a capability one provider depends on and another provider of the package binds is in `requires`; each `module.Integration.Integrates()` name is an optional `requires` (ADR-21); scoped tables match scoped migrations. A relationship name is classified without other packages: `goravel.*` is framework; a `<key>.` binding not in `provides` is private; every other name is a capability (ADR-22 R27.10) |
 | P-5 | Scoped models embed `database.Owned`; no query on a scoped table bypasses `database.Scoped` |
 | P-6 | Every integration event published is in the package's catalogue with a payload type; every listener names catalogued events or patterns |
 | P-7 | No import of `core/internal/*` or `core/testing/*` in non-test code |
 | P-8 | `domain` and `usecases` import no Goravel package except contracts' value types |
 | P-9 | The package does not rely on open mode: if it declares a permission it requires `security.permissions` |
+| P-10 | The package calls `Add` on a Goravel `config.Config` only inside a `Configure(cfg config.Config) error` method and only on that parameter (ADR-22 R19) |
 
 The scaffold adds one file to every new package:
 
