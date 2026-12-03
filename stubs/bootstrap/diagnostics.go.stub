@@ -2,30 +2,33 @@ package bootstrap
 
 import (
 	"context"
-	"errors"
 	"io"
+	"reflect"
 
 	"github.com/gorazana/core/console/moduletools/catalogue"
-	corecontracts "github.com/gorazana/core/contracts"
+	"github.com/gorazana/core/kernel/errs"
 	"github.com/gorazana/core/module"
 )
 
-// RunDatabaseDoctor uses explicit descriptors without ordinary application
+// RunDatabaseDoctor discovers inspection on Module values before ordinary
 // configuration, provider registration, runtime service resolution or boot.
-// Only the selected diagnostic inspector may open its read-only connections.
+// Only InspectTables may read configuration and open read-only connections.
 func RunDatabaseDoctor(ctx context.Context, in io.Reader, out io.Writer) error {
 	return runDatabaseDoctor(ctx, in, out, Modules())
 }
 
-func runDatabaseDoctor(ctx context.Context, in io.Reader, out io.Writer, descriptors []module.Module) error {
+func runDatabaseDoctor(ctx context.Context, in io.Reader, out io.Writer, modules []module.Module) error {
 	request, err := catalogue.ReadDatabaseDoctorRequest(in)
-	if err == nil {
-		err = ctx.Err()
+	if err != nil {
+		return catalogue.WriteDatabaseDoctorResponse(out, nil, errs.Wrap(err, errs.Invalid, "core.module.inspection_request"))
 	}
-	if err != nil || len(request.Landlord)+len(request.Tenant) == 0 {
+	if err := ctx.Err(); err != nil {
 		return catalogue.WriteDatabaseDoctorResponse(out, nil, err)
 	}
-	inspector, err := retainedTableInspectorFor(descriptors)
+	if len(request.Installation)+len(request.Scoped)+len(request.ScopedMigrations) == 0 {
+		return catalogue.WriteDatabaseDoctorResponse(out, nil, nil)
+	}
+	inspector, err := storeInspectorFor(modules)
 	if err != nil {
 		return catalogue.WriteDatabaseDoctorResponse(out, nil, err)
 	}
@@ -33,40 +36,56 @@ func runDatabaseDoctor(ctx context.Context, in io.Reader, out io.Writer, descrip
 	return catalogue.WriteDatabaseDoctorResponse(out, results, inspectionErr)
 }
 
-func retainedTableInspectorFor(descriptors []module.Module) (inspector corecontracts.RetainedTableInspector, err error) {
+func storeInspectorFor(modules []module.Module) (inspector module.StoreInspector, err error) {
 	defer func() {
 		if recover() != nil {
-			inspector, err = nil, errors.New("retained table diagnostic construction failed; review diagnostic configuration")
+			inspector, err = nil, errs.New(errs.Unavailable, "core.module.inspection_factory", "")
 		}
 	}()
-	for _, descriptor := range descriptors {
-		factory, ok := descriptor.(module.RetainedTableProvider)
+	var selected module.StoreInspection
+	for _, value := range modules {
+		if nilDiagnosticValue(value) {
+			return nil, errs.New(errs.Invalid, "core.module.inspection_module", "")
+		}
+		factory, ok := value.(module.StoreInspection)
 		if !ok {
 			continue
 		}
-		candidate, err := factory.RetainedTables()
-		if err != nil {
-			return nil, errors.New("retained table diagnostic construction failed; review diagnostic configuration")
+		if selected != nil {
+			return nil, errs.New(errs.Conflict, "core.module.inspection_ambiguous", "")
 		}
-		if candidate == nil {
-			continue
-		}
-		if inspector != nil {
-			return nil, errors.New("retained table inspection requires exactly one diagnostic factory")
-		}
-		inspector = candidate
+		selected = factory
 	}
-	if inspector == nil {
-		return nil, errors.New("no retained table diagnostic factory is installed")
+	if selected == nil {
+		return catalogue.SingleStoreInspector("."), nil
+	}
+	inspector, err = selected.StoreInspector()
+	if err != nil {
+		return nil, errs.Wrap(err, errs.Unavailable, "core.module.inspection_factory")
+	}
+	if nilDiagnosticValue(inspector) {
+		return nil, errs.New(errs.Unavailable, "core.module.inspection_factory", "")
 	}
 	return inspector, nil
 }
 
-func inspectDiagnosticTables(ctx context.Context, inspector corecontracts.RetainedTableInspector, request corecontracts.RetainedTableRequest) (results []corecontracts.RetainedTableResult, err error) {
+func nilDiagnosticValue(value any) bool {
+	if value == nil {
+		return true
+	}
+	switch reflected := reflect.ValueOf(value); reflected.Kind() {
+	case reflect.Chan, reflect.Func, reflect.Interface, reflect.Map, reflect.Pointer, reflect.Slice:
+		return reflected.IsNil()
+	default:
+		return false
+	}
+}
+
+func inspectDiagnosticTables(ctx context.Context, inspector module.StoreInspector, request module.TableRequest) (results []module.TableObservation, err error) {
 	defer func() {
 		if recover() != nil {
-			results, err = nil, errors.New("retained table inspection did not complete")
+			results, err = nil, errs.New(errs.Unavailable, "core.module.inspection_incomplete", "")
 		}
 	}()
-	return inspector.InspectRetainedTables(ctx, request)
+	return inspector.InspectTables(ctx, request)
 }

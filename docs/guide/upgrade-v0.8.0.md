@@ -82,6 +82,54 @@ prints the guidance and runs build, vet and test; all three must pass before it
 reports completion. A corrected caller can finish even though it still imports
 the manifest package. Removed-symbol diagnostics continue to block completion.
 
+<a id="store-inspection"></a>
+## Store inspection before application boot
+
+The diagnostic bootstrap discovers `module.StoreInspection` on each installed
+Module value. Its `StoreInspector()` method constructs a passive
+`module.StoreInspector`; construction must not read runtime configuration, open
+stores, resolve container services or register providers. Configuration and
+read-only store access happen inside `InspectTables(ctx, request)`.
+
+Only one installed Module may own inspection. Multiple owners fail before any
+factory is invoked. A failing or nil factory is an error. Without an owner, the
+Core default inspects the default connection and returns installation-store
+observations. The default must not create databases or directories or modify
+schema or rows. It cannot substitute an empty successful observation for an
+uninspectable store.
+
+Direct users of `catalogue.ReadDatabaseDoctorRequest` and
+`catalogue.WriteDatabaseDoctorResponse` must use the new module types:
+
+| Previous field | New field or value |
+|---|---|
+| Request `Landlord` | `module.TableRequest.Installation` |
+| Request `Tenant` | `module.TableRequest.Scoped` |
+| Request `TenantMigrations` | `module.TableRequest.ScopedMigrations` |
+| Result `Scope: "landlord"` | `module.InstallationStore` |
+| Result `Scope: "tenant"` | `module.ScopedStore` |
+| Result `TenantID uint` | `Tenant scope.TenantID` |
+| Result `Placement: "landlord"` | `Placement: "installation"` |
+| Result `Err error` | A sanitized `*errs.Error` |
+
+`Present`, `Missing`, `Recorded`, `Connection`, `TenantStatus`, and the scoped
+placements `shared`, `current`, `pending`, and `cleanup` retain their meanings.
+A per-store error requires all three result lists to be empty. A method error
+means incomplete enumeration, cancellation or an invalid request; keep any
+partial observations and report the error. Include archived tenants and every
+non-empty transfer placement. The observations are a point-in-time view.
+
+The internal child protocol uses `installation`, `scoped` and
+`scopedMigrations` request fields and `installation`/`scoped` observation scopes.
+Unknown, duplicated, incorrectly cased or removed fields fail strict decoding.
+The response serializes safe typed messages and fixed cancellation messages;
+unclassified driver/factory error text and private causes are not forwarded.
+The generated main dispatches this child before ordinary application boot.
+
+The two release rules identify the changed catalogue function signatures at
+exact imports. They give advisory migration guidance; actual build, vet and test
+success is still required for the package upgrade to complete.
+
 ## Removed import paths
 
 All paths in the first column are relative to `github.com/gorazana/core/`.

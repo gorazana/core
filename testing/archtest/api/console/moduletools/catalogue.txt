@@ -226,7 +226,7 @@ func PendingJournals(string) ([]string, error)
 func ProfileKeys(string) ([]string, error)
 func PurgedTables(github.com/gorazana/core/console/moduletools/catalogue.Lock) []string
 func ReadCoreBindings(string) (map[string]bool, error)
-func ReadDatabaseDoctorRequest(io.Reader) (github.com/gorazana/core/contracts.RetainedTableRequest, error)
+func ReadDatabaseDoctorRequest(io.Reader) (github.com/gorazana/core/module.TableRequest, error)
 func ReadIndex(string) (github.com/gorazana/core/console/moduletools/catalogue.Index, error)
 func ReadInventory(string) (github.com/gorazana/core/console/moduletools/catalogue.Inventory, error)
 func ReadOnlyArguments([]string) []string
@@ -241,11 +241,12 @@ func RenderRetired(github.com/gorazana/core/console/moduletools/catalogue.Lock) 
 func RetiredModules(github.com/gorazana/core/console/moduletools/catalogue.Lock) []github.com/gorazana/core/module.RetiredModule
 func Run(context.Context, string, []string, io.Writer) error
 func SelectedDependencies(github.com/gorazana/core/console/moduletools/catalogue.Manifest, map[string]github.com/gorazana/core/console/moduletools/catalogue.Manifest) []string
+func SingleStoreInspector(string) github.com/gorazana/core/module.StoreInspector
 func SourceCheckOptions(string) (github.com/gorazana/core/console/moduletools/catalogue.ManifestCheckOptions, []github.com/gorazana/core/console/moduletools/catalogue.Diagnostic)
 func StaleBaseModules(string) ([]string, error)
 func ValidateTarget(string, github.com/gorazana/core/console/moduletools/catalogue.Target) error
 func ValidateTargetDestination(string) error
-func WriteDatabaseDoctorResponse(io.Writer, []github.com/gorazana/core/contracts.RetainedTableResult, error) error
+func WriteDatabaseDoctorResponse(io.Writer, []github.com/gorazana/core/module.TableObservation, error) error
 method Index.Closure([]string, func(string) bool, bool) ([]string, error)
 method Index.Entry(string) (github.com/gorazana/core/console/moduletools/catalogue.IndexEntry, bool)
 method Lock.Validate() error

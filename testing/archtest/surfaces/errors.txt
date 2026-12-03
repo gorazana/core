@@ -2,6 +2,10 @@
 core.database.connection_wait
 core.database.unavailable
 core.jobs.invalid_handler
+core.module.inspection_config
+core.module.inspection_request
+core.module.inspection_scope
+core.module.inspection_unavailable
 core.module.invalid_version
 core.scope.tenant_required
 core.service.unavailable

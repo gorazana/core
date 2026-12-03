@@ -2,6 +2,7 @@ package catalogue
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -11,27 +12,29 @@ import (
 	"strings"
 	"unicode"
 
-	corecontracts "github.com/gorazana/core/contracts"
+	"github.com/gorazana/core/kernel/errs"
+	"github.com/gorazana/core/kernel/scope"
+	"github.com/gorazana/core/module"
 )
 
 type databaseDoctorRequest struct {
-	Landlord         []string `json:"landlord"`
-	Tenant           []string `json:"tenant"`
-	TenantMigrations []string `json:"tenantMigrations"`
+	Installation     []string `json:"installation"`
+	Scoped           []string `json:"scoped"`
+	ScopedMigrations []string `json:"scopedMigrations"`
 }
 
 // Database errors cross this boundary as the inspector's deliberately sanitized
 // messages. Raw driver errors, subprocess stderr and configuration do not.
 type databaseDoctorObservation struct {
-	Scope        string   `json:"scope"`
-	Connection   string   `json:"connection"`
-	TenantID     uint     `json:"tenantId"`
-	TenantStatus string   `json:"tenantStatus" allowempty:"true"`
-	Placement    string   `json:"placement"`
-	Present      []string `json:"present"`
-	Missing      []string `json:"missing"`
-	Recorded     []string `json:"recorded"`
-	Error        string   `json:"error" allowempty:"true"`
+	Scope        string         `json:"scope"`
+	Connection   string         `json:"connection"`
+	TenantID     scope.TenantID `json:"tenantId"`
+	TenantStatus string         `json:"tenantStatus" allowempty:"true"`
+	Placement    string         `json:"placement"`
+	Present      []string       `json:"present"`
+	Missing      []string       `json:"missing"`
+	Recorded     []string       `json:"recorded"`
+	Error        string         `json:"error" allowempty:"true"`
 }
 
 type databaseDoctorResponse struct {
@@ -47,29 +50,29 @@ func DatabaseDoctorRequested(args []string) bool {
 
 // ReadDatabaseDoctorRequest reads the strict, value-free table request sent to
 // the dedicated diagnostic process. It does not inspect deployment settings.
-func ReadDatabaseDoctorRequest(reader io.Reader) (corecontracts.RetainedTableRequest, error) {
+func ReadDatabaseDoctorRequest(reader io.Reader) (module.TableRequest, error) {
 	var request databaseDoctorRequest
 	if err := decodeDatabaseDoctorDocument(reader, &request); err != nil {
-		return corecontracts.RetainedTableRequest{}, err
+		return module.TableRequest{}, err
 	}
-	if !validDoctorNames(request.Landlord) || !validDoctorNames(request.Tenant) || !validDoctorNames(request.TenantMigrations) {
-		return corecontracts.RetainedTableRequest{}, errors.New("database diagnostic request has invalid table or migration names")
+	if !validDoctorNames(request.Installation) || !validDoctorNames(request.Scoped) || !validDoctorNames(request.ScopedMigrations) {
+		return module.TableRequest{}, errors.New("database diagnostic request has invalid table or migration names")
 	}
-	return corecontracts.RetainedTableRequest{Landlord: request.Landlord, Tenant: request.Tenant, TenantMigrations: request.TenantMigrations}, nil
+	return module.TableRequest{Installation: request.Installation, Scoped: request.Scoped, ScopedMigrations: request.ScopedMigrations}, nil
 }
 
 // WriteDatabaseDoctorResponse emits one envelope, including explicit empty
 // errors and arrays. Inspection errors are evidence in the envelope; its return
 // value concerns invalid port results or failure to write the response.
-func WriteDatabaseDoctorResponse(out io.Writer, results []corecontracts.RetainedTableResult, inspectionErr error) error {
+func WriteDatabaseDoctorResponse(out io.Writer, results []module.TableObservation, inspectionErr error) error {
 	observations, err := doctorObservations(results)
 	if err != nil {
 		return err
 	}
-	return json.NewEncoder(out).Encode(databaseDoctorResponse{Observations: observations, Error: doctorErrorMessage(inspectionErr)})
+	return json.NewEncoder(out).Encode(databaseDoctorResponse{Observations: observations, Error: doctorInspectionMessage(inspectionErr)})
 }
 
-func decodeDatabaseDoctorResponse(reader io.Reader) ([]corecontracts.RetainedTableResult, error) {
+func decodeDatabaseDoctorResponse(reader io.Reader) ([]module.TableObservation, error) {
 	var response databaseDoctorResponse
 	if err := decodeDatabaseDoctorDocument(reader, &response); err != nil {
 		return nil, err
@@ -77,22 +80,32 @@ func decodeDatabaseDoctorResponse(reader io.Reader) ([]corecontracts.RetainedTab
 	if err := validateDoctorObservations(response.Observations); err != nil {
 		return nil, err
 	}
-	results := make([]corecontracts.RetainedTableResult, 0, len(response.Observations))
+	results := make([]module.TableObservation, 0, len(response.Observations))
 	for _, observation := range response.Observations {
-		result := corecontracts.RetainedTableResult{
-			Scope: observation.Scope, Connection: observation.Connection, TenantID: observation.TenantID,
+		storeScope := module.InstallationStore
+		if observation.Scope == "scoped" {
+			storeScope = module.ScopedStore
+		}
+		result := module.TableObservation{
+			Scope: storeScope, Connection: observation.Connection, Tenant: observation.TenantID,
 			TenantStatus: observation.TenantStatus, Placement: observation.Placement,
 			Present: observation.Present, Missing: observation.Missing, Recorded: observation.Recorded,
 		}
 		if observation.Error != "" {
-			result.Err = errors.New(observation.Error)
+			result.Err = errs.New(errs.Unavailable, "", observation.Error)
 		}
 		results = append(results, result)
 	}
-	if response.Error != "" {
+	switch response.Error {
+	case "":
+		return results, nil
+	case context.Canceled.Error():
+		return results, context.Canceled
+	case context.DeadlineExceeded.Error():
+		return results, context.DeadlineExceeded
+	default:
 		return results, errors.New(response.Error)
 	}
-	return results, nil
 }
 
 func decodeDatabaseDoctorDocument(reader io.Reader, destination any) error {
@@ -117,14 +130,25 @@ func decodeDatabaseDoctorDocument(reader io.Reader, destination any) error {
 	return nil
 }
 
-func doctorObservations(results []corecontracts.RetainedTableResult) ([]databaseDoctorObservation, error) {
+func doctorObservations(results []module.TableObservation) ([]databaseDoctorObservation, error) {
 	observations := make([]databaseDoctorObservation, 0, len(results))
 	for _, result := range results {
+		storeScope := ""
+		switch result.Scope {
+		case module.InstallationStore:
+			storeScope = "installation"
+		case module.ScopedStore:
+			storeScope = "scoped"
+		}
+		message := ""
+		if result.Err != nil {
+			message = doctorErrorMessage(result.Err)
+		}
 		observations = append(observations, databaseDoctorObservation{
-			Scope: result.Scope, Connection: result.Connection, TenantID: result.TenantID,
+			Scope: storeScope, Connection: result.Connection, TenantID: result.Tenant,
 			TenantStatus: result.TenantStatus, Placement: result.Placement,
 			Present: append([]string{}, result.Present...), Missing: append([]string{}, result.Missing...),
-			Recorded: append([]string{}, result.Recorded...), Error: doctorErrorMessage(result.Err),
+			Recorded: append([]string{}, result.Recorded...), Error: message,
 		})
 	}
 	if err := validateDoctorObservations(observations); err != nil {
@@ -143,11 +167,11 @@ func validateDoctorObservations(observations []databaseDoctorObservation) error 
 			return invalid
 		}
 		switch observation.Scope {
-		case "landlord":
-			if observation.Placement != "landlord" || observation.TenantID != 0 || observation.TenantStatus != "" {
+		case "installation":
+			if observation.Placement != "installation" || observation.TenantID != 0 || observation.TenantStatus != "" {
 				return invalid
 			}
-		case "tenant":
+		case "scoped":
 			switch observation.Placement {
 			case "shared":
 				if observation.TenantID != 0 || observation.TenantStatus != "" {
@@ -165,7 +189,7 @@ func validateDoctorObservations(observations []databaseDoctorObservation) error 
 		}
 		if !validDoctorNames(observation.Present) || !validDoctorNames(observation.Missing) || !validDoctorNames(observation.Recorded) ||
 			observation.Error != "" && len(observation.Present)+len(observation.Missing)+len(observation.Recorded) != 0 ||
-			observation.Scope == "landlord" && len(observation.Recorded) != 0 {
+			observation.Scope == "installation" && len(observation.Recorded) != 0 {
 			return invalid
 		}
 		present := map[string]bool{}
@@ -205,4 +229,26 @@ func doctorErrorMessage(err error) string {
 		return "database inspection did not complete"
 	}
 	return err.Error()
+}
+
+// Only classified messages may cross the process boundary. A plain driver or
+// factory error may contain deployment values; its text is never serialized.
+func doctorInspectionMessage(err error) string {
+	if err == nil {
+		return ""
+	}
+	if errors.Is(err, context.Canceled) {
+		return context.Canceled.Error()
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		return context.DeadlineExceeded.Error()
+	}
+	typed := errs.From(err)
+	if typed == nil {
+		return ""
+	}
+	if typed.Code != "" || typed.Message != "" {
+		return typed.Error()
+	}
+	return "database inspection did not complete"
 }
