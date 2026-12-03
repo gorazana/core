@@ -80,14 +80,16 @@ func (a *audit) checkPorts() {
 						a.add("C-6", f, x, "query references table not migrated by core: "+table)
 					}
 				}
-			case *ast.BasicLit:
-				sql, ok := stringValue(x)
-				if ok && portSQLStart.MatchString(sql) {
-					for _, table := range portSQLTables(sql) {
-						if !migrated[table] {
-							a.add("C-6", f, x, "SQL references table not migrated by core: "+table)
-						}
+			case *ast.BinaryExpr:
+				if x.Op == token.ADD {
+					if sql, ok := abfConstantString(f, x); ok {
+						a.portSQL(f, x, sql, migrated)
+						return false // The complete constant replaces its fragments.
 					}
+				}
+			case *ast.BasicLit:
+				if sql, ok := stringValue(x); ok {
+					a.portSQL(f, x, sql, migrated)
 				}
 			}
 			return true
@@ -410,13 +412,14 @@ func portInterfaceReference(a *audit, f *sourceFile, expr ast.Expr, exported boo
 	return strings.HasPrefix(name, a.modulePath+"/contracts/") && (!exported || ast.IsExported(name[strings.LastIndex(name, ".")+1:]))
 }
 
-var portSQLStart = regexp.MustCompile(`(?i)^\s*(SELECT|WITH|INSERT|UPDATE|DELETE|CREATE|ALTER|DROP)\b`)
-var portSQLTablePattern = regexp.MustCompile("(?i)\\b(?:FROM|JOIN|INTO|UPDATE|(?:CREATE|ALTER|DROP)\\s+TABLE(?:\\s+IF\\s+(?:NOT\\s+)?EXISTS)?)\\s+[\"`\\[]?([a-z_][a-z_0-9.]*)")
+var portSQLStart = regexp.MustCompile(`(?i)^\s*(SELECT|WITH|INSERT|UPDATE|DELETE|CREATE|ALTER|DROP|TRUNCATE|EXPLAIN)\b`)
+var portSQLDollarStart = regexp.MustCompile(`^\$(?:[a-zA-Z_][a-zA-Z_0-9]*)?\$`)
 
 func portSQLTables(sql string) []string {
 	var result []string
-	for _, match := range portSQLTablePattern.FindAllStringSubmatch(sql, -1) {
-		result = append(result, match[1])
+	tokens, _ := portSQLTokens(sql)
+	for _, table := range portSQLReferences(tokens) {
+		result = append(result, table.name)
 	}
 	return result
 }

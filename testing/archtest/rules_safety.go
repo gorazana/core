@@ -398,3 +398,126 @@ func (a *audit) safetySecretTransportProof() {
 		a.report("H-5", "ui/transport", "SecretSettings", "secret settings have no executable transport regression test")
 	}
 }
+
+type portSQLToken struct {
+	text       string
+	word       bool
+	identifier bool
+	literal    bool
+}
+
+func (a *audit) portSQL(f *sourceFile, node ast.Node, sql string, migrated map[string]bool) {
+	tokens, complete := portSQLTokens(sql)
+	if len(tokens) == 0 || !tokens[0].word || !portSQLStart.MatchString(tokens[0].text) {
+		return
+	}
+	catalogueRead := complete && portCatalogueSelect(sql, tokens)
+	for _, table := range portSQLReferences(tokens) {
+		if !migrated[table.name] && !(catalogueRead && table.catalogue) {
+			a.add("C-6", f, node, "SQL references table not migrated by core: "+table.name)
+		}
+	}
+}
+
+// Tokens keep quoted identifiers distinct from keywords and dots. In particular,
+// "pg_catalog.pg_class" is one table name, not a catalogue-qualified reference.
+func portSQLTokens(sql string) ([]portSQLToken, bool) {
+	var tokens []portSQLToken
+	for sql = strings.TrimSpace(sql); sql != ""; sql = strings.TrimSpace(sql) {
+		switch {
+		case strings.HasPrefix(sql, "--"):
+			if end := strings.IndexByte(sql, '\n'); end >= 0 {
+				sql = sql[end+1:]
+			} else {
+				sql = ""
+			}
+		case strings.HasPrefix(sql, "/*"):
+			depth, end := 1, 2
+			for end < len(sql) && depth > 0 {
+				switch {
+				case strings.HasPrefix(sql[end:], "/*"):
+					depth++
+					end += 2
+				case strings.HasPrefix(sql[end:], "*/"):
+					depth--
+					end += 2
+				default:
+					end++
+				}
+			}
+			if depth != 0 {
+				return tokens, false
+			}
+			sql = sql[end:]
+		case portSQLDollarStart.MatchString(sql):
+			delimiter := portSQLDollarStart.FindString(sql)
+			end := strings.Index(sql[len(delimiter):], delimiter)
+			if end < 0 {
+				return tokens, false
+			}
+			end += 2 * len(delimiter)
+			tokens = append(tokens, portSQLToken{text: sql[:end]})
+			sql = sql[end:]
+		case strings.ContainsRune("'\"`[", rune(sql[0])):
+			close := sql[0]
+			if close == '[' {
+				close = ']'
+			}
+			end := 1
+			for end < len(sql) {
+				if sql[end] == close {
+					if end+1 >= len(sql) || sql[end+1] != close {
+						break
+					}
+					end++
+				}
+				end++
+			}
+			if end == len(sql) {
+				return tokens, false
+			}
+			text := sql[1:end]
+			if sql[0] == '\'' {
+				text = sql[:end+1]
+			}
+			tokens = append(tokens, portSQLToken{text: text, identifier: sql[0] != '\'', literal: sql[0] == '\''})
+			sql = sql[end+1:]
+		default:
+			end := 0
+			for end < len(sql) && (sql[end] >= 'a' && sql[end] <= 'z' || sql[end] >= 'A' && sql[end] <= 'Z' || sql[end] == '_' || end > 0 && sql[end] >= '0' && sql[end] <= '9') {
+				end++
+			}
+			word := end > 0
+			if !word {
+				end = 1
+			}
+			tokens = append(tokens, portSQLToken{text: sql[:end], word: word, identifier: word})
+			sql = sql[end:]
+		}
+	}
+	return tokens, true
+}
+
+func portCatalogueSelect(sql string, tokens []portSQLToken) bool {
+	// ADR-22 R22 allows whitespace, but not a leading comment or a WITH clause.
+	if len(tokens) == 0 || !tokens[0].word || !strings.EqualFold(tokens[0].text, "SELECT") || !strings.HasPrefix(strings.ToUpper(strings.TrimSpace(sql)), "SELECT") {
+		return false
+	}
+	for i, token := range tokens {
+		if token.word {
+			switch strings.ToUpper(token.text) {
+			case "INSERT", "UPDATE", "DELETE", "CREATE", "ALTER", "DROP", "TRUNCATE":
+				return false
+			}
+		}
+		if !token.identifier && token.text == ";" && i != len(tokens)-1 {
+			return false
+		}
+	}
+	return true
+}
+
+type portSQLReference struct {
+	name      string
+	catalogue bool
+}

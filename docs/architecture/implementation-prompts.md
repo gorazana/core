@@ -114,7 +114,11 @@ release/v0.N, released together with the four companion PRs:
   core.subjects. testing/fakes.App with a fresh registry per test.
 - Runtime readers use module.Of(app) and fail closed (ADR-19 decision 5). Nothing in
   module, kernel/extension or subjects panics after Finalize; no process mutex.
-- Generated bootstrap/app.go: NewRegistry, Bind, Providers(cfg), Finalize (ADR-21 R11.2). Tooling (internal/apppackages,
+- Every ruling of ADR-22 (module.Range, manifest.CheckKey/CheckGroup, CoreVersion, CheckManifests,
+  Registry.Observe and the lock's observed facts, the owner-bound Configurer view, module.SensitiveContext,
+  security.Availability, database.DemoSeeders and RetainedData, contracts/tenancy.StorePurges, C-6 and G-2
+  as amended) and its "Deleted in step 5" list.
+- Generated bootstrap/app.go exactly as ADR-22 R21: NewRegistry, Bind, Providers(cfg), Finalize. Tooling (internal/apppackages,
   catalogue checks, new-package) reads and writes schema 2: coordinate with C1 and C2.
 - Copy the business contracts listed in migration-plan.md step 5 to
   docs/contracts-staging/<package>/ as .go.txt with a README naming the owner, then
