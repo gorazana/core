@@ -1,4 +1,5 @@
 core.audit
+core.features
 core.notifications
 core.permissions
 core.references
