@@ -22,22 +22,8 @@ import (
 )
 
 func sourceCheckOptions(root string) (ManifestCheckOptions, []Diagnostic) {
-	options := ManifestCheckOptions{EnvironmentKeys: map[string]bool{}, CoreBindings: map[string]bool{}, NPMPackages: []string{}}
+	options := ManifestCheckOptions{NPMPackages: []string{}}
 	diagnostics := []Diagnostic{}
-	var err error
-	options.StarterVersion, err = ReadStarterVersion(root)
-	if err != nil {
-		diagnostics = append(diagnostics, inventoryIODiagnostic(root, "source.starter", "", "core/module/version.go", err))
-	}
-	options.CoreBindings, err = ReadCoreBindings(root)
-	if err != nil {
-		diagnostics = append(diagnostics, inventoryIODiagnostic(root, "source.bindings", "", "core/console/moduletools/catalogue/core-bindings.json", err))
-	}
-	values, environmentDiagnostics := readSourceEnvironment(root)
-	diagnostics = append(diagnostics, environmentDiagnostics...)
-	for name, value := range values {
-		options.EnvironmentKeys[name] = value != ""
-	}
 	packageFile := "package.json"
 	if raw, err := readInventoryFile(root, packageFile); err != nil {
 		diagnostics = append(diagnostics, inventoryIODiagnostic(root, "source.npm", "", packageFile, err))
@@ -297,9 +283,9 @@ func checkSourceImports(root, modulePath string, entry InventoryEntry) []Diagnos
 	return diagnostics
 }
 
-// SourceCheckOptions reads what CheckManifests needs from a product source:
-// its starter version, core bindings, npm package names and input names
-// (never values). The module commands check a planned selection with it.
+// SourceCheckOptions reads npm package names from the product source.
+// Selected Core declarations come from ReadCoreManifest and package identities
+// are validated independently; deployment environment values are not inputs.
 func SourceCheckOptions(root string) (ManifestCheckOptions, []Diagnostic) {
 	return sourceCheckOptions(root)
 }

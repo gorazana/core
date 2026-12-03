@@ -1,112 +1,121 @@
 # Module catalogue metadata
 
-`module:describe --json` describes the installed application's live registrations
-as an array of version 1 manifests. An optional module key selects one entry.
-The command is read-only; it does not write files, run migrations or seeders, or
-boot another application. Activation remains explicit in `bootstrap/modules.go`.
+Package declarations use the actual [`module/manifest.Manifest`](../../../module/manifest/manifest.go)
+and [`manifest.Decode`](../../../module/manifest/decode.go), with the schema in
+[`module/manifest/schema/module.schema.json`](../../../module/manifest/schema/module.schema.json).
+There is no catalogue-owned manifest, alias, schema-1 runtime reader or second
+schema. Historical schema 1 belongs only to `gorazana upgrade-package`.
 
-The wire format is documented by `schema/module.schema.json` and the Go
-`Manifest` types. `DecodeManifest` rejects unknown or repeated fields, incorrect
-types, missing required fields and trailing documents. Metadata validation is
-independent of application boot and deployment configuration.
+`DecodeDescriptions` reads exactly one non-null array of strict schema-2
+manifests, rejects duplicate module keys, and returns no partial result on an
+invalid item or reader failure. Required package identity, duplicate/case/unknown
+fields, semantic interface versions and scalar environment defaults are checked
+by the authoritative decoder. Reads preserve the source bytes; decoded
+metadata is never used to rewrite a copied package's `package` identity.
 
-## Sources of facts
+## Declared and observed evidence
 
-`core/module.Registry.Snapshot` retains each contribution's owner. Provider
-relationships, permission definitions, tenant tables, migration and seeder
-signatures, settings, registry keys, catalogues and routes come from the code
-that registered them. The module title comes from its embedded English
-`app_name`. All observed route patterns are included, even unnamed routes;
-`routes.web`, `routes.api` and `routes.admin` contain exact patterns grouped by
-URL class, not a claim to every URL below a shorter inferred prefix. Different
-HTTP methods on the same pattern produce one manifest entry; the underlying
-snapshot retains methods and route names for validation.
+`module:describe --json` returns the declared manifests of installed non-Core
+packages in registry order. An optional module key selects one entry. It reads
+`Registry.Modules()` and `Module.Manifest()` from the application's explicit
+registry; it does not manufacture permissions, migrations, settings, routes or
+other observed registrations. Those facts need their separately defined
+runtime/lock evidence.
 
-`module.Definition.Catalogue` contains reviewed facts unavailable from those
-registries: release metadata, summary, default group, static environment
-declarations, complete landlord table ownership, launcher ownership, explicit
-soft resolutions, licences and grandfathered names. `configRoot` is the
-module's permitted namespace; it does not assert that a Configure callback
-currently writes it. Runtime configuration values are never exported.
+The optional fresh-declaration stage still runs `go run . artisan module:describe
+--json` in a child. That entry point boots the application before Artisan, with
+the existing isolated synthetic storage environment. Failure output is
+sanitized, cancellation remains distinguishable, and source is read with
+`-mod=readonly`. Successful equality proves declaration parity only. It is not
+proof of observed registrations, provider selection, migration execution or
+retired-data completeness. Source-only checks and the database-doctor protocol
+do not use that fresh application boot.
 
-The existing `module.LandlordTables` registration is only the list of central
-tables with `tenant_id` that transfers must exclude. It is not a complete table
-inventory. Catalogue metadata therefore separately records all landlord tables.
-Tenant table order comes directly from migration registrations. Migration and
-seeder order is preserved, including separate landlord and tenant migration
-realms; the same signature can legitimately occur in both realms.
+## Pure checks and source authority
 
-Non-optional provider dependencies and explicit runtime binding requirements
-form `requires.bindings`. Their known module owners form `requires.modules`.
-Optional provider gates/dependencies and reviewed tolerant resolutions form
-`enhances`; self bindings and already-required bindings are omitted there.
-An optional additional binding from an already-required module remains in
-`enhances.bindings`, without repeating that module in `enhances.modules`.
-An uninstalled optional capability retains its binding name even when its
-provider is unavailable to attribute a module owner. Shared framework bindings
-remain binding requirements without being invented as module keys.
+`CheckManifests` takes `[]manifest.Manifest` and `ManifestCheckOptions`, whose
+only external fact is the npm package-name list. It validates declarations,
+unique module identity keys, table ownership/collisions, environment-name
+collisions, npm alias collisions, declared mandatory capability availability
+and capability conflicts. An absent optional capability is allowed. Interface
+names belong to the contract owner, so a provider may implement another
+namespace's capability. Package release versions never supply interface
+versions, and neither `goravel.*` nor a bool binding list invents a provider.
 
-The same projection supplies Licensing's module graph. Only `requires.modules`
-constrains enablement and protected-module closure. Application startup validates
-`runtimeRequires` against the enabled provider set, so a binding declared by an
-omitted optional provider cannot satisfy a mandatory runtime requirement.
+Include the actual selected Core descriptor among the input manifests.
+`ReadCoreManifest(sourceDirectory)` independently verifies the selected source's
+`go.mod` and `providers/module.json` name `github.com/gorazana/core` and the
+`core` descriptor key. Replacements obey the same source check. Metadata and
+ancestor symlinks are refused. The host's root `go.mod`, `Lock.Origin`, a compiled
+`StarterVersion` and the former core-binding file are not identity or version
+authorities. External package installation separately validates its selected
+Go module and effective source identity; local packages without their own
+`go.mod` use the application's actual module path plus the actual destination
+relative path, never the application root identity alone.
 
-Environment `default` values are literal JSON scalars from source. Omission
-means no static default is documented, for example because the value is derived
-or must be supplied externally. `false`, `0`, the empty string and explicit
-`null` retain their meaning. Secret entries name inputs only; secret values and
-derived effective defaults must never be put into metadata. Tenancy's dynamic
-server environment families are documented in its declaration and legacy list;
-they are not fabricated as literal environment names.
+`ModuleCatalogueCommands()` and `Run(ctx, root, args, out)` retain their
+read-only command interfaces. Source-only checks use the parsed target root,
+including an explicit `--root`, without importing or executing bootstrap or
+installed modules. The runtime's `PackageSources` maps describe copied or
+explicitly linked resources; catalogue source checks do not consume those
+maps or require a generated resource map before reading metadata.
 
-`licences` contains paths relative to the module root, including necessary
-notices and provenance. `provides.corePorts` contains only explicit reviewed
-declarations; a Go interface assertion alone does not create a port identifier.
-Launcher entries are verified against actual implemented workspace apps and
-their icon roles. Icon locations are checked separately; describing an icon
-role does not prove that its SVG exists at every consumer's asset path.
+The command's declared checks and `BuildIndex` locate Core with fixed
+`go list -m -json -mod=readonly github.com/gorazana/core` arguments in the parsed
+target root, which must have its own regular `go.mod`. Go selects the module
+and any local or versioned replacement; `ReadCoreManifest` then independently
+validates the effective source. An unavailable source is an explicit error,
+never a resource-directory or guessed-cache fallback. Source-selection failures
+in command diagnostics are located at `go.mod`.
 
-## Registration ownership
+Both the initial `go env GOFLAGS` query and module lookup disable workspace
+selection, toolchain downloads and Git prompts (`GOWORK=off`,
+`GOTOOLCHAIN=local`, `GIT_TERMINAL_PROMPT=0`). Effective persisted and process
+flags must not contain `-modfile` or `-overlay`; the checked effective flags are
+pinned for the lookup. The Go subprocesses share a 30-second deadline and honor
+caller cancellation; `BuildIndex`, whose API has no context, uses that same
+bound. Go failure output is omitted. These queries do not compile or execute
+application or provider packages and do not modify application or selected
+source metadata. They can use ordinary Go metadata downloads, network access
+and external module caches under the existing Go environment; read-only module
+files do not imply offline or cache-free operation. The standalone command
+remains independent of bootstrap and installed-package execution.
 
-Module registrations use their module key as the namespace. Existing exceptions
-must be listed exactly in `legacyNames`; environment-family patterns never
-authorize table, route, binding or registry names. Core infrastructure has its
-own names but still participates in collision checks. Core's complete landlord
-table inventory is separate from transfer exclusions.
+ADR-21 duplicate capability reports name every declaring module and every
+exact `config/core.go` entry the application can choose. Tooling does not pick
+a winner, omit providers, compute integration fixpoints or invent dependency
+ordering. Boot `Registry.Providers` remains authoritative.
 
-Module configuration writes use `facades.ConfigFor("<key>").Add(...)`.
-`facades.Config()` attributes writes to core. Reads keep the Goravel config
-contract. Ownership is case-insensitive, matching the underlying configuration,
-and is retained for the lifetime of that application/config instance. The
-allowlisted shared extensions are individual `database.connections.<profile>`
-and `http.clients.<key>` entries; Access also owns its declared auth compatibility
-root. A writer cannot take another owner's entry or replace a parent map that
-contains another owner's claim. Deployment input names remain distinct from
-configuration dotpaths, and values are never included in guard diagnostics.
+### Range evaluation remains pending
 
-Every live launcher must be declared in its module's `launcher` metadata.
-Workspace registration validates a complete batch before changing entries.
-Placeholders can become live apps, but a live app cannot silently be replaced
-or downgraded to a placeholder. Provider binding declarations must have one
-producer, including providers outside modules and existing framework bindings.
-These checks inspect declarations; they do not intercept arbitrary raw
-container or router calls.
+Valid range syntax is enforced by `manifest.Validate`. For every present
+required, optional or self-provided capability, `manifest.range_unchecked`
+identifies the requirement index, desired range and each declared provider's
+actual `manifest.APIVersion`. Neither a compatible-looking nor an incompatible
+version is reported as checked while the shared predicate is inaccessible.
 
-## Reviewing generated manifests
+The registry's private `apiVersionInRange` / `versionInRange` at published
+registry source `6b5a275f1c4080325b3dd8e70a1ef420073e9b87` is the authority for
+capability matching. `internal/corecompat` uses the pinned `x/mod/semver`
+primitive for package-release compatibility, with different zero-major,
+shorthand and prerelease behavior. The catalogue does not duplicate either
+range grammar or add a runtime-to-tooling import edge. Shared predicate access
+needs an approved home or owner API before range acceptance can pass.
 
-Generate from the live application, review the output against source, then save
-each entry as its module's `module.json`. Review `legacyNames` explicitly: the
-exporter never adds an exception merely because a current name fails a prefix
-rule. A newly introduced violation must not silently grandfather itself.
+## Integration status
 
-The current in-tree declarations use version `1.0.0` and starter `>=1.0.0`, the
-untagged release candidate described by the starter release notes. They do not
-assert that a release tag or remote catalogue version has been published.
+The strict declaration/source/target readers and pure checks have independent
+file-scoped acceptance. Whole catalogue/application compilation remains
+pending conversion of the existing static package-selection/index consumers,
+first-install group choice, removed vocabulary/observed-registration consumers,
+retirement evidence, and the agreed helper placement. The selected-Core source
+resolver does not close those integration gaps. Runtime Core-provider source
+and publication maps remain part of application composition. No empty observed
+facts or compatibility carrier fills those gaps.
 
-Run focused tests with `go test ./core/module ./core/console/moduletools/catalogue`. Live
-parity, dependency order, ownership checks and lock consistency belong to the
-subsequent catalogue gates; successful JSON decoding alone does not prove those
-properties.
+The existing lock, transaction and rollback documentation below describes the
+retained operations; it does not establish a new schema-2 acquisition, placement
+or retirement policy. Their existing tests are retained pending integration.
 
 ## Installed source lock
 

@@ -11,6 +11,34 @@ coordinated step 5 release.
 
 ### Breaking
 
+- `./console/moduletools/catalogue.BuildManifests: removed`. See the [catalogue schema-2 migration](docs/guide/upgrade-v0.8.0.md#catalogue-schema-two).
+- `./console/moduletools/catalogue.CheckManifests: changed from func([]Manifest, ManifestCheckOptions) []Diagnostic to func([]github.com/gorazana/core/module/manifest.Manifest, ManifestCheckOptions) []Diagnostic`. See the [catalogue schema-2 migration](docs/guide/upgrade-v0.8.0.md#catalogue-schema-two).
+- `./console/moduletools/catalogue.Data: removed`. See the [catalogue schema-2 migration](docs/guide/upgrade-v0.8.0.md#catalogue-schema-two).
+- `./console/moduletools/catalogue.DecodeDescriptions: changed from func(io.Reader) ([]Manifest, error) to func(io.Reader) ([]github.com/gorazana/core/module/manifest.Manifest, error)`. See the [catalogue schema-2 migration](docs/guide/upgrade-v0.8.0.md#catalogue-schema-two).
+- `./console/moduletools/catalogue.DecodeManifest: removed`. See the [catalogue schema-2 migration](docs/guide/upgrade-v0.8.0.md#catalogue-schema-two).
+- `./console/moduletools/catalogue.Dependencies: removed`. See the [catalogue schema-2 migration](docs/guide/upgrade-v0.8.0.md#catalogue-schema-two).
+- `./console/moduletools/catalogue.DescribeLive: changed from func(context.Context, string) ([]Manifest, error) to func(context.Context, string) ([]github.com/gorazana/core/module/manifest.Manifest, error)`. See the [catalogue schema-2 migration](docs/guide/upgrade-v0.8.0.md#catalogue-schema-two).
+- `./console/moduletools/catalogue.EnvVar: removed`. See the [catalogue schema-2 migration](docs/guide/upgrade-v0.8.0.md#catalogue-schema-two).
+- `./console/moduletools/catalogue.InventoryEntry.Manifest: changed from *Manifest to *github.com/gorazana/core/module/manifest.Manifest`. See the [catalogue schema-2 migration](docs/guide/upgrade-v0.8.0.md#catalogue-schema-two).
+- `./console/moduletools/catalogue.Manifest: removed`. See the [catalogue schema-2 migration](docs/guide/upgrade-v0.8.0.md#catalogue-schema-two).
+- `./console/moduletools/catalogue.ManifestCheckOptions.CoreBindings: removed`. See the [catalogue schema-2 migration](docs/guide/upgrade-v0.8.0.md#catalogue-schema-two).
+- `./console/moduletools/catalogue.ManifestCheckOptions.EnvironmentKeys: removed`. See the [catalogue schema-2 migration](docs/guide/upgrade-v0.8.0.md#catalogue-schema-two).
+- `./console/moduletools/catalogue.ManifestCheckOptions.StarterVersion: removed`. See the [catalogue schema-2 migration](docs/guide/upgrade-v0.8.0.md#catalogue-schema-two).
+- `./console/moduletools/catalogue.Provides: removed`. See the [catalogue schema-2 migration](docs/guide/upgrade-v0.8.0.md#catalogue-schema-two).
+- `./console/moduletools/catalogue.ReadCoreBindings: removed`. See the [catalogue schema-2 migration](docs/guide/upgrade-v0.8.0.md#catalogue-schema-two).
+- `./console/moduletools/catalogue.ReadStarterVersion: removed`. See the [catalogue schema-2 migration](docs/guide/upgrade-v0.8.0.md#catalogue-schema-two).
+- `./console/moduletools/catalogue.Registries: removed`. See the [catalogue schema-2 migration](docs/guide/upgrade-v0.8.0.md#catalogue-schema-two).
+- `./console/moduletools/catalogue.RenderModulesDoc: changed from func(Lock, map[string]Manifest, map[string]bool) []byte to func(Lock, map[string]github.com/gorazana/core/module/manifest.Manifest, map[string]bool) []byte`. See the [catalogue schema-2 migration](docs/guide/upgrade-v0.8.0.md#catalogue-schema-two).
+- `./console/moduletools/catalogue.Routes: removed`. See the [catalogue schema-2 migration](docs/guide/upgrade-v0.8.0.md#catalogue-schema-two).
+- `./console/moduletools/catalogue.SchemaVersion: removed`. See the [catalogue schema-2 migration](docs/guide/upgrade-v0.8.0.md#catalogue-schema-two).
+- `./console/moduletools/catalogue.Seeders: removed`. See the [catalogue schema-2 migration](docs/guide/upgrade-v0.8.0.md#catalogue-schema-two).
+- `./console/moduletools/catalogue.SelectedDependencies: changed from func(Manifest, map[string]Manifest) []string to func(github.com/gorazana/core/module/manifest.Manifest, map[string]github.com/gorazana/core/module/manifest.Manifest) []string`. See the [catalogue schema-2 migration](docs/guide/upgrade-v0.8.0.md#catalogue-schema-two).
+- `./console/moduletools/catalogue.Sync: removed`. See the [catalogue schema-2 migration](docs/guide/upgrade-v0.8.0.md#catalogue-schema-two).
+- `./console/moduletools/catalogue.SyncEntity: removed`. See the [catalogue schema-2 migration](docs/guide/upgrade-v0.8.0.md#catalogue-schema-two).
+- `./console/moduletools/catalogue.Target: removed`. See the [catalogue schema-2 migration](docs/guide/upgrade-v0.8.0.md#catalogue-schema-two).
+- `./console/moduletools/catalogue.TargetFile: removed`. See the [catalogue schema-2 migration](docs/guide/upgrade-v0.8.0.md#catalogue-schema-two).
+- `./console/moduletools/catalogue.ValidateTarget: removed`. See the [catalogue schema-2 migration](docs/guide/upgrade-v0.8.0.md#catalogue-schema-two).
+- `./console/moduletools/catalogue.ValidateTargetDestination: removed`. See the [catalogue schema-2 migration](docs/guide/upgrade-v0.8.0.md#catalogue-schema-two).
 - Package manifests use schema 2. `gorazana upgrade-package --to v0.8.0` converts historical schema 1 only after resolving interface versions from the ADR-20 R6 authorities; unknown schemas and unresolved versions stop before that stage writes files. See [manifest migration](docs/guide/upgrade-v0.8.0.md#manifest) and [capability authority](docs/guide/upgrade-v0.8.0.md#capabilities).
 - `./module/manifest.Capability.Version: changed from string to APIVersion`. Construct typed literals from the existing major/minor components, read `Version.Major` and `Version.Minor` directly instead of splitting a string, and form provider requirements with `fmt.Sprintf("^%d", provider.Version.Major)`. Decode JSON version input with `json.Unmarshal`; the JSON major.minor string stays unchanged, and `APIVersion` has no exported parser or `String` helper. See the [capability-version migration](docs/guide/upgrade-v0.8.0.md#capability-api-version).
 - `./contracts.ActionAdapterRegistry: removed`. See the [workflow migration](docs/guide/upgrade-v0.8.0.md#workflow).

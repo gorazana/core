@@ -7,21 +7,24 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/gorazana/core/module/manifest"
 )
 
 func TestDecodeDescriptionsRequiresOneStrictUniqueManifestArray(t *testing.T) {
-	manifest := checkManifestFixture(t, "alpha")
-	raw, err := json.Marshal([]Manifest{manifest})
+	declaration := declaredCheckFixture(t, "alpha", "")
+	raw, err := json.Marshal([]manifest.Manifest{declaration})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got, err := DecodeDescriptions(bytes.NewReader(raw)); err != nil || len(got) != 1 || got[0].Key != "alpha" {
 		t.Fatalf("valid export: %#v, %v", got, err)
 	}
-	duplicate, err := json.Marshal([]Manifest{manifest, manifest})
+	duplicate, err := json.Marshal([]manifest.Manifest{declaration, declaration})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -72,11 +75,25 @@ func TestDescribeLiveFailureDoesNotExposeChildOutput(t *testing.T) {
 func TestDescribeLiveInvalidSuccessfulOutputDoesNotExposeConfiguration(t *testing.T) {
 	for _, output := range []string{
 		`[{"synthetic-private-configuration":true}]`,
-		"[" + strings.Replace(payrollManifest, `"key": "payroll"`, `"key": "synthetic-private-configuration!"`, 1) + "]",
+		"[" + strings.Replace(declarationFixture, `"key":"sample"`, `"key":"synthetic-private-configuration!"`, 1) + "]",
 	} {
 		_, err := DescribeLive(t.Context(), describeFixture(t, output, false))
 		if err == nil || strings.Contains(err.Error(), "synthetic-private-configuration") || !strings.Contains(err.Error(), "metadata") {
 			t.Errorf("successful malformed child exposed output or passed: %v", err)
 		}
+	}
+}
+
+func TestDescribeLiveReadsStrictSchemaTwoDeclaredMetadata(t *testing.T) {
+	got, err := DescribeLive(t.Context(), describeFixture(t, "["+declarationFixture+"]", false))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := manifest.Decode(strings.NewReader(declarationFixture))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || !reflect.DeepEqual(got[0], want) {
+		t.Fatalf("fresh declared output differs from the authoritative parser: %#v", got)
 	}
 }

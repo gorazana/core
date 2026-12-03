@@ -2,6 +2,7 @@ package catalogue
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -24,8 +25,8 @@ const IndexSchemaVersion = 1
 // Index is catalogue/catalogue.json.
 type Index struct {
 	Schema int `json:"schema"`
-	// Version is the catalogue version: one per starter release (owner
-	// decision 8), the starter's compatibility version.
+	// Version is the selected Core descriptor's package release. It is
+	// independent of capability API versions and each package's own version.
 	Version string       `json:"version"`
 	Modules []IndexEntry `json:"modules"`
 }
@@ -108,7 +109,11 @@ func BuildIndex(root string) (Index, error) {
 			return Index{}, fmt.Errorf("%s %s: %s", diagnostic.Code, diagnostic.Path, diagnostic.Message)
 		}
 	}
-	index := Index{Schema: IndexSchemaVersion, Version: module.StarterVersion, Modules: []IndexEntry{}}
+	core, err := readSelectedCoreManifest(context.Background(), inventory.Root)
+	if err != nil {
+		return Index{}, err
+	}
+	index := Index{Schema: IndexSchemaVersion, Version: core.Version, Modules: []IndexEntry{}}
 	for _, entry := range inventory.Available {
 		if entry.Manifest == nil {
 			return Index{}, fmt.Errorf("%s has no valid module.json", entry.Path)
