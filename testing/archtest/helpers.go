@@ -439,3 +439,33 @@ func (a *audit) portExtensionBoundaryMethod(f *sourceFile, decl *ast.FuncDecl) b
 	_, ok = descriptor.Underlying().(*types.Struct)
 	return ok
 }
+
+// Target section 4.3 and ADR-20 R8 permit payloads only in these settings members.
+// Their containing types still participate in C-3's recursive payload checks.
+func (a *audit) portSettingsBoundaryField(f *sourceFile, ts *ast.TypeSpec, field *ast.Field) bool {
+	if f.pkg.PkgPath != a.modulePath+"/contracts/settings" || f.pkg.TypesInfo == nil || ts.Assign.IsValid() || ts.TypeParams.NumFields() != 0 || ts.Name.Name != "Definition" || len(field.Names) != 1 || field.Names[0].Name != "Validate" {
+		return false
+	}
+	typ := f.pkg.TypesInfo.TypeOf(field.Type)
+	return typ != nil && portBoundarySignature(typ, []types.Type{types.Universe.Lookup("any").Type()}, types.Universe.Lookup("error").Type())
+}
+
+func (a *audit) portSettingsBoundaryMethod(f *sourceFile, decl *ast.FuncDecl) bool {
+	if f.pkg.PkgPath != a.modulePath+"/contracts/settings" || f.pkg.TypesInfo == nil || decl.Name.Name != "Decode" {
+		return false
+	}
+	fn, ok := f.pkg.TypesInfo.Defs[decl.Name].(*types.Func)
+	if !ok {
+		return false
+	}
+	sig := fn.Type().(*types.Signature)
+	if sig.Recv() == nil || sig.TypeParams().Len() != 0 || sig.RecvTypeParams().Len() != 0 {
+		return false
+	}
+	value, ok := sig.Recv().Type().(*types.Named)
+	if !ok || value.Obj().Pkg() != f.pkg.Types || value.Obj().Name() != "Value" || value.TypeParams().Len() != 0 || value.TypeArgs().Len() != 0 {
+		return false
+	}
+	_, ok = value.Underlying().(*types.Struct)
+	return ok && portBoundarySignature(sig, []types.Type{types.Universe.Lookup("any").Type()}, types.Universe.Lookup("error").Type())
+}
