@@ -33,7 +33,12 @@ func TestProviderSelectionConfiguresOnlySurvivorsAndRejectsSelectionEdits(t *tes
 			if got := r.Providers(cfg); len(got) != 0 {
 				t.Fatalf("mutated selection returned providers: %#v", got)
 			}
-			selectionProblem(t, r.Err(), "core.capability.selection", map[string]string{"module": "beta", "capability": "sample.y", "reason": "changed_by_configurer"})
+			if mutate == "replace" {
+				// R19 refuses a foreign Add before it changes the application.
+				selectionProblem(t, r.Err(), "core.config.foreign_write", map[string]string{"module": "beta", "key": "core.capabilities", "owner": "application"})
+			} else {
+				selectionProblem(t, r.Err(), "core.capability.selection", map[string]string{"module": "beta", "capability": "sample.y", "reason": "changed_by_configurer"})
+			}
 			if ay.configures != 0 || by.configures != 1 {
 				t.Fatal("wrong configurer ran")
 			}
@@ -229,11 +234,11 @@ func TestProviderSelectionAllowsAllBindingsSelectedAway(t *testing.T) {
 func TestProviderSelectionRejectsEvenRestoredConfigurerMutation(t *testing.T) {
 	modules, ax, _, by := selectionSplit(t, "1.0")
 	ax.configure = func(cfg config.Config) error {
-		cfg.Add("core.capabilities", map[string]string{"sample.y": "alpha"})
+		cfg.Get("core.capabilities").(map[string]any)["sample.y"] = "alpha"
 		return nil
 	}
 	by.configure = func(cfg config.Config) error {
-		cfg.Add("core.capabilities", map[string]string{"sample.y": "beta"})
+		cfg.Get("core.capabilities").(map[string]any)["sample.y"] = "beta"
 		return nil
 	}
 	r := module.NewRegistry(modules...)
