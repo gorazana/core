@@ -13,7 +13,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/gorazana/core/internal/apppackages"
 	"github.com/gorazana/core/internal/clioutput"
 	"github.com/gorazana/core/internal/corecompat"
 	"github.com/gorazana/core/internal/goenv"
@@ -92,11 +91,16 @@ func migratePackageRelease(root, target string, sets []upgradepkg.RuleSet) error
 		if err != nil {
 			return err
 		}
-		updated, err = apppackages.SetCoreRange(raw, mod.Module.Mod.Path, corecompat.GeneratedRange(version))
+		manifestPlan, err := planPackageManifest(root, upgradepkg.Source{File: manifest, Data: raw}, mod.Module.Mod.Path, version, flags)
 		if err != nil {
 			return err
 		}
-		edits = append(edits, packageEdit{manifest, raw, updated})
+		if err := packageManifestDiagnostics(manifestPlan.Diagnostics); err != nil {
+			return fmt.Errorf("upgrade to %s needs manual manifest changes; this stage was not written: %w", version, err)
+		}
+		for _, edit := range manifestPlan.Edits {
+			edits = append(edits, packageEdit{edit.File, edit.Before, edit.After})
+		}
 		var sources []upgradepkg.Source
 		if err := walkPackageGo(root, func(path string, raw []byte) error {
 			sources = append(sources, upgradepkg.Source{File: path, Data: raw})
@@ -117,9 +121,17 @@ func migratePackageRelease(root, target string, sets []upgradepkg.RuleSet) error
 		if err := writePackageEdits(edits); err != nil {
 			return err
 		}
+		for _, note := range manifestPlan.Notes {
+			fmt.Fprintf(clioutput.Writer(), "%s: %s\n", manifest, note)
+		}
 		var failures []error
 		for _, report := range reports {
-			failures = append(failures, fmt.Errorf("%s:%d:%d [%s/%s] %s; guide: %s", report.File, report.Line, report.Column, report.Release, report.RuleID, report.Message, report.Guide))
+			detail := fmt.Sprintf("%s:%d:%d [%s/%s] %s; guide: %s", report.File, report.Line, report.Column, report.Release, report.RuleID, report.Message, report.Guide)
+			if report.Advisory {
+				fmt.Fprintf(clioutput.Writer(), "advisory: %s\n", detail)
+			} else {
+				failures = append(failures, errors.New(detail))
+			}
 		}
 		for _, stage := range []string{"build", "vet", "test"} {
 			if err := verifyPackage(root, []string{stage}, true, flags); err != nil {
@@ -283,7 +295,7 @@ func migratePackageMajor(root, target string) error {
 	if mod.Module == nil {
 		return fmt.Errorf("go.mod has no module identity")
 	}
-	updated, err = apppackages.SetCoreRange(raw, mod.Module.Mod.Path, corecompat.GeneratedRange(vers))
+	updated, err = upgradepkg.SetCoreRange(raw, mod.Module.Mod.Path, corecompat.GeneratedRange(vers))
 	if err != nil {
 		return err
 	}

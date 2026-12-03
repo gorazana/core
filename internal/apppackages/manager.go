@@ -22,6 +22,7 @@ import (
 	"github.com/gorazana/core/internal/clioutput"
 	"github.com/gorazana/core/internal/goenv"
 	"github.com/gorazana/core/internal/packagemanager"
+	"github.com/gorazana/core/internal/packageownership"
 	"github.com/gorazana/core/module"
 	"golang.org/x/mod/modfile"
 	"golang.org/x/mod/semver"
@@ -153,7 +154,7 @@ func Add(options Options, inputs []string) error {
 			if err != nil {
 				return false, fmt.Errorf("publish %s target: %w", key, err)
 			}
-			w.state.Packages[key] = packageRecord{ModulePath: pkg.ModulePath, Version: pkg.Version, Name: pkg.Name, Group: group, Files: map[string]string{}, SourceFiles: sourceFiles, TargetFiles: targetFiles}
+			w.state.Packages[key] = packageownership.Record{ModulePath: pkg.ModulePath, Version: pkg.Version, Name: pkg.Name, Group: group, Files: map[string]string{}, SourceFiles: sourceFiles, TargetFiles: targetFiles}
 			installedAt := w.lock.Modules[key].InstalledAt
 			if installedAt == "" {
 				installedAt = time.Now().UTC().Format(time.DateOnly)
@@ -442,8 +443,8 @@ func (m *manager) change(action func(*workspace, *transaction) (bool, error)) (e
 			err = fmt.Errorf("%w; source changes restored", err)
 		}
 	}()
-	for _, relative := range []string{"go.mod", "go.sum", "bootstrap/modules.go", "bootstrap/retired.go", "modules.lock.json",
-		statePath, "tsconfig.json", "tygo.yaml", "core/resources", "public/build", "tools/loadtest/catalogue/modules.generated.go",
+	for _, relative := range []string{"go.mod", "go.sum", "bootstrap/modules.go", "bootstrap/retired.go", "bootstrap/package_paths.generated.go", "modules.lock.json",
+		packageownership.Path, "tsconfig.json", "tygo.yaml", "core/resources", "public/build", "tools/loadtest/catalogue/modules.generated.go",
 		"gorazana.ui.lock.json", "ui/generated", "internal/uiassets/wire"} {
 		if err := tx.Watch(relative); err != nil {
 			return err
@@ -676,7 +677,7 @@ func (w *workspace) writeMetadata() error {
 	if err := writeJSON(w.root, "modules.lock.json", w.lock); err != nil {
 		return err
 	}
-	return writeJSON(w.root, statePath, w.state)
+	return writeJSON(w.root, packageownership.Path, w.state)
 }
 func (w *workspace) recordPublication() error {
 	for key, record := range w.state.Packages {
