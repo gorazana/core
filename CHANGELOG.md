@@ -11,6 +11,8 @@ coordinated step 5 release.
 
 ### Breaking
 
+- `./console/moduletools/catalogue.ReadDatabaseDoctorRequest: changed from func(io.Reader) (github.com/gorazana/core/contracts.RetainedTableRequest, error) to func(io.Reader) (github.com/gorazana/core/module.TableRequest, error)`. See the [store-inspection migration](docs/guide/upgrade-v0.8.0.md#store-inspection).
+- `./console/moduletools/catalogue.WriteDatabaseDoctorResponse: changed from func(io.Writer, []github.com/gorazana/core/contracts.RetainedTableResult, error) error to func(io.Writer, []github.com/gorazana/core/module.TableObservation, error) error`. See the [store-inspection migration](docs/guide/upgrade-v0.8.0.md#store-inspection).
 - `./module/manifest.Capability.Version: changed from string to APIVersion`. Use `manifest.APIVersion{Major: 1, Minor: 0}` for typed literals; the JSON major.minor string stays unchanged. See the [capability-version migration](docs/guide/upgrade-v0.8.0.md#capability-api-version).
 - `./contracts.ActionAdapterRegistry: removed`. See the [workflow migration](docs/guide/upgrade-v0.8.0.md#workflow).
 - `./contracts.ActionAdapterRegistryBinding: removed`. See the [workflow migration](docs/guide/upgrade-v0.8.0.md#workflow).

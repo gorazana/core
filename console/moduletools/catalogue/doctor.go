@@ -8,10 +8,10 @@ import (
 	"path/filepath"
 	"slices"
 
-	corecontracts "github.com/gorazana/core/contracts"
+	"github.com/gorazana/core/module"
 )
 
-type doctorInspectFunc func(context.Context, string, corecontracts.RetainedTableRequest) ([]corecontracts.RetainedTableResult, error)
+type doctorInspectFunc func(context.Context, string, module.TableRequest) ([]module.TableObservation, error)
 
 // InterruptedJournal is the file a module command keeps in its stage
 // folder (modules/.module-stage-*) while it changes the source. A journal
@@ -67,16 +67,16 @@ func runDoctorWithInspector(ctx context.Context, inventory Inventory, options co
 			Limitation: "These are point-in-time observations, not a globally stable snapshot of tenant moves. Data and schema are not changed; SQLite may use coordination sidecars.",
 		},
 	}
+	var inspectionErr error
 	if inventory.Lock == nil {
 		result.Database.State = "unavailable"
 		result.Database.Diagnostics = append(result.Database.Diagnostics, Diagnostic{Code: "doctor.database_unavailable", Path: "modules.lock.json", Message: "retained table requirements cannot be determined without a valid lock"})
 	} else {
 		request, sources, migrations := doctorRetiredRequest(inventory.Lock)
 		result.Database.Sources, result.Database.MigrationSources = sources, migrations
-		if len(request.Landlord)+len(request.Tenant) != 0 {
-			var observations []corecontracts.RetainedTableResult
-			var inspectionErr error
-			if !validDoctorNames(request.Landlord) || !validDoctorNames(request.Tenant) || !validDoctorNames(request.TenantMigrations) {
+		if len(request.Installation)+len(request.Scoped)+len(request.ScopedMigrations) != 0 {
+			var observations []module.TableObservation
+			if !validDoctorNames(request.Installation) || !validDoctorNames(request.Scoped) || !validDoctorNames(request.ScopedMigrations) {
 				inspectionErr = errors.New("retired table records contain invalid table names")
 			} else if inspect == nil {
 				inspectionErr = errors.New("the dedicated database inspector is unavailable")
@@ -94,7 +94,14 @@ func runDoctorWithInspector(ctx context.Context, inventory Inventory, options co
 		return err
 	}
 	if !result.OK {
-		return errors.New("module doctor did not complete cleanly; see the reported evidence")
+		failure := errors.New("module doctor did not complete cleanly; see the reported evidence")
+		if errors.Is(inspectionErr, context.Canceled) {
+			return errors.Join(failure, context.Canceled)
+		}
+		if errors.Is(inspectionErr, context.DeadlineExceeded) {
+			return errors.Join(failure, context.DeadlineExceeded)
+		}
+		return failure
 	}
 	return nil
 }

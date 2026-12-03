@@ -2,6 +2,26 @@
   "release": "v0.8.0",
   "rules": [
     {
+      "id": "v0.8.0-step5-doctor-read-module-port",
+      "kind": "manual",
+      "package": "github.com/gorazana/core/console/moduletools/catalogue",
+      "symbol": "ReadDatabaseDoctorRequest",
+      "change": "./console/moduletools/catalogue.ReadDatabaseDoctorRequest: changed from func(io.Reader) (github.com/gorazana/core/contracts.RetainedTableRequest, error) to func(io.Reader) (github.com/gorazana/core/module.TableRequest, error)",
+      "replacement": "Use module.TableRequest with Installation, Scoped and ScopedMigrations; the diagnostic child accepts only the neutral strict request shape.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#store-inspection",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-doctor-write-module-port",
+      "kind": "manual",
+      "package": "github.com/gorazana/core/console/moduletools/catalogue",
+      "symbol": "WriteDatabaseDoctorResponse",
+      "change": "./console/moduletools/catalogue.WriteDatabaseDoctorResponse: changed from func(io.Writer, []github.com/gorazana/core/contracts.RetainedTableResult, error) error to func(io.Writer, []github.com/gorazana/core/module.TableObservation, error) error",
+      "replacement": "Use module.TableObservation with StoreScope, scope.TenantID and a sanitized *errs.Error; preserve partial observations and the method-level completion error.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#store-inspection",
+      "step": 5
+    },
+    {
       "id": "v0.8.0-step5-capability-api-version",
       "kind": "manual",
       "package": "github.com/gorazana/core/module/manifest",

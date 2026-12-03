@@ -375,7 +375,7 @@ func validateJSONValue(decoder *json.Decoder, typ reflect.Type, path string, all
 		if !ok || (strings.TrimSpace(value) == "" && !(allowEmptyString && value == "")) {
 			return fmt.Errorf("%s must be a non-empty string", path)
 		}
-	case reflect.Int, reflect.Uint:
+	case reflect.Int, reflect.Uint, reflect.Uint64:
 		if _, ok := token.(json.Number); !ok {
 			return fmt.Errorf("%s must be an integer", path)
 		}
