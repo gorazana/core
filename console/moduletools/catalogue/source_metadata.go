@@ -13,14 +13,15 @@ import (
 
 	"github.com/gorazana/core/module/manifest"
 	"golang.org/x/mod/modfile"
+	"golang.org/x/mod/module"
 )
 
-const coreSourceLookupTimeout = 30 * time.Second
+const sourceLookupTimeout = 30 * time.Second
 
-type coreSourceModule struct {
-	Path, Dir string
-	Replace   *coreSourceModule
-	Error     *struct{ Err string }
+type selectedSourceModule struct {
+	Path, Version, Dir string
+	Replace            *selectedSourceModule
+	Error              *struct{ Err string }
 }
 
 // readSelectedCoreManifest locates the selected dependency without loading any
@@ -28,80 +29,110 @@ type coreSourceModule struct {
 // source identity and declaration validation. Resource publications are not a
 // fallback. The total bound also covers callers such as BuildIndex with no ctx.
 func readSelectedCoreManifest(ctx context.Context, root string) (manifest.Manifest, error) {
-	if err := ctx.Err(); err != nil {
+	ctx, cancel := context.WithTimeout(ctx, sourceLookupTimeout)
+	defer cancel()
+	selected, err := lookupSourceModule(ctx, root, manifest.CorePackage)
+	if err != nil {
 		return manifest.Manifest{}, err
 	}
-	ctx, cancel := context.WithTimeout(ctx, coreSourceLookupTimeout)
+	effective := selected.Dir
+	if selected.Replace != nil {
+		effective = selected.Replace.Dir
+	}
+	declaration, err := ReadCoreManifest(effective)
+	if ctx.Err() != nil {
+		return manifest.Manifest{}, ctx.Err()
+	}
+	return declaration, err
+}
+
+type boundedSourceOutput struct {
+	data  bytes.Buffer
+	limit int
+}
+
+func (b *boundedSourceOutput) Write(p []byte) (int, error) {
+	if len(p) > b.limit-b.data.Len() {
+		return 0, fmt.Errorf("module source output exceeds %d bytes", b.limit)
+	}
+	return b.data.Write(p)
+}
+
+// lookupSourceModule obtains the actual build-list selection in the inspected
+// application's module, without loading application packages or its workspace.
+func lookupSourceModule(ctx context.Context, root, identity string) (selectedSourceModule, error) {
+	if err := ctx.Err(); err != nil {
+		return selectedSourceModule{}, err
+	}
+	if module.CheckPath(identity) != nil {
+		return selectedSourceModule{}, fmt.Errorf("invalid selected module path")
+	}
+	ctx, cancel := context.WithTimeout(ctx, sourceLookupTimeout)
 	defer cancel()
 	absolute, err := inventoryRoot(root)
 	if err != nil {
-		return manifest.Manifest{}, err
+		return selectedSourceModule{}, err
 	}
 	// Do not let Go search a parent application when the requested root has
 	// no own regular go.mod. The existing reader also rejects ancestor links.
 	if _, err := readInventoryFile(absolute, "go.mod"); err != nil {
-		return manifest.Manifest{}, fmt.Errorf("selected application go.mod: %w", err)
+		return selectedSourceModule{}, fmt.Errorf("selected application go.mod: %w", err)
 	}
-	query := func(flags *string, args ...string) ([]byte, error) {
+	query := func(maxBytes int, flags *string, args ...string) ([]byte, error) {
 		cmd := newCatalogueChild(ctx, args...)
 		cmd.Dir = absolute
 		cmd.Env = append(os.Environ(), "GOWORK=off", "GOTOOLCHAIN=local", "GIT_TERMINAL_PROMPT=0")
 		if flags != nil {
 			cmd.Env = append(cmd.Env, "GOFLAGS="+*flags)
 		}
-		var output bytes.Buffer
+		output := boundedSourceOutput{limit: maxBytes}
 		cmd.Stdout, cmd.Stderr = &output, io.Discard
 		if err := runCatalogueChild(cmd); err != nil {
 			if ctx.Err() != nil {
 				return nil, ctx.Err()
 			}
-			return nil, fmt.Errorf("selected Core source lookup failed: %w; Go diagnostics are omitted", err)
+			return nil, fmt.Errorf("selected module source lookup failed: %w; Go diagnostics are omitted", err)
 		}
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		return output.Bytes(), nil
+		return output.data.Bytes(), nil
 	}
-	output, err := query(nil, "env", "GOFLAGS")
+	output, err := query(16<<10, nil, "env", "GOFLAGS")
 	if err != nil {
-		return manifest.Manifest{}, err
+		return selectedSourceModule{}, err
 	}
 	flags := strings.TrimSpace(string(output))
 	for _, flag := range []string{"-modfile", "-overlay"} {
 		if strings.Contains(flags, flag) || strings.Contains(os.Getenv("GOFLAGS"), flag) {
-			return manifest.Manifest{}, fmt.Errorf("GOFLAGS %s redirects source outside the inspected application; remove that flag before checking Core metadata", flag)
+			return selectedSourceModule{}, fmt.Errorf("GOFLAGS %s redirects source outside the inspected application; remove that flag before checking module metadata", flag)
 		}
 	}
 	if flags == "" {
 		flags = " " // An empty environment value reloads persisted go env -w.
 	}
-	const identity = "github.com/gorazana/core"
-	output, err = query(&flags, "list", "-m", "-json", "-mod=readonly", identity)
+	output, err = query(1<<20, &flags, "list", "-m", "-json", "-mod=readonly", identity)
 	if err != nil {
-		return manifest.Manifest{}, err
+		return selectedSourceModule{}, err
 	}
-	var selected coreSourceModule
+	var selected selectedSourceModule
 	if err := json.Unmarshal(output, &selected); err != nil {
-		return manifest.Manifest{}, fmt.Errorf("selected Core source lookup returned invalid module metadata; Go output is omitted")
+		return selectedSourceModule{}, fmt.Errorf("selected module source lookup returned invalid module metadata; Go output is omitted")
 	}
 	if selected.Path != identity || selected.Error != nil {
-		return manifest.Manifest{}, fmt.Errorf("selected Core source lookup did not return the requested module identity")
+		return selectedSourceModule{}, fmt.Errorf("selected module source lookup did not return the requested module identity")
 	}
 	effective := &selected
 	if selected.Replace != nil {
 		effective = selected.Replace
 		if effective.Path == "" || effective.Error != nil || effective.Replace != nil {
-			return manifest.Manifest{}, fmt.Errorf("selected Core replacement source is unavailable")
+			return selectedSourceModule{}, fmt.Errorf("selected module replacement source is unavailable")
 		}
 	}
-	if effective.Dir == "" || !filepath.IsAbs(effective.Dir) {
-		return manifest.Manifest{}, fmt.Errorf("selected Core dependency has no available absolute source directory")
+	if effective.Dir == "" || !filepath.IsAbs(effective.Dir) || filepath.Clean(effective.Dir) != effective.Dir {
+		return selectedSourceModule{}, fmt.Errorf("selected module has no available absolute source directory")
 	}
-	declaration, err := ReadCoreManifest(effective.Dir)
-	if ctx.Err() != nil {
-		return manifest.Manifest{}, ctx.Err()
-	}
-	return declaration, err
+	return selected, nil
 }
 
 // ReadCoreManifest reads the explicitly selected Core source directory. Its

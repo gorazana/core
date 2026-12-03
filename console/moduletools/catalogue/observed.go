@@ -25,8 +25,8 @@ type Registrations struct {
 
 // ObserveLive boots a fresh isolated application with its configured provider
 // selection and maps the registry's actual contributions into lock facts.
-// A caller managing Go module files may pin its validated environment and
-// supply its process runner. Nil uses the normal child process.
+// Both the default child and a supplied process runner receive the same
+// application-local, read-only Go build environment.
 func ObserveLive(ctx context.Context, root string, run func(*exec.Cmd) error) (map[string]Registrations, error) {
 	return describeLive(ctx, root, "registry observations", decodeObserved, run, "--observed")
 }

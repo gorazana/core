@@ -68,6 +68,9 @@ func TestGeneratedApplicationStartup(t *testing.T) {
 				output, err := cmd.Output()
 				return output, stderr.String(), err
 			}
+			if !tc.broken {
+				checkIsolatedObservation(t, ctx, root)
+			}
 			stdout, diagnostics, err := run("module:describe", "--json", "--observed")
 			if tc.broken {
 				var exit *exec.ExitError
@@ -159,5 +162,28 @@ func checkNativeRegistrations(t *testing.T, output []byte) {
 	}
 	if slices.Contains(signatures["migrations"], "startup_scoped") || slices.Contains(signatures["seeders"], "startup.demo") {
 		t.Errorf("scoped migrations or demonstration seeders reached the ordinary Goravel facades: %v", signatures)
+	}
+}
+
+func checkIsolatedObservation(t *testing.T, ctx context.Context, root string) {
+	t.Helper()
+	operational := filepath.Join(t.TempDir(), "operational.sqlite")
+	t.Setenv("DB_DATABASE", operational)
+	t.Setenv("GOWORK", filepath.Join(t.TempDir(), "foreign.work"))
+	t.Setenv("GOTOOLCHAIN", "go99.0.0")
+	t.Setenv("GOFLAGS", "-toolexec=unconfigured-wrapper -overlay=foreign.json")
+	actual, err := catalogue.ObserveLive(ctx, root, nil)
+	if err != nil {
+		t.Fatalf("capture real application in private storage: %v", err)
+	}
+	facts, ok := actual["startup"]
+	if !ok || !slices.Equal(facts.Migrations.Landlord, []string{"startup_install"}) ||
+		!slices.Equal(facts.Migrations.Tenant, []string{"startup_scoped"}) ||
+		!slices.Equal(facts.Seeders, []string{"startup_seed"}) ||
+		!slices.Equal(facts.Names, []string{"startup.demo", "startup:registrations", "startup_seed"}) {
+		t.Fatalf("isolated application produced incomplete lock observations: %#v", facts)
+	}
+	if _, err := os.Stat(operational); !os.IsNotExist(err) {
+		t.Fatalf("isolated capture opened the host's configured SQLite file: %v", err)
 	}
 }

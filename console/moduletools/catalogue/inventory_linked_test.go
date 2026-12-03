@@ -161,3 +161,60 @@ func TestLinkedInventoryRejectsUnverifiedOwnershipAndSource(t *testing.T) {
 		})
 	}
 }
+
+func TestLinkedActivationUsesGoSelectionAndLeavesTheHostUnchanged(t *testing.T) {
+	for _, tc := range []struct {
+		name                   string
+		requires, replacements string
+		valid                  bool
+	}{
+		{"replace without requirement", "", "replace SOURCE => CHECKOUT\n", false},
+		{"transitive winner overrides fallback", "require example.test/driver v1.0.0\n", "replace SOURCE => CHECKOUT\nreplace SOURCE v1.1.0 => OTHER\n", false},
+		{"transitive winner selects checkout", "require example.test/driver v1.0.0\n", "replace SOURCE => OTHER\nreplace SOURCE v1.1.0 => CHECKOUT\n", true},
+		{"stale textual lower requirement", "require (\nexample.test/driver v1.0.0\nSOURCE v1.0.0\n)\n", "replace SOURCE v1.0.0 => CHECKOUT\nreplace SOURCE v1.1.0 => OTHER\n", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("GOPROXY", "off")
+			root, checkout, leaf, lock := linkedInventoryFixture(t, "business")
+			m, err := ReadInventory(root)
+			if err != nil || len(m.Installed) != 1 {
+				t.Fatalf("fixture installation: %v %v", m, err)
+			}
+			source := m.Installed[0].Manifest.Package
+			other, driver := t.TempDir(), t.TempDir()
+			for _, d := range []string{checkout, other} {
+				writeInventoryFile(t, d, "go.mod", "module "+source+"\n\ngo 1.16\n")
+			}
+			writeInventoryFile(t, driver, "go.mod", "module example.test/driver\n\ngo 1.16\nrequire "+source+" v1.1.0\n")
+			rewrite := strings.NewReplacer("SOURCE", source, "CHECKOUT", filepath.ToSlash(checkout), "OTHER", filepath.ToSlash(other))
+			host := "module " + lock.ModulePath + "\n\ngo 1.16\n" + rewrite.Replace(tc.requires+tc.replacements) + "replace example.test/driver => " + filepath.ToSlash(driver) + "\n"
+			writeInventoryFile(t, root, "go.mod", host)
+			sum := filepath.Join(root, "go.sum")
+			if tc.valid {
+				if err := os.Remove(sum); err != nil {
+					t.Fatal(err)
+				}
+			}
+			beforeSum, beforeErr := os.ReadFile(sum)
+			if beforeErr != nil && !os.IsNotExist(beforeErr) {
+				t.Fatal(beforeErr)
+			}
+			inventory, err := ReadInventory(root)
+			if err != nil {
+				t.Fatal(err)
+			}
+			valid := len(inventory.Activation) == 1 && inventory.Activation[0].Path == leaf
+			if valid != tc.valid {
+				t.Errorf("activation = %+v, want selected checkout %t; diagnostics = %+v", inventory.Activation, tc.valid, inventory.Diagnostics)
+			}
+			after, err := os.ReadFile(filepath.Join(root, "go.mod"))
+			if err != nil || string(after) != host {
+				t.Fatalf("lookup changed go.mod: %v", err)
+			}
+			afterSum, err := os.ReadFile(sum)
+			if os.IsNotExist(err) != os.IsNotExist(beforeErr) || err != nil && !os.IsNotExist(err) || string(afterSum) != string(beforeSum) {
+				t.Fatalf("lookup changed go.sum: %v", err)
+			}
+		})
+	}
+}

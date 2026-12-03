@@ -63,11 +63,19 @@ func TestAddRestoresSelectionBeforeAndAfterCompositionChange(t *testing.T) {
 }
 func TestRuntimeContractsAndTenantRouteOwnership(t *testing.T) {
 	app := fixtureBench(t)
+	appModule, err := modulePath(app)
+	if err != nil {
+		t.Fatal(err)
+	}
+	linkedLock, err := readBenchLinkedLock(app, appModule)
+	if err != nil {
+		t.Fatal(err)
+	}
 	plain := dependencyFixture(t, "invoices", "finance")
 	tenant := dependencyFixture(t, "orders", "sales")
 	put(t, plain, "module.json", `{"key":"invoices","defaultGroup":"finance","runtimeRequires":["security.current_identity"],"routes":{"web":["/invoices"]}}`)
 	put(t, tenant, "module.json", `{"key":"orders","defaultGroup":"sales","runtimeRequires":["tenancy.database"],"routes":{"web":["/orders"],"api":["/api/orders"]}}`)
-	_, ordered, err := selectPackages(app, []string{plain, tenant})
+	_, ordered, err := selectPackages(app, []string{plain, tenant}, linkedLock.lock)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,7 +85,7 @@ func TestRuntimeContractsAndTenantRouteOwnership(t *testing.T) {
 	}
 	real := dependencyFixture(t, "zauth", "identity")
 	put(t, real, "module.json", `{"key":"zauth","defaultGroup":"identity","provides":{"bindings":["security.current_identity"]}}`)
-	_, ordered, err = selectPackages(app, []string{plain, tenant, real})
+	_, ordered, err = selectPackages(app, []string{plain, tenant, real}, linkedLock.lock)
 	if err != nil {
 		t.Fatal(err)
 	}

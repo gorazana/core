@@ -450,10 +450,7 @@ func newManager(options Options) (*manager, error) {
 }
 
 func (m *manager) observe() (map[string]catalogue.Registrations, error) {
-	return catalogue.ObserveLive(clioutput.Context(), m.root, func(cmd *exec.Cmd) error {
-		cmd.Env = append(cmd.Env, "GOWORK=off", "GOTOOLCHAIN=local", "GIT_TERMINAL_PROMPT=0", "GOFLAGS="+strings.TrimSpace(m.goFlags+" -mod=readonly"))
-		return m.run(cmd)
-	})
+	return catalogue.ObserveLive(clioutput.Context(), m.root, m.run)
 }
 
 func (m *manager) captureMissing(w *workspace, keys []string) error {

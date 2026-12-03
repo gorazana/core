@@ -11,6 +11,23 @@ import (
 	"testing"
 )
 
+// These schema-1 automatic-projection fixtures await the schema-2 owner decision.
+func dependencyFixture(t *testing.T, key, group string, dependencies ...string) string {
+	t.Helper()
+	dir := t.TempDir()
+	manifest, err := json.Marshal(map[string]any{
+		"key": key, "defaultGroup": group, "package": "example.com/" + key,
+		"requires": map[string]any{"modules": dependencies},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	put(t, dir, "module.json", string(manifest))
+	put(t, dir, "module.go", "package "+key+"\n")
+	put(t, dir, "go.mod", "module example.com/"+key+"\n")
+	return dir
+}
+
 func fixtureBench(t *testing.T) string {
 	t.Helper()
 	app := t.TempDir()

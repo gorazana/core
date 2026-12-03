@@ -23,6 +23,15 @@ import (
 	"github.com/gorazana/core/module/manifest"
 )
 
+func TestSourceLookupRefusesInvalidModuleOperandBeforeIO(t *testing.T) {
+	for _, operand := range []string{"-json", "all", "example.org/m@v1.0.0"} {
+		_, err := lookupSourceModule(t.Context(), filepath.Join(t.TempDir(), "no-module"), operand)
+		if err == nil || err.Error() != "invalid selected module path" {
+			t.Fatalf("invalid operand %q must be refused before source lookup: %v", operand, err)
+		}
+	}
+}
+
 func TestSelectedCoreSourceUsesActualGoWithoutExecutingApplication(t *testing.T) {
 	for _, application := range []string{"broken", "init panic"} {
 		t.Run(application, func(t *testing.T) {

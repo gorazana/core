@@ -1,12 +1,14 @@
 package catalogue
 
 import (
+	"context"
 	"fmt"
 	"go/ast"
 	"go/parser"
 	"go/token"
 	"path"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -202,6 +204,17 @@ func readInventoryActivation(root, modulePath string, installed []InventoryEntry
 				continue
 			}
 		}
+		// An installed linked checkout has an independent Go module. A path
+		// shaped like an ordinary app-local import still needs the same exact
+		// selected replacement and descriptor identity as any external import.
+		if strings.HasPrefix(importPath, prefix) && slices.ContainsFunc(installed, func(e InventoryEntry) bool { return e.linkedRoot != "" && e.Path == relative }) {
+			verified, err := inventoryPackagePath(root, importPath, installed)
+			if err != nil || verified != relative {
+				report("inventory.activation", key, "linked descriptor must import its selected package")
+				complete = false
+				continue
+			}
+		}
 		if previous, duplicate := seen[key]; duplicate {
 			report("inventory.activation.duplicate", key, fmt.Sprintf("module %q is activated at positions %d and %d", key, previous+1, index+1))
 		} else {
@@ -234,40 +247,14 @@ func inventoryPackagePath(root, importPath string, installed []InventoryEntry) (
 	if err != nil || source.Module == nil || source.Module.Mod.Path != importPath {
 		return "", fmt.Errorf("import %q differs from its installed source go.mod", importPath)
 	}
-	raw, err = readInventoryFile(root, "go.mod")
-	if err != nil {
-		return "", err
+	// A replace directive alone does not put a module in the build list,
+	// and a transitive requirement can select a different version-specific
+	// replacement. Ask Go for the effective selection of this exact host.
+	selected, err := lookupSourceModule(context.Background(), root, importPath)
+	if err != nil || selected.Version == "" || selected.Replace == nil || selected.Replace.Version != "" {
+		return "", fmt.Errorf("import %q has no selected local replacement", importPath)
 	}
-	host, err := modfile.Parse("go.mod", raw, nil)
-	if err != nil {
-		return "", fmt.Errorf("cannot resolve package replacement from application go.mod")
-	}
-	version := ""
-	for _, require := range host.Require {
-		if require.Mod.Path == importPath {
-			version = require.Mod.Version
-		}
-	}
-	var selected *modfile.Replace
-	for _, replacement := range host.Replace {
-		if replacement.Old.Path != importPath || replacement.Old.Version != "" && replacement.Old.Version != version {
-			continue
-		}
-		if selected != nil && selected.Old.Version == replacement.Old.Version {
-			return "", fmt.Errorf("import %q has duplicate source replacements", importPath)
-		}
-		if selected == nil || replacement.Old.Version != "" {
-			selected = replacement
-		}
-	}
-	if selected == nil || selected.New.Version != "" {
-		return "", fmt.Errorf("import %q is not replaced by its installed source directory", importPath)
-	}
-	selectedPath := filepath.FromSlash(selected.New.Path)
-	if !filepath.IsAbs(selectedPath) {
-		selectedPath = filepath.Join(root, selectedPath)
-	}
-	if filepath.Clean(selectedPath) != filepath.Join(root, filepath.FromSlash(entry.Path)) && (entry.linkedRoot == "" || filepath.Clean(selectedPath) != entry.linkedRoot) {
+	if selected.Replace.Dir != filepath.Join(root, filepath.FromSlash(entry.Path)) && (entry.linkedRoot == "" || selected.Replace.Dir != entry.linkedRoot) {
 		return "", fmt.Errorf("import %q selects a different source directory", importPath)
 	}
 	return entry.Path, nil

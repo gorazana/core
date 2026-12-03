@@ -100,7 +100,11 @@ func (f *fixture) invoke(t *testing.T, to string, dry bool) error {
 			cmd := strings.Join(args, " ")
 			f.commands = append(f.commands, cmd)
 			if strings.HasPrefix(cmd, "go get ") {
-				put(t, dir, "go.mod", goMod(f.target.version))
+				// Go get updates the selected Core version and preserves unrelated
+				// application requirements and local replacement directives.
+				previous := modulePath(f.previous.version) + " " + f.previous.version
+				selected := modulePath(f.target.version) + " " + f.target.version
+				put(t, dir, "go.mod", strings.Replace(get(t, dir, "go.mod"), previous, selected, 1))
 				put(t, dir, "go.sum", "new sum")
 			}
 			if cmd == "go mod tidy" && f.retainedCore != "" {
@@ -248,7 +252,7 @@ func TestRecordedHashesWhenOldSourceCannotBeReconstructed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	plan, err := prepare(context.Background(), f.root, base, nil, next, nil, "")
+	plan, err := prepare(context.Background(), f.root, base, nil, next, nil, retainedComparison{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -256,7 +260,7 @@ func TestRecordedHashesWhenOldSourceCannotBeReconstructed(t *testing.T) {
 		t.Fatal("clean recorded bytes must update")
 	}
 	put(t, f.root, p, "my modified file")
-	plan, err = prepare(context.Background(), f.root, base, nil, next, nil, "")
+	plan, err = prepare(context.Background(), f.root, base, nil, next, nil, retainedComparison{})
 	if err != nil {
 		t.Fatal(err)
 	}

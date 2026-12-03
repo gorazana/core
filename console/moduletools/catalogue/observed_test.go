@@ -5,6 +5,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"os/exec"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -65,5 +68,29 @@ func TestObserveLiveRequiresIsolatedChildOutput(t *testing.T) {
 	cancel()
 	if _, err := ObserveLive(ctx, root, nil); !errors.Is(err, context.Canceled) {
 		t.Fatalf("canceled capture = %v", err)
+	}
+}
+
+func TestObserveLivePinsTheOwningModuleAndToolchainBeforeRunner(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("GOWORK", filepath.Join(root, "foreign.work"))
+	t.Setenv("GOTOOLCHAIN", "go99.0.0")
+	t.Setenv("GOFLAGS", "-modfile=foreign.mod -toolexec=unconfigured-wrapper -overlay=foreign.json")
+	_, err := ObserveLive(t.Context(), root, func(cmd *exec.Cmd) error {
+		env := map[string]string{}
+		for _, option := range cmd.Environ() {
+			key, value, _ := strings.Cut(option, "=")
+			env[key] = value
+		}
+		for key, want := range map[string]string{"GOWORK": "off", "GOTOOLCHAIN": "local", "GOFLAGS": "-mod=readonly", "GIT_TERMINAL_PROMPT": "0"} {
+			if env[key] != want {
+				t.Errorf("%s = %q, want %q", key, env[key], want)
+			}
+		}
+		_, err := fmt.Fprint(cmd.Stdout, `[{"Module":"core","Points":{}}]`)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
 }

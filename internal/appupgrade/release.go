@@ -87,12 +87,8 @@ func (e goEnvironment) child(cmd *exec.Cmd) {
 	cmd.Env = append(cmd.Environ(), "GOWORK=off", "GOFLAGS="+e.flags)
 }
 
-func (e goEnvironment) observe(ctx context.Context, dir string) (map[string]catalogue.Registrations, error) {
-	return catalogue.ObserveLive(ctx, dir, func(cmd *exec.Cmd) error {
-		e.child(cmd)
-		cmd.Env = append(cmd.Env, "GOFLAGS="+strings.TrimSpace(e.flags+" -mod=readonly"), "GOTOOLCHAIN=local")
-		return cmd.Run()
-	})
+func observe(ctx context.Context, dir string) (map[string]catalogue.Registrations, error) {
+	return catalogue.ObserveLive(ctx, dir, nil)
 }
 
 func (e goEnvironment) resolve(ctx context.Context, path, version string) (release, error) {

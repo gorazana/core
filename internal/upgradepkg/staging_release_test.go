@@ -164,10 +164,32 @@ func TestV080StagingManualSymbolDiagnostics(t *testing.T) {
 			raw := []byte("package p\nimport old \"" + rule.Package + "\"\nvar _ = old." + rule.Symbol + "\n")
 			before := bytes.Clone(raw)
 			edits, reports, err := Plan([]Source{{File: "consumer.go", Data: raw}}, set)
-			if err != nil || len(edits) != 0 || len(reports) != 1 || !bytes.Equal(raw, before) {
+			// A v0.8 import can also report published signature changes at
+			// the import path. Verify the complete advisory set and the one
+			// blocking removal at the actual removed-symbol reference.
+			advisories := make(map[string]bool)
+			for _, candidate := range set.Rules {
+				if candidate.Package == rule.Package && candidate.Kind == "manual" {
+					advisories[candidate.ID] = true
+				}
+			}
+			if err != nil || len(edits) != 0 || len(reports) != 1+len(advisories) || !bytes.Equal(raw, before) {
 				t.Fatalf("manual symbol plan: edits=%#v reports=%#v err=%v", edits, reports, err)
 			}
-			d := reports[0]
+			var d Diagnostic
+			for _, report := range reports {
+				if !report.Advisory {
+					d = report
+					continue
+				}
+				if !advisories[report.RuleID] || report.File != "consumer.go" || report.Line != 2 || report.Column != 12 {
+					t.Fatalf("unexpected import diagnostic: %+v", report)
+				}
+				delete(advisories, report.RuleID)
+			}
+			if len(advisories) != 0 {
+				t.Fatalf("missing import advisories: %v", advisories)
+			}
 			if d.File != "consumer.go" || d.Line != 3 || d.Column != 9 || d.Release != set.Release || d.RuleID != rule.ID || d.Guide != rule.Guide || !strings.Contains(d.Message, rule.Replacement) {
 				t.Fatalf("manual symbol diagnostic lacks exact location and owner guidance: %#v", d)
 			}

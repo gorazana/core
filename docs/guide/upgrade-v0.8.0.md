@@ -215,7 +215,9 @@ dependencies. The published v0.7 migration rule bytes remain unchanged.
 <a id="capability-api-version"></a>
 ## Capability interface versions in Go
 
-`manifest.Capability.Version` changes from `string` to `manifest.APIVersion`.
+The schema-2 `manifest.Capability.Version` field is a `manifest.APIVersion`.
+This field first appeared during v0.8 development. The following examples
+apply to early schema-2 adopters.
 The Go value contains integer `Major` and `Minor` fields. Preserve the existing
 interface version when replacing a string literal. Before:
 
@@ -283,13 +285,7 @@ still supply their versions. The first schema-2 version of a package's own
 historical contract remains `1.0` under ADR-20 R6; do not reset an existing
 schema-2 version or derive an interface version from a package release.
 
-The release's `manual` rule reports this exact field change at each import of
-`github.com/gorazana/core/module/manifest`, including renamed, blank, dot and
-unused imports. The located message is advisory and does not rewrite source.
-Review the named field and its callers, then run the upgrade command. The CLI
-prints the guidance and runs build, vet and test; all three must pass before it
-reports completion. A corrected caller can finish even though it still imports
-the manifest package. Removed-symbol diagnostics continue to block completion.
+Published v0.7 packages had no Go capability-version field to migrate.
 
 <a id="store-inspection"></a>
 ## Store inspection before application boot
@@ -569,3 +565,145 @@ a compatibility pass. Static auto-acquisition from capability requirements,
 first-install grouping, removed vocabulary metadata and observed retirement
 capture must follow their coordinated owner rulings; do not infer module keys
 from capability prefixes or populate invented empty lock facts.
+
+## Application registry
+
+Construct each module from its embedded schema-2 descriptor and its concrete
+service providers. Pass the complete composition, including Core, to
+`module.NewRegistry`. In tests that create two Goravel applications, create and
+bind a separate registry for each. A consumer that receives an application can
+obtain its registry with `module.Of(app)` and propagate the returned error.
+
+In bootstrap, bind the registry before provider selection. Pass the application
+configuration to `registry.Providers(cfg)` and return the selected providers to
+Goravel. In the final callback, call `registry.Finalize()`, then
+`uihttp.Finalize(app)`. Report either error. Move writes previously made through
+a facade guard into `Configure(cfg config.Config) error` on the owning provider.
+Declare sensitive context key samples on that provider through
+`SensitiveContextKeys() []any` so their types are known before the first
+contextual log entry.
+
+## Application points
+
+Register a typed contribution while Goravel registers the provider. Supply the
+actual application and the declaring module’s manifest key to `module.For`.
+For example, a module that provides a Goravel console command can use
+`console.Commands.Add(module.For(app, "billing"), command)`. A reader can list
+the installed commands with `console.Commands.All(registry)`. Keyed points also
+offer `Get(registry, key)`, and `ByOwner(registry, owner)` selects one owner.
+
+| Contribution | Point or declaration |
+| --- | --- |
+| Routes, middleware, body limits, static/signed/probe paths | `pipeline.Routes`, `pipeline.Middleware`, `pipeline.BodyLimits`, `pipeline.Paths` |
+| API route authorization | `pipeline.RouteRules` with method, path, public, permission and any-actor fields |
+| Translations, pages, semantic route keys, help articles | `i18n.Catalogues`, `ui.Pages`, `ui.RouteKeys`, `ui.Help` |
+| Settings, permissions, features | `settings.Definitions`, `security.Declarations`, `entitlement.Features` |
+| Audit types, notification types, search providers | `audit.Types`, `notify.Types`, `search.Providers` |
+| Work queues, schedules, event listeners | `jobs.Jobs`, `jobs.Schedule`, `events.Listeners` |
+| Installation and tenant-scoped schema changes | `database.Migrations`, `database.ScopedMigrations` |
+| Ordinary and demonstration data | `database.Seeders`, `database.DemoSeeders` |
+
+For removed business registries, consult the owner’s preserved source under
+`docs/contracts-staging/`. Move the specific policy or lookup to its owner,
+adapt calls and tests to the owner’s supported contract, and declare only the
+interface the caller consumes. A module that reads role presets from Defender
+uses Defender’s `access.RolePresets`. The Core registry supplies no role
+preset collection.
+
+## Schema-2 selection
+
+Pass each confirmed package explicitly. Check the selected Core descriptor and
+the kept modules’ capability declarations together before changing the product.
+A provider suggested from the local catalogue still needs an explicit install
+request. If several installed modules supply a capability, show the operator
+the configuration line identifying that capability in `config/core.go`.
+
+Setup hosts return `(problems, advice []string)` from `CheckModules(plan)`.
+Block publication on the first list and display the second list. Read
+protection from each installed descriptor’s `protected` field. A new module
+uses `modules/<key>` until the operator assigns a group. Use
+`manifest.CheckKey` to validate package keys and `manifest.CheckGroup` for an
+explicit group. Read the selected `providers/module.json` when validating a
+different product’s Core version.
+
+## Retained storage
+
+Declare installation and scoped tables in the manifest’s `storage` section,
+preserving physical names and parent-before-child order. After finalization,
+`registry.Observe()` returns contributed keys by point and owner. Lifecycle
+tooling captures the names and migration signatures in the installed module’s
+lock record before retiring it. Read `retired` and `purged` from the product
+lock and pass generated `bootstrap.Retained()` records into Core’s module.
+Runtime readers obtain the contributions through `database.RetainedData`.
+
+A module that owns records about another module implements `module.Purger` on
+its module value. Carry the supplied `module.PurgeRequest` through table
+helpers, including its explicit names, tenant scope, `Apply` and `Files`.
+Return any counts together with a classified error when work is incomplete.
+The store owner supplies `contracts/tenancy.StorePurges` for store enumeration,
+tenant scope and locking. Preserve its per-tenant and per-store results during
+inspection, retries and error reporting.
+
+## Permission availability
+
+Build `security.Permission{Name, Label, Available}` declarations. Use
+`security.TenantOnly`, `security.InstallationOnly` or `security.Everywhere`
+to preserve where the previous package allowed the permission to be granted.
+The zero value is tenant-only. Pass the owning module to registration and to
+landlord seeding. Update implementations of the permission catalogue and
+installer ports to use `[]security.Permission`. Verify each grant location
+with an allowed and a denied case.
+
+## Application HTTP
+
+Pass the owning application into HTTP middleware, workspace controllers, and
+the UI transport. Pass the actual router and source-directory map to web route
+registration. Use `registry.RouteOwner(method, matchedPattern)` for ownership.
+Resolve a named route through `registry.NamedRoute(name)`; propagate an error
+before building a URL with the resulting route’s `Build(params, query)`.
+
+Route generation accepts the generated `bootstrap.PublicationDirectories()`
+map, while source asset lookups use the source-directory map. Keep the linked
+publication leaf in output paths so generation can verify its recorded
+ownership. Check the application’s declared `core.home.view` permission where
+the old checks used `access.dashboard.view`.
+
+## Target composition
+
+Move target files and supported modes from process-global registrations into
+the target module’s schema-2 descriptor. Set `Options.Mode` to the mode name,
+then call `Options.Validate(registry)` before application setup. The setup
+builder supplies the registry to `ApplyPaths` and the owning application to
+`ApplyConfiguration`. Consumers use `target.Current(app)` to obtain the
+selected definition and mode, or `target.Has(app, capability)` to check one
+behavior. Exercise each supported mode against the actual target descriptor.
+
+## Installation and demo data
+
+Migrate ordinary installation and tenant schema operations through
+`database.Migrations` and `database.ScopedMigrations`. Preserve the actual
+migration signatures and dependencies. Register Goravel seeders in
+`database.Seeders`. For synthetic tenant data, register a
+`database.DemoSeeder{Name, Seed}` in `database.DemoSeeders`; its function takes
+the scoped context and a requested row count. Setup preserves the operator’s
+choice in `ModulePlan.DemoRequested` and runs
+`artisan demo:seed --organisation=<domain> --size=small` on the resulting app.
+
+## Help content
+
+Each module contributes `ui.HelpItem{Key, Title, Body, Route}`. Embed the
+localized markdown in `Body`. With a route, visibility follows the same
+`pipeline.RouteRule` as the request. An authenticated actor may see an item
+without a route. Use `auth.account` for content about the actor’s own
+account. Core presents articles as key, title, HTML and table of contents;
+search results provide key, title and destination. Move feedback, guide steps
+and progress checks onto the module’s own page and retain its authorization
+and state-transition tests.
+
+## Setting values
+
+Use the owner’s `settings.Definition.Validate` on writes. Readers return the
+canonical representation used by their owner. For brand settings, use
+`brand.TokenDefinition().Validate` to validate a proposed document and
+`brand.DocumentValue(tokens, palette)` to read the effective value. Preserve
+the existing stored text. Test validation and effective reads separately.
