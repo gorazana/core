@@ -9,6 +9,7 @@ import (
 
 	"github.com/gorazana/core/contracts"
 	corehttp "github.com/gorazana/core/http"
+	"github.com/gorazana/core/http/pipeline"
 	"github.com/gorazana/core/module"
 	"github.com/gorazana/core/ui"
 	"github.com/gorazana/core/workspace/http/controllers"
@@ -60,6 +61,14 @@ func Routes(app foundation.Application, router route.Router) (err error) {
 			return err
 		}
 	}
+	registrar := module.For(app, "core")
+	ui.RouteKeys.Add(registrar, ui.RouteKey{Key: "core.help.article", Route: "core.workspace.help.article"})
+	// Help remains session-only for bearer admission; each article additionally
+	// rechecks the target item's current RouteRule through the owning app.
+	pipeline.RouteRules.Add(registrar, pipeline.RouteRule{Method: "GET", Path: "/api/help/articles/{key}"})
+	if err := registry.Err(); err != nil {
+		return err
+	}
 	controller := controllers.NewWorkspaceController(app, service)
 	router.Middleware(corehttp.SecurityHeaders()).Group(func(router route.Router) {
 		router.Get("/dashboard", controller.Home).Name("core.workspace.home")
@@ -69,6 +78,7 @@ func Routes(app foundation.Application, router route.Router) (err error) {
 			router.Get("/search", controller.Search).Name("core.workspace.search.index")
 		}
 		router.Get("/help", controller.Help).Name("core.workspace.help.index")
+		router.Get("/api/help/articles/{key}", controller.HelpArticle).Name("core.workspace.help.article")
 		router.Get("/workspaces/{key}", controller.App).Name("core.workspace.app.show")
 		router.Post("/workspace/pins", controller.Pin).Name("core.workspace.pins.store")
 		router.Post("/workspace/tenant", controller.Tenant).Name("core.workspace.tenant.store")

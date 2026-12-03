@@ -3,6 +3,7 @@ package providers
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"testing"
 
@@ -12,9 +13,11 @@ import (
 	"github.com/goravel/framework/contracts/route"
 	framework "github.com/goravel/framework/foundation"
 	"github.com/gorazana/core/contracts"
+	corehttp "github.com/gorazana/core/http"
 	"github.com/gorazana/core/http/pipeline"
 	"github.com/gorazana/core/kernel/errs"
 	"github.com/gorazana/core/module"
+	"github.com/gorazana/core/module/manifest"
 	"github.com/gorazana/core/testing/fakes"
 	"github.com/gorazana/core/ui"
 	"github.com/gorazana/core/workspace"
@@ -66,8 +69,13 @@ type workspacePreferences struct{ contracts.WorkspacePreferences }
 func workspaceApplication(t *testing.T) (foundation.Application, *module.Registry, *workspaceRouter) {
 	t.Helper()
 	app := fakes.App(t)
-	r, err := module.Of(app)
-	if err != nil {
+	cfg := app.MakeConfig()
+	cfg.Add("core.capabilities", map[string]string{})
+	core := module.New([]byte(fmt.Sprintf(`{"schema":2,"key":"core","package":%q,"version":%q,"core":%q,"title":"Core","summary":"Workspace routes"}`, manifest.CorePackage, module.CoreVersion, "^"+module.CoreVersion)))
+	r := module.NewRegistry(core)
+	module.Bind(app, r)
+	r.Providers(cfg)
+	if err := r.Err(); err != nil {
 		t.Fatal(err)
 	}
 	router := &workspaceRouter{}
@@ -102,6 +110,7 @@ func TestWorkspaceRoutesPreserveNamesMethodsAndConditionalSearch(t *testing.T) {
 				"core.workspace.home":                  "GET|HEAD /dashboard",
 				"core.workspace.apps.index":            "GET|HEAD /apps",
 				"core.workspace.help.index":            "GET|HEAD /help",
+				"core.workspace.help.article":          "GET|HEAD /api/help/articles/{key}",
 				"core.workspace.app.show":              "GET|HEAD /workspaces/{key}",
 				"core.workspace.pins.store":            "POST /workspace/pins",
 				"core.workspace.tenant.store":          "POST /workspace/tenant",
@@ -129,11 +138,26 @@ func TestWorkspaceRoutesPreserveNamesMethodsAndConditionalSearch(t *testing.T) {
 			}
 			keys := ui.RouteKeys.All(r)
 			if installed {
-				if len(keys) != 0 {
+				if len(keys) != 1 {
 					t.Fatalf("fallback search was exposed while Search owns it: %#v", keys)
 				}
-			} else if len(keys) != 1 || keys[0].Key != "search.page" || keys[0].Route != "core.workspace.search.index" {
+			} else if len(keys) != 2 || keys[0].Key != "search.page" || keys[0].Route != "core.workspace.search.index" {
 				t.Fatalf("fallback search key = %#v", keys)
+			}
+			if article := keys[len(keys)-1]; article.Key != "core.help.article" || article.Route != "core.workspace.help.article" {
+				t.Fatalf("article semantic route is missing: %#v", keys)
+			}
+			rules := pipeline.RouteRules.All(r)
+			if len(rules) != 1 || rules[0] != (pipeline.RouteRule{Method: "GET", Path: "/api/help/articles/{key}"}) {
+				t.Fatalf("article unexpectedly admits bearer credentials: %#v", rules)
+			}
+			clientRoutes, err := corehttp.ClientRoutes(app)
+			if err != nil {
+				t.Fatal(err)
+			}
+			article := clientRoutes["core.help.article"]
+			if article.Owner != "core" || article.Name != "core.workspace.help.article" || article.Method != "GET" || article.Path != "/api/help/articles/{key}" || !slices.Equal(article.Params, []string{"key"}) {
+				t.Fatalf("article route contract = %#v", article)
 			}
 		})
 	}

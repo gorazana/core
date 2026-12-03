@@ -50,7 +50,7 @@ func TestHelpUsesTheTargetRouteDecision(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newHelpFixture(t)
-			item := ui.HelpItem{Key: "files.account", Title: "files.account_title", Body: fstest.MapFS{"en.md": {Data: []byte("Original content")}}}
+			item := ui.HelpItem{Key: "files.account", Title: "files.account_title", Body: fstest.MapFS{"en.md": {Data: []byte("Original content")}, "fr.md": {Data: []byte("Contenu original")}}}
 			if !tc.noRoute {
 				item.Route = "auth.account"
 				f.addRoute("files", "auth.account", "files.account.show", "/account", tc.rule)
