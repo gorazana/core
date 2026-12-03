@@ -31,7 +31,6 @@ const (
 var (
 	semanticNumber        = integerPattern()
 	fullVersion           = semanticNumber + `\.` + semanticNumber + `\.` + semanticNumber + preSuffix
-	keyCheck              = regexp.MustCompile(`^[a-z][a-z0-9_]{1,31}$`)
 	capabilityCheck       = regexp.MustCompile(`^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$`)
 	interfaceVersionCheck = regexp.MustCompile(`^` + semanticNumber + `\.` + semanticNumber + `$`)
 	versionCheck          = regexp.MustCompile(`^` + fullVersion + `$`)
@@ -76,6 +75,12 @@ func validateValue(value reflect.Value, path string, tag reflect.StructTag) []er
 			name, optional := jsonField(field)
 			item := value.Field(i)
 			if optional && item.IsZero() {
+				continue
+			}
+			if typ == reflect.TypeFor[Manifest]() && name == "key" {
+				if err := validateManifestKey(value.Interface().(Manifest)); err != nil {
+					problems = append(problems, fmt.Errorf("%s.%s: %w", path, name, err))
+				}
 				continue
 			}
 			problems = append(problems, validateValue(item, path+"."+name, field.Tag)...)

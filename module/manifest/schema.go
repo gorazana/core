@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 )
 
@@ -21,6 +22,7 @@ func Schema() ([]byte, error) {
 	schema["if"] = schemaObject{"properties": schemaObject{"kind": schemaObject{"const": "target"}}, "required": []string{"kind"}}
 	schema["then"] = schemaObject{"required": []string{"target"}}
 	schema["else"] = schemaObject{"not": schemaObject{"required": []string{"target"}}}
+	schema["allOf"] = []schemaObject{schemaKeyIdentity()}
 	raw, err := json.MarshalIndent(schema, "", "  ")
 	if err != nil {
 		return nil, fmt.Errorf("encode manifest schema: %w", err)
@@ -29,6 +31,25 @@ func Schema() ([]byte, error) {
 }
 
 type schemaObject map[string]any
+
+func schemaKeyIdentity() schemaObject {
+	names := make([]string, 0, len(reservedNameReasons)+len(reservedKeyReasons))
+	for name := range reservedNameReasons {
+		names = append(names, name)
+	}
+	for name := range reservedKeyReasons {
+		names = append(names, name)
+	}
+	slices.Sort(names)
+	return schemaObject{
+		"if": schemaObject{
+			"properties": schemaObject{"package": schemaObject{"const": CorePackage}},
+			"required":   []string{"package"},
+		},
+		"then": schemaObject{"properties": schemaObject{"key": schemaObject{"const": "core"}}},
+		"else": schemaObject{"properties": schemaObject{"key": schemaObject{"not": schemaObject{"enum": names}}}},
+	}
+}
 
 // Go's TrimSpace uses Unicode White_Space. ECMAScript's \S differs for NEL
 // and the byte-order mark, so the generated schema spells out the same set.

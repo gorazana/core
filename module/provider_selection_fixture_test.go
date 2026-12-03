@@ -92,6 +92,9 @@ func selectionModule(t *testing.T, key string, provides map[string]string, requi
 		"schema": 2, "key": key, "package": "example.test/" + key,
 		"version": "1.0.0", "core": "^0.8", "title": key + ".title", "summary": key + ".summary",
 	}
+	if key == "core" {
+		declaration["package"] = manifest.CorePackage
+	}
 	var capabilities []map[string]string
 	for _, capability := range sortedSelectionKeys(provides) {
 		capabilities = append(capabilities, map[string]string{"capability": capability, "version": provides[capability]})

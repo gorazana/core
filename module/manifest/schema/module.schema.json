@@ -2,6 +2,98 @@
   "$comment": "Generated from module/manifest.Manifest. Decode also rejects duplicate JSON keys, duplicate capability, environment or target mode names whose other fields differ, and overlapping target destinations. Provider selection, ownership, repository identity and file existence are checked by their consumers, never by this parser.",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
+  "allOf": [
+    {
+      "else": {
+        "properties": {
+          "key": {
+            "not": {
+              "enum": [
+                "ai",
+                "app",
+                "auth",
+                "bootstrap",
+                "break",
+                "cache",
+                "case",
+                "chan",
+                "config",
+                "const",
+                "continue",
+                "core",
+                "cors",
+                "database",
+                "default",
+                "defer",
+                "else",
+                "eslint",
+                "examples",
+                "fallthrough",
+                "filesystems",
+                "for",
+                "func",
+                "go",
+                "goto",
+                "grpc",
+                "hashing",
+                "http",
+                "if",
+                "import",
+                "inertia",
+                "inertiajs",
+                "interface",
+                "jwt",
+                "logging",
+                "mail",
+                "map",
+                "member",
+                "modules",
+                "package",
+                "platform",
+                "public",
+                "queue",
+                "range",
+                "return",
+                "security",
+                "select",
+                "session",
+                "struct",
+                "switch",
+                "target",
+                "telemetry",
+                "tenant",
+                "testing_library",
+                "tests",
+                "type",
+                "types",
+                "ui",
+                "var",
+                "vitejs",
+                "workspace"
+              ]
+            }
+          }
+        }
+      },
+      "if": {
+        "properties": {
+          "package": {
+            "const": "github.com/gorazana/core"
+          }
+        },
+        "required": [
+          "package"
+        ]
+      },
+      "then": {
+        "properties": {
+          "key": {
+            "const": "core"
+          }
+        }
+      }
+    }
+  ],
   "else": {
     "not": {
       "required": [
