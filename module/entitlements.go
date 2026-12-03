@@ -11,14 +11,17 @@ import (
 // deny. When no entitlement provider is installed, the published default enables
 // known modules; the existing port remains until its coordinated ports step.
 func (r *Registry) Enabled(ctx context.Context, key string) (enabled bool) {
-	s := r.state()
+	if r == nil {
+		return false
+	}
+	s := r.frozen.Load()
 	if s == nil || nilValue(s.app) || key == "" {
 		return false
 	}
 	if _, known := s.order[key]; !known {
 		return false
 	}
-	if s.err != nil || (r.frozen.Load() == nil && r.Err() != nil) {
+	if s.err != nil {
 		return false
 	}
 	if key == "core" {
