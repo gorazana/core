@@ -1,7 +1,7 @@
 # Pinned React kit Go fixture
 
 These files are copied without source changes from gorazana/ui-react commit
-`14602a5ed914636adf3b4a5e2e417ec3b3b01834` (the A4 installation candidate).
+`b216d7202cede706406aff8d38e17519a9f546e6` (the A4 installation candidate).
 
 The host tests use local Go module replacements for these two modules and the
 working Core tree. They compile the real kit types and described module DTOs;
@@ -17,6 +17,14 @@ The installer tests instead prove that `v0.3.0`, `v0.6.3` and `v0.8.0` fail
 before commands or application changes. Historical `v0.3.0` compilation
 evidence remains in Git history.
 
+The fixture's schema-1 metadata declares `Core: "^0.7.0"` separately from
+`Starter: ">=0.3.0"`. Core compatibility follows the selected Go module version;
+starter compatibility follows `module.StarterVersion`, which is `1.0.0` in
+released Core `v0.7.0`. The
+[upstream preflight regression](https://github.com/gorazana/ui-react/blob/b216d7202cede706406aff8d38e17519a9f546e6/fixtures/described-module/module_test.go)
+checks the actual catalogue preflight and agreement between the descriptor and
+its published `module.json`.
+
 To retain a frontend consumer fixture, set `GORAZANA_UI_HOST_EXPORT` to an
 absolute, nonexistent directory when running
 `TestGeneratedHostContractsCompileAndDecodeRealApplication`. The export keeps
@@ -26,7 +34,7 @@ interfaces or a fake npm package: install the actual built and packed kit at the
 revision below, then use the application Vite plugin and strict TypeScript
 configuration to check the consumer.
 
-Upstream handoff: https://github.com/gorazana/ui-react/blob/14602a5ed914636adf3b4a5e2e417ec3b3b01834/docs/phase4/C1-HANDOFF.md
+Upstream handoff: https://github.com/gorazana/ui-react/blob/b216d7202cede706406aff8d38e17519a9f546e6/docs/phase4/C1-HANDOFF.md
 
 | Local path | Upstream path | Git blob |
 | --- | --- | --- |
@@ -36,5 +44,5 @@ Upstream handoff: https://github.com/gorazana/ui-react/blob/14602a5ed914636adf3b
 | `fixture/go.mod` | `fixtures/described-module/go.mod` | `7ec2e14d66e386ff491cf414c03cb0a3e46cd9a9` |
 | `fixture/descriptions.go` | `fixtures/described-module/descriptions.go` | `6baff365963da99ebc1c87023c76025a183facd9` |
 | `fixture/records.go` | `fixtures/described-module/records.go` | `bd83a8cc00bb4b5b538f187eab71a862d20ba4bb` |
-| `fixture/module.go` | `fixtures/described-module/module.go` | `ff3f3821de9163942bf19aecbee6358126ad20b3` |
+| `fixture/module.go` | `fixtures/described-module/module.go` | `6b91acdff373723bacbefa73491a23fa955346a5` |
 | `fixture/resources/lang/en.json` | `fixtures/described-module/resources/lang/en.json` | `6e912df3e0d8c61b2583a2183e09e6af9a81bfe2` |

@@ -32,7 +32,7 @@ func Module() module.Module {
 	return descriptor{module.Definition{
 		Key: Key,
 		Catalogue: module.CatalogueMetadata{
-			Area: "test", Version: version, Starter: "^0.7.0", DefaultGroup: "proofs",
+			Area: "test", Version: version, Core: "^0.7.0", Starter: ">=0.3.0", DefaultGroup: "proofs",
 			Summary: summary, Vocabulary: "neutral", UI: map[string][]string{"react": {}},
 		},
 		Services: []foundation.ServiceProvider{provider{}},
