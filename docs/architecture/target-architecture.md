@@ -338,7 +338,7 @@ type Permissions interface {
 type Permission struct {
 	Name        string // "<module>.<resource>.<action>"
 	Label       string // translation key
-	Installation bool  // true when it is granted outside any tenant
+	Available   Availability // TenantOnly (default), InstallationOnly, Everywhere (ADR-22 R24)
 }
 
 // Catalogue stores the declared permissions so roles can grant them.
@@ -639,6 +639,8 @@ type Activator interface {
 type Purger interface{ Purge(ctx context.Context, tenant scope.TenantID, apply bool) (PurgeReport, error) }
 
 // StoreInspection (optional, on the Module value), Version, Purger, PurgeRequest and PurgeReport: ADR-20 R2 and R3.
+// Range, ParseRange, CoreVersion, CheckManifests, Observation and (*Registry).Observe, SensitiveContext: ADR-22 R12, R14, R18, R20.
+// Key and group grammar: manifest.CheckKey, CheckGroup, NameRules (ADR-22 R13).
 ```
 
 Manifest v2 (`module/manifest`, stdlib only, importable by tooling and by native):
@@ -675,8 +677,8 @@ What changed and why:
 | `requires.modules`, `requires.bindings`, `enhances`, `runtimeRequires`, `provides.bindings`, `provides.corePorts` | `provides[]`, `requires[]` with `capability`, `range`, `optional` | One list. Versions on contracts, not modules (G-002) |
 | `conflicts: [module keys]` | `conflicts: [{capability}]` | Two providers of a singular capability conflict by definition |
 | `tables.landlord/tenant`, `migrations.landlord/tenant` | `storage.installation/scoped` | Neutral words (G-075) |
-| `permissions`, `settings`, `routes`, `registries`, `launcher`, `icons`, `seeders`, `migrations` | removed from the file | They are registrations. The lock file records the observed list at install; boot compares in non-production (G-001) |
-| `starter`, `area`, `defaultGroup`, `vocabulary`, `autoWith`, `facades`, `catalogue`, `configRoot`, `legacyNames`, `data.retainable` | removed | Starter-era or derivable (G-013) |
+| `permissions`, `settings`, `routes`, `registries`, `launcher`, `icons`, `seeders`, `migrations` | removed from the file | They are registrations. The lock file records the observed list at install (`Registry.Observe`, lock field `observed`; ADR-22 R18); `gorazana doctor` compares in non-production (G-001) |
+| `starter`, `area`, `defaultGroup`, `vocabulary`, `autoWith`, `facades`, `catalogue`, `configRoot`, `legacyNames`, `data.retainable` | removed | Starter-era or derivable (G-013). A first install is published at `modules/<key>` unless `gorazana add --group` is given; nothing is acquired automatically (ADR-22 R15–R17) |
 | — | `protected` | Replaces the hard-coded kernel list (G-009) |
 | `target.files`, `sync.entities` | `kind: "target"` plus an extension point read by `target`; `sync.events` | Owned by the mechanism that reads them (G-027) |
 
@@ -686,7 +688,7 @@ A **capability** is a named, versioned contract bound in the Goravel container.
 
 - Name: `<owner>.<name>`, lower snake case. `<owner>` is the package that *declares the interface* (the consumer, or core for cross-cutting ports). Reserved owners: `core`, `security`, `tenancy`, `settings`, `entitlement`, `audit`, `notify`, `search`, `files`, `target`, `ui`, `goravel`.
 - Version: `major.minor` of the interface. Adding a method to an interface is a major. Adding an optional companion capability is a minor.
-- **Singular** capability: one provider at a time (identity, stores). Two providers selected → install error, unless the app picks one in `config/core.go` (`"capabilities": {"security.identity": "oidc"}`).
+- **Singular** capability: one provider at a time (identity, stores). Two providers selected → boot error `core.capability.ambiguous`, unless the app picks one in `config/core.go` (`"capabilities": {"security.identity": "oidc"}`). The unit of selection is the **provider** (ADR-21): the losing module's provider of that capability is omitted, and must bind nothing else (`core.capability.inseparable`). A module whose capabilities are replaceable one by one binds each in its own provider. `Registry.Providers(cfg)` applies the selection and the `module.Integration` fixpoint.
 - **Plural** capability: use an extension point instead (search providers, data sources). Never a second binding.
 - Optional behaviour is a separate capability (`security.permissions.batch`), never a type assertion.
 
@@ -713,7 +715,7 @@ posting, ok := facades.Optional[InvoicePosting]("invoices.posting") // optional
 posting := facades.Must[InvoicePosting]("invoices.posting")         // required; missing fails at boot, not at call time
 ```
 
-Boot order: providers are ordered by Goravel's relationship sorter; `module` validates before boot that every required capability has exactly one provider with a version in range, and reports **all** problems at once.
+Boot order: `Registry.Providers(cfg)` chooses the providers that run (ADR-21 R11.3), then Goravel's relationship sorter orders them; `module` validates before any `Register` that every required capability has exactly one provider with a version in range, and reports **all** problems at once (`core.capability.*`, ADR-21 R11.4).
 
 ### 5.3 Extension points (G-020, G-021, ADR-03)
 
@@ -786,6 +788,12 @@ type Registry struct{ /* unexported */ }
 
 func NewRegistry(modules ...Module) *Registry // core is always the first owner
 
+// Providers returns the providers that run: selection and integrations applied (ADR-21).
+func (r *Registry) Providers(cfg config.Config) []foundation.ServiceProvider
+
+// Integration: a provider that runs only when every listed (optional) capability is bound.
+type Integration interface{ Integrates() []string }
+
 func (r *Registry) Modules() []Module                                  // dependency order
 func (r *Registry) Module(key string) (Module, bool)
 func (r *Registry) Registrar(owner string) extension.Registrar
@@ -804,7 +812,8 @@ Boot (generated `bootstrap/app.go`):
 ```go
 registry := module.NewRegistry(Modules()...)
 module.Bind(app, registry)
-// providers: Configure, Register (contributing through module.For), Boot
+// providers: registry.Providers(cfg) (selection, log exclusions, Configure), Register (contributing through module.For), Boot
+// complete generated file: ADR-22 R21
 if err := registry.Finalize(); err != nil {
 	return err // the application refuses to start and prints every problem
 }
@@ -821,12 +830,14 @@ Points defined by core:
 | `database.Migrations` | `core.migrations` | Goravel `schema.Migration` | Goravel migrator, in dependency order |
 | `database.ScopedMigrations` | `core.migrations.scoped` | `schema.Migration` | run on each tenant store |
 | `database.Seeders` | `core.seeders` | Goravel `seeder.Seeder` | `db:seed` |
+| `database.DemoSeeders` | `core.seeders.demo` | `database.DemoSeeder{Name, Seed}` | `demo:seed`, inside the tenant scope (ADR-22 R27.9) |
+| `database.RetainedData` | `core.retained` | `database.Retained` (unkeyed; core only) | the store owner; purge (ADR-22 R18) |
 | `console.Commands` | `core.commands` | Goravel `console.Command` | Artisan |
 | `pipeline.Routes` | `core.routes` | `func(route.Router)` | routing |
 | `pipeline.Middleware` | `core.middleware` | `pipeline.Stage{When, Handler, Order}` | pipeline |
 | `pipeline.BodyLimits` | `core.body_limits` | `pipeline.BodyLimit{Route, Bytes}` | pipeline |
 | `pipeline.Paths` | `core.paths` | `pipeline.Path{Pattern, Kind}` (static, signed, probe) | pipeline |
-| `observe.SensitiveKeys` | `core.sensitive_keys` | context key (unkeyed) | logging |
+| (none: `module.SensitiveContext` on a provider, ADR-22 R20) | — | sample context keys | `Registry.Providers` sets the log exclusions before any `Register` |
 | `ui.RouteKeys` | `core.ui.route_keys` | `ui.RouteKey{Key, Route}` | sign-in redirects, client routes |
 | `security.Declarations` | `core.permissions` | `security.Permission` | Gate, catalogue sync |
 | `settings.Definitions` | `core.settings` | `settings.Definition` | reader, settings UI |
@@ -1055,6 +1066,7 @@ type Definition struct {
 	Handle      any           // func(ctx context.Context, payload P) error, P JSON-encodable
 	Queue       string        // default "default"
 	MaxAttempts int
+	Backoff     time.Duration // wait before each retry (ADR-22 R27.7)
 	Timeout     time.Duration
 	Unique      bool          // at most one pending or running per (tenant, Key)
 }
@@ -1293,7 +1305,7 @@ func Current(app foundation.Application) (Definition, Mode)
 func Has(app foundation.Application, c Capability) bool
 ```
 
-The server is a target like any other (`server` mode: `RemoteStore` or `LocalStore`, `Embedded`, `Background`). Mechanisms ask `target.Has`, never compare mode names. Targets are declared in their manifest (`target.files`, `target.modes`; ADR-20 R4), not through `init()` or a provider. Inertia paths leave `target` (the kit installer sets them).
+The server is a target like any other (`server` mode: `Embedded` and `Background`; it has neither store capability, because where a server's database runs is not inferred: ADR-22 R27.2). Mechanisms ask `target.Has`, never compare mode names. Targets are declared in their manifest (`target.files`, `target.modes`; ADR-20 R4), not through `init()` or a provider. Inertia paths leave `target` (the kit installer sets them).
 
 ## 7. Delivery (L4)
 

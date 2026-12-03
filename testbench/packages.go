@@ -16,7 +16,7 @@ import (
 	"github.com/gorazana/core/internal/appinit"
 	"github.com/gorazana/core/internal/apppackages"
 	"github.com/gorazana/core/internal/corecompat"
-	catalogue "github.com/gorazana/core/module"
+	"github.com/gorazana/core/internal/modulelayout"
 	"github.com/gorazana/core/testbench/standins"
 	"golang.org/x/mod/modfile"
 	"golang.org/x/mod/module"
@@ -89,14 +89,14 @@ func readPackage(dir string) (localPackage, error) {
 	if err := metadata.ValidateTarget(p.Kind, p.Target); err != nil {
 		return p, fmt.Errorf("%s/module.json: %w", p.dir, err)
 	}
-	if err = catalogue.ValidateKey(p.Key); err != nil {
+	if err = modulelayout.ValidateKey(p.Key); err != nil {
 		return p, fmt.Errorf("%s/module.json: %w", p.dir, err)
 	}
-	if err = catalogue.ValidateGroup(p.Group); err != nil {
+	if err = modulelayout.ValidateGroup(p.Group); err != nil {
 		return p, fmt.Errorf("%s/module.json: %w", p.dir, err)
 	}
 	for _, key := range p.Requires.Modules {
-		if err = catalogue.ValidateKey(key); err != nil {
+		if err = modulelayout.ValidateKey(key); err != nil {
 			return p, fmt.Errorf("%s/module.json requires.modules: %w", p.dir, err)
 		}
 	}
@@ -139,7 +139,7 @@ func appDirectory(app string, parts ...string) (string, error) {
 }
 
 func linkPackage(app string, p localPackage) error {
-	dirs, err := catalogue.Directories(app)
+	dirs, err := modulelayout.Directories(app)
 	if err != nil {
 		return err
 	}

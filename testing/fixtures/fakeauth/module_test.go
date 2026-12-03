@@ -3,16 +3,22 @@ package fakeauth_test
 import (
 	"bytes"
 	"encoding/json"
+	"io/fs"
 	"os"
+	"slices"
 	"testing"
 
 	"github.com/goravel/framework/contracts/binding"
 	"github.com/goravel/framework/contracts/config"
 	"github.com/goravel/framework/contracts/foundation"
-	"github.com/gorazana/core/console/moduletools/catalogue"
+
 	"github.com/gorazana/core/contracts"
+	"github.com/gorazana/core/i18n"
 	"github.com/gorazana/core/module"
+	"github.com/gorazana/core/module/manifest"
+	"github.com/gorazana/core/observe"
 	"github.com/gorazana/core/testdata/fakeauth"
+	"github.com/gorazana/core/testing/fakes"
 )
 
 type testConfig struct {
@@ -27,49 +33,52 @@ func (c testConfig) GetString(key string, _ ...string) string {
 	return c.environment
 }
 
-// Embedded unused services panic if the fixture accidentally requests SQL,
-// authentication, routing, or any other infrastructure during registration.
-type testApplication struct {
-	foundation.Application
-	environment string
-	bindings    map[string]func(foundation.Application) (any, error)
-}
+func (testConfig) UnmarshalKey(string, any) error { return nil }
 
-func (a *testApplication) MakeConfig() config.Config { return testConfig{environment: a.environment} }
-func (a *testApplication) Singleton(key any, factory func(foundation.Application) (any, error)) {
-	a.bindings[key.(string)] = factory
+// The real isolated container supplies only configuration and the fixture's
+// declared services. SQL, authentication and routing remain unavailable.
+func testApplication(t *testing.T, environment string) foundation.Application {
+	t.Helper()
+	app := fakes.App(t)
+	app.Instance(binding.Config, testConfig{environment: environment})
+	return app
 }
 
 func TestProviderRefusesAccidentalProductionUseBeforeBinding(t *testing.T) {
 	for _, tc := range []struct{ environment, flag string }{{"production", "1"}, {"local", "1"}, {"testing", ""}, {"testing", "true"}} {
 		t.Run(tc.environment+"/"+tc.flag, func(t *testing.T) {
 			t.Setenv(fakeauth.EnableEnv, tc.flag)
-			app := &testApplication{environment: tc.environment, bindings: map[string]func(foundation.Application) (any, error){}}
+			app := testApplication(t, tc.environment)
+			provider := &fakeauth.Provider{}
 			defer func() {
 				if recover() == nil {
 					t.Error("unsafe fixture composition accepted")
 				}
-				if len(app.bindings) != 0 {
-					t.Error("guard ran after registration")
+				if provider.Fixture != nil {
+					t.Error("guard ran after fixture construction")
+				}
+				for _, key := range provider.Relationship().Bindings {
+					if slices.Contains(app.Bindings(), any(key)) {
+						t.Errorf("guard ran after registration of %s", key)
+					}
 				}
 			}()
-			(&fakeauth.Provider{}).Register(app)
+			provider.Register(app)
 		})
 	}
 }
 
 func TestProviderAndPortableManifestAgree(t *testing.T) {
 	t.Setenv(fakeauth.EnableEnv, "1")
-	module.Reset("fakeauth")
-	t.Cleanup(func() { module.Reset("core") })
 	descriptor := fakeauth.Module()
-	module.Current().SetDescriptors([]module.Module{descriptor})
+	app := testApplication(t, "testing")
+	registry := module.NewRegistry(descriptor)
+	module.Bind(app, registry)
 	provider := descriptor.Providers()[0].(*fakeauth.Provider)
-	app := &testApplication{environment: "testing", bindings: map[string]func(foundation.Application) (any, error){}}
 	provider.Register(app)
 	provider.Boot(app)
 	for _, key := range provider.Relationship().Bindings {
-		service, err := app.bindings[key](app)
+		service, err := app.Make(key)
 		if err != nil || service != provider.Fixture {
 			t.Fatalf("binding %q: %T %v", key, service, err)
 		}
@@ -77,31 +86,18 @@ func TestProviderAndPortableManifestAgree(t *testing.T) {
 			t.Fatalf("provider-specific identity contract: %q", key)
 		}
 	}
-	if err := module.ValidateProviders(descriptor.Providers(), binding.Config); err != nil {
-		t.Fatal(err)
-	}
-	snapshots, err := module.Current().Snapshot()
-	if err != nil {
-		t.Fatal(err)
-	}
-	live, err := catalogue.BuildManifests(snapshots, nil)
-	if err != nil {
-		t.Fatal(err)
+	if err := registry.Finalize(); err != nil {
+		t.Fatalf("provider/manifest binding parity: %v", err)
 	}
 	encoded, err := os.ReadFile("module.json")
 	if err != nil {
 		t.Fatal(err)
 	}
-	declared, err := catalogue.DecodeManifest(bytes.NewReader(encoded))
+	declared, err := manifest.Decode(bytes.NewReader(encoded))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(live) != 1 {
-		t.Fatalf("expected one fixture manifest, got %d", len(live))
-	}
-	// Compare the wire contract: optional omitted slices legitimately decode
-	// as nil while the exporter initializes them to empty arrays.
-	actual, err := json.Marshal(live[0])
+	actual, err := json.Marshal(descriptor.Manifest())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -110,10 +106,19 @@ func TestProviderAndPortableManifestAgree(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !bytes.Equal(actual, expected) {
-		t.Fatalf("manifest differs from provider:\n%s\nexpected:\n%s", actual, expected)
+		t.Fatalf("manifest differs from descriptor:\n%s\nexpected:\n%s", actual, expected)
 	}
-	options := catalogue.ManifestCheckOptions{StarterVersion: "v0.4.0", CoreBindings: map[string]bool{binding.Config: true}}
-	if diagnostics := catalogue.CheckManifests(live, options); len(diagnostics) != 0 {
-		t.Fatalf("portable provider manifest: %+v", diagnostics)
+	if len(declared.Provides) != len(provider.Relationship().Bindings) {
+		t.Fatal("manifest omitted a fixture binding")
+	}
+	catalogues := i18n.Catalogues.ByOwner(registry, "fakeauth")
+	if len(catalogues) != 1 || catalogues[0].Namespace != "fakeauth" {
+		t.Fatalf("translation contribution: %#v", catalogues)
+	}
+	if _, err := fs.ReadFile(catalogues[0].Files, "en.json"); err != nil {
+		t.Fatalf("fixture translations unavailable: %v", err)
+	}
+	if keys := observe.SensitiveKeys.ByOwner(registry, "fakeauth"); len(keys) != 1 {
+		t.Fatalf("identity claim key was not declared sensitive: %v", keys)
 	}
 }

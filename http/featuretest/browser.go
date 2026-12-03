@@ -10,7 +10,6 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
-	"slices"
 	"strconv"
 	"sync/atomic"
 	"syscall"
@@ -20,18 +19,12 @@ import (
 	"github.com/goravel/framework/contracts/foundation"
 	goraveldriver "github.com/goravel/framework/database/driver"
 
+	coreconsole "github.com/gorazana/core/console"
 	"github.com/gorazana/core/contracts"
 	coredatabase "github.com/gorazana/core/database"
 	"github.com/gorazana/core/facades"
 	"github.com/gorazana/core/module"
 )
-
-// ModuleInstalled reports whether bootstrap registered a module by key.
-func ModuleInstalled(key string) bool {
-	return slices.ContainsFunc(module.Current().ModuleList(), func(info contracts.ModuleInfo) bool {
-		return info.Key == key
-	})
-}
 
 var browserConnectionSequence atomic.Uint64
 
@@ -131,7 +124,7 @@ func SeedBrowserTenant(t *testing.T, app foundation.Application) {
 	ChooseOwnPassword(t, app.MakeRoute(), BrowserTenantHost, BrowserOwnerEmail, temporary, BrowserPassword)
 	// Creating the tenant installed every registered tenant catalogue and
 	// provisioning its owner granted all of them: no per-module commands.
-	registered, err := module.Current().TenantPermissionList()
+	registered, err := tenantPermissions(app)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -145,7 +138,7 @@ func SeedBrowserTenant(t *testing.T, app foundation.Application) {
 		"directory":     "directory.people.view",
 		"messages":      "messages.conversations.use",
 	} {
-		if !ModuleInstalled(owner) {
+		if !ModuleInstalled(app, owner) {
 			continue
 		}
 		var held int64
@@ -156,7 +149,7 @@ func SeedBrowserTenant(t *testing.T, app foundation.Application) {
 	}
 	// Optional heavy-directory browser proof, never ordinary fixture data.
 	// Run only when the test explicitly requests a synthetic large register.
-	if raw := os.Getenv("STARTER_E2E_DIRECTORY_ROWS"); raw != "" && ModuleInstalled("directory") {
+	if raw := os.Getenv("STARTER_E2E_DIRECTORY_ROWS"); raw != "" && ModuleInstalled(app, "directory") {
 		count, err := strconv.Atoi(raw)
 		if err != nil || count < 1000 || count > 2000 {
 			t.Fatalf("invalid synthetic Directory size: %q", raw)
@@ -185,7 +178,7 @@ func SeedBrowserTenant(t *testing.T, app foundation.Application) {
 	}
 	// A colleague who can receive messages, added by the owner through the
 	// tenant's own user administration.
-	if !ModuleInstalled("messages") {
+	if !ModuleInstalled(app, "messages") {
 		return
 	}
 	var use uint64
@@ -213,6 +206,14 @@ const (
 // ServeBrowserFixture serves the isolated router and runs its background job worker.
 func ServeBrowserFixture(t *testing.T, app foundation.Application) {
 	t.Helper()
+	registry, err := module.Of(app)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := registry.Err(); err != nil {
+		t.Fatal(err)
+	}
+	_, hasWorker := coreconsole.Commands.Get(registry, "jobs:work")
 	// STARTER_E2E_PORT (set by playwright.config.ts) moves the server off 4173.
 	port := os.Getenv("STARTER_E2E_PORT")
 	if port == "" {
@@ -229,7 +230,7 @@ func ServeBrowserFixture(t *testing.T, app foundation.Application) {
 	go func() { done <- server.Serve(listener) }()
 	// The serving process starts no application runners, so run one Jobs
 	// worker here: browser flows such as Backup wait for queued work.
-	if module.HasCommand("jobs:work") {
+	if hasWorker {
 		go func() { _ = app.MakeArtisan().Call("jobs:work") }()
 	}
 	select {

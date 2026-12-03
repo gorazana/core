@@ -10,10 +10,12 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/goravel/framework/contracts/foundation"
+
 	kernelscope "github.com/gorazana/core/kernel/scope"
 
 	"github.com/gorazana/core/contracts"
-	"github.com/gorazana/core/module"
+	coresecurity "github.com/gorazana/core/contracts/security"
 )
 
 const (
@@ -40,12 +42,13 @@ type identity struct {
 // concurrent use when a test needs a catalogue independent of core's registry.
 type Fixture struct {
 	mu          sync.RWMutex
+	app         foundation.Application
 	landlords   map[uint]contracts.LandlordAccount
 	owners      map[uint]contracts.TenantOwnerSummary
 	versions    map[principal]uint
 	grants      map[principal]map[string]bool
-	permissions map[uint]map[string]contracts.PermissionDefinition
-	Registered  func() ([]contracts.PermissionDefinition, error)
+	permissions map[uint]map[string]coresecurity.Permission
+	Registered  func() ([]coresecurity.Permission, error)
 }
 
 var (
@@ -64,9 +67,9 @@ func New() *Fixture {
 	f := &Fixture{
 		landlords: map[uint]contracts.LandlordAccount{}, owners: map[uint]contracts.TenantOwnerSummary{},
 		versions: map[principal]uint{}, grants: map[principal]map[string]bool{},
-		permissions: map[uint]map[string]contracts.PermissionDefinition{},
-		Registered:  func() ([]contracts.PermissionDefinition, error) { return module.Current().TenantPermissionList() },
+		permissions: map[uint]map[string]coresecurity.Permission{},
 	}
+	f.Registered = f.registeredPermissions
 	f.PutLandlord(contracts.LandlordAccount{ID: OperatorID, Name: "Synthetic operator", Email: OperatorEmail, Status: "active"})
 	f.PutLandlord(contracts.LandlordAccount{ID: SecondID, Name: "Synthetic second account", Email: SecondEmail, Status: "active"})
 	return f

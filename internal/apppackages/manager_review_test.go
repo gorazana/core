@@ -8,6 +8,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/gorazana/core/internal/packageownership"
 )
 
 func TestAddUsesAlreadySelectedDependencyAndPrefixVersion(t *testing.T) {
@@ -26,7 +28,7 @@ func TestAddUsesAlreadySelectedDependencyAndPrefixVersion(t *testing.T) {
 			if indexCall(f.calls, "go get "+access) >= 0 {
 				t.Fatalf("selected dependency was upgraded: %v", f.calls)
 			}
-			state, err := readState(f.app)
+			state, err := packageownership.Read(f.app)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -68,7 +70,7 @@ func TestAddRepublishesManagedPackagesChangedByGoSelection(t *testing.T) {
 	if string(raw) != "new selected frontend" {
 		t.Fatalf("backend upgraded but publication stayed old: %q", raw)
 	}
-	state, err := readState(f.app)
+	state, err := packageownership.Read(f.app)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -3,6 +3,7 @@ core.body_limits
 core.commands
 core.events
 core.features
+core.jobs
 core.lang
 core.listeners
 core.middleware
@@ -14,6 +15,7 @@ core.permissions
 core.references
 core.route_rules
 core.routes
+core.schedule
 core.search
 core.seeders
 core.sensitive_keys

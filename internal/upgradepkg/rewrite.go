@@ -27,6 +27,8 @@ type Edit struct {
 type Diagnostic struct {
 	Release, RuleID, File, Message, Guide string
 	Line, Column                          int
+	// Advisory reports an imported API change without blocking a verified caller.
+	Advisory bool
 }
 
 const scopePath = "github.com/gorazana/core/kernel/scope"
@@ -129,7 +131,7 @@ func (i bindingImporter) Import(importPath string) (*types.Package, error) {
 	}
 	pkg := types.NewPackage(importPath, path.Base(importPath))
 	for _, rule := range i.rules {
-		if rule.Package == importPath && rule.Symbol != "*" {
+		if rule.Package == importPath && rule.Symbol != "*" && rule.Kind != "manual" {
 			pkg.Scope().Insert(types.NewVar(token.NoPos, pkg, rule.Symbol, types.Typ[types.Invalid]))
 		}
 	}
@@ -144,9 +146,19 @@ type sourceChange struct {
 }
 
 func rewriteSource(fset *token.FileSet, file *ast.File, info *types.Info, reserved map[string]bool, source Source, set RuleSet) ([]byte, []Diagnostic, error) {
-	rules := make(map[string]Rule)
+	rules := make(map[string][]Rule)
+	manual := make(map[string][]Rule)
+	removedPackages := make(map[string]bool)
 	for _, rule := range set.Rules {
-		rules[rule.Package+"."+rule.Symbol] = rule
+		if rule.Kind == "manual" {
+			manual[rule.Package] = append(manual[rule.Package], rule)
+			continue
+		}
+		key := rule.Package + "." + rule.Symbol
+		rules[key] = append(rules[key], rule)
+		if rule.Kind == "remove" && rule.Symbol == "*" {
+			removedPackages[rule.Package] = true
+		}
 	}
 	calls := make(map[*ast.SelectorExpr]*ast.CallExpr)
 	discarded := make(map[*ast.CallExpr]bool)
@@ -192,12 +204,21 @@ func rewriteSource(fset *token.FileSet, file *ast.File, info *types.Info, reserv
 	rewritten := make(map[*ast.Ident]bool)
 	report := func(node ast.Node, rule Rule, subject string) {
 		pos := fset.PositionFor(node.Pos(), false)
-		reports = append(reports, Diagnostic{Release: set.Release, RuleID: rule.ID, File: source.File, Line: pos.Line, Column: pos.Column, Message: "manual update of " + subject + ": " + rule.Replacement, Guide: rule.Guide})
+		message := "manual update of " + subject + ": " + rule.Replacement
+		if rule.Kind == "manual" {
+			message = rule.Change + "; " + rule.Replacement
+		}
+		reports = append(reports, Diagnostic{Release: set.Release, RuleID: rule.ID, File: source.File, Line: pos.Line, Column: pos.Column, Message: message, Guide: rule.Guide, Advisory: rule.Kind == "manual"})
 	}
 	for _, spec := range file.Imports {
 		importPath, _ := strconv.Unquote(spec.Path.Value)
-		if rule, found := rules[importPath+".*"]; found && rule.Kind == "remove" {
-			report(spec.Path, rule, importPath)
+		for _, rule := range manual[importPath] {
+			report(spec.Path, rule, rule.Symbol)
+		}
+		for _, rule := range rules[importPath+".*"] {
+			if rule.Kind == "remove" {
+				report(spec.Path, rule, importPath)
+			}
 		}
 	}
 	change := func(start, end token.Pos, text string) {
@@ -214,8 +235,8 @@ func rewriteSource(fset *token.FileSet, file *ast.File, info *types.Info, reserv
 			if !ok {
 				break
 			}
-			rule, found := rules[pkg.Imported().Path()+"."+node.Sel.Name]
-			if !found {
+			matched := rules[pkg.Imported().Path()+"."+node.Sel.Name]
+			if len(matched) == 0 {
 				break
 			}
 			call := calls[node]
@@ -226,14 +247,18 @@ func rewriteSource(fset *token.FileSet, file *ast.File, info *types.Info, reserv
 				binding, ok := object.(*types.PkgName)
 				usable = ok && binding.Imported().Path() == scopePath
 			}
-			if rule.Kind != "call-rewrite" || call == nil || discarded[call] || len(call.Args) != 1 || call.Ellipsis.IsValid() || !usable {
-				report(node, rule, rule.Symbol)
-				break
+			for _, rule := range matched {
+				if rule.Kind != "call-rewrite" || call == nil || discarded[call] || len(call.Args) != 1 || call.Ellipsis.IsValid() || !usable {
+					report(node, rule, rule.Symbol)
+					continue
+				}
+				if !rewritten[id] {
+					change(id.Pos(), id.End(), alias)
+					change(node.Sel.Pos(), node.Sel.End(), "From")
+					change(call.End(), call.End(), ".Correlation")
+					rewritten[id] = true
+				}
 			}
-			change(id.Pos(), id.End(), alias)
-			change(node.Sel.Pos(), node.Sel.End(), "From")
-			change(call.End(), call.End(), ".Correlation")
-			rewritten[id] = true
 		case *ast.Ident:
 			if selectors[node] {
 				break
@@ -242,7 +267,7 @@ func rewriteSource(fset *token.FileSet, file *ast.File, info *types.Info, reserv
 			if object == nil || object.Pkg() == nil {
 				break
 			}
-			if rule, found := rules[object.Pkg().Path()+"."+node.Name]; found {
+			for _, rule := range rules[object.Pkg().Path()+"."+node.Name] {
 				report(node, rule, rule.Symbol)
 			}
 		}
@@ -271,7 +296,7 @@ func rewriteSource(fset *token.FileSet, file *ast.File, info *types.Info, reserv
 		importPath, _ := strconv.Unquote(spec.Path.Value)
 		// A package-removal diagnostic leaves the import for manual migration,
 		// even when another rule rewrote its last selector.
-		if rule, found := rules[importPath+".*"]; found && rule.Kind == "remove" {
+		if removedPackages[importPath] {
 			continue
 		}
 		binding := info.Implicits[spec]

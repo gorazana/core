@@ -14,13 +14,7 @@ type finalConfig struct {
 	selections map[string]string
 }
 
-func (c finalConfig) UnmarshalKey(_ string, into any) error {
-	selection := into.(*map[string]string)
-	for capability, owner := range c.selections {
-		(*selection)[capability] = owner
-	}
-	return nil
-}
+func (c finalConfig) Get(string, ...any) any { return c.selections }
 
 func TestRegistryFinalCapabilityErrorsAreCompleteAndStable(t *testing.T) {
 	r := NewRegistry(
@@ -28,7 +22,7 @@ func TestRegistryFinalCapabilityErrorsAreCompleteAndStable(t *testing.T) {
 		finalDeclaredModule(finalManifest("beta", `,"provides":[{"capability":"sample.shared","version":"1.0"},{"capability":"beta.reader","version":"2.0"}]`)),
 	)
 	err := r.Err()
-	for _, code := range []string{"core.module.ambiguous_capability", "core.module.missing_capability", "core.module.incompatible_capability"} {
+	for _, code := range []string{"core.capability.ambiguous", "core.capability.missing", "core.capability.version"} {
 		if !errs.Is(err, code) {
 			t.Errorf("missing capability problem %s in %v", code, err)
 		}
@@ -65,7 +59,7 @@ func TestRegistryFinalCapabilityRangesAndOptionalDependencies(t *testing.T) {
 			if (r.Err() == nil) != tc.ok {
 				t.Fatalf("%s against %s: %v", tc.version, tc.constraint, r.Err())
 			}
-			if errs.Is(r.Err(), "core.module.missing_capability") {
+			if errs.Is(r.Err(), "core.capability.missing") {
 				t.Fatal("absent optional dependency became required")
 			}
 		})
@@ -90,18 +84,19 @@ func TestRegistryFinalDependencyCyclesKeepEveryModuleAndReport(t *testing.T) {
 	}
 }
 
-func TestRegistryFinalBindingResolvesConfiguredCapabilityGraph(t *testing.T) {
+func TestRegistryFinalProvidersResolveConfiguredCapabilityGraph(t *testing.T) {
 	r := NewRegistry(
 		finalDeclaredModule(finalManifest("client", `,"requires":[{"capability":"example.reader","range":"^1"}]`)),
 		finalDeclaredModule(finalManifest("first", `,"provides":[{"capability":"example.reader","version":"1.1"}]`)),
 		finalDeclaredModule(finalManifest("second", `,"provides":[{"capability":"example.reader","version":"2.0"}]`)),
 	)
-	if !errs.Is(r.Err(), "core.module.ambiguous_capability") {
+	if !errs.Is(r.Err(), "core.capability.ambiguous") {
 		t.Fatal("ambiguous providers were accepted without config")
 	}
 	app := newFinalApp()
 	app.cfg = finalConfig{selections: map[string]string{"example.reader": "first"}}
 	Bind(app, r)
+	r.Providers(app.MakeConfig())
 	if err := r.Err(); err != nil {
 		t.Fatalf("configured version was not selected: %v", err)
 	}

@@ -2,7 +2,7 @@
 
 `module` holds one application's installed modules and extension contributions.
 The descriptor and registry interfaces are defined by ADR-19 decision 4, amended
-by ADR-20. The package imports no mechanism or delivery package.
+by ADR-20 and ADR-21. The package imports no mechanism or delivery package.
 
 A package constructs its usual descriptor with `module.New(manifestJSON,
 providers...)`. The manifest is schema 2. Construction does not run providers,
@@ -13,9 +13,22 @@ the registry retains that concrete value and its optional interfaces.
 ## Boot
 
 The generated application bootstrap constructs `NewRegistry(Modules()...)`,
-loads host configuration, and calls `Bind(app, registry)`. It checks `Err()`
-before provider configuration or registration. The same provider instances are
-used for `Configurer.Configure`, `Register`, and `Boot`.
+loads host configuration, calls `Bind(app, registry)`, and passes the result of
+`registry.Providers(cfg)` to Goravel. That method reads `core.capabilities` as
+`map[string]any` with string values or `map[string]string`, selects whole
+providers, removes unavailable integrations to a fixpoint, and runs
+`Configurer.Configure` once on the surviving provider instances. The same
+instances proceed to `Register` and `Boot`. Selection and configuration errors
+are retained by `Err()` and `Finalize()`; no provider is returned on error.
+Repeated calls return a copy of the first result without reconfiguring.
+
+An omitted provider contributes no routes, settings, or other extension items;
+its concrete module remains installed with its lifecycle interfaces. Providers
+with optional integrations implement `Integration.Integrates`; every listed
+capability must have an optional manifest requirement. A provider that uses a
+capability bound by another provider in its own module must declare that
+requirement too, so a selected replacement is checked against its range.
+Configurers must not change the selected `core.capabilities` map.
 
 Providers obtain their owner-scoped registrar with `module.For(app, key)` and
 contribute through the typed extension points. The registry validates point

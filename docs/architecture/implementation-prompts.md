@@ -101,9 +101,12 @@ remains anywhere.
 Step 5, module kernel cutover (absorbs old steps 6, 7, 12, 13), may be several PRs on
 release/v0.N, released together with the four companion PRs:
 - module/manifest (schema 2 only, stdlib) and the JSON Schema generated from the Go type.
-- module.New, Module, Configurer, Registry, NewRegistry, Bind, Of, For, Doctors and the
-  lifecycle interfaces exactly as ADR-19 decision 4. Capability validation in
-  NewRegistry/Finalize. protected manifest flag.
+- module.New, Module, Configurer, Registry, NewRegistry, Bind, Of, For and the
+  lifecycle interfaces exactly as ADR-19 decision 4 (no Doctors: ADR-20 R2). Capability
+  validation and provider selection exactly as ADR-21: Registry.Providers(cfg),
+  module.Integration, the provider as the unit of selection, the core.capability.*
+  codes and its eleven regression cases; delete EnabledProviders, OptionalProvider,
+  ValidateProviders, ValidateRuntimeRequirements. protected manifest flag.
 - Every extension point of ADR-19 decision 7 with its final item type, in its final
   package (create contracts/security, contracts/settings, contracts/entitlement,
   contracts/audit, contracts/notify, contracts/search, jobs, events, i18n with only the
@@ -111,7 +114,11 @@ release/v0.N, released together with the four companion PRs:
   core.subjects. testing/fakes.App with a fresh registry per test.
 - Runtime readers use module.Of(app) and fail closed (ADR-19 decision 5). Nothing in
   module, kernel/extension or subjects panics after Finalize; no process mutex.
-- Generated bootstrap/app.go: NewRegistry, Bind, Finalize. Tooling (internal/apppackages,
+- Every ruling of ADR-22 (module.Range, manifest.CheckKey/CheckGroup, CoreVersion, CheckManifests,
+  Registry.Observe and the lock's observed facts, the owner-bound Configurer view, module.SensitiveContext,
+  security.Availability, database.DemoSeeders and RetainedData, contracts/tenancy.StorePurges, C-6 and G-2
+  as amended) and its "Deleted in step 5" list.
+- Generated bootstrap/app.go exactly as ADR-22 R21: NewRegistry, Bind, Providers(cfg), Finalize. Tooling (internal/apppackages,
   catalogue checks, new-package) reads and writes schema 2: coordinate with C1 and C2.
 - Copy the business contracts listed in migration-plan.md step 5 to
   docs/contracts-staging/<package>/ as .go.txt with a README naming the owner, then
@@ -133,7 +140,9 @@ R-12, R-08, R-13, R-15, R-06. ADR-05, ADR-06, ADR-15, ADR-18. Run with P-X1, P-X
     warning and an explicit production switch. Delete the five old security bindings and
     interfaces, the access.* and directory.account_links contracts, the permission SQL in
     authz, support/qr, IsSecurityBinding/IsNeutralBinding, identity id ranges and the
-    featuretest sign-in flows (they move to defender).
+    featuretest sign-in flows (they move to defender). Defender binds each of the four
+    ports in its own provider that binds nothing else (ADR-21); add an integration test
+    that selects a fake security.identity while defender keeps security.permissions.
 15. contracts/tenancy (Stores, Tenants), contracts/units (ADR-18), database.Scoped,
     Installation, Owned (column tenant_id), Tx, Keyset, InUnit, UnitFilter; single-store
     default; core runs scoped migrations; Scope.Unit from units.Directory.Resolve. Fakes

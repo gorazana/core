@@ -30,9 +30,9 @@ go run ./cmd/gorazana testbench test ./testing/fixtures/fakeauth
 go run ./cmd/gorazana testbench test ../tenancy
 ```
 
-The module key is `fakeauth`, its default group is `identity`, and `Module()`
-returns a regular core descriptor. Its portable manifest declares
-`"ui": {"react": []}` and the following bindings:
+The module key is `fakeauth`, and `Module()` returns a `module.New` descriptor.
+Its schema-2 manifest requires core `^0.8.0`, declares no UI pages, and advertises
+the following capabilities at interface version `1.0`:
 
 | Binding | Fixture capability |
 | --- | --- |
@@ -100,14 +100,19 @@ password invalidates its earlier identity claims.
 
 ## Permission catalogues
 
-Landlord seeding records definitions without authorizing anyone. Tests grant
+Landlord seeding takes an explicit owner and final `security.Permission` items,
+validates the complete batch, and records definitions without authorizing anyone. Tests grant
 individual named abilities with `Grant`; there is no allow-all administrator.
 The landlord catalogue capability lets normal core permission seeders and the
 workspace shell run without an identity provider's SQL schema.
 
 Tenant installation accepts only names and owners declared in the registered
-tenant catalogue. `InstallRegistered` reads `module.Current().TenantPermissionList()`
-by default. A unit test can set `Fixture.Registered` before concurrent use.
+tenant catalogue. The provider binds its owning application before use;
+`InstallRegistered` reads that application's `module.Of(app)` registry through
+`security.Declarations` by default. `TenantOnly` (the zero value) and `Everywhere`
+enter the tenant catalogue; `InstallationOnly` does not. Missing or invalid
+registries return an error without installing or granting permissions. A unit
+test can set `Fixture.Registered` before concurrent use.
 Installation is idempotent; `grantOwner=true` grants only that tenant's owner.
 Pruning removes the selected module's definitions and grants in one realm.
 The `fakeauth`, `access`, and `tenancy` catalogues are protected from pruning.

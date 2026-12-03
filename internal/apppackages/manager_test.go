@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	"github.com/gorazana/core/console/moduletools/catalogue"
+	"github.com/gorazana/core/internal/packageownership"
 )
 
 func TestPackageSpecifications(t *testing.T) {
@@ -45,7 +46,7 @@ func TestAddDefenderDoesNotInstallTenancy(t *testing.T) {
 			if err := Add(f.options(), []string{input}); err != nil {
 				t.Fatal(err)
 			}
-			state, err := readState(f.app)
+			state, err := packageownership.Read(f.app)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -93,7 +94,7 @@ func TestAddResolvesDependenciesAndPublishesWritableSources(t *testing.T) {
 	if string(raw) != "export default 'tenancy'\n" {
 		t.Fatalf("cache source changed: %q", raw)
 	}
-	state, err := readState(f.app)
+	state, err := packageownership.Read(f.app)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -282,7 +283,7 @@ func TestAddKeepsVerifiedSourceWhenMigrationFails(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "installed; migration failed") {
 		t.Fatalf("wrong migration failure semantics: %v", err)
 	}
-	state, err := readState(f.app)
+	state, err := packageownership.Read(f.app)
 	if err != nil || len(state.Packages) != 1 {
 		t.Fatalf("verified installation was rolled back: %#v, %v", state, err)
 	}
