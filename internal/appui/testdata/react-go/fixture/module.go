@@ -56,7 +56,7 @@ func (provider) Boot(app foundation.Application) {
 }
 
 func permissions() []security.Permission {
-	return []security.Permission{{Name: ViewPermission, Label: Key + ".permissions.records_view", Installation: true}}
+	return []security.Permission{{Name: ViewPermission, Label: Key + ".permissions.records_view", Available: security.InstallationOnly}}
 }
 
 // MustRegisterPermissions refuses to boot the fixture without its real Gate ability.

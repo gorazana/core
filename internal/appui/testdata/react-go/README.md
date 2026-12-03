@@ -2,11 +2,18 @@
 
 The five described-module source files below are copied without changes from
 the published UI Step-5 checkpoint
-`19ebe1e602eae7bd7668a6541a9989454bdd5bd0`. The embedded `module.json` declares
+`15a08f8cbd4a24dce795f45ae18b31e5da51ca85`. The embedded `module.json` declares
 schema 2 and Core `^0.8.0`. The provider registers its route, page, permission
 declaration and translations through the owning application's registry. The
 host test reads those registered pages through `ui.Pages.ByOwner`; its existing
 DTO, route, schema and named-variant assertions are retained.
+
+Following ADR-22 R24, the permission uses
+`Available: security.InstallationOnly`. The historical fixture declared this
+permission only in the installation catalogue; `Everywhere` would broaden its
+availability. The upstream regression requires the exact `InstallationOnly`
+value. The copied permission name, label, Gate and ordinary grant flow are
+unchanged.
 
 The kit contracts and both `go.mod` files remain byte-identical to the earlier
 UI installation candidate `b216d7202cede706406aff8d38e17519a9f546e6`. Their Core
@@ -18,18 +25,24 @@ This is the A4 copied-fixture slice. C3 owns the generated host and bootstrap,
 the contract generator's old `module.UIInputs` calls, copied installer inputs,
 coherent module pins and the exact published-Core compile leg. The existing
 `current` and `v0.7.0` host test cases remain unchanged pending that work. Full
-generated-host verification is therefore pending. At this slice's base
-`734efc0ad702ec888ada9b145aad24c3017b4205`, the bounded `current` case fails while
-compiling the copied fixture: the base has the old `module.New` and
+generated-host verification is therefore pending. The initial pre-R24 bounded
+`current` case failed against this slice's base
+`734efc0ad702ec888ada9b145aad24c3017b4205` while compiling the copied fixture:
+the base has the old `module.New` and
 `authz.RegisterPermissions` signatures and lacks `module.For` and `uihttp.Of`.
 
-The copied fixture builds with Go `1.26.11` against the published Core source
+The initial copied fixture at Core
+`09a875d45593da6a8ce924ee69656057e11574ce` built with Go `1.26.11` against the published Core source
 checkpoint `f707e3a1c2d8c59fc9f8a5a530fb0e86d3a7b38a` using an external modfile.
-An isolated check of the changed host-test registration setup also passes
-through `ui.Compile` and page lookup against that source. These checks do not
+An isolated check of the changed host-test registration setup also passed
+through `ui.Compile` and page lookup against that source. These are historical,
+pre-R24 checks: that published Core source still exposes the replaced permission
+field and cannot verify the `Available` conversion. Fresh Go execution requires
+B4's published R24 contract; complete host acceptance requires C3's composed
+bootstrap and dependency target. The historical checks do not
 establish generated-host, public Git installation, browser or cohort
 acceptance. The
-[upstream Step-5 regressions](https://github.com/gorazana/ui-react/blob/19ebe1e602eae7bd7668a6541a9989454bdd5bd0/fixtures/described-module/module_test.go)
+[upstream Step-5 regressions](https://github.com/gorazana/ui-react/blob/15a08f8cbd4a24dce795f45ae18b31e5da51ca85/fixtures/described-module/module_test.go)
 exercise the real manifest, app-bound registration, Gate, UI and data consumers.
 
 After the composed host test is restored, set `GORAZANA_UI_HOST_EXPORT` to an
@@ -41,7 +54,7 @@ interfaces or a fake npm package: install the actual built and packed kit at the
 composed checkpoint, then use the application Vite plugin and strict TypeScript
 configuration to check the consumer.
 
-Step-5 scope: https://github.com/gorazana/ui-react/blob/19ebe1e602eae7bd7668a6541a9989454bdd5bd0/docs/phase4/A4-STEP5.md
+Step-5 scope: https://github.com/gorazana/ui-react/blob/15a08f8cbd4a24dce795f45ae18b31e5da51ca85/docs/phase4/A4-STEP5.md
 
 ## Retained kit contracts and dependency files
 
@@ -56,12 +69,12 @@ Source: `b216d7202cede706406aff8d38e17519a9f546e6`.
 
 ## Step-5 described-module source
 
-Source: `19ebe1e602eae7bd7668a6541a9989454bdd5bd0`.
+Source: `15a08f8cbd4a24dce795f45ae18b31e5da51ca85`.
 
 | Local path | Upstream path | Git blob |
 | --- | --- | --- |
 | `fixture/descriptions.go` | `fixtures/described-module/descriptions.go` | `10f4e9c408916601e94d06a13e3b65ed4b775a19` |
 | `fixture/records.go` | `fixtures/described-module/records.go` | `51af70cf7a8b78a31e076a82818656e5b9427c99` |
-| `fixture/module.go` | `fixtures/described-module/module.go` | `f14cdbe4dc6c884614b00b81a8815f726aae12bf` |
+| `fixture/module.go` | `fixtures/described-module/module.go` | `6d289956f757da7e45cc32cbac51d85e00cb71b4` |
 | `fixture/module.json` | `fixtures/described-module/module.json` | `11ac2f0a12b3f1017690ed8d0346cdd07eb357e5` |
 | `fixture/resources/lang/en.json` | `fixtures/described-module/resources/lang/en.json` | `0506961aecc52ffc716ad46bf7ce1c6fd0680410` |
