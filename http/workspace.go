@@ -21,7 +21,7 @@ import (
 )
 
 // HomeAbility opens the workspace home launcher.
-const HomeAbility = "access.dashboard.view"
+const HomeAbility = "core.home.view"
 
 // WorkspacePageOptions describes one page rendered inside the workspace shell.
 type WorkspacePageOptions struct {
