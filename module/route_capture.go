@@ -196,7 +196,7 @@ func (r *Registry) RouteOwner(method, pattern string) (string, error) {
 		return "", unavailable()
 	}
 	s := r.frozen.Load()
-	if s == nil || s.err != nil {
+	if s == nil || r.Err() != nil {
 		return "", unavailable()
 	}
 	key := routeKey(method, pattern)
