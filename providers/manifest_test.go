@@ -1,0 +1,35 @@
+package providers
+
+import (
+	"bytes"
+	"reflect"
+	"testing"
+
+	"github.com/gorazana/core/module/manifest"
+)
+
+func TestCoreManifestPreservesPublishedInfrastructureOwnership(t *testing.T) {
+	m, err := manifest.Decode(bytes.NewReader(moduleManifest))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m.Key != "core" || m.Package != "github.com/gorazana/core" || m.Version != "0.8.0" || !m.Protected {
+		t.Fatalf("core identity = %#v", m)
+	}
+	if !reflect.DeepEqual(m.Storage.Installation, []string{"sessions", "workspace_pins", "workspace_visits", "workspace_settings"}) {
+		t.Fatalf("installation inventory = %#v", m.Storage.Installation)
+	}
+	if !reflect.DeepEqual(m.Storage.Scoped, []string{"member_workspace_pins", "member_workspace_visits", "member_workspace_settings"}) {
+		t.Fatalf("scoped inventory = %#v", m.Storage.Scoped)
+	}
+	want := map[string]bool{"core.modules": true, "core.subjects": true, "read_sources.registry": true, "workspace.registry": true, "workspace.service": true, "workspace.preferences": true}
+	for _, capability := range m.Provides {
+		if !want[capability.Capability] || capability.Version != (manifest.APIVersion{Major: 1}) {
+			t.Fatalf("unexpected capability = %#v", capability)
+		}
+		delete(want, capability.Capability)
+	}
+	if len(want) != 0 || len(m.Requires) != 0 {
+		t.Fatalf("missing capabilities = %#v; requirements = %#v", want, m.Requires)
+	}
+}

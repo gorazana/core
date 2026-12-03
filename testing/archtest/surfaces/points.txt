@@ -1,8 +1,10 @@
 core.audit
 core.body_limits
 core.commands
+core.events
 core.features
 core.lang
+core.listeners
 core.middleware
 core.migrations
 core.migrations.scoped
@@ -15,6 +17,7 @@ core.routes
 core.search
 core.seeders
 core.sensitive_keys
+core.settings
 core.subjects
 core.ui.help
 core.ui.pages
