@@ -143,7 +143,7 @@ func TestHelpArticleLocaleAndTranslationUseTheOwningApplication(t *testing.T) {
 			firstBody, otherBody := articleFiles(), articleFiles()
 			otherBody.FS = fstest.MapFS{"en.md": {Data: []byte("# Other\nOther application body")}, "fr.md": {Data: []byte("# Autre\nAutre application")}}
 			for _, entry := range []struct {
-				f helpFixture
+				f    helpFixture
 				body fs.FS
 			}{{first, firstBody}, {second, otherBody}} {
 				ui.Help.Add(module.For(entry.f.app, "files"), ui.HelpItem{Key: "files.intro", Title: "files.intro_title", Body: entry.body})
@@ -327,7 +327,7 @@ func articleFiles() *articleFS {
 
 type articleLocaleResolver struct {
 	resolve func(context.Context) string
-	calls int
+	calls   int
 }
 
 func (r *articleLocaleResolver) Resolve(ctx context.Context) contracts.Regional {
@@ -347,8 +347,8 @@ func (t articleTranslator) Text(ctx context.Context, key string, _ map[string]an
 
 type helpArticleRequest struct {
 	helpPageRequest
-	key string
-	locale string
+	key      string
+	locale   string
 	accepted string
 }
 
@@ -377,7 +377,7 @@ type helpArticleContext struct {
 	request helpArticleRequest
 }
 
-func (c helpArticleContext) Context() context.Context { return c.base }
+func (c helpArticleContext) Context() context.Context              { return c.base }
 func (c helpArticleContext) Request() contractshttp.ContextRequest { return c.request }
 
 func articleRequest(t *testing.T, key string) (helpArticleContext, *helpPageResponse) {

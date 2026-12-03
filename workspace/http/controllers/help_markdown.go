@@ -14,7 +14,7 @@ import (
 // helpDocument holds the existing bounded, escaped Markdown output only.
 type helpDocument struct {
 	HTML string
-	TOC []corehttp.HelpHeadingView
+	TOC  []corehttp.HelpHeadingView
 }
 
 var helpMarkdownLink = regexp.MustCompile(`\[([^\]\n]{1,200})\]\(([^\s)]{1,1000})\)`)
