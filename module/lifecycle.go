@@ -2,9 +2,77 @@ package module
 
 import (
 	"context"
+	"fmt"
+	"reflect"
+	"slices"
 
+	"github.com/goravel/framework/contracts/config"
+
+	"github.com/gorazana/core/kernel/errs"
 	"github.com/gorazana/core/kernel/scope"
 )
+
+// SensitiveContext declares samples of private context key types. The method
+// is static: it must not read configuration or resolve application services.
+type SensitiveContext interface {
+	SensitiveContextKeys() []any
+}
+
+func (r *Registry) prepareSensitiveContext(plan *providerPlan, cfg config.Config) {
+	var names []string
+	for _, declaration := range plan.orderedProviders() {
+		provider, ok := declaration.provider.(SensitiveContext)
+		if !ok {
+			continue
+		}
+		problem := func(cause error) {
+			plan.issues = append(plan.issues, capabilityIssue(declaration.owner, declaration.index, "",
+				errs.New(errs.Invalid, "core.module.sensitive_key", "core.module.sensitive_key"),
+				map[string]string{"module": declaration.owner, "provider": fmt.Sprintf("%T", declaration.provider)}, cause))
+		}
+		keys, err := providerSensitiveKeys(provider)
+		if err != nil {
+			problem(err)
+			continue
+		}
+		for _, key := range keys {
+			typ := reflect.TypeOf(key)
+			if nilValue(key) || typ.Name() == "" || typ.PkgPath() == "" {
+				problem(nil)
+				continue
+			}
+			names = append(names, typ.PkgPath()+"."+typ.Name())
+		}
+	}
+	if len(plan.issues) != 0 {
+		return
+	}
+	if err := writeContextExclusions(cfg, names); err != nil {
+		plan.issues = append(plan.issues, selectionIssue{index: -1,
+			err: bootProblem("core.module.invalid_provider", "logging exclusions could not be configured", err)})
+	}
+}
+
+func providerSensitiveKeys(provider SensitiveContext) (keys []any, err error) {
+	defer func() {
+		if value := recover(); value != nil {
+			err = recoveredProviderError(value, "sensitive context declaration panicked")
+		}
+	}()
+	return slices.Clone(provider.SensitiveContextKeys()), nil
+}
+
+func writeContextExclusions(cfg config.Config, names []string) (err error) {
+	defer func() {
+		if value := recover(); value != nil {
+			err = recoveredProviderError(value, "logging exclusions could not be configured")
+		}
+	}()
+	keys := append(slices.Clone(cfg.GetStringSlice("logging.context.exclude")), names...)
+	slices.Sort(keys)
+	cfg.Add("logging.context.exclude", slices.Compact(keys))
+	return nil
+}
 
 // Installer is implemented by a Module with an installation hook.
 type Installer interface {

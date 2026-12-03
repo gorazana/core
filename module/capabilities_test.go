@@ -1,10 +1,12 @@
 package module
 
 import (
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 
+	frameworkconfig "github.com/goravel/framework/config"
 	"github.com/goravel/framework/contracts/config"
 	"github.com/gorazana/core/kernel/errs"
 )
@@ -14,7 +16,12 @@ type finalConfig struct {
 	selections map[string]string
 }
 
-func (c finalConfig) Get(string, ...any) any { return c.selections }
+func (c finalConfig) Get(key string, defaults ...any) any {
+	if key == "core.capabilities" {
+		return c.selections
+	}
+	return c.Config.Get(key, defaults...)
+}
 
 func TestRegistryFinalCapabilityErrorsAreCompleteAndStable(t *testing.T) {
 	r := NewRegistry(
@@ -94,7 +101,7 @@ func TestRegistryFinalProvidersResolveConfiguredCapabilityGraph(t *testing.T) {
 		t.Fatal("ambiguous providers were accepted without config")
 	}
 	app := newFinalApp()
-	app.cfg = finalConfig{selections: map[string]string{"example.reader": "first"}}
+	app.cfg = finalConfig{Config: frameworkconfig.NewApplication(filepath.Join(t.TempDir(), "missing.env")), selections: map[string]string{"example.reader": "first"}}
 	Bind(app, r)
 	r.Providers(app.MakeConfig())
 	if err := r.Err(); err != nil {

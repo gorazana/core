@@ -18,7 +18,6 @@ core.routes
 core.schedule
 core.search
 core.seeders
-core.sensitive_keys
 core.settings
 core.subjects
 core.ui.help

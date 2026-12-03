@@ -53,6 +53,11 @@ func (r *Registry) Providers(cfg config.Config) []foundation.ServiceProvider {
 		return nil
 	}
 	s.configWrites = writes
+	r.prepareSensitiveContext(plan, cfg)
+	r.applyProviderPlan(plan)
+	if r.Err() != nil {
+		return nil
+	}
 	var result []foundation.ServiceProvider
 	previous := selection
 	for _, declaration := range plan.orderedProviders() {
@@ -104,9 +109,10 @@ func newConfigWrites(s *registryState, cfg config.Config) (writes *configWrites,
 		}
 	}()
 	writes = &configWrites{roots: map[string]bool{}, initial: map[string]bool{}, claims: map[string]string{}}
-	// These are all roots available to non-Core providers. Only Core can write
-	// another root, which is captured before its first registered write below.
-	roots := map[string]bool{"database": true, "auth": true, "http": true}
+	// Capture logging before the registry adds its exclusions: that internal
+	// write must not create an application-owned claim. Other roots available
+	// only to Core are captured before their first registered write below.
+	roots := map[string]bool{"database": true, "auth": true, "http": true, "logging": true}
 	for _, owner := range s.keys {
 		roots[owner] = true
 	}

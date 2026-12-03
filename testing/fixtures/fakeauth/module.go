@@ -10,7 +10,6 @@ import (
 	"github.com/gorazana/core/contracts"
 	"github.com/gorazana/core/i18n"
 	"github.com/gorazana/core/module"
-	"github.com/gorazana/core/observe"
 )
 
 // EnableEnv must equal "1" and app.env must equal "testing" before registration.
@@ -29,6 +28,10 @@ func Module() module.Module {
 // Provider registers a fixture once. Supply Fixture to use preconfigured data;
 // its zero value creates New. It refuses accidental non-test composition.
 type Provider struct{ Fixture *Fixture }
+
+var _ module.SensitiveContext = (*Provider)(nil)
+
+func (*Provider) SensitiveContextKeys() []any { return []any{identityKey{}} }
 
 func (*Provider) Relationship() binding.Relationship {
 	return binding.Relationship{
@@ -56,7 +59,6 @@ func (p *Provider) Register(app foundation.Application) {
 	}
 	registrar := module.For(app, "fakeauth")
 	i18n.Catalogues.Add(registrar, i18n.Catalogue{Namespace: "fakeauth", Files: translations})
-	observe.SensitiveKeys.Add(registrar, identityKey{})
 }
 
 func (*Provider) Boot(foundation.Application) {}

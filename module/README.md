@@ -2,7 +2,14 @@
 
 `module` holds one application's installed modules and extension contributions.
 The descriptor and registry interfaces are defined by ADR-19 decision 4, amended
-by ADR-20 and ADR-21. The package imports no mechanism or delivery package.
+by ADR-20, ADR-21 and ADR-22. The package imports no mechanism or delivery package.
+
+Providers with private context key types implement `SensitiveContext`. After
+provider selection and before any `Configure`, the registry adds only running
+providers' type names to `logging.context.exclude`, retaining the application's
+pre-set exclusions, sorting and removing duplicates. Invalid declarations are
+boot errors; no provider is returned and no Configurer runs. The registry writes
+the exclusions once without claiming that configuration on behalf of a module.
 
 A package constructs its usual descriptor with `module.New(manifestJSON,
 providers...)`. The manifest is schema 2. Construction does not run providers,

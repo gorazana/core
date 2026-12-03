@@ -10,7 +10,7 @@ core.http.route_required
 core.i18n.invalid_catalogue
 core.jobs.invalid_handler
 core.module.invalid_version
-core.observe.invalid_context_key
+core.module.sensitive_key
 core.permissions.invalid_availability
 core.scope.tenant_required
 core.service.unavailable

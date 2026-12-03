@@ -5,9 +5,12 @@ import (
 	"encoding/json"
 	"io/fs"
 	"os"
+	"path/filepath"
+	"reflect"
 	"slices"
 	"testing"
 
+	frameworkconfig "github.com/goravel/framework/config"
 	"github.com/goravel/framework/contracts/binding"
 	"github.com/goravel/framework/contracts/config"
 	"github.com/goravel/framework/contracts/foundation"
@@ -16,7 +19,6 @@ import (
 	"github.com/gorazana/core/i18n"
 	"github.com/gorazana/core/module"
 	"github.com/gorazana/core/module/manifest"
-	"github.com/gorazana/core/observe"
 	"github.com/gorazana/core/testdata/fakeauth"
 	"github.com/gorazana/core/testing/fakes"
 )
@@ -40,7 +42,7 @@ func (testConfig) UnmarshalKey(string, any) error { return nil }
 func testApplication(t *testing.T, environment string) foundation.Application {
 	t.Helper()
 	app := fakes.App(t)
-	app.Instance(binding.Config, testConfig{environment: environment})
+	app.Instance(binding.Config, testConfig{Config: frameworkconfig.NewApplication(filepath.Join(t.TempDir(), "missing.env")), environment: environment})
 	return app
 }
 
@@ -75,6 +77,19 @@ func TestProviderAndPortableManifestAgree(t *testing.T) {
 	registry := module.NewRegistry(descriptor)
 	module.Bind(app, registry)
 	provider := descriptor.Providers()[0].(*fakeauth.Provider)
+	selected := registry.Providers(app.MakeConfig())
+	if len(selected) != 1 || selected[0] != provider {
+		t.Fatalf("fixture provider was not selected: %v", registry.Err())
+	}
+	keys := provider.SensitiveContextKeys()
+	if len(keys) != 1 {
+		t.Fatalf("identity claim key was not declared sensitive: %v", keys)
+	}
+	keyType := reflect.TypeOf(keys[0])
+	keyName := keyType.PkgPath() + "." + keyType.Name()
+	if !slices.Contains(app.MakeConfig().GetStringSlice("logging.context.exclude"), keyName) {
+		t.Fatal("identity exclusion was not configured before Register")
+	}
 	provider.Register(app)
 	provider.Boot(app)
 	for _, key := range provider.Relationship().Bindings {
@@ -117,8 +132,5 @@ func TestProviderAndPortableManifestAgree(t *testing.T) {
 	}
 	if _, err := fs.ReadFile(catalogues[0].Files, "en.json"); err != nil {
 		t.Fatalf("fixture translations unavailable: %v", err)
-	}
-	if keys := observe.SensitiveKeys.ByOwner(registry, "fakeauth"); len(keys) != 1 {
-		t.Fatalf("identity claim key was not declared sensitive: %v", keys)
 	}
 }

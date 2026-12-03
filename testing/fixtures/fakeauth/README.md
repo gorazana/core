@@ -100,6 +100,12 @@ password invalidates its earlier identity claims.
 
 ## Permission catalogues
 
+The provider declares its private identity context key through
+`module.SensitiveContext`. Call `registry.Providers(app.MakeConfig())` before
+provider registration, so the registry installs the log exclusion before any
+fixture or application provider can log with context. The declaration resolves
+no service and reads no configuration.
+
 Landlord seeding takes an explicit owner and final `security.Permission` items,
 validates the complete batch, and records definitions without authorizing anyone. Tests grant
 individual named abilities with `Grant`; there is no allow-all administrator.

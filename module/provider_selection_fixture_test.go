@@ -3,9 +3,11 @@ package module_test
 import (
 	"context"
 	"encoding/json"
+	"path/filepath"
 	"slices"
 	"testing"
 
+	frameworkconfig "github.com/goravel/framework/config"
 	"github.com/goravel/framework/contracts/binding"
 	"github.com/goravel/framework/contracts/config"
 	"github.com/goravel/framework/contracts/foundation"
@@ -27,10 +29,7 @@ func (c *selectionConfig) Get(key string, defaults ...any) any {
 	if key == "core.capabilities" {
 		return c.value
 	}
-	if len(defaults) != 0 {
-		return defaults[0]
-	}
-	return nil
+	return c.Config.Get(key, defaults...)
 }
 
 func (c *selectionConfig) Add(key string, value any) {
@@ -38,6 +37,8 @@ func (c *selectionConfig) Add(key string, value any) {
 		c.value = value
 	} else if key == "core" {
 		c.value = value.(map[string]any)["capabilities"]
+	} else {
+		c.Config.Add(key, value)
 	}
 }
 
@@ -129,7 +130,7 @@ func selectionRequires(capability, constraint string, optional bool) manifest.Re
 func selectionApp(t *testing.T, r *module.Registry, value any) (foundation.Application, config.Config) {
 	t.Helper()
 	app := fakes.App(t)
-	cfg := &selectionConfig{value: value}
+	cfg := &selectionConfig{Config: frameworkconfig.NewApplication(filepath.Join(t.TempDir(), "missing.env")), value: value}
 	app.Instance(binding.Config, cfg)
 	module.Bind(app, r)
 	return app, app.MakeConfig()
