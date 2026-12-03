@@ -35,7 +35,7 @@ func TestUpgradePackageManifestConvertsOnlyAtV080(t *testing.T) {
 	if err != nil || m.Package != "github.com/gorazana/inventory" || m.Core != "^0.8.2" {
 		t.Fatalf("final manifest: %+v, %v", m, err)
 	}
-	if len(m.Provides) != 1 || m.Provides[0].Capability != "inventory.controller" || m.Provides[0].Version != "1.0" {
+	if len(m.Provides) != 1 || m.Provides[0].Capability != "inventory.controller" || m.Provides[0].Version != (manifest.APIVersion{Major: 1}) {
 		t.Fatalf("own contract conversion: %+v", m.Provides)
 	}
 	var want strings.Builder

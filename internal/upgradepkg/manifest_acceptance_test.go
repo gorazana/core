@@ -94,7 +94,7 @@ func TestManifestAcceptanceHistoricalOwnAndReservedCapabilities(t *testing.T) {
 			if got.Schema != 2 || got.Key != "billing" || got.Package != "example.test/billing" || got.Version != "19.6.0" || got.Core != "^0.8.0" {
 				t.Fatalf("converted identity/release = %#v", got)
 			}
-			wantProvides := []currentmanifest.Capability{{Capability: "billing.invoices", Version: "1.0"}}
+			wantProvides := []currentmanifest.Capability{{Capability: "billing.invoices", Version: currentmanifest.APIVersion{Major: 1}}}
 			wantRequires := []currentmanifest.Requirement{{Capability: "core.clock", Range: "^7"}}
 			if !reflect.DeepEqual(got.Provides, wantProvides) || !reflect.DeepEqual(got.Requires, wantRequires) {
 				t.Fatalf("capabilities = provides %#v, requires %#v; want %#v, %#v", got.Provides, got.Requires, wantProvides, wantRequires)
@@ -146,7 +146,7 @@ func TestManifestAcceptanceCanonicalRequirements(t *testing.T) {
 			plan, err := acceptancePlan(t, source, opts)
 			got := acceptanceDecodeCurrent(t, acceptanceOneEdit(t, source, plan, err))
 			wantRequires := []currentmanifest.Requirement{{Capability: tc.capability, Range: tc.versionRange}}
-			wantProvides := []currentmanifest.Capability{{Capability: "billing.invoices", Version: "1.0"}}
+			wantProvides := []currentmanifest.Capability{{Capability: "billing.invoices", Version: currentmanifest.APIVersion{Major: 1}}}
 			if !reflect.DeepEqual(got.Requires, wantRequires) || !reflect.DeepEqual(got.Provides, wantProvides) {
 				t.Fatalf("canonical capabilities = provides %#v, requires %#v; want %#v, %#v", got.Provides, got.Requires, wantProvides, wantRequires)
 			}
@@ -224,7 +224,7 @@ func TestManifestAcceptanceMissingAuthorityOnlyBlocksDependentConversion(t *test
 	source.Data = []byte(input)
 	plan, err = acceptancePlan(t, source, opts)
 	got := acceptanceDecodeCurrent(t, acceptanceOneEdit(t, source, plan, err))
-	if len(got.Requires) != 0 || !reflect.DeepEqual(got.Provides, []currentmanifest.Capability{{Capability: "billing.invoices", Version: "1.0"}}) {
+	if len(got.Requires) != 0 || !reflect.DeepEqual(got.Provides, []currentmanifest.Capability{{Capability: "billing.invoices", Version: currentmanifest.APIVersion{Major: 1}}}) {
 		t.Fatalf("own capability conversion without external authority = %#v", got)
 	}
 }
@@ -256,7 +256,7 @@ func TestManifestAcceptanceRangeOnlyRetainsHistoricalAndCurrentMetadata(t *testi
 			}
 			if tc.name == "already-current" {
 				got := acceptanceDecodeCurrent(t, after)
-				if len(got.Provides) != 1 || got.Provides[0].Version != "3.7" || len(got.Requires) != 1 || got.Requires[0].Range != ">=5.6 <6" || !got.Requires[0].Optional {
+				if len(got.Provides) != 1 || got.Provides[0].Version != (currentmanifest.APIVersion{Major: 3, Minor: 7}) || len(got.Requires) != 1 || got.Requires[0].Range != ">=5.6 <6" || !got.Requires[0].Optional {
 					t.Fatalf("schema-2 capability declarations changed: %#v", got)
 				}
 			}
