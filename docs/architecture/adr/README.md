@@ -23,3 +23,4 @@ One short record per significant choice of the phase 1 review. Status of all rec
 | [17](17-stability.md) | Public surface snapshot; breaking changes batched into v1.0.0 (superseded by the owner's "No legacy" decision and ADR-19 rev. 2) |
 | [18](18-units.md) | Tenant is the only isolation wall; organisations, departments and teams are units inside it |
 | [19](19-phase-b-shapes.md) | Phase B shapes built directly in final form: `kernel/extension` in L0, `KeyRule`, final module API, runtime-error boundary, every point in its final package, A-1 peers and A-5 pairs |
+| [20](20-step5-and-ports-rulings.md) | Rulings for step 5 and the ports: permission point name, boot-free store inspection, Version and purge, target data in the manifest, route rules, historical capability versions, event keys, settings types, H-5, request host, unit expansion |
