@@ -123,7 +123,7 @@ func TestDocumentationRemovalProcess(t *testing.T) {
 			return module.EnabledProviders(providers)
 		})
 	})
-	if featuretest.ModuleInstalled("access") {
+	if featuretest.ModuleInstalled(app, "access") {
 		if _, err := facades.Resolve[corecontracts.TenantPermissionInstaller](corecontracts.TenantPermissionsBinding); err != nil {
 			t.Fatalf("tenant permission capability disappeared with optional Documentation: %v", err)
 		}

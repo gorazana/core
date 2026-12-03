@@ -25,7 +25,7 @@ func TestBrowserFixture(t *testing.T) {
 		t.Skip("server invocation")
 	}
 	app := fixture(t)
-	hasDefender := featuretest.ModuleInstalled("access")
+	hasDefender := featuretest.ModuleInstalled(app, "access")
 	entry := "/"
 	if hasDefender {
 		entry = "/login"
@@ -81,9 +81,9 @@ func TestBrowserFixture(t *testing.T) {
 		}
 	}
 
-	if hasDefender && featuretest.ModuleInstalled("tenancy") {
+	if hasDefender && featuretest.ModuleInstalled(app, "tenancy") {
 		featuretest.SeedBrowserTenant(t, app)
-		if featuretest.ModuleInstalled("directory") {
+		if featuretest.ModuleInstalled(app, "directory") {
 			tenant := featuretest.New(t, app.MakeRoute(), featuretest.BrowserTenantHost)
 			tenant.Login(featuretest.BrowserOwnerEmail, featuretest.BrowserPassword)
 			tenant.Send("GET", "/directory", nil, "", "text/html", 200)
@@ -91,7 +91,7 @@ func TestBrowserFixture(t *testing.T) {
 	}
 
 	checkModuleRegistryBootAndMigrationLifecycle(t, app)
-	if featuretest.ModuleInstalled("tenancy") {
+	if featuretest.ModuleInstalled(app, "tenancy") {
 		checkTenantRegistryForeignKeyOrder(t, app)
 	}
 }
@@ -101,7 +101,7 @@ func TestBrowserServer(t *testing.T) {
 		t.Skip("started only by Playwright")
 	}
 	app := fixture(t)
-	if featuretest.ModuleInstalled("access") && featuretest.ModuleInstalled("tenancy") {
+	if featuretest.ModuleInstalled(app, "access") && featuretest.ModuleInstalled(app, "tenancy") {
 		featuretest.SeedBrowserTenant(t, app)
 	}
 	featuretest.ServeBrowserFixture(t, app)
