@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/gorazana/core/internal/corecompat"
+	"golang.org/x/mod/module"
 	"golang.org/x/mod/semver"
 )
 
@@ -81,6 +82,13 @@ func (r Rule) validate() error {
 	}
 	switch r.Kind {
 	case "remove":
+		if r.Symbol == "*" {
+			if module.CheckImportPath(r.Package) != nil || strings.Contains(r.Package, "...") || r.Change != "package "+r.Package+": removed" {
+				return fmt.Errorf("rule %q must describe removal of one exact import path", r.ID)
+			}
+		} else if strings.Contains(r.Symbol, "*") || strings.HasPrefix(r.Change, "package ") && strings.HasSuffix(r.Change, ": removed") {
+			return fmt.Errorf("rule %q must use symbol * for a whole-package removal", r.ID)
+		}
 	case "call-rewrite":
 		if r.Package != "github.com/gorazana/core/http" || r.Symbol != "CorrelationID" || r.Replacement != "scope.From(ctx).Correlation" {
 			return fmt.Errorf("rule %q requires an unsupported call rewrite", r.ID)

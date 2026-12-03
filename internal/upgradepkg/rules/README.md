@@ -8,6 +8,12 @@ order so an older third-party package can apply every intervening release.
 
 The CLI currently executes the exact `http.CorrelationID(ctx)` call rewrite.
 `remove` records identify references that need the linked manual migration.
+For a removed package, set `kind` to `remove`, `package` to the exact Go import
+path, `symbol` to `*`, and `change` to `package <import path>: removed`. The
+planner reports each matching import at its path literal, including blank, dot,
+aliased and unused imports. The import and its side effects stay in place for
+manual migration. Each removed subpackage needs its own record.
+
 Unsupported rule kinds fail explicitly; replacement text is not executable code.
 
 Release tables land together with the API removals they cover. An empty catalog
