@@ -16,6 +16,9 @@ import (
 // "_" is a LIKE wildcard and module keys may contain it, so the prefix is
 // escaped: purging "pay_roll" must not match "payXroll.runs".
 func OwnedBy(column string, purge module.PurgeRequest) (string, []any) {
+	if purge.Module == "" {
+		return "1 = 0", nil
+	}
 	if purge.ExactNames {
 		return exactNames(column, purge)
 	}
@@ -94,6 +97,9 @@ func tableOn(query contractsorm.Query, physical string) (bool, error) {
 // OwnedApp is OwnedBy for launcher app keys, which are "<module>" or
 // "<module>-…" (core/module ownership rules), plus the exact recorded names.
 func OwnedApp(column string, purge module.PurgeRequest) (string, []any) {
+	if purge.Module == "" {
+		return "1 = 0", nil
+	}
 	if purge.ExactNames {
 		return exactNames(column, purge)
 	}

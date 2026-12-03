@@ -27,7 +27,7 @@ func TestHelpPageListsAuthorizedItemsAndKeepsSemanticRouteKeys(t *testing.T) {
 	f.addRoute("files", "files.document", "files.documents.show", "/files/{id}", &pipeline.RouteRule{AnyActor: true})
 	f.addRoute("files", "files.secret", "files.secret.index", "/secret", &pipeline.RouteRule{Permission: "files.secret.view"})
 	ui.Help.Add(module.For(f.app, "files"),
-		ui.HelpItem{Key: "files.intro", Title: "files.intro_title", Body: fstest.MapFS{"en.md": {Data: []byte("Private article bytes are not list props")}}},
+		ui.HelpItem{Key: "files.intro", Title: "files.intro_title", Body: fstest.MapFS{"en.md": {Data: []byte("Private article bytes are not list props")}, "fr.md": {Data: []byte("Le contenu privé ne figure pas dans la liste")}}},
 		ui.HelpItem{Key: "files.document", Title: "files.document_title", Route: "files.document"},
 		ui.HelpItem{Key: "files.secret", Title: "Hidden", Route: "files.secret"},
 	)
@@ -40,7 +40,9 @@ func TestHelpPageListsAuthorizedItemsAndKeepsSemanticRouteKeys(t *testing.T) {
 		}
 		return nil
 	})
-	gate.Define("files.secret.view", func(context.Context, map[string]any) contractsaccess.Response { return frameworkaccess.NewAllowResponse() })
+	gate.Define("files.secret.view", func(context.Context, map[string]any) contractsaccess.Response {
+		return frameworkaccess.NewAllowResponse()
+	})
 	f.app.Instance(binding.Gate, gate)
 	f.finalize(t)
 	controller := helpPageController(t, f)

@@ -7,11 +7,12 @@ import (
 	"github.com/gorazana/core/kernel/errs"
 )
 
-// Length validates a string setting by counting Unicode code points after
-// trimming surrounding whitespace. Bounds are inclusive; max is 1–2000.
+// Length validates the number of Unicode code points after trimming surrounding
+// whitespace. It does not change the supplied value or its stored spelling.
+// Bounds require 1 <= max <= 2000 and 0 <= min <= max.
 func Length(min, max int) func(value any) error {
 	return func(value any) error {
-		if min < 0 || min > max || max < 1 || max > 2000 {
+		if max < 1 || max > 2000 || min < 0 || min > max {
 			return errs.New(errs.Invalid, "core.settings.invalid_bound", "")
 		}
 		text, ok := value.(string)

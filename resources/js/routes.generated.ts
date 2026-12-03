@@ -20,6 +20,7 @@ export const routes = {
       store: route<never, 'post'>('core.workspace.arrange.store', 'post', '/workspace/arrange'),
     },
     help: {
+      article: route<'key', 'get'>('core.workspace.help.article', 'get', '/api/help/articles/{key}'),
       index: route<never, 'get'>('core.workspace.help.index', 'get', '/help'),
     },
     home: route<never, 'get'>('core.workspace.home', 'get', '/dashboard'),

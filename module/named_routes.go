@@ -84,7 +84,7 @@ func (r *Registry) NamedRoutes() ([]NamedRoute, error) {
 		return nil, unavailable()
 	}
 	s := r.frozen.Load()
-	if s == nil || s.err != nil {
+	if s == nil || r.Err() != nil {
 		return nil, unavailable()
 	}
 	named := make([]NamedRoute, 0, len(s.named))
@@ -102,7 +102,7 @@ func (r *Registry) NamedRoute(name string) (NamedRoute, error) {
 		return NamedRoute{}, unavailable()
 	}
 	s := r.frozen.Load()
-	if s == nil || s.err != nil {
+	if s == nil || r.Err() != nil {
 		return NamedRoute{}, unavailable()
 	}
 	named, ok := s.named[name]

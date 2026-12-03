@@ -6,7 +6,6 @@ import type { HelpSearchView } from '@core/types/generated'
 import { EmptyState } from '../EmptyState'
 import { SearchField } from '../SearchField/SearchField'
 import { useSearchRequest } from '../SearchPicker/useSearchRequest'
-import { HelpFeedback } from './HelpFeedback'
 import { Drawer } from '../Drawer'
 import { Button } from '../Button'
 import { Callout } from '../Callout'
@@ -75,11 +74,8 @@ export function HelpPanel() {
         }}>{item.label}</button>)}</div>
       <div id={`${id}-panel`} role="tabpanel" aria-labelledby={`${id}-${tab}`} tabIndex={0}>
         {help.articleLoading ? <Skeleton rows={['full', 'full', 'medium', 'full', 'short']} label={t('core.help_loading')} /> : help.articleError ? <div><Callout role="alert" tone="warning" message={t('core.help_article_unavailable')} /><Button label={t('core.help_retry')} onClick={help.retryArticle} /></div> : help.article ? <article className="ui-help-article">
-          <p>{help.article.summary}</p>
           {help.article.toc.length > 0 && <nav aria-label={t('core.help_contents')}><ul>{help.article.toc.filter((heading, index) => index !== 0 || heading.level !== 1).map(item => <li key={item.id}><a href={`#${id}-article-${item.id}`}>{item.text}</a></li>)}</ul></nav>}
           <HelpArticleContent omitTitle idPrefix={`${id}-article-`} html={help.article.html} />
-          {help.article.guides.map(guide => <Button key={guide.key} label={guide.title} disabled={help.busy} onClick={() => { void help.start(guide.key) }} />)}
-          <HelpFeedback key={help.article.key} article={help.article.key} initial={help.article.feedback} />
         </article> : tab === 'start' ? <>
           {stored && <Button label={t('core.help_resume')} emphasis="solid" disabled={help.busy} onClick={() => { void help.resume() }} />}
           <ChecklistCard />

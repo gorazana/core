@@ -30,9 +30,9 @@ func TestHelpUsesTheTargetRouteDecision(t *testing.T) {
 	for _, tc := range []struct {
 		name                                  string
 		rule                                  *pipeline.RouteRule
-		noRoute, anonymous, allow, beforeDeny   bool
+		noRoute, anonymous, allow, beforeDeny bool
 		want                                  bool
-		wantBefore, wantPermission             int
+		wantBefore, wantPermission            int
 	}{
 		{name: "content for authenticated actor", noRoute: true, want: true},
 		{name: "content hidden from anonymous actor", noRoute: true, anonymous: true},
@@ -50,7 +50,7 @@ func TestHelpUsesTheTargetRouteDecision(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newHelpFixture(t)
-			item := ui.HelpItem{Key: "files.account", Title: "files.account_title", Body: fstest.MapFS{"en.md": {Data: []byte("Original content")}}}
+			item := ui.HelpItem{Key: "files.account", Title: "files.account_title", Body: fstest.MapFS{"en.md": {Data: []byte("Original content")}, "fr.md": {Data: []byte("Contenu original")}}}
 			if !tc.noRoute {
 				item.Route = "auth.account"
 				f.addRoute("files", "auth.account", "files.account.show", "/account", tc.rule)
@@ -115,12 +115,16 @@ func TestHelpFailuresRemainTypedAndHidePartialContent(t *testing.T) {
 			case "Gate panic":
 				gate := frameworkaccess.NewGate(t.Context())
 				gate.Before(func(context.Context, string, map[string]any) contractsaccess.Response { panic(cause) })
-				gate.Define("files.admin.view", func(context.Context, map[string]any) contractsaccess.Response { return frameworkaccess.NewAllowResponse() })
+				gate.Define("files.admin.view", func(context.Context, map[string]any) contractsaccess.Response {
+					return frameworkaccess.NewAllowResponse()
+				})
 				f.app.Instance(binding.Gate, gate)
 			case "route key":
 				ui.Help.Add(module.For(f.app, "files"), ui.HelpItem{Key: "files.unknown", Route: "files.missing"})
 				gate := frameworkaccess.NewGate(t.Context())
-				gate.Define("files.admin.view", func(context.Context, map[string]any) contractsaccess.Response { return frameworkaccess.NewAllowResponse() })
+				gate.Define("files.admin.view", func(context.Context, map[string]any) contractsaccess.Response {
+					return frameworkaccess.NewAllowResponse()
+				})
 				f.app.Instance(binding.Gate, gate)
 			}
 			if failure != "unfinished" {
@@ -211,7 +215,9 @@ type helpEntitlements struct {
 	disabled string
 }
 
-func (e helpEntitlements) ModuleEnabled(_ context.Context, owner string) bool { return owner != e.disabled }
+func (e helpEntitlements) ModuleEnabled(_ context.Context, owner string) bool {
+	return owner != e.disabled
+}
 
 func TestHelpUsesItsApplicationAndCurrentRoutePermission(t *testing.T) {
 	previous := framework.App

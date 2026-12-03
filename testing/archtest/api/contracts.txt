@@ -197,7 +197,6 @@ const TenantDatabaseProviderBinding untyped string = "tenancy.database"
 const TenantDirectoryBinding untyped string = "tenancy.directory"
 const TenantIdentitiesBinding untyped string = "tenancy.identities"
 const TenantLicensingBinding untyped string = "tenancy.licensing"
-const TenantModulePurgesBinding untyped string = "tenancy.module_purges"
 const TenantOperationsBinding untyped string = "tenancy.operations"
 const TenantPermissionsBinding untyped string = "security.tenant_permissions"
 const TenantRestoresBinding untyped string = "tenancy.restores"
@@ -717,18 +716,6 @@ field MessagesInboxResult.Items []github.com/gorazana/core/contracts.MessageInbo
 field ModuleInfo.Enhances []string
 field ModuleInfo.Key string
 field ModuleInfo.Requires []string
-field ModulePurge.AcceptUninspected []string
-field ModulePurge.ExactNames bool
-field ModulePurge.Files bool
-field ModulePurge.Module string
-field ModulePurge.Names []string
-field ModulePurge.TenantMigrations []string
-field ModulePurge.TenantTables []string
-field ModulePurger.Files bool
-field ModulePurger.Key string
-field ModulePurger.Label string
-field ModulePurger.Landlord func(ctx context.Context, purge github.com/gorazana/core/contracts.ModulePurge, apply bool) (int64, error)
-field ModulePurger.Tenant func(ctx context.Context, purge github.com/gorazana/core/contracts.ModulePurge, apply bool) (int64, error)
 field Notice.DedupeKey string
 field Notice.Evidence *github.com/gorazana/core/contracts.NotificationEvidence
 field Notice.Params map[string]string
@@ -1000,24 +987,6 @@ field TenantOwnerSummary.ID uint
 field TenantOwnerSummary.Name string
 field TenantOwnerSummary.PasswordChangeRequired bool
 field TenantOwnerSummary.Status string
-field TenantPurgeReport.Complete bool
-field TenantPurgeReport.Stores []github.com/gorazana/core/contracts.TenantPurgeStore
-field TenantPurgeReport.Tenants []github.com/gorazana/core/contracts.TenantPurgeTenant
-field TenantPurgeReport.Uninspected []string
-field TenantPurgeStore.Connection string
-field TenantPurgeStore.Copies []string
-field TenantPurgeStore.Dropped []string
-field TenantPurgeStore.Failed error
-field TenantPurgeStore.Rows map[string]int64
-field TenantPurgeStore.Shared bool
-field TenantPurgeTenant.Blocked string
-field TenantPurgeTenant.Connection string
-field TenantPurgeTenant.Failed error
-field TenantPurgeTenant.Name string
-field TenantPurgeTenant.Rows map[string]int64
-field TenantPurgeTenant.Shared bool
-field TenantPurgeTenant.Status string
-field TenantPurgeTenant.TenantID uint
 field TenantRestoreMarker.OperationID string
 field TenantRestoreMarker.Table string
 field TenantRestoreRequest.ActorID uint
@@ -1206,8 +1175,6 @@ field-order MessagesInboxCounts: Messages, Drafts, Sent
 field-order MessagesInboxQuery: Folder, Before, Limit
 field-order MessagesInboxResult: Items, HasMore
 field-order ModuleInfo: Key, Requires, Enhances
-field-order ModulePurge: Module, Names, ExactNames, TenantTables, TenantMigrations, Files, AcceptUninspected
-field-order ModulePurger: Key, Label, Files, Landlord, Tenant
 field-order Notice: Evidence, Type, Recipients, Params, DedupeKey, Source, SendAt
 field-order NotificationChannelResult: UserID, Channel, Status, Reason
 field-order NotificationEvidence: Membership, Resource, Revision, Occurrence
@@ -1269,9 +1236,6 @@ field-order TenantLicence: TenantID, Name, Slug, Status, TierCode, Licence, Star
 field-order TenantMigration: Signature, Tables, Up
 field-order TenantOwnerInput: Name, Email, Password
 field-order TenantOwnerSummary: ID, Name, Email, Status, PasswordChangeRequired
-field-order TenantPurgeReport: Tenants, Stores, Uninspected, Complete
-field-order TenantPurgeStore: Connection, Shared, Rows, Copies, Dropped, Failed
-field-order TenantPurgeTenant: TenantID, Name, Status, Connection, Shared, Rows, Blocked, Failed
 field-order TenantRestoreMarker: Table, OperationID
 field-order TenantRestoreRequest: OperationID, ActorID, TenantID, ConfirmReplace, Recovery
 field-order TenantSnapshotValue: Kind, Data
@@ -1325,7 +1289,6 @@ method ConsentState.Valid() bool
 method DataValue.MarshalJSON() ([]byte, error)
 method ImportPlan.Blocking() bool
 method ImportPlan.Count(string) int
-method ModulePurge.Owns(string) bool
 method PersonalDataProvider.Handles(string) bool
 method PersonalDataProvider.Label(string) string
 method PrivacySubject.AccountID() uint
@@ -1501,8 +1464,6 @@ type MessagesInboxCounts struct
 type MessagesInboxQuery struct
 type MessagesInboxResult struct
 type ModuleInfo struct
-type ModulePurge struct
-type ModulePurger struct
 type Notice struct
 type NoticeBatch interface{CancelEach(ctx context.Context, sources []string) error; NotifyEach(ctx context.Context, notices []github.com/gorazana/core/contracts.Notice) []error}
 type NotificationChannelResult struct
@@ -1606,16 +1567,12 @@ type TenantIdentity struct
 type TenantLicence struct
 type TenantLicensing interface{ApplyLicence(ctx context.Context, tenantID uint, change github.com/gorazana/core/contracts.LicenceChange) error; Licence(ctx context.Context, tenantID uint) (github.com/gorazana/core/contracts.TenantLicence, error); Licences(ctx context.Context, tenantIDs []uint) (map[uint]github.com/gorazana/core/contracts.TenantLicence, error); Tiers(ctx context.Context) ([]github.com/gorazana/core/contracts.LicensingTier, error)}
 type TenantMigration struct
-type TenantModulePurges interface{Inspect(ctx context.Context, purge github.com/gorazana/core/contracts.ModulePurge, each func(scoped context.Context, tenantID uint) error) (github.com/gorazana/core/contracts.TenantPurgeReport, error); Purge(ctx context.Context, purge github.com/gorazana/core/contracts.ModulePurge, each func(scoped context.Context, tenantID uint) error) (github.com/gorazana/core/contracts.TenantPurgeReport, error)}
 type TenantOperations interface{EnterTenant(ctx context.Context, tenantID uint) (scoped context.Context, release func(), err error); Tenants(ctx context.Context) ([]uint, error)}
 type TenantOwnerInput struct
 type TenantOwnerInvitations interface{InvitationsAvailable(context.Context) bool; InviteOwner(context.Context, github.com/gorazana/core/contracts.TenantOwnerInput) (uint, error)}
 type TenantOwnerSummary struct
 type TenantPages interface{TenantsAfter(ctx context.Context, after uint, limit int) ([]uint, error)}
 type TenantPermissionInstaller interface{Install(ctx context.Context, definitions []github.com/gorazana/core/contracts.PermissionDefinition, grantOwner bool) (added int, err error); InstallRegistered(ctx context.Context, grantOwner bool) (added int, err error); Prunable(ctx context.Context, module string) (github.com/gorazana/core/contracts.PermissionPrune, error); Prune(ctx context.Context, module string) (github.com/gorazana/core/contracts.PermissionPrune, error)}
-type TenantPurgeReport struct
-type TenantPurgeStore struct
-type TenantPurgeTenant struct
 type TenantRestoreMarker struct
 type TenantRestoreRequest struct
 type TenantRestoreSession interface{Activate(context.Context) error; HasReceipt(context.Context, github.com/gorazana/core/contracts.TenantRestoreMarker) (bool, error); Import(context.Context, uint, github.com/gorazana/core/contracts.TenantRestoreSource, github.com/gorazana/core/contracts.TenantRestoreMarker) error; IsSuspended() bool; Remove(context.Context) error; Snapshot(context.Context, func(github.com/gorazana/core/contracts.TenantSnapshotReader) error) error; TenantID() uint}

@@ -186,13 +186,10 @@ export interface HelpHeadingView {
   level: number /* int */;
 }
 export interface HelpArticleView {
-  feedback: boolean | null;
   key: string;
   title: string;
-  summary: string;
   html: string;
   toc: HelpHeadingView[];
-  guides: HelpGuideView[];
 }
 
 //////////

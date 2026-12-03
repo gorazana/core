@@ -182,10 +182,10 @@ func runFrameworkFixture(t *testing.T, scenario string) {
 			}
 			return runners
 		}).WithCallback(func() {
-			if err := r.Finalize(); err != nil {
-				panic(err)
-			}
-		}).Create()
+		if err := r.Finalize(); err != nil {
+			panic(err)
+		}
+	}).Create()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	done := make(chan error, 1)

@@ -60,9 +60,9 @@ tenancy.database
 tenancy.directory
 tenancy.identities
 tenancy.licensing
-tenancy.module_purges
 tenancy.operations
 tenancy.platform_site
+tenancy.purges
 tenancy.restores
 tenancy.snapshots
 tenancy.urls

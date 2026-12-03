@@ -21,7 +21,7 @@ func (r *Registry) Enabled(ctx context.Context, key string) (enabled bool) {
 	if _, known := s.order[key]; !known {
 		return false
 	}
-	if s.err != nil {
+	if r.Err() != nil {
 		return false
 	}
 	if key == "core" {

@@ -14,7 +14,7 @@ const serverRoutes = {
   'auth.password_recovery': { name: 'test.auth.password_recovery', method: 'get', path: '/forgot-password' },
   'help.checklist': { name: 'test.help.checklist', method: 'get', path: '/api/help/checklist' },
   'help.guide': { name: 'test.help.guide', method: 'get', path: '/api/help/guides/{key}' },
-  'help.article': { name: 'test.help.article', method: 'get', path: '/api/help/articles/{key}' },
+  'core.help.article': { name: 'core.workspace.help.article', method: 'get', path: '/api/help/articles/{key}' },
   'help.search': { name: 'test.help.search', method: 'get', path: '/api/help/search' },
   'help.progress': { name: 'test.help.progress', method: 'post', path: '/api/help/progress' },
   'help.article_page': { name: 'test.help.article_page', method: 'get', path: '/help/{article}' },

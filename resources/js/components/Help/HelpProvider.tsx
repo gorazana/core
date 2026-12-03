@@ -329,7 +329,7 @@ function ScopedHelp({ reduceMotion, welcome, children }: { reduceMotion: boolean
     setArticleLoading(true)
     const controller = new AbortController()
     articleAbort.current = controller
-    void request<HelpArticleView>(getServerRoute('help.article')?.url({ key }), { signal: controller.signal }).then(value => {
+    void request<HelpArticleView>(getServerRoute('core.help.article')?.url({ key }), { signal: controller.signal }).then(value => {
       if (version === articleGeneration.current) setArticle(value)
     }).catch(() => { if (alive.current && version === articleGeneration.current) setArticleError(true) })
       .finally(() => { if (alive.current && version === articleGeneration.current) setArticleLoading(false) })

@@ -191,6 +191,12 @@ coordinated step 5 release.
 
 #### Help content
 
+Article clients resolve `core.help.article` to the named route
+`core.workspace.help.article` and pass `key` to `GET /api/help/articles/{key}`.
+The response contains `key`, localized `title` and `html`, and the corresponding
+`toc` and uses `Cache-Control: no-store`. Each permission check runs through the
+application’s Gate for that request. [Article contract and migration](docs/guide/upgrade-v0.8.0.md#help-content).
+
 - `./contracts.ErrHelpCheckUnauthorized: removed`. [Help content](docs/guide/upgrade-v0.8.0.md#help-content).
 - `./contracts.HelpActor: removed`. [Help content](docs/guide/upgrade-v0.8.0.md#help-content).
 - `./contracts.HelpArticle: removed`. [Help content](docs/guide/upgrade-v0.8.0.md#help-content).

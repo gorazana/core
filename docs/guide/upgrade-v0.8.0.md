@@ -691,13 +691,32 @@ choice in `ModulePlan.DemoRequested` and runs
 
 ## Help content
 
-Each module contributes `ui.HelpItem{Key, Title, Body, Route}`. Embed the
-localized markdown in `Body`. With a route, visibility follows the same
-`pipeline.RouteRule` as the request. An authenticated actor may see an item
-without a route. Use `auth.account` for content about the actor’s own
-account. Core presents articles as key, title, HTML and table of contents;
-search results provide key, title and destination. Move feedback, guide steps
-and progress checks onto the module’s own page and retain its authorization
+Contribute each article with `ui.Help.Add(module.For(app, owner), item)` during
+provider registration. Set `ui.HelpItem.Body` to the filesystem containing
+the original `en.md` and `fr.md` at its root. Both files must be nonempty and
+at most 64 KiB each. A nil body represents an item without an article.
+The established renderer uses French for a locale beginning with `fr` and
+English otherwise. It renders the selected Markdown and builds the table of
+contents from that same body.
+
+| Article client contract | Value |
+| --- | --- |
+| Semantic route key | `core.help.article` |
+| Named route | `core.workspace.help.article` |
+| Request | `GET /api/help/articles/{key}`, with the registered article key in the `key` path parameter |
+| JSON response | `HelpArticleView` with `key`, `title`, `html` and `toc`. Each heading has `id`, `text` and `level`. An article without headings returns `toc: []`. |
+| Cache policy | `Cache-Control: no-store` |
+
+Use `item.Route` for the semantic route the article describes. A routed item
+inherits that route’s `pipeline.RouteRule`. Permission checks use the owning
+application’s Gate, including its `Before` callbacks, for each request.
+Search visibility or an earlier successful fetch grants no access to a later
+request. An unknown or denied article returns 404. A route-free item is
+visible to authenticated actors while its owner is enabled. Use `auth.account`
+for articles about the actor’s own account.
+
+Search results contain the key, title and destination. Move feedback, guides
+and progress checks onto the owning module’s page and retain its authorization
 and state-transition tests.
 
 ## Setting values

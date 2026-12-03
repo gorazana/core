@@ -110,17 +110,24 @@ describe('shared Help', () => {
     expect(input).toHaveValue(''); expect(input).toHaveFocus()
     expect(screen.queryByText('Stale result')).not.toBeInTheDocument()
   })
-  it('opens authorized article content and saves boolean feedback, with a normal link fallback', async () => {
+  it('opens the four-field article via its published semantic route and key parameter', async () => {
     await act(async () => { mount() })
     expect(screen.getByText('Invite someone')).toBeVisible()
-    fetcher.mockImplementationOnce(() => response({ key: 'access.invitation', title: 'Invitation help', summary: 'An explanation.', html: '<p>Safe server copy.</p>', toc: [], guides: [] }))
+    const article = {
+      key: 'access.invitation', title: 'Invitation help',
+      html: '<h2 id="section-1">Invitations</h2><p>Safe server copy.</p>',
+      toc: [{ id: 'section-1', text: 'Invitations', level: 2 }],
+    }
+    fetcher.mockImplementationOnce(() => response(article))
     const link = screen.getByRole('link', { name: 'Learn how' })
     expect(link).toHaveAttribute('href', '/help/access.invitation')
     await act(async () => { fireEvent.click(link) })
+    expect(fetcher.mock.calls.at(-1)?.[0]).toBe('/api/help/articles/access.invitation')
     expect(screen.getByText('Safe server copy.')).toBeVisible()
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Yes' })) })
-    expect(screen.getByRole('button', { name: 'Yes' })).toHaveAttribute('aria-pressed', 'true')
-    expect(JSON.parse(fetcher.mock.calls.find(([, init]) => init?.method === 'POST')![1]!.body as string)).toMatchObject({ kind: 'article', state: 'read', feedback: true })
+    const heading = screen.getByRole('heading', { name: 'Invitations' })
+    expect(screen.getByRole('link', { name: 'Invitations' })).toHaveAttribute('href', '#' + heading.id)
+    expect(screen.queryByRole('button', { name: 'Yes' })).not.toBeInTheDocument()
+    expect(fetcher.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false)
   })
   it('opens on F1 but leaves editable and composition shortcuts alone', async () => {
     mount(); await screen.findByText('Invite someone')
@@ -236,7 +243,7 @@ it('ignores stale article responses after closing and returns focus to the Help 
   fetcher.mockImplementationOnce(() => new Promise(done => { resolve = done }))
   const link = screen.getByRole('link', { name: 'Learn how' }); link.focus(); fireEvent.click(link)
   fireEvent.click(await screen.findByRole('link', { name: 'Close' }))
-  await act(async () => { resolve(new Response(JSON.stringify({ key: 'access.invitation', title: 'Old article', summary: '', html: '<p>Old copy</p>', toc: [], guides: [] }))) })
+  await act(async () => { resolve(new Response(JSON.stringify({ key: 'access.invitation', title: 'Old article', html: '<p>Old copy</p>', toc: [] }))) })
   expect(screen.queryByText('Old copy')).not.toBeInTheDocument(); expect(link).toHaveFocus()
 })
 it('applies system reduced motion and removes its listener on unmount', async () => {
@@ -346,7 +353,7 @@ it.each([
   expect(signal?.aborted).toBe(true)
   expect(screen.getByRole('tab', { name: selected })).toHaveAttribute('aria-selected', 'true')
   expect(screen.queryByText('Loading Help…')).not.toBeInTheDocument()
-  await act(async () => { resolve(new Response(JSON.stringify({ key: 'access.invitation', title: 'Stale article', summary: '', html: '<p>Late article content</p>', toc: [], guides: [] }))) })
+  await act(async () => { resolve(new Response(JSON.stringify({ key: 'access.invitation', title: 'Stale article', html: '<p>Late article content</p>', toc: [] }))) })
   expect(screen.queryByText('Late article content')).not.toBeInTheDocument()
 })
 it.each(['ArrowRight', 'End', 'Home', 'Pointer'])('leaves failed article state through %s tab selection', async key => {
@@ -397,7 +404,7 @@ it('retries the same article after a failed load without writing read progress',
   let failed = true
   fetcher.mockImplementation((url, init) => {
     expect(init?.method).not.toBe('POST')
-    if (String(url).includes('/articles/')) return response({key:'access.invitation',title:'Invitation article',summary:'Guide',html:'<h1 id="section-1">Invitation article</h1><p>Article details</p>',toc:[],guides:[],feedback:false},failed?503:200)
+    if (String(url).includes('/articles/')) return response({key:'access.invitation',title:'Invitation article',html:'<h1 id="section-1">Invitation article</h1><p>Article details</p>',toc:[]},failed?503:200)
     return response(checklist)
   })
   mount()
@@ -406,7 +413,7 @@ it('retries the same article after a failed load without writing read progress',
   failed = false
   fireEvent.click(retry)
   expect(await screen.findByText('Article details')).toBeVisible()
-  expect(screen.getByRole('button',{name:'No'})).toHaveAttribute('aria-pressed','true')
+  expect(screen.queryByRole('button', { name: 'No' })).not.toBeInTheDocument()
   expect(fetcher.mock.calls.filter(([url]) => String(url).includes('/articles/access.invitation'))).toHaveLength(2)
 })
 

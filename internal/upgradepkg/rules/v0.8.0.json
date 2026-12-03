@@ -1797,7 +1797,7 @@
       "package": "github.com/gorazana/core/contracts",
       "symbol": "HelpActor",
       "change": "./contracts.HelpActor: removed",
-      "replacement": "For core help, declare ui.HelpItem.Route and evaluate its pipeline.RouteRule for the actual authenticated actor. A route-free item is visible to every authenticated actor. Keep any richer audience logic on a module-owned page.",
+      "replacement": "For core help, declare ui.HelpItem.Route and let each article request evaluate the target pipeline.RouteRule for that actor, including the owning application Gate’s Before callbacks for permissions. A route-free item is visible to every authenticated actor. Keep any richer audience logic on a module-owned page.",
       "guide": "docs/guide/upgrade-v0.8.0.md#help-content",
       "step": 5
     },
@@ -1807,7 +1807,7 @@
       "package": "github.com/gorazana/core/contracts",
       "symbol": "HelpArticle",
       "change": "./contracts.HelpArticle: removed",
-      "replacement": "Declare ui.HelpItem{Key, Title, Body, Route} in the module provider and add it to ui.Help with module.For(app, owner). Embed the article markdown in Body.",
+      "replacement": "Declare ui.HelpItem{Key, Title, Body, Route} in the module provider and add it to ui.Help with module.For(app, owner). Set Body to the filesystem containing the original, nonempty en.md and fr.md at its root, each at most 64 KiB. A nil Body declares an item without an article.",
       "guide": "docs/guide/upgrade-v0.8.0.md#help-content",
       "step": 5
     },
@@ -1817,7 +1817,7 @@
       "package": "github.com/gorazana/core/contracts",
       "symbol": "HelpAudience",
       "change": "./contracts.HelpAudience: removed",
-      "replacement": "For core help, declare ui.HelpItem.Route and evaluate its pipeline.RouteRule for the actual authenticated actor. A route-free item is visible to every authenticated actor. Keep any richer audience logic on a module-owned page.",
+      "replacement": "For core help, declare ui.HelpItem.Route and let each article request evaluate the target pipeline.RouteRule for that actor, including the owning application Gate’s Before callbacks for permissions. A route-free item is visible to every authenticated actor. Keep any richer audience logic on a module-owned page.",
       "guide": "docs/guide/upgrade-v0.8.0.md#help-content",
       "step": 5
     },
@@ -1827,7 +1827,7 @@
       "package": "github.com/gorazana/core/contracts",
       "symbol": "HelpDefinitions",
       "change": "./contracts.HelpDefinitions: removed",
-      "replacement": "Declare ui.HelpItem{Key, Title, Body, Route} in the module provider and add it to ui.Help with module.For(app, owner). Embed the article markdown in Body.",
+      "replacement": "Declare ui.HelpItem{Key, Title, Body, Route} in the module provider and add it to ui.Help with module.For(app, owner). Set Body to the filesystem containing the original, nonempty en.md and fr.md at its root, each at most 64 KiB. A nil Body declares an item without an article.",
       "guide": "docs/guide/upgrade-v0.8.0.md#help-content",
       "step": 5
     },
@@ -1847,7 +1847,7 @@
       "package": "github.com/gorazana/core/contracts",
       "symbol": "HelpMember",
       "change": "./contracts.HelpMember: removed",
-      "replacement": "For core help, declare ui.HelpItem.Route and evaluate its pipeline.RouteRule for the actual authenticated actor. A route-free item is visible to every authenticated actor. Keep any richer audience logic on a module-owned page.",
+      "replacement": "For core help, declare ui.HelpItem.Route and let each article request evaluate the target pipeline.RouteRule for that actor, including the owning application Gate’s Before callbacks for permissions. A route-free item is visible to every authenticated actor. Keep any richer audience logic on a module-owned page.",
       "guide": "docs/guide/upgrade-v0.8.0.md#help-content",
       "step": 5
     },
@@ -1857,7 +1857,7 @@
       "package": "github.com/gorazana/core/contracts",
       "symbol": "HelpPlatformOperator",
       "change": "./contracts.HelpPlatformOperator: removed",
-      "replacement": "For core help, declare ui.HelpItem.Route and evaluate its pipeline.RouteRule for the actual authenticated actor. A route-free item is visible to every authenticated actor. Keep any richer audience logic on a module-owned page.",
+      "replacement": "For core help, declare ui.HelpItem.Route and let each article request evaluate the target pipeline.RouteRule for that actor, including the owning application Gate’s Before callbacks for permissions. A route-free item is visible to every authenticated actor. Keep any richer audience logic on a module-owned page.",
       "guide": "docs/guide/upgrade-v0.8.0.md#help-content",
       "step": 5
     },
@@ -1867,7 +1867,7 @@
       "package": "github.com/gorazana/core/contracts",
       "symbol": "HelpReader",
       "change": "./contracts.HelpReader: removed",
-      "replacement": "Read application-bound ui.Help content with route authorization, or use the workspace help presentation. Remove the old dynamic help reader binding. Business-specific readers belong to the responsible module.",
+      "replacement": "Resolve semantic key core.help.article to named route core.workspace.help.article. Request GET /api/help/articles/{key} with the article key. Render the returned HelpArticleView and honor Cache-Control: no-store. Each request rechecks the item’s visibility. Remove the old dynamic help reader binding. Business-specific readers belong to the responsible module.",
       "guide": "docs/guide/upgrade-v0.8.0.md#help-content",
       "step": 5
     },
@@ -1877,7 +1877,7 @@
       "package": "github.com/gorazana/core/contracts",
       "symbol": "HelpReaderBinding",
       "change": "./contracts.HelpReaderBinding: removed",
-      "replacement": "Read application-bound ui.Help content with route authorization, or use the workspace help presentation. Remove the old dynamic help reader binding. Business-specific readers belong to the responsible module.",
+      "replacement": "Resolve semantic key core.help.article to named route core.workspace.help.article. Request GET /api/help/articles/{key} with the article key. Render the returned HelpArticleView and honor Cache-Control: no-store. Each request rechecks the item’s visibility. Remove the old dynamic help reader binding. Business-specific readers belong to the responsible module.",
       "guide": "docs/guide/upgrade-v0.8.0.md#help-content",
       "step": 5
     },
@@ -1887,7 +1887,7 @@
       "package": "github.com/gorazana/core/contracts",
       "symbol": "HelpRealmAny",
       "change": "./contracts.HelpRealmAny: removed",
-      "replacement": "For core help, declare ui.HelpItem.Route and evaluate its pipeline.RouteRule for the actual authenticated actor. A route-free item is visible to every authenticated actor. Keep any richer audience logic on a module-owned page.",
+      "replacement": "For core help, declare ui.HelpItem.Route and let each article request evaluate the target pipeline.RouteRule for that actor, including the owning application Gate’s Before callbacks for permissions. A route-free item is visible to every authenticated actor. Keep any richer audience logic on a module-owned page.",
       "guide": "docs/guide/upgrade-v0.8.0.md#help-content",
       "step": 5
     },
@@ -1897,7 +1897,7 @@
       "package": "github.com/gorazana/core/contracts",
       "symbol": "HelpRealmPlatform",
       "change": "./contracts.HelpRealmPlatform: removed",
-      "replacement": "For core help, declare ui.HelpItem.Route and evaluate its pipeline.RouteRule for the actual authenticated actor. A route-free item is visible to every authenticated actor. Keep any richer audience logic on a module-owned page.",
+      "replacement": "For core help, declare ui.HelpItem.Route and let each article request evaluate the target pipeline.RouteRule for that actor, including the owning application Gate’s Before callbacks for permissions. A route-free item is visible to every authenticated actor. Keep any richer audience logic on a module-owned page.",
       "guide": "docs/guide/upgrade-v0.8.0.md#help-content",
       "step": 5
     },
@@ -1907,7 +1907,7 @@
       "package": "github.com/gorazana/core/contracts",
       "symbol": "HelpRealmTenant",
       "change": "./contracts.HelpRealmTenant: removed",
-      "replacement": "For core help, declare ui.HelpItem.Route and evaluate its pipeline.RouteRule for the actual authenticated actor. A route-free item is visible to every authenticated actor. Keep any richer audience logic on a module-owned page.",
+      "replacement": "For core help, declare ui.HelpItem.Route and let each article request evaluate the target pipeline.RouteRule for that actor, including the owning application Gate’s Before callbacks for permissions. A route-free item is visible to every authenticated actor. Keep any richer audience logic on a module-owned page.",
       "guide": "docs/guide/upgrade-v0.8.0.md#help-content",
       "step": 5
     },
@@ -1917,7 +1917,7 @@
       "package": "github.com/gorazana/core/contracts",
       "symbol": "HelpRegistry",
       "change": "./contracts.HelpRegistry: removed",
-      "replacement": "Declare ui.HelpItem{Key, Title, Body, Route} in the module provider and add it to ui.Help with module.For(app, owner). Embed the article markdown in Body.",
+      "replacement": "Declare ui.HelpItem{Key, Title, Body, Route} in the module provider and add it to ui.Help with module.For(app, owner). Set Body to the filesystem containing the original, nonempty en.md and fr.md at its root, each at most 64 KiB. A nil Body declares an item without an article.",
       "guide": "docs/guide/upgrade-v0.8.0.md#help-content",
       "step": 5
     },
@@ -1927,7 +1927,7 @@
       "package": "github.com/gorazana/core/contracts",
       "symbol": "HelpRegistryBinding",
       "change": "./contracts.HelpRegistryBinding: removed",
-      "replacement": "Declare ui.HelpItem{Key, Title, Body, Route} in the module provider and add it to ui.Help with module.For(app, owner). Embed the article markdown in Body.",
+      "replacement": "Declare ui.HelpItem{Key, Title, Body, Route} in the module provider and add it to ui.Help with module.For(app, owner). Set Body to the filesystem containing the original, nonempty en.md and fr.md at its root, each at most 64 KiB. A nil Body declares an item without an article.",
       "guide": "docs/guide/upgrade-v0.8.0.md#help-content",
       "step": 5
     },
@@ -1957,7 +1957,7 @@
       "package": "github.com/gorazana/core/contracts",
       "symbol": "HelpTenantAdmin",
       "change": "./contracts.HelpTenantAdmin: removed",
-      "replacement": "For core help, declare ui.HelpItem.Route and evaluate its pipeline.RouteRule for the actual authenticated actor. A route-free item is visible to every authenticated actor. Keep any richer audience logic on a module-owned page.",
+      "replacement": "For core help, declare ui.HelpItem.Route and let each article request evaluate the target pipeline.RouteRule for that actor, including the owning application Gate’s Before callbacks for permissions. A route-free item is visible to every authenticated actor. Keep any richer audience logic on a module-owned page.",
       "guide": "docs/guide/upgrade-v0.8.0.md#help-content",
       "step": 5
     },
@@ -2027,7 +2027,7 @@
       "package": "github.com/gorazana/core/contracts",
       "symbol": "NewHelpActor",
       "change": "./contracts.NewHelpActor: removed",
-      "replacement": "For core help, declare ui.HelpItem.Route and evaluate its pipeline.RouteRule for the actual authenticated actor. A route-free item is visible to every authenticated actor. Keep any richer audience logic on a module-owned page.",
+      "replacement": "For core help, declare ui.HelpItem.Route and let each article request evaluate the target pipeline.RouteRule for that actor, including the owning application Gate’s Before callbacks for permissions. A route-free item is visible to every authenticated actor. Keep any richer audience logic on a module-owned page.",
       "guide": "docs/guide/upgrade-v0.8.0.md#help-content",
       "step": 5
     },
@@ -2277,7 +2277,7 @@
       "package": "github.com/gorazana/core/http",
       "symbol": "HelpArticleView.Feedback",
       "change": "./http.HelpArticleView.Feedback: removed",
-      "replacement": "Move feedback, guide steps and completion state onto a module-owned page. Render Core’s HelpArticleView using its Key, Title, HTML and TOC fields.",
+      "replacement": "Move feedback, guide steps and completion state onto a module-owned page. Render Core’s HelpArticleView from key, title, html and toc. Each toc entry has id, text and level. Fetch each article with the core.help.article route and its key path parameter.",
       "guide": "docs/guide/upgrade-v0.8.0.md#help-content",
       "step": 5
     },
@@ -2287,7 +2287,7 @@
       "package": "github.com/gorazana/core/http",
       "symbol": "HelpArticleView.Guides",
       "change": "./http.HelpArticleView.Guides: removed",
-      "replacement": "Move feedback, guide steps and completion state onto a module-owned page. Render Core’s HelpArticleView using its Key, Title, HTML and TOC fields.",
+      "replacement": "Move feedback, guide steps and completion state onto a module-owned page. Render Core’s HelpArticleView from key, title, html and toc. Each toc entry has id, text and level. Fetch each article with the core.help.article route and its key path parameter.",
       "guide": "docs/guide/upgrade-v0.8.0.md#help-content",
       "step": 5
     },
@@ -2307,7 +2307,7 @@
       "package": "github.com/gorazana/core/http",
       "symbol": "HelpChecklistView",
       "change": "./http.HelpChecklistView: removed",
-      "replacement": "Move feedback, guide steps and completion state onto a module-owned page. Render Core’s HelpArticleView using its Key, Title, HTML and TOC fields.",
+      "replacement": "Move feedback, guide steps and completion state onto a module-owned page. Render Core’s HelpArticleView from key, title, html and toc. Each toc entry has id, text and level. Fetch each article with the core.help.article route and its key path parameter.",
       "guide": "docs/guide/upgrade-v0.8.0.md#help-content",
       "step": 5
     },
@@ -2317,7 +2317,7 @@
       "package": "github.com/gorazana/core/http",
       "symbol": "HelpGuideView",
       "change": "./http.HelpGuideView: removed",
-      "replacement": "Move feedback, guide steps and completion state onto a module-owned page. Render Core’s HelpArticleView using its Key, Title, HTML and TOC fields.",
+      "replacement": "Move feedback, guide steps and completion state onto a module-owned page. Render Core’s HelpArticleView from key, title, html and toc. Each toc entry has id, text and level. Fetch each article with the core.help.article route and its key path parameter.",
       "guide": "docs/guide/upgrade-v0.8.0.md#help-content",
       "step": 5
     },
@@ -2327,7 +2327,7 @@
       "package": "github.com/gorazana/core/http",
       "symbol": "HelpProgressView",
       "change": "./http.HelpProgressView: removed",
-      "replacement": "Move feedback, guide steps and completion state onto a module-owned page. Render Core’s HelpArticleView using its Key, Title, HTML and TOC fields.",
+      "replacement": "Move feedback, guide steps and completion state onto a module-owned page. Render Core’s HelpArticleView from key, title, html and toc. Each toc entry has id, text and level. Fetch each article with the core.help.article route and its key path parameter.",
       "guide": "docs/guide/upgrade-v0.8.0.md#help-content",
       "step": 5
     },
@@ -2347,7 +2347,7 @@
       "package": "github.com/gorazana/core/http",
       "symbol": "HelpStepView",
       "change": "./http.HelpStepView: removed",
-      "replacement": "Move feedback, guide steps and completion state onto a module-owned page. Render Core’s HelpArticleView using its Key, Title, HTML and TOC fields.",
+      "replacement": "Move feedback, guide steps and completion state onto a module-owned page. Render Core’s HelpArticleView from key, title, html and toc. Each toc entry has id, text and level. Fetch each article with the core.help.article route and its key path parameter.",
       "guide": "docs/guide/upgrade-v0.8.0.md#help-content",
       "step": 5
     },
@@ -2357,7 +2357,7 @@
       "package": "github.com/gorazana/core/http",
       "symbol": "HelpTaskView",
       "change": "./http.HelpTaskView: removed",
-      "replacement": "Move feedback, guide steps and completion state onto a module-owned page. Render Core’s HelpArticleView using its Key, Title, HTML and TOC fields.",
+      "replacement": "Move feedback, guide steps and completion state onto a module-owned page. Render Core’s HelpArticleView from key, title, html and toc. Each toc entry has id, text and level. Fetch each article with the core.help.article route and its key path parameter.",
       "guide": "docs/guide/upgrade-v0.8.0.md#help-content",
       "step": 5
     },
@@ -2707,7 +2707,7 @@
       "package": "github.com/gorazana/core/module",
       "symbol": "Registry.Help",
       "change": "./module.(*Registry).Help: removed",
-      "replacement": "Contribute ui.HelpItem{Key, Title, Body, Route} through ui.Help.Add(module.For(app, owner), item). Read the point through the owning registry. If Route is set its route rule determines visibility. Put progress and checklist actions on the module’s own page.",
+      "replacement": "Contribute ui.HelpItem{Key, Title, Body, Route} through ui.Help.Add(module.For(app, owner), item). Read the point through the owning registry. If Route is set, the article endpoint rechecks its route rule for each request, including Gate Before for permissions. Put progress and checklist actions on the module’s own page.",
       "guide": "docs/guide/upgrade-v0.8.0.md#help-content",
       "step": 5
     },
@@ -2717,7 +2717,7 @@
       "package": "github.com/gorazana/core/module",
       "symbol": "Registry.HelpDefinitions",
       "change": "./module.(*Registry).HelpDefinitions: removed",
-      "replacement": "Contribute ui.HelpItem{Key, Title, Body, Route} through ui.Help.Add(module.For(app, owner), item). Read the point through the owning registry. If Route is set its route rule determines visibility. Put progress and checklist actions on the module’s own page.",
+      "replacement": "Contribute ui.HelpItem{Key, Title, Body, Route} through ui.Help.Add(module.For(app, owner), item). Read the point through the owning registry. If Route is set, the article endpoint rechecks its route rule for each request, including Gate Before for permissions. Put progress and checklist actions on the module’s own page.",
       "guide": "docs/guide/upgrade-v0.8.0.md#help-content",
       "step": 5
     },
@@ -2877,7 +2877,7 @@
       "package": "github.com/gorazana/core/module",
       "symbol": "Registry.OwnedHelpRegistry",
       "change": "./module.(*Registry).OwnedHelpRegistry: removed",
-      "replacement": "Contribute ui.HelpItem{Key, Title, Body, Route} through ui.Help.Add(module.For(app, owner), item). Read the point through the owning registry. If Route is set its route rule determines visibility. Put progress and checklist actions on the module’s own page.",
+      "replacement": "Contribute ui.HelpItem{Key, Title, Body, Route} through ui.Help.Add(module.For(app, owner), item). Read the point through the owning registry. If Route is set, the article endpoint rechecks its route rule for each request, including Gate Before for permissions. Put progress and checklist actions on the module’s own page.",
       "guide": "docs/guide/upgrade-v0.8.0.md#help-content",
       "step": 5
     },
@@ -3827,7 +3827,7 @@
       "package": "github.com/gorazana/core/module",
       "symbol": "Help",
       "change": "./module.Help: removed",
-      "replacement": "Contribute ui.HelpItem{Key, Title, Body, Route} through ui.Help.Add(module.For(app, owner), item). Read the point through the owning registry. If Route is set its route rule determines visibility. Put progress and checklist actions on the module’s own page.",
+      "replacement": "Contribute ui.HelpItem{Key, Title, Body, Route} through ui.Help.Add(module.For(app, owner), item). Read the point through the owning registry. If Route is set, the article endpoint rechecks its route rule for each request, including Gate Before for permissions. Put progress and checklist actions on the module’s own page.",
       "guide": "docs/guide/upgrade-v0.8.0.md#help-content",
       "step": 5
     },

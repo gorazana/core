@@ -76,16 +76,12 @@ func (p *CoreProvider) Register(app foundation.Application) {
 	console.Commands.Add(registrar, console.ModuleOpsCommands()...)
 	// Read through core/settings with configuration fallbacks; the Settings
 	// module lets operators and tenants change them.
-	config := app.MakeConfig()
 	settings.Definitions.Add(registrar,
 		brand.TokenDefinition(),
 		settings.Definition{Key: brand.Setting, Type: settings.TypeEnum, Options: brand.Names(), Default: brand.Default(),
 			Levels: []string{"installation", "tenant"}, Edit: "settings.branding.update"},
-		settings.Definition{Key: corehttp.TenantLabelSetting, Type: settings.TypeString, Validate: settings.Length(1, 40),
-			Default: config.GetString("app.tenant_label", "Organisation"), Levels: []string{"installation"}},
-		settings.Definition{Key: corehttp.TenantLabelPluralSetting, Type: settings.TypeString, Validate: settings.Length(1, 40),
-			Default: config.GetString("app.tenant_label_plural", "Organisations"), Levels: []string{"installation"}},
 	)
+	registerProductSettings(registrar, app.MakeConfig())
 
 	app.Singleton(contracts.ReadSourceRegistryBinding, func(foundation.Application) (any, error) { return readsource.New(), nil })
 	app.Singleton(contracts.WorkspaceRegistryBinding, func(foundation.Application) (any, error) {
