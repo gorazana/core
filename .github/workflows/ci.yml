@@ -43,7 +43,24 @@ jobs:
           go-version: '1.26.11'
       - name: Check Go formatting
         run: |
-          unformatted="$(gofmt -l internal/apppackages/*.go cmd/gorazana/*.go http/i18n*.go internal/appinit/*.go testbench/*.go module/catalogue*.go console/moduletools/catalogue/manifest.go console/moduletools/catalogue/export.go console/moduletools/catalogue/*ui*.go console/moduletools/moduleops/add.go console/moduletools/moduleops/ui_test.go console/moduletools/scaffold/manifest_generation_test.go)"
+          mapfile -d '' -t go_files < <(git ls-files -z -- \
+            ':(glob)internal/apppackages/*.go' \
+            ':(glob)cmd/gorazana/*.go' \
+            ':(glob)http/i18n*.go' \
+            ':(glob)internal/appinit/*.go' \
+            ':(glob)testbench/*.go' \
+            ':(glob)module/catalogue*.go' \
+            console/moduletools/catalogue/manifest.go \
+            console/moduletools/catalogue/export.go \
+            ':(glob)console/moduletools/catalogue/*ui*.go' \
+            console/moduletools/moduleops/add.go \
+            console/moduletools/moduleops/ui_test.go \
+            console/moduletools/scaffold/manifest_generation_test.go)
+          if (( ${#go_files[@]} == 0 )); then
+            printf '%s\n' 'No tracked Go files selected for formatting' >&2
+            exit 1
+          fi
+          unformatted="$(gofmt -l "${go_files[@]}")"
           if [ -n "$unformatted" ]; then
             printf '%s\n' "$unformatted"
             exit 1
