@@ -8,6 +8,7 @@ core.http.invalid_route_rule
 core.http.invalid_stage
 core.http.route_required
 core.i18n.invalid_catalogue
+core.module.invalid_version
 core.observe.invalid_context_key
 core.scope.tenant_required
 core.service.unavailable

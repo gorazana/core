@@ -1,12 +1,16 @@
 core.audit
 core.body_limits
 core.commands
+core.events
+core.features
 core.lang
+core.listeners
 core.middleware
 core.migrations
 core.migrations.scoped
 core.notifications
 core.paths
+core.permissions
 core.references
 core.route_rules
 core.routes
