@@ -39,7 +39,8 @@ func (r *Registry) Providers(cfg config.Config) []foundation.ServiceProvider {
 	}
 	s.providersCalled = true
 	selection := readCapabilitySelection(cfg)
-	plan := r.planProviders(selection, true)
+	r.readProviderRelationships()
+	plan := r.planProviders(selection)
 	r.applyProviderPlan(plan)
 	if r.Err() != nil {
 		return nil
@@ -72,17 +73,23 @@ func (r *Registry) Providers(cfg config.Config) []foundation.ServiceProvider {
 
 func (r *Registry) recordProviderDeclarations(owner string, providers []foundation.ServiceProvider) {
 	for index, provider := range providers {
-		if nilValue(provider) {
+		r.boot.providers = append(r.boot.providers, providerDeclaration{owner: owner, index: index, provider: provider})
+	}
+}
+
+func (r *Registry) readProviderRelationships() {
+	for i := range r.boot.providers {
+		declaration := &r.boot.providers[i]
+		if nilValue(declaration.provider) {
+			declaration.problem = errors.New("provider is nil")
 			continue
 		}
-		declaration := providerDeclaration{owner: owner, index: index, provider: provider}
-		if related, ok := provider.(foundation.ServiceProviderWithRelations); ok {
+		if related, ok := declaration.provider.(foundation.ServiceProviderWithRelations); ok {
 			relation, err := providerRelationship(related)
 			declaration.problem = err
 			declaration.bindings = slices.Clone(relation.Bindings)
 			declaration.dependencies = slices.Clone(relation.Dependencies)
 		}
-		r.boot.providers = append(r.boot.providers, declaration)
 	}
 }
 
@@ -142,6 +149,16 @@ func (r *Registry) validateRegisteredBindings() {
 	// Framework providers register after selection. Check their actual binding
 	// presence only at Finalize, without resolving any factory or service.
 	s := r.boot
+	if !s.providersCalled {
+		required := len(s.providers) != 0
+		for _, metadata := range s.manifests {
+			required = required || len(metadata.Provides) != 0
+		}
+		if required {
+			s.problems = append(s.problems, bootProblem("core.module.invalid_provider", "provider selection must run before finalization", nil))
+			return
+		}
+	}
 	if s.providersCalled && len(s.providerResult) == 0 && r.Err() != nil {
 		return // Selection failed; no module provider was allowed to register.
 	}

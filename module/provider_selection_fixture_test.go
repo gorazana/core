@@ -94,6 +94,7 @@ func selectionModule(t *testing.T, key string, provides map[string]string, requi
 	}
 	if key == "core" {
 		declaration["package"] = manifest.CorePackage
+		declaration["version"] = module.CoreVersion
 	}
 	var capabilities []map[string]string
 	for _, capability := range sortedSelectionKeys(provides) {
@@ -114,6 +115,12 @@ func selectionModule(t *testing.T, key string, provides map[string]string, requi
 		t.Fatalf("invalid selection fixture %s: %v", key, err)
 	}
 	return m
+}
+
+// selectionRegistry supplies the explicit Core descriptor used by each test app.
+func selectionRegistry(modules ...module.Module) *module.Registry {
+	core := module.New([]byte(`{"schema":2,"key":"core","package":"` + manifest.CorePackage + `","version":"` + module.CoreVersion + `","core":"^` + module.CoreVersion + `","title":"Core","summary":"Selection fixture"}`))
+	return module.NewRegistry(append([]module.Module{core}, modules...)...)
 }
 
 func sortedSelectionKeys(m map[string]string) []string {

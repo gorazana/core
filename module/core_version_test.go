@@ -22,7 +22,7 @@ func TestRegistryFinalCoreCompatibilityUsesPackageSemver(t *testing.T) {
 	} {
 		t.Run(tc.constraint, func(t *testing.T) {
 			raw := strings.Replace(string(finalManifest("alpha", "")), `"core":"^0.8"`, `"core":"`+tc.constraint+`"`, 1)
-			r := NewRegistry(New([]byte(raw)))
+			r := finalRegistry(New([]byte(raw)))
 			if (r.Err() == nil) != tc.ok {
 				t.Fatalf("core constraint %s: %v", tc.constraint, r.Err())
 			}
@@ -52,7 +52,7 @@ func TestRegistryRangeValidationUsesTheFinalParser(t *testing.T) {
 			}
 			// Decode intentionally returns no partial metadata on failure. A
 			// custom Module lets the registry itself see the malformed range.
-			r := NewRegistry(finalRangeModule{Module: base, metadata: metadata})
+			r := finalRegistry(finalRangeModule{Module: base, metadata: metadata})
 			if !errs.Is(r.Err(), "core.module.invalid_manifest") || !errs.Is(r.Err(), "core.module.invalid_range") {
 				t.Fatalf("%s parser diagnostics missing: %v", source, r.Err())
 			}

@@ -3,7 +3,6 @@ package module
 import (
 	"errors"
 	"fmt"
-	"regexp"
 	"slices"
 	"sort"
 	"sync/atomic"
@@ -29,6 +28,8 @@ type registryState struct {
 	modules         []Module
 	byKey           map[string]Module
 	manifests       map[string]manifest.Manifest
+	input           []manifest.Manifest
+	manifestSources []string
 	providers       []providerDeclaration
 	active          []bool
 	providersCalled bool
@@ -51,8 +52,6 @@ type pointValues struct {
 	items      []extension.Contribution
 }
 
-var moduleKey = regexp.MustCompile(`^[a-z][a-z0-9_]{1,31}$`)
-
 // NewRegistry validates static manifests without starting providers. The core
 // owner is always first; supplied concrete Module values retain their interfaces.
 func NewRegistry(modules ...Module) *Registry {
@@ -73,20 +72,15 @@ func NewRegistry(modules ...Module) *Registry {
 			continue
 		}
 		if d, ok := m.(*descriptor); ok && d.err != nil {
-			s.problems = append(s.problems, bootProblem("core.module.invalid_manifest", fmt.Sprintf("module[%d] has an invalid manifest", i), d.err))
-		} else if err := manifest.Validate(metadata); err != nil {
-			s.problems = append(s.problems, bootProblem("core.module.invalid_manifest", fmt.Sprintf("module[%d] %q has an invalid manifest", i, metadata.Key), err))
+			s.problems = append(s.problems, bootProblem("core.module.invalid_manifest", fmt.Sprintf("module[%d] %q (%T) has an invalid manifest", i, metadata.Key, m), d.err))
+			continue
 		}
-		for j, provider := range providers {
-			if nilValue(provider) {
-				s.problems = append(s.problems, bootProblem("core.module.invalid_provider", fmt.Sprintf("module %q provider[%d] is nil", metadata.Key, j), nil))
-			}
-		}
-		if !moduleKey.MatchString(metadata.Key) {
+		s.input = append(s.input, copyManifest(metadata))
+		s.manifestSources = append(s.manifestSources, fmt.Sprintf("module[%d] %q (%T)", i, metadata.Key, m))
+		if !registryKey(metadata.Key) {
 			continue
 		}
 		if _, exists := s.byKey[metadata.Key]; exists {
-			s.problems = append(s.problems, bootProblem("core.module.duplicate", fmt.Sprintf("duplicate module %q", metadata.Key), nil))
 			continue
 		}
 		s.byKey[metadata.Key] = m
@@ -94,10 +88,13 @@ func NewRegistry(modules ...Module) *Registry {
 		s.keys = append(s.keys, metadata.Key)
 		r.recordProviderDeclarations(metadata.Key, providers)
 	}
-	r.validateCoreVersions()
 	// Static diagnostics and ordering are provisional until Providers reads the
-	// application's selection. No Integrates or Configure method runs here.
-	r.applyProviderPlan(r.planProviders(capabilitySelection{}, false))
+	// application's selection. No provider callback runs during construction.
+	s.graph = []error{r.manifestContext(CheckManifests(s.input, nil))}
+	plan := indexCapabilities(s)
+	plan.chooseCapabilities(capabilitySelection{})
+	plan.orderModules(plan.declaredBindings())
+	s.order, s.modules = plan.order, plan.modules
 	return r
 }
 

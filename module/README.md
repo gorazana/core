@@ -2,7 +2,7 @@
 
 `module` holds one application's installed modules and extension contributions.
 The descriptor and registry interfaces are defined by ADR-19 decision 4, amended
-by ADR-20 and ADR-21. The package imports no mechanism or delivery package.
+by ADR-20, ADR-21 and ADR-22. The package imports no mechanism or delivery package.
 
 A package constructs its usual descriptor with `module.New(manifestJSON,
 providers...)`. The manifest is schema 2. Construction does not run providers,
@@ -41,11 +41,11 @@ registry. `Finalize()` checks route rules and required registered capability
 bindings, then publishes immutable state. It returns every boot problem. A
 later contribution is rejected and logged without changing the published data.
 
-Static declarations, version ranges and provider relationships are checked
-without starting services. Binding verification uses the application's binding
-inventory, never service resolution. The compiled core version for this source
-cohort is private in `core_version.go`; a breaking cohort updates it together
-with its upgrade rules.
+Static declarations and version ranges are checked before provider selection.
+Provider relationships are inspected by `Providers` without starting services.
+Binding verification uses the application's binding inventory, never service
+resolution. Each breaking cohort updates `CoreVersion` and Core's descriptor
+together with its upgrade rules.
 
 ## Version ranges
 
@@ -57,7 +57,7 @@ of the same major, minor and patch. `AllowsAPI(manifest.APIVersion)` evaluates
 `Major.Minor.0`; a caret retains the same interface major, including major zero.
 An empty or malformed range returns `core.module.invalid_range`.
 
-The registry uses these methods for both its compiled-core compatibility and
+The registry uses these methods for both its selected-Core compatibility and
 its capability selection checks. Range syntax accepts the same ASCII
 whitespace and version spelling as `manifest.Validate`; build metadata affects
 neither comparison nor compatibility.
@@ -77,3 +77,22 @@ declared through `ui.RouteKeys`, using the recorded owner to validate exposure.
 
 Contribution slices and route parameter slices are copied on read. Point values
 retain normal Go copy semantics, as specified by `kernel/extension`.
+
+## Static manifest checks
+
+`CheckManifests(manifests, selection)` applies the same static validation used by
+`NewRegistry`: strict metadata, duplicate module keys, Core compatibility,
+capability selection and requirements, conflicts, and dependency cycles. It reads
+no provider, configuration or file and returns every independent problem together.
+
+A populated composition supplies Core's real descriptor alongside its packages.
+The version in that descriptor governs Core ranges, including when tooling checks
+a Core release different from the one that compiled the tool. Missing Core metadata
+fails closed; an empty container remains valid without an invented descriptor.
+`CoreVersion` identifies this source release and equals `providers/module.json`.
+
+`NewRegistry` does not inspect provider relationships. `Registry.Providers(cfg)`
+performs provider claims, whole-provider selection and integration checks before
+configuration. If a composition declares capabilities or contains providers,
+`Finalize` refuses to succeed unless `Providers` was called. Providerless test
+compositions may contribute directly after supplying their explicit Core metadata.

@@ -17,6 +17,31 @@ type registryError struct {
 	prev *registryError
 }
 
+type manifestError struct {
+	index int
+	err   error
+}
+
+func (e *manifestError) Error() string { return e.err.Error() }
+func (e *manifestError) Unwrap() error { return e.err }
+
+// Static checks keep the input index privately so runtime diagnostics can name
+// the Module's Go type without repeating validation or exposing a wrapper API.
+func (r *Registry) manifestContext(err error) error {
+	if problem, ok := err.(*manifestError); ok && problem.index >= 0 && problem.index < len(r.boot.manifestSources) {
+		return fmt.Errorf("%s: %w", r.boot.manifestSources[problem.index], err)
+	}
+	if joined, ok := err.(interface{ Unwrap() []error }); ok {
+		causes := joined.Unwrap()
+		wrapped := make([]error, len(causes))
+		for i, cause := range causes {
+			wrapped[i] = r.manifestContext(cause)
+		}
+		return errors.Join(wrapped...)
+	}
+	return err
+}
+
 func bootProblem(code, detail string, cause error) error {
 	var typed *errs.Error
 	if cause == nil {

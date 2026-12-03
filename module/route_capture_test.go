@@ -27,7 +27,7 @@ func finalRoutePoints() (*extension.Point[func(route.Router)], *extension.Point[
 }
 
 func TestRegistryFinalRoutesCaptureActualOwnerAndNamedParameters(t *testing.T) {
-	r := NewRegistry(finalModule("alpha"))
+	r := finalRegistry(finalModule("alpha"))
 	table := &finalRouteTable{}
 	app := newFinalApp()
 	app.router = table
@@ -85,7 +85,7 @@ func TestRegistryFinalRoutesCaptureActualOwnerAndNamedParameters(t *testing.T) {
 }
 
 func TestRegistryFinalRoutesCollectOwnershipAndCoverageFailures(t *testing.T) {
-	r := NewRegistry(finalModule("alpha"), finalModule("beta"))
+	r := finalRegistry(finalModule("alpha"), finalModule("beta"))
 	table := &finalRouteTable{}
 	app := newFinalApp()
 	app.router = table
@@ -116,7 +116,7 @@ func TestRegistryFinalRoutesCollectOwnershipAndCoverageFailures(t *testing.T) {
 func TestRegistryFinalRoutesRequireExecutionAndContainCallbackFailure(t *testing.T) {
 	for _, execute := range []bool{false, true} {
 		t.Run(map[bool]string{false: "not executed", true: "callback panic"}[execute], func(t *testing.T) {
-			r := NewRegistry(finalModule("alpha"))
+			r := finalRegistry(finalModule("alpha"))
 			app := newFinalApp()
 			app.router = &finalRouteTable{}
 			Bind(app, r)
