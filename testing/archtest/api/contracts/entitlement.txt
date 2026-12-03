@@ -1,0 +1,7 @@
+package github.com/gorazana/core/contracts/entitlement
+field Feature.Default bool
+field Feature.Key string
+field Feature.Label string
+field-order Feature: Key, Label, Default
+type Feature struct
+var Features *github.com/gorazana/core/kernel/extension.Point[github.com/gorazana/core/contracts/entitlement.Feature]
