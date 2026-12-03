@@ -1,6 +1,6 @@
-# notify staging
+# notifications staging
 
-The intended owner is the Gorazana `notify` package. These files preserve the original core sources for the move.
+The intended owner is the Gorazana `notifications` package. These files preserve the original core sources for the move.
 
 ## Step 5 registry and contract retirement
 
