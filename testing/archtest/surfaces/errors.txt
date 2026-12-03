@@ -2,6 +2,7 @@
 core.database.connection_wait
 core.database.unavailable
 core.jobs.invalid_handler
+core.module.invalid_version
 core.scope.tenant_required
 core.service.unavailable
 core.session.unavailable

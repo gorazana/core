@@ -83,6 +83,16 @@ methods and functions still fail, including other signatures that contain a
 descriptor or contribution. Recursive payload detection and the existing scope
 of port-interface checks are unchanged; this is not a package-wide exception.
 
+C-3 also recognizes the exact `contracts/settings.Definition.Validate func(any)
+error` field from target section 4.3 and the nongeneric value-receiver
+`(settings.Value).Decode(any) error` method from ADR-20 R8. The field belongs to
+the nongeneric, non-alias `Definition` struct; the method belongs to the local
+`Value` struct. Go type identity is checked for both payload and result, so
+`interface{}` is equivalent to `any`, while named callback types, changed
+signatures, pointer receivers and similarly named packages gain no exemption.
+Other untyped fields and recursive uses of these types still fail. The existing
+`Definition.Default` exception and port-interface checks are unchanged.
+
 ## API and protocol history
 
 `api/*.txt` contains deterministic declarations, constants, aliases, generic
