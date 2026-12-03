@@ -29,43 +29,22 @@ type providerPlan struct {
 	modules    []Module
 }
 
-func (r *Registry) planProviders(selection capabilitySelection, integrations bool) *providerPlan {
+func (r *Registry) planProviders(selection capabilitySelection) *providerPlan {
 	s := r.boot
-	p := &providerPlan{
-		state: s, provided: map[string]map[string]manifest.APIVersion{},
-		required: map[string]map[string]manifest.Requirement{}, known: map[string]bool{},
-		candidates: map[string][]capabilityProvider{}, claims: map[string]map[string][]int{},
-		selected: map[string]capabilityProvider{}, active: make([]bool, len(s.providers)),
-	}
-	for _, owner := range capabilityKeys(s.manifests) {
-		metadata := s.manifests[owner]
-		p.provided[owner] = map[string]manifest.APIVersion{}
-		p.required[owner] = map[string]manifest.Requirement{}
-		p.claims[owner] = map[string][]int{}
-		for _, capability := range metadata.Provides {
-			p.known[capability.Capability] = true
-			p.provided[owner][capability.Capability] = capability.Version
-			p.candidates[capability.Capability] = append(p.candidates[capability.Capability], capabilityProvider{owner: owner, version: capability.Version})
-		}
-		for _, requirement := range metadata.Requires {
-			p.known[requirement.Capability] = true
-			p.required[owner][requirement.Capability] = requirement
-		}
-	}
+	p := planManifests(s.input, selection)
+	p.state = s
+	p.active = make([]bool, len(s.providers))
 	for i := range p.active {
 		p.active[i] = true
 	}
 	p.checkClaims()
-	p.chooseCapabilities(selection)
 	p.omitSelectedAway()
 	p.checkOwnUse()
-	p.checkVersionsAndConflicts()
-	if integrations {
-		p.omitIntegrations()
-	}
-	p.checkRequiredCapabilities()
+	p.omitIntegrations()
 	p.checkInternalBindings()
-	p.orderModules()
+	bound := p.runningBindings()
+	p.checkRequiredCapabilities(bound)
+	p.orderModules(bound)
 	return p
 }
 
@@ -76,6 +55,9 @@ func (r *Registry) applyProviderPlan(plan *providerPlan) {
 	s.order = plan.order
 	s.modules = plan.modules
 	s.graph = orderedSelectionErrors(plan.issues)
+	for i, err := range s.graph {
+		s.graph[i] = r.manifestContext(err)
+	}
 }
 
 func uniqueCapabilityNames(names []string) []string {
@@ -118,58 +100,6 @@ func (p *providerPlan) checkClaims() {
 				p.undeclared(p.state.providers[index], capability, "bound_twice")
 			}
 		}
-	}
-}
-
-func (p *providerPlan) chooseCapabilities(selection capabilitySelection) {
-	if selection.badType {
-		p.issues = append(p.issues, capabilityIssue("", -1, "", errs.New(errs.Invalid, "core.capability.selection", "core.capability.selection"),
-			map[string]string{"module": "", "capability": "", "reason": "bad_type"}, selection.cause))
-	}
-	for _, capability := range capabilityKeys(selection.invalid) {
-		p.issues = append(p.issues, capabilityIssue("", -1, capability, errs.New(errs.Invalid, "core.capability.selection", "core.capability.selection"),
-			map[string]string{"module": "", "capability": capability, "reason": "bad_type"}, nil))
-	}
-	valid := map[string]bool{}
-	for _, capability := range capabilityKeys(selection.values) {
-		owner := selection.values[capability]
-		reason := ""
-		switch {
-		case !p.known[capability]:
-			reason = "unknown_capability"
-		case p.state.byKey[owner] == nil:
-			reason = "not_installed"
-		default:
-			if _, ok := p.provided[owner][capability]; !ok {
-				reason = "not_a_provider"
-			}
-		}
-		if reason != "" {
-			p.issues = append(p.issues, capabilityIssue(owner, -1, capability, errs.New(errs.Invalid, "core.capability.selection", "core.capability.selection"),
-				map[string]string{"module": owner, "capability": capability, "reason": reason}, nil))
-		} else {
-			valid[capability] = true
-		}
-	}
-	for _, capability := range capabilityKeys(p.candidates) {
-		candidates := p.candidates[capability]
-		owner, configured := selection.values[capability]
-		if configured || selection.invalid[capability] {
-			if valid[capability] {
-				p.selected[capability] = capabilityProvider{owner: owner, version: p.provided[owner][capability]}
-			}
-			continue
-		}
-		if len(candidates) == 1 {
-			p.selected[capability] = candidates[0]
-			continue
-		}
-		owners := make([]string, 0, len(candidates))
-		for _, candidate := range candidates {
-			owners = append(owners, candidate.owner)
-		}
-		p.issues = append(p.issues, capabilityIssue(owners[0], -1, capability, errs.New(errs.Invalid, "core.capability.ambiguous", "core.capability.ambiguous"),
-			map[string]string{"capability": capability, "modules": strings.Join(owners, ","), "config": fmt.Sprintf("%q: %q,", capability, "<module>")}, nil))
 	}
 }
 
@@ -216,32 +146,6 @@ func (p *providerPlan) checkOwnUse() {
 			}
 			if _, required := p.required[provider.owner][capability]; !required {
 				p.undeclared(provider, capability, "not_in_requires")
-			}
-		}
-	}
-}
-
-func (p *providerPlan) checkVersionsAndConflicts() {
-	for _, owner := range capabilityKeys(p.state.manifests) {
-		for _, capability := range capabilityKeys(p.required[owner]) {
-			requirement := p.required[owner][capability]
-			constraint, err := ParseRange(requirement.Range)
-			if err != nil {
-				p.issues = append(p.issues, selectionIssue{owner: owner, index: -1, capability: capability,
-					err: fmt.Errorf("module %q capability %q range: %w", owner, capability, err)})
-				continue
-			}
-			if provider, ok := p.selected[capability]; ok && !constraint.AllowsAPI(provider.version) {
-				p.issues = append(p.issues, capabilityIssue(owner, -1, capability, errs.New(errs.Invalid, "core.capability.version", "core.capability.version"), map[string]string{
-					"module": owner, "capability": capability, "range": requirement.Range,
-					"provider_module": provider.owner, "version": fmt.Sprintf("%d.%d", provider.version.Major, provider.version.Minor),
-				}, nil))
-			}
-		}
-		for _, conflict := range p.state.manifests[owner].Conflicts {
-			if provider, ok := p.selected[conflict.Capability]; ok {
-				p.issues = append(p.issues, selectionIssue{owner: owner, index: -1, capability: conflict.Capability,
-					err: bootProblem("core.module.capability_conflict", fmt.Sprintf("module %q conflicts with %q provided by %s", owner, conflict.Capability, provider.owner), nil)})
 			}
 		}
 	}
@@ -300,8 +204,7 @@ func (p *providerPlan) runningBindings() map[string]bool {
 	return bound
 }
 
-func (p *providerPlan) checkRequiredCapabilities() {
-	bound := p.runningBindings()
+func (p *providerPlan) checkRequiredCapabilities(bound map[string]bool) {
 	for _, owner := range capabilityKeys(p.required) {
 		for _, capability := range capabilityKeys(p.required[owner]) {
 			if requirement := p.required[owner][capability]; !requirement.Optional && !bound[capability] {
@@ -332,9 +235,8 @@ func (p *providerPlan) checkInternalBindings() {
 	}
 }
 
-func (p *providerPlan) orderModules() {
+func (p *providerPlan) orderModules(bound map[string]bool) {
 	dependencies := map[string][]string{}
-	bound := p.runningBindings()
 	for _, owner := range p.state.keys {
 		for _, capability := range capabilityKeys(p.required[owner]) {
 			provider, selected := p.selected[capability]
@@ -343,6 +245,7 @@ func (p *providerPlan) orderModules() {
 			}
 		}
 	}
+	p.checkDependencyCycles(dependencies)
 	p.order = map[string]int{"core": 0}
 	if core, ok := p.state.byKey["core"]; ok {
 		p.modules = append(p.modules, core)
@@ -369,20 +272,57 @@ func (p *providerPlan) orderModules() {
 				continue
 			}
 			p.order[owner] = len(p.order)
-			p.modules = append(p.modules, p.state.byKey[owner])
+			if m := p.state.byKey[owner]; m != nil {
+				p.modules = append(p.modules, m)
+			}
 			pending = append(pending[:i], pending[i+1:]...)
 			progress = true
 		}
 		if !progress {
-			p.issues = append(p.issues, selectionIssue{owner: slices.Min(pending), index: -1,
-				err: bootProblem("core.module.dependency_cycle", "capability dependency cycle among "+strings.Join(pending, ", "), nil)})
 			for _, owner := range pending {
 				p.order[owner] = len(p.order)
-				p.modules = append(p.modules, p.state.byKey[owner])
+				if m := p.state.byKey[owner]; m != nil {
+					p.modules = append(p.modules, m)
+				}
 			}
 			break
 		}
 	}
+}
+
+// Cycle detection includes Core's edges independently of Core-first ordering.
+func (p *providerPlan) checkDependencyCycles(dependencies map[string][]string) {
+	remaining := map[string]int{}
+	dependents := map[string][]string{}
+	var ready []string
+	for _, owner := range p.state.keys {
+		remaining[owner] = len(dependencies[owner])
+		if remaining[owner] == 0 {
+			ready = append(ready, owner)
+		}
+		for _, dependency := range dependencies[owner] {
+			dependents[dependency] = append(dependents[dependency], owner)
+		}
+	}
+	for i := 0; i < len(ready); i++ {
+		for _, owner := range dependents[ready[i]] {
+			remaining[owner]--
+			if remaining[owner] == 0 {
+				ready = append(ready, owner)
+			}
+		}
+	}
+	if len(ready) == len(p.state.keys) {
+		return
+	}
+	var pending []string
+	for _, owner := range p.state.keys {
+		if remaining[owner] != 0 {
+			pending = append(pending, owner)
+		}
+	}
+	p.issues = append(p.issues, selectionIssue{owner: slices.Min(pending), index: -1,
+		err: bootProblem("core.module.dependency_cycle", "capability dependency cycle among "+strings.Join(pending, ", "), nil)})
 }
 
 func (p *providerPlan) orderedProviders() []providerDeclaration {

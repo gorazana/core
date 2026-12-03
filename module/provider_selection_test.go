@@ -29,7 +29,7 @@ func TestProviderSelectionRejectsInseparableBindings(t *testing.T) {
 				provided[kept] = "1.0"
 				requirements = []manifest.Requirement{selectionRequires(kept, "^1", false)}
 			}
-			r := module.NewRegistry(
+			r := selectionRegistry(
 				selectionModule(t, "alpha", provided, nil, alpha),
 				selectionModule(t, "beta", map[string]string{"sample.y": "1.0"}, nil, beta),
 				selectionModule(t, "client", nil, requirements),
@@ -53,7 +53,7 @@ func TestProviderSelectionRejectsInseparableBindings(t *testing.T) {
 
 func TestProviderSelectionRunsWholeSplitProviders(t *testing.T) {
 	modules, ax, ay, by := selectionSplit(t, "1.0")
-	r := module.NewRegistry(modules...)
+	r := selectionRegistry(modules...)
 	app, cfg := selectionApp(t, r, map[string]any{"sample.y": "beta"})
 	providers := r.Providers(cfg)
 	if !slices.Equal(providers, []foundation.ServiceProvider{ax, by}) {
@@ -82,7 +82,7 @@ func TestProviderSelectionRunsWholeSplitProviders(t *testing.T) {
 
 func TestProviderSelectionReportsAmbiguousModulesAndConfig(t *testing.T) {
 	modules, _, _, _ := selectionSplit(t, "1.0")
-	r := module.NewRegistry(modules...)
+	r := selectionRegistry(modules...)
 	_, cfg := selectionApp(t, r, map[string]string{})
 	if got := r.Providers(cfg); len(got) != 0 {
 		t.Fatal("ambiguous providers returned")
@@ -100,7 +100,7 @@ func TestProviderSelectionKeepsOmittedModuleLifecycle(t *testing.T) {
 	by.register = func(app foundation.Application) {
 		settings.Definitions.Add(module.For(app, "beta"), settings.Definition{Key: "beta.feature", Type: settings.TypeBool})
 	}
-	r := module.NewRegistry(modules...)
+	r := selectionRegistry(modules...)
 	app, cfg := selectionApp(t, r, map[string]string{"sample.y": "alpha"})
 	providers := r.Providers(cfg)
 	if !slices.Equal(providers, []foundation.ServiceProvider{ax, ay}) {
@@ -136,7 +136,7 @@ func TestProviderSelectionValidatesExactInputTypesAndEntries(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			provider := &selectionProvider{name: "beta", bindings: []string{"sample.y"}}
-			r := module.NewRegistry(selectionModule(t, "client", nil, nil), selectionModule(t, "beta", map[string]string{"sample.y": "1.0"}, nil, provider))
+			r := selectionRegistry(selectionModule(t, "client", nil, nil), selectionModule(t, "beta", map[string]string{"sample.y": "1.0"}, nil, provider))
 			app, cfg := selectionApp(t, r, tc.value)
 			got := r.Providers(cfg)
 			if tc.reason == "" {
@@ -159,7 +159,7 @@ func TestProviderSelectionChecksOwnUseDeclarationsAndVersions(t *testing.T) {
 		t.Run(fmt.Sprintf("missing requires selected=%v", selected), func(t *testing.T) {
 			modules, ax, _, _ := selectionSplit(t, "1.0")
 			ax.dependencies = []string{"sample.y"}
-			r := module.NewRegistry(modules...)
+			r := selectionRegistry(modules...)
 			selection := map[string]string{}
 			if selected {
 				selection["sample.y"] = "beta"
@@ -173,7 +173,7 @@ func TestProviderSelectionChecksOwnUseDeclarationsAndVersions(t *testing.T) {
 		modules, ax, ay, _ := selectionSplit(t, "2.0")
 		ax.dependencies = []string{"sample.y"}
 		modules[1] = selectionModule(t, "alpha", map[string]string{"sample.x": "1.0", "sample.y": "1.0"}, []manifest.Requirement{selectionRequires("sample.y", "^1", false)}, ax, ay)
-		r := module.NewRegistry(modules...)
+		r := selectionRegistry(modules...)
 		_, cfg := selectionApp(t, r, map[string]string{"sample.y": "beta"})
 		r.Providers(cfg)
 		selectionProblem(t, r.Err(), "core.capability.version", map[string]string{"module": "alpha", "capability": "sample.y", "range": "^1", "provider_module": "beta", "version": "2.0"})
@@ -191,7 +191,7 @@ func TestProviderSelectionChecksOwnUseDeclarationsAndVersions(t *testing.T) {
 	})
 	t.Run("a provider's own binding needs no requirement", func(t *testing.T) {
 		provider := &selectionProvider{name: "alpha", bindings: []string{"sample.x"}, dependencies: []string{"sample.x"}}
-		r := module.NewRegistry(selectionModule(t, "alpha", map[string]string{"sample.x": "1.0"}, nil, provider))
+		r := selectionRegistry(selectionModule(t, "alpha", map[string]string{"sample.x": "1.0"}, nil, provider))
 		app, cfg := selectionApp(t, r, map[string]any{})
 		selectionRun(t, app, r, r.Providers(cfg))
 	})
@@ -219,7 +219,7 @@ func TestProviderSelectionOmitsSettingsAndRoutesWithProvider(t *testing.T) {
 			})
 		}
 	}
-	r := module.NewRegistry(modules...)
+	r := selectionRegistry(modules...)
 	app, cfg := selectionApp(t, r, map[string]any{"sample.y": "beta"})
 	app.Instance(binding.Route, table)
 	providers := r.Providers(cfg)

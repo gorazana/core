@@ -24,6 +24,12 @@ func finalManifest(key, extra string) []byte {
 
 func finalModule(key string) Module { return New(finalManifest(key, "")) }
 
+// finalRegistry composes explicit Core metadata for each populated test app.
+func finalRegistry(modules ...Module) *Registry {
+	core := finalRangeModule{Module: finalModule("unused"), metadata: checkedCore(CoreVersion)}
+	return NewRegistry(append([]Module{core}, modules...)...)
+}
+
 type finalProvider struct{ calls int }
 
 func (p *finalProvider) Register(foundation.Application) { p.calls++ }
@@ -86,7 +92,7 @@ func (a *finalCachedApp) Fresh(keys ...any) {
 
 func TestRegistryFinalExplicitRebindReplacesCachedInstance(t *testing.T) {
 	app := &finalCachedApp{finalApp: newFinalApp(), cached: map[any]any{}}
-	first, second := NewRegistry(finalModule("alpha")), NewRegistry(finalModule("beta"))
+	first, second := finalRegistry(finalModule("alpha")), finalRegistry(finalModule("beta"))
 	Bind(app, first)
 	if got, err := Of(app); err != nil || got != first {
 		t.Fatalf("first binding = %p, %v", got, err)
@@ -118,19 +124,19 @@ func TestRegistryFinalModulePreservesInputValues(t *testing.T) {
 		t.Fatalf("manifest read mutated descriptor: %s", got)
 	}
 	custom := &finalCustomModule{Module: m}
-	r := NewRegistry(custom)
+	r := finalRegistry(custom)
 	if got, ok := r.Module("sample"); !ok || got != custom {
 		t.Fatalf("registry erased concrete Module: %#v, %v", got, ok)
 	}
 	modules := r.Modules()
-	modules[0] = nil
-	if got := r.Modules(); len(got) != 1 || got[0] != custom {
+	modules[1] = nil
+	if got := r.Modules(); len(got) != 2 || got[0].Manifest().Key != "core" || got[1] != custom {
 		t.Fatalf("Modules exposed registry slice: %#v", got)
 	}
 }
 
 func TestRegistryFinalCollectsConstructorAndContributionProblems(t *testing.T) {
-	r := NewRegistry(nil, New([]byte(`{"schema":1}`)), finalModule("alpha"), finalModule("alpha"))
+	r := finalRegistry(nil, New([]byte(`{"schema":1}`)), finalModule("alpha"), finalModule("alpha"))
 	sentinel := errors.New("validator sentinel")
 	p := extension.Define("alpha.items", extension.Options[string]{
 		Key: func(item string) string { return item },
@@ -171,7 +177,7 @@ func TestRegistryFinalCollectsConstructorAndContributionProblems(t *testing.T) {
 }
 
 func TestRegistryFinalPointIdentityAndAllIndependentDefinitions(t *testing.T) {
-	r := NewRegistry(finalModule("alpha"), finalModule("beta"))
+	r := finalRegistry(finalModule("alpha"), finalModule("beta"))
 	first := extension.Define("alpha.items", extension.Options[string]{Key: func(s string) string { return s }, Keys: extension.SharedKeys})
 	second := extension.Define("alpha.items", extension.Options[string]{Key: func(s string) string { return s }, Keys: extension.SharedKeys})
 	first.Add(r.Registrar("alpha"), "first")
@@ -196,7 +202,7 @@ func TestRegistryFinalPointIdentityAndAllIndependentDefinitions(t *testing.T) {
 func TestRegistryFinalContributionOrderOwnershipAndCopies(t *testing.T) {
 	alpha := finalDeclaredModule(finalManifest("alpha", `,"requires":[{"capability":"beta.reader","range":"^1"}]`))
 	beta := finalDeclaredModule(finalManifest("beta", `,"provides":[{"capability":"beta.reader","version":"1.2"}]`))
-	r := NewRegistry(alpha, beta)
+	r := finalRegistry(alpha, beta)
 	p := extension.Define("core.items", extension.Options[string]{Key: func(s string) string { return s }})
 	p.Add(r.Registrar("alpha"), "alpha.first")
 	p.Add(r.Registrar("beta"), "beta.first")
@@ -224,7 +230,7 @@ func TestRegistryFinalContributionOrderOwnershipAndCopies(t *testing.T) {
 }
 
 func TestRegistryFinalUnkeyedKeepsDuplicatesAndRejectsNil(t *testing.T) {
-	r := NewRegistry(finalModule("alpha"))
+	r := finalRegistry(finalModule("alpha"))
 	p := extension.Define[any]("alpha.values", extension.Options[any]{Keys: extension.Unkeyed})
 	p.Add(r.Registrar("alpha"), "same", "same", nil)
 	if got := p.All(r); !reflect.DeepEqual(got, []any{"same", "same"}) {
@@ -254,7 +260,7 @@ func TestRegistryFinalBindingIsApplicationLocalAndUnavailableFailsClosed(t *test
 		t.Run(key, func(t *testing.T) {
 			t.Parallel()
 			app := newFinalApp()
-			r := NewRegistry(finalModule(key))
+			r := finalRegistry(finalModule(key))
 			Bind(app, r)
 			if got, err := Of(app); got != r || err != nil {
 				t.Fatalf("app did not retain its registry: %p %v", got, err)
@@ -272,7 +278,7 @@ func TestRegistryFinalBindingIsApplicationLocalAndUnavailableFailsClosed(t *test
 }
 
 func TestRegistryFinalConcurrentReadsAndLateWritesKeepFrozenValues(t *testing.T) {
-	r := NewRegistry(finalModule("alpha"))
+	r := finalRegistry(finalModule("alpha"))
 	p := extension.Define("alpha.items", extension.Options[string]{Key: func(s string) string { return s }})
 	p.Add(r.Registrar("alpha"), "alpha.first")
 	if err := r.Finalize(); err != nil {

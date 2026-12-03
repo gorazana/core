@@ -44,7 +44,7 @@ func TestProviderSelectionPreservesCallbackPanicCauses(t *testing.T) {
 		t.Run(callback, func(t *testing.T) {
 			cause := errors.New("private callback cause")
 			provider := &selectionPanickingProvider{selectionProvider: &selectionProvider{name: "alpha"}, callback: callback, cause: cause}
-			r := module.NewRegistry(selectionModule(t, "alpha", nil, nil, provider))
+			r := selectionRegistry(selectionModule(t, "alpha", nil, nil, provider))
 			_, cfg := selectionApp(t, r, map[string]any{})
 			if len(r.Providers(cfg)) != 0 || !errors.Is(r.Err(), cause) || !errors.Is(r.Finalize(), cause) {
 				t.Fatalf("callback cause was lost or provider returned: %v", r.Err())
@@ -65,7 +65,7 @@ func (c selectionPanickingConfig) Get(string, ...any) any { panic(c.cause) }
 
 func TestProviderSelectionPreservesConfigPanicCause(t *testing.T) {
 	cause := errors.New("private config cause")
-	r := module.NewRegistry(selectionModule(t, "alpha", nil, nil))
+	r := selectionRegistry(selectionModule(t, "alpha", nil, nil))
 	if len(r.Providers(selectionPanickingConfig{cause: cause})) != 0 || !errors.Is(r.Err(), cause) || !errors.Is(r.Finalize(), cause) {
 		t.Fatalf("config cause lost: %v", r.Err())
 	}
@@ -99,7 +99,7 @@ func TestProviderSelectionPreservesModulePanicCauses(t *testing.T) {
 	for _, callback := range []string{"Manifest", "Providers"} {
 		t.Run(callback, func(t *testing.T) {
 			cause := errors.New("private module cause")
-			r := module.NewRegistry(selectionPanickingModule{Module: selectionModule(t, "alpha", nil, nil), callback: callback, cause: cause})
+			r := selectionRegistry(selectionPanickingModule{Module: selectionModule(t, "alpha", nil, nil), callback: callback, cause: cause})
 			if !errors.Is(r.Err(), cause) || !errors.Is(r.Finalize(), cause) {
 				t.Fatalf("module cause lost: %v", r.Err())
 			}

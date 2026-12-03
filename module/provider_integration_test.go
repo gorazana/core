@@ -28,7 +28,7 @@ func TestProviderSelectionConfiguresOnlySurvivorsAndRejectsSelectionEdits(t *tes
 				}
 				return nil
 			}
-			r := module.NewRegistry(modules...)
+			r := selectionRegistry(modules...)
 			_, cfg := selectionApp(t, r, map[string]any{"sample.y": "beta"})
 			if got := r.Providers(cfg); len(got) != 0 {
 				t.Fatalf("mutated selection returned providers: %#v", got)
@@ -42,7 +42,7 @@ func TestProviderSelectionConfiguresOnlySurvivorsAndRejectsSelectionEdits(t *tes
 	t.Run("configure cause is preserved and never retried", func(t *testing.T) {
 		sentinel := errors.New("configuration sentinel")
 		provider := &selectionProvider{name: "alpha", configure: func(config.Config) error { return sentinel }}
-		r := module.NewRegistry(selectionModule(t, "alpha", nil, nil, provider))
+		r := selectionRegistry(selectionModule(t, "alpha", nil, nil, provider))
 		_, cfg := selectionApp(t, r, map[string]any{})
 		if len(r.Providers(cfg)) != 0 || !errors.Is(r.Err(), sentinel) {
 			t.Fatalf("configure error lost: %v", r.Err())
@@ -61,7 +61,7 @@ func TestProviderSelectionIntegrationFixpointAndDeclarations(t *testing.T) {
 			if present {
 				modules = append(modules, selectionModule(t, "beta", map[string]string{"sample.y": "1.0"}, nil, &selectionProvider{name: "beta", bindings: []string{"sample.y"}}))
 			}
-			r := module.NewRegistry(modules...)
+			r := selectionRegistry(modules...)
 			app, cfg := selectionApp(t, r, map[string]any{})
 			providers := r.Providers(cfg)
 			if slices.Contains(providers, foundation.ServiceProvider(integration)) != present {
@@ -83,7 +83,7 @@ func TestProviderSelectionIntegrationFixpointAndDeclarations(t *testing.T) {
 			if required {
 				modules = append(modules, selectionModule(t, "client", nil, []manifest.Requirement{selectionRequires("sample.x", "^1", false)}))
 			}
-			r := module.NewRegistry(modules...)
+			r := selectionRegistry(modules...)
 			app, cfg := selectionApp(t, r, map[string]any{})
 			providers := r.Providers(cfg)
 			if len(providers) != 0 || first.configures+second.configures != 0 {
@@ -103,7 +103,7 @@ func TestProviderSelectionIntegrationFixpointAndDeclarations(t *testing.T) {
 			if declared {
 				requirements = []manifest.Requirement{selectionRequires("sample.y", "^1", false)}
 			}
-			r := module.NewRegistry(selectionModule(t, "alpha", nil, requirements, integration))
+			r := selectionRegistry(selectionModule(t, "alpha", nil, requirements, integration))
 			_, cfg := selectionApp(t, r, map[string]any{})
 			r.Providers(cfg)
 			selectionProblem(t, r.Err(), "core.capability.undeclared", map[string]string{"module": "alpha", "capability": "sample.y", "reason": "integration_not_optional"})
@@ -128,7 +128,7 @@ func TestProviderSelectionAggregatesDeterministicallyWithoutMutatingInputs(t *te
 			for i, m := range modules {
 				before[i], _ = json.Marshal(m.Manifest())
 			}
-			r := module.NewRegistry(modules...)
+			r := selectionRegistry(modules...)
 			_, cfg := selectionApp(t, r, map[string]any{})
 			if len(r.Providers(cfg)) != 0 {
 				t.Fatal("invalid declarations returned providers")
@@ -167,7 +167,7 @@ func TestProviderSelectionAggregatesDeterministicallyWithoutMutatingInputs(t *te
 		t.Run("isolated "+owner, func(t *testing.T) {
 			t.Parallel()
 			modules, _, _, _ := selectionSplit(t, "1.0")
-			r := module.NewRegistry(modules...)
+			r := selectionRegistry(modules...)
 			app, cfg := selectionApp(t, r, map[string]string{"sample.y": owner})
 			selectionRun(t, app, r, r.Providers(cfg))
 			got, err := app.Make("sample.y")
@@ -180,7 +180,7 @@ func TestProviderSelectionAggregatesDeterministicallyWithoutMutatingInputs(t *te
 
 func TestProviderSelectionCachesInstancesAndConfiguration(t *testing.T) {
 	modules, ax, _, by := selectionSplit(t, "1.0")
-	r := module.NewRegistry(modules...)
+	r := selectionRegistry(modules...)
 	app, cfg := selectionApp(t, r, map[string]any{"sample.y": "beta"})
 	first := r.Providers(cfg)
 	want := []foundation.ServiceProvider{ax, by}
@@ -199,10 +199,10 @@ func TestProviderSelectionCachesInstancesAndConfiguration(t *testing.T) {
 	}
 	t.Run("first call after finalization is rejected", func(t *testing.T) {
 		provider := &selectionProvider{name: "alpha"}
-		late := module.NewRegistry(selectionModule(t, "alpha", nil, nil, provider))
+		late := selectionRegistry(selectionModule(t, "alpha", nil, nil, provider))
 		_, cfg := selectionApp(t, late, map[string]any{})
-		if err := late.Finalize(); err != nil {
-			t.Fatal(err)
+		if err := late.Finalize(); !errs.Is(err, "core.module.invalid_provider") {
+			t.Fatalf("finalization accepted skipped provider selection: %v", err)
 		}
 		if len(late.Providers(cfg)) != 0 || provider.configures != 0 || !errs.Is(late.Err(), "core.module.finalized") {
 			t.Fatalf("late selection mutated frozen registry: %v", late.Err())
@@ -214,7 +214,7 @@ func TestProviderSelectionAllowsAllBindingsSelectedAway(t *testing.T) {
 	losing := &selectionProvider{name: "alpha", bindings: []string{"sample.x", "sample.y"}}
 	winner := &selectionProvider{name: "beta", bindings: []string{"sample.x", "sample.y"}}
 	provided := map[string]string{"sample.x": "1.0", "sample.y": "1.0"}
-	r := module.NewRegistry(selectionModule(t, "alpha", provided, nil, losing), selectionModule(t, "beta", provided, nil, winner))
+	r := selectionRegistry(selectionModule(t, "alpha", provided, nil, losing), selectionModule(t, "beta", provided, nil, winner))
 	app, cfg := selectionApp(t, r, map[string]string{"sample.x": "beta", "sample.y": "beta"})
 	providers := r.Providers(cfg)
 	if !slices.Equal(providers, []foundation.ServiceProvider{winner}) {
@@ -236,7 +236,7 @@ func TestProviderSelectionRejectsEvenRestoredConfigurerMutation(t *testing.T) {
 		cfg.Add("core.capabilities", map[string]string{"sample.y": "beta"})
 		return nil
 	}
-	r := module.NewRegistry(modules...)
+	r := selectionRegistry(modules...)
 	_, cfg := selectionApp(t, r, map[string]any{"sample.y": "beta"})
 	if len(r.Providers(cfg)) != 0 || ax.configures != 1 || by.configures != 1 {
 		t.Fatalf("mutation did not fail closed after both configurers: %v", r.Err())
@@ -253,7 +253,7 @@ func TestProviderSelectionValidatesOmittedIntegrationDeclarations(t *testing.T) 
 			if declared {
 				requirements = []manifest.Requirement{selectionRequires("sample.z", "^1", false)}
 			}
-			r := module.NewRegistry(selectionModule(t, "alpha", map[string]string{"sample.y": "1.0"}, requirements, omitted), selectionModule(t, "beta", map[string]string{"sample.y": "1.0", "sample.z": "1.0"}, nil, winner))
+			r := selectionRegistry(selectionModule(t, "alpha", map[string]string{"sample.y": "1.0"}, requirements, omitted), selectionModule(t, "beta", map[string]string{"sample.y": "1.0", "sample.z": "1.0"}, nil, winner))
 			_, cfg := selectionApp(t, r, map[string]string{"sample.y": "beta"})
 			if len(r.Providers(cfg)) != 0 {
 				t.Fatal("invalid omitted integration returned providers")
@@ -269,7 +269,7 @@ func TestProviderSelectionValidatesOmittedIntegrationDeclarations(t *testing.T) 
 func TestProviderSelectionRejectsDuplicateOwnClaims(t *testing.T) {
 	first := &selectionProvider{name: "first", bindings: []string{"sample.x"}}
 	second := &selectionProvider{name: "second", bindings: []string{"sample.x"}}
-	r := module.NewRegistry(selectionModule(t, "alpha", map[string]string{"sample.x": "1.0"}, nil, first, second))
+	r := selectionRegistry(selectionModule(t, "alpha", map[string]string{"sample.x": "1.0"}, nil, first, second))
 	_, cfg := selectionApp(t, r, map[string]any{})
 	if len(r.Providers(cfg)) != 0 || first.configures+second.configures != 0 {
 		t.Fatal("duplicate claims allowed providers to run")

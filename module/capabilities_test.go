@@ -17,7 +17,7 @@ type finalConfig struct {
 func (c finalConfig) Get(string, ...any) any { return c.selections }
 
 func TestRegistryFinalCapabilityErrorsAreCompleteAndStable(t *testing.T) {
-	r := NewRegistry(
+	r := finalRegistry(
 		finalDeclaredModule(finalManifest("alpha", `,"provides":[{"capability":"sample.shared","version":"1.0"}],"requires":[{"capability":"missing.first","range":"^1"},{"capability":"missing.second","range":"^1"},{"capability":"beta.reader","range":">=1.2 <2"}]`)),
 		finalDeclaredModule(finalManifest("beta", `,"provides":[{"capability":"sample.shared","version":"1.0"},{"capability":"beta.reader","version":"2.0"}]`)),
 	)
@@ -55,7 +55,7 @@ func TestRegistryFinalCapabilityRangesAndOptionalDependencies(t *testing.T) {
 		{"<999999999999999999999999999999", "1.0", true},
 	} {
 		t.Run(tc.constraint+"/"+tc.version, func(t *testing.T) {
-			r := NewRegistry(
+			r := finalRegistry(
 				finalDeclaredModule(finalManifest("alpha", `,"requires":[{"capability":"beta.reader","range":"`+tc.constraint+`"},{"capability":"optional.absent","range":"^1","optional":true}]`)),
 				finalDeclaredModule(finalManifest("beta", `,"provides":[{"capability":"beta.reader","version":"`+tc.version+`"}]`)),
 			)
@@ -70,7 +70,7 @@ func TestRegistryFinalCapabilityRangesAndOptionalDependencies(t *testing.T) {
 }
 
 func TestRegistryFinalDependencyCyclesKeepEveryModuleAndReport(t *testing.T) {
-	r := NewRegistry(
+	r := finalRegistry(
 		finalDeclaredModule(finalManifest("alpha", `,"provides":[{"capability":"alpha.reader","version":"1.0"}],"requires":[{"capability":"beta.reader","range":"^1"}]`)),
 		finalDeclaredModule(finalManifest("beta", `,"provides":[{"capability":"beta.reader","version":"1.0"}],"requires":[{"capability":"alpha.reader","range":"^1"}]`)),
 		finalModule("gamma"),
@@ -82,13 +82,13 @@ func TestRegistryFinalDependencyCyclesKeepEveryModuleAndReport(t *testing.T) {
 	for _, m := range r.Modules() {
 		keys = append(keys, m.Manifest().Key)
 	}
-	if !slices.Equal(keys, []string{"gamma", "alpha", "beta"}) {
+	if !slices.Equal(keys, []string{"core", "gamma", "alpha", "beta"}) {
 		t.Fatalf("cycle lost modules or order: %v", keys)
 	}
 }
 
 func TestRegistryFinalProvidersResolveConfiguredCapabilityGraph(t *testing.T) {
-	r := NewRegistry(
+	r := finalRegistry(
 		finalDeclaredModule(finalManifest("client", `,"requires":[{"capability":"example.reader","range":"^1"}]`)),
 		finalDeclaredModule(finalManifest("first", `,"provides":[{"capability":"example.reader","version":"1.1"}]`)),
 		finalDeclaredModule(finalManifest("second", `,"provides":[{"capability":"example.reader","version":"2.0"}]`)),
@@ -107,7 +107,7 @@ func TestRegistryFinalProvidersResolveConfiguredCapabilityGraph(t *testing.T) {
 	for _, m := range r.Modules() {
 		keys = append(keys, m.Manifest().Key)
 	}
-	if len(keys) != 3 || slices.Index(keys, "first") > slices.Index(keys, "client") {
+	if len(keys) != 4 || slices.Index(keys, "first") > slices.Index(keys, "client") {
 		t.Fatalf("selection erased installed modules or wrong dependency order: %v", keys)
 	}
 }

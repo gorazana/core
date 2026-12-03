@@ -47,7 +47,8 @@ func finalDeclaredModule(raw []byte) Module {
 }
 
 func TestRegistryFinalCapabilityNeedsItsProviderRelationship(t *testing.T) {
-	r := NewRegistry(New(finalManifest("alpha", `,"provides":[{"capability":"alpha.reader","version":"1.0"}]`), &finalBindingProvider{bindings: []string{"alpha.other"}}))
+	r := finalRegistry(New(finalManifest("alpha", `,"provides":[{"capability":"alpha.reader","version":"1.0"}]`), &finalBindingProvider{bindings: []string{"alpha.other"}}))
+	r.Providers(finalConfig{})
 	if err := r.Err(); !errs.Is(err, "core.capability.undeclared") {
 		t.Fatalf("manifest claim has no matching provider relationship: %v", err)
 	}
@@ -60,10 +61,16 @@ func TestRegistryFinalCapabilityMustActuallyBeRegistered(t *testing.T) {
 			if register {
 				provider.registered = []string{"alpha.reader"}
 			}
-			r := NewRegistry(New(finalManifest("alpha", `,"provides":[{"capability":"alpha.reader","version":"1.0"}]`), provider))
+			r := finalRegistry(New(finalManifest("alpha", `,"provides":[{"capability":"alpha.reader","version":"1.0"}]`), provider))
 			app := newFinalApp()
 			Bind(app, r)
-			provider.Register(app)
+			providers := r.Providers(finalConfig{})
+			if err := r.Err(); err != nil {
+				t.Fatal(err)
+			}
+			for _, selected := range providers {
+				selected.Register(app)
+			}
 			err := r.Finalize()
 			if register && err != nil {
 				t.Fatalf("registered capability rejected: %v", err)
@@ -79,10 +86,11 @@ func TestRegistryFinalProviderDependenciesUseActualFrameworkBindings(t *testing.
 	for _, register := range []bool{false, true} {
 		t.Run(map[bool]string{false: "missing at finalization", true: "framework registers after Bind"}[register], func(t *testing.T) {
 			provider := &finalBindingProvider{dependencies: []string{"framework.external"}}
-			r := NewRegistry(New(finalManifest("alpha", ""), provider))
+			r := finalRegistry(New(finalManifest("alpha", ""), provider))
 			app := &finalBindingOnlyApp{finalApp: newFinalApp()}
 			// Goravel runs WithConfig and Bind before framework providers Register.
 			Bind(app, r)
+			r.Providers(finalConfig{})
 			if err := r.Err(); err != nil {
 				t.Errorf("Bind rejected a dependency before providers could register: %v", err)
 			}
@@ -149,7 +157,7 @@ func TestRegistryFinalEnablementFailsClosedForInvalidService(t *testing.T) {
 		{"panic", &finalEntitlements{panics: true}, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			r := NewRegistry(finalModule("alpha"))
+			r := finalRegistry(finalModule("alpha"))
 			app := newFinalApp()
 			Bind(app, r)
 			app.Instance(contracts.EntitlementsBinding, tc.service)
@@ -161,7 +169,7 @@ func TestRegistryFinalEnablementFailsClosedForInvalidService(t *testing.T) {
 			}
 		})
 	}
-	r := NewRegistry(finalModule("alpha"))
+	r := finalRegistry(finalModule("alpha"))
 	app := finalErrorApp{newFinalApp()}
 	Bind(app, r)
 	app.Instance(contracts.EntitlementsBinding, struct{}{})
@@ -174,7 +182,7 @@ func TestRegistryFinalEnablementFailsClosedForInvalidService(t *testing.T) {
 }
 
 func TestRegistryFinalEnablementRequiresFinalization(t *testing.T) {
-	r := NewRegistry(finalModule("alpha"))
+	r := finalRegistry(finalModule("alpha"))
 	app := newFinalApp()
 	Bind(app, r)
 	for _, owner := range []string{"core", "alpha"} {
