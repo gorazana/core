@@ -27,7 +27,7 @@ func TestPublishedReactManifestIdentityAndPaths(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if manifest.ID != "react" || manifest.KitID != "gorazana.react" || manifest.Version != "0.2.0" || manifest.ClientContractDigest != "7158036c07242d04e5dd8c9da827e8166dbe2792e6b35d25d3ec99709ccdc741" {
+	if manifest.ID != "react" || manifest.KitID != "gorazana.react" || manifest.Version != "0.2.0" || manifest.Core != "^0.7.0" || manifest.ClientContractDigest != "7158036c07242d04e5dd8c9da827e8166dbe2792e6b35d25d3ec99709ccdc741" {
 		t.Fatalf("wrong published identity: %+v", manifest)
 	}
 	if len(manifest.Assets) != 77 || len(manifest.Plugins) != 7 || len(manifest.Templates) != 3 {
@@ -36,6 +36,7 @@ func TestPublishedReactManifestIdentityAndPaths(t *testing.T) {
 	for _, mutate := range []func(map[string]any){
 		func(m map[string]any) { m["schema"] = 2 },
 		func(m map[string]any) { m["kitId"] = "other.react" },
+		func(m map[string]any) { m["core"] = ">=0.3.0" },
 		func(m map[string]any) { m["clientContractDigest"] = strings.Repeat("0", 64) },
 		func(m map[string]any) { m["unexpected"] = true },
 		func(m map[string]any) { m["assets"].([]any)[0].(map[string]any)["destination"] = "../outside.svg" },
@@ -75,7 +76,7 @@ func TestKitSelectorPinsPublishedCandidate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if selected.Commit != "721d35bad219275f3689dadbcb191befec805d87" || selected.Package != "@gorazana/ui-react" || selected.GoModule != "github.com/gorazana/ui-react" {
+	if selected.Commit != "14602a5ed914636adf3b4a5e2e417ec3b3b01834" || selected.Package != "@gorazana/ui-react" || selected.GoModule != "github.com/gorazana/ui-react" {
 		t.Fatalf("unpublished selection: %+v", selected)
 	}
 	for _, kit := range []string{"", "vue", "react@main", "../react", "react;echo unsafe"} {

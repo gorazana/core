@@ -17,7 +17,7 @@ import (
 )
 
 const (
-	ReactCommit       = "721d35bad219275f3689dadbcb191befec805d87"
+	ReactCommit       = "14602a5ed914636adf3b4a5e2e417ec3b3b01834"
 	ReactPackage      = "@gorazana/ui-react"
 	ReactModule       = "github.com/gorazana/ui-react"
 	ReactRepository   = "https://github.com/gorazana/ui-react.git"
@@ -87,7 +87,7 @@ type Manifest struct {
 	Templates []Template      `json:"templates"`
 }
 
-// This is A3's exact versioned catalogue at ReactCommit. The prepared package
+// This is the exact versioned catalogue at ReactCommit. The prepared package
 // supplies the digest; this allowlist also bounds all installer write paths.
 //
 //go:embed contract/react-install.base.json

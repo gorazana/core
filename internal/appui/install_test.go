@@ -20,7 +20,7 @@ import (
 	"golang.org/x/mod/modfile"
 )
 
-const fixtureGoVersion = "v0.0.0-20261201090806-721d35bad219"
+const fixtureGoVersion = "v0.0.0-20261203080956-14602a5ed914"
 
 func installFixture(t *testing.T, manager string) string {
 	t.Helper()
@@ -39,8 +39,8 @@ func installFixture(t *testing.T, manager string) string {
 	pkg["packageManager"] = manager + "@10.0.0"
 	raw, _ := encodeJSON(pkg)
 	writeFixture(t, root, "package.json", string(raw))
-	writeFixture(t, root, "go.mod", "module example.com/store\n\ngo 1.26.11\n\nrequire (\n github.com/gorazana/core v0.6.0\n github.com/goravel/framework v1.18.0\n)\n")
-	lock := catalogue.Lock{Schema: catalogue.LockSchemaVersion, Source: catalogue.LockSource{URL: "https://github.com/gorazana/core", Ref: "v0.6.0"}, ModulePath: "example.com/store", Modules: map[string]catalogue.LockedModule{}, Retired: map[string]catalogue.RetiredModule{}, Publication: corepublication.Record("v0.6.0", files)}
+	writeFixture(t, root, "go.mod", "module example.com/store\n\ngo 1.26.11\n\nrequire (\n github.com/gorazana/core v0.7.0\n github.com/goravel/framework v1.18.0\n)\n")
+	lock := catalogue.Lock{Schema: catalogue.LockSchemaVersion, Source: catalogue.LockSource{URL: "https://github.com/gorazana/core", Ref: "v0.7.0"}, ModulePath: "example.com/store", Modules: map[string]catalogue.LockedModule{}, Retired: map[string]catalogue.RetiredModule{}, Publication: corepublication.Record("v0.7.0", files)}
 	raw, _ = encodeJSON(lock)
 	writeFixture(t, root, "modules.lock.json", string(raw))
 	writeFixture(t, root, "storage/sentinel", "preserve operational data")
@@ -238,6 +238,40 @@ func TestUseFailureLeavesAppAndDependencyLocksIntact(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(root, LockName)); !os.IsNotExist(err) {
 		t.Fatal("published a failed UI lock")
+	}
+}
+
+func TestUseRefusesUnsupportedCoreBeforeCommands(t *testing.T) {
+	for _, version := range []string{"v0.3.0", "v0.6.3", "v0.8.0"} {
+		t.Run(version, func(t *testing.T) {
+			root := installFixture(t, "npm")
+			for _, name := range []string{"go.mod", "modules.lock.json"} {
+				raw, err := os.ReadFile(filepath.Join(root, name))
+				if err != nil {
+					t.Fatal(err)
+				}
+				writeFixture(t, root, name, strings.ReplaceAll(string(raw), "v0.7.0", version))
+			}
+			before, err := sourceTree(root, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var calls []string
+			result, err := Use(context.Background(), Options{Dir: root, Kit: "react", Run: fixtureRunner(t, "npm", &calls, ""), Output: io.Discard})
+			if err == nil || !strings.Contains(err.Error(), `requires core "^0.7.0"`) || !strings.Contains(err.Error(), "app uses "+version) {
+				t.Fatalf("missing unsupported Core refusal: %v", err)
+			}
+			if result.Changed || len(calls) != 0 {
+				t.Fatalf("unsupported Core started preparation: %+v, calls %v", result, calls)
+			}
+			after, err := sourceTree(root, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !reflect.DeepEqual(before, after) {
+				t.Fatal("unsupported Core changed application files")
+			}
+		})
 	}
 }
 
