@@ -157,10 +157,16 @@ func TestUpgradePackageCancellationStopsRemainingVerification(t *testing.T) {
 
 func upgradePackageVerificationFixture(t *testing.T) string {
 	t.Helper()
-	dir := filepath.Join(t.TempDir(), "inventory")
-	if err := newPackage([]string{"inventory", "--group", "records", "--dir", dir}); err != nil {
+	// Historical release tests must not change when new-package starts emitting
+	// the current schema. The live generator still has its own real major proof.
+	dir := t.TempDir()
+	raw, err := os.ReadFile("testdata/upgrades/schema1/module.json")
+	if err != nil {
 		t.Fatal(err)
 	}
+	writeReleaseTestFile(t, filepath.Join(dir, "module.json"), string(raw))
+	writeReleaseTestFile(t, filepath.Join(dir, "go.mod"), "module github.com/gorazana/inventory\n\ngo 1.26.11\n\nrequire github.com/gorazana/core v0.6.0\n")
+	writeReleaseTestFile(t, filepath.Join(dir, "module.go"), "package inventory\n")
 	return dir
 }
 

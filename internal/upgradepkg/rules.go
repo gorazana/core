@@ -127,3 +127,128 @@ func Select(sets []RuleSet, current, target string) ([]RuleSet, error) {
 	sort.Slice(selected, func(i, j int) bool { return semver.Compare(selected[i].Release, selected[j].Release) < 0 })
 	return selected, nil
 }
+
+// Historical wire vocabulary belongs to release migration data, never to a
+// runtime manifest decoder. Field names remain fixed to the published schema.
+type historicalManifest struct {
+	Schema       int                 `json:"schema"`
+	Key          string              `json:"key"`
+	Package      string              `json:"package,omitempty"`
+	Area         string              `json:"area"`
+	Version      string              `json:"version"`
+	Title        string              `json:"title"`
+	Summary      string              `json:"summary"`
+	Group        string              `json:"defaultGroup"`
+	Facades      map[string]string   `json:"facades,omitempty"`
+	Core         string              `json:"core,omitempty"`
+	Framework    string              `json:"starter"`
+	Requires     historicalRelations `json:"requires"`
+	Enhances     historicalRelations `json:"enhances,omitzero"`
+	Conflicts    []string            `json:"conflicts"`
+	Provides     historicalProvides  `json:"provides"`
+	Runtime      []string            `json:"runtimeRequires"`
+	Config       string              `json:"configRoot"`
+	Env          []historicalEnv     `json:"env"`
+	Settings     []string            `json:"settings"`
+	Permissions  []string            `json:"permissions"`
+	Tables       historicalScopes    `json:"tables"`
+	Migrations   historicalScopes    `json:"migrations"`
+	Seeders      historicalSeeders   `json:"seeders"`
+	Routes       historicalRoutes    `json:"routes"`
+	Launcher     []string            `json:"launcher"`
+	Icons        []string            `json:"icons"`
+	Catalogue    string              `json:"catalogue"`
+	Registries   historicalEntries   `json:"registries"`
+	Licences     []string            `json:"licences"`
+	EarlierNames []string            `json:"legacyNames"`
+	Vocabulary   string              `json:"vocabulary"`
+	Data         historicalData      `json:"data"`
+	Kind         string              `json:"kind,omitempty"`
+	Automatic    []string            `json:"autoWith,omitempty"`
+	UI           map[string][]string `json:"ui,omitzero"`
+	Target       historicalTarget    `json:"target,omitzero"`
+	Sync         historicalSync      `json:"sync,omitzero"`
+}
+
+type historicalRelations struct {
+	Modules  []string `json:"modules"`
+	Bindings []string `json:"bindings"`
+}
+
+type historicalProvides struct {
+	Bindings []string `json:"bindings"`
+	Ports    []string `json:"corePorts"`
+}
+
+type historicalEnv struct {
+	Name     string          `json:"name"`
+	Default  json.RawMessage `json:"default,omitempty"`
+	Required bool            `json:"required"`
+	Secret   bool            `json:"secret"`
+}
+
+type historicalScopes struct {
+	Installation []string `json:"landlord"`
+	Scoped       []string `json:"tenant"`
+}
+
+type historicalSeeders struct {
+	Required []string `json:"required"`
+	Demo     []string `json:"demo"`
+}
+
+type historicalRoutes struct {
+	Web   []string `json:"web"`
+	API   []string `json:"api"`
+	Admin []string `json:"admin"`
+}
+
+type historicalEntries struct {
+	Jobs      []string `json:"jobTypes"`
+	Audit     []string `json:"auditTypes"`
+	Features  []string `json:"features"`
+	Tasks     []string `json:"scheduledTasks"`
+	Sequences []string `json:"sequences"`
+}
+
+type historicalData struct {
+	Retainable bool `json:"retainable"`
+}
+
+type historicalTarget struct {
+	Files []historicalFile `json:"files"`
+}
+
+type historicalFile struct {
+	Source      string `json:"source"`
+	Destination string `json:"destination"`
+	Template    bool   `json:"template,omitempty"`
+	Executable  bool   `json:"executable,omitempty"`
+}
+
+type historicalSync struct {
+	Entities []historicalEntity `json:"entities"`
+}
+
+type historicalEntity struct {
+	Key      string `json:"key"`
+	ID       string `json:"idField"`
+	Revision string `json:"revisionField"`
+	Policy   string `json:"conflictPolicy"`
+}
+
+var historicalReservedNames = map[string]bool{
+	"core": true, "bootstrap": true, "config": true, "modules": true,
+	"tests": true, "examples": true, "app": true, "auth": true,
+	"database": true, "http": true, "session": true, "cache": true,
+	"queue": true, "mail": true, "logging": true, "filesystems": true,
+	"hashing": true, "cors": true, "inertia": true, "jwt": true,
+	"grpc": true, "telemetry": true, "ai": true, "workspace": true,
+	"security": true, "public": true, "tenant": true, "member": true,
+	"ui": true, "target": true, "types": true, "vitejs": true,
+	"testing_library": true, "inertiajs": true, "eslint": true,
+}
+
+var historicalDerivedFields = []string{
+	"requires.modules", "enhances", "runtimeRequires", "provides.corePorts",
+}
