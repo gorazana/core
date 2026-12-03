@@ -11,7 +11,8 @@ coordinated step 5 release.
 
 ### Breaking
 
-- `./module/manifest.Capability.Version: changed from string to APIVersion`. Use `manifest.APIVersion{Major: 1, Minor: 0}` for typed literals; the JSON major.minor string stays unchanged. See the [capability-version migration](docs/guide/upgrade-v0.8.0.md#capability-api-version).
+- Package manifests use schema 2. `gorazana upgrade-package --to v0.8.0` converts historical schema 1 only after resolving interface versions from the ADR-20 R6 authorities; unknown schemas and unresolved versions stop before that stage writes files. See [manifest migration](docs/guide/upgrade-v0.8.0.md#manifest) and [capability authority](docs/guide/upgrade-v0.8.0.md#capabilities).
+- `./module/manifest.Capability.Version: changed from string to APIVersion`. Construct typed literals from the existing major/minor components, read `Version.Major` and `Version.Minor` directly instead of splitting a string, and form provider requirements with `fmt.Sprintf("^%d", provider.Version.Major)`. Decode JSON version input with `json.Unmarshal`; the JSON major.minor string stays unchanged, and `APIVersion` has no exported parser or `String` helper. See the [capability-version migration](docs/guide/upgrade-v0.8.0.md#capability-api-version).
 - `./contracts.ActionAdapterRegistry: removed`. See the [workflow migration](docs/guide/upgrade-v0.8.0.md#workflow).
 - `./contracts.ActionAdapterRegistryBinding: removed`. See the [workflow migration](docs/guide/upgrade-v0.8.0.md#workflow).
 - `./contracts.AssignAbility: removed`. See the [workflow migration](docs/guide/upgrade-v0.8.0.md#workflow).
