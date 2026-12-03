@@ -48,6 +48,7 @@ type pointValues struct {
 	descriptor extension.Descriptor
 	owner      string
 	keys       map[string]string
+	observed   map[string][]string
 	items      []extension.Contribution
 }
 

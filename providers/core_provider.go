@@ -32,6 +32,7 @@ type CoreProvider struct {
 	SourceDirectories map[string]string
 	// PublicationDirectories authorizes writable application route outputs.
 	PublicationDirectories map[string]string
+	retained               []coredatabase.Retained
 }
 
 func (*CoreProvider) Relationship() binding.Relationship {
@@ -53,6 +54,7 @@ func (p *CoreProvider) Register(app foundation.Application) {
 	// stack traces (PERF-F2, core/database statementlog.go).
 	coredatabase.SetFailureLog(corehttp.StatementFailureLog())
 	registrar := module.For(app, "core")
+	contributeRetained(registrar, p.retained)
 	coredatabase.Migrations.Add(registrar, &coremigrations.CreateSessionsTable{}, &coremigrations.EnableSQLiteWAL{})
 	sources := maps.Clone(p.SourceDirectories)
 	pipeline.Routes.Add(registrar, func(router route.Router) { mustCoreRoutes(app, router, sources) })
@@ -64,7 +66,7 @@ func (p *CoreProvider) Register(app foundation.Application) {
 		audit.Type{Name: "core.workspace.settings_saved", Version: 1},
 		audit.Type{Name: "core.authorization.lookup_failed", Version: 1},
 	)
-	security.Declarations.Add(registrar, security.Permission{Name: "core.home.view", Label: "core.home", Installation: true})
+	security.Declarations.Add(registrar, security.Permission{Name: "core.home.view", Label: "core.home", Available: security.Everywhere})
 	console.Commands.Add(registrar, &console.MakeModule{}, &console.StarterInit{},
 		&console.RoutesGenerate{App: app, PublicationDirectories: maps.Clone(p.PublicationDirectories)},
 		&console.ModuleDescribe{}, &console.Dev{App: app}, &console.DemoSeed{})
@@ -103,4 +105,7 @@ func mustCoreRoutes(app foundation.Application, router route.Router, sources map
 
 // Boot refuses to start without a usable default disk, before any module
 // provider resolves the Storage facade.
-func (*CoreProvider) Boot(app foundation.Application) { corefilesystem.RequireDefault(app) }
+func (p *CoreProvider) Boot(app foundation.Application) {
+	mustRetainedData(app, p.retained)
+	corefilesystem.RequireDefault(app)
+}

@@ -3,10 +3,49 @@ package module
 import (
 	"errors"
 	"fmt"
+	"slices"
+	"sort"
 	"strings"
 
+	"github.com/gorazana/core/kernel/errs"
 	"github.com/gorazana/core/kernel/extension"
 )
+
+// Observation is what one module contributed in this application.
+type Observation struct {
+	Module string
+	Points map[string][]string // Point name to contributed keys, in registration order; keyed points only.
+}
+
+// Observe returns one observation per installed module, in dependency order.
+// Before Finalize it reports core.modules.not_finalized. Failed boot or rejected
+// runtime writes return the registry's errors instead of a partial observation.
+// Keys are captured during registration; all returned maps and slices are new.
+func (r *Registry) Observe() ([]Observation, error) {
+	if r == nil || r.boot == nil {
+		return nil, unavailable()
+	}
+	s := r.frozen.Load()
+	if s == nil {
+		return nil, errs.New(errs.Unavailable, "core.modules.not_finalized", "core.modules.not_finalized")
+	}
+	if err := r.Err(); err != nil {
+		return nil, err
+	}
+	owners := slices.Clone(s.keys)
+	sort.SliceStable(owners, func(i, j int) bool { return s.order[owners[i]] < s.order[owners[j]] })
+	observations := make([]Observation, 0, len(owners))
+	for _, owner := range owners {
+		observation := Observation{Module: owner, Points: map[string][]string{}}
+		for name, point := range s.points {
+			if keys := point.observed[owner]; len(keys) != 0 {
+				observation.Points[name] = slices.Clone(keys)
+			}
+		}
+		observations = append(observations, observation)
+	}
+	return observations, nil
+}
 
 type registrar struct {
 	registry *Registry
@@ -62,8 +101,9 @@ func (r *Registry) contribute(owner string, descriptor extension.Descriptor, ite
 			s.problems = append(s.problems, bootProblem("core.extension.invalid_item", detail, err))
 			valid = false
 		}
+		var key string
 		if descriptor.Keys != extension.Unkeyed {
-			key := itemKey(descriptor, item)
+			key = itemKey(descriptor, item)
 			switch {
 			case key == "":
 				s.problems = append(s.problems, bootProblem("core.extension.invalid_key", detail, nil))
@@ -91,6 +131,12 @@ func (r *Registry) contribute(owner string, descriptor extension.Descriptor, ite
 				}
 			}
 			point.items = append(point.items, extension.Contribution{Owner: owner, Item: item})
+			if key != "" {
+				if point.observed == nil {
+					point.observed = map[string][]string{}
+				}
+				point.observed[owner] = append(point.observed[owner], key)
+			}
 		}
 	}
 }
