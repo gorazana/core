@@ -7,7 +7,7 @@ preserved as documentation in the 11 owner folders linked below. The
 [Breaking changelog](../../CHANGELOG.md) list every exact removal.
 
 This guide covers the staging removals, historical manifest conversion and
-typed capability-version change. The runtime, bootstrap and companion changes
+typed capability-version change, and provider integrations. The runtime, bootstrap and companion changes
 belong to the same coordinated step 5 release and must be completed before
 that release is published.
 
@@ -44,6 +44,80 @@ After adapting the reported uses, rerun the same upgrade command and complete
 its build, vet and test gates. Test every platform and build-tag configuration
 your package supports. Earlier packages still apply the immutable
 [v0.7.0 migration](upgrade-v0.7.0.md) before this release.
+
+<a id="integrations"></a>
+## Provider integrations
+
+ADR-21 replaces `module.OptionalProvider` with `module.Integration` and its
+`EnabledWithBindings() []string` method with `Integrates() []string`.
+The listed capability names retain their meaning: the whole provider runs only
+when every name is supplied by a provider that survives selection.
+
+Before:
+
+```go
+var _ module.OptionalProvider = (*DocumentsProvider)(nil)
+
+func (*DocumentsProvider) EnabledWithBindings() []string {
+	return []string{"documents.reader"}
+}
+```
+
+After:
+
+```go
+var _ module.Integration = (*DocumentsProvider)(nil)
+
+func (*DocumentsProvider) Integrates() []string {
+	return []string{"documents.reader"}
+}
+```
+
+The upgrader renames exact imported type references and concrete local provider
+methods whose Goravel `Register(foundation.Application)` and
+`Boot(foundation.Application)` signatures are proved. It follows method object
+identity for calls, method values and method expressions. Import aliases and
+local type aliases are supported; unrelated names, comments and strings are
+left unchanged. The planner does not execute providers or load dependencies.
+
+An unresolved receiver, ambiguous declaration, unproved embedded owner,
+type-dependent generic signature or conflicting `Integrates` member produces
+a located blocking diagnostic. An embedded `OptionalProvider` field also
+needs a manual migration of its field keys and references. An extended
+interface that retains an explicit old method needs its complete contract
+migrated together. These cases leave the integration renames for the supplied
+package sources unchanged.
+Resolve the reported owner or conflict manually, then retry. Other prepared
+stage edits retain the command's existing failure-and-retry behavior. Verify
+every supported platform and build-tag combination; the planner does not infer
+which of competing source declarations should win.
+
+**Every name returned by `Integrates` must also appear in that module's
+manifest `requires` with `optional: true`.** Take its version range from the
+actual interface authority described below. The rename does not manufacture
+requirements, change capability versions or derive them from package releases.
+Review existing requirements and add or correct them explicitly. For example,
+if the published interface major is 2, the corresponding entry is:
+
+```json
+{"capability":"documents.reader","range":"^2","optional":true}
+```
+
+The CLI prints this requirement as advisory guidance at the resulting
+`Integration` reference or `Integrates` declaration, including on retries.
+Advisory guidance does not block a caller whose build, vet and tests pass.
+The registry enforces the optional requirement at boot; test the provider with
+the dependency both present and absent and include an integration chain.
+
+`module.EnabledProviders`, `module.ValidateProviders` and
+`module.ValidateRuntimeRequirements` have no independent replacements.
+Their references remain blocking manual migrations to
+`Registry.Providers(cfg)`. Create the registry from the Modules, bind it
+before any provider registers, obtain its selected providers after root
+configuration is available, and fail boot when `Finalize` reports errors.
+Do not retain an old filter, call both selection paths, or add an old-name
+adapter. `Registry.Providers` performs capability selection, the integration
+fixpoint and configuration of surviving providers as one operation.
 
 ## Manifest
 

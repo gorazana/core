@@ -960,6 +960,46 @@
       "replacement": "Manually migrate XLSX import and export codecs using the preserved design in docs/contracts-staging/data-xlsx/; confirm the owning package's public contract before choosing imports or bindings.",
       "guide": "docs/guide/upgrade-v0.8.0.md#data-xlsx",
       "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-provider-integration",
+      "kind": "interface-rename",
+      "package": "github.com/gorazana/core/module",
+      "symbol": "OptionalProvider",
+      "change": "./module.OptionalProvider: removed",
+      "replacement": "Use module.Integration and Integrates() []string; declare every listed capability in the owning manifest requires with optional: true.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#integrations",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-remove-enabled-providers",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/module",
+      "symbol": "EnabledProviders",
+      "change": "./module.EnabledProviders: removed",
+      "replacement": "Manually migrate provider selection and validation to Registry.Providers(cfg), after NewRegistry and Bind; report the registry errors through Finalize.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#integrations",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-remove-validate-providers",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/module",
+      "symbol": "ValidateProviders",
+      "change": "./module.ValidateProviders: removed",
+      "replacement": "Manually migrate provider selection and validation to Registry.Providers(cfg), after NewRegistry and Bind; report the registry errors through Finalize.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#integrations",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-remove-validate-runtime-requirements",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/module",
+      "symbol": "ValidateRuntimeRequirements",
+      "change": "./module.ValidateRuntimeRequirements: removed",
+      "replacement": "Manually migrate provider selection and validation to Registry.Providers(cfg), after NewRegistry and Bind; report the registry errors through Finalize.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#integrations",
+      "step": 5
     }
   ]
 }

@@ -11,6 +11,11 @@ coordinated step 5 release.
 
 ### Breaking
 
+- `./module.OptionalProvider: removed`. Use Integration and Integrates; every listed capability must be an optional manifest requirement. See [provider integrations](docs/guide/upgrade-v0.8.0.md#integrations).
+- `./module.EnabledProviders: removed`. Manually migrate to Registry.Providers and registry finalization. See [provider integrations](docs/guide/upgrade-v0.8.0.md#integrations).
+- `./module.ValidateProviders: removed`. Manually migrate to Registry.Providers and registry finalization. See [provider integrations](docs/guide/upgrade-v0.8.0.md#integrations).
+- `./module.ValidateRuntimeRequirements: removed`. Manually migrate to Registry.Providers and registry finalization. See [provider integrations](docs/guide/upgrade-v0.8.0.md#integrations).
+
 - Package manifests use schema 2. `gorazana upgrade-package --to v0.8.0` converts historical schema 1 only after resolving interface versions from the ADR-20 R6 authorities; unknown schemas and unresolved versions stop before that stage writes files. See [manifest migration](docs/guide/upgrade-v0.8.0.md#manifest) and [capability authority](docs/guide/upgrade-v0.8.0.md#capabilities).
 - `./module/manifest.Capability.Version: changed from string to APIVersion`. Use `manifest.APIVersion{Major: 1, Minor: 0}` for typed literals; the JSON major.minor string stays unchanged. See the [capability-version migration](docs/guide/upgrade-v0.8.0.md#capability-api-version).
 - `./contracts.ActionAdapterRegistry: removed`. See the [workflow migration](docs/guide/upgrade-v0.8.0.md#workflow).
