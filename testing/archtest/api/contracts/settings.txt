@@ -23,6 +23,7 @@ field Value.Secret bool
 field-order Definition: Key, Type, Default, Options, Levels, Personal, Secret, Edit, Validate
 field-order Level: Name, Rank, Current
 field-order Value: JSON, Level, Secret
+func Length(int, int) func(value any) error
 method Value.Decode(any) error
 type Definition struct
 type Level struct

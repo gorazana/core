@@ -21,7 +21,9 @@ core.permissions.invalid_availability
 core.scope.tenant_required
 core.service.unavailable
 core.session.unavailable
+core.settings.invalid_bound
 core.settings.invalid_type
+core.settings.length
 core.settings.type_mismatch
 core.storage.retained_conflict
 core.storage.retained_owner
