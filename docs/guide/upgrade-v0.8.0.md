@@ -6,9 +6,9 @@ preserved as documentation in the 11 owner folders linked below. The
 [release rule table](../../internal/upgradepkg/rules/v0.8.0.json) and
 [Breaking changelog](../../CHANGELOG.md) list every exact removal.
 
-This guide covers those staging removals. The manifest, module and companion
-changes belong to the same coordinated step 5 release and must be completed
-before that release is published.
+This guide covers those staging removals and the typed capability-version
+change. The remaining manifest, module and companion changes belong to the same
+coordinated step 5 release and must be completed before that release is published.
 
 ## Applying the manual migrations
 
@@ -43,6 +43,44 @@ After adapting the reported uses, rerun the same upgrade command and complete
 its build, vet and test gates. Test every platform and build-tag configuration
 your package supports. Earlier packages still apply the immutable
 [v0.7.0 migration](upgrade-v0.7.0.md) before this release.
+
+<a id="capability-api-version"></a>
+## Capability interface versions in Go
+
+`manifest.Capability.Version` changes from `string` to `manifest.APIVersion`.
+Replace string values in Go literals with their existing major and minor
+components. For example, a version of `"1.0"` becomes:
+
+```go
+capability := manifest.Capability{
+    Capability: "inventory.items",
+    Version:    manifest.APIVersion{Major: 1, Minor: 0},
+}
+```
+
+The JSON wire representation stays a major.minor string: `"version": "1.0"`.
+Continue reading a complete manifest with `manifest.Decode`. For an isolated
+JSON version, decode into the typed value and handle validation errors:
+
+```go
+var version manifest.APIVersion
+if err := json.Unmarshal(rawJSON, &version); err != nil {
+    return err
+}
+```
+
+Here `rawJSON` contains a JSON string such as `"1.0"`, including its quotes.
+`APIVersion` validates the components when decoding and marshaling. Use its
+`Major` and `Minor` fields in Go code; the interface version remains independent
+of the package's semantic version.
+
+The release's `manual` rule reports this exact field change at each import of
+`github.com/gorazana/core/module/manifest`, including renamed, blank, dot and
+unused imports. The located message is advisory and does not rewrite source.
+Review the named field and its callers, then run the upgrade command. The CLI
+prints the guidance and runs build, vet and test; all three must pass before it
+reports completion. A corrected caller can finish even though it still imports
+the manifest package. Removed-symbol diagnostics continue to block completion.
 
 ## Removed import paths
 

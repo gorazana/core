@@ -2,6 +2,16 @@
   "release": "v0.8.0",
   "rules": [
     {
+      "id": "v0.8.0-step5-capability-api-version",
+      "kind": "manual",
+      "package": "github.com/gorazana/core/module/manifest",
+      "symbol": "Capability.Version",
+      "change": "./module/manifest.Capability.Version: changed from string to APIVersion",
+      "replacement": "Use manifest.APIVersion with the existing major/minor values (for example, manifest.APIVersion{Major: 1, Minor: 0}); decode JSON input into manifest.APIVersion. The JSON major.minor string is unchanged.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#capability-api-version",
+      "step": 5
+    },
+    {
       "id": "v0.8.0-step5-stage-contracts-action-adapter-registry",
       "kind": "remove",
       "package": "github.com/gorazana/core/contracts",
