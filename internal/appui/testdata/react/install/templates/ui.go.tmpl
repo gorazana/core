@@ -1,18 +1,19 @@
 package bootstrap
 
 import (
+	"github.com/goravel/framework/contracts/foundation"
 	"github.com/gorazana/core/uihttp"
 	"github.com/gorazana/ui-react/contract"
 
 	"{{ .ModulePath }}/internal/uiassets"
 )
 
-func configureUI() error {
+func configureUI(app foundation.Application) error {
 	client, err := uiassets.ClientManifest()
 	if err != nil {
 		return err
 	}
-	return uihttp.Configure(uihttp.Configuration{
+	return uihttp.Configure(app, uihttp.Configuration{
 		KitID:          contract.KitID,
 		BuildID:        contract.BuildID,
 		Types:          contract.Types(),

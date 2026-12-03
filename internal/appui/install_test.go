@@ -20,7 +20,7 @@ import (
 	"golang.org/x/mod/modfile"
 )
 
-const fixtureGoVersion = "v0.0.0-20261203085247-b216d7202ced"
+const fixtureGoVersion = "v0.1.1-0.20261203112914-e2122ccec4b2"
 
 func installFixture(t *testing.T, manager string) string {
 	t.Helper()
@@ -39,8 +39,8 @@ func installFixture(t *testing.T, manager string) string {
 	pkg["packageManager"] = manager + "@10.0.0"
 	raw, _ := encodeJSON(pkg)
 	writeFixture(t, root, "package.json", string(raw))
-	writeFixture(t, root, "go.mod", "module example.com/store\n\ngo 1.26.11\n\nrequire (\n github.com/gorazana/core v0.7.0\n github.com/goravel/framework v1.18.0\n)\n")
-	lock := catalogue.Lock{Schema: catalogue.LockSchemaVersion, Source: catalogue.LockSource{URL: "https://github.com/gorazana/core", Ref: "v0.7.0"}, ModulePath: "example.com/store", Modules: map[string]catalogue.LockedModule{}, Retired: map[string]catalogue.RetiredModule{}, Publication: corepublication.Record("v0.7.0", files)}
+	writeFixture(t, root, "go.mod", "module example.com/store\n\ngo 1.26.11\n\nrequire (\n github.com/gorazana/core v0.8.0\n github.com/goravel/framework v1.18.0\n)\n")
+	lock := catalogue.Lock{Schema: catalogue.LockSchemaVersion, Source: catalogue.LockSource{URL: "https://github.com/gorazana/core", Ref: "v0.8.0"}, ModulePath: "example.com/store", Modules: map[string]catalogue.LockedModule{}, Retired: map[string]catalogue.RetiredModule{}, Publication: corepublication.Record("v0.8.0", files)}
 	raw, _ = encodeJSON(lock)
 	writeFixture(t, root, "modules.lock.json", string(raw))
 	writeFixture(t, root, "storage/sentinel", "preserve operational data")
@@ -242,7 +242,7 @@ func TestUseFailureLeavesAppAndDependencyLocksIntact(t *testing.T) {
 }
 
 func TestUseRefusesUnsupportedCoreBeforeCommands(t *testing.T) {
-	for _, version := range []string{"v0.3.0", "v0.6.3", "v0.8.0"} {
+	for _, version := range []string{"v0.3.0", "v0.6.3", "v0.7.0", "v0.7.2", "v0.9.0"} {
 		t.Run(version, func(t *testing.T) {
 			root := installFixture(t, "npm")
 			for _, name := range []string{"go.mod", "modules.lock.json"} {
@@ -250,7 +250,7 @@ func TestUseRefusesUnsupportedCoreBeforeCommands(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				writeFixture(t, root, name, strings.ReplaceAll(string(raw), "v0.7.0", version))
+				writeFixture(t, root, name, strings.ReplaceAll(string(raw), "v0.8.0", version))
 			}
 			before, err := sourceTree(root, nil)
 			if err != nil {
@@ -258,7 +258,7 @@ func TestUseRefusesUnsupportedCoreBeforeCommands(t *testing.T) {
 			}
 			var calls []string
 			result, err := Use(context.Background(), Options{Dir: root, Kit: "react", Run: fixtureRunner(t, "npm", &calls, ""), Output: io.Discard})
-			if err == nil || !strings.Contains(err.Error(), `requires core "^0.7.0"`) || !strings.Contains(err.Error(), "app uses "+version) {
+			if err == nil || !strings.Contains(err.Error(), `requires core "^0.8.0"`) || !strings.Contains(err.Error(), "app uses "+version) {
 				t.Fatalf("missing unsupported Core refusal: %v", err)
 			}
 			if result.Changed || len(calls) != 0 {

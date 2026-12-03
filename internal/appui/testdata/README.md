@@ -1,18 +1,24 @@
 # React installer contract fixture
 
-Source: gorazana/ui-react at `b216d7202cede706406aff8d38e17519a9f546e6`.
+Source: gorazana/ui-react at `e2122ccec4b2510a9660dc8097f05ba18ce1b2d3`.
 
-This candidate supports Core `^0.7.0`. Its protocol build `0.2.0` and client
+This candidate supports Core `^0.8.0`. Its protocol build `0.2.0` and client
 contract digest are unchanged from the previous candidate.
 
 The base manifest, validation and Vite modules, client manifest, package metadata,
-and templates are copied from that exact published candidate. `dist/install.json`
+and all three templates were compared byte for byte with that exact published
+candidate. The two message source files below were also verified unchanged at
+that source. The selected full Go origin resolves publicly to
+`v0.1.1-0.20261203112914-e2122ccec4b2` with Go 1.26.11. `dist/install.json`
 is materialized from its base and shipped client manifest using the same published
-schema-1 rule: add the client contract digest to the installer and each plugin.
+installer schema-1 rule, executed with the published `materializeInstallManifest`
+helper and validation under Node 22.23.5: add the client contract digest to the
+installer and each plugin. This installer envelope version is independent of
+the schema-2 package manifests read by its copied Vite discovery module.
 This fixture tests the real manifest and binding validation contract; it is not a
 prepared production renderer package or evidence of a remote Git installation.
 
-Contract: https://github.com/gorazana/ui-react/blob/b216d7202cede706406aff8d38e17519a9f546e6/docs/phase4/C1-HANDOFF.md
+Contract: https://github.com/gorazana/ui-react/blob/e2122ccec4b2510a9660dc8097f05ba18ce1b2d3/docs/phase4/C1-HANDOFF.md
 
 ## Generated host message-store regression
 
@@ -39,7 +45,18 @@ behavior regression, not a replacement for real npm/pnpm browser acceptance.
 `react/application-lock.json` models the complete application lock shape for
 the pinned candidate. Its 92 file hashes are deterministic placeholders
 (`sha256("fixture content for " + path + "\n")`) for transaction tests, and
-its Go pseudo-version `v0.0.0-20261203085247-b216d7202ced` matches the candidate's
+its Go pseudo-version `v0.1.1-0.20261203112914-e2122ccec4b2` matches the candidate's
 public Go origin. This synthetic lock is not an installation proof or a lock
 to copy into an application. Tests replace the hashes for files whose
 before/after bytes they exercise.
+
+## Step-5 integration boundary
+
+The installer candidate requires Core `^0.8.0`; the synthetic installer fixtures
+model that target version and preserve the incompatible-version controls. This
+is not evidence that Core v0.8.0 has been released. The generated host uses
+application-scoped UI configuration and the finalized registry route catalogue.
+Its real bootstrap and versioned compilation legs still require the composed
+Core target and the final published UI dependency pin; the existing v0.7.0
+compiled fixture leg remains visibly pending and is not claimed to support
+these new APIs.
