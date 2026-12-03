@@ -14,7 +14,12 @@ func (r *Registry) validateCoreVersions() {
 	}
 	for _, owner := range r.boot.keys {
 		required := r.boot.manifests[owner].Core
-		if !versionInRange(version, required, false) {
+		constraint, err := ParseRange(required)
+		if err != nil {
+			r.boot.problems = append(r.boot.problems, fmt.Errorf("module %q core range: %w", owner, err))
+			continue
+		}
+		if !constraint.Allows(version) {
 			r.boot.problems = append(r.boot.problems, bootProblem("core.module.incompatible_core", fmt.Sprintf("module %q requires core %q; compiled core is %s", owner, required, compiledCoreVersion), nil))
 		}
 	}

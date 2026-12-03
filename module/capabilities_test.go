@@ -50,6 +50,9 @@ func TestRegistryFinalCapabilityRangesAndOptionalDependencies(t *testing.T) {
 		{"~1.2", "1.2", true}, {"~1.2", "1.3", false},
 		{"=1.2", "1.2", true}, {">1.2", "1.2", false},
 		{"^1 || >=2.3 <3", "2.3", true}, {"^1 || >=2.3 <3", "2.2", false},
+		{"^0.1", "0.9", true}, {"^0.1", "1.0", false},
+		{"^0.0.3", "0.1", true}, {"^0.0.3", "0.0", false},
+		{"<999999999999999999999999999999", "1.0", true},
 	} {
 		t.Run(tc.constraint+"/"+tc.version, func(t *testing.T) {
 			r := NewRegistry(
