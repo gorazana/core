@@ -33,6 +33,7 @@ type registryState struct {
 	active          []bool
 	providersCalled bool
 	providerResult  []foundation.ServiceProvider
+	configWrites    *configWrites
 	selected        map[string]capabilityProvider
 	order           map[string]int
 	points          map[string]*pointValues

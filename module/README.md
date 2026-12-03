@@ -30,6 +30,13 @@ capability bound by another provider in its own module must declare that
 requirement too, so a selected replacement is checked against its range.
 Configurers must not change the selected `core.capabilities` map.
 
+Each Configurer receives a view owned by its module. Reads use the application's
+configuration; writes follow ADR-22 R19's root and named-extension rules. Claims
+belong to this registry. Pre-existing application values and another provider's
+claimed paths cannot be replaced. A refused Add changes nothing and records
+`core.config.foreign_write`, without including the value or panicking. There is
+no facade guard or container guard binding.
+
 Providers obtain their owner-scoped registrar with `module.For(app, key)` and
 contribute through the typed extension points. The registry validates point
 identity, ownership, keys, duplicates and item validators, preserving original

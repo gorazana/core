@@ -3,7 +3,9 @@ package module
 import (
 	"errors"
 	"fmt"
+	"reflect"
 	"slices"
+	"strings"
 
 	"github.com/goravel/framework/contracts/binding"
 	"github.com/goravel/framework/contracts/config"
@@ -44,11 +46,19 @@ func (r *Registry) Providers(cfg config.Config) []foundation.ServiceProvider {
 	if r.Err() != nil {
 		return nil
 	}
+	writes, err := newConfigWrites(s, cfg)
+	if err != nil {
+		plan.issues = append(plan.issues, selectionIssue{index: -1, err: bootProblem("core.module.invalid_provider", "configuration snapshot could not be read", err)})
+		r.applyProviderPlan(plan)
+		return nil
+	}
+	s.configWrites = writes
 	var result []foundation.ServiceProvider
 	previous := selection
 	for _, declaration := range plan.orderedProviders() {
 		if configurer, ok := declaration.provider.(Configurer); ok {
-			if err := configureProvider(configurer, cfg); err != nil {
+			view := &ownerConfig{Config: cfg, registry: r, plan: plan, provider: declaration, writes: writes}
+			if err := configureProvider(configurer, view); err != nil {
 				plan.issues = append(plan.issues, providerIssue(declaration, "Configure failed", err))
 			}
 			after := readCapabilitySelection(cfg)
@@ -68,6 +78,160 @@ func (r *Registry) Providers(cfg config.Config) []foundation.ServiceProvider {
 	}
 	s.providerResult = result
 	return slices.Clone(result)
+}
+
+// configWrites holds ownership for this registry. Boot is serial; finalized
+// views reject writes without changing these maps or the published registry.
+// Presence snapshots contain paths only, never configuration values.
+type configWrites struct {
+	roots   map[string]bool
+	initial map[string]bool
+	claims  map[string]string
+}
+
+type ownerConfig struct {
+	config.Config
+	registry *Registry
+	plan     *providerPlan
+	provider providerDeclaration
+	writes   *configWrites
+}
+
+func newConfigWrites(s *registryState, cfg config.Config) (writes *configWrites, err error) {
+	defer func() {
+		if failure := recover(); failure != nil {
+			err = recoveredProviderError(failure, "configuration snapshot panicked")
+		}
+	}()
+	writes = &configWrites{roots: map[string]bool{}, initial: map[string]bool{}, claims: map[string]string{}}
+	// These are all roots available to non-Core providers. Only Core can write
+	// another root, which is captured before its first registered write below.
+	roots := map[string]bool{"database": true, "auth": true, "http": true}
+	for _, owner := range s.keys {
+		roots[owner] = true
+	}
+	for _, root := range capabilityKeys(roots) {
+		writes.capture(cfg, root)
+	}
+	return writes, nil
+}
+
+func (writes *configWrites) capture(cfg config.Config, root string) {
+	if writes.roots[root] {
+		return
+	}
+	configPresence(cfg.Get(root), root, 2, writes.initial)
+	writes.roots[root] = true
+}
+
+func configPresence(value any, path string, depth int, present map[string]bool) {
+	if value == nil {
+		return
+	}
+	present[path] = true
+	if depth == 0 {
+		return
+	}
+	v := reflect.ValueOf(value)
+	if v.Kind() != reflect.Map || v.Type().Key().Kind() != reflect.String {
+		return
+	}
+	for _, key := range v.MapKeys() {
+		configPresence(v.MapIndex(key).Interface(), path+"."+strings.ToLower(key.String()), depth-1, present)
+	}
+}
+
+func (view *ownerConfig) Add(key string, value any) {
+	key = strings.ToLower(key)
+	if view.registry.frozen.Load() != nil {
+		view.registry.reject(view.problem(key, "application", nil).err)
+		return
+	}
+	defer func() {
+		if failure := recover(); failure != nil {
+			view.reject(key, "application", recoveredProviderError(failure, "configuration write failed"))
+		}
+	}()
+	claim, allowed := view.claim(key)
+	if !allowed {
+		holder := view.writes.holder(key)
+		if holder == "" {
+			holder = "application"
+		}
+		view.reject(key, holder, nil)
+		return
+	}
+	root, _, _ := strings.Cut(key, ".")
+	view.writes.capture(view.Config, root)
+	if view.writes.initial[claim] {
+		view.reject(key, "application", nil)
+		return
+	}
+	if holder := view.writes.holder(key); holder != "" && holder != view.provider.owner {
+		view.reject(key, holder, nil)
+		return
+	}
+	// A parent replacement may erase several claims. Report a deterministic
+	// owner and leave both the value and every existing claim unchanged.
+	for _, existing := range capabilityKeys(view.writes.claims) {
+		holder := view.writes.claims[existing]
+		if holder != view.provider.owner && strings.HasPrefix(existing, key+".") {
+			view.reject(key, holder, nil)
+			return
+		}
+	}
+	view.Config.Add(key, value)
+	view.writes.claims[claim] = view.provider.owner
+}
+
+func (view *ownerConfig) claim(key string) (string, bool) {
+	parts := strings.Split(key, ".")
+	for _, part := range parts {
+		if part == "" {
+			return "", false
+		}
+	}
+	owner := view.provider.owner
+	if owner == "core" {
+		_, installed := view.registry.boot.byKey[parts[0]]
+		return parts[0], parts[0] == owner || !installed
+	}
+	if parts[0] == owner {
+		return owner, true
+	}
+	if len(parts) >= 3 {
+		switch {
+		case parts[0] == "database" && parts[1] == "connections",
+			parts[0] == "auth" && parts[1] == "guards":
+			return strings.Join(parts[:3], "."), true
+		case parts[0] == "http" && parts[1] == "clients" && parts[2] == owner:
+			return strings.Join(parts[:3], "."), true
+		}
+	}
+	return "", false
+}
+
+// The most specific retained claim wins. A later broad Core claim cannot take
+// an earlier module-owned child away from its original writer.
+func (writes *configWrites) holder(key string) string {
+	var path, owner string
+	for claim, holder := range writes.claims {
+		if len(claim) > len(path) && (key == claim || strings.HasPrefix(key, claim+".")) {
+			path, owner = claim, holder
+		}
+	}
+	return owner
+}
+
+func (view *ownerConfig) problem(key, owner string, cause error) selectionIssue {
+	return capabilityIssue(view.provider.owner, view.provider.index, key,
+		errs.New(errs.Invalid, "core.config.foreign_write", "core.config.foreign_write"),
+		map[string]string{"module": view.provider.owner, "key": key, "owner": owner}, cause)
+}
+
+func (view *ownerConfig) reject(key, owner string, cause error) {
+	view.plan.issues = append(view.plan.issues, view.problem(key, owner, cause))
+	view.registry.boot.graph = orderedSelectionErrors(view.plan.issues)
 }
 
 func (r *Registry) recordProviderDeclarations(owner string, providers []foundation.ServiceProvider) {
