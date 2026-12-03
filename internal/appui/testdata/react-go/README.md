@@ -1,40 +1,51 @@
 # Pinned React kit Go fixture
 
-These files are copied without source changes from gorazana/ui-react commit
-`b216d7202cede706406aff8d38e17519a9f546e6` (the A4 installation candidate).
+The five described-module source files below are copied without changes from
+the published UI Step-5 checkpoint
+`19ebe1e602eae7bd7668a6541a9989454bdd5bd0`. The embedded `module.json` declares
+schema 2 and Core `^0.8.0`. The provider registers its route, page, permission
+declaration and translations through the owning application's registry. The
+host test reads those registered pages through `ui.Pages.ByOwner`; its existing
+DTO, route, schema and named-variant assertions are retained.
 
-The host tests use local Go module replacements for these two modules and the
-working Core tree. They compile the real kit types and described module DTOs;
-they do not claim remote Git installation or browser acceptance.
+The kit contracts and both `go.mod` files remain byte-identical to the earlier
+UI installation candidate `b216d7202cede706406aff8d38e17519a9f546e6`. Their Core
+`v0.7.0` requirement is a retained dependency pin awaiting C3's composed
+Step-5 update; it does not make these new fixture sources compatible with
+released Core `v0.7.0`.
 
-The copied modules require Core `v0.7.0`, matching the installer's `^0.7.0`
-compatibility floor. Generated contracts compile against both the working
-Core tree and the exact released `v0.7.0`, with no Core replacement in the
-released case. Both support named variants; the default and named page cases
-still cover schema 1 and 2. Core `v0.3.0` is no longer a supported compile
-target: these upstream module requirements would promote it to `v0.7.0`.
-The installer tests instead prove that `v0.3.0`, `v0.6.3` and `v0.8.0` fail
-before commands or application changes. Historical `v0.3.0` compilation
-evidence remains in Git history.
+This is the A4 copied-fixture slice. C3 owns the generated host and bootstrap,
+the contract generator's old `module.UIInputs` calls, copied installer inputs,
+coherent module pins and the exact published-Core compile leg. The existing
+`current` and `v0.7.0` host test cases remain unchanged pending that work. Full
+generated-host verification is therefore pending. At this slice's base
+`734efc0ad702ec888ada9b145aad24c3017b4205`, the bounded `current` case fails while
+compiling the copied fixture: the base has the old `module.New` and
+`authz.RegisterPermissions` signatures and lacks `module.For` and `uihttp.Of`.
 
-The fixture's schema-1 metadata declares `Core: "^0.7.0"` separately from
-`Starter: ">=0.3.0"`. Core compatibility follows the selected Go module version;
-starter compatibility follows `module.StarterVersion`, which is `1.0.0` in
-released Core `v0.7.0`. The
-[upstream preflight regression](https://github.com/gorazana/ui-react/blob/b216d7202cede706406aff8d38e17519a9f546e6/fixtures/described-module/module_test.go)
-checks the actual catalogue preflight and agreement between the descriptor and
-its published `module.json`.
+The copied fixture builds with Go `1.26.11` against the published Core source
+checkpoint `f707e3a1c2d8c59fc9f8a5a530fb0e86d3a7b38a` using an external modfile.
+An isolated check of the changed host-test registration setup also passes
+through `ui.Compile` and page lookup against that source. These checks do not
+establish generated-host, public Git installation, browser or cohort
+acceptance. The
+[upstream Step-5 regressions](https://github.com/gorazana/ui-react/blob/19ebe1e602eae7bd7668a6541a9989454bdd5bd0/fixtures/described-module/module_test.go)
+exercise the real manifest, app-bound registration, Gate, UI and data consumers.
 
-To retain a frontend consumer fixture, set `GORAZANA_UI_HOST_EXPORT` to an
+After the composed host test is restored, set `GORAZANA_UI_HOST_EXPORT` to an
 absolute, nonexistent directory when running
 `TestGeneratedHostContractsCompileAndDecodeRealApplication`. The export keeps
 the original generated imports, the real described-module contracts, and the
 working Core frontend sources. It deliberately does not substitute renderer
 interfaces or a fake npm package: install the actual built and packed kit at the
-revision below, then use the application Vite plugin and strict TypeScript
+composed checkpoint, then use the application Vite plugin and strict TypeScript
 configuration to check the consumer.
 
-Upstream handoff: https://github.com/gorazana/ui-react/blob/b216d7202cede706406aff8d38e17519a9f546e6/docs/phase4/C1-HANDOFF.md
+Step-5 scope: https://github.com/gorazana/ui-react/blob/19ebe1e602eae7bd7668a6541a9989454bdd5bd0/docs/phase4/A4-STEP5.md
+
+## Retained kit contracts and dependency files
+
+Source: `b216d7202cede706406aff8d38e17519a9f546e6`.
 
 | Local path | Upstream path | Git blob |
 | --- | --- | --- |
@@ -42,7 +53,15 @@ Upstream handoff: https://github.com/gorazana/ui-react/blob/b216d7202cede706406a
 | `kit/contract/catalog.go` | `contract/catalog.go` | `ff5c3b4f4f614e60abd340fe24bd65fb6ba9aeac` |
 | `kit/contract/fields.go` | `contract/fields.go` | `e15f51edd7ff0dcf262fdb7cbb5a2ab5fc310051` |
 | `fixture/go.mod` | `fixtures/described-module/go.mod` | `7ec2e14d66e386ff491cf414c03cb0a3e46cd9a9` |
-| `fixture/descriptions.go` | `fixtures/described-module/descriptions.go` | `6baff365963da99ebc1c87023c76025a183facd9` |
-| `fixture/records.go` | `fixtures/described-module/records.go` | `bd83a8cc00bb4b5b538f187eab71a862d20ba4bb` |
-| `fixture/module.go` | `fixtures/described-module/module.go` | `6b91acdff373723bacbefa73491a23fa955346a5` |
-| `fixture/resources/lang/en.json` | `fixtures/described-module/resources/lang/en.json` | `6e912df3e0d8c61b2583a2183e09e6af9a81bfe2` |
+
+## Step-5 described-module source
+
+Source: `19ebe1e602eae7bd7668a6541a9989454bdd5bd0`.
+
+| Local path | Upstream path | Git blob |
+| --- | --- | --- |
+| `fixture/descriptions.go` | `fixtures/described-module/descriptions.go` | `10f4e9c408916601e94d06a13e3b65ed4b775a19` |
+| `fixture/records.go` | `fixtures/described-module/records.go` | `51af70cf7a8b78a31e076a82818656e5b9427c99` |
+| `fixture/module.go` | `fixtures/described-module/module.go` | `f14cdbe4dc6c884614b00b81a8815f726aae12bf` |
+| `fixture/module.json` | `fixtures/described-module/module.json` | `11ac2f0a12b3f1017690ed8d0346cdd07eb357e5` |
+| `fixture/resources/lang/en.json` | `fixtures/described-module/resources/lang/en.json` | `0506961aecc52ffc716ad46bf7ce1c6fd0680410` |
