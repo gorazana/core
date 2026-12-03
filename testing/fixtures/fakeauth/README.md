@@ -30,9 +30,9 @@ go run ./cmd/gorazana testbench test ./testing/fixtures/fakeauth
 go run ./cmd/gorazana testbench test ../tenancy
 ```
 
-The module key is `fakeauth`, its default group is `identity`, and `Module()`
-returns a regular core descriptor. Its portable manifest declares
-`"ui": {"react": []}` and the following bindings:
+The module key is `fakeauth`, and `Module()` returns a `module.New` descriptor.
+Its schema-2 manifest requires core `^0.8.0`, declares no UI pages, and advertises
+the following capabilities at interface version `1.0`:
 
 | Binding | Fixture capability |
 | --- | --- |
@@ -100,7 +100,8 @@ password invalidates its earlier identity claims.
 
 ## Permission catalogues
 
-Landlord seeding records definitions without authorizing anyone. Tests grant
+Landlord seeding takes an explicit owner and final `security.Permission` items,
+validates the complete batch, and records definitions without authorizing anyone. Tests grant
 individual named abilities with `Grant`; there is no allow-all administrator.
 The landlord catalogue capability lets normal core permission seeders and the
 workspace shell run without an identity provider's SQL schema.

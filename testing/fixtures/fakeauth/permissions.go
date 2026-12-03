@@ -7,22 +7,23 @@ import (
 
 	"github.com/gorazana/core/authz"
 	"github.com/gorazana/core/contracts"
+	coresecurity "github.com/gorazana/core/contracts/security"
 )
 
 // SeedLandlordPermissions records definitions without granting any account.
-func (f *Fixture) SeedLandlordPermissions(ctx context.Context, definitions []contracts.PermissionDefinition) error {
+func (f *Fixture) SeedLandlordPermissions(ctx context.Context, owner string, definitions []coresecurity.Permission) error {
 	if err := contextError(ctx); err != nil {
 		return err
 	}
 	for _, definition := range definitions {
-		if !authz.ValidPermissionName(definition.Name, definition.Module) || strings.TrimSpace(definition.Description) == "" {
+		if !authz.ValidPermissionName(definition.Name, owner) || strings.TrimSpace(definition.Label) == "" {
 			return fmt.Errorf("invalid fakeauth landlord permission %q", definition.Name)
 		}
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.permissions[0] == nil {
-		f.permissions[0] = map[string]contracts.PermissionDefinition{}
+		f.permissions[0] = map[string]coresecurity.Permission{}
 	}
 	for _, definition := range definitions {
 		f.permissions[0][definition.Name] = definition
@@ -51,7 +52,7 @@ func (f *Fixture) PruneLandlordPermissions(ctx context.Context, owner string) (c
 	return f.pruneRealm(ctx, 0, owner, true)
 }
 
-func (f *Fixture) Install(ctx context.Context, definitions []contracts.PermissionDefinition, grantOwner bool) (int, error) {
+func (f *Fixture) Install(ctx context.Context, definitions []coresecurity.Permission, grantOwner bool) (int, error) {
 	tenantID, err := tenant(ctx)
 	if err != nil {
 		return 0, err
@@ -62,17 +63,22 @@ func (f *Fixture) Install(ctx context.Context, definitions []contracts.Permissio
 	}
 	allowed := make(map[string]string, len(registered))
 	for _, definition := range registered {
-		allowed[definition.Name] = definition.Module
+		owner, _, _ := strings.Cut(definition.Name, ".")
+		if !authz.ValidPermissionName(definition.Name, owner) {
+			return 0, contracts.ErrPermissionOutsideCatalogue
+		}
+		allowed[definition.Name] = owner
 	}
 	for _, definition := range definitions {
-		if owner, ok := allowed[definition.Name]; !ok || owner != definition.Module {
+		owner, _, _ := strings.Cut(definition.Name, ".")
+		if registeredOwner, ok := allowed[definition.Name]; !ok || registeredOwner != owner || !authz.ValidPermissionName(definition.Name, owner) {
 			return 0, contracts.ErrPermissionOutsideCatalogue
 		}
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.permissions[tenantID] == nil {
-		f.permissions[tenantID] = map[string]contracts.PermissionDefinition{}
+		f.permissions[tenantID] = map[string]coresecurity.Permission{}
 	}
 	added := 0
 	for _, definition := range definitions {
@@ -95,7 +101,7 @@ func (f *Fixture) InstallRegistered(ctx context.Context, grantOwner bool) (int, 
 	return f.Install(ctx, definitions, grantOwner)
 }
 
-func (f *Fixture) registered() ([]contracts.PermissionDefinition, error) {
+func (f *Fixture) registered() ([]coresecurity.Permission, error) {
 	if f.Registered == nil {
 		return nil, nil
 	}
@@ -129,7 +135,8 @@ func (f *Fixture) pruneRealm(ctx context.Context, tenantID uint, owner string, a
 	defer f.mu.Unlock()
 	var counts contracts.PermissionPrune
 	for name, definition := range f.permissions[tenantID] {
-		if definition.Module != owner {
+		declaredOwner, _, _ := strings.Cut(definition.Name, ".")
+		if declaredOwner != owner {
 			continue
 		}
 		counts.Permissions++

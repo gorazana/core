@@ -13,6 +13,7 @@ import (
 	kernelscope "github.com/gorazana/core/kernel/scope"
 
 	"github.com/gorazana/core/contracts"
+	coresecurity "github.com/gorazana/core/contracts/security"
 	"github.com/gorazana/core/module"
 )
 
@@ -44,8 +45,8 @@ type Fixture struct {
 	owners      map[uint]contracts.TenantOwnerSummary
 	versions    map[principal]uint
 	grants      map[principal]map[string]bool
-	permissions map[uint]map[string]contracts.PermissionDefinition
-	Registered  func() ([]contracts.PermissionDefinition, error)
+	permissions map[uint]map[string]coresecurity.Permission
+	Registered  func() ([]coresecurity.Permission, error)
 }
 
 var (
@@ -64,8 +65,8 @@ func New() *Fixture {
 	f := &Fixture{
 		landlords: map[uint]contracts.LandlordAccount{}, owners: map[uint]contracts.TenantOwnerSummary{},
 		versions: map[principal]uint{}, grants: map[principal]map[string]bool{},
-		permissions: map[uint]map[string]contracts.PermissionDefinition{},
-		Registered:  func() ([]contracts.PermissionDefinition, error) { return module.Current().TenantPermissionList() },
+		permissions: map[uint]map[string]coresecurity.Permission{},
+		Registered:  func() ([]coresecurity.Permission, error) { return module.Current().TenantPermissionList() },
 	}
 	f.PutLandlord(contracts.LandlordAccount{ID: OperatorID, Name: "Synthetic operator", Email: OperatorEmail, Status: "active"})
 	f.PutLandlord(contracts.LandlordAccount{ID: SecondID, Name: "Synthetic second account", Email: SecondEmail, Status: "active"})

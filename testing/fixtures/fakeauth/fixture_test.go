@@ -9,6 +9,7 @@ import (
 	kernelscope "github.com/gorazana/core/kernel/scope"
 
 	"github.com/gorazana/core/contracts"
+	coresecurity "github.com/gorazana/core/contracts/security"
 	"github.com/gorazana/core/testdata/fakeauth"
 )
 
@@ -135,9 +136,9 @@ func TestTenantOwnerLifecycleRequiresScope(t *testing.T) {
 func TestCataloguesDoNotImplicitlyAuthorizeAndPruneOnlyTheirRealm(t *testing.T) {
 	f := fakeauth.New()
 	ctx := context.Background()
-	definitions := []contracts.PermissionDefinition{{Name: "example.items.view", Module: "example", Description: "View synthetic items"}}
-	f.Registered = func() ([]contracts.PermissionDefinition, error) { return definitions, nil }
-	if err := f.SeedLandlordPermissions(ctx, definitions); err != nil {
+	definitions := []coresecurity.Permission{{Name: "example.items.view", Label: "View synthetic items"}}
+	f.Registered = func() ([]coresecurity.Permission, error) { return definitions, nil }
+	if err := f.SeedLandlordPermissions(ctx, "example", definitions); err != nil {
 		t.Fatal(err)
 	}
 	if allowed, _ := f.Allows(ctx, 41, definitions[0].Name); allowed {
@@ -158,7 +159,7 @@ func TestCataloguesDoNotImplicitlyAuthorizeAndPruneOnlyTheirRealm(t *testing.T) 
 			t.Fatalf("idempotent grant: %d %v", added, err)
 		}
 	}
-	if _, err := f.Install(scoped(7), []contracts.PermissionDefinition{{Name: "tenancy.tenants.create", Module: "tenancy"}}, true); !errors.Is(err, contracts.ErrPermissionOutsideCatalogue) {
+	if _, err := f.Install(scoped(7), []coresecurity.Permission{{Name: "tenancy.tenants.create", Label: "Create tenants"}}, true); !errors.Is(err, contracts.ErrPermissionOutsideCatalogue) {
 		t.Fatalf("outside catalogue: %v", err)
 	}
 	want := contracts.PermissionPrune{Permissions: 1, UserGrants: 1}
