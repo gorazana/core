@@ -8,6 +8,7 @@ import (
 	"github.com/goravel/framework/foundation/configuration"
 
 	"github.com/gorazana/core/http/pipeline"
+	"github.com/gorazana/core/kernel/errs"
 	"github.com/gorazana/core/module"
 	"github.com/gorazana/core/testing/fakes"
 )
@@ -20,6 +21,9 @@ func (m named) Handle(ctx contracthttp.Context) { ctx.Request().Next() }
 func installed(t *testing.T, stages []pipeline.Stage, paths []pipeline.Path) []string {
 	t.Helper()
 	app := fakes.App(t)
+	r := module.NewRegistry()
+	module.Bind(app, r)
+	r.Providers(app.MakeConfig())
 	reg := module.For(app, "core")
 	pipeline.Middleware.Add(reg, stages...)
 	pipeline.Paths.Add(reg, paths...)
@@ -94,10 +98,13 @@ func TestInstallOrdersStagesStablyWithinTheirBoundaries(t *testing.T) {
 
 func TestInstallRejectsInvalidContributionsBeforeChangingTheStack(t *testing.T) {
 	app := fakes.App(t)
+	r := module.NewRegistry()
+	module.Bind(app, r)
+	r.Providers(app.MakeConfig())
 	pipeline.Paths.Add(module.For(app, "core"), pipeline.Path{Pattern: "/", Kind: pipeline.Signed})
 	stack := configuration.NewMiddleware(nil)
-	if err := pipeline.Install(app, stack); err == nil {
-		t.Fatal("invalid signed prefix accepted")
+	if err := pipeline.Install(app, stack); !errs.Is(err, "core.http.invalid_path") {
+		t.Fatalf("invalid signed prefix error = %v", err)
 	}
 	if len(stack.GetGlobalMiddleware()) != 0 {
 		t.Fatal("invalid boot partially installed the pipeline")
