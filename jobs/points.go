@@ -15,6 +15,7 @@ type Definition struct {
 	Handle      any
 	Queue       string
 	MaxAttempts int
+	Backoff     time.Duration // Wait before each retry; zero retries immediately.
 	Timeout     time.Duration
 	Unique      bool
 }
