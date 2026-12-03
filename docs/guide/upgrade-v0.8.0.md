@@ -1,8 +1,8 @@
 # Upgrading a package to core v0.8.0
 
-The step 5 staging cutover removes nine public import paths and 86 exported
+The step 5 staging cutover removes fourteen public import paths and 86 exported
 identifiers from the root `contracts` package. Their source and tests are
-preserved as documentation in the 11 owner folders linked below. The
+preserved as documentation in the 13 owner folders linked below. The
 [release rule table](../../internal/upgradepkg/rules/v0.8.0.json) and
 [Breaking changelog](../../CHANGELOG.md) list every exact removal.
 
@@ -89,8 +89,13 @@ All paths in the first column are relative to `github.com/gorazana/core/`.
 | Removed path | Preserved owner design |
 |---|---|
 | `blocks/payaccount` | [People](#people) |
+| `contracts/facts` | [Custom fields and rule facts](#customfields) |
 | `contracts/finance` | [Finance](#finance) |
 | `contracts/finance/financetest` | [Finance provider tests](#finance) |
+| `contracts/hr` | [People and Payroll](#payroll) |
+| `contracts/hr/hrtest` | [People and Payroll provider tests](#payroll) |
+| `contracts/pipelines` | [Pipelines](#pipelines) |
+| `contracts/pipelines/pipelinestest` | [Pipelines provider tests](#pipelines) |
 | `contracts/services` | [Services](#services) |
 | `contracts/services/servicestest` | [Services provider tests](#services) |
 | `contracts/teaching` | [Teaching](#teaching) |
@@ -131,9 +136,18 @@ matching. The preserved error name does not establish a new package sentinel.
 ## Custom fields
 
 [Custom-fields staging](../contracts-staging/customfields/README.md) preserves
-the removed `fieldstore` package's store, migration and tests. Manually assign
-custom-field persistence and schema lifecycle to the owning package; review
-existing stored values and migrations before replacing the storage calls.
+the removed `fieldstore` package's store, migration and tests, plus the
+`contracts/facts` provider contract and the former rule-fact/custom-field
+registration implementation. Manually assign custom-field persistence, schema
+lifecycle and fact-provider registration to the owning package; review existing
+stored values and migrations before replacing the storage calls.
+
+For `contracts/facts`, review the preserved
+[`RuleFacts` design](../contracts-staging/customfields/contracts/facts/rule_facts.go.txt).
+Adapt provider implementations and consumers together, preserving tenant scope,
+requested-key filtering, and the distinction between an absent fact and an
+unknown value. The neutral `blocks/rules` and `blocks/fields` packages remain in
+core; their presence does not supply the removed provider or registry contract.
 
 <a id="data-xlsx"></a>
 ## XLSX data codec
@@ -156,9 +170,47 @@ contract, retaining posting and receivables invariants.
 ## People
 
 [People staging](../contracts-staging/people/README.md) preserves the removed
-`blocks/payaccount` values, validation and tests. Manually move pay-account
-behavior to the people owner's supported API and verify the validation relied
-on by existing callers.
+`blocks/payaccount` values, validation and tests, and the workforce and worker
+declaration contracts from `contracts/hr/people.go`. Manually move those uses to
+the people owner's supported API and verify the validation and workforce reads
+relied on by existing callers. The removed HR import also contained payroll
+contracts; follow the [People and Payroll split](#payroll) for production and
+test imports that used both owners.
+
+<a id="payroll"></a>
+## People and Payroll contracts and tests
+
+The removed `contracts/hr` import spans two owners.
+[People staging](../contracts-staging/people/README.md) preserves workforce
+reads, employment-contract facts and worker pay declarations in `people.go`.
+[Payroll staging](../contracts-staging/payroll/README.md) preserves payroll
+rules, packs, voucher events and the shared HR package documentation. Split each
+caller's uses by responsibility and confirm each owner's supported contract
+before selecting imports or bindings. Review historical workforce-date queries,
+pay calculations and voucher/event consumers when adapting their callers.
+
+The removed `contracts/hr/hrtest` package combined workforce fakes and contract
+tests with payroll-rule fakes. Its original files are preserved under
+[`payroll/contracts/hr/hrtest/`](../contracts-staging/payroll/contracts/hr/hrtest/doc.go.txt).
+Adapt the workforce tests to the People contract and the payroll tests to the
+Payroll contract; retain each provider's existing behavioral checks. The shared
+archive location does not assign workforce ownership to Payroll.
+
+<a id="pipelines"></a>
+## Pipelines
+
+[Pipelines staging](../contracts-staging/pipelines/README.md) preserves the
+removed `contracts/pipelines` conversion-target contracts, the
+`contracts/pipelines/pipelinestest` fakes and contract tests, and the former
+combined payroll/conversion registry implementation. Manually adapt conversion
+target registration, lookup, conversion results and error handling to the
+Pipelines owner's supported contract. Review the payroll portion of the shared
+registry with the [Payroll owner](#payroll).
+
+Migrate production and provider-test imports together. Preserve the original
+tests for tenant-scoped idempotency, including repeated conversion requests and
+lookup after a lost reply. The staged registry implementation is design history;
+it does not establish a replacement core registry or a published owner import.
 
 <a id="reports"></a>
 ## Reports

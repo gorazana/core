@@ -882,6 +882,16 @@
       "step": 5
     },
     {
+      "id": "v0.8.0-step5-stage-package-contracts-facts",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts/facts",
+      "symbol": "*",
+      "change": "package github.com/gorazana/core/contracts/facts: removed",
+      "replacement": "Manually migrate rule-fact providers using the preserved design in docs/contracts-staging/customfields/; preserve requested-key filtering, scope and absent-versus-unknown values, and confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#customfields",
+      "step": 5
+    },
+    {
       "id": "v0.8.0-step5-stage-package-contracts-finance-financetest",
       "kind": "remove",
       "package": "github.com/gorazana/core/contracts/finance/financetest",
@@ -899,6 +909,46 @@
       "change": "package github.com/gorazana/core/contracts/finance: removed",
       "replacement": "Manually migrate posting, payment and receivables contracts and their provider tests using the preserved design in docs/contracts-staging/finance/; confirm the owning package's public contract before choosing imports or bindings.",
       "guide": "docs/guide/upgrade-v0.8.0.md#finance",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-package-contracts-hr-hrtest",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts/hr/hrtest",
+      "symbol": "*",
+      "change": "package github.com/gorazana/core/contracts/hr/hrtest: removed",
+      "replacement": "Manually migrate the combined workforce and payroll provider tests preserved in docs/contracts-staging/payroll/contracts/hr/hrtest/; use docs/contracts-staging/people/ for workforce contracts and docs/contracts-staging/payroll/ for payroll rules, confirming each owner's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#payroll",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-package-contracts-hr",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts/hr",
+      "symbol": "*",
+      "change": "package github.com/gorazana/core/contracts/hr: removed",
+      "replacement": "Manually split workforce and worker-declaration uses using docs/contracts-staging/people/ from payroll rules and voucher uses using docs/contracts-staging/payroll/; confirm each owner's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#payroll",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-package-contracts-pipelines-pipelinestest",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts/pipelines/pipelinestest",
+      "symbol": "*",
+      "change": "package github.com/gorazana/core/contracts/pipelines/pipelinestest: removed",
+      "replacement": "Manually migrate conversion-target fakes, registry tests and provider contract tests using the preserved design in docs/contracts-staging/pipelines/; retain tenant-scoped idempotency checks and confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#pipelines",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-stage-package-contracts-pipelines",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts/pipelines",
+      "symbol": "*",
+      "change": "package github.com/gorazana/core/contracts/pipelines: removed",
+      "replacement": "Manually migrate conversion targets, registry uses and error handling using the preserved design in docs/contracts-staging/pipelines/; retain tenant-scoped idempotency and confirm the owning package's public contract before choosing imports or bindings.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#pipelines",
       "step": 5
     },
     {

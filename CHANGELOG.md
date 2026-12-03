@@ -4,7 +4,7 @@
 
 Step 5 moves unused business contracts and support code to their documented owners'
 staging folders. The [staging migration guide](docs/guide/upgrade-v0.8.0.md) covers
-all nine removed import paths and 86 removed root contracts identifiers. The
+all fourteen removed import paths and 86 removed root contracts identifiers. The
 [release rule table](internal/upgradepkg/rules/v0.8.0.json) records each exact API
 change and its manual migration destination. These removals ship with the full
 coordinated step 5 release.
@@ -99,8 +99,13 @@ coordinated step 5 release.
 - `./contracts.Workflows: removed`. See the [workflow migration](docs/guide/upgrade-v0.8.0.md#workflow).
 - `./contracts.WorkflowsBinding: removed`. See the [workflow migration](docs/guide/upgrade-v0.8.0.md#workflow).
 - `package github.com/gorazana/core/blocks/payaccount: removed`. See the [people migration](docs/guide/upgrade-v0.8.0.md#people).
+- `package github.com/gorazana/core/contracts/facts: removed`. See the [custom-fields migration](docs/guide/upgrade-v0.8.0.md#customfields).
 - `package github.com/gorazana/core/contracts/finance/financetest: removed`. See the [finance migration](docs/guide/upgrade-v0.8.0.md#finance).
 - `package github.com/gorazana/core/contracts/finance: removed`. See the [finance migration](docs/guide/upgrade-v0.8.0.md#finance).
+- `package github.com/gorazana/core/contracts/hr/hrtest: removed`. See the [People and Payroll test migration](docs/guide/upgrade-v0.8.0.md#payroll).
+- `package github.com/gorazana/core/contracts/hr: removed`. See the [People and Payroll migration](docs/guide/upgrade-v0.8.0.md#payroll).
+- `package github.com/gorazana/core/contracts/pipelines/pipelinestest: removed`. See the [pipelines provider-test migration](docs/guide/upgrade-v0.8.0.md#pipelines).
+- `package github.com/gorazana/core/contracts/pipelines: removed`. See the [pipelines migration](docs/guide/upgrade-v0.8.0.md#pipelines).
 - `package github.com/gorazana/core/contracts/services/servicestest: removed`. See the [services migration](docs/guide/upgrade-v0.8.0.md#services).
 - `package github.com/gorazana/core/contracts/services: removed`. See the [services migration](docs/guide/upgrade-v0.8.0.md#services).
 - `package github.com/gorazana/core/contracts/teaching/teachingtest: removed`. See the [teaching migration](docs/guide/upgrade-v0.8.0.md#teaching).
