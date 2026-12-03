@@ -22,8 +22,8 @@ import (
 
 func TestHelpArticleDeclarationsValidateBothLocalesBeforeFinalize(t *testing.T) {
 	for _, tc := range []struct {
-		name string
-		english, french string
+		name                                   string
+		english, french                        string
 		noBody, omitEnglish, omitFrench, valid bool
 	}{
 		{name: "no article", noBody: true, valid: true},
