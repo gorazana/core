@@ -1,0 +1,246 @@
+{
+  "schema": 1,
+  "release": "v0.8.0",
+  "capabilities": [
+    {
+      "name": "assessment.marks",
+      "removed": true,
+      "guide": "docs/guide/upgrade-v0.8.0.md#teaching"
+    },
+    {
+      "name": "assessment.results",
+      "removed": true,
+      "guide": "docs/guide/upgrade-v0.8.0.md#teaching"
+    },
+    {
+      "name": "audit.reader",
+      "version": "1.0",
+      "previous_names": []
+    },
+    {
+      "name": "audit.writer",
+      "version": "1.0",
+      "previous_names": []
+    },
+    {
+      "name": "calendar.agenda_sources",
+      "removed": true,
+      "guide": "docs/guide/upgrade-v0.8.0.md#calendar"
+    },
+    {
+      "name": "calendar.overlays",
+      "removed": true,
+      "guide": "docs/guide/upgrade-v0.8.0.md#calendar"
+    },
+    {
+      "name": "cms.content_blocks",
+      "removed": true,
+      "guide": "docs/guide/upgrade-v0.8.0.md#cms"
+    },
+    {
+      "name": "cms.content_links",
+      "removed": true,
+      "guide": "docs/guide/upgrade-v0.8.0.md#cms"
+    },
+    {
+      "name": "cms.public_sites",
+      "removed": true,
+      "guide": "docs/guide/upgrade-v0.8.0.md#cms"
+    },
+    {
+      "name": "cohorts.roster",
+      "removed": true,
+      "guide": "docs/guide/upgrade-v0.8.0.md#teaching"
+    },
+    {
+      "name": "comments.discussions",
+      "removed": true,
+      "guide": "docs/guide/upgrade-v0.8.0.md#comments"
+    },
+    {
+      "name": "curriculum.catalogue",
+      "removed": true,
+      "guide": "docs/guide/upgrade-v0.8.0.md#teaching"
+    },
+    {
+      "name": "fees.charges",
+      "removed": true,
+      "guide": "docs/guide/upgrade-v0.8.0.md#services"
+    },
+    {
+      "name": "fees.deposits",
+      "removed": true,
+      "guide": "docs/guide/upgrade-v0.8.0.md#services"
+    },
+    {
+      "name": "files.restores",
+      "version": "1.0",
+      "previous_names": []
+    },
+    {
+      "name": "files.scanner",
+      "version": "1.0",
+      "previous_names": []
+    },
+    {
+      "name": "files.snapshots",
+      "version": "1.0",
+      "previous_names": []
+    },
+    {
+      "name": "files.store",
+      "version": "1.0",
+      "previous_names": []
+    },
+    {
+      "name": "notify.inbox",
+      "version": "1.0",
+      "previous_names": []
+    },
+    {
+      "name": "notify.mailer",
+      "version": "1.0",
+      "previous_names": []
+    },
+    {
+      "name": "notify.notifier",
+      "version": "1.0",
+      "previous_names": []
+    },
+    {
+      "name": "participants.records",
+      "removed": true,
+      "guide": "docs/guide/upgrade-v0.8.0.md#services"
+    },
+    {
+      "name": "receivables.posting",
+      "removed": true,
+      "guide": "docs/guide/upgrade-v0.8.0.md#finance"
+    },
+    {
+      "name": "reports.registry",
+      "removed": true,
+      "guide": "docs/guide/upgrade-v0.8.0.md#reports"
+    },
+    {
+      "name": "search.index",
+      "version": "1.0",
+      "previous_names": []
+    },
+    {
+      "name": "search.service",
+      "version": "1.0",
+      "previous_names": []
+    },
+    {
+      "name": "security.current_identity",
+      "version": "1.0",
+      "previous_names": []
+    },
+    {
+      "name": "security.landlord_accounts",
+      "version": "1.0",
+      "previous_names": []
+    },
+    {
+      "name": "security.permission_checker",
+      "version": "1.0",
+      "previous_names": []
+    },
+    {
+      "name": "security.tenant_accounts",
+      "version": "1.0",
+      "previous_names": []
+    },
+    {
+      "name": "security.tenant_permissions",
+      "version": "1.0",
+      "previous_names": []
+    },
+    {
+      "name": "settings.organisation_profile",
+      "version": "1.0",
+      "previous_names": []
+    },
+    {
+      "name": "settings.reader",
+      "version": "1.0",
+      "previous_names": []
+    },
+    {
+      "name": "settings.secrets",
+      "version": "1.0",
+      "previous_names": []
+    },
+    {
+      "name": "target.device",
+      "version": "1.0",
+      "previous_names": []
+    },
+    {
+      "name": "tenancy.database",
+      "version": "1.0",
+      "previous_names": []
+    },
+    {
+      "name": "tenancy.directory",
+      "version": "1.0",
+      "previous_names": []
+    },
+    {
+      "name": "tenancy.identities",
+      "version": "1.0",
+      "previous_names": []
+    },
+    {
+      "name": "tenancy.licensing",
+      "version": "1.0",
+      "previous_names": []
+    },
+    {
+      "name": "tenancy.module_purges",
+      "version": "1.0",
+      "previous_names": []
+    },
+    {
+      "name": "tenancy.operations",
+      "version": "1.0",
+      "previous_names": []
+    },
+    {
+      "name": "tenancy.platform_site",
+      "version": "1.0",
+      "previous_names": []
+    },
+    {
+      "name": "tenancy.restores",
+      "version": "1.0",
+      "previous_names": []
+    },
+    {
+      "name": "tenancy.snapshots",
+      "version": "1.0",
+      "previous_names": []
+    },
+    {
+      "name": "tenancy.urls",
+      "version": "1.0",
+      "previous_names": []
+    },
+    {
+      "name": "workflow.actions",
+      "removed": true,
+      "guide": "docs/guide/upgrade-v0.8.0.md#workflow"
+    },
+    {
+      "name": "workflow.registry",
+      "removed": true,
+      "guide": "docs/guide/upgrade-v0.8.0.md#workflow"
+    },
+    {
+      "name": "workflow.workflows",
+      "removed": true,
+      "guide": "docs/guide/upgrade-v0.8.0.md#workflow"
+    }
+  ]
+}
