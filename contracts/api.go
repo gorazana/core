@@ -7,6 +7,8 @@ package contracts
 import (
 	"context"
 	"errors"
+
+	"github.com/gorazana/core/contracts/security"
 )
 
 const APICredentialsBinding = "api.credentials"
@@ -16,7 +18,7 @@ const APIPermissionCatalogueBinding = "access.api_permission_catalogue"
 // definitions, for explicitly selecting delegable token scopes in either realm.
 // Access owns this read; API never imports Access persistence or domain types.
 type APIPermissionCatalogue interface {
-	Available(context.Context, uint) ([]PermissionDefinition, error)
+	Available(context.Context, uint) ([]security.Permission, error)
 }
 
 var ErrAPIUnavailable = errors.New("API authentication is temporarily unavailable")

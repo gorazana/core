@@ -20,6 +20,7 @@ import (
 	"github.com/gorazana/core/contracts"
 	"github.com/gorazana/core/domain"
 	"github.com/gorazana/core/facades"
+	"github.com/gorazana/core/i18n"
 	"github.com/gorazana/core/module"
 )
 
@@ -30,10 +31,14 @@ import (
 type catalogueMessages map[string]map[string]string
 
 func readCatalogueMessages() (catalogueMessages, error) {
-	registered, err := module.Current().CatalogueList()
+	registry, err := module.Of(facades.App())
 	if err != nil {
 		return nil, err
 	}
+	if err := registry.Err(); err != nil {
+		return nil, registryUnavailable(err)
+	}
+	registered := i18n.Catalogues.All(registry)
 	result := catalogueMessages{}
 	for _, catalogue := range registered {
 		entries, err := fs.ReadDir(catalogue.Files, ".")

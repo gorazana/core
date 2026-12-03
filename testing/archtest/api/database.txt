@@ -19,6 +19,11 @@ field QueryReport.Statements int `json:"statements"`
 field QueryReport.Top []github.com/gorazana/core/database.QueryShape `json:"top,omitempty"`
 field QueryShape.Count int `json:"count"`
 field QueryShape.SQL string `json:"sql"`
+field Retained.Installation []string
+field Retained.Module string
+field Retained.Purged bool
+field Retained.Scoped []string
+field Retained.ScopedMigrations []string
 field Runtime.ClientCheckMS int
 field Runtime.ConnectTimeoutS int
 field Runtime.ConnectionWait time.Duration
@@ -35,6 +40,7 @@ field-order QueryCounter:
 field-order QueryReport: Statements, Duplicates, Repeated, Top
 field-order QueryShape: SQL, Count
 field-order RequestFailures:
+field-order Retained: Module, Installation, Scoped, ScopedMigrations, Purged
 field-order Runtime: ConnectionWait, ConnectTimeoutS, IdleInTransactionMS, ClientCheckMS
 field-order ScopedMigration: Signature, Up
 field-order Seeder: Seeder, Demo
@@ -130,6 +136,7 @@ type QueryCounter struct
 type QueryReport struct
 type QueryShape struct
 type RequestFailures struct
+type Retained struct
 type Runtime struct
 type ScopedMigration struct
 type Seeder struct
@@ -140,5 +147,6 @@ var ErrConnectionWait error
 var ErrScopeChanged error
 var ErrTenantMismatch error
 var Migrations *github.com/gorazana/core/kernel/extension.Point[github.com/goravel/framework/contracts/database/schema.Migration]
+var RetainedData *github.com/gorazana/core/kernel/extension.Point[github.com/gorazana/core/database.Retained]
 var ScopedMigrations *github.com/gorazana/core/kernel/extension.Point[github.com/gorazana/core/database.ScopedMigration]
 var Seeders *github.com/gorazana/core/kernel/extension.Point[github.com/gorazana/core/database.Seeder]

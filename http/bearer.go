@@ -3,13 +3,14 @@ package http
 import (
 	"context"
 	"errors"
+	"github.com/goravel/framework/contracts/foundation"
 	contractshttp "github.com/goravel/framework/contracts/http"
+	corecontracts "github.com/gorazana/core/contracts"
+	"github.com/gorazana/core/facades"
+	"github.com/gorazana/core/kernel/errs"
 	"net"
 	nethttp "net/http"
 	"path"
-	corecontracts "github.com/gorazana/core/contracts"
-	"github.com/gorazana/core/facades"
-	"github.com/gorazana/core/module"
 	"strconv"
 	"strings"
 )
@@ -51,21 +52,40 @@ func incomingSessionCookie(ctx contractshttp.Context, name string) bool {
 
 // BearerCSRF preserves the session middleware position. Authentication happens
 // here, after StartSession and before a possible exemption from CSRF.
-func BearerCSRF(inner contractshttp.Middleware) contractshttp.Middleware {
-	return &bearerCSRF{inner: inner, cookie: func() string { return facades.Config().GetString("session.cookie") }, credentials: apiCredentials, operation: module.APIOperationFor}
+func BearerCSRF(app foundation.Application, inner contractshttp.Middleware, rule func(method, pattern string) (public bool, permission string, anyActor bool, found bool, err error)) contractshttp.Middleware {
+	return &bearerCSRF{inner: inner, cookie: func() (cookie string, err error) {
+		defer func() {
+			if recover() != nil {
+				cookie, err = "", registryUnavailable(nil)
+			}
+		}()
+		if nilRuntimeValue(app) {
+			return "", registryUnavailable(nil)
+		}
+		config := app.MakeConfig()
+		if nilRuntimeValue(config) {
+			return "", registryUnavailable(nil)
+		}
+		return config.GetString("session.cookie"), nil
+	}, credentials: func() (corecontracts.APICredentials, error) { return credentialsFor(app) }, rule: rule}
 }
 
 type bearerCSRF struct {
 	inner       contractshttp.Middleware
-	cookie      func() string
+	cookie      func() (string, error)
 	credentials func() (corecontracts.APICredentials, error)
-	operation   func(method, pattern string) (module.APIOperation, bool)
+	rule        func(method, pattern string) (public bool, permission string, anyActor bool, found bool, err error)
 }
 
 func (m *bearerCSRF) Signature() string { return m.inner.Signature() }
 func (m *bearerCSRF) Handle(ctx contractshttp.Context) {
 	request := ctx.Request().Origin()
-	if !BearerEligible(request.URL.Path, request.Header.Get("Authorization"), incomingSessionCookie(ctx, m.cookie())) {
+	cookie, err := m.cookie()
+	if err != nil {
+		refuseBearer(ctx, contractshttp.StatusServiceUnavailable)
+		return
+	}
+	if !BearerEligible(request.URL.Path, request.Header.Get("Authorization"), incomingSessionCookie(ctx, cookie)) {
 		m.inner.Handle(ctx)
 		return
 	}
@@ -94,13 +114,21 @@ func (m *bearerCSRF) Handle(ctx contractshttp.Context) {
 	// A credential reaches only declared machine operations: identity-only
 	// and public routes (sign-in, /api/me, workspace, task lists) stay
 	// session-only, so a token's scope bounds everything it can do.
-	operation, found := m.operation(request.Method, ctx.Request().OriginPath())
-	if !found || operation.Public || (operation.Ability == "" && !operation.AnyPrincipal) {
+	if m.rule == nil {
+		refuseBearer(ctx, contractshttp.StatusServiceUnavailable)
+		return
+	}
+	public, permission, anyActor, found, err := m.rule(request.Method, ctx.Request().OriginPath())
+	if err != nil {
+		refuseBearer(ctx, contractshttp.StatusServiceUnavailable)
+		return
+	}
+	if !found || public || (permission == "" && !anyActor) {
 		refuseBearer(ctx, contractshttp.StatusForbidden)
 		return
 	}
-	if operation.Ability != "" {
-		allowed, err := service.Allows(ctx, actor.Prefix, actor.ID, operation.Ability)
+	if permission != "" {
+		allowed, err := service.Allows(ctx, actor.Prefix, actor.ID, permission)
 		if err != nil {
 			status := contractshttp.StatusUnauthorized
 			if errors.Is(err, corecontracts.ErrAPIUnavailable) {
@@ -129,6 +157,26 @@ func refuseBearer(ctx contractshttp.Context, status int) {
 
 func apiCredentials() (corecontracts.APICredentials, error) {
 	return facades.Resolve[corecontracts.APICredentials](corecontracts.APICredentialsBinding)
+}
+
+func credentialsFor(app foundation.Application) (service corecontracts.APICredentials, err error) {
+	defer func() {
+		if recover() != nil {
+			service, err = nil, registryUnavailable(nil)
+		}
+	}()
+	if nilRuntimeValue(app) {
+		return nil, registryUnavailable(nil)
+	}
+	value, err := app.Make(corecontracts.APICredentialsBinding)
+	if err != nil {
+		return nil, errs.Wrap(err, errs.Unavailable, "core.credentials.unavailable")
+	}
+	service, ok := value.(corecontracts.APICredentials)
+	if !ok || nilRuntimeValue(service) {
+		return nil, errs.New(errs.Unavailable, "core.credentials.unavailable", "core.errors.unavailable")
+	}
+	return service, nil
 }
 
 // BearerIdentity bridges the optional credentials capability into Access's

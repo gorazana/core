@@ -130,6 +130,8 @@ field NamedRoute.Path string `json:"path"`
 field NamingRules.KeyOnlyReserved map[string]string `json:"keyOnlyReserved"`
 field NamingRules.Pattern string `json:"pattern"`
 field NamingRules.Reserved map[string]string `json:"reserved"`
+field Observation.Module string
+field Observation.Points map[string][]string
 field ProviderSnapshot.Bindings []string
 field ProviderSnapshot.Dependencies []string
 field ProviderSnapshot.Optional bool
@@ -213,6 +215,7 @@ field-order ModuleBindings: Requires, Enhances, RequiredBindings, EnhancedBindin
 field-order ModuleSnapshot: Key, Metadata, Providers, StaticAssets, SignedEndpoints, Probes, Migrations, TenantMigrations, Seeders, Commands, Catalogues, Permissions, LandlordExclusions, Settings, JobTypes, AuditTypes, ScheduledTasks, Features, Sequences, Routes
 field-order NamedRoute: Name, Owner, Method, Path, Params
 field-order NamingRules: Pattern, Reserved, KeyOnlyReserved
+field-order Observation: Module, Points
 field-order ProviderSnapshot: Bindings, Dependencies, OptionalBindings, Optional
 field-order PurgeHandler: Owner, ModulePurger
 field-order PurgeReport: Key, Label, Rows, Files
@@ -345,6 +348,7 @@ method *Registry.NotificationResolverList() ([]github.com/gorazana/core/contract
 method *Registry.NotificationResolvers(string, ...github.com/gorazana/core/contracts.NotificationResolver)
 method *Registry.NotificationTypeList() ([]github.com/gorazana/core/contracts.NotificationType, error)
 method *Registry.NotificationTypes(string, ...github.com/gorazana/core/contracts.NotificationType)
+method *Registry.Observe() ([]github.com/gorazana/core/module.Observation, error)
 method *Registry.ObservePermissions([]github.com/gorazana/core/contracts.PermissionDefinition)
 method *Registry.OpenAPI(string, string, []github.com/gorazana/core/module.APIRoute) ([]byte, error)
 method *Registry.OwnedHelpRegistry(string) github.com/gorazana/core/contracts.HelpRegistry
@@ -440,6 +444,7 @@ type ModuleBindings struct
 type ModuleSnapshot struct
 type NamedRoute struct
 type NamingRules struct
+type Observation struct
 type OptionalProvider interface{EnabledWithBindings() []string}
 type PackageManifestProvider interface{PackageManifestData() []byte}
 type Params map[string]string

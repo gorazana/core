@@ -1,4 +1,5 @@
 {
+  "purge_workspace_apps": "Workspace pins and recent visits",
   "hierarchy_wheel_hint": "Hold Ctrl and scroll to zoom the chart. You can also use the zoom buttons.",
   "page_loading": "Loading page…",
   "hide_dock_shortcuts": "Hide dock shortcuts",

@@ -4,11 +4,15 @@
 package pipeline
 
 import (
+	"github.com/goravel/framework/contracts/foundation"
 	"github.com/goravel/framework/contracts/foundation/configuration"
 	contracthttp "github.com/goravel/framework/contracts/http"
 	httpmiddleware "github.com/goravel/framework/http/middleware"
 	sessionmiddleware "github.com/goravel/framework/session/middleware"
 	inertiamiddleware "github.com/goravel/inertia/middleware"
+	"regexp"
+	"sort"
+	"strings"
 
 	corehttp "github.com/gorazana/core/http"
 	"github.com/gorazana/core/module"
@@ -18,17 +22,49 @@ import (
 // its operation lock before any session, CSRF or access handler can read
 // identity. Session initialization still precedes CSRF validation for browser
 // and API forms.
-func Install(stack configuration.Middleware, c module.Contributions) {
-	stack.Append(corehttp.Correlation(), corehttp.MaxBodyBytes(c.BodyLimits), corehttp.BaselineSecurityHeaders(), corehttp.ProtectAPIArtifact())
+func Install(app foundation.Application, stack configuration.Middleware) error {
+	r, err := module.Of(app)
+	if err != nil {
+		return err
+	}
+	if err := r.Err(); err != nil {
+		return err
+	}
+	limits := map[string]int64{}
+	for _, limit := range BodyLimits.All(r) {
+		limits[limit.Route] = limit.Bytes
+	}
+	var probes, static, signed []string
+	for _, endpoint := range Paths.All(r) {
+		switch endpoint.Kind {
+		case Probe:
+			probes = append(probes, endpoint.Pattern)
+		case Static:
+			static = append(static, endpoint.Pattern)
+		case Signed:
+			signed = append(signed, endpoint.Pattern)
+		}
+	}
+	stages := Middleware.All(r)
+	sort.SliceStable(stages, func(i, j int) bool { return stages[i].Order < stages[j].Order })
+	var before, after []contracthttp.Middleware
+	for _, stage := range stages {
+		if stage.When == BeforeSession {
+			before = append(before, stage.Handler)
+		} else {
+			after = append(after, stage.Handler)
+		}
+	}
+	stack.Append(corehttp.Correlation(), corehttp.MaxBodyBytes(limits), corehttp.BaselineSecurityHeaders(), corehttp.ProtectAPIArtifact())
 	// Public static reads and health probes skip every stateful step below;
 	// nothing else does.
 	stateful := func(middleware ...contracthttp.Middleware) {
 		for _, m := range middleware {
-			stack.Append(corehttp.UnlessProbe(c.Probes, corehttp.UnlessStaticAsset(c.StaticAssets, m)))
+			stack.Append(corehttp.UnlessProbe(probes, corehttp.UnlessStaticAsset(static, m)))
 		}
 	}
 	// Module pre-session middleware (tenancy Domains) in descriptor order.
-	stateful(c.BeforeSession...)
+	stateful(before...)
 	// Anonymous reads of unmatched paths (public content, not found) start
 	// no session and need no CSRF token (SEC-005).
 	stateful(
@@ -37,18 +73,40 @@ func Install(stack configuration.Middleware, c module.Contributions) {
 		// An unreadable session store answers 503 and keeps the session
 		// (PERF-F2), before CSRF could refuse its regenerated token.
 		corehttp.UnlessAnonymousRead(corehttp.SessionUnavailable()),
-		corehttp.UnlessAnonymousRead(corehttp.BearerCSRF(corehttp.UnlessSignedEndpoint(c.SignedEndpoints, corehttp.ExpiredFormNotice(httpmiddleware.VerifyCsrfToken())))),
-		// Bridge the new kernel scope while retaining legacy request values.
+		corehttp.UnlessAnonymousRead(corehttp.BearerCSRF(app, corehttp.UnlessSignedEndpoint(signed, corehttp.ExpiredFormNotice(httpmiddleware.VerifyCsrfToken())), rulesFor(app))),
+		// Set request kernel scope.
 		corehttp.RequestScope(),
 		inertiamiddleware.Inertia(),
 		// A disabled module's routes answer 404 (after tenancy, session and Inertia).
-		corehttp.ModuleRoutes(),
+		corehttp.ModuleRoutes(app),
 		// A read-only support session changes nothing (M-SUPPORT).
 		corehttp.SupportReadOnly(),
 	)
 	// Module middleware that needs the signed-in identity (Access's forced
 	// password change), in descriptor order.
-	stateful(c.AfterSession...)
+	stateful(after...)
 	// Static styles and scripts revalidate so pages never run stale assets.
 	stack.Append(corehttp.AssetRevalidation())
+	return nil
+}
+
+var ginParameter = regexp.MustCompile(`:([A-Za-z0-9_]+)`)
+
+func rulesFor(app foundation.Application) func(string, string) (bool, string, bool, bool, error) {
+	return func(method, pattern string) (bool, string, bool, bool, error) {
+		r, err := module.Of(app)
+		if err != nil {
+			return false, "", false, false, err
+		}
+		if _, err := r.NamedRoutes(); err != nil {
+			return false, "", false, false, err
+		}
+		pattern = ginParameter.ReplaceAllString(pattern, "{$1}")
+		method = strings.ToUpper(method)
+		rule, found := RouteRules.Get(r, method+" "+pattern)
+		if !found && method == "HEAD" {
+			rule, found = RouteRules.Get(r, "GET "+pattern)
+		}
+		return rule.Public, rule.Permission, rule.AnyActor, found, nil
+	}
 }
