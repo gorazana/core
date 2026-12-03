@@ -42,7 +42,7 @@ func Decode(reader io.Reader) (Manifest, error) {
 	}
 	shape := json.NewDecoder(bytes.NewReader(raw))
 	shape.UseNumber()
-	if err := wireValue(shape, reflect.TypeFor[Manifest](), "manifest"); err != nil {
+	if err := wireValue(shape, reflect.TypeFor[Manifest](), "manifest", ""); err != nil {
 		return Manifest{}, err
 	}
 	// JSON Schema treats 2, 2.0 and 2e0 as the same integer. Only schema's
@@ -69,10 +69,23 @@ func Decode(reader io.Reader) (Manifest, error) {
 // Inspect the tokens before ordinary unmarshalling, which accepts duplicates,
 // case aliases and null-to-zero coercion. Field names and presence come from
 // the same struct tags as JSON encoding and the generated schema.
-func wireValue(decoder *json.Decoder, typ reflect.Type, path string) error {
+func wireValue(decoder *json.Decoder, typ reflect.Type, path string, tag reflect.StructTag) error {
+	if typ.Kind() == reflect.Pointer {
+		typ = typ.Elem()
+	}
 	token, err := decoder.Token()
 	if err != nil {
 		return fmt.Errorf("%s: %w", path, err)
+	}
+	if typ == reflect.TypeFor[APIVersion]() {
+		text, ok := token.(string)
+		if !ok {
+			return fmt.Errorf("%s must be a major.minor string", path)
+		}
+		if _, err := parseAPIVersion(text); err != nil {
+			return fmt.Errorf("%s: %w", path, err)
+		}
+		return nil
 	}
 	if typ == reflect.TypeFor[json.RawMessage]() {
 		switch token.(type) {
@@ -111,7 +124,7 @@ func wireValue(decoder *json.Decoder, typ reflect.Type, path string) error {
 				return fmt.Errorf("%s.%s is a repeated field", path, name)
 			}
 			seen[name] = true
-			if err := wireValue(decoder, field.Type, path+"."+name); err != nil {
+			if err := wireValue(decoder, field.Type, path+"."+name, field.Tag); err != nil {
 				return err
 			}
 		}
@@ -142,7 +155,7 @@ func wireValue(decoder *json.Decoder, typ reflect.Type, path string) error {
 				return fmt.Errorf("%s[%q] is a repeated key", path, name)
 			}
 			seen[name] = true
-			if err := wireValue(decoder, typ.Elem(), fmt.Sprintf("%s[%q]", path, name)); err != nil {
+			if err := wireValue(decoder, typ.Elem(), fmt.Sprintf("%s[%q]", path, name), ""); err != nil {
 				return err
 			}
 		}
@@ -154,7 +167,7 @@ func wireValue(decoder *json.Decoder, typ reflect.Type, path string) error {
 			return fmt.Errorf("%s must be an array", path)
 		}
 		for index := 0; decoder.More(); index++ {
-			if err := wireValue(decoder, typ.Elem(), fmt.Sprintf("%s[%d]", path, index)); err != nil {
+			if err := wireValue(decoder, typ.Elem(), fmt.Sprintf("%s[%d]", path, index), ""); err != nil {
 				return err
 			}
 		}
@@ -163,7 +176,7 @@ func wireValue(decoder *json.Decoder, typ reflect.Type, path string) error {
 		}
 	case reflect.String:
 		value, ok := token.(string)
-		if !ok || strings.TrimSpace(value) == "" {
+		if !ok || tag.Get("check") != "target-source" && strings.TrimSpace(value) == "" {
 			return fmt.Errorf("%s must be a non-empty string", path)
 		}
 	case reflect.Int:
