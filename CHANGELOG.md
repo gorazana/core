@@ -11,6 +11,7 @@ coordinated step 5 release.
 
 ### Breaking
 
+- `./module/manifest.Capability.Version: changed from string to APIVersion`. Use `manifest.APIVersion{Major: 1, Minor: 0}` for typed literals; the JSON major.minor string stays unchanged. See the [capability-version migration](docs/guide/upgrade-v0.8.0.md#capability-api-version).
 - `./contracts.ActionAdapterRegistry: removed`. See the [workflow migration](docs/guide/upgrade-v0.8.0.md#workflow).
 - `./contracts.ActionAdapterRegistryBinding: removed`. See the [workflow migration](docs/guide/upgrade-v0.8.0.md#workflow).
 - `./contracts.AssignAbility: removed`. See the [workflow migration](docs/guide/upgrade-v0.8.0.md#workflow).
