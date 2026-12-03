@@ -18,6 +18,7 @@ import (
 )
 
 const compositionCorePath = "github.com/gorazana/core/module"
+const compositionCoreProvidersPath = "github.com/gorazana/core/providers"
 
 // Activation identifies one explicit descriptor in its application boot order.
 type Activation struct {
@@ -38,6 +39,7 @@ type composition struct {
 	imports     map[string]compositionImport
 	core        compositionImport
 	activations []Activation
+	descriptors map[string]*ast.CallExpr
 }
 
 func compositionSelector(expr ast.Expr, qualifier, name string) bool {
@@ -55,7 +57,7 @@ func compositionModuleSlice(expr ast.Expr, qualifier string) bool {
 }
 
 func parseComposition(source []byte, packageNames map[string]string) (composition, error) {
-	out := composition{fset: token.NewFileSet(), imports: map[string]compositionImport{}}
+	out := composition{fset: token.NewFileSet(), imports: map[string]compositionImport{}, descriptors: map[string]*ast.CallExpr{}}
 	file, err := parser.ParseFile(out.fset, "bootstrap/modules.go", source, parser.ParseComments)
 	if err != nil {
 		return out, err
@@ -133,7 +135,7 @@ func parseComposition(source []byte, packageNames map[string]string) (compositio
 	out.activations = []Activation{}
 	for index, element := range list.Elts {
 		call, ok := element.(*ast.CallExpr)
-		if !ok || len(call.Args) != 0 || call.Ellipsis.IsValid() {
+		if !ok || call.Ellipsis.IsValid() {
 			return out, fmt.Errorf("bootstrap/modules.go descriptor %d must be an imported package's Module() call", index+1)
 		}
 		selector, ok := call.Fun.(*ast.SelectorExpr)
@@ -152,13 +154,44 @@ func parseComposition(source []byte, packageNames map[string]string) (compositio
 			return out, fmt.Errorf("bootstrap/modules.go activates %s more than once", importPath)
 		}
 		seen[importPath] = true
+		if importPath == compositionCoreProvidersPath {
+			if !compositionCoreInputs(call, file, aliases) {
+				return out, fmt.Errorf("bootstrap/modules.go Core descriptor must call Module(PackageSources(), PublicationDirectories())")
+			}
+			continue // Core is composed explicitly, not managed as an installed package.
+		}
+		if len(call.Args) != 0 {
+			return out, fmt.Errorf("bootstrap/modules.go descriptor %d must be an imported package's Module() call", index+1)
+		}
+		out.descriptors[importPath] = call
 		out.activations = append(out.activations, Activation{ImportPath: importPath, Alias: alias.Name})
 	}
 	return out, nil
 }
 
-// ReadComposition reads only an explicit Modules descriptor list. Custom
-// control flow and unresolvable implicit package names require a manual edit.
+func compositionCoreInputs(call *ast.CallExpr, file *ast.File, imports map[string]string) bool {
+	if len(call.Args) != 2 {
+		return false
+	}
+	for i, name := range []string{"PackageSources", "PublicationDirectories"} {
+		accessor, ok := call.Args[i].(*ast.CallExpr)
+		if !ok || len(accessor.Args) != 0 || accessor.Ellipsis.IsValid() {
+			return false
+		}
+		id, ok := accessor.Fun.(*ast.Ident)
+		if !ok || id.Name != name || imports[name] != "" {
+			return false
+		}
+		if object := file.Scope.Lookup(name); object != nil && object.Kind != ast.Fun {
+			return false
+		}
+	}
+	return true
+}
+
+// ReadComposition reads installed-package descriptors from an explicit Modules
+// list. Core's descriptor is validated and retained, but is not an installable
+// package. Custom control flow and unresolved imports require a manual edit.
 func ReadComposition(source []byte) ([]Activation, error) {
 	parsed, err := parseComposition(source, nil)
 	if err != nil {
@@ -188,7 +221,7 @@ func Register(source []byte, importPath, key, pkgName string) ([]byte, error) {
 	if err := module.CheckImportPath(importPath); err != nil {
 		return nil, err
 	}
-	if importPath == compositionCorePath || !token.IsIdentifier(pkgName) || pkgName == "_" {
+	if importPath == compositionCorePath || importPath == compositionCoreProvidersPath || !token.IsIdentifier(pkgName) || pkgName == "_" {
 		return nil, fmt.Errorf("bootstrap/modules.go: invalid module package %q (%q)", importPath, pkgName)
 	}
 	parsed, err := parseComposition(source, map[string]string{importPath: pkgName})
@@ -287,14 +320,8 @@ func Unregister(source []byte, importPath string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	index := -1
-	for i, activation := range parsed.activations {
-		if activation.ImportPath == importPath {
-			index = i
-			break
-		}
-	}
-	if index < 0 {
+	descriptor, found := parsed.descriptors[importPath]
+	if !found {
 		return nil, fmt.Errorf("bootstrap/modules.go does not activate %s", importPath)
 	}
 	entry := parsed.imports[importPath]
@@ -312,7 +339,6 @@ func Unregister(source []byte, importPath string) ([]byte, error) {
 	if uses != expected {
 		return nil, fmt.Errorf("bootstrap/modules.go uses %s outside its descriptor; edit the composition by hand", entry.name)
 	}
-	descriptor := parsed.list.Elts[index]
 	start, end, ok := compositionLineSpan(source, parsed.fset, descriptor.Pos(), descriptor.End())
 	if !ok {
 		return nil, fmt.Errorf("bootstrap/modules.go: %s.Module() shares its line; keep one descriptor per line", entry.name)

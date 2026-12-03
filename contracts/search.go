@@ -3,9 +3,8 @@
 // Contract        Binding key          Implemented by  Used by
 // Searcher        SearchBinding        Search          the shell (palette), modules offering site search
 // SearchIndex     SearchIndexBinding   a product       Search (later; no engine in v1)
-// SearchProvider  core/module registry each module     Search (fan-out)
 //
-// Owner modules declare providers with core/module.SearchProviders during
+// Owner modules declare providers with contracts/search.Providers during
 // Register. A provider answers only with records the actor may open, and
 // counts only those. Search runs providers in the realm of the request (a
 // tenant host, or the platform) and never mixes realms.
@@ -94,27 +93,6 @@ type SearchHits struct {
 type SearchLabels struct {
 	One  string
 	Many string
-}
-
-// SearchProvider searches one kind of record. Search is asked only when the
-// actor holds Ability (empty: the provider checks each record itself) and
-// the request's realm matches Realm.
-type SearchProvider struct {
-	Kind    string // "<module>.<kind>", e.g. "directory.people"
-	Labels  SearchLabels
-	Icon    string // brand icon role
-	Facets  []SearchFacet
-	Ability string
-	Realm   string // SearchTenant, SearchPlatform or SearchAnyRealm
-	// Inline runs the provider on the request itself, without a timeout:
-	// only for fast in-memory providers that need the live request (for
-	// example to translate names). Others run concurrently on a copy of
-	// the request context, bounded in time.
-	Inline bool
-	Search func(ctx context.Context, actor SearchActor, query SearchQuery) (SearchHits, error)
-	// Owner is the declaring module, set by the module registry; Search hides
-	// the kind (chip, page, saved search) while that module is disabled.
-	Owner string
 }
 
 // SearchGroup is one kind in a search answer.

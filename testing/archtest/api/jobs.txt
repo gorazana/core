@@ -1,0 +1,21 @@
+package github.com/gorazana/core/jobs
+const EachTenant github.com/gorazana/core/jobs.Per = 1
+const Installation github.com/gorazana/core/jobs.Per = 0
+field Definition.Handle any
+field Definition.MaxAttempts int
+field Definition.Name string
+field Definition.Queue string
+field Definition.Timeout time.Duration
+field Definition.Unique bool
+field Task.Cron string
+field Task.Job string
+field Task.Name string
+field Task.Per github.com/gorazana/core/jobs.Per
+field-order Definition: Name, Handle, Queue, MaxAttempts, Timeout, Unique
+field-order Task: Name, Cron, Per, Job
+func Handler[P any](func(context.Context, P) error) any
+type Definition struct
+type Per uint8
+type Task struct
+var Jobs *github.com/gorazana/core/kernel/extension.Point[github.com/gorazana/core/jobs.Definition]
+var Schedule *github.com/gorazana/core/kernel/extension.Point[github.com/gorazana/core/jobs.Task]

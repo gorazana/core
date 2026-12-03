@@ -1,7 +1,7 @@
 // licensing.go: module enablement, features, quotas and flags, implemented by Licensing.
 //
 // Contract      Binding key          Implemented by  Used by
-// Feature       (registry value)     module owners   core/module.Features, Licensing
+// Feature       (registry value)     module owners   contracts/entitlement.Features, Licensing
 // ModuleInfo    (registry value)     bootstrap       core/module, Licensing (dependency checks)
 // Entitlements  EntitlementsBinding  Licensing       core/module, core/authz, core/http, Files, Jobs
 //
@@ -27,25 +27,6 @@ const (
 
 // QuantityUnlimited is a quantity without a limit.
 const QuantityUnlimited int64 = -1
-
-// Feature is declared in code by its module (core/module.Features). Which
-// tenant receives it, and how much, is configuration kept by Licensing.
-type Feature struct {
-	Key   string // "<module>.<feature>"
-	Label string // catalogue key
-	Kind  string // FeatureBoolean or FeatureQuantity
-	// Unit names a quantity's unit ("count", "mb", "calls").
-	Unit string
-	// Default is a boolean feature's value when nothing grants or removes it.
-	Default bool
-	// Quantity is a quantity feature's default limit (QuantityUnlimited: none).
-	Quantity int64
-	// WarnPercent is the soft-warning threshold of a quantity (0 means 80).
-	WarnPercent int
-	// Measure reports the current use of a gauge (for example active accounts)
-	// in ctx's tenant. Counters without Measure are kept by Consume/Release.
-	Measure func(ctx context.Context) (int64, error)
-}
 
 // ModuleInfo describes a compiled-in module for enablement decisions.
 type ModuleInfo struct {

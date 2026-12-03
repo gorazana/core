@@ -10,11 +10,10 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
-
-	"github.com/gorazana/core/module"
 )
 
 var brandIconName = regexp.MustCompile(`^[a-z0-9-]+\.svg$`)
+var brandIconModuleKey = regexp.MustCompile(`^[a-z][a-z0-9_]{1,31}$`)
 
 type brandIcon struct {
 	data []byte
@@ -25,15 +24,17 @@ type brandIcons map[string]brandIcon
 
 // BrandIconFS combines shared icons and the installed modules' owned icons at
 // their stable public URLs. Module activation comes only from the descriptors.
-func BrandIconFS(root string, activeModuleKeys []string) (nethttp.FileSystem, error) {
-	return collectBrandIcons(root, activeModuleKeys)
+// sourceDirectories is the composition-owned inventory of recognized module
+// source paths; only those paths may be linked package checkout roots.
+func BrandIconFS(root string, activeModuleKeys []string, sourceDirectories map[string]string) (nethttp.FileSystem, error) {
+	return collectBrandIcons(root, activeModuleKeys, sourceDirectories)
 }
 
 // BrandIconFiles returns the complete validated catalogue for an asset packer.
 // It uses the same active-module, collision and symlink checks as BrandIconFS.
 // The returned bytes are independent snapshots of the source files.
-func BrandIconFiles(root string, activeModuleKeys []string) (map[string][]byte, error) {
-	icons, err := collectBrandIcons(root, activeModuleKeys)
+func BrandIconFiles(root string, activeModuleKeys []string, sourceDirectories map[string]string) (map[string][]byte, error) {
+	icons, err := collectBrandIcons(root, activeModuleKeys, sourceDirectories)
 	if err != nil {
 		return nil, err
 	}
@@ -49,7 +50,7 @@ func BrandIconFiles(root string, activeModuleKeys []string) (map[string][]byte, 
 // root is a packaged catalogue: the target must consolidate all active icons
 // into its brand/icons directory, using BrandIconFiles before packaging. That
 // path never consults the source tree, even if a checkout happens to exist.
-func BrandIconFSWithResources(root, resources string, activeModuleKeys []string) (nethttp.FileSystem, error) {
+func BrandIconFSWithResources(root, resources string, activeModuleKeys []string, sourceDirectories map[string]string) (nethttp.FileSystem, error) {
 	if resources == "" {
 		return nil, errors.New("brand icons require a resource directory")
 	}
@@ -62,7 +63,7 @@ func BrandIconFSWithResources(root, resources string, activeModuleKeys []string)
 		return nil, err
 	}
 	if resources == defaultResources {
-		return BrandIconFS(root, activeModuleKeys)
+		return BrandIconFS(root, activeModuleKeys, sourceDirectories)
 	}
 	icons := brandIcons{}
 	directory := resources
@@ -85,10 +86,9 @@ func BrandIconFSWithResources(root, resources string, activeModuleKeys []string)
 	return icons, nil
 }
 
-func collectBrandIcons(root string, activeModuleKeys []string) (brandIcons, error) {
+func collectBrandIcons(root string, activeModuleKeys []string, sourceDirectories map[string]string) (brandIcons, error) {
 	icons := brandIcons{}
 	owners := map[string]string{}
-	var sourceModules map[string]string
 	add := func(owner, key string) error {
 		directory := root
 		ownerRoot := filepath.Join(root, owner)
@@ -103,15 +103,9 @@ func collectBrandIcons(root string, activeModuleKeys []string) (brandIcons, erro
 			}
 			if info.Mode()&fs.ModeSymlink != 0 && key != "" && directory == ownerRoot {
 				// A testbench links the package checkout itself. Only source
-				// discovery can authorize that boundary; validate every asset
-				// directory below the resolved checkout as usual.
-				if sourceModules == nil {
-					sourceModules, err = module.Directories(root)
-					if err != nil {
-						return err
-					}
-				}
-				if sourceModules[key] == ownerRoot {
+				// discovery supplied by composition authorizes that boundary;
+				// validate every asset directory below the resolved checkout.
+				if sourceDirectories[key] == ownerRoot {
 					directory, err = filepath.EvalSymlinks(ownerRoot)
 					if err != nil {
 						return err
@@ -130,8 +124,8 @@ func collectBrandIcons(root string, activeModuleKeys []string) (brandIcons, erro
 	}
 	active := map[string]bool{}
 	for _, key := range activeModuleKeys {
-		if err := module.ValidateKey(key); err != nil {
-			return nil, err
+		if !brandIconModuleKey.MatchString(key) {
+			return nil, fmt.Errorf("invalid active module key %q", key)
 		}
 		active[key] = true
 	}
@@ -155,7 +149,7 @@ func collectBrandIcons(root string, activeModuleKeys []string) (brandIcons, erro
 	// layouts by active key without depending on source-only module.go markers.
 	for _, entry := range entries {
 		name := entry.Name()
-		if strings.HasPrefix(name, ".") || name == module.ExamplesGroup || name == "node_modules" {
+		if strings.HasPrefix(name, ".") || name == "examples" || name == "node_modules" {
 			continue
 		}
 		if active[name] {

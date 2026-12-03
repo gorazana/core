@@ -1,8 +1,87 @@
 package providers
-import ("context";"fmt";"io/fs";"{{.CorePath}}/authz";corecontracts "{{.CorePath}}/contracts";"{{.CorePath}}/module";"{{.Package}}/console";tenantmigrations "{{.Package}}/database/migrations/tenant";"{{.Package}}/database/repositories";"{{.Package}}/http/controllers";"{{.Package}}/usecases";"github.com/goravel/framework/contracts/binding";"github.com/goravel/framework/contracts/foundation")
-const ControllerBinding="{{.Name}}.controller"
-type {{.Title}}Provider struct{Permissions []corecontracts.PermissionDefinition;Catalogue fs.FS;Routes []func()}
-func(*{{.Title}}Provider)Relationship()binding.Relationship{return binding.Relationship{Bindings:[]string{ControllerBinding},Dependencies:[]string{binding.Route,binding.Gate,binding.Log,corecontracts.TenantDatabaseProviderBinding,corecontracts.TenantOperationsBinding,corecontracts.TenantPermissionsBinding,corecontracts.CurrentIdentityBinding,corecontracts.PermissionCheckerBinding,corecontracts.WorkspaceRegistryBinding}}}
-func resolve[T any](app foundation.Application,key string)(T,error){var zero T;value,err:=app.Make(key);if err!=nil{return zero,err};typed,ok:=value.(T);if !ok{return zero,fmt.Errorf("binding %s has unexpected type",key)};return typed,nil}
-func(p *{{.Title}}Provider)Register(app foundation.Application){if p.Catalogue!=nil{module.Catalogues("{{.Name}}","{{.Name}}",p.Catalogue)};module.TenantMigrations("{{.Name}}",module.FeatureMigrations,tenantmigrations.Items());module.Routes("{{.Name}}",p.Routes...);module.TenantPermissions("{{.Name}}",p.Permissions...);module.Commands("{{.Name}}",&console.InstallPermissions{Definitions:p.Permissions});app.Singleton(ControllerBinding,func(foundation.Application)(any,error){return &controllers.Controller{Items:usecases.Items{Repository:repositories.Items{}}},nil})}
-func(p *{{.Title}}Provider)Boot(app foundation.Application){checker,err:=resolve[corecontracts.PermissionChecker](app,corecontracts.PermissionCheckerBinding);if err!=nil{panic(err)};identity,err:=resolve[corecontracts.CurrentIdentity](app,corecontracts.CurrentIdentityBinding);if err!=nil{panic(err)};authz.RegisterPermissions(app.MakeGate(),p.Permissions,func(ctx context.Context)(uint,error){return identity.UserID(ctx)},checker,app.MakeLog());workspace,err:=resolve[corecontracts.WorkspaceRegistry](app,corecontracts.WorkspaceRegistryBinding);if err!=nil{panic(err)};if err=workspace.Register(corecontracts.WorkspaceApp{Key:"{{.Name}}",Name:"{{.Title}}",Href:"/{{.Name}}",Ability:"{{.Name}}.items.view",Icon:"documents",Group:"work",Tone:"blue"});err!=nil{panic(err)}}
+
+import (
+ "context"
+ "fmt"
+ "io/fs"
+
+ "github.com/goravel/framework/contracts/binding"
+ "github.com/goravel/framework/contracts/foundation"
+ "github.com/goravel/framework/contracts/route"
+ "{{.CorePath}}/authz"
+ corecontracts "{{.CorePath}}/contracts"
+ "{{.CorePath}}/contracts/security"
+ coredatabase "{{.CorePath}}/database"
+ "{{.CorePath}}/http/pipeline"
+ "{{.CorePath}}/i18n"
+ "{{.CorePath}}/module"
+ {{if .Plain}}
+ "{{.Package}}/database/migrations"
+ "{{.Package}}/database/seeders"
+ {{else}}
+ coreconsole "{{.CorePath}}/console"
+ "{{.Package}}/console"
+ tenantmigrations "{{.Package}}/database/migrations/tenant"
+ {{end}}
+ "{{.Package}}/database/repositories"
+ "{{.Package}}/http/controllers"
+ "{{.Package}}/usecases"
+)
+
+const ControllerBinding = "{{.Name}}.controller"
+
+type {{.Title}}Provider struct {
+ Permissions []security.Permission
+ Catalogue fs.FS
+ Routes []func(foundation.Application, route.Router) error
+}
+
+func (*{{.Title}}Provider) Relationship() binding.Relationship {
+ return binding.Relationship{
+  Bindings: []string{ControllerBinding},
+  Dependencies: []string{binding.Route, binding.Gate, binding.Log, {{if .Plain}}binding.Orm, binding.Schema,{{else}}corecontracts.TenantDatabaseProviderBinding, corecontracts.TenantOperationsBinding, corecontracts.TenantPermissionsBinding,{{end}}corecontracts.CurrentIdentityBinding, corecontracts.PermissionCheckerBinding, corecontracts.WorkspaceRegistryBinding},
+ }
+}
+
+func resolve[T any](app foundation.Application, key string) (T, error) {
+ var zero T
+ value, err := app.Make(key)
+ if err != nil { return zero, err }
+ typed, ok := value.(T)
+ if !ok { return zero, fmt.Errorf("binding %s has unexpected type", key) }
+ return typed, nil
+}
+
+func (p *{{.Title}}Provider) Register(app foundation.Application) {
+ registrar := module.For(app, "{{.Name}}")
+ if p.Catalogue != nil {
+  i18n.Catalogues.Add(registrar, i18n.Catalogue{Namespace: "{{.Name}}", Files: p.Catalogue})
+ }
+ {{if .Plain}}
+ coredatabase.Migrations.Add(registrar, &migrations.Items{App: app})
+ coredatabase.Seeders.Add(registrar, coredatabase.Seeder{Seeder: &seeders.Permissions{Definitions: p.Permissions}})
+ {{else}}
+ coredatabase.ScopedMigrations.Add(registrar, tenantmigrations.Items())
+ coreconsole.Commands.Add(registrar, &console.InstallPermissions{App: app, Definitions: p.Permissions})
+ {{end}}
+ for _, register := range p.Routes {
+  pipeline.Routes.Add(registrar, func(router route.Router) {
+   if err := register(app, router); err != nil { panic(err) }
+  })
+ }
+ security.Declarations.Add(registrar, p.Permissions...)
+ app.Singleton(ControllerBinding, func(foundation.Application) (any, error) {
+  return &controllers.Controller{Items: usecases.Items{Repository: repositories.Items{}}}, nil
+ })
+}
+
+func (p *{{.Title}}Provider) Boot(app foundation.Application) {
+ checker, err := resolve[corecontracts.PermissionChecker](app, corecontracts.PermissionCheckerBinding)
+ if err != nil { panic(err) }
+ identity, err := resolve[corecontracts.CurrentIdentity](app, corecontracts.CurrentIdentityBinding)
+ if err != nil { panic(err) }
+ if err := authz.RegisterPermissions(app, app.MakeGate(), "{{.Name}}", p.Permissions, func(ctx context.Context) (uint, error) { return identity.UserID(ctx) }, checker, app.MakeLog()); err != nil { panic(err) }
+ workspace, err := resolve[corecontracts.WorkspaceRegistry](app, corecontracts.WorkspaceRegistryBinding)
+ if err != nil { panic(err) }
+ if err = workspace.Register(corecontracts.WorkspaceApp{Key: "{{.Name}}", Name: "{{.Title}}", Href: "/{{.Name}}", Ability: "{{.Name}}.items.view", Icon: "documents", Group: "work", Tone: "blue"}); err != nil { panic(err) }
+}

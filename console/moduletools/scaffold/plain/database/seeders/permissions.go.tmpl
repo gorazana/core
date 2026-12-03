@@ -1,5 +1,10 @@
 package seeders
-import ("{{.CorePath}}/authz";"{{.CorePath}}/contracts")
-type Permissions struct { Definitions []contracts.PermissionDefinition }
-func (*Permissions) Signature() string {return "{{.Title}}Permissions"}
-func (p *Permissions) Run() error {return authz.SeedPermissions(p.Definitions)}
+
+import (
+ "{{.CorePath}}/authz"
+ "{{.CorePath}}/contracts/security"
+)
+
+type Permissions struct { Definitions []security.Permission }
+func (*Permissions) Signature() string { return "{{.Title}}Permissions" }
+func (p *Permissions) Run() error { return authz.SeedPermissions("{{.Name}}", p.Definitions) }

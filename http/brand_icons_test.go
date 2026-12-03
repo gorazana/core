@@ -26,7 +26,7 @@ func TestBrandIconsCombineActiveResourcesWithoutSourceMarkers(t *testing.T) {
 	iconFixture(t, root, "modules/group/installed/resources/brand/icons/owned.svg", "<svg>owned</svg>")
 	iconFixture(t, root, "modules/flat/resources/brand/icons/flat.svg", "<svg>flat</svg>")
 	iconFixture(t, root, "modules/group/absent/resources/brand/icons/absent.svg", "<svg>absent</svg>")
-	icons, err := BrandIconFS(root, []string{"installed", "flat"})
+	icons, err := BrandIconFS(root, []string{"installed", "flat"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -86,7 +86,7 @@ func TestBrandIconsRejectCollisionsAndUnsafeAssets(t *testing.T) {
 				iconFixture(t, root, directory+"owned.svg", "<svg/>")
 				iconFixture(t, root, "modules/other/installed/resources/brand/icons/another.svg", "<svg/>")
 			}
-			if _, err := BrandIconFS(root, []string{"installed"}); err == nil {
+			if _, err := BrandIconFS(root, []string{"installed"}, nil); err == nil {
 				t.Fatal("accepted unsafe or ambiguous assets")
 			}
 		})
@@ -128,7 +128,11 @@ func TestBrandIconsLinkedPackageRoot(t *testing.T) {
 				iconFixture(t, checkout, icon, "<svg>owned</svg>")
 			}
 
-			icons, err := BrandIconFS(root, []string{"inventory"})
+			sourceDirectories := map[string]string{}
+			if kind != "missing-module-go" {
+				sourceDirectories["inventory"] = filepath.Join(group, "inventory")
+			}
+			icons, err := BrandIconFS(root, []string{"inventory"}, sourceDirectories)
 			if kind != "package" {
 				if err == nil {
 					t.Fatal("accepted an unrecognized module link or a linked asset")
@@ -155,7 +159,7 @@ func TestPackagedBrandIconsNeedOnlyExtractedResources(t *testing.T) {
 	iconFixture(t, root, "core/resources/brand/icons/shared.svg", "<svg>shared</svg>")
 	iconFixture(t, root, "modules/group/installed/resources/brand/icons/owned.svg", "<svg>owned</svg>")
 	iconFixture(t, root, "modules/group/absent/resources/brand/icons/absent.svg", "<svg>absent</svg>")
-	files, err := BrandIconFiles(root, []string{"installed"})
+	files, err := BrandIconFiles(root, []string{"installed"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -168,7 +172,7 @@ func TestPackagedBrandIconsNeedOnlyExtractedResources(t *testing.T) {
 	// A checkout may coexist with the extracted bundle. It must not be merged
 	// again (which would duplicate the active module's already-packed icon).
 	for _, sourceRoot := range []string{root, t.TempDir()} {
-		icons, err := BrandIconFSWithResources(sourceRoot, extracted, []string{"installed"})
+		icons, err := BrandIconFSWithResources(sourceRoot, extracted, []string{"installed"}, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -187,8 +191,8 @@ func TestPackagedBrandIconsNeedOnlyExtractedResources(t *testing.T) {
 			t.Fatal("inactive icon packaged")
 		}
 	}
-	// The compatibility wrapper still merges the source module directory.
-	ordinary, err := BrandIconFSWithResources(root, filepath.Join(root, "core/resources"), []string{"installed"})
+	// Ordinary application resources still include the active module directory.
+	ordinary, err := BrandIconFSWithResources(root, filepath.Join(root, "core/resources"), []string{"installed"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -228,7 +232,7 @@ func TestPackagedBrandIconsRejectLinkedDirectoriesAndFiles(t *testing.T) {
 			case "invalid-name":
 				iconFixture(t, resources, "brand/icons/Unsafe.svg", "<svg/>")
 			}
-			if _, err := BrandIconFSWithResources(root, resources, nil); err == nil {
+			if _, err := BrandIconFSWithResources(root, resources, nil, nil); err == nil {
 				t.Fatal("unsafe packaged icon accepted")
 			}
 		})
