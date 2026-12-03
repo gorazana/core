@@ -15,6 +15,9 @@
     { "capability": "workspace.service", "version": "1.0" },
     { "capability": "workspace.preferences", "version": "1.0" }
   ],
+  "requires": [
+    { "capability": "workspace.registry", "range": "^1" }
+  ],
   "storage": {
     "installation": ["sessions", "workspace_pins", "workspace_visits", "workspace_settings"],
     "scoped": ["member_workspace_pins", "member_workspace_visits", "member_workspace_settings"]

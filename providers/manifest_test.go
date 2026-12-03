@@ -29,7 +29,10 @@ func TestCoreManifestPreservesPublishedInfrastructureOwnership(t *testing.T) {
 		}
 		delete(want, capability.Capability)
 	}
-	if len(want) != 0 || len(m.Requires) != 0 {
+	// WorkspaceProvider uses the registry bound by CoreProvider. ADR-21 requires
+	// this own-use declaration because selection can replace that provider.
+	required := []manifest.Requirement{{Capability: "workspace.registry", Range: "^1"}}
+	if len(want) != 0 || !reflect.DeepEqual(m.Requires, required) {
 		t.Fatalf("missing capabilities = %#v; requirements = %#v", want, m.Requires)
 	}
 }

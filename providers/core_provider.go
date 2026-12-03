@@ -30,6 +30,8 @@ import (
 type CoreProvider struct {
 	// SourceDirectories authorizes installed linked-package resource roots.
 	SourceDirectories map[string]string
+	// PublicationDirectories authorizes writable application route outputs.
+	PublicationDirectories map[string]string
 }
 
 func (*CoreProvider) Relationship() binding.Relationship {
@@ -63,7 +65,9 @@ func (p *CoreProvider) Register(app foundation.Application) {
 		audit.Type{Name: "core.authorization.lookup_failed", Version: 1},
 	)
 	security.Declarations.Add(registrar, security.Permission{Name: "core.home.view", Label: "core.home", Installation: true})
-	console.Commands.Add(registrar, &console.MakeModule{}, &console.StarterInit{}, &console.RoutesGenerate{}, &console.ModuleDescribe{}, &console.Dev{}, &console.DemoSeed{})
+	console.Commands.Add(registrar, &console.MakeModule{}, &console.StarterInit{},
+		&console.RoutesGenerate{App: app, PublicationDirectories: maps.Clone(p.PublicationDirectories)},
+		&console.ModuleDescribe{}, &console.Dev{App: app}, &console.DemoSeed{})
 	console.Commands.Add(registrar, console.ModuleCatalogueCommands()...)
 	console.Commands.Add(registrar, &console.ModulePurge{})
 	console.Commands.Add(registrar, console.ModuleOpsCommands()...)
