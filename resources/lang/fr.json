@@ -1,4 +1,5 @@
 {
+  "purge_workspace_apps": "Épingles et visites récentes des espaces de travail",
   "hierarchy_wheel_hint": "Maintenez Ctrl et faites défiler pour zoomer le graphique. Vous pouvez aussi utiliser les boutons de zoom.",
   "page_loading": "Chargement de la page…",
   "hide_dock_shortcuts": "Masquer les raccourcis du dock",

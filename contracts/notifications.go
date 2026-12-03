@@ -7,8 +7,7 @@
 // InboxPreview (Inbox, optional) Notify         the Home Updates card (type-asserted)
 // Channel    (registered)       Notify, products  delivery adapters (email, SMS, push)
 // Mailer     MailerBinding      Notify          Access (sign-in links that must not be stored)
-// Types and resolvers are declared with core/module.NotificationTypes and
-// module.NotificationResolvers by the module that owns the event.
+// Types are declared with contracts/notify.Types by their owning module.
 package contracts
 
 import (
@@ -62,9 +61,6 @@ const (
 	ChannelEmail = "email"
 )
 
-// NotificationType declares a notice. Title, Body and Link are templates:
-// Title and Body are catalogue keys rendered in the recipient's language
-// with the notice's parameters; Link is a path with {param} placeholders.
 // NotificationEvidence identifies the owner state that authorized a notice.
 // It is persisted separately from rendered parameters and is never client input.
 type NotificationEvidence struct {
@@ -97,27 +93,6 @@ type NotificationProjection struct {
 	DedupeKey string
 }
 type NotificationProjector func(context.Context, TenantTransaction, NotificationEvidence, uint) (NotificationProjection, error)
-
-type NotificationType struct {
-	// RestoreUnsent permits owner-authorized restoration only of obsolete deliveries
-	// that have never been claimed. Requires both Project and Guard.
-	RestoreUnsent bool
-	Project       NotificationProjector
-	// LegacyEvidence permits explicit owner reconciliation of queued, evidence-less
-	// records only. It is never called to upgrade already-sent history.
-	LegacyEvidence func(string, map[string]string) (NotificationEvidence, bool)
-
-	Guard NotificationGuard
-
-	Key      string // "<module>.<name>"
-	Category string
-	Channels []string // default channels; in_app is always included
-	// Ability, when set, must be held by each recipient when sent.
-	Ability string
-	Title   string
-	Body    string
-	Link    string
-}
 
 // Notice asks for a notification to some people.
 type Notice struct {
@@ -248,14 +223,6 @@ type Message struct {
 type Channel interface {
 	Key() string
 	Deliver(ctx context.Context, message Message) (string, error)
-}
-
-// NotificationResolver turns an outbox event into notices. Modules declare
-// resolvers so that events reach people only when Notify is installed.
-type NotificationResolver struct {
-	Key     string // "<module>.<name>"
-	Events  []string
-	Resolve func(ctx context.Context, event DeliveredEvent) ([]Notice, error)
 }
 
 // Optional external delivery, owned by Notifications.

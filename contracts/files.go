@@ -6,7 +6,7 @@
 // FileRestores  FileRestoresBinding  Files           Backup
 // FileScanner  FileScannerBinding  a product       Files (optional upload scanning)
 // Owner modules declare what they accept and who may read with
-// core/module.FilePolicies; access to a file is the owner's decision.
+// the files package; access to a file is the owner's decision.
 package contracts
 
 import (
@@ -27,17 +27,6 @@ const (
 	FileQuarantined = "quarantined"
 	FileDeleted     = "deleted"
 )
-
-// FilePolicy is an owner's rules: what may be stored and who may read or
-// change its files. Owner is "<module>.<kind>", e.g. "documentation.assets".
-type FilePolicy struct {
-	Owner    string
-	Types    []string // media types accepted, checked from content
-	MaxBytes int64
-	// CanRead and CanWrite decide access for the request; nil denies.
-	CanRead  func(ctx context.Context, file FileInfo) bool
-	CanWrite func(ctx context.Context, file FileInfo) bool
-}
 
 // FileInfo describes a stored file; storage keys are never exposed.
 type FileInfo struct {

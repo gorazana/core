@@ -3,8 +3,8 @@ package http
 import (
 	"context"
 	"strings"
-	"sync"
 
+	"github.com/goravel/framework/contracts/foundation"
 	"github.com/gorazana/core/brand"
 	"github.com/gorazana/core/contracts"
 	"github.com/gorazana/core/facades"
@@ -113,48 +113,96 @@ type HostTenantView struct {
 	LogoURL string `json:"logoUrl,omitempty"`
 }
 
-// hostTenantPages lists the Inertia components whose shell-less pages show the
-// host's tenant: exact names, or prefixes ending in "/". Other public pages
-// (CMS sites, for instance) do not pay for the lookup.
-var hostTenantPages = struct {
-	sync.RWMutex
-	names []string
-}{names: []string{ErrorComponent}}
+// hostTenantPolicy is published during provider registration. A repeated
+// registration replaces an immutable value in the owning application.
+type hostTenantPolicy struct{ names []string }
+
+const hostTenantPolicyBinding = "core.http.host_tenant_pages"
 
 // ShowHostTenantOn declares components (exact names, or prefixes ending in
 // "/") whose shell-less pages receive "host_tenant". Modules call it from
 // their provider's Register for the branded sign-in, status or verification
-// pages they own.
-func ShowHostTenantOn(components ...string) {
-	hostTenantPages.Lock()
-	defer hostTenantPages.Unlock()
+// pages they own. The core error component is always included.
+func ShowHostTenantOn(app foundation.Application, components ...string) (err error) {
+	defer func() {
+		if recover() != nil {
+			err = registryUnavailable(nil)
+		}
+	}()
+	names, err := registeredHostTenantPages(app)
+	if err != nil {
+		return err
+	}
+	next := append([]string(nil), names...)
 	for _, name := range components {
 		if name = strings.TrimSpace(name); name != "" {
-			hostTenantPages.names = append(hostTenantPages.names, name)
+			next = append(next, name)
 		}
 	}
+	app.Instance(hostTenantPolicyBinding, &hostTenantPolicy{names: next})
+	app.Fresh(hostTenantPolicyBinding)
+	return nil
+}
+
+func registeredHostTenantPages(app foundation.Application) (names []string, err error) {
+	defer func() {
+		if recover() != nil {
+			names = nil
+			err = registryUnavailable(nil)
+		}
+	}()
+	if nilRuntimeValue(app) {
+		return nil, registryUnavailable(nil)
+	}
+	installed := false
+	for _, key := range app.Bindings() {
+		if name, ok := key.(string); ok && name == hostTenantPolicyBinding {
+			installed = true
+			break
+		}
+	}
+	if !installed {
+		return nil, nil
+	}
+	value, err := app.Make(hostTenantPolicyBinding)
+	if err != nil {
+		return nil, registryUnavailable(err)
+	}
+	policy, ok := value.(*hostTenantPolicy)
+	if !ok || policy == nil {
+		return nil, registryUnavailable(nil)
+	}
+	return policy.names, nil
 }
 
 // showsHostTenant reports whether a shell-less page of component shows the
-// host's tenant.
-func showsHostTenant(component string) bool {
-	hostTenantPages.RLock()
-	defer hostTenantPages.RUnlock()
-	for _, name := range hostTenantPages.names {
+// host's tenant. Reads never create policy in an application.
+func showsHostTenant(app foundation.Application, component string) (bool, error) {
+	names, err := registeredHostTenantPages(app)
+	if err != nil {
+		return false, err
+	}
+	if component == ErrorComponent {
+		return true, nil
+	}
+	for _, name := range names {
 		if component == name || (strings.HasSuffix(name, "/") && strings.HasPrefix(component, name)) {
-			return true
+			return true, nil
 		}
 	}
-	return false
+	return false, nil
 }
 
 // includesHostTenant limits profile reads to the tenant shell and declared
 // branded public pages. A platform shell must never adopt a tenant identity.
-func includesHostTenant(shell *ShellView, component string) bool {
-	if shell != nil {
-		return shell.Realm == "tenant" && shell.Actor != nil
+func includesHostTenant(app foundation.Application, shell *ShellView, component string) (bool, error) {
+	if nilRuntimeValue(app) {
+		return false, registryUnavailable(nil)
 	}
-	return showsHostTenant(component)
+	if shell != nil {
+		return shell.Realm == "tenant" && shell.Actor != nil, nil
+	}
+	return showsHostTenant(app, component)
 }
 
 // CurrentHostTenant reads the identity of the request host's tenant.

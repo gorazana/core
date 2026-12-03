@@ -278,7 +278,7 @@ func addPackages(app string, dirs []string, execute executor) (err error) {
 		}
 		targetPackages = append(targetPackages, apppackages.TargetPackage{Key: p.Key, Dir: p.dir, Kind: p.Kind, Target: p.Target})
 	}
-	finishFiles, err := apppackages.WatchBenchFiles(app, "go.mod", "go.sum", "bootstrap/modules.go", standins.ConfigName, "tygo.yaml", "tsconfig.json", "core/resources", "public/build", "public/site.webmanifest", "vitest.setup.ts")
+	finishFiles, err := apppackages.WatchBenchFiles(app, "go.mod", "go.sum", "bootstrap/modules.go", "bootstrap/package_paths.generated.go", standins.ConfigName, "tygo.yaml", "tsconfig.json", "core/resources", "public/build", "public/site.webmanifest", "vitest.setup.ts")
 	if err != nil {
 		return err
 	}

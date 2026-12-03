@@ -10,14 +10,15 @@ import (
 	contractsorm "github.com/goravel/framework/contracts/database/orm"
 	"github.com/goravel/framework/foundation"
 	corecontracts "github.com/gorazana/core/contracts"
+	"github.com/gorazana/core/contracts/security"
 	"github.com/gorazana/core/facades"
 	"time"
 )
 
 // SeedPermissions persists a module-owned catalogue in the shared authorization store.
-func SeedPermissions(definitions []corecontracts.PermissionDefinition) error {
+func SeedPermissions(owner string, definitions []security.Permission) error {
 	// Reject the entire catalogue before writing any of it.
-	if err := validatePermissions(definitions); err != nil {
+	if err := validatePermissions(owner, definitions); err != nil {
 		return err
 	}
 	catalogue, err := identityCatalogue()
@@ -25,7 +26,7 @@ func SeedPermissions(definitions []corecontracts.PermissionDefinition) error {
 		return err
 	}
 	if catalogue != nil {
-		return catalogue.SeedLandlordPermissions(context.Background(), definitions)
+		return catalogue.SeedLandlordPermissions(context.Background(), owner, definitions)
 	}
 	return facades.Orm().Transaction(func(tx contractsorm.Query) error {
 		for _, definition := range definitions {
@@ -33,11 +34,11 @@ func SeedPermissions(definitions []corecontracts.PermissionDefinition) error {
 			if err := tx.Where("name = ?", definition.Name).Limit(1).Get(&existing); err != nil {
 				return err
 			}
-			if len(existing) > 0 && existing[0].Module != definition.Module {
+			if len(existing) > 0 && existing[0].Module != owner {
 				return fmt.Errorf("permission %q is already owned by module %q", definition.Name, existing[0].Module)
 			}
 			var permission permissionRecord
-			if err := tx.UpdateOrCreate(&permission, map[string]any{"name": definition.Name}, map[string]any{"module": definition.Module, "description": definition.Description}); err != nil {
+			if err := tx.UpdateOrCreate(&permission, map[string]any{"name": definition.Name}, map[string]any{"module": owner, "description": definition.Label}); err != nil {
 				return err
 			}
 		}
@@ -60,10 +61,10 @@ func ValidPermissionName(name, module string) bool {
 	return owner == module
 }
 
-func validatePermissions(definitions []corecontracts.PermissionDefinition) error {
+func validatePermissions(owner string, definitions []security.Permission) error {
 	seen := make(map[string]struct{}, len(definitions))
 	for _, definition := range definitions {
-		if !ValidPermissionName(definition.Name, definition.Module) || len(definition.Description) > 255 || strings.TrimSpace(definition.Description) == "" {
+		if !ValidPermissionName(definition.Name, owner) || len(definition.Label) > 255 || strings.TrimSpace(definition.Label) == "" {
 			return fmt.Errorf("invalid permission definition %q", definition.Name)
 		}
 		if _, exists := seen[definition.Name]; exists {

@@ -435,7 +435,7 @@ func (m *manager) change(action func(*workspace, *transaction) (bool, error)) (e
 			err = fmt.Errorf("%w; source changes restored", err)
 		}
 	}()
-	for _, relative := range []string{"go.mod", "go.sum", "bootstrap/modules.go", "bootstrap/retired.go", "modules.lock.json",
+	for _, relative := range []string{"go.mod", "go.sum", "bootstrap/modules.go", "bootstrap/retired.go", "bootstrap/package_paths.generated.go", "modules.lock.json",
 		packageownership.Path, "tsconfig.json", "tygo.yaml", "core/resources", "public/build", "tools/loadtest/catalogue/modules.generated.go",
 		"gorazana.ui.lock.json", "ui/generated", "internal/uiassets/wire"} {
 		if err := tx.Watch(relative); err != nil {
