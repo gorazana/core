@@ -79,20 +79,26 @@ func planSources(sources []Source, set RuleSet) ([]Edit, []Diagnostic, error) {
 		})
 	}
 	info := &types.Info{
-		Uses:      make(map[*ast.Ident]types.Object),
-		Defs:      make(map[*ast.Ident]types.Object),
-		Implicits: make(map[ast.Node]types.Object),
-		Scopes:    make(map[ast.Node]*types.Scope),
+		Uses:       make(map[*ast.Ident]types.Object),
+		Defs:       make(map[*ast.Ident]types.Object),
+		Implicits:  make(map[ast.Node]types.Object),
+		Scopes:     make(map[ast.Node]*types.Scope),
+		Types:      make(map[ast.Expr]types.TypeAndValue),
+		Selections: make(map[*ast.SelectorExpr]*types.Selection),
 	}
 	imports := bindingImporter{rules: set.Rules, packages: make(map[string]*types.Package)}
 	config := types.Config{Importer: imports, Error: func(error) {}}
 	for group, files := range groups {
 		_, _ = config.Check(group, fset, files, info)
 	}
+	integrations, err := integrationAnalysis(parsed, info, imports, set)
+	if err != nil {
+		return nil, nil, err
+	}
 	var edits []Edit
 	var reports []Diagnostic
 	for _, source := range sources {
-		after, diagnostics, err := rewriteSource(fset, parsed[source.File], info, reserved, source, set)
+		after, diagnostics, err := rewriteSource(fset, parsed[source.File], info, reserved, source, set, integrations)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -130,8 +136,9 @@ func (i bindingImporter) Import(importPath string) (*types.Package, error) {
 		return pkg, nil
 	}
 	pkg := types.NewPackage(importPath, path.Base(importPath))
+	integrationAnalysisImports(pkg, i.rules)
 	for _, rule := range i.rules {
-		if rule.Package == importPath && rule.Symbol != "*" && rule.Kind != "manual" {
+		if rule.Package == importPath && rule.Symbol != "*" && rule.Kind != "manual" && pkg.Scope().Lookup(rule.Symbol) == nil {
 			pkg.Scope().Insert(types.NewVar(token.NoPos, pkg, rule.Symbol, types.Typ[types.Invalid]))
 		}
 	}
@@ -145,11 +152,14 @@ type sourceChange struct {
 	text       string
 }
 
-func rewriteSource(fset *token.FileSet, file *ast.File, info *types.Info, reserved map[string]bool, source Source, set RuleSet) ([]byte, []Diagnostic, error) {
+func rewriteSource(fset *token.FileSet, file *ast.File, info *types.Info, reserved map[string]bool, source Source, set RuleSet, integrations *integrationEdits) ([]byte, []Diagnostic, error) {
 	rules := make(map[string][]Rule)
 	manual := make(map[string][]Rule)
 	removedPackages := make(map[string]bool)
 	for _, rule := range set.Rules {
+		if rule.Kind == integrationRuleKind {
+			continue
+		}
 		if rule.Kind == "manual" {
 			manual[rule.Package] = append(manual[rule.Package], rule)
 			continue
@@ -199,8 +209,7 @@ func rewriteSource(fset *token.FileSet, file *ast.File, info *types.Info, reserv
 			alias = fmt.Sprintf("scope%d", n)
 		}
 	}
-	var changes []sourceChange
-	var reports []Diagnostic
+	changes, reports := integrations.forFile(fset, file, info, source.File)
 	rewritten := make(map[*ast.Ident]bool)
 	report := func(node ast.Node, rule Rule, subject string) {
 		pos := fset.PositionFor(node.Pos(), false)
@@ -285,7 +294,7 @@ func rewriteSource(fset *token.FileSet, file *ast.File, info *types.Info, reserv
 	if err != nil {
 		return nil, nil, err
 	}
-	if !existing {
+	if len(rewritten) > 0 && !existing {
 		name := alias
 		if name == "scope" {
 			name = ""
