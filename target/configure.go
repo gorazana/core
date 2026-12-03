@@ -5,16 +5,18 @@ import (
 	"path/filepath"
 	"slices"
 
-	"github.com/goravel/framework/contracts/config"
+	"github.com/goravel/framework/contracts/foundation"
 	"github.com/goravel/framework/contracts/foundation/configuration"
+
+	"github.com/gorazana/core/module"
 )
 
 const HTTPRunner = "goravel:http"
 
 // ApplyPaths composes target locations with the existing bootstrap paths.
 // Call it in WithPaths, before any provider constructs its services.
-func (o Options) ApplyPaths(paths configuration.Paths) error {
-	if err := o.Validate(); err != nil {
+func (o Options) ApplyPaths(registry *module.Registry, paths configuration.Paths) error {
+	if err := o.Validate(registry); err != nil {
 		return err
 	}
 	if o.Paths.Storage != "" {
@@ -33,18 +35,25 @@ func (o Options) ApplyPaths(paths configuration.Paths) error {
 // provider construction. It updates values computed by host config init, then
 // applies the target's explicit settings. Only the HTTP listener is disabled;
 // existing disabled-runner settings and the HTTP router driver are preserved.
-func (o Options) ApplyConfiguration(cfg config.Config) error {
-	if err := o.Validate(); err != nil {
+func (o Options) ApplyConfiguration(app foundation.Application) error {
+	registry, err := module.Of(app)
+	if err != nil {
+		return fmt.Errorf("target configuration requires an application module registry: %w", err)
+	}
+	definition, mode, err := o.selectMode(registry)
+	if err != nil {
 		return err
 	}
-	if o.IsWeb() {
-		return nil
+	if !slices.Contains(mode.Capabilities, Embedded) {
+		return fmt.Errorf("target %s mode %q must not create the local application without app.embedded", o.Name, o.Mode)
 	}
-	if o.Mode == Client {
-		return fmt.Errorf("target %s client mode must not create the local application", o.Name)
-	}
+	cfg := app.MakeConfig()
 	if cfg == nil {
 		return fmt.Errorf("target configuration requires an application config")
+	}
+	if o.IsWeb() {
+		publishSelection(app, registry, definition, mode)
+		return nil
 	}
 	if storage := o.Paths.Storage; storage != "" {
 		for key, parts := range map[string][]string{
@@ -71,11 +80,12 @@ func (o Options) ApplyConfiguration(cfg config.Config) error {
 		}
 	}
 	cfg.Add("target.name", o.Name)
-	cfg.Add("target.mode", string(o.Mode))
+	cfg.Add("target.mode", o.Mode)
 	disabled := slices.Clone(cfg.GetStringSlice("app.disabled_runners"))
 	if !slices.Contains(disabled, HTTPRunner) {
 		disabled = append(disabled, HTTPRunner)
 	}
 	cfg.Add("app.disabled_runners", disabled)
+	publishSelection(app, registry, definition, mode)
 	return nil
 }
