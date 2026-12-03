@@ -122,38 +122,149 @@ func addHostConfiguration(source []byte) ([]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("read application bootstrap: %w", err)
 	}
+	var hook *ast.FuncDecl
 	for _, declaration := range file.Decls {
 		function, ok := declaration.(*ast.FuncDecl)
-		if !ok || function.Name.Name != "configureFor" || function.Body == nil {
+		if !ok || function.Name.Name != "configureFor" {
 			continue
 		}
-		reset, configured := false, false
-		ast.Inspect(function.Body, func(node ast.Node) bool {
-			call, ok := node.(*ast.CallExpr)
-			if !ok {
-				return true
-			}
-			if name, ok := call.Fun.(*ast.Ident); ok && name.Name == "configureUI" {
-				configured = true
-			}
-			if selector, ok := call.Fun.(*ast.SelectorExpr); ok && selector.Sel.Name == "Reset" {
-				if name, ok := selector.X.(*ast.Ident); ok && name.Name == "uihttp" {
-					reset = true
-				}
-			}
-			return true
-		})
-		if !reset {
-			return nil, fmt.Errorf("application configureFor must reset uihttp before selecting a kit")
+		if hook != nil {
+			return nil, fmt.Errorf("application bootstrap has multiple configureFor hooks")
 		}
-		if configured {
-			return append([]byte(nil), source...), nil
-		}
-		offset := set.Position(function.Body.Rbrace).Offset
-		patched := append([]byte(nil), source[:offset]...)
-		patched = append(patched, []byte("\n\tif err := configureUI(); err != nil {\n\t\tpanic(err)\n\t}\n")...)
-		patched = append(patched, source[offset:]...)
-		return format.Source(patched)
+		hook = function
 	}
-	return nil, fmt.Errorf("application bootstrap has no supported configureFor hook for the React kit")
+	if hook == nil || !hostApplicationHook(file, hook) {
+		return nil, fmt.Errorf("application bootstrap needs configureFor(app foundation.Application) error after module.Bind for the React kit")
+	}
+	tail, ok := hook.Body.List[len(hook.Body.List)-1].(*ast.ReturnStmt)
+	if !ok || len(tail.Results) != 1 || !hostIdentifier(tail.Results[0], "nil") {
+		return nil, fmt.Errorf("application configureFor needs one final successful return for React configuration")
+	}
+	allowedReturns := map[*ast.ReturnStmt]bool{tail: true}
+	ast.Inspect(hook.Body, func(node ast.Node) bool {
+		if _, closure := node.(*ast.FuncLit); closure {
+			return false
+		}
+		if guard, ok := node.(*ast.IfStmt); ok {
+			if _, ret := hostCheckedError(guard); ret != nil {
+				allowedReturns[ret] = true
+			}
+		}
+		return true
+	})
+	valid, calls, configured := true, 0, 0
+	for _, statement := range hook.Body.List {
+		guard, ok := statement.(*ast.IfStmt)
+		if !ok {
+			continue
+		}
+		call, ret := hostCheckedError(guard)
+		if ret != nil && hostIdentifier(call.Fun, "configureUI") && len(call.Args) == 1 && hostIdentifier(call.Args[0], "app") && !call.Ellipsis.IsValid() {
+			configured++
+		}
+	}
+	ast.Inspect(hook.Body, func(node ast.Node) bool {
+		if call, ok := node.(*ast.CallExpr); ok && hostIdentifier(call.Fun, "configureUI") {
+			calls++
+		}
+		switch n := node.(type) {
+		case *ast.AssignStmt:
+			for _, lhs := range n.Lhs {
+				valid = valid && !hostIdentifier(lhs, "app") && !hostIdentifier(lhs, "configureUI")
+			}
+		case *ast.ValueSpec:
+			for _, name := range n.Names {
+				valid = valid && name.Name != "app" && name.Name != "configureUI"
+			}
+		case *ast.TypeSpec:
+			valid = valid && n.Name.Name != "app" && n.Name.Name != "configureUI"
+		case *ast.RangeStmt:
+			for _, name := range []ast.Expr{n.Key, n.Value} {
+				valid = valid && !hostIdentifier(name, "app") && !hostIdentifier(name, "configureUI")
+			}
+		case *ast.UnaryExpr:
+			valid = valid && !(n.Op == token.AND && hostIdentifier(n.X, "app"))
+		}
+		return true
+	})
+	ast.Inspect(hook.Body, func(node ast.Node) bool {
+		switch n := node.(type) {
+		case *ast.FuncLit:
+			return false // Closure returns do not return from configureFor.
+		case *ast.ReturnStmt:
+			valid = valid && allowedReturns[n]
+		}
+		return true
+	})
+	if !valid || calls != configured || configured > 1 {
+		return nil, fmt.Errorf("application configureFor has custom control flow or UI configuration; preserve it and integrate configureUI(app) explicitly")
+	}
+	if configured == 1 {
+		return append([]byte(nil), source...), nil
+	}
+	offset := set.Position(tail.Pos()).Offset
+	patched := append([]byte(nil), source[:offset]...)
+	patched = append(patched, []byte("if err := configureUI(app); err != nil {\n\t\treturn err\n\t}\n\t")...)
+	patched = append(patched, source[offset:]...)
+	return format.Source(patched)
+}
+
+func hostApplicationHook(file *ast.File, hook *ast.FuncDecl) bool {
+	if hook.Recv != nil || hook.Body == nil || len(hook.Body.List) == 0 || hook.Type.TypeParams.NumFields() != 0 || hook.Type.Params.NumFields() != 1 || hook.Type.Results.NumFields() != 1 {
+		return false
+	}
+	parameter := hook.Type.Params.List[0]
+	if len(parameter.Names) != 1 || parameter.Names[0].Name != "app" || !hostIdentifier(hook.Type.Results.List[0].Type, "error") {
+		return false
+	}
+	for _, name := range hook.Type.Results.List[0].Names {
+		if name.Name == "app" || name.Name == "configureUI" {
+			return false
+		}
+	}
+	typ, ok := parameter.Type.(*ast.SelectorExpr)
+	if !ok || typ.Sel.Name != "Application" {
+		return false
+	}
+	matched := false
+	for _, imported := range file.Imports {
+		if imported.Name != nil && imported.Name.Name == "configureUI" {
+			return false
+		}
+		path, err := strconv.Unquote(imported.Path.Value)
+		if err != nil || path != "github.com/goravel/framework/contracts/foundation" {
+			continue
+		}
+		name := "foundation"
+		if imported.Name != nil {
+			name = imported.Name.Name
+		}
+		if name != "_" && name != "." && hostIdentifier(typ.X, name) {
+			matched = true
+		}
+	}
+	return matched
+}
+
+func hostCheckedError(guard *ast.IfStmt) (*ast.CallExpr, *ast.ReturnStmt) {
+	assignment, ok := guard.Init.(*ast.AssignStmt)
+	if !ok || assignment.Tok != token.DEFINE || len(assignment.Lhs) != 1 || len(assignment.Rhs) != 1 || guard.Else != nil || len(guard.Body.List) != 1 {
+		return nil, nil
+	}
+	name, ok := assignment.Lhs[0].(*ast.Ident)
+	if !ok || name.Name == "_" {
+		return nil, nil
+	}
+	call, callOK := assignment.Rhs[0].(*ast.CallExpr)
+	condition, conditionOK := guard.Cond.(*ast.BinaryExpr)
+	ret, returnOK := guard.Body.List[0].(*ast.ReturnStmt)
+	if !callOK || !conditionOK || condition.Op != token.NEQ || !hostIdentifier(condition.X, name.Name) || !hostIdentifier(condition.Y, "nil") || !returnOK || len(ret.Results) != 1 || !hostIdentifier(ret.Results[0], name.Name) {
+		return nil, nil
+	}
+	return call, ret
+}
+
+func hostIdentifier(expr ast.Expr, name string) bool {
+	identifier, ok := ast.Unparen(expr).(*ast.Ident)
+	return ok && identifier.Name == name
 }

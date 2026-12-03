@@ -14,11 +14,16 @@ UI installation candidate `b216d7202cede706406aff8d38e17519a9f546e6`. Their Core
 Step-5 update; it does not make these new fixture sources compatible with
 released Core `v0.7.0`.
 
-This is the A4 copied-fixture slice. C3 owns the generated host and bootstrap,
-the contract generator's old `module.UIInputs` calls, copied installer inputs,
-coherent module pins and the exact published-Core compile leg. The existing
-`current` and `v0.7.0` host test cases remain unchanged pending that work. Full
-generated-host verification is therefore pending. At this slice's base
+The A4 copied source remains unchanged. C3's consumer follow-up now uses the
+application-bound module and UI registries, finalized named routes and selected
+`ui.RouteKeys` contributions; it no longer reads `module.UIInputs`. The copied
+installer inputs and immutable UI selection use published checkpoint
+`e2122ccec4b2510a9660dc8097f05ba18ce1b2d3` (see the parent fixture README).
+The application bootstrap, coherent Core dependency pins and the exact
+published-Core compile leg still need the composed target. The existing
+`current` and `v0.7.0` host test cases remain visible and failing pending that
+integration; this fixture does not claim the new APIs work on v0.7.0. Full
+generated-host verification is therefore pending. At the original A4 slice's base
 `734efc0ad702ec888ada9b145aad24c3017b4205`, the bounded `current` case fails while
 compiling the copied fixture: the base has the old `module.New` and
 `authz.RegisterPermissions` signatures and lacks `module.For` and `uihttp.Of`.
