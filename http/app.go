@@ -32,8 +32,8 @@ func CurrentApp(ctx context.Context) ProductView {
 	config := facades.Config()
 	return ProductView{
 		Name:              config.GetString("app.name", "Starter"),
-		TenantLabel:       coresettings.String(ctx, TenantLabelSetting, config.GetString("app.tenant_label", "Organisation")),
-		TenantLabelPlural: coresettings.String(ctx, TenantLabelPluralSetting, config.GetString("app.tenant_label_plural", "Organisations")),
+		TenantLabel:       strings.TrimSpace(coresettings.String(ctx, TenantLabelSetting, config.GetString("app.tenant_label", "Organisation"))),
+		TenantLabelPlural: strings.TrimSpace(coresettings.String(ctx, TenantLabelPluralSetting, config.GetString("app.tenant_label_plural", "Organisations"))),
 	}
 }
 
