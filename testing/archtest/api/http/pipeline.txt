@@ -1,2 +1,34 @@
 package github.com/gorazana/core/http/pipeline
+const AfterSession github.com/gorazana/core/http/pipeline.When = 2
+const BeforeSession github.com/gorazana/core/http/pipeline.When = 1
+const Probe github.com/gorazana/core/http/pipeline.PathKind = 3
+const Signed github.com/gorazana/core/http/pipeline.PathKind = 2
+const Static github.com/gorazana/core/http/pipeline.PathKind = 1
+field BodyLimit.Bytes int64
+field BodyLimit.Route string
+field Path.Kind github.com/gorazana/core/http/pipeline.PathKind
+field Path.Pattern string
+field RouteRule.AnyActor bool
+field RouteRule.Method string
+field RouteRule.Path string
+field RouteRule.Permission string
+field RouteRule.Public bool
+field Stage.Handler github.com/goravel/framework/contracts/http.Middleware
+field Stage.Order int
+field Stage.When github.com/gorazana/core/http/pipeline.When
+field-order BodyLimit: Route, Bytes
+field-order Path: Pattern, Kind
+field-order RouteRule: Method, Path, Public, Permission, AnyActor
+field-order Stage: When, Handler, Order
 func Install(github.com/goravel/framework/contracts/foundation/configuration.Middleware, github.com/gorazana/core/module.Contributions)
+type BodyLimit struct
+type Path struct
+type PathKind uint8
+type RouteRule struct
+type Stage struct
+type When uint8
+var BodyLimits *github.com/gorazana/core/kernel/extension.Point[github.com/gorazana/core/http/pipeline.BodyLimit]
+var Middleware *github.com/gorazana/core/kernel/extension.Point[github.com/gorazana/core/http/pipeline.Stage]
+var Paths *github.com/gorazana/core/kernel/extension.Point[github.com/gorazana/core/http/pipeline.Path]
+var RouteRules *github.com/gorazana/core/kernel/extension.Point[github.com/gorazana/core/http/pipeline.RouteRule]
+var Routes *github.com/gorazana/core/kernel/extension.Point[func(github.com/goravel/framework/contracts/route.Router)]
