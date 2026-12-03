@@ -12,6 +12,7 @@ import (
 	"github.com/gorazana/core/http/pipeline"
 	"github.com/gorazana/core/module"
 	workspacemigrations "github.com/gorazana/core/workspace/database/migrations"
+	scopedmigrations "github.com/gorazana/core/workspace/database/migrations/tenant"
 	"github.com/gorazana/core/workspace/database/repositories"
 )
 
@@ -35,9 +36,7 @@ func (*WorkspaceProvider) Register(app foundation.Application) {
 	registrar := module.For(app, "core")
 	pipeline.Routes.Add(registrar, func(router route.Router) { mustWorkspaceRoutes(app, router) })
 	coredatabase.Migrations.Add(registrar, &workspacemigrations.CreateWorkspacePreferencesTables{}, &workspacemigrations.CreateWorkspaceSettingsTable{}, &workspacemigrations.DetachWorkspaceAccounts{})
-	// D2 retains the scoped migration's Columns/PrimaryKey metadata. Converting
-	// only Signature/Up here would discard that inspection contract.
-	module.TenantMigrations("core", module.WorkspaceMigrations, module.CoreTenantMigrations()...)
+	coredatabase.ScopedMigrations.Add(registrar, scopedmigrations.CreateTenantWorkspacePreferences(), scopedmigrations.CreateTenantWorkspaceSettings(), scopedmigrations.DetachTenantWorkspaceAccounts())
 
 	app.Singleton(contracts.WorkspacePreferencesBinding, func(foundation.Application) (any, error) { return repositories.NewWorkspacePreferences(), nil })
 	app.Singleton(contracts.WorkspaceServiceBinding, func(app foundation.Application) (any, error) {
