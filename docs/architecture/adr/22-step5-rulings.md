@@ -94,6 +94,24 @@ func NameRules() Names // an independent copy
 ```
 
 - The reserved tables move unchanged from `module/names.go`. `manifest.Validate` calls `CheckKey` for `key`, so a reserved key is now rejected by the strict decoder as well.
+- **Core's own descriptor (amendment, PR #98 comment 7385933698).** `core` stays in the reserved table and `CheckKey("core")` stays an error: `CheckKey` is the rule for package keys, command arguments and directory names. The one manifest that may carry the key `core` is Core's, and it is recognised by its package path, inside `Validate` only:
+
+  ```go
+  package manifest
+
+  // CorePackage is the package path of the only manifest whose key is "core".
+  const CorePackage = "github.com/gorazana/core"
+
+  // In Validate, for the "key" field:
+  //   m.Package == CorePackage  → the key must be exactly "core"; CheckKey is not called
+  //   otherwise                 → CheckKey(m.Key) must pass (so "core" is rejected)
+  ```
+
+  No other reserved name gets an exception, and there is no option or second entry point: `Decode`, `Validate` and the generated JSON Schema apply this one rule. The package path is not trusted on its own word: tooling already checks a manifest's `package` against the `go.mod` of the source it was read from (#87, #97), and a registry or `CheckManifests` input with two manifests keyed `core` fails on the duplicate key. `internal/corecompat.ModulePath` is replaced by `manifest.CorePackage`.
+
+  Required tests (B4, `module/manifest`):
+  - accepted: Core's real `providers/module.json` (`key: "core"`, `package: CorePackage`) decodes and validates;
+  - rejected: `key: "core"` with any other `package`; `package: CorePackage` with any key other than `core`; every other reserved key (for example `config`, `modules`) with any `package`, `CorePackage` included; `CheckKey("core")` returns an error.
 - `cmd/internal/exportmodulenames` generates `stubs/scripts/module-names.json` from `manifest.NameRules()`.
 - **Rule for every other shared helper** (#54 comment 7373753051, #80): code that both an in-application command (`console/*`, L4) and the CLI need must be pure and live in L0–L2. Code that touches the application's files (directory discovery, publication, ownership, target file planning) lives in `internal/*` and is reached by L4 only through explicit inputs: the generated `bootstrap.PackageSources()` and `bootstrap.PublicationDirectories()` maps and command arguments. `console/moduletools/scaffold` therefore imports `module/manifest` (R13) and `module` (R12, R14) and neither `internal/modulelayout` nor `internal/corecompat`. No layer mapping, baseline or allow-list changes. The two existing baselined `console/moduletools → internal` imports leave with step 23.
 - Target destination rules are already part of `manifest.Validate`; `internal/modulelayout.ValidateTargetDestination` is deleted in favour of it if the rules are equal, otherwise it stays internal with its `internal` callers.
