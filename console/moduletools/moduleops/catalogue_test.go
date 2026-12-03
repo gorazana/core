@@ -24,7 +24,7 @@ func writeCatalogueModule(t *testing.T, root, modulePath string, m fixtureModule
 	for _, language := range []string{"en", "fr"} {
 		writeFile(t, root, folder+"/resources/lang/"+language+".json", []byte("{\"app_name\": \""+m.key+"\"}\n"))
 	}
-	manifest, err := json.MarshalIndent(manifestFor(m), "", "  ")
+	manifest, err := json.MarshalIndent(manifestFor(t, m), "", "  ")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -70,13 +70,14 @@ func TestCatalogueIndexListsTheCatalogueModules(t *testing.T) {
 	if strings.Join(keys, ",") != "journal@catalogue/records/journal,ledger@catalogue/records/ledger,notes@catalogue/content/notes" {
 		t.Fatalf("index = %v", keys)
 	}
-	closure, err := index.Closure([]string{"journal"}, func(key string) bool { return key == "access" }, false)
-	if err != nil || strings.Join(closure, ",") != "ledger,journal" {
-		t.Fatalf("closure = %v, %v", closure, err)
+	entry, exists := index.Entry("journal")
+	if !exists || entry.Path != "catalogue/records/journal" {
+		t.Fatalf("requested catalogue entry = %#v, %v", entry, exists)
 	}
-	if _, err := index.Closure([]string{"payroll"}, nil, false); err == nil || !strings.Contains(err.Error(), "does not offer") {
-		t.Fatalf("unknown key: %v", err)
+	if _, exists := index.Entry("payroll"); exists {
+		t.Fatal("unknown catalogue key was invented")
 	}
+
 	// A manifest edit without regenerating the index is reported.
 	writeFile(t, root, "catalogue/records/ledger/module.json", []byte(strings.Replace(readText(t, root, "catalogue/records/ledger/module.json"), `"1.0.0"`, `"1.1.0"`, 1)))
 	if err := catalogue.CheckIndex(root); err == nil {
@@ -97,15 +98,20 @@ func TestAddResolvesKeysFromTheRepositoryCatalogue(t *testing.T) {
 	root := newStarter(t, productPath)
 	tools := &fakeTools{}
 	before := snapshotTree(t, root)
-	plan, err := Add(context.Background(), AddDeps{Root: root, Tools: tools}, AddOptions{Key: "journal", Today: "2026-11-20"})
+	if _, err := Add(t.Context(), AddDeps{Root: root, Tools: tools}, AddOptions{Key: "journal", Apply: true}); err == nil || !strings.Contains(err.Error(), "core.capability.missing") || !strings.Contains(err.Error(), "example.test/packages/ledger") {
+		t.Fatalf("missing ledger must name the local provider without acquiring it: %v", err)
+	}
+	sameTree(t, before, snapshotTree(t, root))
+	keys := []string{"ledger", "journal"}
+	plan, err := Add(t.Context(), AddDeps{Root: root, Tools: tools}, AddOptions{Keys: keys, Today: "2026-11-20"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	sameTree(t, before, snapshotTree(t, root))
-	if strings.Join(plan.Modules, ",") != "ledger,journal" || !strings.Contains(strings.Join(plan.Steps, "\n"), "copy catalogue/records/journal to modules/records/journal") {
+	if strings.Join(plan.Modules, ",") != "ledger,journal" || !strings.Contains(strings.Join(plan.Steps, "\n"), "copy catalogue/records/journal to modules/journal") {
 		t.Fatalf("plan = %+v", plan)
 	}
-	if _, err := Add(context.Background(), AddDeps{Root: root, Tools: tools}, AddOptions{Key: "journal", Group: "work", Apply: true, Today: "2026-11-20"}); err != nil {
+	if _, err := Add(t.Context(), AddDeps{Root: root, Tools: tools}, AddOptions{Keys: keys, Group: "work", Apply: true, Today: "2026-11-20"}); err != nil {
 		t.Fatal(err)
 	}
 	moduleGo := readText(t, root, "modules/work/journal/module.go")
@@ -121,7 +127,7 @@ func TestAddResolvesKeysFromTheRepositoryCatalogue(t *testing.T) {
 			t.Errorf("lock %s = %+v", key, got)
 		}
 	}
-	if lock.Modules["journal"].Group != "work" || lock.Modules["ledger"].Group != "records" {
+	if lock.Modules["journal"].Group != "work" || lock.Modules["ledger"].Group != "work" {
 		t.Fatalf("groups = %+v", lock.Modules)
 	}
 	// The catalogue copy stays: it is the starter's source.
@@ -172,15 +178,15 @@ func TestAddFetchesOnlyTheChosenModulesFromATaggedRelease(t *testing.T) {
 	lock.Source = catalogue.LockSource{URL: bare, Ref: "v1.0.0"}
 	writeLock(t, product, lock)
 	tools := &fakeTools{}
-	report, err := Add(context.Background(), AddDeps{Root: product, Tools: tools}, AddOptions{Key: "journal", Apply: true, Today: "2026-11-20"})
+	report, err := Add(context.Background(), AddDeps{Root: product, Tools: tools}, AddOptions{Keys: []string{"ledger", "journal"}, Apply: true, Today: "2026-11-20"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if strings.Join(report.Modules, ",") != "ledger,journal" {
 		t.Fatalf("modules = %v", report.Modules)
 	}
-	moduleGo := readText(t, product, "modules/records/journal/module.go")
-	if !strings.Contains(moduleGo, `"`+productPath+`/modules/records/journal/contracts"`) || !strings.Contains(moduleGo, `"`+productPath+`/core/module"`) {
+	moduleGo := readText(t, product, "modules/journal/module.go")
+	if !strings.Contains(moduleGo, `"`+productPath+`/modules/journal/contracts"`) || !strings.Contains(moduleGo, `"`+productPath+`/core/module"`) {
 		t.Fatalf("imports not rewritten:\n%s", moduleGo)
 	}
 	// Provenance: the release, the ref asked for and the commit it named.
@@ -229,7 +235,7 @@ func TestAddFetchesACommitNamedByFrom(t *testing.T) {
 	if got := readLock(t, product).Modules["notes"].Source; got != (catalogue.LockSource{URL: bare, Ref: commit, Commit: commit}) {
 		t.Fatalf("source = %+v", got)
 	}
-	if _, err := os.Stat(filepath.Join(product, "modules/content/notes/module.go")); err != nil {
+	if _, err := os.Stat(filepath.Join(product, "modules/notes/module.go")); err != nil {
 		t.Fatal(err)
 	}
 	for _, bad := range []string{bare + "#--upload-pack=x", "-x#v1", bare + "#a..b"} {
@@ -242,7 +248,7 @@ func TestAddFetchesACommitNamedByFrom(t *testing.T) {
 // module:add appends a module's inputs to .env.example; module:remove takes
 // them out again and the file is byte for byte what it was.
 func TestEnvExampleRoundTrip(t *testing.T) {
-	manifest := manifestFor(fixtureModule{key: "ledger", group: "records", env: []string{"LEDGER_CURRENCY", "LEDGER_ROUNDING"}})
+	manifest := manifestFor(t, fixtureModule{key: "ledger", group: "records", env: []string{"LEDGER_CURRENCY", "LEDGER_ROUNDING"}})
 	for _, original := range []string{"APP_NAME=Product\nAPP_DEBUG=false\n", "APP_NAME=Product\n\n# Mail.\nMAIL_HOST=\n"} {
 		added := appendEnv([]byte(original), manifest)
 		if !strings.Contains(string(added), "# LEDGER_ROUNDING=EUR\n") {
@@ -268,7 +274,7 @@ func TestAddLeavesTheLoadtestGeneratorOutOfAProductWithoutTheTool(t *testing.T) 
 		if _, err := Add(context.Background(), AddDeps{Root: root, Tools: &fakeTools{}}, AddOptions{Key: "ledger", Apply: true, Today: "2026-11-20"}); err != nil {
 			t.Fatal(err)
 		}
-		_, err := os.Stat(filepath.Join(root, "modules/records/ledger/tests/loadtest/ledger.go"))
+		_, err := os.Stat(filepath.Join(root, "modules/ledger/tests/loadtest/ledger.go"))
 		_, locked := readLock(t, root).Modules["ledger"].Files["tests/loadtest/ledger.go"]
 		if (err == nil) != withTool || locked != withTool {
 			t.Fatalf("with tools/loadtest %v: copied %v, locked %v", withTool, err == nil, locked)

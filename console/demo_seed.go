@@ -2,17 +2,27 @@ package console
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"reflect"
 	"strings"
 
+	"github.com/goravel/framework/contracts/binding"
+	"github.com/goravel/framework/contracts/config"
 	"github.com/goravel/framework/contracts/console"
 	"github.com/goravel/framework/contracts/console/command"
+	"github.com/goravel/framework/contracts/foundation"
+
 	"github.com/gorazana/core/contracts"
-	"github.com/gorazana/core/facades"
+	"github.com/gorazana/core/database"
+	"github.com/gorazana/core/kernel/errs"
 	"github.com/gorazana/core/module"
 )
 
-type DemoSeed struct{}
+// DemoSeed runs selected demonstration contributions in one trusted tenant scope.
+type DemoSeed struct {
+	App foundation.Application
+}
 
 func (*DemoSeed) Signature() string { return "demo:seed" }
 func (*DemoSeed) Description() string {
@@ -35,27 +45,59 @@ func demoCount(size string) (int, error) {
 		return 0, fmt.Errorf("size must be small or medium")
 	}
 }
-func (*DemoSeed) Handle(ctx console.Context) error {
-	if strings.EqualFold(strings.TrimSpace(facades.Config().GetString("app.env")), "production") {
-		return fmt.Errorf("demo:seed refuses APP_ENV=production")
+func (c *DemoSeed) Handle(ctx console.Context) (err error) {
+	var activeOwner, activeName string
+	defer func() {
+		if failure := recover(); failure != nil {
+			cause, ok := failure.(error)
+			if !ok {
+				cause = errors.New("demo command callback panicked")
+			}
+			err = cause
+		}
+		if err == nil {
+			return
+		}
+		if activeName != "" {
+			failure := errs.Wrap(err, errs.KindOf(err), "core.demo.seed_failed")
+			failure.Params = map[string]string{"owner": activeOwner, "name": activeName}
+			err = failure
+		} else if _, typed := err.(*errs.Error); !typed {
+			err = errs.Wrap(err, errs.KindOf(err), "core.demo.failed")
+		}
+	}()
+	registry, err := module.Of(c.App)
+	if err != nil {
+		return err
+	}
+	observations, err := registry.Observe()
+	if err != nil {
+		return errs.Wrap(err, errs.Unavailable, "core.modules.unavailable")
+	}
+	cfg, err := demoBinding[config.Config](c.App, binding.Config)
+	if err != nil {
+		return err
+	}
+	if strings.EqualFold(strings.TrimSpace(cfg.GetString("app.env")), "production") {
+		return errs.New(errs.Forbidden, "core.demo.production", "core.demo.production")
 	}
 	count, err := demoCount(ctx.Option("size"))
 	if err != nil {
-		return err
+		return errs.Wrap(err, errs.Invalid, "core.demo.invalid_size")
 	}
 	host := strings.ToLower(strings.TrimSpace(ctx.Option("organisation")))
 	if host == "" || strings.ContainsAny(host, "/:?# @") {
-		return fmt.Errorf("provide an exact registered domain with --organisation")
+		return errs.New(errs.Invalid, "core.demo.invalid_domain", "core.demo.invalid_domain")
 	}
-	tasks, err := module.Current().DemoTasks(ctx.Option("modules"))
+	tasks, err := demoContributions(registry, observations, ctx.Option("modules"))
 	if err != nil {
 		return err
 	}
-	ops, err := facades.Resolve[contracts.TenantOperations](contracts.TenantOperationsBinding)
+	ops, err := demoBinding[contracts.TenantOperations](c.App, contracts.TenantOperationsBinding)
 	if err != nil {
 		return err
 	}
-	directory, err := facades.Resolve[contracts.TenantDirectory](contracts.TenantDirectoryBinding)
+	directory, err := demoBinding[contracts.TenantDirectory](c.App, contracts.TenantDirectoryBinding)
 	if err != nil {
 		return err
 	}
@@ -77,13 +119,77 @@ func (*DemoSeed) Handle(ctx console.Context) error {
 		return nil
 	}
 	for _, task := range tasks {
-		if err := task.Seeder.SeedDemo(scoped, count); err != nil {
-			return fmt.Errorf("%s: %w", task.Signature, err)
+		activeOwner, activeName = task.owner, task.seeder.Name
+		if err := task.seeder.Seed(scoped, count); err != nil {
+			return err
 		}
-		ctx.Success("Seeded " + task.Owner + " demo records")
+		activeOwner, activeName = "", ""
+		ctx.Success("Seeded " + task.owner + " demo records")
 	}
 	return nil
 }
+
+type demoContribution struct {
+	owner string
+	seeder database.DemoSeeder
+}
+
+func demoContributions(registry *module.Registry, observations []module.Observation, selection string) ([]demoContribution, error) {
+	selected := map[string]bool{}
+	if strings.TrimSpace(selection) != "" {
+		for _, key := range strings.Split(selection, ",") {
+			key = strings.TrimSpace(key)
+			if _, ok := registry.Module(key); !ok || key == "" {
+				failure := errs.New(errs.Invalid, "core.demo.unknown_module", "core.demo.unknown_module")
+				failure.Params = map[string]string{"module": key}
+				return nil, failure
+			}
+			selected[key] = true
+		}
+	}
+	var tasks []demoContribution
+	for _, observation := range observations {
+		if len(selected) != 0 && !selected[observation.Module] {
+			continue
+		}
+		for _, seed := range database.DemoSeeders.ByOwner(registry, observation.Module) {
+			tasks = append(tasks, demoContribution{owner: observation.Module, seeder: seed})
+		}
+	}
+	return tasks, nil
+}
+
+func demoBinding[T any](app foundation.Application, key string) (service T, err error) {
+	var zero T
+	defer func() {
+		if value := recover(); value != nil {
+			cause, ok := value.(error)
+			if !ok {
+				cause = errors.New("demo command service lookup panicked")
+			}
+			service, err = zero, errs.Wrap(cause, errs.Unavailable, "core.service.unavailable")
+		}
+	}()
+	value, err := app.Make(key)
+	if err != nil {
+		return zero, errs.Wrap(err, errs.Unavailable, "core.service.unavailable")
+	}
+	service, ok := value.(T)
+	if ok {
+		raw := reflect.ValueOf(service)
+		switch raw.Kind() {
+		case reflect.Chan, reflect.Func, reflect.Interface, reflect.Map, reflect.Pointer, reflect.Slice:
+			ok = !raw.IsNil()
+		}
+	}
+	if !ok {
+		problem := errs.New(errs.Unavailable, "core.service.unavailable", "core.service.unavailable")
+		problem.Params = map[string]string{"binding": key}
+		return zero, problem
+	}
+	return service, nil
+}
+
 func demoTenant(ctx context.Context, directory contracts.TenantDirectory, ids []uint, host string) (uint, error) {
 	var selected uint
 	for start := 0; start < len(ids); start += 100 {

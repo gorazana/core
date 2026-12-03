@@ -16,6 +16,7 @@ import (
 
 	modulecatalogue "github.com/gorazana/core/console/moduletools/catalogue"
 	"github.com/gorazana/core/console/moduletools/moduleops"
+	"github.com/gorazana/core/module/manifest"
 )
 
 // ModuleCatalogue reads the installed modules, the modules of catalogue/
@@ -25,32 +26,41 @@ func (s System) ModuleCatalogue() (ModuleCatalogue, error) {
 }
 
 // ReadModuleCatalogue is ModuleCatalogue for any checkout: its installed
-// non-base modules, then the catalogue/ modules it does not have installed.
+// optional installed modules and its local catalogue offers.
 func ReadModuleCatalogue(root string) (ModuleCatalogue, error) {
 	inventory, err := modulecatalogue.ReadInventory(root)
 	if err != nil {
 		return ModuleCatalogue{}, err
 	}
 	var c ModuleCatalogue
-	var keys []string
 	offered := map[string]bool{}
 	offer := func(entry modulecatalogue.InventoryEntry, installed bool) {
-		if entry.Manifest == nil || base(entry.Key) || offered[entry.Key] {
+		if entry.Manifest == nil || offered[entry.Key] {
 			return
 		}
 		offered[entry.Key] = true
 		m := entry.Manifest
-		c.Offers = append(c.Offers, ModuleOffer{Key: m.Key, Title: m.Title, Summary: m.Summary, Installed: installed, Group: entry.Group,
-			DefaultGroup: m.DefaultGroup, Requires: slices.Clone(m.Requires.Modules), Demo: slices.Clone(m.Seeders.Demo)})
+		if installed && m.Protected {
+			c.Base = append(c.Base, entry.Key)
+			return
+		}
+		o := ModuleOffer{Key: m.Key, Title: m.Title, Summary: m.Summary, Installed: installed}
+		if installed {
+			o.Group = entry.Group
+		}
+		for _, r := range m.Requires {
+			if !r.Optional {
+				o.Requires = append(o.Requires, r.Capability)
+			}
+		}
+		c.Offers = append(c.Offers, o)
 	}
 	for _, entry := range inventory.Installed {
-		keys = append(keys, entry.Key)
 		offer(entry, true)
 	}
 	for _, entry := range inventory.Available {
 		offer(entry, false)
 	}
-	c.Base = BaseKeys(keys)
 	if c.Profiles, err = modulecatalogue.ReadProfiles(root); err != nil {
 		return ModuleCatalogue{}, err
 	}
@@ -58,7 +68,7 @@ func ReadModuleCatalogue(root string) (ModuleCatalogue, error) {
 }
 
 // apply runs the module step: module:add copies the ticked catalogue
-// modules in (with what they require), then Prune removes the unticked
+// modules in, then Prune removes the unticked
 // installed ones, moves the others and records the profile. Each is one
 // rollback-safe session; a failure after the rename restores the tree.
 func (s System) apply(ctx context.Context, plan ModulePlan, apply bool) ([]*moduleops.Report, error) {
@@ -109,6 +119,10 @@ func addedMoves(plan ModulePlan) (added, moved map[string]string) {
 // Go build. The product's full checks follow in the wizard's own steps.
 type moduleTools struct{ s System }
 
+func (moduleTools) Observe(ctx context.Context, root string) (map[string]modulecatalogue.Registrations, error) {
+	return modulecatalogue.ObserveLive(ctx, root, nil)
+}
+
 func (t moduleTools) Types(ctx context.Context, root string) error { return t.s.regenerate(ctx, root) }
 func (t moduleTools) Verify(ctx context.Context, root string, _ []string) error {
 	return t.s.verifyModules(ctx, root)
@@ -117,47 +131,69 @@ func (moduleTools) Artisan(context.Context, string, ...string) error {
 	return errors.New("starter:init runs migrate and the seeders in its own steps")
 }
 
-// CheckModules runs module:check's manifest stage on the kept selection,
-// then the module step's own placement and closure checks, writing nothing.
-func (s System) CheckModules(plan ModulePlan) []string {
-	return CheckModuleSelection(s.Root, plan)
-}
-
-// CheckModuleSelection is CheckModules for any checkout.
-func CheckModuleSelection(root string, plan ModulePlan) []string {
+// CheckModules reports blocking errors and configuration advice for the full
+// selection before any publication or placement changes.
+func (s System) CheckModules(plan ModulePlan) (problems, advice []string) {
+	root := s.Root
 	inventory, err := modulecatalogue.ReadInventory(root)
 	if err != nil {
-		return []string{err.Error()}
+		return []string{err.Error()}, nil
 	}
-	if inventory.Lock == nil && !plan.Changes() {
-		return nil // a tree without module metadata keeps what it has
+	if len(inventory.Installed) == 0 && len(plan.Keep) == 0 && !plan.Changes() {
+		return nil, nil // a tree without module metadata keeps what it has
 	}
-	var manifests []modulecatalogue.Manifest
+	var manifests []manifest.Manifest
 	kept := map[string]bool{}
-	for _, entry := range slices.Concat(inventory.Installed, inventory.Available) {
-		if entry.Manifest != nil && !kept[entry.Key] && (base(entry.Key) || slices.Contains(plan.Keep, entry.Key)) {
-			kept[entry.Key] = true
+	options, diagnostics := modulecatalogue.SourceCheckOptions(context.Background(), root, nil)
+	for _, entry := range inventory.Installed {
+		if entry.Manifest == nil {
+			problems = append(problems, fmt.Sprintf("invalid installed module descriptor at %s/module.json", entry.Path))
+			continue
+		}
+		if entry.Manifest.Protected || slices.Contains(plan.Keep, entry.Key) {
 			manifests = append(manifests, *entry.Manifest)
+			kept[entry.Key] = true
 		}
 	}
-	options, diagnostics := modulecatalogue.SourceCheckOptions(root)
+	for _, entry := range inventory.Available {
+		if entry.Manifest == nil {
+			continue
+		}
+		options.Available = append(options.Available, *entry.Manifest)
+		if !kept[entry.Key] && slices.Contains(plan.Keep, entry.Key) {
+			manifests = append(manifests, *entry.Manifest)
+			kept[entry.Key] = true
+		}
+	}
+	for _, key := range plan.Keep {
+		if !kept[key] {
+			problems = append(problems, fmt.Sprintf("no descriptor for selected module %q", key))
+		}
+	}
 	diagnostics = append(diagnostics, modulecatalogue.CheckManifests(manifests, options)...)
-	var problems []string
 	for _, d := range diagnostics {
+		if d.Code == "core.capability.ambiguous" {
+			advice = append(advice, d.Message)
+			continue
+		}
 		problems = append(problems, strings.TrimSpace(fmt.Sprintf("%s %s: %s", d.Code, d.Module, d.Message)))
 	}
-	if !plan.Changes() {
-		return problems
+	if len(problems) > 0 || !plan.Changes() {
+		return problems, advice
 	}
 	noop := func(context.Context, string) error { return nil }
 	if _, err := ApplyModulePlan(context.Background(), root, plan, false, planOnly{}, noop, noop); err != nil {
 		problems = append(problems, err.Error())
 	}
-	return problems
+	return problems, advice
 }
 
 // planOnly is the toolchain of a plan that writes nothing.
 type planOnly struct{}
+
+func (planOnly) Observe(context.Context, string) (map[string]modulecatalogue.Registrations, error) {
+	return nil, errors.New("planning cannot capture uninstalled modules")
+}
 
 func (planOnly) Types(context.Context, string) error              { return nil }
 func (planOnly) Verify(context.Context, string, []string) error   { return nil }

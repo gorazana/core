@@ -2,8 +2,10 @@ package scaffold
 
 import (
 	"bytes"
+	"go/format"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -55,15 +57,15 @@ func TestRemoveCompositionGolden(t *testing.T) {
 		t.Fatal(err)
 	}
 	compareGolden(t, "remove_numbering", out)
-	// Exactly the import and the descriptor line went; everything else stays.
+	// Only the import, descriptor and matching constant key went; everything else stays.
 	before, after := lineSet(source), lineSet(out)
 	for line, count := range before {
-		if after[line] != count && line != "\tnumberingmodule \""+compositionBase+"records/numbering\"" && line != "\t\tnumberingmodule.Module()," {
+		if after[line] != count && line != "\tnumberingmodule \""+compositionBase+"records/numbering\"" && line != "\t\tnumberingmodule.Module()," && line != "\t\t\"numbering\"," {
 			t.Fatalf("line %q changed", line)
 		}
 	}
-	if len(strings.Split(string(source), "\n"))-len(strings.Split(string(out), "\n")) != 2 {
-		t.Fatal("removal must delete exactly two lines")
+	if len(strings.Split(string(source), "\n"))-len(strings.Split(string(out), "\n")) != 3 {
+		t.Fatal("removal must delete the import, descriptor and constant key")
 	}
 }
 
@@ -146,15 +148,15 @@ func TestRemoveCompositionRefusals(t *testing.T) {
 }
 
 func TestAddCompositionKeepsComments(t *testing.T) {
-	source := []byte("package bootstrap\n\nimport (\n\t\"example.test/starter/core/module\"\n\t// first\n\tamodule \"example.test/starter/modules/a\"\n)\n\n" +
-		"func Modules() []module.Module {\n\treturn []module.Module{\n\t\t// a comes first\n\t\tamodule.Module(), // inline\n\t}\n}\n")
-	out, err := AddComposition(source, compositionBase+"b", "b")
+	source := compositionFixtureKeys(t, "package bootstrap\n\nimport (\n\t\"example.test/starter/core/module\"\n\t// first\n\tamodule \"example.test/starter/modules/a\"\n)\n\n"+
+		"func Modules() []module.Module {\n\treturn []module.Module{\n\t\t// a comes first\n\t\tamodule.Module(), // inline\n\t}\n}\n", "aa")
+	out, err := AddComposition(source, compositionBase+"b", "bb")
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := "package bootstrap\n\nimport (\n\t\"example.test/starter/core/module\"\n\t// first\n\tamodule \"example.test/starter/modules/a\"\n\tbmodule \"example.test/starter/modules/b\"\n)\n\n" +
-		"func Modules() []module.Module {\n\treturn []module.Module{\n\t\t// a comes first\n\t\tamodule.Module(), // inline\n\t\tbmodule.Module(),\n\t}\n}\n"
-	if string(out) != want {
+	want := compositionFixtureKeys(t, "package bootstrap\n\nimport (\n\t\"example.test/starter/core/module\"\n\t// first\n\tamodule \"example.test/starter/modules/a\"\n\tbbmodule \"example.test/starter/modules/b\"\n)\n\n"+
+		"func Modules() []module.Module {\n\treturn []module.Module{\n\t\t// a comes first\n\t\tamodule.Module(), // inline\n\t\tbbmodule.Module(),\n\t}\n}\n", "aa", "bb")
+	if !bytes.Equal(out, want) {
 		t.Fatalf("got:\n%s", out)
 	}
 	back, err := RemoveComposition(out, compositionBase+"b")
@@ -166,15 +168,15 @@ func TestAddCompositionKeepsComments(t *testing.T) {
 // Review finding 8: a comment directly above a descriptor or an import
 // belongs to it and goes with it; other comments stay.
 func TestRemoveCompositionTakesLeadingComments(t *testing.T) {
-	source := []byte("package bootstrap\n\nimport (\n\t\"example.test/starter/core/module\"\n\tbmodule \"example.test/starter/modules/b\"\n\n\t// Access owns identity.\n\tamodule \"example.test/starter/modules/a\"\n)\n\n" +
-		"func Modules() []module.Module {\n\treturn []module.Module{\n\t\tbmodule.Module(),\n\n\t\t// A issues references.\n\t\t// Second line.\n\t\tamodule.Module(),\n\n\t\t// Kept: describes the list end.\n\t}\n}\n")
+	source := compositionFixtureKeys(t, "package bootstrap\n\nimport (\n\t\"example.test/starter/core/module\"\n\tbmodule \"example.test/starter/modules/b\"\n\n\t// Access owns identity.\n\tamodule \"example.test/starter/modules/a\"\n)\n\n"+
+		"func Modules() []module.Module {\n\treturn []module.Module{\n\t\tbmodule.Module(),\n\n\t\t// A issues references.\n\t\t// Second line.\n\t\tamodule.Module(),\n\n\t\t// Kept: describes the list end.\n\t}\n}\n", "bb", "aa")
 	out, err := RemoveComposition(source, compositionBase+"a")
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := "package bootstrap\n\nimport (\n\t\"example.test/starter/core/module\"\n\tbmodule \"example.test/starter/modules/b\"\n)\n\n" +
-		"func Modules() []module.Module {\n\treturn []module.Module{\n\t\tbmodule.Module(),\n\n\t\t// Kept: describes the list end.\n\t}\n}\n"
-	if string(out) != want {
+	want := compositionFixtureKeys(t, "package bootstrap\n\nimport (\n\t\"example.test/starter/core/module\"\n\tbmodule \"example.test/starter/modules/b\"\n)\n\n"+
+		"func Modules() []module.Module {\n\treturn []module.Module{\n\t\tbmodule.Module(),\n\n\t\t// Kept: describes the list end.\n\t}\n}\n", "bb")
+	if !bytes.Equal(out, want) {
 		t.Fatalf("got:\n%s", out)
 	}
 }
@@ -183,8 +185,8 @@ func TestRemoveCompositionTakesLeadingComments(t *testing.T) {
 // several descriptors and stays; one after a blank line or the list start
 // describes the descriptor below it and goes with it.
 func TestRemoveCompositionKeepsSectionHeaders(t *testing.T) {
-	source := []byte("package bootstrap\n\nimport (\n\t\"example.test/starter/core/module\"\n\tamodule \"example.test/starter/modules/a\"\n\tbmodule \"example.test/starter/modules/b\"\n\tcmodule \"example.test/starter/modules/c\"\n)\n\n" +
-		"func Modules() []module.Module {\n\treturn []module.Module{\n\t\tamodule.Module(),\n\t\t// Records modules\n\t\tbmodule.Module(),\n\t\tcmodule.Module(),\n\t}\n}\n")
+	source := compositionFixtureKeys(t, "package bootstrap\n\nimport (\n\t\"example.test/starter/core/module\"\n\tamodule \"example.test/starter/modules/a\"\n\tbmodule \"example.test/starter/modules/b\"\n\tcmodule \"example.test/starter/modules/c\"\n)\n\n"+
+		"func Modules() []module.Module {\n\treturn []module.Module{\n\t\tamodule.Module(),\n\t\t// Records modules\n\t\tbmodule.Module(),\n\t\tcmodule.Module(),\n\t}\n}\n", "aa", "bb", "cc")
 	out, err := RemoveComposition(source, compositionBase+"b")
 	if err != nil {
 		t.Fatal(err)
@@ -192,4 +194,17 @@ func TestRemoveCompositionKeepsSectionHeaders(t *testing.T) {
 	if !strings.Contains(string(out), "amodule.Module(),\n\t\t// Records modules\n\t\tcmodule.Module(),") {
 		t.Fatalf("section header removed:\n%s", out)
 	}
+}
+
+func compositionFixtureKeys(t *testing.T, source string, keys ...string) []byte {
+	t.Helper()
+	constants := make([]string, len(keys))
+	for index, key := range keys {
+		constants[index] = strconv.Quote(key)
+	}
+	value, err := format.Source([]byte(source + "\nfunc ModuleKeys() []string { return []string{" + strings.Join(constants, ", ") + "} }\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return value
 }

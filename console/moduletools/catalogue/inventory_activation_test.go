@@ -1,9 +1,131 @@
 package catalogue
 
 import (
+	"encoding/json"
+	"fmt"
 	"reflect"
 	"testing"
 )
+
+func TestInventoryActivationResolvesManagedPackageImportsByVerifiedSource(t *testing.T) {
+	for _, failure := range []string{"", "wrong source module", "wrong replacement", "missing replacement", "subpackage import", "duplicate package"} {
+		t.Run(failure, func(t *testing.T) {
+			root, lock := inventoryFixture(t)
+			const packagePath = "example.test/selected/alpha"
+			declaration := declaredCheckFixture(t, "alpha", "")
+			declaration.Package = packagePath
+			raw, err := json.Marshal(declaration)
+			if err != nil {
+				t.Fatal(err)
+			}
+			writeInventoryFile(t, root, "modules/records/alpha/module.json", string(raw))
+			writeInventoryFile(t, root, "modules/records/alpha/go.mod", "module "+packagePath+"\n\ngo 1.26.11\n")
+			replacement := "replace " + packagePath + " => ./modules/records/alpha\n"
+			importPath := packagePath
+			switch failure {
+			case "wrong source module":
+				writeInventoryFile(t, root, "modules/records/alpha/go.mod", "module example.test/foreign\n\ngo 1.26.11\n")
+			case "wrong replacement":
+				replacement = "replace " + packagePath + " => ./unrelated\n"
+			case "missing replacement":
+				replacement = ""
+			case "subpackage import":
+				importPath += "/nested"
+			case "duplicate package":
+				declaration.Key = "beta"
+				raw, err = json.Marshal(declaration)
+				if err != nil {
+					t.Fatal(err)
+				}
+				writeInventoryFile(t, root, "modules/records/beta/module.json", string(raw))
+				writeInventoryFile(t, root, "modules/records/beta/module.go", "deliberately invalid Go")
+				writeInventoryFile(t, root, "modules/records/beta/go.mod", "module "+packagePath+"\n\ngo 1.26.11\n")
+				lock.Modules["beta"] = LockedModule{Origin: "local", Group: "records", Version: "1.0.0"}
+				writeInventoryLock(t, root, lock)
+			}
+			writeInventoryFile(t, root, "go.mod", "module "+inventoryModulePath+"\n\ngo 1.26.11\n\nrequire "+packagePath+" v1.0.0\n"+replacement)
+			writeInventoryFile(t, root, "bootstrap/modules.go", fmt.Sprintf("package bootstrap\nimport (\"github.com/gorazana/core/module\"; chosen %q)\nfunc Modules() []module.Module { return []module.Module{chosen.Module()} }\n", importPath))
+			before := commandFiles(t, root)
+			got, err := ReadInventory(root)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if failure == "" {
+				want := []Activation{{Key: "alpha", Path: "modules/records/alpha", Alias: "chosen"}}
+				if len(got.Diagnostics) != 0 || !reflect.DeepEqual(got.Activation, want) {
+					t.Fatalf("managed import did not resolve its source: %#v; %v", got.Activation, got.Diagnostics)
+				}
+			} else {
+				assertInventoryDiagnostic(t, got, "inventory.activation", "", "bootstrap/modules.go")
+				if len(got.Activation) != 0 {
+					t.Fatalf("ambiguous or unselected source supplied activation: %#v", got.Activation)
+				}
+			}
+			if !reflect.DeepEqual(before, commandFiles(t, root)) {
+				t.Fatal("managed composition inspection changed source")
+			}
+		})
+	}
+}
+
+func TestInventoryActivationRequiresCanonicalCoreModuleType(t *testing.T) {
+	for _, corePath := range []string{"github.com/gorazana/core/module", inventoryModulePath + "/core/module", "example.test/foreign/module"} {
+		t.Run(corePath, func(t *testing.T) {
+			root, _ := inventoryFixture(t)
+			source := fmt.Sprintf("package bootstrap\nimport (definition %q; alphamodule %q)\nfunc Modules() []definition.Module { return []definition.Module{alphamodule.Module()} }\n", corePath, inventoryModulePath+"/modules/records/alpha")
+			writeInventoryFile(t, root, "bootstrap/modules.go", source)
+			got, err := ReadInventory(root)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if corePath == "github.com/gorazana/core/module" {
+				if len(got.Diagnostics) != 0 || len(got.Activation) != 1 || got.Activation[0].Key != "alpha" {
+					t.Fatalf("canonical aliased type was not resolved: %#v, %v", got.Activation, got.Diagnostics)
+				}
+			} else {
+				assertInventoryDiagnostic(t, got, "inventory.activation", "", "bootstrap/modules.go")
+				if len(got.Activation) != 0 {
+					t.Fatal("foreign or removed copied Core type supplied activation evidence")
+				}
+			}
+		})
+	}
+}
+
+func TestInventoryActivationReadsCoreInputsWithoutExecutingThem(t *testing.T) {
+	for _, test := range []struct {
+		name, expression string
+		valid            bool
+	}{
+		{"published composition", "coreproviders.Module(coreproviders.Inputs{Sources: PackageSources(), Publications: PublicationDirectories(), Retained: Retained()})", true},
+		{"empty inputs", "coreproviders.Module(coreproviders.Inputs{})", true},
+		{"missing inputs", "coreproviders.Module()", false},
+		{"extra input", "coreproviders.Module(coreproviders.Inputs{}, coreproviders.Inputs{})", false},
+		{"computed input", "coreproviders.Module(makeInputs())", false},
+		{"foreign input", "coreproviders.Module(alphamodule.Inputs{})", false},
+		{"duplicate core", "coreproviders.Module(coreproviders.Inputs{}), coreproviders.Module(coreproviders.Inputs{})", false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			root, _ := inventoryFixture(t)
+			source := fmt.Sprintf("package bootstrap\nimport (\"github.com/gorazana/core/module\"; coreproviders \"github.com/gorazana/core/providers\"; alphamodule %q)\nfunc Modules() []module.Module { return []module.Module{%s, alphamodule.Module()} }\n", inventoryModulePath+"/modules/records/alpha", test.expression)
+			writeInventoryFile(t, root, "bootstrap/modules.go", source)
+			before := commandFiles(t, root)
+			got, err := ReadInventory(root)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if (len(got.Diagnostics) == 0) != test.valid {
+				t.Fatalf("valid=%v, activation=%#v, diagnostics=%v", test.valid, got.Activation, got.Diagnostics)
+			}
+			if test.valid && (len(got.Activation) != 1 || got.Activation[0].Key != "alpha") {
+				t.Fatalf("Core was reported as copied application source: %#v", got.Activation)
+			}
+			if !reflect.DeepEqual(before, commandFiles(t, root)) {
+				t.Fatal("composition inspection changed source")
+			}
+		})
+	}
+}
 
 func TestInventoryActivationResolvesImportAliasesAndKeepsSourceOrder(t *testing.T) {
 	root, lock := inventoryFixture(t)
@@ -37,7 +159,7 @@ func TestInventoryActivationRejectsComputedOrUnresolvedComposition(t *testing.T)
 	} {
 		t.Run(name, func(t *testing.T) {
 			root, _ := inventoryFixture(t)
-			source := "package bootstrap\nimport (\"" + inventoryModulePath + "/core/module\"; alphamodule \"" + inventoryModulePath + "/modules/records/alpha\")\nfunc Modules() []module.Module { " + body + " }\n"
+			source := "package bootstrap\nimport (\"github.com/gorazana/core/module\"; alphamodule \"" + inventoryModulePath + "/modules/records/alpha\")\nfunc Modules() []module.Module { " + body + " }\n"
 			writeInventoryFile(t, root, "bootstrap/modules.go", source)
 			got, err := ReadInventory(root)
 			if err != nil {
@@ -64,7 +186,7 @@ func TestInventoryActivationRequiresExplicitUnshadowedSignature(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			root, _ := inventoryFixture(t)
-			source := "package bootstrap\nimport (\"" + inventoryModulePath + "/core/module\"; alphamodule \"" + inventoryModulePath + "/modules/records/alpha\")\n" + declaration + " { return []module.Module{alphamodule.Module()} }\n"
+			source := "package bootstrap\nimport (\"github.com/gorazana/core/module\"; alphamodule \"" + inventoryModulePath + "/modules/records/alpha\")\n" + declaration + " { return []module.Module{alphamodule.Module()} }\n"
 			writeInventoryFile(t, root, "bootstrap/modules.go", source)
 			got, err := ReadInventory(root)
 			if err != nil {
@@ -85,7 +207,7 @@ func TestInventoryActivationDoesNotResolveBlankOrDotImportConstructors(t *testin
 	} {
 		t.Run(fixture.alias, func(t *testing.T) {
 			root, _ := inventoryFixture(t)
-			source := "package bootstrap\nimport (\"" + inventoryModulePath + "/core/module\"; " + fixture.alias + " \"" + inventoryModulePath + "/modules/records/alpha\")\nfunc Modules() []module.Module { return []module.Module{" + fixture.call + "} }\n"
+			source := "package bootstrap\nimport (\"github.com/gorazana/core/module\"; " + fixture.alias + " \"" + inventoryModulePath + "/modules/records/alpha\")\nfunc Modules() []module.Module { return []module.Module{" + fixture.call + "} }\n"
 			writeInventoryFile(t, root, "bootstrap/modules.go", source)
 			got, err := ReadInventory(root)
 			if err != nil {
@@ -102,7 +224,7 @@ func TestInventoryActivationDoesNotResolveBlankOrDotImportConstructors(t *testin
 func TestInventoryActivationRejectsDuplicateCallsAndAliasCollisions(t *testing.T) {
 	t.Run("duplicate calls", func(t *testing.T) {
 		root, _ := inventoryFixture(t)
-		source := "package bootstrap\nimport (\"" + inventoryModulePath + "/core/module\"; alphamodule \"" + inventoryModulePath + "/modules/records/alpha\")\nfunc Modules() []module.Module { return []module.Module{alphamodule.Module(), alphamodule.Module()} }\n"
+		source := "package bootstrap\nimport (\"github.com/gorazana/core/module\"; alphamodule \"" + inventoryModulePath + "/modules/records/alpha\")\nfunc Modules() []module.Module { return []module.Module{alphamodule.Module(), alphamodule.Module()} }\n"
 		writeInventoryFile(t, root, "bootstrap/modules.go", source)
 		got, err := ReadInventory(root)
 		if err != nil {
@@ -122,7 +244,7 @@ func TestInventoryActivationRejectsDuplicateCallsAndAliasCollisions(t *testing.T
 	} {
 		t.Run(name, func(t *testing.T) {
 			root, _ := inventoryFixture(t)
-			source := "package bootstrap\nimport (\"" + inventoryModulePath + "/core/module\"; alphamodule \"" + inventoryModulePath + "/modules/records/alpha\")\n" + extra + "\nfunc Modules() []module.Module { return []module.Module{alphamodule.Module()} }\n"
+			source := "package bootstrap\nimport (\"github.com/gorazana/core/module\"; alphamodule \"" + inventoryModulePath + "/modules/records/alpha\")\n" + extra + "\nfunc Modules() []module.Module { return []module.Module{alphamodule.Module()} }\n"
 			writeInventoryFile(t, root, "bootstrap/modules.go", source)
 			got, err := ReadInventory(root)
 			if err != nil {
@@ -138,7 +260,7 @@ func TestInventoryActivationRejectsDuplicateCallsAndAliasCollisions(t *testing.T
 
 func TestInventoryActivationDoesNotGuessFromUncalledImportsOrComments(t *testing.T) {
 	root, _ := inventoryFixture(t)
-	source := "package bootstrap\nimport (\"" + inventoryModulePath + "/core/module\"; alphamodule \"" + inventoryModulePath + "/modules/records/alpha\")\n// alphamodule.Module() is not activated here.\nfunc other() { alphamodule.Module() }\nfunc Modules() []module.Module { return []module.Module{} }\n"
+	source := "package bootstrap\nimport (\"github.com/gorazana/core/module\"; alphamodule \"" + inventoryModulePath + "/modules/records/alpha\")\n// alphamodule.Module() is not activated here.\nfunc other() { alphamodule.Module() }\nfunc Modules() []module.Module { return []module.Module{} }\n"
 	writeInventoryFile(t, root, "bootstrap/modules.go", source)
 	got, err := ReadInventory(root)
 	if err != nil {

@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -149,14 +150,26 @@ func runCatalogueAdapter(ctx context.Context, adapter contractsconsole.Command, 
 func catalogueAdapterFixture(t *testing.T) string {
 	t.Helper()
 	root := t.TempDir()
+	core := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(core, "providers"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(core, "go.mod"), []byte("module github.com/gorazana/core\ngo 1.26.11\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	coreManifest := `{"schema":2,"key":"core","package":"github.com/gorazana/core","title":"Core","summary":"Selected Core fixture","version":"0.8.0","core":"^0.8.0"}`
+	if err := os.WriteFile(filepath.Join(core, "providers", "module.json"), []byte(coreManifest), 0644); err != nil {
+		t.Fatal(err)
+	}
 	lock := catalogue.Lock{Schema: 1, Source: catalogue.LockSource{URL: "https://example.test/starter.git", Ref: "fixture"}, ModulePath: "example.test/product", Modules: map[string]catalogue.LockedModule{}, Retired: map[string]catalogue.RetiredModule{}}
 	raw, err := json.Marshal(lock)
 	if err != nil {
 		t.Fatal(err)
 	}
 	for relative, content := range map[string]string{
-		"go.mod": "module example.test/product\n", "modules.lock.json": string(raw),
-		"bootstrap/modules.go": "package bootstrap\nimport \"example.test/product/core/module\"\nfunc Modules() []module.Module { return []module.Module{} }\n",
+		"go.mod": fmt.Sprintf("module example.test/product\ngo 1.26.11\nrequire github.com/gorazana/core v0.8.0\nreplace github.com/gorazana/core => %q\n", core), "modules.lock.json": string(raw),
+		"package.json":         `{}`,
+		"bootstrap/modules.go": "package bootstrap\nimport \"github.com/gorazana/core/module\"\nfunc Modules() []module.Module { return []module.Module{} }\n",
 	} {
 		file := filepath.Join(root, filepath.FromSlash(relative))
 		if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {

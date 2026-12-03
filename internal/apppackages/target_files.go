@@ -151,7 +151,7 @@ func prepareTargets(root, appModule string, owned map[string]map[string]string, 
 	plans := map[string][]targetFile{}
 	planned := map[string]string{}
 	for _, pkg := range packages {
-		if err := modulelayout.ValidateKey(pkg.Manifest.Key); err != nil {
+		if err := manifest.CheckKey(pkg.Manifest.Key); err != nil {
 			return nil, err
 		}
 		if _, duplicate := plans[pkg.Manifest.Key]; duplicate {
@@ -277,7 +277,7 @@ func PublishBenchTargets(root, appModule string, packages []TargetPackage) (fini
 		}
 	}
 	for key := range owned {
-		if err := modulelayout.ValidateKey(key); err != nil {
+		if err := manifest.CheckKey(key); err != nil {
 			return nil, err
 		}
 	}

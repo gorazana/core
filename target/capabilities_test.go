@@ -12,6 +12,7 @@ import (
 
 	"github.com/gorazana/core/kernel/errs"
 	"github.com/gorazana/core/module"
+	"github.com/gorazana/core/module/manifest"
 )
 
 const fixtureModes = `[
@@ -29,8 +30,20 @@ func targetModule(key, modes string) module.Module {
 	return module.New(staticManifest(key, `,"kind":"target","target":{"modes":`+modes+`}`))
 }
 
+func coreModule() module.Module {
+	return module.New([]byte(fmt.Sprintf(`{"schema":2,"key":"core","package":%q,"version":%q,"core":%q,"title":"core.title","summary":"core.summary"}`, manifest.CorePackage, module.CoreVersion, "^"+module.CoreVersion)))
+}
+
 func fixtureRegistry() *module.Registry {
-	return module.NewRegistry(targetModule("fixture", fixtureModes))
+	return module.NewRegistry(coreModule(), targetModule("fixture", fixtureModes))
+}
+
+func validatedOptions(t *testing.T, r *module.Registry, options Options) Options {
+	t.Helper()
+	if err := options.Validate(r); err != nil {
+		t.Fatal(err)
+	}
+	return options
 }
 
 type targetApplication struct {
@@ -85,12 +98,13 @@ func TestTargetCapabilityVocabulary(t *testing.T) {
 }
 
 func TestTargetSelectionIsScopedAndReturnsIndependentValues(t *testing.T) {
-	one := newTargetApplication(testConfig(t), fixtureRegistry())
-	two := newTargetApplication(testConfig(t), fixtureRegistry())
-	if err := (Options{Name: "fixture", Mode: "local"}).ApplyConfiguration(one); err != nil {
+	oneRegistry, twoRegistry := fixtureRegistry(), fixtureRegistry()
+	one := newTargetApplication(testConfig(t), oneRegistry)
+	two := newTargetApplication(testConfig(t), twoRegistry)
+	if err := validatedOptions(t, oneRegistry, Options{Name: "fixture", Mode: "local"}).ApplyConfiguration(one); err != nil {
 		t.Fatal(err)
 	}
-	if err := (Options{Name: "fixture", Mode: "remote-db"}).ApplyConfiguration(two); err != nil {
+	if err := validatedOptions(t, twoRegistry, Options{Name: "fixture", Mode: "remote-db"}).ApplyConfiguration(two); err != nil {
 		t.Fatal(err)
 	}
 	definition, selected := Current(one)
@@ -108,7 +122,7 @@ func TestTargetSelectionIsScopedAndReturnsIndependentValues(t *testing.T) {
 	}
 	// A second explicit setup replaces the cached app-local value. It does not
 	// retain a stale container result or modify another application's selection.
-	if err := (Options{Name: "fixture", Mode: "synced"}).ApplyConfiguration(one); err != nil {
+	if err := validatedOptions(t, oneRegistry, Options{Name: "fixture", Mode: "synced"}).ApplyConfiguration(one); err != nil {
 		t.Fatal(err)
 	}
 	if !Has(one, Sync) || Has(two, Sync) {
@@ -127,8 +141,9 @@ func TestTargetSelectionFailsClosedWithoutItsRegistryAndState(t *testing.T) {
 			t.Fatalf("missing state enabled target capabilities: %#v, %#v", definition, selected)
 		}
 	}
-	app := newTargetApplication(testConfig(t), fixtureRegistry())
-	if err := (Options{Name: "fixture", Mode: "local"}).ApplyConfiguration(app); err != nil {
+	r := fixtureRegistry()
+	app := newTargetApplication(testConfig(t), r)
+	if err := validatedOptions(t, r, Options{Name: "fixture", Mode: "local"}).ApplyConfiguration(app); err != nil {
 		t.Fatal(err)
 	}
 	module.Bind(app, fixtureRegistry())
@@ -138,18 +153,19 @@ func TestTargetSelectionFailsClosedWithoutItsRegistryAndState(t *testing.T) {
 }
 
 func TestTargetBackendDecisionUsesDeclaredCapabilities(t *testing.T) {
-	r := module.NewRegistry(targetModule("fixture", `[
+	r := module.NewRegistry(coreModule(), targetModule("fixture", `[
 	 {"name":"client","capabilities":["app.embedded"]},
 	 {"name":"remote-shell","capabilities":["device"]}
 	]`))
 	app := newTargetApplication(testConfig(t), r)
-	if err := (Options{Name: "fixture", Mode: "client"}).ApplyConfiguration(app); err != nil {
+	if err := validatedOptions(t, r, Options{Name: "fixture", Mode: "client"}).ApplyConfiguration(app); err != nil {
 		t.Fatalf("mode name overrode embedded capability: %v", err)
 	}
 	called := false
-	other := newTargetApplication(testConfig(t), module.NewRegistry(targetModule("fixture", `[{"name":"remote-shell","capabilities":["device"]}]`)))
+	otherRegistry := module.NewRegistry(coreModule(), targetModule("fixture", `[{"name":"remote-shell","capabilities":["device"]}]`))
+	other := newTargetApplication(testConfig(t), otherRegistry)
 	options := Options{Name: "fixture", Mode: "remote-shell", Configure: func(config.Config) error { called = true; return nil }}
-	if err := options.Validate(module.NewRegistry(targetModule("fixture", `[{"name":"remote-shell","capabilities":["device"]}]`))); err != nil {
+	if err := options.Validate(otherRegistry); err != nil {
 		t.Fatalf("static selection of a non-embedded host failed: %v", err)
 	}
 	if err := options.ApplyConfiguration(other); err == nil || called || Has(other, Device) {
@@ -158,8 +174,9 @@ func TestTargetBackendDecisionUsesDeclaredCapabilities(t *testing.T) {
 }
 
 func TestDefaultServerKeepsOnlyDecidedCapabilities(t *testing.T) {
-	app := newTargetApplication(testConfig(t), module.NewRegistry())
-	if err := (Options{}).ApplyConfiguration(app); err != nil {
+	r := module.NewRegistry()
+	app := newTargetApplication(testConfig(t), r)
+	if err := validatedOptions(t, r, Options{}).ApplyConfiguration(app); err != nil {
 		t.Fatal(err)
 	}
 	definition, mode := Current(app)
@@ -183,11 +200,12 @@ func (*selectionProvider) Boot(foundation.Application)     {}
 
 func TestTargetValidationPrecedesConfiguredCapabilitySelection(t *testing.T) {
 	r := module.NewRegistry(
+		coreModule(),
 		targetModule("fixture", fixtureModes),
 		module.New(staticManifest("alpha", `,"provides":[{"capability":"sample.reader","version":"1.0"}]`), &selectionProvider{}),
 		module.New(staticManifest("beta", `,"provides":[{"capability":"sample.reader","version":"1.0"}]`), &selectionProvider{}),
 	)
-	if !errs.Is(r.Err(), "core.module.ambiguous_capability") {
+	if !errs.Is(r.Err(), "core.capability.ambiguous") {
 		t.Fatalf("fixture has no provisional selection error: %v", r.Err())
 	}
 	options := Options{Name: "fixture", Mode: "local"}
@@ -197,8 +215,9 @@ func TestTargetValidationPrecedesConfiguredCapabilitySelection(t *testing.T) {
 	cfg := testConfig(t)
 	cfg.Add("core.capabilities", map[string]string{"sample.reader": "alpha"})
 	app := newTargetApplication(cfg, r)
+	r.Providers(cfg)
 	if err := r.Err(); err != nil {
-		t.Fatalf("binding did not resolve configured capabilities: %v", err)
+		t.Fatalf("provider selection did not resolve configured capabilities: %v", err)
 	}
 	if err := options.ApplyConfiguration(app); err != nil || !Has(app, Embedded) {
 		t.Fatalf("configured target could not be selected: %v", err)

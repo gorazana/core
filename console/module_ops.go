@@ -18,7 +18,6 @@ import (
 
 	"github.com/gorazana/core/console/moduletools/catalogue"
 	"github.com/gorazana/core/console/moduletools/moduleops"
-	"github.com/gorazana/core/module"
 )
 
 // ModuleOpsCommands are module:add, module:remove, module:move,
@@ -172,7 +171,7 @@ func (c *ModuleRemove) Handle(ctx console.Context) error {
 	if ctx.Instance().IsSet("accept-uninspected-stores") {
 		purgeArgs = append(purgeArgs, "--accept-uninspected-stores="+ctx.Option("accept-uninspected-stores"))
 	}
-	deps := moduleops.RemoveDeps{Root: path.Base(), Live: liveModules, Tools: tools}
+	deps := moduleops.RemoveDeps{Root: path.Base(), Tools: tools}
 	if ctx.OptionBool("no-interaction") {
 		purgeArgs = append(purgeArgs, "--no-interaction")
 	} else if terminal() {
@@ -183,49 +182,6 @@ func (c *ModuleRemove) Handle(ctx console.Context) error {
 		Data: data, PurgeArgs: purgeArgs, Confirm: ctx.Option("confirm"), Today: today(),
 	})
 	return writeOpsReport(ctx, report, err)
-}
-
-// liveModules reads what the running application registered for every
-// installed module: tables and migrations per realm, every registry name
-// and hard requirements.
-func liveModules() (map[string]moduleops.LiveModule, error) {
-	registry := module.Current()
-	snapshot, err := registry.Snapshot()
-	if err != nil {
-		return nil, err
-	}
-	requires := map[string][]string{}
-	for _, info := range registry.ModuleList() {
-		requires[info.Key] = slices.Clone(info.Requires)
-	}
-	out := map[string]moduleops.LiveModule{}
-	for _, item := range snapshot {
-		if item.Key == "core" {
-			continue
-		}
-		live := moduleops.LiveModule{Key: item.Key, Requires: requires[item.Key],
-			Tables:     catalogue.ScopedNames{Landlord: slices.Clone(item.Metadata.LandlordTables), Tenant: []string{}},
-			Migrations: catalogue.ScopedNames{Landlord: []string{}, Tenant: []string{}}}
-		if live.Tables.Landlord == nil {
-			live.Tables.Landlord = []string{}
-		}
-		for _, migration := range item.Migrations {
-			live.Migrations.Landlord = append(live.Migrations.Landlord, migration.Signature)
-		}
-		for _, migration := range item.TenantMigrations {
-			live.Migrations.Tenant = append(live.Migrations.Tenant, migration.Signature)
-			for _, table := range migration.Tables {
-				if !slices.Contains(live.Tables.Tenant, table.Name) {
-					live.Tables.Tenant = append(live.Tables.Tenant, table.Name)
-				}
-			}
-		}
-		if live.Names, err = registry.RegisteredNames(item.Key); err != nil {
-			return nil, err
-		}
-		out[item.Key] = live
-	}
-	return out, nil
 }
 
 // ModuleMove is module:move.
@@ -260,13 +216,12 @@ type ModuleAdd struct{ interruptible }
 
 func (*ModuleAdd) Signature() string { return "module:add" }
 func (*ModuleAdd) Description() string {
-	return "Add catalogue modules, or a module from a local folder, with the modules they require (plan unless --apply)"
+	return "Add explicitly selected catalogue modules or a local module folder (plan unless --apply)"
 }
 func (*ModuleAdd) Extend() command.Extend {
 	return command.Extend{Category: "starter", ArgsUsage: "[key...]", Flags: append(commonOpsFlags(),
 		&command.StringFlag{Name: "from", Usage: "A module folder to copy, a starter checkout, or <git url>#<ref>; the catalogue otherwise (catalogue/ here, else the release modules.lock.json records)"},
-		&command.StringFlag{Name: "group", Usage: "Group folder for the module; its default group otherwise"},
-		&command.BoolFlag{Name: "with-enhancements", Usage: "Also add the modules it enhances"},
+		&command.StringFlag{Name: "group", Usage: "Group folder for each added module; modules/<key> otherwise"},
 		&command.BoolFlag{Name: "migrate", Usage: "Then run migrate, tenant:migrate --all and its database seeder"},
 		&command.StringFlag{Name: "profile", Usage: "Add the modules an industry profile suggests, from the catalogue, after you confirm the ticked list"},
 		&command.StringFlag{Name: "variant", Usage: "With --profile: the profile variant (its default otherwise)"},
@@ -295,7 +250,7 @@ func (c *ModuleAdd) Handle(ctx console.Context) error {
 	}
 	report, err := moduleops.Add(ctx, moduleops.AddDeps{Root: path.Base(), Tools: tools}, moduleops.AddOptions{
 		Key: options.Key, Keys: options.Keys, From: options.From, Group: ctx.Option("group"), Apply: ctx.OptionBool("apply"),
-		WithEnhancements: ctx.OptionBool("with-enhancements"), Migrate: ctx.OptionBool("migrate"), Today: today(),
+		Migrate: ctx.OptionBool("migrate"), Today: today(),
 	})
 	return writeOpsReport(ctx, report, err)
 }
@@ -305,8 +260,8 @@ func (c *ModuleAdd) Handle(ctx console.Context) error {
 // adds only the list the developer confirms. Without a terminal it needs
 // --accept-profile, which accepts the ticked list as shown.
 func addProfile(ctx console.Context) error {
-	if ctx.Argument(0) != "" || ctx.Option("group") != "" {
-		return errors.New("usage: module:add --profile <name> [--variant <name>] [--from <starter checkout|git url#ref>] [--apply] [--accept-profile]")
+	if ctx.Argument(0) != "" {
+		return errors.New("usage: module:add --profile <name> [--variant <name>] [--from <starter checkout|git url#ref>] [--group <group>] [--apply] [--accept-profile]")
 	}
 	choice, err := moduleops.ChooseProfile(ctx, path.Base(), ctx.Option("from"), ctx.Option("profile"), ctx.Option("variant"))
 	if err != nil {
@@ -340,7 +295,7 @@ func addProfile(ctx console.Context) error {
 	if ctx.OptionBool("apply") {
 		switch {
 		case interactive:
-			if !ctx.Confirm("Add these "+strconv.Itoa(len(keys))+" modules and what they require?", console.ConfirmOption{Default: false, Affirmative: "Add", Negative: "Cancel"}) {
+			if !ctx.Confirm("Add these "+strconv.Itoa(len(keys))+" selected modules?", console.ConfirmOption{Default: false, Affirmative: "Add", Negative: "Cancel"}) {
 				return errors.New("cancelled: nothing was added")
 			}
 		case !ctx.OptionBool("accept-profile"):
@@ -352,7 +307,7 @@ func addProfile(ctx console.Context) error {
 		return err
 	}
 	report, err := moduleops.Add(ctx, moduleops.AddDeps{Root: path.Base(), Tools: tools}, moduleops.AddOptions{
-		Keys: keys, Profile: true, From: ctx.Option("from"), Apply: ctx.OptionBool("apply"), Migrate: ctx.OptionBool("migrate"), Today: today(),
+		Keys: keys, Group: ctx.Option("group"), Profile: true, From: ctx.Option("from"), Apply: ctx.OptionBool("apply"), Migrate: ctx.OptionBool("migrate"), Today: today(),
 		ProfileLabels: catalogue.LockProfile{Key: choice.Profile.Key, Variant: choice.Variant, Labels: choice.Profile.LabelsFor(choice.Variant), Packs: choice.Profile.PackKeys(false)},
 	})
 	return writeOpsReport(ctx, report, err)

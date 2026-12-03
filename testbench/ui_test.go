@@ -9,14 +9,12 @@ import (
 )
 
 func TestAddPackagesChecksEveryUIBeforeAnyLinkOrCommand(t *testing.T) {
-	for _, declaration := range []string{`{"vue":[]}`, `{}`, `{"react":["Designer"]}`, `{"react":null}`} {
+	for _, declaration := range []string{`{"special":{"vue":[]}}`, `{"special":{}}`, `{"special":{"react":["Designer"]}}`, `{"special":{"react":["../Designer"]}}`, `{"special":{"react":null}}`} {
 		t.Run(declaration, func(t *testing.T) {
-			app := t.TempDir()
-			put(t, app, "go.mod", "module example.com/bench\n")
-			benchLinkedLockFixture(t, app)
-			put(t, app, "bootstrap/modules.go", bare)
-			access := dependencyFixture(t, "access", "identity")
-			tenancy := dependencyFixture(t, "tenancy", "platform", "access")
+			app := benchApplicationFixture(t, "example.com/bench")
+			beforeMod := get(t, app, "go.mod")
+			access := benchSourceFixture(t, "access", nil, nil)
+			tenancy := benchSourceFixture(t, "tenancy", nil, nil)
 			raw := get(t, tenancy, "module.json")
 			put(t, tenancy, "module.json", strings.TrimSuffix(raw, "}")+`,"ui":`+declaration+`}`)
 			put(t, tenancy, "ui/react/Other.tsx", "export default null\n")
@@ -27,7 +25,7 @@ func TestAddPackagesChecksEveryUIBeforeAnyLinkOrCommand(t *testing.T) {
 			if err == nil {
 				t.Fatal("accepted unsupported kit or missing declared page")
 			}
-			if get(t, app, "bootstrap/modules.go") != bare || get(t, app, "go.mod") != "module example.com/bench\n" {
+			if get(t, app, "bootstrap/modules.go") != bare || get(t, app, "go.mod") != beforeMod {
 				t.Fatal("UI refusal changed application source")
 			}
 			if _, err := os.Lstat(filepath.Join(app, "modules")); !os.IsNotExist(err) {
@@ -37,18 +35,18 @@ func TestAddPackagesChecksEveryUIBeforeAnyLinkOrCommand(t *testing.T) {
 	}
 }
 
-func TestReadPackageRejectsMalformedUIInCompactMetadata(t *testing.T) {
+func TestReadPackageSourceRejectsMalformedUI(t *testing.T) {
 	for _, fields := range []string{
-		`"ui":null`, `"ui":{"react":null}`, `"ui":{"react":["../Designer"]}`,
-		`"ui":{"react":[],"react":["Designer"]}`, `"ui":{"react":["Designer","Designer"]}`,
-		`"UI":{"react":[]}`, `"ui":{"react":[]},"ui":{"vue":[]}`,
+		`"ui":null`, `"ui":{"special":{"react":null}}`,
+		`"ui":{"special":{"react":[],"react":["Designer"]}}`, `"ui":{"special":{"react":["Designer","Designer"]}}`,
+		`"UI":{"special":{"react":[]}}`, `"ui":{"special":{"react":[]}},"ui":{"special":{"vue":[]}}`,
 	} {
 		t.Run(fields, func(t *testing.T) {
-			dir := dependencyFixture(t, "access", "identity")
+			dir := benchSourceFixture(t, "access", nil, nil)
 			raw := get(t, dir, "module.json")
 			put(t, dir, "module.json", strings.TrimSuffix(raw, "}")+`,`+fields+`}`)
-			if _, err := readPackage(dir); err == nil {
-				t.Fatal("compact manifest bypassed strict UI validation")
+			if _, err := readPackageSource(dir); err == nil {
+				t.Fatal("source manifest bypassed strict UI validation")
 			}
 		})
 	}
@@ -56,22 +54,19 @@ func TestReadPackageRejectsMalformedUIInCompactMetadata(t *testing.T) {
 
 func TestAddPackagesAcceptsExplicitReactSupportAndNestedSpecialPage(t *testing.T) {
 	for _, special := range []bool{false, true} {
-		app := t.TempDir()
-		put(t, app, "go.mod", "module example.com/bench\n")
-		benchLinkedLockFixture(t, app)
-		put(t, app, "bootstrap/modules.go", bare)
-		dir := dependencyFixture(t, "access", "identity")
-		declaration := `{"react":[]}`
+		app := benchApplicationFixture(t, "example.com/bench")
+		dir := benchSourceFixture(t, "access", nil, nil)
+		declaration := `{"special":{"react":[]}}`
 		if special {
-			declaration = `{"react":["admin/Designer"]}`
+			declaration = `{"special":{"react":["admin/Designer"]}}`
 			put(t, dir, "ui/react/admin/Designer.tsx", "export default null\n")
 		}
 		raw := get(t, dir, "module.json")
 		put(t, dir, "module.json", strings.TrimSuffix(raw, "}")+`,"ui":`+declaration+`}`)
-		if err := addPackages(app, []string{dir}, func(*exec.Cmd) error { return nil }); err != nil {
+		if err := addPackages(app, []string{dir}, benchExecutor(t, nil)); err != nil {
 			t.Fatal(err)
 		}
-		if target, err := os.Readlink(filepath.Join(app, "modules/identity/access")); err != nil || !sameDirectory(target, dir) {
+		if target, err := os.Readlink(filepath.Join(app, "modules/access")); err != nil || !sameDirectory(target, dir) {
 			t.Fatalf("valid React package not linked: %q, %v", target, err)
 		}
 	}

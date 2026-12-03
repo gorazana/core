@@ -131,5 +131,8 @@ func jsonField(field reflect.StructField) (name string, optional bool) {
 	for _, option := range parts[1:] {
 		optional = optional || option == "omitempty" || option == "omitzero"
 	}
+	if parts[0] == "" {
+		return field.Name, optional
+	}
 	return parts[0], optional
 }

@@ -31,10 +31,13 @@ func benchLinkedLockFixture(t *testing.T, app string) {
 func TestAddRecordsLinkedOwnershipBeforeGeneration(t *testing.T) {
 	for _, group := range []string{"", "records"} {
 		t.Run(group, func(t *testing.T) {
-			app := fixtureBench(t)
-			checkout := dependencyFixture(t, "notes", group)
+			app := benchApplicationFixture(t, "example.com/bench")
+			checkout := benchSourceFixture(t, "notes", nil, nil)
+			if group != "" {
+				benchInstallFixture(t, app, checkout, group)
+			}
 			prepared := false
-			if err := addPackages(app, []string{checkout}, func(cmd *exec.Cmd) error {
+			if err := addPackages(app, []string{checkout}, benchExecutor(t, func(cmd *exec.Cmd) error {
 				if strings.Join(cmd.Args, " ") == "npm run types" {
 					prepared = true
 					lock, err := metadata.DecodeLock(strings.NewReader(get(t, app, "modules.lock.json")))
@@ -50,14 +53,14 @@ func TestAddRecordsLinkedOwnershipBeforeGeneration(t *testing.T) {
 					}
 				}
 				return nil
-			}); err != nil {
+			})); err != nil {
 				t.Fatal(err)
 			}
 			if !prepared {
 				t.Fatal("test did not reach module generation")
 			}
 			before := get(t, app, "modules.lock.json")
-			if err := addPackages(app, []string{checkout}, func(*exec.Cmd) error { return nil }); err != nil {
+			if err := addPackages(app, []string{checkout}, benchExecutor(t, nil)); err != nil {
 				t.Fatal(err)
 			}
 			if get(t, app, "modules.lock.json") != before {
@@ -71,9 +74,10 @@ func TestAddLinkedOwnershipRollbackRestoresBytesModeAndOldLink(t *testing.T) {
 	for _, presentMap := range []bool{false, true} {
 		for _, failure := range []string{"npm run types", "go build"} {
 			t.Run(failure+"/map="+map[bool]string{false: "absent", true: "present"}[presentMap], func(t *testing.T) {
-				app := fixtureBench(t)
-				old := dependencyFixture(t, "notes", "records")
-				if err := addPackages(app, []string{old}, func(*exec.Cmd) error { return nil }); err != nil {
+				app := benchApplicationFixture(t, "example.com/bench")
+				old := benchSourceFixture(t, "notes", nil, nil)
+				benchInstallFixture(t, app, old, "records")
+				if err := addPackages(app, []string{old}, benchExecutor(t, nil)); err != nil {
 					t.Fatal(err)
 				}
 				lockName := filepath.Join(app, "modules.lock.json")
@@ -88,8 +92,8 @@ func TestAddLinkedOwnershipRollbackRestoresBytesModeAndOldLink(t *testing.T) {
 						t.Fatal(err)
 					}
 				}
-				next := dependencyFixture(t, "notes", "records")
-				err := addPackages(app, []string{next}, func(cmd *exec.Cmd) error {
+				next := benchSourceFixture(t, "notes", nil, nil)
+				err := addPackages(app, []string{next}, benchExecutor(t, func(cmd *exec.Cmd) error {
 					if strings.HasPrefix(strings.Join(cmd.Args, " "), failure) {
 						lock, err := metadata.DecodeLock(strings.NewReader(get(t, app, "modules.lock.json")))
 						if err != nil || lock.Modules["notes"].From != next {
@@ -99,7 +103,7 @@ func TestAddLinkedOwnershipRollbackRestoresBytesModeAndOldLink(t *testing.T) {
 						return errors.New("injected linked publication failure")
 					}
 					return nil
-				})
+				}))
 				if err == nil {
 					t.Fatal("injected failure was swallowed")
 				}
@@ -128,10 +132,10 @@ func TestAddLinkedOwnershipRollbackRestoresBytesModeAndOldLink(t *testing.T) {
 }
 
 func TestAddNewLinkedOwnershipRollbackRestoresAbsence(t *testing.T) {
-	app := fixtureBench(t)
-	checkout := dependencyFixture(t, "notes", "records")
+	app := benchApplicationFixture(t, "example.com/bench")
+	checkout := benchSourceFixture(t, "notes", nil, nil)
 	before := get(t, app, "modules.lock.json")
-	err := addPackages(app, []string{checkout}, func(cmd *exec.Cmd) error {
+	err := addPackages(app, []string{checkout}, benchExecutor(t, func(cmd *exec.Cmd) error {
 		if strings.Join(cmd.Args, " ") == "npm run types" {
 			lock, err := metadata.DecodeLock(strings.NewReader(get(t, app, "modules.lock.json")))
 			if err != nil || lock.Modules["notes"].From != checkout {
@@ -141,14 +145,14 @@ func TestAddNewLinkedOwnershipRollbackRestoresAbsence(t *testing.T) {
 			return errors.New("injected new linked publication failure")
 		}
 		return nil
-	})
+	}))
 	if err == nil {
 		t.Fatal("injected failure was swallowed")
 	}
 	if get(t, app, "modules.lock.json") != before {
 		t.Fatal("failed new link left an ownership record")
 	}
-	for _, name := range []string{"modules/records/notes", "modules/records", "bootstrap/package_paths.generated.go"} {
+	for _, name := range []string{"modules/notes", "modules", "bootstrap/package_paths.generated.go"} {
 		if _, err := os.Lstat(filepath.Join(app, name)); !os.IsNotExist(err) {
 			t.Fatalf("rollback did not restore absence of %s: %v", name, err)
 		}
@@ -158,8 +162,8 @@ func TestAddNewLinkedOwnershipRollbackRestoresAbsence(t *testing.T) {
 func TestAddRejectsAbsentOrInvalidOwnershipLockBeforeChanges(t *testing.T) {
 	for _, kind := range []string{"absent", "invalid", "different application", "linked file"} {
 		t.Run(kind, func(t *testing.T) {
-			app := fixtureBench(t)
-			checkout := dependencyFixture(t, "notes", "records")
+			app := benchApplicationFixture(t, "example.com/bench")
+			checkout := benchSourceFixture(t, "notes", nil, nil)
 			name := filepath.Join(app, "modules.lock.json")
 			switch kind {
 			case "absent":
@@ -186,7 +190,7 @@ func TestAddRejectsAbsentOrInvalidOwnershipLockBeforeChanges(t *testing.T) {
 			if err == nil || !strings.Contains(err.Error(), "modules.lock.json") {
 				t.Fatalf("missing ownership diagnostic: %v", err)
 			}
-			if _, err := os.Lstat(filepath.Join(app, "modules/records/notes")); !os.IsNotExist(err) {
+			if _, err := os.Lstat(filepath.Join(app, "modules/notes")); !os.IsNotExist(err) {
 				t.Fatalf("invalid ownership created a checkout link: %v", err)
 			}
 		})

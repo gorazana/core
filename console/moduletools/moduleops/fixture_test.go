@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -13,56 +14,54 @@ import (
 
 	"github.com/gorazana/core/console/moduletools/catalogue"
 	"github.com/gorazana/core/console/moduletools/scaffold"
+	"github.com/gorazana/core/module/manifest"
 )
 
 const productPath = "example.test/product"
 
 type fixtureModule struct {
-	key, group string
-	requires   []string
-	enhances   []string
-	env        []string
-	tenant     []string
-	migrations []string
+	key, group   string
+	requires     []string
+	optional     []string
+	installation []string
+	env          []string
+	tenant       []string
 }
 
 var fixtureModules = []fixtureModule{
 	{key: "access", group: "identity"},
 	{key: "ledger", group: "records", requires: []string{"access"}, env: []string{"LEDGER_CURRENCY"}, tenant: []string{"ledger_accounts", "ledger_entries"}},
-	{key: "journal", group: "records", requires: []string{"access", "ledger"}, tenant: []string{"journal_pages"}, migrations: []string{"20270102000000_create_journal_pages"}},
-	{key: "notes", group: "content", requires: []string{"access"}, enhances: []string{"ledger"}},
+	{key: "journal", group: "records", requires: []string{"access", "ledger"}, tenant: []string{"journal_pages"}},
+	{key: "notes", group: "content", requires: []string{"access"}, optional: []string{"ledger"}},
 }
 
-func manifestFor(m fixtureModule) catalogue.Manifest {
-	list := func(in []string) []string {
-		if in == nil {
-			return []string{}
-		}
-		return in
-	}
-	manifest := catalogue.Manifest{
-		Schema: catalogue.SchemaVersion, Key: m.key, Area: m.group, Version: "1.0.0", Title: strings.ToUpper(m.key[:1]) + m.key[1:],
-		Summary: "Fixture module.", DefaultGroup: m.group, Starter: ">=1.0.0",
-		Requires:  catalogue.Dependencies{Modules: list(m.requires), Bindings: []string{}},
-		Enhances:  catalogue.Dependencies{Modules: list(m.enhances), Bindings: []string{}},
-		Conflicts: []string{}, Provides: catalogue.Provides{Bindings: []string{}, CorePorts: []string{}}, RuntimeRequires: []string{},
-		ConfigRoot: m.key, Env: []catalogue.EnvVar{}, Settings: []string{}, Permissions: []string{},
-		Tables:     catalogue.ScopedNames{Landlord: []string{}, Tenant: list(m.tenant)},
-		Migrations: catalogue.ScopedNames{Landlord: []string{}, Tenant: list(m.migrations)},
-		Seeders:    catalogue.Seeders{Required: []string{}, Demo: []string{}},
-		Routes:     catalogue.Routes{Web: []string{}, API: []string{}, Admin: []string{}},
-		Launcher:   []string{}, Icons: []string{}, Catalogue: m.key,
-		Registries: catalogue.Registries{JobTypes: []string{}, AuditTypes: []string{}, Features: []string{}, ScheduledTasks: []string{}, Sequences: []string{}},
-		Licences:   []string{}, LegacyNames: []string{}, Vocabulary: "neutral",
+func manifestFor(t *testing.T, m fixtureModule) manifest.Manifest {
+	t.Helper()
+	declaration := manifest.Manifest{
+		Schema: 2, Key: m.key, Package: "example.test/packages/" + m.key,
+		Version: "1.0.0", Core: "^0.8", Title: strings.ToUpper(m.key[:1]) + m.key[1:],
+		Summary: "Fixture module.", Protected: m.key == "access",
+		Provides: []manifest.Capability{{Capability: m.key + ".service", Version: manifest.APIVersion{Major: 1}}},
 	}
 	for _, required := range m.requires {
-		manifest.Requires.Bindings = append(manifest.Requires.Bindings, required+".service")
+		declaration.Requires = append(declaration.Requires, manifest.Requirement{Capability: required + ".service", Range: "^1"})
 	}
-	manifest.Provides.Bindings = []string{m.key + ".service"}
+	for _, optional := range m.optional {
+		declaration.Requires = append(declaration.Requires, manifest.Requirement{Capability: optional + ".service", Range: "^1", Optional: true})
+	}
+	declaration.Storage.Installation, declaration.Storage.Scoped = m.installation, m.tenant
+	env := []map[string]string{}
 	for _, name := range m.env {
-		manifest.Env = append(manifest.Env, catalogue.EnvVar{Name: name, Default: json.RawMessage(`"EUR"`)})
+		env = append(env, map[string]string{"name": name, "default": "EUR"})
 	}
-	return manifest
+	raw, err := json.Marshal(env)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(raw, &declaration.Env); err != nil {
+		t.Fatal(err)
+	}
+	return declaration
 }
 
 func writeFile(t *testing.T, root, name string, data []byte) {
@@ -79,14 +78,14 @@ func writeFile(t *testing.T, root, name string, data []byte) {
 func writeModule(t *testing.T, root, modulePath string, m fixtureModule) {
 	t.Helper()
 	folder := "modules/" + m.group + "/" + m.key
-	source := "package " + m.key + "\n\nimport (\n\t\"" + modulePath + "/core/module\"\n\t\"" + modulePath + "/" + folder + "/contracts\"\n)\n\nvar _ contracts.Port\n\nfunc Module() module.Module { return nil }\n"
+	source := "package " + m.key + "\n\nimport (\n\t\"github.com/gorazana/core/module\"\n\t\"" + modulePath + "/" + folder + "/contracts\"\n)\n\nvar _ contracts.Port\n\nfunc Module() module.Module { return nil }\n"
 	writeFile(t, root, folder+"/module.go", []byte(source))
 	writeFile(t, root, folder+"/contracts/contracts.go", []byte("package contracts\n\ntype Port interface{}\n"))
 	writeFile(t, root, folder+"/README.md", []byte("Run go test ./"+folder+"/... for this module.\n"))
 	for _, language := range []string{"en", "fr"} {
 		writeFile(t, root, folder+"/resources/lang/"+language+".json", []byte("{\"app_name\": \""+m.key+"\"}\n"))
 	}
-	manifest, err := json.MarshalIndent(manifestFor(m), "", "  ")
+	manifest, err := json.MarshalIndent(manifestFor(t, m), "", "  ")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -99,20 +98,20 @@ func writeModule(t *testing.T, root, modulePath string, m fixtureModule) {
 func newProduct(t *testing.T, modulePath string, modules ...fixtureModule) string {
 	t.Helper()
 	root := t.TempDir()
-	writeFile(t, root, "go.mod", []byte("module "+modulePath+"\n\ngo 1.26\n"))
-	writeFile(t, root, "core/module/version.go", []byte("package module\n\nconst StarterVersion = \"1.0.0\"\n"))
-	writeFile(t, root, "core/console/moduletools/catalogue/core-bindings.json", []byte("{\"schema\": 1, \"bindings\": []}\n"))
+	writeFile(t, root, "go.mod", fmt.Appendf(nil, "module %s\n\ngo 1.26.11\n\nrequire github.com/gorazana/core v0.8.0\nreplace github.com/gorazana/core => ./core\n", modulePath))
+	writeFile(t, root, "core/go.mod", []byte("module github.com/gorazana/core\n\ngo 1.26.11\n"))
+	writeFile(t, root, "core/providers/module.json", []byte(`{"schema":2,"key":"core","package":"github.com/gorazana/core","version":"0.8.0","core":"^0.8","title":"Core","summary":"Selected Core fixture"}`))
 	writeFile(t, root, "package.json", []byte("{\"dependencies\": {}, \"devDependencies\": {}}\n"))
 	writeFile(t, root, "tsconfig.json", []byte("{}\n"))
 	writeFile(t, root, "tygo.yaml", []byte("packages: []\n"))
 	writeFile(t, root, ".env.example", []byte("APP_NAME=Product\n\n# Ledger: the currency new accounts use.\n# LEDGER_CURRENCY=EUR\n\nAPP_DEBUG=false\n"))
-	composition := []byte("package bootstrap\n\nimport (\n\t\"" + modulePath + "/core/module\"\n)\n\n// Modules lists the modules.\nfunc Modules() []module.Module {\n\treturn []module.Module{\n\t}\n}\n")
+	composition := []byte("package bootstrap\n\nimport (\n\t\"github.com/gorazana/core/module\"\n)\n\n// Modules lists the modules.\nfunc Modules() []module.Module {\n\treturn []module.Module{\n\t}\n}\n")
 	lock := catalogue.Lock{Schema: catalogue.LockSchemaVersion, Source: catalogue.LockSource{URL: "https://example.test/starter.git", Ref: "v1.0.0"},
 		ModulePath: modulePath, Modules: map[string]catalogue.LockedModule{}, Retired: map[string]catalogue.RetiredModule{}}
 	for _, m := range modules {
 		writeModule(t, root, modulePath, m)
 		var err error
-		composition, err = scaffold.AddComposition(composition, modulePath+"/modules/"+m.group+"/"+m.key, m.key, nil)
+		composition, err = scaffold.AddComposition(composition, modulePath+"/modules/"+m.group+"/"+m.key, m.key)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -195,6 +194,7 @@ type fakeTools struct {
 	calls      []string
 	failVerify bool
 	artisan    func(args []string) error
+	observe    func(context.Context, string) (map[string]catalogue.Registrations, error)
 	onVerify   func(root string)
 }
 
@@ -222,17 +222,26 @@ func (f *fakeTools) Artisan(ctx context.Context, root string, args ...string) er
 	return nil
 }
 
-func liveFixture() (map[string]LiveModule, error) {
-	return map[string]LiveModule{
-		"access": {Key: "access"},
-		"ledger": {Key: "ledger", Requires: []string{"access"},
-			Tables:     catalogue.ScopedNames{Landlord: []string{"platform_ledger_rates"}, Tenant: []string{"ledger_accounts", "ledger_entries"}},
-			Migrations: catalogue.ScopedNames{Landlord: []string{"20270101000000_create_platform_ledger_rates"}, Tenant: []string{"20270101000000_create_ledger_tables"}},
-			Names:      []string{"ledger", "ledger.entries.view", "notify.ledger_closed"}},
-		"journal": {Key: "journal", Requires: []string{"access", "ledger"},
-			Tables:     catalogue.ScopedNames{Landlord: []string{}, Tenant: []string{"journal_pages"}},
-			Migrations: catalogue.ScopedNames{Landlord: []string{}, Tenant: []string{"20270102000000_create_journal_pages"}},
-			Names:      []string{"journal.pages.view"}},
-		"notes": {Key: "notes", Requires: []string{"access"}},
-	}, nil
+func (f *fakeTools) Observe(ctx context.Context, root string) (map[string]catalogue.Registrations, error) {
+	if f.observe != nil {
+		return f.observe(ctx, root)
+	}
+	inventory, err := catalogue.ReadInventory(root)
+	if err != nil {
+		return nil, err
+	}
+	facts := map[string]catalogue.Registrations{}
+	for _, entry := range inventory.Installed {
+		observed := catalogue.ObservedModule{Names: []string{}, Migrations: catalogue.ScopedNames{Landlord: []string{}, Tenant: []string{}}}
+		switch entry.Key {
+		case "ledger":
+			observed.Names = []string{"ledger", "ledger.entries.view", "notify.ledger_closed"}
+			observed.Migrations = catalogue.ScopedNames{Landlord: []string{"20270101000000_create_platform_ledger_rates"}, Tenant: []string{"20270101000000_create_ledger_tables"}}
+		case "journal":
+			observed.Names = []string{"journal.pages.view"}
+			observed.Migrations.Tenant = []string{"20270102000000_create_journal_pages"}
+		}
+		facts[entry.Key] = catalogue.Registrations{ObservedModule: observed}
+	}
+	return facts, nil
 }

@@ -152,7 +152,6 @@ func (p *providerPlan) checkOwnUse() {
 }
 
 func (p *providerPlan) omitIntegrations() {
-	needs := map[int][]string{}
 	// Declarations must agree with manifests even for a selected-away provider.
 	// Availability omission below applies only to providers still active.
 	for i, provider := range p.state.providers {
@@ -165,8 +164,8 @@ func (p *providerPlan) omitIntegrations() {
 			p.issues = append(p.issues, providerIssue(provider, "Integrates failed", err))
 			continue
 		}
-		needs[i] = uniqueCapabilityNames(capabilities)
-		for _, capability := range needs[i] {
+		p.state.providers[i].integrations = uniqueCapabilityNames(capabilities)
+		for _, capability := range p.state.providers[i].integrations {
 			if requirement, declared := p.required[provider.owner][capability]; !declared || !requirement.Optional {
 				p.undeclared(provider, capability, "integration_not_optional")
 			}
@@ -179,7 +178,7 @@ func (p *providerPlan) omitIntegrations() {
 			if !p.active[i] {
 				continue
 			}
-			for _, capability := range needs[i] {
+			for _, capability := range p.state.providers[i].integrations {
 				if !bound[capability] {
 					p.active[i], changed = false, true
 					break
@@ -339,4 +338,32 @@ func (p *providerPlan) orderedProviders() []providerDeclaration {
 		return cmp.Compare(a.index, b.index)
 	})
 	return declarations
+}
+
+// independentProviders preserves the plan order while removing providers that
+// claim or depend on unavailable bindings. A whole provider is omitted, so its
+// other bindings can make additional providers unavailable on the next pass.
+func (p *providerPlan) independentProviders(declarations []providerDeclaration, unavailable map[string]bool) []providerDeclaration {
+	if len(unavailable) == 0 {
+		return declarations
+	}
+	for {
+		before := len(declarations)
+		declarations = slices.DeleteFunc(declarations, func(d providerDeclaration) bool {
+			affected := func(key string) bool { return unavailable[key] }
+			dependent := slices.ContainsFunc(d.bindings, affected) || slices.ContainsFunc(d.dependencies, affected) || slices.ContainsFunc(d.integrations, affected)
+			for capability, requirement := range p.required[d.owner] {
+				dependent = dependent || (!requirement.Optional && unavailable[capability])
+			}
+			if dependent {
+				for _, binding := range d.bindings {
+					unavailable[binding] = true
+				}
+			}
+			return dependent
+		})
+		if before == len(declarations) {
+			return declarations
+		}
+	}
 }

@@ -3,6 +3,7 @@ package uihttp
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"testing"
 
@@ -17,12 +18,24 @@ import (
 	"github.com/gorazana/core/ui"
 )
 
+func uiBootApplication(t *testing.T) foundation.Application {
+	t.Helper()
+	app := fakes.App(t)
+	modules := module.NewRegistry()
+	module.Bind(app, modules)
+	modules.Providers(app.MakeConfig())
+	if err := modules.Err(); err != nil {
+		t.Fatal(err)
+	}
+	return app
+}
+
 func TestUIConfigurationIsApplicationLocal(t *testing.T) {
 	cfg, _ := fixture(t, ui.Policy{Permission: "access.members.read"})
 	for _, component := range []string{"first/Kit", "second/Kit"} {
 		t.Run(component, func(t *testing.T) {
 			t.Parallel()
-			app := fakes.App(t)
+			app := uiBootApplication(t)
 			router := &testRoute{}
 			app.Instance(binding.Route, router)
 			selected := cfg
@@ -64,7 +77,7 @@ func TestUIConfigurationIsApplicationLocal(t *testing.T) {
 
 func TestUIConfigureRejectsDuplicateWithoutReplacingApplicationState(t *testing.T) {
 	cfg, _ := fixture(t, ui.Policy{Permission: "access.members.read"})
-	app := fakes.App(t)
+	app := uiBootApplication(t)
 	if err := Configure(app, cfg); err != nil {
 		t.Fatal(err)
 	}
@@ -134,7 +147,7 @@ func TestUIFinalizeRequiresConfigurationOnlyForDescribedModules(t *testing.T) {
 	if err := Finalize(described); errs.KindOf(err) != errs.Invalid {
 		t.Fatalf("described application without configuration = %v", err)
 	}
-	if err := Finalize(fakes.App(t)); errs.KindOf(err) != errs.Unavailable {
+	if err := Finalize(uiBootApplication(t)); errs.KindOf(err) != errs.Unavailable || !errs.Is(err, "core.modules.unavailable") {
 		t.Fatalf("unfinalized module registry accepted: %v", err)
 	}
 }
@@ -190,5 +203,48 @@ func TestUIRuntimeGateUsesTheOwningApplicationAndFailsClosed(t *testing.T) {
 				t.Fatalf("application Gate %s = %d; want %d", mode, got, want)
 			}
 		})
+	}
+}
+
+type uiFixtureChoice struct{}
+
+func (uiFixtureChoice) Register(foundation.Application) {}
+func (uiFixtureChoice) Boot(foundation.Application)     {}
+func (uiFixtureChoice) Relationship() binding.Relationship {
+	return binding.Relationship{Bindings: []string{"sample.choice"}}
+}
+
+func TestUIConfigureCanPrecedeResolutionOfCapabilitySelection(t *testing.T) {
+	cfg, _ := fixture(t, ui.Policy{Permission: "access.members.read"})
+	app := fakes.App(t)
+	var choices []module.Module
+	for _, name := range []string{"first", "second"} {
+		raw := fmt.Sprintf(`{"schema":2,"key":%q,"package":"example.test/%s","title":"Choice","summary":"Choice fixture","version":"1.0.0","core":"^0.8","provides":[{"capability":"sample.choice","version":"1.0"}]}`, name, name)
+		choices = append(choices, module.New([]byte(raw), uiFixtureChoice{}))
+	}
+	core := module.New([]byte(`{"schema":2,"key":"core","package":"github.com/gorazana/core","title":"Core","summary":"Core fixture","version":"0.8.0","core":"^0.8"}`))
+	modules := module.NewRegistry(append([]module.Module{core}, choices...)...)
+	module.Bind(app, modules)
+	if !errs.Is(modules.Err(), "core.capability.ambiguous") {
+		t.Fatalf("missing provisional ambiguity: %v", modules.Err())
+	}
+	if err := Configure(app, cfg); err != nil {
+		t.Fatal(err)
+	}
+	app.MakeConfig().Add("core.capabilities", map[string]string{"sample.choice": "second"})
+	if len(modules.Providers(app.MakeConfig())) != 1 || modules.Err() != nil || len(pipeline.Routes.All(modules)) != 1 {
+		t.Fatalf("UI hook disturbed selection or its route: %v", modules.Err())
+	}
+}
+
+func TestUIConfigureRefusesRejectedSchemaRoute(t *testing.T) {
+	cfg, _ := fixture(t, ui.Policy{Permission: "access.members.read"})
+	app := fakes.App(t) // Its registry is already finalized.
+	err := Configure(app, cfg)
+	if !errs.Is(err, "core.extension.finalized") || !errs.Is(err, "core.ui.invalid_configuration") {
+		t.Fatalf("finalized router accepted UI configuration: %v", err)
+	}
+	if _, err := Of(app); err == nil {
+		t.Fatal("published an adapter without its schema route")
 	}
 }

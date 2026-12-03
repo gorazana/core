@@ -79,7 +79,7 @@ func TestAddReactivatesMultipleRetiredPackagesAndKeepsLeftovers(t *testing.T) {
 	if err := writeJSON(f.app, "modules.lock.json", lock); err != nil {
 		t.Fatal(err)
 	}
-	retired, err := RenderRetired(lock)
+	retired, err := catalogue.RenderRetired(lock)
 	if err != nil {
 		t.Fatal(err)
 	}

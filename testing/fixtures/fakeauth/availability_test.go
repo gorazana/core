@@ -23,10 +23,16 @@ func registeredFixture(t *testing.T, key string, permissions ...security.Permiss
 	app := testApplication(t, "testing")
 	descriptor := fakeauth.Module()
 	catalogue := module.New([]byte(fmt.Sprintf(`{"schema":2,"key":%q,"package":"example.test/fixture","version":"0.5.0","core":"^0.8.0","title":"Fixture","summary":"Permission catalogue fixture"}`, key)))
-	registry := module.NewRegistry(descriptor, catalogue)
+	registry := module.NewRegistry(testCoreModule(), descriptor, catalogue)
 	module.Bind(app, registry)
 	provider := descriptor.Providers()[0].(*fakeauth.Provider)
-	provider.Register(app)
+	selected := registry.Providers(app.MakeConfig())
+	if len(selected) != 1 || selected[0] != provider {
+		t.Fatalf("catalogue fixture provider was not selected: %v", registry.Err())
+	}
+	for _, running := range selected {
+		running.Register(app)
+	}
 	security.Declarations.Add(module.For(app, key), permissions...)
 	return provider.Fixture, app, registry
 }
@@ -141,13 +147,21 @@ func TestDefaultRegisteredCatalogueFailsClosed(t *testing.T) {
 func TestProviderPreservesAnExplicitRegisteredCatalogue(t *testing.T) {
 	t.Setenv(fakeauth.EnableEnv, "1")
 	app := testApplication(t, "testing")
-	registry := module.NewRegistry(fakeauth.Module())
+	descriptor := fakeauth.Module()
+	registry := module.NewRegistry(testCoreModule(), descriptor)
 	module.Bind(app, registry)
 	fixture := fakeauth.New()
 	want := []security.Permission{{Name: "example.items.view", Label: "Explicit unit-test catalogue"}}
 	fixture.Registered = func() ([]security.Permission, error) { return slices.Clone(want), nil }
-	provider := &fakeauth.Provider{Fixture: fixture}
-	provider.Register(app)
+	provider := descriptor.Providers()[0].(*fakeauth.Provider)
+	provider.Fixture = fixture
+	selected := registry.Providers(app.MakeConfig())
+	if len(selected) != 1 || selected[0] != provider {
+		t.Fatalf("explicit catalogue provider was not selected: %v", registry.Err())
+	}
+	for _, running := range selected {
+		running.Register(app)
+	}
 	if err := registry.Finalize(); err != nil {
 		t.Fatal(err)
 	}

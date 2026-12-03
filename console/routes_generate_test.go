@@ -300,8 +300,7 @@ func routeGenerationApp(t *testing.T, owner, routePath string) foundation.Applic
 	table := &generatedRouteTable{}
 	app.Instance(binding.Route, table)
 	metadata := []byte(fmt.Sprintf(`{"schema":2,"key":%q,"package":"example.test/routes","version":"1.0.0","core":"^0.8.0","title":"Routes","summary":"Generation fixture"}`, owner))
-	registry := module.NewRegistry(module.New(metadata))
-	module.Bind(app, registry)
+	registry := unfinishedConsoleRegistry(t, app, module.New(metadata))
 	pipeline.Routes.Add(module.For(app, owner), func(route.Router) {
 		table.routes = append(table.routes, contractshttp.Info{Method: "GET", Path: routePath, Name: owner + ".index"})
 	})
@@ -342,13 +341,15 @@ func TestRoutesGenerateReadsThePassedApplicationRegistry(t *testing.T) {
 }
 
 func TestRoutesGenerateRejectsUnavailableOrUnfinalizedRegistryBeforeOutput(t *testing.T) {
+	unfinalized := fakes.App(t)
+	unfinishedConsoleRegistry(t, unfinalized)
 	invalid := fakes.App(t)
 	module.Bind(invalid, module.NewRegistry(module.New([]byte(`{"schema":1}`))))
 	for _, tc := range []struct {
 		name string
 		app  foundation.Application
 	}{
-		{"missing application", nil}, {"unfinalized", fakes.App(t)}, {"invalid registry", invalid},
+		{"missing application", nil}, {"unfinalized", unfinalized}, {"invalid registry", invalid},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			root := t.TempDir()

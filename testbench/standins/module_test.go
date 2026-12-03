@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	frameworkconfig "github.com/goravel/framework/config"
 	"github.com/goravel/framework/contracts/binding"
 	"github.com/goravel/framework/contracts/config"
 	"github.com/goravel/framework/contracts/database/orm"
@@ -77,14 +78,18 @@ func markedStandinBench(t *testing.T, cfg Config) string {
 	return root
 }
 
-func standinConfiguredApplication(environment string) *standinApplication {
+func standinConfiguredApplication(t *testing.T, environment string) *standinApplication {
 	app := newStandinApplication()
-	app.cfg = standinConfig{environment: environment}
+	app.cfg = standinConfig{Config: frameworkconfig.NewApplication(filepath.Join(t.TempDir(), "missing.env")), environment: environment}
 	app.schema = &standinSchema{}
 	app.Instance(binding.Config, app.cfg)
 	app.Instance(binding.Orm, standinORM{})
 	app.Instance(binding.Schema, app.schema)
 	return app
+}
+
+func standinCoreModule() module.Module {
+	return module.New([]byte(`{"schema":2,"key":"core","package":"github.com/gorazana/core","version":"0.8.0","core":"^0.8.0","title":"Isolated Core","summary":"Explicit Core for standin lifecycle tests"}`))
 }
 
 func TestStandinModuleDeclaresAndRegistersExactlyItsConfiguredCapabilities(t *testing.T) {
@@ -129,9 +134,12 @@ func TestStandinModuleDeclaresAndRegistersExactlyItsConfiguredCapabilities(t *te
 				t.Fatalf("providers = %d", len(providers))
 			}
 			provider := providers[0].(*Provider)
-			app := standinConfiguredApplication("testing")
-			registry := module.NewRegistry(descriptor)
+			app := standinConfiguredApplication(t, "testing")
+			registry := module.NewRegistry(standinCoreModule(), descriptor)
 			module.Bind(app, registry)
+			if got := registry.Providers(app.cfg); len(got) != 1 || got[0] != provider {
+				t.Fatalf("selected providers = %v, %v", got, registry.Err())
+			}
 			provider.Register(app)
 			provider.Boot(app)
 			if err := registry.Finalize(); err != nil {
@@ -173,7 +181,7 @@ func TestStandinProviderRechecksOwnershipAndEnvironmentBeforeRegistration(t *tes
 		t.Run(guard, func(t *testing.T) {
 			root := markedStandinBench(t, Config{Bindings: []string{contracts.CurrentIdentityBinding}})
 			provider := Module().Providers()[0]
-			app := standinConfiguredApplication("testing")
+			app := standinConfiguredApplication(t, "testing")
 			switch guard {
 			case "marker removed":
 				if err := os.Remove(filepath.Join(root, MarkerName)); err != nil {
@@ -200,9 +208,12 @@ func TestStandinProviderRechecksOwnershipAndEnvironmentBeforeRegistration(t *tes
 func TestStandinMigrateUsesApplicationPointOrderAndFixedScope(t *testing.T) {
 	markedStandinBench(t, Config{Bindings: []string{contracts.TenantDatabaseProviderBinding}})
 	descriptor := Module()
-	app := standinConfiguredApplication("testing")
-	registry := module.NewRegistry(descriptor, standinPermissionModule("invoices"))
+	app := standinConfiguredApplication(t, "testing")
+	registry := module.NewRegistry(standinCoreModule(), descriptor, standinPermissionModule("invoices"))
 	module.Bind(app, registry)
+	if got := registry.Providers(app.cfg); len(got) != 1 {
+		t.Fatalf("selected providers = %v, %v", got, registry.Err())
+	}
 	descriptor.Providers()[0].Register(app)
 	var called []string
 	sentinel := errors.New("migration failed")

@@ -86,3 +86,40 @@ func TestFirstInstallRejectsGroupKeyCollisionWithoutPublication(t *testing.T) {
 		t.Fatalf("group/key refusal changed application source: %v", err)
 	}
 }
+
+func TestFirstInstallRejectsNewKeyMatchingAnInstalledGroup(t *testing.T) {
+	f := newPackageFixture(t)
+	first := f.source("example.test/ledger", "ledger", "")
+	options := f.options()
+	options.Group = "records"
+	if err := Add(options, []string{first}); err != nil {
+		t.Fatal(err)
+	}
+	next := f.source("example.test/records", "records", "")
+	options.Group = "tools"
+	before, err := hashTree(f.app)
+	if err != nil {
+		t.Fatal(err)
+	}
+	goFile, err := os.Open(filepath.Join(f.app, "go.mod"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer goFile.Close()
+	f.calls = nil
+	if err := Add(options, []string{next}); err == nil || !strings.Contains(err.Error(), "group") || !strings.Contains(err.Error(), "records") {
+		t.Fatalf("installed group accepted as a new module key: %v", err)
+	}
+	beforeFile, err := goFile.Stat()
+	if err != nil {
+		t.Fatal(err)
+	}
+	afterFile, err := os.Stat(filepath.Join(f.app, "go.mod"))
+	if err != nil || !os.SameFile(beforeFile, afterFile) || indexCall(f.calls, "npm run") >= 0 {
+		t.Fatalf("group collision reached publication: %v, %v", err, f.calls)
+	}
+	after, err := hashTree(f.app)
+	if err != nil || !reflect.DeepEqual(before, after) {
+		t.Fatalf("group collision changed the installed application: %v", err)
+	}
+}

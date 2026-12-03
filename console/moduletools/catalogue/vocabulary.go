@@ -47,7 +47,11 @@ type vocabularyException struct {
 // Exact reviewed exceptions are bound to the source message hash, so edits
 // cannot silently inherit an old interpretation.
 func CheckVocabulary(root string, entries []InventoryEntry) ([]Diagnostic, []string) {
-	return checkVocabulary(root, entries, true)
+	entries, links := currentSourceEntries(root, entries)
+	diagnostics, coverage := checkVocabulary(root, entries, true)
+	diagnostics = append(diagnostics, links...)
+	sortDiagnostics(diagnostics)
+	return diagnostics, coverage
 }
 
 // checkVocabulary with deployment=false uses only the literal source label
@@ -101,7 +105,7 @@ func checkVocabulary(root string, entries []InventoryEntry, deployment bool) ([]
 		diagnostics = append(diagnostics, articleDiagnostics...)
 		for _, language := range []string{"en", "fr"} {
 			file := path.Join(owner.Path, "resources/lang", language+".json")
-			values, err := readSourceCatalogue(root, file)
+			values, err := readSourceCatalogue(root, owner, path.Join("resources/lang", language+".json"))
 			if err != nil {
 				diagnostics = append(diagnostics, inventoryIODiagnostic(root, "vocabulary.catalogue", owner.Key, file, err))
 				values = map[string]string{}
@@ -117,7 +121,7 @@ func checkVocabulary(root string, entries []InventoryEntry, deployment bool) ([]
 			// Help article Markdown is shown to people as written: it has no
 			// label interpolation, so it must use everyday wording itself.
 			for _, article := range articles[language] {
-				raw, err := readInventoryFile(root, article.file)
+				raw, err := owner.readFile(root, strings.TrimPrefix(article.file, owner.Path+"/"))
 				if err != nil {
 					diagnostics = append(diagnostics, inventoryIODiagnostic(root, "vocabulary.help_article", owner.Key, article.file, err))
 					continue
@@ -198,10 +202,10 @@ type helpArticleFile struct{ name, file string }
 // owner, the layout every provider embeds. Symbolic links are not followed.
 func helpArticleFiles(root string, owner InventoryEntry) (map[string][]helpArticleFile, []Diagnostic) {
 	files, diagnostics := map[string][]helpArticleFile{}, []Diagnostic{}
-	base := filepath.Join(root, filepath.FromSlash(owner.Path))
+	base := owner.sourceDirectory(root)
 	err := filepath.WalkDir(base, func(file string, item fs.DirEntry, walkErr error) error {
-		relative, _ := filepath.Rel(root, file)
-		relative = filepath.ToSlash(relative)
+		name, _ := filepath.Rel(base, file)
+		relative := path.Join(owner.Path, filepath.ToSlash(name))
 		if walkErr != nil {
 			diagnostics = append(diagnostics, inventoryIODiagnostic(root, "vocabulary.help_article", owner.Key, relative, walkErr))
 			return nil

@@ -7,11 +7,14 @@ import (
 	"io"
 	"os/exec"
 	"strings"
+
+	"github.com/gorazana/core/console/moduletools/catalogue"
 )
 
 // Toolchain runs the repository's own generation and verification commands.
 // Tests inject a fake; the commands use Exec.
 type Toolchain interface {
+	Observe(ctx context.Context, root string) (map[string]catalogue.Registrations, error)
 	// Types regenerates discovery, generated types and routes (npm run
 	// types, which runs modules:sync first) and the glyph stylesheet from
 	// the remaining artwork (npm run glyphs).
@@ -63,6 +66,10 @@ func tail(text string, lines int) string {
 		parts = append([]string{"…"}, parts[len(parts)-lines:]...)
 	}
 	return strings.Join(parts, "\n")
+}
+
+func (Exec) Observe(ctx context.Context, root string) (map[string]catalogue.Registrations, error) {
+	return catalogue.ObserveLive(ctx, root, nil)
 }
 
 func (e Exec) Types(ctx context.Context, root string) error {

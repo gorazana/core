@@ -76,7 +76,7 @@ func TestUpgradeThroughGoProxy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := services{env.resolve, env.run, func(context.Context, release, release, io.Writer) {}}
+	s := services{observe, env.resolve, env.run, func(context.Context, release, release, io.Writer) {}}
 	if err := upgrade(context.Background(), Options{Root: f.root, To: "v0.6.0", Out: &f.out}, s); err != nil {
 		t.Fatalf("%v\n%s", err, f.out.String())
 	}

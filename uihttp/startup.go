@@ -224,11 +224,14 @@ func Configure(app foundation.Application, config Configuration) (err error) {
 	if err != nil {
 		return err
 	}
+	// Selection has not run yet. Only a rejected schema route belongs to
+	// this hook; Providers will resolve or report provisional graph errors.
+	before := len(pipeline.Routes.All(modules))
 	pipeline.Routes.Add(module.For(app, "core"), func(router route.Router) {
 		router.Get(SchemaPath, a.SchemaHandler).Name(SchemaRoute)
 	})
-	if err := modules.Err(); err != nil {
-		return invalidConfiguration(err)
+	if len(pipeline.Routes.All(modules)) != before+1 {
+		return invalidConfiguration(modules.Err())
 	}
 	app.Instance("core.ui", a)
 	app.Fresh("core.ui")

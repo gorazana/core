@@ -20,6 +20,7 @@ core.routes
 core.schedule
 core.search
 core.seeders
+core.seeders.demo
 core.settings
 core.subjects
 core.ui.help

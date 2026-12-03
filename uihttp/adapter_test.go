@@ -86,8 +86,13 @@ func fixtureInto(t *testing.T, app foundation.Application, policy ui.Policy, wit
 	}
 	key := ui.Binding{Model: "access.members.record", Property: "member_key"}
 	page := ui.Page{ID: "access.members.index", Resource: "access.members", Kind: ui.ListKind, Title: ui.Message{Key: "access.members.title"}, Layout: ui.WorkspaceLayout, RecordKey: &key, List: &ui.ListPage{Rows: "access.members.record", Paging: ui.CursorPaging, PageSize: 50, Columns: []ui.Column{ui.NewColumn(column, ui.ColumnSpec{ID: "name", Label: ui.Message{Key: "access.members.name"}, Value: ui.Binding{Model: "access.members.record", Property: "name"}}, textOptions{Purpose: "plain"})}}}
-	r := module.NewRegistry(module.New([]byte(`{"schema":2,"key":"access","package":"example.test/access","version":"0.1.0","core":"^0.8","title":"access.title","summary":"access.summary"}`)))
+	core := module.New([]byte(`{"schema":2,"key":"core","package":"github.com/gorazana/core","version":"` + module.CoreVersion + `","core":"^` + module.CoreVersion + `","title":"Core","summary":"Core fixture"}`))
+	r := module.NewRegistry(core, module.New([]byte(`{"schema":2,"key":"access","package":"example.test/access","version":"0.1.0","core":"^0.8","title":"access.title","summary":"access.summary"}`)))
 	module.Bind(app, r)
+	r.Providers(app.MakeConfig())
+	if err := r.Err(); err != nil {
+		t.Fatal(err)
+	}
 	router := &testRoute{}
 	app.Instance(binding.Route, router)
 	app.Fresh(binding.Route)

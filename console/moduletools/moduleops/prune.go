@@ -14,7 +14,7 @@ import (
 
 	"github.com/gorazana/core/console/moduletools/catalogue"
 	"github.com/gorazana/core/console/moduletools/scaffold"
-	"github.com/gorazana/core/module"
+	"github.com/gorazana/core/module/manifest"
 )
 
 // PruneOptions are starter:init's module choices for a new product.
@@ -78,8 +78,8 @@ func Prune(ctx context.Context, deps PruneDeps, options PruneOptions) (*Report, 
 		switch {
 		case !ok:
 			return report, fmt.Errorf("module %q is not installed", key)
-		case module.Base(key):
-			return report, fmt.Errorf("%s is a base module: base modules are always installed", key)
+		case entry.Manifest != nil && entry.Manifest.Protected:
+			return report, fmt.Errorf("%s is a protected module and must stay installed", key)
 		case removing[key]:
 			return report, fmt.Errorf("%s is listed twice", key)
 		case entry.Manifest == nil:
@@ -87,32 +87,29 @@ func Prune(ctx context.Context, deps PruneDeps, options PruneOptions) (*Report, 
 		}
 		removing[key] = true
 	}
-	// What stays must not need what goes (hard requirements, glue partners).
-	var blocking []string
+	// The remaining declarations must still satisfy the actual capabilities.
+	var kept []manifest.Manifest
 	for _, key := range slices.Sorted(maps.Keys(installed)) {
-		manifest := installed[key].Manifest
-		if removing[key] || manifest == nil {
+		if removing[key] {
 			continue
 		}
-		var needed []string
-		for _, required := range manifest.Requires.Modules {
-			if removing[required] {
-				needed = append(needed, required)
-			}
+		entry := installed[key]
+		if entry.Manifest == nil {
+			return report, fmt.Errorf("%s has no valid module.json; run module:check", key)
 		}
-		if manifest.Kind == "glue" {
-			for _, partner := range manifest.AutoWith {
-				if removing[partner] {
-					needed = append(needed, partner)
-				}
-			}
+		kept = append(kept, *entry.Manifest)
+	}
+	checkOptions, diagnostics := catalogue.SourceCheckOptions(ctx, deps.Root, nil)
+	var blocking []string
+	for _, problem := range append(diagnostics, catalogue.CheckManifests(kept, checkOptions)...) {
+		if problem.Code == "core.capability.ambiguous" {
+			report.warn("%s", problem.Message)
+			continue
 		}
-		if len(needed) > 0 {
-			blocking = append(blocking, fmt.Sprintf("%s needs %s: keep %s or remove %s too", key, strings.Join(needed, ", "), strings.Join(needed, ", "), key))
-		}
+		blocking = append(blocking, fmt.Sprintf("%s %s: %s", problem.Code, problem.Module, problem.Message))
 	}
 	if len(blocking) > 0 {
-		return report, fmt.Errorf("the selection is not closed under its requirements:\n  %s", strings.Join(blocking, "\n  "))
+		return report, fmt.Errorf("cannot keep this selection:\n  %s", strings.Join(blocking, "\n  "))
 	}
 	groups := map[string]bool{}
 	for key, entry := range installed {
@@ -126,10 +123,10 @@ func Prune(ctx context.Context, deps PruneDeps, options PruneOptions) (*Report, 
 		switch {
 		case !ok || removing[key]:
 			return report, fmt.Errorf("cannot move %s: it is not kept", key)
-		case module.Base(key):
-			return report, fmt.Errorf("%s is a base module: base modules keep their group", key)
+		case entry.Manifest != nil && entry.Manifest.Protected:
+			return report, fmt.Errorf("%s is protected: protected modules keep their group", key)
 		}
-		if err := module.ValidateGroup(group); err != nil {
+		if err := manifest.CheckGroup(group); err != nil {
 			return report, fmt.Errorf("%s: %w", key, err)
 		}
 		switch {

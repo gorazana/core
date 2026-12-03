@@ -1,14 +1,20 @@
 package module_test
 
 import (
+	"bytes"
+	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"reflect"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/goravel/framework/contracts/config"
+	frameworkjson "github.com/goravel/framework/foundation/json"
+	frameworklog "github.com/goravel/framework/log"
+	"github.com/goravel/framework/log/logger"
 	"github.com/gorazana/core/kernel/errs"
 	"github.com/gorazana/core/module/manifest"
 )
@@ -184,5 +190,59 @@ func TestSensitiveContextInternalWriteDoesNotClaimConfiguration(t *testing.T) {
 	_, cfg, registry := ownedConfigApp(t, ownedConfigModule(t, "core", provider))
 	if len(registry.Providers(cfg)) != 1 || cfg.GetString("logging.level") != "debug" || registry.Finalize() != nil {
 		t.Fatalf("registry exclusion write took an application claim: %v", registry.Err())
+	}
+}
+
+func TestSensitiveContextReachesPinnedLogHandler(t *testing.T) {
+	provider := &sensitiveProvider{selectionProvider: &selectionProvider{}, samples: []any{sensitiveAlphaKey{}}}
+	_, cfg, registry := ownedConfigApp(t, ownedConfigModule(t, "core"), selectionModule(t, "alpha", nil, nil, provider))
+	if len(registry.Providers(cfg)) != 1 {
+		t.Fatal(registry.Err())
+	}
+	var output bytes.Buffer
+	handler := logger.NewIOHandler(&output, cfg, frameworkjson.New(), slog.LevelDebug, logger.FormatterText)
+	ctx := context.WithValue(context.Background(), sensitiveAlphaKey{}, "fixture-private")
+	ctx = context.WithValue(ctx, sensitiveBetaKey(0), "fixture-public")
+	frameworklog.NewWriter(ctx, slog.New(frameworklog.HandlerToSlogHandler(handler))).Info("probe")
+	if strings.Contains(output.String(), "fixture-private") || !strings.Contains(output.String(), "fixture-public") {
+		t.Fatal("real Goravel logging did not filter the private key while preserving public context")
+	}
+}
+
+func TestFailedSelectionChecksOnlyIndependentProvidersAfterInstallingExclusions(t *testing.T) {
+	first := &sensitiveProvider{selectionProvider: &selectionProvider{bindings: []string{"sample.choice", "helper"}}}
+	second := &sensitiveProvider{selectionProvider: &selectionProvider{bindings: []string{"sample.choice"}}}
+	dependent := &sensitiveProvider{selectionProvider: &selectionProvider{bindings: []string{"other"}, dependencies: []string{"helper"}}}
+	transitive := &sensitiveProvider{selectionProvider: &selectionProvider{dependencies: []string{"other"}}}
+	bad := &sensitiveProvider{selectionProvider: &selectionProvider{bindings: []string{"bad.helper"}}, samples: []any{nil}}
+	badDependent := &selectionProvider{dependencies: []string{"bad.helper"}}
+	integration := &sensitiveIntegration{sensitiveProvider: &sensitiveProvider{selectionProvider: &selectionProvider{}}, needs: []string{"sample.choice"}}
+	writer := &sensitiveProvider{selectionProvider: &selectionProvider{}, samples: []any{sensitiveAlphaKey{}}}
+	writer.configure = func(cfg config.Config) error {
+		if !slices.Contains(cfg.GetStringSlice("logging.context.exclude"), sensitiveTypeName(sensitiveAlphaKey{})) {
+			t.Fatal("configured before redaction")
+		}
+		cfg.Add("database.default", "private rejected value")
+		return nil
+	}
+	_, cfg, registry := ownedConfigApp(t,
+		selectionModule(t, "first", map[string]string{"sample.choice": "1.0"}, nil, first),
+		selectionModule(t, "second", map[string]string{"sample.choice": "1.0"}, nil, second),
+		selectionModule(t, "dependent", nil, nil, dependent),
+		selectionModule(t, "transitive", nil, nil, transitive),
+		selectionModule(t, "bad", nil, nil, bad),
+		selectionModule(t, "consumer", nil, nil, badDependent),
+		selectionModule(t, "writer", nil, []manifest.Requirement{selectionRequires("sample.choice", "^1", true)}, integration, writer),
+	)
+	if providers := registry.Providers(cfg); len(providers) != 0 {
+		t.Fatal("failed plan returned a provider")
+	}
+	for _, code := range []string{"core.capability.ambiguous", "core.module.sensitive_key", "core.config.foreign_write"} {
+		if !errs.Is(registry.Err(), code) {
+			t.Errorf("missing %s: %v", code, registry.Err())
+		}
+	}
+	if first.calls+second.calls+dependent.calls+transitive.calls != 0 || bad.calls != 1 || bad.configures != 0 || badDependent.configures != 0 || integration.calls != 0 || writer.configures != 1 {
+		t.Errorf("diagnostic callbacks crossed provider boundaries: uncertain=%d,%d,%d,%d bad=%d/%d bad-dependent=%d writer=%d", first.calls, second.calls, dependent.calls, transitive.calls, bad.calls, bad.configures, badDependent.configures, writer.configures)
 	}
 }

@@ -26,12 +26,16 @@ func (router *metadataRouter) GetRoutes() []contracthttp.Info { return router.ro
 func metadataApplication(t *testing.T) (foundation.Application, *module.Registry, *metadataRouter) {
 	t.Helper()
 	app := fakes.App(t)
-	var modules []module.Module
+	modules := []module.Module{module.New([]byte(`{"schema":2,"key":"core","package":"github.com/gorazana/core","version":"` + module.CoreVersion + `","core":"^` + module.CoreVersion + `","title":"Core","summary":"Core fixture"}`))}
 	for _, owner := range []string{"access", "other"} {
 		modules = append(modules, module.New([]byte(fmt.Sprintf(`{"schema":2,"key":%q,"package":%q,"version":"1.0.0","core":"^0.8","title":%q,"summary":%q}`, owner, "example.test/"+owner, owner+".title", owner+".summary"))))
 	}
 	r := module.NewRegistry(modules...)
 	module.Bind(app, r)
+	r.Providers(app.MakeConfig())
+	if err := r.Err(); err != nil {
+		t.Fatal(err)
+	}
 	router := &metadataRouter{}
 	app.Instance(binding.Route, router)
 	return app, r, router

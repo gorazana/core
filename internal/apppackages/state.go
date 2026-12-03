@@ -112,7 +112,7 @@ func loadWorkspace(root string) (*workspace, error) {
 			return nil, fmt.Errorf("module directory %s is not managed by gorazana add; its source is preserved", dir)
 		}
 	}
-	expected, err := RenderRetired(lock)
+	expected, err := catalogue.RenderRetired(lock)
 	if err != nil {
 		return nil, err
 	}

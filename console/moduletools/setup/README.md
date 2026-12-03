@@ -85,12 +85,12 @@ fails with `Required flags "…" not set`.
 The module options work in both modes. In the wizard they are the starting
 answers of the Modules step. In both modes every check that can refuse runs
 before anything is written, and in `--dry-run` too, which then reports
-"Would refuse": an unknown module, a base module with `-`, a module that a
-ticked module needs, a profile's Required module, a bad group, `module:check`
+"Would refuse" for an unknown module, a protected module with `-`, an
+unsatisfied required capability, a profile's Required module, a bad group, `module:check`
 of the whole selection, and the database check below. The module step then
 runs after the rename and before the cleanup, which removes the starter's
 `catalogue/` it adds modules from. Without module options the product is
-Lean: the base modules plus health.
+the installed protected modules plus health.
 
 ```bash
 go run . artisan starter:init --no-interaction --name "Acme Desk" --module github.com/acme/desk \
@@ -112,9 +112,8 @@ review.
    (default `github.com/<owner>/<slug>`, where the owner comes from a GitHub
    `origin` remote, or is the slug when there is none), tenant label and
    plural.
-3. **Modules.** The base modules (access, tenancy, localisation, settings,
-   jobs, notifications, files, audit) are always installed and listed as
-   such; they cannot be unticked. Health is ticked by default.
+3. **Modules.** Installed modules declaring `protected: true` are always
+   kept. Health is visibly ticked by default when available.
    - **Profile.** "What kind of organisation is this product for?" offers
      the profiles in `catalogue/profiles/` (or none), then the variant. The
      profile's Required and Recommended modules are ticked and Optional ones
@@ -122,14 +121,13 @@ review.
      Suggested modules that are not in the catalogue yet are counted in one
      line. The variant's everyday organisation name is offered as the
      tenant label.
-   - **Checklist.** Every other module, grouped by area. Ticking a module
-     ticks what it needs; unticking a module that a ticked module needs
-     leaves it ticked. After the checklist one summary lists the chosen
-     modules, then only those kept although not picked, one line each
-     ("added receivables — needed by fees", "kept directory — required by
-     the education profile"). Base modules are never listed.
-   - **Groups.** Optionally a different group folder per module (the
-     default group is shown). Groups are folders only; no data changes.
+   - **Checklist.** Select each package to install. The review checks the
+     selected packages' required capabilities. It names local candidates when a
+     provider is missing and prints the configuration line for ambiguous providers.
+     A profile's Required modules stay selected.
+   - **Groups.** New modules use `modules/<key>`. An explicit group selects
+     `modules/<group>/<key>`. Installed modules keep their current placement
+     unless the operator chooses a move.
 4. **Environment.** `APP_URL`, landlord domains, the database, the session
    store, the cache store and mail:
    - Database: SQLite (a file in `storage/`) or PostgreSQL. The proposed
@@ -183,7 +181,7 @@ review.
    | Action | What runs |
    | --- | --- |
    | Rename the product | `Init` (skipped when `go.mod` already has the new module) |
-   | Apply the module selection | `module:add` copies the ticked `catalogue/` modules (and what they require) into `modules/<group>/<key>`; then `moduleops.Prune` removes the code of unticked installed modules, applies group moves and records the profile in `modules.lock.json` (skipped when nothing changes) |
+   | Apply the module selection | `module:add` copies exactly the ticked `catalogue/` modules into their chosen placement; then `moduleops.Prune` removes the code of unticked installed modules, applies group moves and records the profile in `modules.lock.json` (skipped when nothing changes) |
    | Remove starter-only files | `Cleanup` (skipped with `--keep-starter-files` or when none remain) |
    | Write `.env` | the keys below, mode 0600 |
    | Install and build the frontend | `npm ci`, `npm run types` (regenerates page types and routes for the selected modules; needs `tygo`, reported in preflight), `npm run build` (if chosen) |
@@ -193,8 +191,8 @@ review.
    | Migrate tenant stores | `go run . artisan tenant:migrate --all` |
    | Create the first tenant | `go run . artisan tenant:create --name=… --slug=… --domain=… --owner-email=<admin e-mail>` (if chosen) |
 
-   With `--demo`, each ticked module's demo seeder runs last
-   (`db:seed --seeder=…`). After a changed module step every artisan
+   With `--demo` and a first organisation, the wizard runs
+   `demo:seed --organisation=<domain> --size=small` against the resulting application. After a changed module step every artisan
    command compiles the current tree (`go run . artisan …`), never the
    binary that started the wizard.
 
@@ -346,7 +344,7 @@ removed path outside a starter-only block.
 | --- | --- |
 | `wizard.go` | `Wizard`: a small state machine. Preflight → Product identity → Modules → Environment → First administrator → Review → Apply (or Plan) → Done. |
 | `wizard_modules.go` | The Modules step, the review's module section and `SelectModules` for the options mode. |
-| `modules.go` | `Selection`: offers, ticks with their requirement closure, refusals, profile marks, groups, flags and the `ModulePlan`. |
+| `modules.go` | `Selection`: offers, explicit ticks and required capabilities, refusals, profile marks, groups, flags and the `ModulePlan`. |
 | `system_modules.go` | The real module catalogue, `module:check` of a selection, the never-migrated check and `moduleops.Prune`. |
 | `plan.go` | `BuildPlan` lists the apply actions from the answers and preflight facts. Apply runs them; a dry run prints them. `EnvValues` maps answers to `.env` keys. |
 | `envfile.go` | `EnvFile` edits `.env` in place and quotes values for Goravel's parser. |
@@ -405,14 +403,13 @@ each answer stays as one line):
 ────────────────────────────────────────────────────────────────────────────────
   Step 3 of 8 — Modules
 ────────────────────────────────────────────────────────────────────────────────
-  Always installed (base): access, audit, files, jobs, localisation,
+  Protected modules: access, audit, files, jobs, localisation,
   notifications, settings, tenancy.
   What kind of organisation is this product for?: Education — Schools, …
   Which kind of education?: Boarding school (boarding)
   Modules the profile suggests that are not available yet: 17.
   ✓ 29 modules chosen: backup, billing, calendar, cms, data, directory,
   documentation, fees, health, help, licensing, messages, numbering, …
-    added receivables — needed by fees
   Change the group folder of a module?: No
 ────────────────────────────────────────────────────────────────────────────────
   Step 4 of 8 — Environment

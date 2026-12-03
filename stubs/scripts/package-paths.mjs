@@ -15,6 +15,11 @@ const sorted = entries => Object.fromEntries(entries.sort(([a],[b])=>a<b?-1:a>b?
 const record = value => value !== null && typeof value === 'object' && !Array.isArray(value)
 const calendarDate = value => typeof value === 'string' && /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(value) &&
  !value.startsWith('0000-') && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0,10) === value
+const observedNames = value => Array.isArray(value) && value.every(name=>typeof name === 'string' && name !== '' &&
+ name.trim() === name && !/[\u0000-\u001f\u007f-\u009f]/.test(name)) && new Set(value).size === value.length
+const validObservation = value => record(value) && Object.keys(value).sort().join(',') === 'migrations,names' &&
+ observedNames(value.names) && record(value.migrations) && Object.keys(value.migrations).sort().join(',') === 'landlord,tenant' &&
+ observedNames(value.migrations.landlord) && observedNames(value.migrations.tenant)
 
 // JSON.parse accepts repeated object keys. Ownership must never depend on which
 // duplicate happened to occur last, including escaped spellings of a key.
@@ -81,7 +86,8 @@ function recordedPublication(root, directory, entry) {
  if (!record(entry) || entry.origin !== 'linked' ||
      (Object.hasOwn(entry,'group') && typeof entry.group !== 'string') ||
      (entry.group ?? '') !== directory.split('/').slice(1,-1).join('/') ||
-     Object.keys(entry).some(field=>!['origin','group','from','installedAt'].includes(field)) ||
+     Object.keys(entry).some(field=>!['origin','group','from','installedAt','observed'].includes(field)) ||
+     (Object.hasOwn(entry,'observed') && !validObservation(entry.observed)) ||
      (Object.hasOwn(entry,'installedAt') && !calendarDate(entry.installedAt)) ||
      typeof entry.from !== 'string' || !entry.from || entry.from.trim() !== entry.from ||
      /[\u0000-\u001f\u007f-\u009f]/.test(entry.from) || /[\\/]$/.test(entry.from)) return false

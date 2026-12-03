@@ -19,7 +19,18 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/gorazana/core/module/manifest"
 )
+
+func TestSourceLookupRefusesInvalidModuleOperandBeforeIO(t *testing.T) {
+	for _, operand := range []string{"-json", "all", "example.org/m@v1.0.0"} {
+		_, err := lookupSourceModule(t.Context(), filepath.Join(t.TempDir(), "no-module"), operand)
+		if err == nil || err.Error() != "invalid selected module path" {
+			t.Fatalf("invalid operand %q must be refused before source lookup: %v", operand, err)
+		}
+	}
+}
 
 func TestSelectedCoreSourceUsesActualGoWithoutExecutingApplication(t *testing.T) {
 	for _, application := range []string{"broken", "init panic"} {
@@ -49,6 +60,30 @@ func TestSelectedCoreSourceUsesActualGoWithoutExecutingApplication(t *testing.T)
 				t.Fatal("lookup rewrote the exact selected descriptor")
 			}
 		})
+	}
+}
+
+func TestHostCheckOptionsUseSelectedCoreWithoutChangingTheApplication(t *testing.T) {
+	coreResolutionEnvironment(t)
+	root, source, _ := coreResolutionFixture(t)
+	writeCoreDeclarationFile(t, root, "package.json", `{"dependencies":{}}`)
+	selected, err := ReadCoreManifest(source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	consumer := capabilityManifest(t, "consumer", "")
+	consumer.Core = "=" + selected.Version
+	consumer.Requires = []manifest.Requirement{{Capability: selected.Provides[0].Capability, Range: ">=0"}}
+	before := coreResolutionSnapshot(t, root, source)
+	for _, explicit := range []*manifest.Manifest{nil, &selected} {
+		options, diagnostics := SourceCheckOptions(t.Context(), root, explicit)
+		diagnostics = append(diagnostics, CheckManifests([]manifest.Manifest{consumer}, options)...)
+		if len(diagnostics) != 0 {
+			t.Fatalf("selected Core must satisfy the consumer from source, diagnostics: %v", diagnostics)
+		}
+	}
+	if after := coreResolutionSnapshot(t, root, source); !reflect.DeepEqual(before, after) {
+		t.Fatal("source options or capability checks changed host or selected Core bytes")
 	}
 }
 

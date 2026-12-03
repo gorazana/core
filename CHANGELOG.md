@@ -11,6 +11,405 @@ coordinated step 5 release.
 
 ### Breaking
 
+#### Application extension points
+
+- `./contracts.AuditEventType: removed`. [Application extension points](docs/guide/upgrade-v0.8.0.md#application-points).
+- `./contracts.EventSubscriber: removed`. [Application extension points](docs/guide/upgrade-v0.8.0.md#application-points).
+- `./contracts.Feature: removed`. [Application extension points](docs/guide/upgrade-v0.8.0.md#application-points).
+- `./contracts.JobDefinition: removed`. [Application extension points](docs/guide/upgrade-v0.8.0.md#application-points).
+- `./contracts.NotificationType: removed`. [Application extension points](docs/guide/upgrade-v0.8.0.md#application-points).
+- `./contracts.ScheduledTask: removed`. [Application extension points](docs/guide/upgrade-v0.8.0.md#application-points).
+- `./contracts.SearchProvider: removed`. [Application extension points](docs/guide/upgrade-v0.8.0.md#application-points).
+- `./module.(*Registry).APIOperationFor: removed`. [Application extension points](docs/guide/upgrade-v0.8.0.md#application-points).
+- `./module.(*Registry).APIOperationList: removed`. [Application extension points](docs/guide/upgrade-v0.8.0.md#application-points).
+- `./module.(*Registry).APIOperations: removed`. [Application extension points](docs/guide/upgrade-v0.8.0.md#application-points).
+- `./module.(*Registry).AuditTypeList: removed`. [Application extension points](docs/guide/upgrade-v0.8.0.md#application-points).
+- `./module.(*Registry).AuditTypes: removed`. [Application extension points](docs/guide/upgrade-v0.8.0.md#application-points).
+- `./module.(*Registry).CatalogueList: removed`. [Application extension points](docs/guide/upgrade-v0.8.0.md#application-points).
+- `./module.(*Registry).Catalogues: removed`. [Application extension points](docs/guide/upgrade-v0.8.0.md#application-points).
+- `./module.(*Registry).Commands: removed`. [Application extension points](docs/guide/upgrade-v0.8.0.md#application-points).
+- `./module.(*Registry).EventSubscriberList: removed`. [Application extension points](docs/guide/upgrade-v0.8.0.md#application-points).
+- `./module.(*Registry).EventSubscribers: removed`. [Application extension points](docs/guide/upgrade-v0.8.0.md#application-points).
+- `./module.(*Registry).Feature: removed`. [Application extension points](docs/guide/upgrade-v0.8.0.md#application-points).
+- `./module.(*Registry).FeatureList: removed`. [Application extension points](docs/guide/upgrade-v0.8.0.md#application-points).
+- `./module.(*Registry).Features: removed`. [Application extension points](docs/guide/upgrade-v0.8.0.md#application-points).
+- `./module.(*Registry).HasCommand: removed`. [Application extension points](docs/guide/upgrade-v0.8.0.md#application-points).
+- `./module.(*Registry).JobTypeList: removed`. [Application extension points](docs/guide/upgrade-v0.8.0.md#application-points).
+- `./module.(*Registry).JobTypes: removed`. [Application extension points](docs/guide/upgrade-v0.8.0.md#application-points).
+- `./module.(*Registry).MigrationList: removed`. [Application extension points](docs/guide/upgrade-v0.8.0.md#application-points).
+- `./module.(*Registry).Migrations: removed`. [Application extension points](docs/guide/upgrade-v0.8.0.md#application-points).
+- `./module.(*Registry).NotificationTypeList: removed`. [Application extension points](docs/guide/upgrade-v0.8.0.md#application-points).
+- `./module.(*Registry).NotificationTypes: removed`. [Application extension points](docs/guide/upgrade-v0.8.0.md#application-points).
+- `./module.(*Registry).OpenAPI: removed`. [Application extension points](docs/guide/upgrade-v0.8.0.md#application-points).
+- `./module.(*Registry).Routes: removed`. [Application extension points](docs/guide/upgrade-v0.8.0.md#application-points).
+- `./module.(*Registry).ScheduledTaskList: removed`. [Application extension points](docs/guide/upgrade-v0.8.0.md#application-points).
+- `./module.(*Registry).ScheduledTaskOwner: removed`. [Application extension points](docs/guide/upgrade-v0.8.0.md#application-points).
+- `./module.(*Registry).ScheduledTasks: removed`. [Application extension points](docs/guide/upgrade-v0.8.0.md#application-points).
+- `./module.(*Registry).SearchProviderList: removed`. [Application extension points](docs/guide/upgrade-v0.8.0.md#application-points).
+- `./module.(*Registry).SearchProviders: removed`. [Application extension points](docs/guide/upgrade-v0.8.0.md#application-points).
+- `./module.(*Registry).SeederList: removed`. [Application extension points](docs/guide/upgrade-v0.8.0.md#application-points).
+- `./module.(*Registry).Seeders: removed`. [Application extension points](docs/guide/upgrade-v0.8.0.md#application-points).
+- `./module.(*Registry).SettingList: removed`. [Application extension points](docs/guide/upgrade-v0.8.0.md#application-points).
+- `./module.(*Registry).Settings: removed`. [Application extension points](docs/guide/upgrade-v0.8.0.md#application-points).
+- `./module.(*Registry).TenantMigrationList: removed`. [Application extension points](docs/guide/upgrade-v0.8.0.md#application-points).
+- `./module.(*Registry).TenantMigrations: removed`. [Application extension points](docs/guide/upgrade-v0.8.0.md#application-points).
+- `./module.(*Registry).UIDescriptions: removed`. [Application extension points](docs/guide/upgrade-v0.8.0.md#application-points).
+- `./module.(*Registry).UIRoutes: removed`. [Application extension points](docs/guide/upgrade-v0.8.0.md#application-points).
+- `./module.(*Registry).ValidateAPIRoutes: removed`. [Application extension points](docs/guide/upgrade-v0.8.0.md#application-points).
+- `./module.APIError: removed`. [Application extension points](docs/guide/upgrade-v0.8.0.md#application-points).
+- `./module.APIOperation: removed`. [Application extension points](docs/guide/upgrade-v0.8.0.md#application-points).
+- `./module.APIOperationFor: removed`. [Application extension points](docs/guide/upgrade-v0.8.0.md#application-points).
+- `./module.APIOperations: removed`. [Application extension points](docs/guide/upgrade-v0.8.0.md#application-points).
+- `./module.APIParameter: removed`. [Application extension points](docs/guide/upgrade-v0.8.0.md#application-points).
+- `./module.APIResponse: removed`. [Application extension points](docs/guide/upgrade-v0.8.0.md#application-points).
+- `./module.APIRoute: removed`. [Application extension points](docs/guide/upgrade-v0.8.0.md#application-points).
+- `./module.AuditTypes: removed`. [Application extension points](docs/guide/upgrade-v0.8.0.md#application-points).
+- `./module.BodyLimitProvider: removed`. [Application extension points](docs/guide/upgrade-v0.8.0.md#application-points).
+- `./module.Catalogue: removed`. [Application extension points](docs/guide/upgrade-v0.8.0.md#application-points).
+- `./module.Catalogues: removed`. [Application extension points](docs/guide/upgrade-v0.8.0.md#application-points).
+- `./module.Commands: removed`. [Application extension points](docs/guide/upgrade-v0.8.0.md#application-points).
+- `./module.CoreTenantMigrations: removed`. [Application extension points](docs/guide/upgrade-v0.8.0.md#application-points).
+- `./module.EventSubscribers: removed`. [Application extension points](docs/guide/upgrade-v0.8.0.md#application-points).
+- `./module.Features: removed`. [Application extension points](docs/guide/upgrade-v0.8.0.md#application-points).
+- `./module.HasCommand: removed`. [Application extension points](docs/guide/upgrade-v0.8.0.md#application-points).
+- `./module.JobTypes: removed`. [Application extension points](docs/guide/upgrade-v0.8.0.md#application-points).
+- `./module.MiddlewareProvider: removed`. [Application extension points](docs/guide/upgrade-v0.8.0.md#application-points).
+- `./module.Migrations: removed`. [Application extension points](docs/guide/upgrade-v0.8.0.md#application-points).
+- `./module.NotificationTypes: removed`. [Application extension points](docs/guide/upgrade-v0.8.0.md#application-points).
+- `./module.ProbeProvider: removed`. [Application extension points](docs/guide/upgrade-v0.8.0.md#application-points).
+- `./module.Routes: removed`. [Application extension points](docs/guide/upgrade-v0.8.0.md#application-points).
+- `./module.ScheduledTasks: removed`. [Application extension points](docs/guide/upgrade-v0.8.0.md#application-points).
+- `./module.SearchProviders: removed`. [Application extension points](docs/guide/upgrade-v0.8.0.md#application-points).
+- `./module.Seeders: removed`. [Application extension points](docs/guide/upgrade-v0.8.0.md#application-points).
+- `./module.SessionMiddlewareProvider: removed`. [Application extension points](docs/guide/upgrade-v0.8.0.md#application-points).
+- `./module.Settings: removed`. [Application extension points](docs/guide/upgrade-v0.8.0.md#application-points).
+- `./module.SignedEndpointProvider: removed`. [Application extension points](docs/guide/upgrade-v0.8.0.md#application-points).
+- `./module.StaticAssetProvider: removed`. [Application extension points](docs/guide/upgrade-v0.8.0.md#application-points).
+- `./module.TenantMigrations: removed`. [Application extension points](docs/guide/upgrade-v0.8.0.md#application-points).
+- `./module.UIDescriptionProvider: removed`. [Application extension points](docs/guide/upgrade-v0.8.0.md#application-points).
+- `./module.UIDescriptions: removed`. [Application extension points](docs/guide/upgrade-v0.8.0.md#application-points).
+- `./module.UIRoute: removed`. [Application extension points](docs/guide/upgrade-v0.8.0.md#application-points).
+- `./module.UIRoutes: removed`. [Application extension points](docs/guide/upgrade-v0.8.0.md#application-points).
+
+#### Application registry and configuration
+
+- `./console.MakeModule: old is comparable, new is not`. [Application registry and configuration](docs/guide/upgrade-v0.8.0.md#application-registry).
+- `./console.RoutesGenerate: old is comparable, new is not`. [Application registry and configuration](docs/guide/upgrade-v0.8.0.md#application-registry).
+- `./facades.ConfigFor: removed`. [Application registry and configuration](docs/guide/upgrade-v0.8.0.md#application-registry).
+- `./facades.GuardConfigWrites: removed`. [Application registry and configuration](docs/guide/upgrade-v0.8.0.md#application-registry).
+- `./http/featuretest.ModuleInstalled: changed from func(string) bool to func(github.com/goravel/framework/contracts/foundation.Application, string) bool`. [Application registry and configuration](docs/guide/upgrade-v0.8.0.md#application-registry).
+- `./module.(*Registry).ConfigWriteClaim: removed`. [Application registry and configuration](docs/guide/upgrade-v0.8.0.md#application-registry).
+- `./module.(*Registry).Definitions: removed`. [Application registry and configuration](docs/guide/upgrade-v0.8.0.md#application-registry).
+- `./module.(*Registry).Finalize: changed from func(github.com/goravel/framework/contracts/foundation.Application) error to func() error`. [Application registry and configuration](docs/guide/upgrade-v0.8.0.md#application-registry).
+- `./module.(*Registry).ModuleList: removed`. [Application registry and configuration](docs/guide/upgrade-v0.8.0.md#application-registry).
+- `./module.(*Registry).SetDescriptors: removed`. [Application registry and configuration](docs/guide/upgrade-v0.8.0.md#application-registry).
+- `./module.(*Registry).SetModules: removed`. [Application registry and configuration](docs/guide/upgrade-v0.8.0.md#application-registry).
+- `./module.(*Registry).Snapshot: removed`. [Application registry and configuration](docs/guide/upgrade-v0.8.0.md#application-registry).
+- `./module.(*Registry).Validate: removed`. [Application registry and configuration](docs/guide/upgrade-v0.8.0.md#application-registry).
+- `./module.Allows: removed`. [Application registry and configuration](docs/guide/upgrade-v0.8.0.md#application-registry).
+- `./module.CatalogueMetadata: removed`. [Application registry and configuration](docs/guide/upgrade-v0.8.0.md#application-registry).
+- `./module.CatalogueSnapshot: removed`. [Application registry and configuration](docs/guide/upgrade-v0.8.0.md#application-registry).
+- `./module.Collect: removed`. [Application registry and configuration](docs/guide/upgrade-v0.8.0.md#application-registry).
+- `./module.Configurer.Configure: changed from func() to func(github.com/goravel/framework/contracts/config.Config) error`. [Application registry and configuration](docs/guide/upgrade-v0.8.0.md#application-registry).
+- `./module.Contributions: removed`. [Application registry and configuration](docs/guide/upgrade-v0.8.0.md#application-registry).
+- `./module.Current: removed`. [Application registry and configuration](docs/guide/upgrade-v0.8.0.md#application-registry).
+- `./module.Definition: removed`. [Application registry and configuration](docs/guide/upgrade-v0.8.0.md#application-registry).
+- `./module.DescribeModuleBindings: removed`. [Application registry and configuration](docs/guide/upgrade-v0.8.0.md#application-registry).
+- `./module.DescribeModules: removed`. [Application registry and configuration](docs/guide/upgrade-v0.8.0.md#application-registry).
+- `./module.Enabled: removed`. [Application registry and configuration](docs/guide/upgrade-v0.8.0.md#application-registry).
+- `./module.EntitlementsService: removed`. [Application registry and configuration](docs/guide/upgrade-v0.8.0.md#application-registry).
+- `./module.Finalize: removed`. [Application registry and configuration](docs/guide/upgrade-v0.8.0.md#application-registry).
+- `./module.LogContextProvider: removed`. [Application registry and configuration](docs/guide/upgrade-v0.8.0.md#application-registry).
+- `./module.MetadataProvider: removed`. [Application registry and configuration](docs/guide/upgrade-v0.8.0.md#application-registry).
+- `./module.Module.Manifest: added`. [Application registry and configuration](docs/guide/upgrade-v0.8.0.md#application-registry).
+- `./module.Module.Name: removed`. [Application registry and configuration](docs/guide/upgrade-v0.8.0.md#application-registry).
+- `./module.ModuleBindings: removed`. [Application registry and configuration](docs/guide/upgrade-v0.8.0.md#application-registry).
+- `./module.ModuleSnapshot: removed`. [Application registry and configuration](docs/guide/upgrade-v0.8.0.md#application-registry).
+- `./module.New: changed from func(...string) *Registry to func([]byte, ...github.com/goravel/framework/contracts/foundation.ServiceProvider) Module`. [Application registry and configuration](docs/guide/upgrade-v0.8.0.md#application-registry).
+- `./module.PackageManifestProvider: removed`. [Application registry and configuration](docs/guide/upgrade-v0.8.0.md#application-registry).
+- `./module.ProviderSnapshot: removed`. [Application registry and configuration](docs/guide/upgrade-v0.8.0.md#application-registry).
+- `./module.Reset: removed`. [Application registry and configuration](docs/guide/upgrade-v0.8.0.md#application-registry).
+- `./providers.CoreProvider: old is comparable, new is not`. [Application registry and configuration](docs/guide/upgrade-v0.8.0.md#application-registry).
+
+#### Application-specific HTTP and UI
+
+- `./console.WriteRoutes: changed from func(string, []github.com/gorazana/core/module.NamedRoute, bool) ([]string, error) to func(string, map[string]string, []github.com/gorazana/core/module.NamedRoute, bool) ([]string, error)`. [Application-specific HTTP and UI](docs/guide/upgrade-v0.8.0.md#application-http).
+- `./http.BearerCSRF: changed from func(github.com/goravel/framework/contracts/http.Middleware) github.com/goravel/framework/contracts/http.Middleware to func(github.com/goravel/framework/contracts/foundation.Application, github.com/goravel/framework/contracts/http.Middleware, func(method string, pattern string) (public bool, permission string, anyActor bool, found bool, err error)) github.com/goravel/framework/contracts/http.Middleware`. [Application-specific HTTP and UI](docs/guide/upgrade-v0.8.0.md#application-http).
+- `./http.BrandIconFS: changed from func(string, []string) (net/http.FileSystem, error) to func(string, []string, map[string]string) (net/http.FileSystem, error)`. [Application-specific HTTP and UI](docs/guide/upgrade-v0.8.0.md#application-http).
+- `./http.BrandIconFSWithResources: changed from func(string, string, []string) (net/http.FileSystem, error) to func(string, string, []string, map[string]string) (net/http.FileSystem, error)`. [Application-specific HTTP and UI](docs/guide/upgrade-v0.8.0.md#application-http).
+- `./http.BrandIconFiles: changed from func(string, []string) (map[string][]byte, error) to func(string, []string, map[string]string) (map[string][]byte, error)`. [Application-specific HTTP and UI](docs/guide/upgrade-v0.8.0.md#application-http).
+- `./http.HomeAbility: value changed from "access.dashboard.view" to "core.home.view"`. [Application-specific HTTP and UI](docs/guide/upgrade-v0.8.0.md#application-http).
+- `./http.ModuleRoutes: changed from func() github.com/goravel/framework/contracts/http.Middleware to func(github.com/goravel/framework/contracts/foundation.Application) github.com/goravel/framework/contracts/http.Middleware`. [Application-specific HTTP and UI](docs/guide/upgrade-v0.8.0.md#application-http).
+- `./http.RequireFeature: changed from func(string) github.com/goravel/framework/contracts/http.Middleware to func(github.com/goravel/framework/contracts/foundation.Application, string) github.com/goravel/framework/contracts/http.Middleware`. [Application-specific HTTP and UI](docs/guide/upgrade-v0.8.0.md#application-http).
+- `./http.ShowHostTenantOn: changed from func(...string) to func(github.com/goravel/framework/contracts/foundation.Application, ...string) error`. [Application-specific HTTP and UI](docs/guide/upgrade-v0.8.0.md#application-http).
+- `./http/pipeline.Install: changed from func(github.com/goravel/framework/contracts/foundation/configuration.Middleware, github.com/gorazana/core/module.Contributions) to func(github.com/goravel/framework/contracts/foundation.Application, github.com/goravel/framework/contracts/foundation/configuration.Middleware) error`. [Application-specific HTTP and UI](docs/guide/upgrade-v0.8.0.md#application-http).
+- `./module.(*Registry).ClientRoutes: removed`. [Application-specific HTTP and UI](docs/guide/upgrade-v0.8.0.md#application-http).
+- `./module.(*Registry).CollectUIDescriptions: removed`. [Application-specific HTTP and UI](docs/guide/upgrade-v0.8.0.md#application-http).
+- `./module.(*Registry).NamedRoute: changed from func(string) (NamedRoute, bool) to func(string) (NamedRoute, error)`. [Application-specific HTTP and UI](docs/guide/upgrade-v0.8.0.md#application-http).
+- `./module.(*Registry).NamedRoutes: changed from func() []NamedRoute to func() ([]NamedRoute, error)`. [Application-specific HTTP and UI](docs/guide/upgrade-v0.8.0.md#application-http).
+- `./module.(*Registry).RegisterRoutes: removed`. [Application-specific HTTP and UI](docs/guide/upgrade-v0.8.0.md#application-http).
+- `./module.(*Registry).RouteOwner: changed from func(string) string to func(string, string) (string, error)`. [Application-specific HTTP and UI](docs/guide/upgrade-v0.8.0.md#application-http).
+- `./module.(*Registry).UIInputs: removed`. [Application-specific HTTP and UI](docs/guide/upgrade-v0.8.0.md#application-http).
+- `./module.(*Registry).ValidateWorkspaceApp: removed`. [Application-specific HTTP and UI](docs/guide/upgrade-v0.8.0.md#application-http).
+- `./module.ClientRoutes: removed`. [Application-specific HTTP and UI](docs/guide/upgrade-v0.8.0.md#application-http).
+- `./module.NamedRoutes: removed`. [Application-specific HTTP and UI](docs/guide/upgrade-v0.8.0.md#application-http).
+- `./module.OwnerOf: removed`. [Application-specific HTTP and UI](docs/guide/upgrade-v0.8.0.md#application-http).
+- `./module.RegisterRoutes: removed`. [Application-specific HTTP and UI](docs/guide/upgrade-v0.8.0.md#application-http).
+- `./module.RouteModule: removed`. [Application-specific HTTP and UI](docs/guide/upgrade-v0.8.0.md#application-http).
+- `./module.RouteSnapshot: removed`. [Application-specific HTTP and UI](docs/guide/upgrade-v0.8.0.md#application-http).
+- `./module.UIInputs: removed`. [Application-specific HTTP and UI](docs/guide/upgrade-v0.8.0.md#application-http).
+- `./module.URL: removed`. [Application-specific HTTP and UI](docs/guide/upgrade-v0.8.0.md#application-http).
+- `./module.URLWithQuery: removed`. [Application-specific HTTP and UI](docs/guide/upgrade-v0.8.0.md#application-http).
+- `./module.ValidateOwnedRoutePath: removed`. [Application-specific HTTP and UI](docs/guide/upgrade-v0.8.0.md#application-http).
+- `./routes.Web: changed from func() to func(github.com/goravel/framework/contracts/foundation.Application, github.com/goravel/framework/contracts/route.Router, map[string]string) error`. [Application-specific HTTP and UI](docs/guide/upgrade-v0.8.0.md#application-http).
+- `./uihttp.(*Adapter).Compile: changed from func(*github.com/gorazana/core/module.Registry) error to func() error`. [Application-specific HTTP and UI](docs/guide/upgrade-v0.8.0.md#application-http).
+- `./uihttp.Configure: changed from func(Configuration) error to func(github.com/goravel/framework/contracts/foundation.Application, Configuration) error`. [Application-specific HTTP and UI](docs/guide/upgrade-v0.8.0.md#application-http).
+- `./uihttp.Current: removed`. [Application-specific HTTP and UI](docs/guide/upgrade-v0.8.0.md#application-http).
+- `./uihttp.Finalize: changed from func() error to func(github.com/goravel/framework/contracts/foundation.Application) error`. [Application-specific HTTP and UI](docs/guide/upgrade-v0.8.0.md#application-http).
+- `./uihttp.New: changed from func(Configuration) (*Adapter, error) to func(github.com/goravel/framework/contracts/foundation.Application, Configuration) (*Adapter, error)`. [Application-specific HTTP and UI](docs/guide/upgrade-v0.8.0.md#application-http).
+- `./uihttp.Reset: removed`. [Application-specific HTTP and UI](docs/guide/upgrade-v0.8.0.md#application-http).
+- `./workspace.PlaceholderAbility: value changed from "access.dashboard.view" to "core.home.view"`. [Application-specific HTTP and UI](docs/guide/upgrade-v0.8.0.md#application-http).
+- `./workspace/http/controllers.NewWorkspaceController: changed from func(*github.com/gorazana/core/workspace/usecases.Workspace) *WorkspaceController to func(github.com/goravel/framework/contracts/foundation.Application, *github.com/gorazana/core/workspace/usecases.Workspace) *WorkspaceController`. [Application-specific HTTP and UI](docs/guide/upgrade-v0.8.0.md#application-http).
+- `./workspace/providers.Routes: changed from func() to func(github.com/goravel/framework/contracts/foundation.Application, github.com/goravel/framework/contracts/route.Router) error`. [Application-specific HTTP and UI](docs/guide/upgrade-v0.8.0.md#application-http).
+
+#### Canonical setting values
+
+- `./brand.Normalise: removed`. [Canonical setting values](docs/guide/upgrade-v0.8.0.md#setting-values).
+- `./brand.TokenDefinition: changed from func() github.com/gorazana/core/contracts.SettingDefinition to func() github.com/gorazana/core/contracts/settings.Definition`. [Canonical setting values](docs/guide/upgrade-v0.8.0.md#setting-values).
+
+#### Custom fields
+
+- `./module.(*Registry).CustomFieldTarget: removed`. [Custom fields](docs/guide/upgrade-v0.8.0.md#custom-fields).
+- `./module.(*Registry).CustomFieldTargets: removed`. [Custom fields](docs/guide/upgrade-v0.8.0.md#custom-fields).
+- `./module.(*Registry).CustomFields: removed`. [Custom fields](docs/guide/upgrade-v0.8.0.md#custom-fields).
+- `./module.(*Registry).RuleFactReader: removed`. [Custom fields](docs/guide/upgrade-v0.8.0.md#custom-fields).
+- `./module.(*Registry).RuleFacts: removed`. [Custom fields](docs/guide/upgrade-v0.8.0.md#custom-fields).
+- `./module.CustomFields: removed`. [Custom fields](docs/guide/upgrade-v0.8.0.md#custom-fields).
+- `./module.RuleFactReader: removed`. [Custom fields](docs/guide/upgrade-v0.8.0.md#custom-fields).
+- `./module.RuleFactSource: removed`. [Custom fields](docs/guide/upgrade-v0.8.0.md#custom-fields).
+- `./module.RuleFacts: removed`. [Custom fields](docs/guide/upgrade-v0.8.0.md#custom-fields).
+
+#### Help content
+
+- `./contracts.ErrHelpCheckUnauthorized: removed`. [Help content](docs/guide/upgrade-v0.8.0.md#help-content).
+- `./contracts.HelpActor: removed`. [Help content](docs/guide/upgrade-v0.8.0.md#help-content).
+- `./contracts.HelpArticle: removed`. [Help content](docs/guide/upgrade-v0.8.0.md#help-content).
+- `./contracts.HelpAudience: removed`. [Help content](docs/guide/upgrade-v0.8.0.md#help-content).
+- `./contracts.HelpDefinitions: removed`. [Help content](docs/guide/upgrade-v0.8.0.md#help-content).
+- `./contracts.HelpGuide: removed`. [Help content](docs/guide/upgrade-v0.8.0.md#help-content).
+- `./contracts.HelpMember: removed`. [Help content](docs/guide/upgrade-v0.8.0.md#help-content).
+- `./contracts.HelpPlatformOperator: removed`. [Help content](docs/guide/upgrade-v0.8.0.md#help-content).
+- `./contracts.HelpReader: removed`. [Help content](docs/guide/upgrade-v0.8.0.md#help-content).
+- `./contracts.HelpReaderBinding: removed`. [Help content](docs/guide/upgrade-v0.8.0.md#help-content).
+- `./contracts.HelpRealmAny: removed`. [Help content](docs/guide/upgrade-v0.8.0.md#help-content).
+- `./contracts.HelpRealmPlatform: removed`. [Help content](docs/guide/upgrade-v0.8.0.md#help-content).
+- `./contracts.HelpRealmTenant: removed`. [Help content](docs/guide/upgrade-v0.8.0.md#help-content).
+- `./contracts.HelpRegistry: removed`. [Help content](docs/guide/upgrade-v0.8.0.md#help-content).
+- `./contracts.HelpRegistryBinding: removed`. [Help content](docs/guide/upgrade-v0.8.0.md#help-content).
+- `./contracts.HelpStep: removed`. [Help content](docs/guide/upgrade-v0.8.0.md#help-content).
+- `./contracts.HelpTask: removed`. [Help content](docs/guide/upgrade-v0.8.0.md#help-content).
+- `./contracts.HelpTenantAdmin: removed`. [Help content](docs/guide/upgrade-v0.8.0.md#help-content).
+- `./contracts.HelpTenantOwnerStatus: removed`. [Help content](docs/guide/upgrade-v0.8.0.md#help-content).
+- `./contracts.HelpTenantOwnerStatusBinding: removed`. [Help content](docs/guide/upgrade-v0.8.0.md#help-content).
+- `./contracts.NewHelpActor: removed`. [Help content](docs/guide/upgrade-v0.8.0.md#help-content).
+- `./http.HelpArticleView.Feedback: removed`. [Help content](docs/guide/upgrade-v0.8.0.md#help-content).
+- `./http.HelpArticleView.Guides: removed`. [Help content](docs/guide/upgrade-v0.8.0.md#help-content).
+- `./http.HelpArticleView.Summary: removed`. [Help content](docs/guide/upgrade-v0.8.0.md#help-content).
+- `./http.HelpChecklistView: removed`. [Help content](docs/guide/upgrade-v0.8.0.md#help-content).
+- `./http.HelpGuideView: removed`. [Help content](docs/guide/upgrade-v0.8.0.md#help-content).
+- `./http.HelpProgressView: removed`. [Help content](docs/guide/upgrade-v0.8.0.md#help-content).
+- `./http.HelpSearchResult.Summary: removed`. [Help content](docs/guide/upgrade-v0.8.0.md#help-content).
+- `./http.HelpStepView: removed`. [Help content](docs/guide/upgrade-v0.8.0.md#help-content).
+- `./http.HelpTaskView: removed`. [Help content](docs/guide/upgrade-v0.8.0.md#help-content).
+- `./module.(*Registry).Help: removed`. [Help content](docs/guide/upgrade-v0.8.0.md#help-content).
+- `./module.(*Registry).HelpDefinitions: removed`. [Help content](docs/guide/upgrade-v0.8.0.md#help-content).
+- `./module.(*Registry).OwnedHelpRegistry: removed`. [Help content](docs/guide/upgrade-v0.8.0.md#help-content).
+- `./module.Help: removed`. [Help content](docs/guide/upgrade-v0.8.0.md#help-content).
+
+#### Installation and demo data
+
+- `./module.(*Registry).DemoTasks: removed`. [Installation and demo data](docs/guide/upgrade-v0.8.0.md#installation-and-demo-data).
+- `./module.AccountSeeds: removed`. [Installation and demo data](docs/guide/upgrade-v0.8.0.md#installation-and-demo-data).
+- `./module.CatalogueSeeds: removed`. [Installation and demo data](docs/guide/upgrade-v0.8.0.md#installation-and-demo-data).
+- `./module.DemoSeeder: removed`. [Installation and demo data](docs/guide/upgrade-v0.8.0.md#installation-and-demo-data).
+- `./module.DemoSeeds: removed`. [Installation and demo data](docs/guide/upgrade-v0.8.0.md#installation-and-demo-data).
+- `./module.DemoTask: removed`. [Installation and demo data](docs/guide/upgrade-v0.8.0.md#installation-and-demo-data).
+- `./module.EntrySeeds: removed`. [Installation and demo data](docs/guide/upgrade-v0.8.0.md#installation-and-demo-data).
+- `./module.FeatureMigrations: removed`. [Installation and demo data](docs/guide/upgrade-v0.8.0.md#installation-and-demo-data).
+- `./module.IdentityMigrations: removed`. [Installation and demo data](docs/guide/upgrade-v0.8.0.md#installation-and-demo-data).
+- `./module.InfrastructureMigrations: removed`. [Installation and demo data](docs/guide/upgrade-v0.8.0.md#installation-and-demo-data).
+- `./module.MigrationPhase: removed`. [Installation and demo data](docs/guide/upgrade-v0.8.0.md#installation-and-demo-data).
+- `./module.MigrationSnapshot: removed`. [Installation and demo data](docs/guide/upgrade-v0.8.0.md#installation-and-demo-data).
+- `./module.SeedPhase: removed`. [Installation and demo data](docs/guide/upgrade-v0.8.0.md#installation-and-demo-data).
+- `./module.SeederSnapshot: removed`. [Installation and demo data](docs/guide/upgrade-v0.8.0.md#installation-and-demo-data).
+- `./module.TenantMigrationSnapshot: removed`. [Installation and demo data](docs/guide/upgrade-v0.8.0.md#installation-and-demo-data).
+- `./module.WorkspaceMigrations: removed`. [Installation and demo data](docs/guide/upgrade-v0.8.0.md#installation-and-demo-data).
+- `./workspace/database/migrations/tenant.CreateTenantWorkspacePreferences: changed from func() github.com/gorazana/core/contracts.TenantMigration to func() github.com/gorazana/core/database.ScopedMigration`. [Installation and demo data](docs/guide/upgrade-v0.8.0.md#installation-and-demo-data).
+- `./workspace/database/migrations/tenant.CreateTenantWorkspaceSettings: changed from func() github.com/gorazana/core/contracts.TenantMigration to func() github.com/gorazana/core/database.ScopedMigration`. [Installation and demo data](docs/guide/upgrade-v0.8.0.md#installation-and-demo-data).
+- `./workspace/database/migrations/tenant.DetachTenantWorkspaceAccounts: changed from func() github.com/gorazana/core/contracts.TenantMigration to func() github.com/gorazana/core/database.ScopedMigration`. [Installation and demo data](docs/guide/upgrade-v0.8.0.md#installation-and-demo-data).
+
+#### People
+
+- `./module.AutoAccounts: removed`. [People](docs/guide/upgrade-v0.8.0.md#people).
+- `./module.GrantableRoleKeys: removed`. [People](docs/guide/upgrade-v0.8.0.md#people).
+- `./module.InviteAutomatically: removed`. [People](docs/guide/upgrade-v0.8.0.md#people).
+
+#### People and Payroll contracts and tests
+
+- `./module.(*Registry).PayrollPackReader: removed`. [People and Payroll contracts and tests](docs/guide/upgrade-v0.8.0.md#people-and-payroll-contracts-and-tests).
+- `./module.(*Registry).PayrollPacks: removed`. [People and Payroll contracts and tests](docs/guide/upgrade-v0.8.0.md#people-and-payroll-contracts-and-tests).
+- `./module.ErrNoPayrollRules: removed`. [People and Payroll contracts and tests](docs/guide/upgrade-v0.8.0.md#people-and-payroll-contracts-and-tests).
+- `./module.PayrollPacks: removed`. [People and Payroll contracts and tests](docs/guide/upgrade-v0.8.0.md#people-and-payroll-contracts-and-tests).
+- `./module.PayrollRulesFor: removed`. [People and Payroll contracts and tests](docs/guide/upgrade-v0.8.0.md#people-and-payroll-contracts-and-tests).
+
+#### Permission availability
+
+- `./authz.RegisterPermissions: changed from func(github.com/goravel/framework/contracts/auth/access.Gate, []github.com/gorazana/core/contracts.PermissionDefinition, func(context.Context) (uint, error), github.com/gorazana/core/contracts.PermissionChecker, github.com/goravel/framework/contracts/log.Log) to func(github.com/goravel/framework/contracts/foundation.Application, github.com/goravel/framework/contracts/auth/access.Gate, string, []github.com/gorazana/core/contracts/security.Permission, func(context.Context) (uint, error), github.com/gorazana/core/contracts.PermissionChecker, github.com/goravel/framework/contracts/log.Log) error`. [Permission availability](docs/guide/upgrade-v0.8.0.md#permission-availability).
+- `./authz.SeedPermissions: changed from func([]github.com/gorazana/core/contracts.PermissionDefinition) error to func(string, []github.com/gorazana/core/contracts/security.Permission) error`. [Permission availability](docs/guide/upgrade-v0.8.0.md#permission-availability).
+- `./contracts.APIPermissionCatalogue.Available: changed from func(context.Context, uint) ([]PermissionDefinition, error) to func(context.Context, uint) ([]github.com/gorazana/core/contracts/security.Permission, error)`. [Permission availability](docs/guide/upgrade-v0.8.0.md#permission-availability).
+- `./contracts.LandlordPermissionCatalogue.SeedLandlordPermissions: changed from func(context.Context, []PermissionDefinition) error to func(context.Context, string, []github.com/gorazana/core/contracts/security.Permission) error`. [Permission availability](docs/guide/upgrade-v0.8.0.md#permission-availability).
+- `./contracts.PermissionDefinition: removed`. [Permission availability](docs/guide/upgrade-v0.8.0.md#permission-availability).
+- `./contracts.PermissionDirectory.Installed: changed from func(context.Context) ([]PermissionDefinition, error) to func(context.Context) ([]github.com/gorazana/core/contracts/security.Permission, error)`. [Permission availability](docs/guide/upgrade-v0.8.0.md#permission-availability).
+- `./contracts.RolePresetDefinition: removed`. [Permission availability](docs/guide/upgrade-v0.8.0.md#permission-availability).
+- `./contracts.TenantPermissionInstaller.Install: changed from func(context.Context, []PermissionDefinition, bool) (int, error) to func(context.Context, []github.com/gorazana/core/contracts/security.Permission, bool) (int, error)`. [Permission availability](docs/guide/upgrade-v0.8.0.md#permission-availability).
+- `./module.(*Registry).ObservePermissions: removed`. [Permission availability](docs/guide/upgrade-v0.8.0.md#permission-availability).
+- `./module.(*Registry).RegisteredPermission: removed`. [Permission availability](docs/guide/upgrade-v0.8.0.md#permission-availability).
+- `./module.(*Registry).RolePresetList: removed`. [Permission availability](docs/guide/upgrade-v0.8.0.md#permission-availability).
+- `./module.(*Registry).RolePresets: removed`. [Permission availability](docs/guide/upgrade-v0.8.0.md#permission-availability).
+- `./module.(*Registry).TenantPermissionList: removed`. [Permission availability](docs/guide/upgrade-v0.8.0.md#permission-availability).
+- `./module.(*Registry).TenantPermissions: removed`. [Permission availability](docs/guide/upgrade-v0.8.0.md#permission-availability).
+- `./module.RolePresets: removed`. [Permission availability](docs/guide/upgrade-v0.8.0.md#permission-availability).
+- `./module.TenantPermissions: removed`. [Permission availability](docs/guide/upgrade-v0.8.0.md#permission-availability).
+- `./testbench/standins.(*Identity).Install: changed from func(context.Context, []github.com/gorazana/core/contracts.PermissionDefinition, bool) (int, error) to func(context.Context, []github.com/gorazana/core/contracts/security.Permission, bool) (int, error)`. [Permission availability](docs/guide/upgrade-v0.8.0.md#permission-availability).
+- `./testbench/standins.(*Identity).SeedLandlordPermissions: changed from func(context.Context, []github.com/gorazana/core/contracts.PermissionDefinition) error to func(context.Context, string, []github.com/gorazana/core/contracts/security.Permission) error`. [Permission availability](docs/guide/upgrade-v0.8.0.md#permission-availability).
+
+#### Pipelines
+
+- `./module.(*Registry).ConversionTargetReader: removed`. [Pipelines](docs/guide/upgrade-v0.8.0.md#pipelines).
+- `./module.(*Registry).ConversionTargets: removed`. [Pipelines](docs/guide/upgrade-v0.8.0.md#pipelines).
+- `./module.ConversionTargets: removed`. [Pipelines](docs/guide/upgrade-v0.8.0.md#pipelines).
+
+#### Removed import paths
+
+- `./contracts.FilePolicy: removed`. [Removed import paths](docs/guide/upgrade-v0.8.0.md#removed-import-paths).
+- `./contracts.NotificationResolver: removed`. [Removed import paths](docs/guide/upgrade-v0.8.0.md#removed-import-paths).
+- `./contracts.SequenceDefinition: removed`. [Removed import paths](docs/guide/upgrade-v0.8.0.md#removed-import-paths).
+- `./module.(*Registry).FilePolicies: removed`. [Removed import paths](docs/guide/upgrade-v0.8.0.md#removed-import-paths).
+- `./module.(*Registry).FilePolicyList: removed`. [Removed import paths](docs/guide/upgrade-v0.8.0.md#removed-import-paths).
+- `./module.(*Registry).NotificationResolverList: removed`. [Removed import paths](docs/guide/upgrade-v0.8.0.md#removed-import-paths).
+- `./module.(*Registry).NotificationResolvers: removed`. [Removed import paths](docs/guide/upgrade-v0.8.0.md#removed-import-paths).
+- `./module.(*Registry).SequenceList: removed`. [Removed import paths](docs/guide/upgrade-v0.8.0.md#removed-import-paths).
+- `./module.(*Registry).Sequences: removed`. [Removed import paths](docs/guide/upgrade-v0.8.0.md#removed-import-paths).
+- `./module.FilePolicies: removed`. [Removed import paths](docs/guide/upgrade-v0.8.0.md#removed-import-paths).
+- `./module.NotificationResolvers: removed`. [Removed import paths](docs/guide/upgrade-v0.8.0.md#removed-import-paths).
+- `./module.Sequences: removed`. [Removed import paths](docs/guide/upgrade-v0.8.0.md#removed-import-paths).
+
+#### Retained storage and purging
+
+- `./console.RetiredPurgeTarget: changed from func(github.com/gorazana/core/module.RetiredModule) github.com/gorazana/core/console/moduletools/purge.Target to func(string, github.com/gorazana/core/console/moduletools/catalogue.RetiredModule) github.com/gorazana/core/console/moduletools/purge.Target`. [Retained storage and purging](docs/guide/upgrade-v0.8.0.md#retained-storage).
+- `./console/moduletools/catalogue.PurgedTables: removed`. [Retained storage and purging](docs/guide/upgrade-v0.8.0.md#retained-storage).
+- `./console/moduletools/catalogue.RetiredModules: removed`. [Retained storage and purging](docs/guide/upgrade-v0.8.0.md#retained-storage).
+- `./console/moduletools/moduleops.LiveModule: removed`. [Retained storage and purging](docs/guide/upgrade-v0.8.0.md#retained-storage).
+- `./console/moduletools/moduleops.RemoveDeps.Live: removed`. [Retained storage and purging](docs/guide/upgrade-v0.8.0.md#retained-storage).
+- `./console/moduletools/moduleops.Toolchain.Observe: added`. [Retained storage and purging](docs/guide/upgrade-v0.8.0.md#retained-storage).
+- `./console/moduletools/purge.Dependencies.Handlers: removed`. [Retained storage and purging](docs/guide/upgrade-v0.8.0.md#retained-storage).
+- `./console/moduletools/purge.Dependencies.Tenants: changed from github.com/gorazana/core/contracts.TenantModulePurges to github.com/gorazana/core/contracts/tenancy.StorePurges`. [Retained storage and purging](docs/guide/upgrade-v0.8.0.md#retained-storage).
+- `./contracts.ModulePurge: removed`. [Retained storage and purging](docs/guide/upgrade-v0.8.0.md#retained-storage).
+- `./contracts.ModulePurger: removed`. [Retained storage and purging](docs/guide/upgrade-v0.8.0.md#retained-storage).
+- `./contracts.TenantModulePurges: removed`. [Retained storage and purging](docs/guide/upgrade-v0.8.0.md#retained-storage).
+- `./contracts.TenantModulePurgesBinding: removed`. [Retained storage and purging](docs/guide/upgrade-v0.8.0.md#retained-storage).
+- `./contracts.TenantPurgeReport: removed`. [Retained storage and purging](docs/guide/upgrade-v0.8.0.md#retained-storage).
+- `./contracts.TenantPurgeStore: removed`. [Retained storage and purging](docs/guide/upgrade-v0.8.0.md#retained-storage).
+- `./contracts.TenantPurgeTenant: removed`. [Retained storage and purging](docs/guide/upgrade-v0.8.0.md#retained-storage).
+- `./database.OwnedApp: changed from func(string, github.com/gorazana/core/contracts.ModulePurge) (string, []any) to func(string, github.com/gorazana/core/module.PurgeRequest) (string, []any)`. [Retained storage and purging](docs/guide/upgrade-v0.8.0.md#retained-storage).
+- `./database.OwnedBy: changed from func(string, github.com/gorazana/core/contracts.ModulePurge) (string, []any) to func(string, github.com/gorazana/core/module.PurgeRequest) (string, []any)`. [Retained storage and purging](docs/guide/upgrade-v0.8.0.md#retained-storage).
+- `./database.PurgeLandlordTable: changed from func(func() github.com/goravel/framework/contracts/database/orm.Query, string, any, github.com/gorazana/core/contracts.ModulePurge, bool) (int64, error) to func(func() github.com/goravel/framework/contracts/database/orm.Query, string, any, github.com/gorazana/core/module.PurgeRequest) (int64, error)`. [Retained storage and purging](docs/guide/upgrade-v0.8.0.md#retained-storage).
+- `./database.PurgeTenantTable: changed from func(TenantDB, string, TenantOwned, github.com/gorazana/core/contracts.ModulePurge, bool) (int64, error) to func(TenantDB, string, TenantOwned, github.com/gorazana/core/module.PurgeRequest) (int64, error)`. [Retained storage and purging](docs/guide/upgrade-v0.8.0.md#retained-storage).
+- `./module.(*Registry).CoreLandlordTables: removed`. [Retained storage and purging](docs/guide/upgrade-v0.8.0.md#retained-storage).
+- `./module.(*Registry).LandlordTableList: removed`. [Retained storage and purging](docs/guide/upgrade-v0.8.0.md#retained-storage).
+- `./module.(*Registry).LandlordTables: removed`. [Retained storage and purging](docs/guide/upgrade-v0.8.0.md#retained-storage).
+- `./module.(*Registry).OwnedNames: removed`. [Retained storage and purging](docs/guide/upgrade-v0.8.0.md#retained-storage).
+- `./module.(*Registry).PurgeHandlerList: removed`. [Retained storage and purging](docs/guide/upgrade-v0.8.0.md#retained-storage).
+- `./module.(*Registry).PurgeHandlers: removed`. [Retained storage and purging](docs/guide/upgrade-v0.8.0.md#retained-storage).
+- `./module.(*Registry).PurgedTables: removed`. [Retained storage and purging](docs/guide/upgrade-v0.8.0.md#retained-storage).
+- `./module.(*Registry).PurgedTenantTables: removed`. [Retained storage and purging](docs/guide/upgrade-v0.8.0.md#retained-storage).
+- `./module.(*Registry).RegisteredNames: removed`. [Retained storage and purging](docs/guide/upgrade-v0.8.0.md#retained-storage).
+- `./module.(*Registry).RetiredLandlordTables: removed`. [Retained storage and purging](docs/guide/upgrade-v0.8.0.md#retained-storage).
+- `./module.(*Registry).RetiredModuleList: removed`. [Retained storage and purging](docs/guide/upgrade-v0.8.0.md#retained-storage).
+- `./module.(*Registry).RetiredTables: removed`. [Retained storage and purging](docs/guide/upgrade-v0.8.0.md#retained-storage).
+- `./module.(*Registry).RetiredTenantTables: removed`. [Retained storage and purging](docs/guide/upgrade-v0.8.0.md#retained-storage).
+- `./module.CoreLandlordTableNames: removed`. [Retained storage and purging](docs/guide/upgrade-v0.8.0.md#retained-storage).
+- `./module.CoreTenantTableNames: removed`. [Retained storage and purging](docs/guide/upgrade-v0.8.0.md#retained-storage).
+- `./module.LandlordTables: removed`. [Retained storage and purging](docs/guide/upgrade-v0.8.0.md#retained-storage).
+- `./module.PurgeHandler: removed`. [Retained storage and purging](docs/guide/upgrade-v0.8.0.md#retained-storage).
+- `./module.PurgeHandlers: removed`. [Retained storage and purging](docs/guide/upgrade-v0.8.0.md#retained-storage).
+- `./module.RetainedTableProvider: removed`. [Retained storage and purging](docs/guide/upgrade-v0.8.0.md#retained-storage).
+- `./module.RetiredModule: removed`. [Retained storage and purging](docs/guide/upgrade-v0.8.0.md#retained-storage).
+- `./module.RetiredNames: removed`. [Retained storage and purging](docs/guide/upgrade-v0.8.0.md#retained-storage).
+- `./module.RetiredTables: removed`. [Retained storage and purging](docs/guide/upgrade-v0.8.0.md#retained-storage).
+- `./workspace/database/repositories.PurgeMemberApps: changed from func(context.Context, github.com/gorazana/core/contracts.ModulePurge, bool) (int64, error) to func(context.Context, github.com/gorazana/core/module.PurgeRequest) (int64, error)`. [Retained storage and purging](docs/guide/upgrade-v0.8.0.md#retained-storage).
+- `./workspace/database/repositories.PurgePlatformApps: changed from func(context.Context, github.com/gorazana/core/contracts.ModulePurge, bool) (int64, error) to func(context.Context, github.com/gorazana/core/module.PurgeRequest) (int64, error)`. [Retained storage and purging](docs/guide/upgrade-v0.8.0.md#retained-storage).
+
+#### Schema-2 package selection
+
+- `./console/moduletools/catalogue.Index.Closure: removed`. [Schema-2 package selection](docs/guide/upgrade-v0.8.0.md#schema-2-selection).
+- `./console/moduletools/catalogue.IndexEntry.Area: removed`. [Schema-2 package selection](docs/guide/upgrade-v0.8.0.md#schema-2-selection).
+- `./console/moduletools/catalogue.IndexEntry.Enhances: removed`. [Schema-2 package selection](docs/guide/upgrade-v0.8.0.md#schema-2-selection).
+- `./console/moduletools/catalogue.IndexEntry.Requires: removed`. [Schema-2 package selection](docs/guide/upgrade-v0.8.0.md#schema-2-selection).
+- `./console/moduletools/catalogue.ProfileModule.Area: removed`. [Schema-2 package selection](docs/guide/upgrade-v0.8.0.md#schema-2-selection).
+- `./console/moduletools/catalogue.SourceCheckOptions: changed from func(string) (ManifestCheckOptions, []Diagnostic) to func(context.Context, string, *github.com/gorazana/core/module/manifest.Manifest) (ManifestCheckOptions, []Diagnostic)`. [Schema-2 package selection](docs/guide/upgrade-v0.8.0.md#schema-2-selection).
+- `./console/moduletools/catalogue.Suggestion.Area: removed`. [Schema-2 package selection](docs/guide/upgrade-v0.8.0.md#schema-2-selection).
+- `./console/moduletools/moduleops.AddOptions.WithEnhancements: removed`. [Schema-2 package selection](docs/guide/upgrade-v0.8.0.md#schema-2-selection).
+- `./console/moduletools/scaffold.AddComposition: changed from func([]byte, string, string, []string) ([]byte, error) to func([]byte, string, string) ([]byte, error)`. [Schema-2 package selection](docs/guide/upgrade-v0.8.0.md#schema-2-selection).
+- `./console/moduletools/scaffold.CorePath: removed`. [Schema-2 package selection](docs/guide/upgrade-v0.8.0.md#schema-2-selection).
+- `./console/moduletools/scaffold.Generate: changed from func(context.Context, string, string, string, func(context.Context, string) error) error to func(context.Context, string, map[string]string, string, string, func(context.Context, string) error) error`. [Schema-2 package selection](docs/guide/upgrade-v0.8.0.md#schema-2-selection).
+- `./console/moduletools/setup.(*Selection).Dependents: removed`. [Schema-2 package selection](docs/guide/upgrade-v0.8.0.md#schema-2-selection).
+- `./console/moduletools/setup.BaseKeys: removed`. [Schema-2 package selection](docs/guide/upgrade-v0.8.0.md#schema-2-selection).
+- `./console/moduletools/setup.CheckModuleSelection: removed`. [Schema-2 package selection](docs/guide/upgrade-v0.8.0.md#schema-2-selection).
+- `./console/moduletools/setup.Host.CheckModules: changed from func(ModulePlan) []string to func(ModulePlan) ([]string, []string)`. [Schema-2 package selection](docs/guide/upgrade-v0.8.0.md#schema-2-selection).
+- `./console/moduletools/setup.ModuleOffer.Area: removed`. [Schema-2 package selection](docs/guide/upgrade-v0.8.0.md#schema-2-selection).
+- `./console/moduletools/setup.ModuleOffer.DefaultGroup: removed`. [Schema-2 package selection](docs/guide/upgrade-v0.8.0.md#schema-2-selection).
+- `./console/moduletools/setup.ModuleOffer.Demo: removed`. [Schema-2 package selection](docs/guide/upgrade-v0.8.0.md#schema-2-selection).
+- `./console/moduletools/setup.ModulePlan.Demo: removed`. [Schema-2 package selection](docs/guide/upgrade-v0.8.0.md#schema-2-selection).
+- `./console/moduletools/setup.StarterVersion: removed`. [Schema-2 package selection](docs/guide/upgrade-v0.8.0.md#schema-2-selection).
+- `./console/moduletools/setup.System.CheckModules: changed from func(ModulePlan) []string to func(ModulePlan) ([]string, []string)`. [Schema-2 package selection](docs/guide/upgrade-v0.8.0.md#schema-2-selection).
+- `./module.Base: removed`. [Schema-2 package selection](docs/guide/upgrade-v0.8.0.md#schema-2-selection).
+- `./module.Directories: removed`. [Schema-2 package selection](docs/guide/upgrade-v0.8.0.md#schema-2-selection).
+- `./module.DirectoriesWithExamples: removed`. [Schema-2 package selection](docs/guide/upgrade-v0.8.0.md#schema-2-selection).
+- `./module.EnvironmentVariable: removed`. [Schema-2 package selection](docs/guide/upgrade-v0.8.0.md#schema-2-selection).
+- `./module.ExamplesGroup: removed`. [Schema-2 package selection](docs/guide/upgrade-v0.8.0.md#schema-2-selection).
+- `./module.Kernel: removed`. [Schema-2 package selection](docs/guide/upgrade-v0.8.0.md#schema-2-selection).
+- `./module.NamePattern: removed`. [Schema-2 package selection](docs/guide/upgrade-v0.8.0.md#schema-2-selection).
+- `./module.NameRules: removed`. [Schema-2 package selection](docs/guide/upgrade-v0.8.0.md#schema-2-selection).
+- `./module.NamingRules: removed`. [Schema-2 package selection](docs/guide/upgrade-v0.8.0.md#schema-2-selection).
+- `./module.ReservedNames: removed`. [Schema-2 package selection](docs/guide/upgrade-v0.8.0.md#schema-2-selection).
+- `./module.StarterVersion: removed`. [Schema-2 package selection](docs/guide/upgrade-v0.8.0.md#schema-2-selection).
+- `./module.SyncEntityMetadata: removed`. [Schema-2 package selection](docs/guide/upgrade-v0.8.0.md#schema-2-selection).
+- `./module.SyncMetadata: removed`. [Schema-2 package selection](docs/guide/upgrade-v0.8.0.md#schema-2-selection).
+- `./module.ValidateGroup: removed`. [Schema-2 package selection](docs/guide/upgrade-v0.8.0.md#schema-2-selection).
+- `./module.ValidateKey: removed`. [Schema-2 package selection](docs/guide/upgrade-v0.8.0.md#schema-2-selection).
+
+#### Target composition
+
+- `./module.TargetFileMetadata: removed`. [Target composition](docs/guide/upgrade-v0.8.0.md#target-composition).
+- `./module.TargetMetadata: removed`. [Target composition](docs/guide/upgrade-v0.8.0.md#target-composition).
+- `./target.(*Options).Validate: changed from func() error to func(*github.com/gorazana/core/module.Registry) error`. [Target composition](docs/guide/upgrade-v0.8.0.md#target-composition).
+- `./target.Client: removed`. [Target composition](docs/guide/upgrade-v0.8.0.md#target-composition).
+- `./target.Local: removed`. [Target composition](docs/guide/upgrade-v0.8.0.md#target-composition).
+- `./target.Lookup: removed`. [Target composition](docs/guide/upgrade-v0.8.0.md#target-composition).
+- `./target.Mode: changed from string to struct{Name string; Capabilities []Capability}`. [Target composition](docs/guide/upgrade-v0.8.0.md#target-composition).
+- `./target.NewRegistry: removed`. [Target composition](docs/guide/upgrade-v0.8.0.md#target-composition).
+- `./target.Options.ApplyConfiguration: changed from func(github.com/goravel/framework/contracts/config.Config) error to func(github.com/goravel/framework/contracts/foundation.Application) error`. [Target composition](docs/guide/upgrade-v0.8.0.md#target-composition).
+- `./target.Options.ApplyPaths: changed from func(github.com/goravel/framework/contracts/foundation/configuration.Paths) error to func(*github.com/gorazana/core/module.Registry, github.com/goravel/framework/contracts/foundation/configuration.Paths) error`. [Target composition](docs/guide/upgrade-v0.8.0.md#target-composition).
+- `./target.Options.Mode: changed from Mode to string`. [Target composition](docs/guide/upgrade-v0.8.0.md#target-composition).
+- `./target.Options.Validate: removed`. [Target composition](docs/guide/upgrade-v0.8.0.md#target-composition).
+- `./target.Register: removed`. [Target composition](docs/guide/upgrade-v0.8.0.md#target-composition).
+- `./target.Registry: removed`. [Target composition](docs/guide/upgrade-v0.8.0.md#target-composition).
+- `./target.RemoteDB: removed`. [Target composition](docs/guide/upgrade-v0.8.0.md#target-composition).
+- `./target.Synced: removed`. [Target composition](docs/guide/upgrade-v0.8.0.md#target-composition).
+
+#### Other published changes
+
 - `./console/moduletools/scaffold.Data.DefaultGroup: removed`. See [package placement](docs/guide/upgrade-v0.8.0.md#package-placement).
 - `./console/moduletools/scaffold.RenderPackage: changed from func(string, string, string) (map[string][]byte, error) to func(string, string) (map[string][]byte, error)`. See [package placement](docs/guide/upgrade-v0.8.0.md#package-placement).
 - `./console/moduletools/scaffold.RenderPackageStorage: changed from func(string, string, string, string) (map[string][]byte, error) to func(string, string, string) (map[string][]byte, error)`. See [package placement](docs/guide/upgrade-v0.8.0.md#package-placement).
@@ -49,7 +448,6 @@ coordinated step 5 release.
 - `./module.ValidateRuntimeRequirements: removed`. Manually migrate to Registry.Providers and registry finalization. See [provider integrations](docs/guide/upgrade-v0.8.0.md#integrations).
 
 - Package manifests use schema 2. `gorazana upgrade-package --to v0.8.0` converts historical schema 1 only after resolving interface versions from the ADR-20 R6 authorities; unknown schemas and unresolved versions stop before that stage writes files. See [manifest migration](docs/guide/upgrade-v0.8.0.md#manifest) and [capability authority](docs/guide/upgrade-v0.8.0.md#capabilities).
-- `./module/manifest.Capability.Version: changed from string to APIVersion`. Construct typed literals from the existing major/minor components, read `Version.Major` and `Version.Minor` directly instead of splitting a string, and form provider requirements with `fmt.Sprintf("^%d", provider.Version.Major)`. Decode JSON version input with `json.Unmarshal`; the JSON major.minor string stays unchanged, and `APIVersion` has no exported parser or `String` helper. See the [capability-version migration](docs/guide/upgrade-v0.8.0.md#capability-api-version).
 - `./console/moduletools/catalogue.ReadDatabaseDoctorRequest: changed from func(io.Reader) (github.com/gorazana/core/contracts.RetainedTableRequest, error) to func(io.Reader) (github.com/gorazana/core/module.TableRequest, error)`. See the [store-inspection migration](docs/guide/upgrade-v0.8.0.md#store-inspection).
 - `./console/moduletools/catalogue.WriteDatabaseDoctorResponse: changed from func(io.Writer, []github.com/gorazana/core/contracts.RetainedTableResult, error) error to func(io.Writer, []github.com/gorazana/core/module.TableObservation, error) error`. See the [store-inspection migration](docs/guide/upgrade-v0.8.0.md#store-inspection).
 - `./contracts.ActionAdapterRegistry: removed`. See the [workflow migration](docs/guide/upgrade-v0.8.0.md#workflow).

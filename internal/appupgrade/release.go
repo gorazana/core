@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gorazana/core/console/moduletools/catalogue"
 	"github.com/gorazana/core/internal/clioutput"
 	"github.com/gorazana/core/internal/corepublication"
 	"github.com/gorazana/core/internal/goenv"
@@ -25,6 +26,7 @@ const framework = "github.com/goravel/framework"
 
 type release struct{ path, version, dir string }
 type services struct {
+	observe   func(context.Context, string) (map[string]catalogue.Registrations, error)
 	resolve   func(context.Context, string, string) (release, error)
 	run       func(context.Context, string, io.Writer, ...string) error
 	changelog func(context.Context, release, release, io.Writer)
@@ -83,6 +85,10 @@ func readGoEnvironment(ctx context.Context, dir string) (goEnvironment, error) {
 
 func (e goEnvironment) child(cmd *exec.Cmd) {
 	cmd.Env = append(cmd.Environ(), "GOWORK=off", "GOFLAGS="+e.flags)
+}
+
+func observe(ctx context.Context, dir string) (map[string]catalogue.Registrations, error) {
+	return catalogue.ObserveLive(ctx, dir, nil)
 }
 
 func (e goEnvironment) resolve(ctx context.Context, path, version string) (release, error) {

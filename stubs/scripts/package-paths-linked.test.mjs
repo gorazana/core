@@ -88,6 +88,54 @@ test('a null group cannot stand in for an absent group in linked ownership',()=>
  assert.deepEqual(inventory(root),{sources:{core:'core',notes:directory},publications:{core:'core'}})
 },''))
 
+for (const observed of [
+ {names:[],migrations:{landlord:[],tenant:[]}},
+ {names:['notes.items','notes.list'],migrations:{landlord:['2026_notes_install'],tenant:['2026_notes_install','2026_notes_tenant']}},
+]) {
+ test(`valid observed metadata preserves linked output ownership: ${JSON.stringify(observed)}`,()=>fixture(({root,checkout,directory,group})=>{
+  lock(root,{origin:'linked',group,from:checkout,observed})
+  assert.deepEqual(inventory(root),{sources:{core:'core',notes:directory},publications:{core:'core',notes:directory}})
+ }))
+}
+
+for (const [scenario, observed] of [
+ ['null observation',null], ['array observation',[]], ['missing names',{migrations:{landlord:[],tenant:[]}}],
+ ['missing migrations',{names:[]}], ['null names',{names:null,migrations:{landlord:[],tenant:[]}}],
+ ['scalar names',{names:'notes',migrations:{landlord:[],tenant:[]}}],
+ ['nonstring name',{names:[1],migrations:{landlord:[],tenant:[]}}],
+ ['empty name',{names:[''],migrations:{landlord:[],tenant:[]}}],
+ ['padded name',{names:[' notes.items'],migrations:{landlord:[],tenant:[]}}],
+ ['control name',{names:['notes\u0085items'],migrations:{landlord:[],tenant:[]}}],
+ ['repeated name',{names:['notes.items','notes.items'],migrations:{landlord:[],tenant:[]}}],
+ ['case-variant names',{Names:[],migrations:{landlord:[],tenant:[]}}],
+ ['unknown observation field',{names:[],migrations:{landlord:[],tenant:[]},tables:[]}],
+ ['null migrations',{names:[],migrations:null}],
+ ['array migrations',{names:[],migrations:[]}],
+ ['missing landlord migrations',{names:[],migrations:{tenant:[]}}],
+ ['missing tenant migrations',{names:[],migrations:{landlord:[]}}],
+ ['case-variant migrations',{names:[],migrations:{Landlord:[],tenant:[]}}],
+ ['unknown migrations field',{names:[],migrations:{landlord:[],tenant:[],installation:[]}}],
+ ['null migration list',{names:[],migrations:{landlord:null,tenant:[]}}],
+ ['scalar migration list',{names:[],migrations:{landlord:[],tenant:'one'}}],
+ ['nonstring migration',{names:[],migrations:{landlord:[false],tenant:[]}}],
+ ['empty migration',{names:[],migrations:{landlord:[],tenant:['']}}],
+ ['padded migration',{names:[],migrations:{landlord:[' one'],tenant:[]}}],
+ ['control migration',{names:[],migrations:{landlord:[],tenant:['one\n']}}],
+ ['repeated migration',{names:[],migrations:{landlord:['one','one'],tenant:[]}}],
+]) {
+ test(`invalid observed metadata denies linked output ownership: ${scenario}`,()=>fixture(({root,checkout,directory,group})=>{
+  lock(root,{origin:'linked',group,from:checkout,observed})
+  assert.deepEqual(inventory(root),{sources:{core:'core',notes:directory},publications:{core:'core'}})
+ }))
+}
+
+test('repeated observed fields deny linked output ownership',()=>fixture(({root,checkout,directory,group})=>{
+ const value=lock(root,{origin:'linked',group,from:checkout,observed:{names:[],migrations:{landlord:[],tenant:[]}}})
+ const raw=JSON.stringify(value).replace('"names":[]','"names":[],"names":[]')
+ writeFileSync(join(root,'modules.lock.json'),raw)
+ assert.deepEqual(inventory(root),{sources:{core:'core',notes:directory},publications:{core:'core'}})
+}))
+
 test('recorded link into the application remains read-only',()=>fixture(({root,directory,group})=>{
  const internal=join(root,'owned')
  mkdirSync(internal)

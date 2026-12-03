@@ -491,7 +491,7 @@ type StorePurge struct {
 	Module            string
 	Tables            []string // scoped tables, parents before children
 	Migrations        []string // scoped migration signatures
-	AcceptUninspected bool     // today's acknowledgement, unchanged
+	AcceptUninspected []string // names from StorePurgeReport.Uninspected the operator acknowledges, one by one
 }
 
 type StorePurges interface {
@@ -500,7 +500,55 @@ type StorePurges interface {
 }
 ```
 
-`PurgedTenant`, `PurgedStore` and `StorePurgeReport` are as ADR-20 R3 lists them. Semantics, locking and completeness are today's. `Names` and `ExactNames` are not in this request: core passes them to each `module.Purger` inside `each`. Deleted in step 5: `contracts.ModulePurge`, `TenantModulePurges`, `TenantPurgeTenant`, `TenantPurgeStore`, `TenantPurgeReport`. Tenancy provides `tenancy.purges` 1.0 in its step-5 manifest. Step 15 adds `Stores` and `Tenants` to the same package and does not touch this port.
+The report types, complete (amendment, PR #54 comment 7387826861; this replaces the field lists in ADR-20 R3):
+
+```go
+type PurgedTenant struct {
+	Tenant     scope.TenantID
+	Name       string
+	Status     string
+	Connection string
+	Shared     bool
+	Rows       map[string]int64
+	Blocked    string      // placement reason (unfinished move or restore); rows untouched; never an error
+	Failed     *errs.Error // what stopped this tenant's purge at run time; nil when it was not stopped
+}
+
+type PurgedStore struct {
+	Connection string
+	Shared     bool
+	Rows       map[string]int64
+	Copies     []string
+	Dropped    []string
+	Failed     *errs.Error // what stopped this store's cleanup
+}
+
+type StorePurgeReport struct {
+	Tenants     []PurgedTenant
+	Stores      []PurgedStore
+	Uninspected []string // configured stores no tenant uses now and that could not be opened
+	Complete    bool
+}
+```
+
+- **Acknowledgement is per store name**, as today. `Complete` requires every name in `Uninspected` to be in `AcceptUninspected`. A name in `AcceptUninspected` that is not in `Uninspected` has no effect. A store that opened and then failed is a `PurgedStore` with `Failed`, never an uninspected one, and cannot be acknowledged.
+- **Tenant failure.** `PurgedTenant.Failed` carries every failure today's `TenantPurgeTenant.Failed` carries: row counting, taking the operation lock, tenant lookup or restore check, and an error returned by `each`. `Blocked` and `Failed` are different facts and may not be merged. A tenant with `Failed` keeps its rows, its stores are not dropped, the other tenants continue, and `Complete` is false; a later run can finish.
+- **Error value.** An `*errs.Error` from the cause is stored as it is. Any other error is stored as `errs.Wrap(cause, errs.Internal, "tenancy.purge.tenant_failed")` (for a store: `"tenancy.purge.store_failed"`), so `errors.Is` and `errors.As` still reach the cause through `Unwrap`, and no driver text is printed.
+- `Complete` is true only when no tenant is `Blocked` or `Failed`, no store is `Failed`, no inspected store still holds a module table, and every uninspected store is acknowledged.
+
+How the existing tests map (assertions unchanged; only type and field names change):
+
+| Existing test (tenancy `usecases/purge_test.go`) | On the final shapes |
+|---|---|
+| `TestPurgeCoversStoresNoOrganisationUsesNow`: acknowledging `elsewhere` does not cover `unreachable` | `AcceptUninspected: []string{"elsewhere"}` with `Uninspected: ["unreachable"]` → `Complete == false` |
+| same test: acknowledging `unreachable` completes once other work is done | `AcceptUninspected: []string{"unreachable"}` → `Complete == true` |
+| same test: a reachable store whose query failed cannot be acknowledged | that store is in `Stores` with `Failed != nil`; naming it in `AcceptUninspected` leaves `Complete == false` |
+| `TestPurgeLeavesBlockedAndFailedOrganisationsRecoverable`: callback failure is discoverable | `errors.Is(report.Tenants[2].Failed, failed)` holds through `Unwrap`; that tenant's rows remain; `Complete == false`; other tenants are purged; a second run completes |
+| same test: blocked tenant | `Blocked != ""`, `Failed == nil`, rows untouched |
+
+Added controls (B4, tenancy #2): a plain `error` from `each` is wrapped with code `tenancy.purge.tenant_failed` and stays reachable by `errors.Is`; an `*errs.Error` from `each` is stored with its own code; a tenant with both a placement block and no attempt has `Failed == nil`; an empty or nil `AcceptUninspected` acknowledges nothing.
+
+Semantics, locking and completeness are today's. `Names` and `ExactNames` are not in this request: core passes them to each `module.Purger` inside `each`. Deleted in step 5: `contracts.ModulePurge`, `TenantModulePurges`, `TenantPurgeTenant`, `TenantPurgeStore`, `TenantPurgeReport`. Tenancy provides `tenancy.purges` 1.0 in its step-5 manifest. Step 15 adds `Stores` and `Tenants` to the same package and does not touch this port.
 
 ### R27.4 Help (ledger 7) — B4
 `ui.HelpItem{Key, Title, Body, Route}` is content only.
@@ -536,6 +584,47 @@ Until step 9 deletes it, the existing runner port is the reader of `jobs.Jobs`; 
 
 ### R27.8 Settings: canonical text and operator-only editing (ledger 16) — B4
 - **No `Normalise`.** A value is validated on write and brought to canonical form on read. The owner keeps its normalising function unexported: `Definition.Validate` calls it and returns only the error; the owner's reader calls it on the stored text. Stored text may therefore differ in spelling from the canonical form, and no stored value is migrated. Assertions on the canonical result move to the owner's function and reader.
+- **String length bounds (amendment, PR #54 comment 7389265554).** The removed `Min`/`Max` fields were enforced by the settings module's writer, not by core: `Normalise` in `modules/platform/settings/domain/setting.go` of the starter (commit `d1e7d9d1`). For a string setting without its own normaliser it did exactly this, and the final rule is the same:
+
+  1. remove surrounding white space with `strings.TrimSpace`;
+  2. count **Unicode code points** of the trimmed text with `utf8.RuneCountInString` (not bytes, not grapheme clusters; an invalid UTF-8 byte counts as one);
+  3. accept when `min <= n <= max`. A removed `Max` of 0 meant 500; a removed `Min` of 0 meant no minimum.
+
+  ```go
+  package settings // contracts/settings
+
+  // Length returns a Validate function for a TypeString setting: the value,
+  // after strings.TrimSpace, has between min and max Unicode code points.
+  // A value that is not a string fails with "core.settings.type_mismatch";
+  // a length outside the bounds fails with "core.settings.length" (kind Invalid).
+  // max must be between 1 and 2000 and min between 0 and max; otherwise every
+  // value fails with "core.settings.invalid_bound", so a wrong declaration shows at once.
+  func Length(min, max int) func(value any) error
+  ```
+
+  - Conversions: the two tenant-label settings (old `Min: 1, Max: 40`) use `Validate: settings.Length(1, 40)`; `access.security.mfa_roles` (old `Max: 500`) uses `Validate: settings.Length(0, 500)`. Any other string setting that had no bound uses `settings.Length(0, 500)`, the old default.
+  - **Trimming and storage.** The old writer stored the trimmed text. `Validate` cannot change a value, so, as for every canonical form in this ruling, the owner's reader applies `strings.TrimSpace` to the stored text. The value a consumer sees is the same as before; stored text may keep surrounding white space, and nothing is migrated.
+  - C-3 gains this one exact signature in its exception list (C3).
+
+  Required tests (B4, `contracts/settings`; the same table for both bounds):
+
+  | Input | `Length(1, 40)` | `Length(0, 500)` |
+  |---|---|---|
+  | 40 ASCII letters | accepted | accepted |
+  | 41 ASCII letters | rejected | accepted |
+  | 40 × `é` (80 bytes) | accepted | accepted |
+  | 41 × `é` | rejected | accepted |
+  | 40 × a four-byte character (160 bytes) | accepted | accepted |
+  | `e` + combining acute (U+0301) repeated 20 times (40 code points, 20 visible characters) | accepted | accepted |
+  | the same repeated 21 times (42 code points) | rejected | accepted |
+  | two spaces + 40 letters + a tab and a newline | accepted (trimmed length 40) | accepted |
+  | 39 letters with one space in the middle (40 code points) | accepted | accepted |
+  | 40 letters with one space in the middle (41 code points) | rejected (inner space counts) | accepted |
+  | `""` and `"   "` | rejected (trimmed length 0) | accepted |
+  | 500 letters / 501 letters | rejected / rejected | accepted / rejected |
+  | a non-string value (`42`) | `core.settings.type_mismatch` | `core.settings.type_mismatch` |
+
+  And for the owners: a reader test that a stored `"  Acme  "` is read as `"Acme"`.
 - **Operator-only editing** is `Definition.Edit` naming a permission whose availability is `security.InstallationOnly` (R24): only an installation operator can hold it. A product that lets organisations edit declares that permission as `security.Everywhere`. No `Operator` field and no second mechanism.
 
 ### R27.9 Demo seeding (ledger 17) — B4

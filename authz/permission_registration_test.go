@@ -23,7 +23,7 @@ func (g registrationGrants) Allows(_ context.Context, userID uint, permission st
 func permissionsFixture(t *testing.T, owners ...string) foundation.Application {
 	t.Helper()
 	app := fakes.App(t)
-	var installed []module.Module
+	installed := []module.Module{module.New([]byte(`{"schema":2,"key":"core","package":"github.com/gorazana/core","version":"` + module.CoreVersion + `","core":"^` + module.CoreVersion + `","title":"Core","summary":"Core fixture"}`))}
 	for _, owner := range owners {
 		if owner == "core" {
 			continue
@@ -32,6 +32,10 @@ func permissionsFixture(t *testing.T, owners ...string) foundation.Application {
 	}
 	r := module.NewRegistry(installed...)
 	module.Bind(app, r)
+	r.Providers(app.MakeConfig())
+	if err := r.Err(); err != nil {
+		t.Fatal(err)
+	}
 	if err := r.Finalize(); err != nil {
 		t.Fatal(err)
 	}

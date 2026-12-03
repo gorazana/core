@@ -17,7 +17,7 @@ import (
 
 	"github.com/gorazana/core/console/moduletools/catalogue"
 	"github.com/gorazana/core/console/moduletools/scaffold"
-	"github.com/gorazana/core/module"
+	"github.com/gorazana/core/module/manifest"
 )
 
 // AddOptions are the operator's choices.
@@ -35,7 +35,7 @@ type AddOptions struct {
 	// tree whose root (holding go.mod) From names: module:add --profile, or
 	// several catalogue modules.
 	Keys  []string
-	Group string // empty: the manifest's default group (one module only)
+	Group string // All newly added modules; empty publishes each at modules/<key>.
 	// Groups places named modules in other groups (starter:init's menu).
 	Groups map[string]string
 	// Profile marks Keys as the list confirmed from an industry profile.
@@ -44,11 +44,10 @@ type AddOptions struct {
 	// variant (module:add --profile). The words of the modules added go to
 	// config/labels.json; without it, the profile modules.lock.json records
 	// supplies them. The lock records it when it records no profile yet.
-	ProfileLabels    catalogue.LockProfile
-	Apply            bool
-	WithEnhancements bool
-	Migrate          bool
-	Today            string // YYYY-MM-DD
+	ProfileLabels catalogue.LockProfile
+	Apply         bool
+	Migrate       bool
+	Today         string // YYYY-MM-DD
 }
 
 // AddDeps are the ports module:add works through.
@@ -62,7 +61,7 @@ type addition struct {
 	source   string // absolute folder
 	relative string // folder below the source root (modules/<g>/<k> or catalogue/<g>/<k>)
 	group    string
-	manifest catalogue.Manifest
+	manifest manifest.Manifest
 	reason   string
 }
 
@@ -116,7 +115,7 @@ func readSourceTree(product, from string) (sourceTree, string, error) {
 	tree := sourceTree{root: root, modulePath: parsed.Module.Mod.Path, offers: map[string]catalogue.InventoryEntry{}}
 	productRoot, _ := filepath.Abs(product)
 	tree.inTree = root == productRoot
-	// The other modules the source offers, for the requires closure.
+	// Read declarations already present in the source checkout.
 	inventory, err := catalogue.ReadInventory(root)
 	if err == nil {
 		for _, entry := range append(slices.Clone(inventory.Installed), inventory.Available...) {
@@ -194,8 +193,8 @@ func isModuleFolder(folder string) bool {
 	return err == nil
 }
 
-// Add plans, and with Apply performs, adding a module and the modules it
-// requires from the catalogue or a local source folder.
+// Add plans, and with Apply performs, adding exactly the requested modules
+// from the catalogue or a local source folder.
 func Add(ctx context.Context, deps AddDeps, options AddOptions) (*Report, error) {
 	report := newReport("module:add")
 	if deps.Tools == nil {
@@ -224,7 +223,6 @@ func Add(ctx context.Context, deps AddDeps, options AddOptions) (*Report, error)
 	}
 	var tree sourceTree
 	var requested []string
-	primaryKey := ""
 	keys := slices.Clone(options.Keys)
 	if len(keys) == 0 && options.Key != "" && catalogueSource(options.From) {
 		keys = []string{options.Key}
@@ -233,24 +231,18 @@ func Add(ctx context.Context, deps AddDeps, options AddOptions) (*Report, error)
 		if options.Key != "" && len(options.Keys) > 0 {
 			return report, errors.New("module:add takes the module keys or --profile, not both")
 		}
-		if options.Group != "" && len(keys) > 1 {
-			return report, errors.New("--group places one module; add the others in their default groups and move them with module:move")
-		}
 		for _, key := range keys {
 			for _, entry := range inventory.Installed {
 				if entry.Key == key {
-					return report, fmt.Errorf("%s is already installed in %s", key, entry.Path)
+					return report, fmt.Errorf("%s is already installed in %s; use module:move to change its group", key, entry.Path)
 				}
 			}
 		}
 		source := options.From
 		var fetched *catalogue.LockSource
 		if catalogueSource(options.From) {
-			installed := func(key string) bool {
-				return slices.ContainsFunc(inventory.Installed, func(entry catalogue.InventoryEntry) bool { return entry.Key == key })
-			}
 			if source, fetched, err = CatalogueRoot(ctx, deps.Root, options.From, inventory.Lock, func(index catalogue.Index) ([]string, error) {
-				return index.Closure(keys, installed, options.WithEnhancements)
+				return requestedCatalogueKeys(index, keys)
 			}); err != nil {
 				return report, err
 			}
@@ -260,9 +252,6 @@ func Add(ctx context.Context, deps AddDeps, options AddOptions) (*Report, error)
 		}
 		tree.fetched = fetched
 		requested = keys
-		if len(keys) == 1 {
-			primaryKey = keys[0]
-		}
 	} else {
 		var folder string
 		tree, folder, err = readSourceTree(deps.Root, options.From)
@@ -273,7 +262,7 @@ func Add(ctx context.Context, deps AddDeps, options AddOptions) (*Report, error)
 		if err != nil {
 			return report, err
 		}
-		primary, err := catalogue.DecodeManifest(bytes.NewReader(raw))
+		primary, err := manifest.Decode(bytes.NewReader(raw))
 		if err != nil {
 			return report, fmt.Errorf("%s/module.json: %w", options.From, err)
 		}
@@ -286,11 +275,11 @@ func Add(ctx context.Context, deps AddDeps, options AddOptions) (*Report, error)
 
 		for _, entry := range inventory.Installed {
 			if entry.Key == primary.Key {
-				return report, fmt.Errorf("%s is already installed in %s", primary.Key, entry.Path)
+				return report, fmt.Errorf("%s is already installed in %s; use module:move to change its group", primary.Key, entry.Path)
 			}
 		}
 		tree.offers[primary.Key] = catalogue.InventoryEntry{Key: primary.Key, Path: relSlash(tree.root, folder), Manifest: &primary}
-		requested, primaryKey = []string{primary.Key}, primary.Key
+		requested = []string{primary.Key}
 	}
 	installed := map[string]catalogue.InventoryEntry{}
 	groups := map[string]bool{}
@@ -301,70 +290,22 @@ func Add(ctx context.Context, deps AddDeps, options AddOptions) (*Report, error)
 		}
 	}
 
-	// The requires closure, in dependency order (requirements first).
-	var additions []addition
+	additions, err := explicitAdditions(tree, requested, installed, options)
+	if err != nil {
+		return report, err
+	}
 	adding := map[string]bool{}
-	var visit func(key, reason string) error
-	visit = func(key, reason string) error {
-		if adding[key] {
-			return nil
-		}
-		if _, ok := installed[key]; ok {
-			return nil
-		}
-		offer, ok := tree.offers[key]
-		if !ok || offer.Manifest == nil {
-			return fmt.Errorf("%s, which %s, is not installed and %s offers no module folder for it", key, reason, tree.root)
-		}
-		adding[key] = true
-		for _, required := range offer.Manifest.Requires.Modules {
-			if err := visit(required, key+" requires it"); err != nil {
-				return err
-			}
-		}
-		group := offer.Manifest.DefaultGroup
-		if chosen := options.Groups[key]; chosen != "" {
-			group = chosen
-		}
-		if key == primaryKey && options.Group != "" {
-			group = options.Group
-		}
-		additions = append(additions, addition{
-			key: key, source: filepath.Join(tree.root, filepath.FromSlash(offer.Path)), relative: offer.Path,
-			group: group, manifest: *offer.Manifest, reason: reason,
-		})
-		return nil
+	for _, item := range additions {
+		adding[item.key] = true
 	}
-	for _, key := range requested {
-		reason := "was requested"
-		if options.Profile {
-			reason = "was confirmed from the profile"
-		}
-		if err := visit(key, reason); err != nil {
-			return report, err
-		}
-	}
-	for _, item := range slices.Clone(additions) {
-		for _, partner := range item.manifest.Enhances.Modules {
-			if _, ok := installed[partner]; ok || adding[partner] {
-				continue
-			}
-			if !options.WithEnhancements {
-				report.warn("%s works with %s when it is installed (add it too with --with-enhancements)", item.key, partner)
-				continue
-			}
-			if err := visit(partner, item.key+" is enhanced by it"); err != nil {
-				return report, err
-			}
-		}
-	}
+
 	for _, item := range additions {
 		report.Modules = append(report.Modules, item.key)
 	}
 
 	// Checks before any file is written (catalogue plan section 6).
 	for _, item := range additions {
-		uiFiles, err := catalogue.CheckUIFiles(item.source, item.manifest.UI, catalogue.DefaultUIKit)
+		uiFiles, err := catalogue.CheckUIFiles(item.source, item.manifest.UI.Special, catalogue.DefaultUIKit)
 		if err != nil {
 			return report, fmt.Errorf("module %s UI preflight: %w", item.key, err)
 		}
@@ -377,11 +318,13 @@ func Add(ctx context.Context, deps AddDeps, options AddOptions) (*Report, error)
 				}
 			}
 		}
-		if err := module.ValidateKey(item.key); err != nil {
+		if err := manifest.CheckKey(item.key); err != nil {
 			return report, err
 		}
-		if err := module.ValidateGroup(item.group); err != nil {
-			return report, fmt.Errorf("%s: %w", item.key, err)
+		if item.group != "" {
+			if err := manifest.CheckGroup(item.group); err != nil {
+				return report, fmt.Errorf("%s: %w", item.key, err)
+			}
 		}
 		if item.group == item.key {
 			return report, fmt.Errorf("%s: group and module key must differ", item.key)
@@ -396,45 +339,40 @@ func Add(ctx context.Context, deps AddDeps, options AddOptions) (*Report, error)
 		if _, err := os.Lstat(target); err == nil {
 			return report, fmt.Errorf("modules/%s/%s already exists", item.group, item.key)
 		}
-		if item.group != item.manifest.DefaultGroup {
-			report.warn("%s goes into group %s, not its default group %s", item.key, item.group, item.manifest.DefaultGroup)
-		}
-		if len(item.manifest.Seeders.Demo) > 0 {
-			report.warn("%s ships demo seeders (%s); they are never part of db:seed", item.key, strings.Join(item.manifest.Seeders.Demo, ", "))
-		}
 	}
-	manifests := []catalogue.Manifest{}
+	manifests := []manifest.Manifest{}
 	for _, entry := range inventory.Installed {
-		if entry.Manifest != nil {
-			manifests = append(manifests, *entry.Manifest)
+		if entry.Manifest == nil || entry.Manifest.Key != entry.Key {
+			return report, fmt.Errorf("installed module %s must have a valid descriptor for its own key at %s/module.json", entry.Key, entry.Path)
 		}
+		manifests = append(manifests, *entry.Manifest)
 	}
 	for _, item := range additions {
 		manifests = append(manifests, item.manifest)
 	}
-	checkOptions, problems := catalogue.SourceCheckOptions(deps.Root)
+	checkOptions, problems := catalogue.SourceCheckOptions(ctx, deps.Root, nil)
+	for _, offer := range inventory.Available {
+		if offer.Manifest != nil {
+			checkOptions.Available = append(checkOptions.Available, *offer.Manifest)
+		}
+	}
+	if !tree.inTree && tree.fetched == nil {
+		for _, offer := range tree.offers {
+			if offer.Manifest != nil && strings.HasPrefix(offer.Path, "catalogue/") {
+				checkOptions.Available = append(checkOptions.Available, *offer.Manifest)
+			}
+		}
+	}
 	problems = append(problems, catalogue.CheckManifests(manifests, checkOptions)...)
 	var blocking []string
 	for _, problem := range problems {
-		blocking = append(blocking, fmt.Sprintf("%s %s: %s", problem.Code, problem.Module, problem.Message))
-	}
-	for _, item := range additions {
-		for _, conflict := range item.manifest.Conflicts {
-			if _, ok := installed[conflict]; ok || adding[conflict] {
-				blocking = append(blocking, fmt.Sprintf("%s conflicts with %s", item.key, conflict))
-			}
-		}
-	}
-	for key, entry := range installed {
-		if entry.Manifest == nil {
+		if problem.Code == "core.capability.ambiguous" {
+			report.warn("%s", problem.Message)
 			continue
 		}
-		for _, conflict := range entry.Manifest.Conflicts {
-			if adding[conflict] {
-				blocking = append(blocking, fmt.Sprintf("%s conflicts with %s", key, conflict))
-			}
-		}
+		blocking = append(blocking, fmt.Sprintf("%s %s: %s", problem.Code, problem.Module, problem.Message))
 	}
+
 	if len(blocking) > 0 {
 		slices.Sort(blocking)
 		return report, fmt.Errorf("the checks refuse this selection:\n  %s", strings.Join(slices.Compact(blocking), "\n  "))
@@ -446,22 +384,14 @@ func Add(ctx context.Context, deps AddDeps, options AddOptions) (*Report, error)
 		envExample = raw
 	}
 	for _, item := range additions {
-		destination := "modules/" + item.group + "/" + item.key
+		destination := filepath.ToSlash(filepath.Join("modules", item.group, item.key))
 		report.step("%s: copy %s to %s (%s), rewriting its Go imports", item.key, item.relative, destination, item.reason)
 		report.step("%s: add %smodule.Module() at the end of bootstrap/modules.go, after every installed module", item.key, item.key)
-		if record, retired := lock.Retired[item.key]; retired {
-			report.step("%s: adopt its retained tables (tenant:migrate rebuilds any data-only copy as the real table and moves the rows in)", item.key)
-			if left, kept := leftover(record, item.manifest); kept {
-				report.step("%s: keep a leftover retired record of what this version no longer registers: tables %s, %d name(s); module:purge %s deletes them",
-					item.key, strings.Join(append(slices.Clone(left.Tables.Landlord), left.Tables.Tenant...), ", "), len(left.Names), item.key)
-			}
+		if _, retired := lock.Retired[item.key]; retired {
+			report.step("%s: adopt declared tables and retain only registrations absent from the verified application", item.key)
 		}
-		if record, purged := lock.Purged[item.key]; purged {
-			if left := purgedLeftover(record, item.manifest); len(left.Tables) > 0 {
-				report.step("%s: keep the \"purged\" record of %s; drop the tables this version registers again", item.key, strings.Join(left.Tables, ", "))
-			} else {
-				report.step("%s: drop its \"purged\" record; backups taken before that purge no longer restore without it", item.key)
-			}
+		if _, purged := lock.Purged[item.key]; purged {
+			report.step("%s: keep the purged history of scoped tables that are absent from this version", item.key)
 		}
 		if added := missingEnv(envExample, item.manifest); len(added) > 0 {
 			report.step("%s: add %s to .env.example", item.key, strings.Join(added, ", "))
@@ -476,18 +406,6 @@ func Add(ctx context.Context, deps AddDeps, options AddOptions) (*Report, error)
 		if words := profile.Words(added); len(words) > 0 {
 			report.step("add the %s profile's words for %d noun(s) of the added modules to %s (words already there are kept)", profile.Key, len(words), catalogue.ProductLabelsPath)
 		}
-	}
-	seeders := []string{}
-	for _, item := range additions {
-		for _, seeder := range item.manifest.Seeders.Required {
-			if strings.HasSuffix(seeder, "DatabaseSeeder") {
-				seeders = append(seeders, seeder)
-			}
-		}
-	}
-	nextCommands := [][]string{{"migrate"}, {"tenant:migrate", "--all"}}
-	for _, seeder := range seeders {
-		nextCommands = append(nextCommands, []string{"db:seed", "--seeder=" + seeder})
 	}
 	if !options.Apply {
 		return report, nil
@@ -514,7 +432,7 @@ func Add(ctx context.Context, deps AddDeps, options AddOptions) (*Report, error)
 	purged := maps.Clone(lock.Purged)
 	var vet []string
 	for _, item := range additions {
-		destination := "modules/" + item.group + "/" + item.key
+		destination := filepath.ToSlash(filepath.Join("modules", item.group, item.key))
 		staged := filepath.Join(s.stage, item.key)
 		files, err := renderModule(deps.Root, tree, item.source, item.relative, inventory.ModulePath, destination, staged)
 		if err != nil {
@@ -531,7 +449,7 @@ func Add(ctx context.Context, deps AddDeps, options AddOptions) (*Report, error)
 		if err != nil {
 			return fail(err)
 		}
-		composition, err = scaffold.AddComposition(composition, inventory.ModulePath+"/"+destination, item.key, item.manifest.Requires.Modules)
+		composition, err = scaffold.AddComposition(composition, inventory.ModulePath+"/"+destination, item.key)
 		if err != nil {
 			return fail(err)
 		}
@@ -547,16 +465,7 @@ func Add(ctx context.Context, deps AddDeps, options AddOptions) (*Report, error)
 			record.Source = *source
 		}
 		modules[item.key] = record
-		if left, kept := leftover(retired[item.key], item.manifest); kept {
-			retired[item.key] = left
-		} else {
-			delete(retired, item.key)
-		}
-		if left := purgedLeftover(purged[item.key], item.manifest); len(left.Tables) > 0 {
-			purged[item.key] = left
-		} else {
-			delete(purged, item.key)
-		}
+		catalogue.Lock{Retired: retired, Purged: purged}.UpdateLeftovers(item.manifest, nil)
 		vet = append(vet, "./"+destination+"/...")
 	}
 	lock.Modules, lock.Retired = modules, retired
@@ -568,26 +477,10 @@ func Add(ctx context.Context, deps AddDeps, options AddOptions) (*Report, error)
 	if len(purged) == 0 {
 		lock.Purged = nil
 	}
-	if err := lock.Validate(); err != nil {
-		return fail(fmt.Errorf("modules.lock.json after adding: %w", err))
-	}
-	encoded, err := json.MarshalIndent(lock, "", "  ")
-	if err != nil {
+	if err := s.write("bootstrap/modules.go", composition); err != nil {
 		return fail(err)
 	}
-	registry, err := catalogue.RenderRetired(lock)
-	if err != nil {
-		return fail(err)
-	}
-	for _, write := range []struct {
-		name string
-		data []byte
-	}{{"bootstrap/modules.go", composition}, {"modules.lock.json", append(encoded, '\n')}, {"bootstrap/retired.go", registry}} {
-		if err := s.write(write.name, write.data); err != nil {
-			return fail(err)
-		}
-	}
-	if err := s.writeDocs(); err != nil {
+	if err := writeLifecycle(s, lock); err != nil {
 		return fail(err)
 	}
 	// The product's words for the modules added: the profile's values, kept
@@ -637,6 +530,14 @@ func Add(ctx context.Context, deps AddDeps, options AddOptions) (*Report, error)
 	}
 	if err := guarded(ctx, func() error { return deps.Tools.Verify(ctx, deps.Root, vet) }); err != nil {
 		return fail(fmt.Errorf("verification failed; the addition was rolled back: %w", err))
+	}
+	declarations := make([]manifest.Manifest, 0, len(additions))
+	for _, item := range additions {
+		declarations = append(declarations, item.manifest)
+	}
+	nextCommands, err := completeCapture(ctx, deps.Tools, s, lock, declarations, inventory.Lock.Retired)
+	if err != nil {
+		return fail(err)
 	}
 	if err := s.close(); err != nil {
 		report.warn("cleanup: %v", err)
@@ -824,7 +725,7 @@ func filepathWalkGo(folder string, visit func(name string, data []byte) error) e
 }
 
 // missingEnv lists a manifest's input names .env.example does not mention.
-func missingEnv(content []byte, manifest catalogue.Manifest) []string {
+func missingEnv(content []byte, manifest manifest.Manifest) []string {
 	present := map[string]bool{}
 	for _, line := range strings.Split(string(content), "\n") {
 		if match := envAssignment.FindStringSubmatch(strings.TrimSpace(line)); match != nil {
@@ -841,9 +742,8 @@ func missingEnv(content []byte, manifest catalogue.Manifest) []string {
 }
 
 // appendEnv adds a paragraph for the manifest's missing input names. Inputs
-// with a documented default are commented out; required ones without a
-// default are left empty to fill in. Secret defaults are never written.
-func appendEnv(content []byte, manifest catalogue.Manifest) []byte {
+// are documented as comments. Secret defaults are never written.
+func appendEnv(content []byte, manifest manifest.Manifest) []byte {
 	missing := missingEnv(content, manifest)
 	if len(missing) == 0 {
 		return content
@@ -865,64 +765,58 @@ func appendEnv(content []byte, manifest catalogue.Manifest) []byte {
 				value = fmt.Sprint(scalar)
 			}
 		}
-		if env.Required && value == "" {
-			fmt.Fprintf(&b, "%s=\n", env.Name)
-		} else {
-			fmt.Fprintf(&b, "# %s=%s\n", env.Name, value)
-		}
+		fmt.Fprintf(&b, "# %s=%s\n", env.Name, value)
 	}
 	return []byte(b.String())
 }
 
-// leftover narrows a retired record to what the added version no longer
-// registers: tables and migrations its manifest does not list, and recorded
-// names outside "<key>." that it does not declare (names under "<key>." stay
-// the installed module's). kept is false when nothing is left.
-func leftover(record catalogue.RetiredModule, manifest catalogue.Manifest) (catalogue.RetiredModule, bool) {
-	minus := func(from, registered []string) []string {
-		out := []string{}
-		for _, name := range from {
-			if !slices.Contains(registered, name) {
-				out = append(out, name)
-			}
-		}
-		return out
-	}
-	declared := slices.Concat(manifest.Settings, manifest.Permissions, manifest.LegacyNames, manifest.Launcher,
-		manifest.Registries.JobTypes, manifest.Registries.AuditTypes, manifest.Registries.Features,
-		manifest.Registries.ScheduledTasks, manifest.Registries.Sequences, []string{manifest.Catalogue, manifest.Key})
-	left := catalogue.RetiredModule{
-		RemovedAt:  record.RemovedAt,
-		Tables:     catalogue.ScopedNames{Landlord: minus(record.Tables.Landlord, manifest.Tables.Landlord), Tenant: minus(record.Tables.Tenant, manifest.Tables.Tenant)},
-		Migrations: catalogue.ScopedNames{Landlord: minus(record.Migrations.Landlord, manifest.Migrations.Landlord), Tenant: minus(record.Migrations.Tenant, manifest.Migrations.Tenant)},
-		Leftover:   true,
-	}
-	for _, name := range record.Names {
-		if !strings.HasPrefix(name, manifest.Key+".") && !slices.Contains(declared, name) {
-			left.Names = append(left.Names, name)
-		}
-	}
-	empty := len(left.Tables.Landlord)+len(left.Tables.Tenant)+len(left.Migrations.Landlord)+len(left.Migrations.Tenant)+len(left.Names) == 0
-	return left, record.RemovedAt != "" && !empty
-}
-
-// purgedLeftover keeps the purged tables the added version does not register
-// again (backups taken before the purge still list them).
-func purgedLeftover(record catalogue.PurgedModule, manifest catalogue.Manifest) catalogue.PurgedModule {
-	left := catalogue.PurgedModule{PurgedAt: record.PurgedAt}
-	for _, table := range record.Tables {
-		if !slices.Contains(manifest.Tables.Tenant, table) {
-			left.Tables = append(left.Tables, table)
-		}
-	}
-	return left
-}
-
-// addProfileRecord is the profile whose words module:add writes: the one
-// module:add --profile chose, else the one the lock records.
 func addProfileRecord(lock catalogue.Lock, options AddOptions) catalogue.LockProfile {
 	if options.ProfileLabels.Key != "" {
 		return options.ProfileLabels
 	}
 	return lock.Profile
+}
+
+// requestedCatalogueKeys validates only the operator's explicit fetch list.
+func requestedCatalogueKeys(index catalogue.Index, keys []string) ([]string, error) {
+	for _, key := range keys {
+		if _, ok := index.Entry(key); !ok {
+			return nil, fmt.Errorf("catalogue does not offer module %q", key)
+		}
+	}
+	return slices.Clone(keys), nil
+}
+
+func explicitAdditions(tree sourceTree, requested []string, installed map[string]catalogue.InventoryEntry, options AddOptions) ([]addition, error) {
+	additions := []addition{}
+	seen := map[string]bool{}
+	for _, key := range requested {
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
+		if _, exists := installed[key]; exists {
+			continue
+		}
+		offer, ok := tree.offers[key]
+		if !ok || offer.Manifest == nil {
+			return nil, fmt.Errorf("requested module %s is not installed and %s offers no module folder for it", key, tree.root)
+		}
+		if offer.Manifest.Key != key {
+			return nil, fmt.Errorf("requested module %q at %s declares key %q", key, offer.Path, offer.Manifest.Key)
+		}
+		group := options.Groups[key]
+		if options.Group != "" {
+			group = options.Group
+		}
+		reason := "was requested"
+		if options.Profile {
+			reason = "was confirmed from the profile"
+		}
+		additions = append(additions, addition{
+			key: key, source: filepath.Join(tree.root, filepath.FromSlash(offer.Path)), relative: offer.Path,
+			group: group, manifest: *offer.Manifest, reason: reason,
+		})
+	}
+	return additions, nil
 }

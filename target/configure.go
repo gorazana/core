@@ -3,11 +3,14 @@ package target
 import (
 	"fmt"
 	"path/filepath"
+	"reflect"
 	"slices"
 
+	"github.com/goravel/framework/contracts/config"
 	"github.com/goravel/framework/contracts/foundation"
 	"github.com/goravel/framework/contracts/foundation/configuration"
 
+	"github.com/gorazana/core/kernel/errs"
 	"github.com/gorazana/core/module"
 )
 
@@ -16,7 +19,7 @@ const HTTPRunner = "goravel:http"
 // ApplyPaths composes target locations with the existing bootstrap paths.
 // Call it in WithPaths, before any provider constructs its services.
 func (o Options) ApplyPaths(registry *module.Registry, paths configuration.Paths) error {
-	if err := o.Validate(registry); err != nil {
+	if _, _, err := o.selectMode(registry); err != nil {
 		return err
 	}
 	if o.Paths.Storage != "" {
@@ -35,11 +38,10 @@ func (o Options) ApplyPaths(registry *module.Registry, paths configuration.Paths
 // provider construction. It updates values computed by host config init, then
 // applies the target's explicit settings. Only the HTTP listener is disabled;
 // existing disabled-runner settings and the HTTP router driver are preserved.
+// Validate must have accepted this options value's explicit registry first;
+// bootstrap binds that registry later, in WithProviders.
 func (o Options) ApplyConfiguration(app foundation.Application) error {
-	registry, err := module.Of(app)
-	if err != nil {
-		return fmt.Errorf("target configuration requires an application module registry: %w", err)
-	}
+	registry := o.registry
 	definition, mode, err := o.selectMode(registry)
 	if err != nil {
 		return err
@@ -47,9 +49,12 @@ func (o Options) ApplyConfiguration(app foundation.Application) error {
 	if !slices.Contains(mode.Capabilities, Embedded) {
 		return fmt.Errorf("target %s mode %q must not create the local application without app.embedded", o.Name, o.Mode)
 	}
-	cfg := app.MakeConfig()
-	if cfg == nil {
-		return fmt.Errorf("target configuration requires an application config")
+	if bound, err := module.Of(app); err == nil && bound != registry {
+		return fmt.Errorf("target configuration registry differs from the application's bound registry")
+	}
+	cfg, err := applicationConfig(app)
+	if err != nil {
+		return err
 	}
 	if o.IsWeb() {
 		publishSelection(app, registry, definition, mode)
@@ -88,4 +93,37 @@ func (o Options) ApplyConfiguration(app foundation.Application) error {
 	cfg.Add("app.disabled_runners", disabled)
 	publishSelection(app, registry, definition, mode)
 	return nil
+}
+
+func applicationConfig(app foundation.Application) (cfg config.Config, err error) {
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			cfg = nil
+			err = fmt.Errorf("target configuration requires an application config")
+			if cause, ok := recovered.(error); ok {
+				err = fmt.Errorf("target configuration requires an application config: %w", errs.Wrap(cause, errs.KindOf(cause), errs.CodeOf(cause)))
+			}
+		}
+	}()
+	if nilConfigurationValue(app) {
+		return nil, fmt.Errorf("target configuration requires an application")
+	}
+	cfg = app.MakeConfig()
+	if nilConfigurationValue(cfg) {
+		return nil, fmt.Errorf("target configuration requires an application config")
+	}
+	return cfg, nil
+}
+
+func nilConfigurationValue(value any) bool {
+	if value == nil {
+		return true
+	}
+	v := reflect.ValueOf(value)
+	switch v.Kind() {
+	case reflect.Chan, reflect.Func, reflect.Interface, reflect.Map, reflect.Pointer, reflect.Slice:
+		return v.IsNil()
+	default:
+		return false
+	}
 }

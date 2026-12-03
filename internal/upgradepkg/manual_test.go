@@ -185,29 +185,35 @@ func TestRepeatedCallRulesDoNotDuplicateRewrites(t *testing.T) {
 	}
 }
 
-func TestCapabilityVersionReleaseEvidence(t *testing.T) {
+func TestReleaseEvidenceCoversPublishedSetupPortAndExcludesCohortOnlyCapabilityField(t *testing.T) {
 	set := stagingReleaseV080(t)
-	want := manualCapabilityRule()
-	var matches []Rule
+	stale := manualCapabilityRule()
+	const change = "./console/moduletools/setup.Host.CheckModules: changed from func(ModulePlan) []string to func(ModulePlan) ([]string, []string)"
+	var count int
 	for _, rule := range set.Rules {
-		if rule.Change == want.Change {
-			matches = append(matches, rule)
+		if rule.Change == stale.Change || rule.ID == stale.ID {
+			t.Fatalf("cohort-only capability field was published as an upgrade rule: %+v", rule)
+		}
+		if rule.Change == change {
+			count++
+			if rule.Kind != "manual" || rule.Package != "github.com/gorazana/core/console/moduletools/setup" || rule.Symbol != "Host.CheckModules" || !strings.Contains(rule.Replacement, "advice") || rule.Guide != "docs/guide/upgrade-v0.8.0.md#schema-2-selection" {
+				t.Fatalf("invalid published setup-port migration: %+v", rule)
+			}
 		}
 	}
-	if len(matches) != 1 || !reflect.DeepEqual(matches[0], want) {
-		t.Fatalf("exact field-change release record = %#v; want %#v", matches, want)
+	if count != 1 {
+		t.Fatalf("found %d published setup-port rules", count)
 	}
 	changelog, err := os.ReadFile("../../CHANGELOG.md")
 	if err != nil {
 		t.Fatal(err)
 	}
-	current := strings.SplitN(string(changelog), "## v0.7.0", 2)[0]
-	breaking := strings.SplitN(current, "### Breaking\n", 2)
-	if len(breaking) != 2 || !strings.Contains(breaking[1], "`"+want.Change+"`") {
-		t.Fatal("field change missing under the v0.8.0 Breaking heading")
+	section := strings.SplitN(strings.SplitN(string(changelog), "## v0.7.2", 2)[0], "### Breaking", 2)
+	if len(section) != 2 || !strings.Contains(section[1], change) || strings.Contains(section[1], stale.Change) {
+		t.Fatal("release evidence must cover the published API and omit the cohort-only field")
 	}
 	guide, err := os.ReadFile("../../docs/guide/upgrade-v0.8.0.md")
-	if err != nil || !bytes.Contains(guide, []byte(`<a id="capability-api-version"></a>`)) || !bytes.Contains(guide, []byte("manifest.APIVersion{Major: 1, Minor: 0}")) || !bytes.Contains(guide, []byte("json.Unmarshal")) {
-		t.Fatalf("typed version migration guidance is incomplete: %v", err)
+	if err != nil || !bytes.Contains(guide, []byte(`<a id="capability-api-version"></a>`)) || !bytes.Contains(guide, []byte("manifest.APIVersion{Major: 1, Minor: 0}")) || !bytes.Contains(guide, []byte("json.Unmarshal")) || !bytes.Contains(guide, []byte("## Schema-2 selection")) {
+		t.Fatalf("release and early-adopter guides are incomplete: %v", err)
 	}
 }

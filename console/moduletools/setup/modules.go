@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	modulecatalogue "github.com/gorazana/core/console/moduletools/catalogue"
-	"github.com/gorazana/core/module"
+	"github.com/gorazana/core/module/manifest"
 )
 
 // This file is the module menu's model (catalogue plan section 5,
@@ -21,21 +21,19 @@ import (
 const DefaultModule = "health"
 
 // ModuleOffer is one module the menu can tick: an installed module of this
-// checkout that is not a base module, or a module of its catalogue/.
+// checkout that is not protected, or a module of its catalogue/.
 type ModuleOffer struct {
 	Key, Title, Summary string
 	// Installed is true for a module in modules/; false for one the module
 	// step adds from catalogue/.
-	Installed    bool
-	Group        string   // current group folder (the default group in catalogue/)
-	DefaultGroup string   // the manifest's default group
-	Requires     []string // hard requirements, base modules included
-	Demo         []string // demo seeders (synthetic data, --demo only)
+	Installed bool
+	Group     string   // current group of an installed module; new modules start flat
+	Requires  []string // required capabilities shown to the user
 }
 
 // ModuleCatalogue is what the menu chooses from.
 type ModuleCatalogue struct {
-	Base     []string // installed base modules: always kept
+	Base     []string // installed protected modules: always kept
 	Offers   []ModuleOffer
 	Profiles []modulecatalogue.Profile
 }
@@ -110,67 +108,29 @@ func (s *Selection) Keys() []string { return slices.Sorted(maps.Keys(s.Ticked)) 
 // Locked reports why a module cannot be unticked, or "".
 func (s *Selection) Locked(key string) string { return s.locked[key] }
 
-func base(key string) bool { return module.Base(key) }
-
-// Tick ticks a module and everything it requires. Each returned note says
-// what a ticked module needs ("messages needs files, jobs, notifications,
-// settings"), naming the modules it ticked for it.
+// Tick selects only the named module and reports the capabilities it needs.
 func (s *Selection) Tick(key string) ([]string, error) {
-	if base(key) {
+	if slices.Contains(s.Catalogue.Base, key) {
 		return nil, nil
 	}
-	if _, ok := s.Catalogue.offer(key); !ok {
+	offer, ok := s.Catalogue.offer(key)
+	if !ok {
 		return nil, s.unknown(key)
 	}
-	var notes []string
-	var visit func(key string)
-	visit = func(key string) {
-		if s.Ticked[key] || base(key) {
-			return
-		}
-		offer, ok := s.Catalogue.offer(key)
-		if !ok {
-			return
-		}
-		s.Ticked[key] = true
-		var added []string
-		for _, required := range offer.Requires {
-			if !s.Ticked[required] && !base(required) {
-				if _, ok := s.Catalogue.offer(required); ok {
-					added = append(added, required)
-				}
-			}
-			visit(required)
-		}
-		if len(offer.Requires) > 0 {
-			note := text("mod.needs", key, strings.Join(offer.Requires, ", "))
-			if len(added) > 0 {
-				note += " " + text("mod.needs.ticked", strings.Join(added, ", "))
-			}
-			notes = append(notes, note)
-		}
+	if s.Ticked[key] {
+		return nil, nil
 	}
-	visit(key)
-	return notes, nil
+	s.Ticked[key] = true
+	if len(offer.Requires) > 0 {
+		return []string{text("mod.needs", key, strings.Join(offer.Requires, ", "))}, nil
+	}
+	return nil, nil
 }
 
-// Dependents lists ticked modules that require key.
-func (s *Selection) Dependents(key string) []string {
-	var out []string
-	for _, o := range s.Catalogue.Offers {
-		if s.Ticked[o.Key] && o.Key != key && slices.Contains(o.Requires, key) {
-			out = append(out, o.Key)
-		}
-	}
-	sort.Strings(out)
-	return out
-}
-
-// Untick refuses base modules, modules the profile requires and modules
-// that ticked modules need, naming them.
+// Untick refuses installed protected modules and modules required by the profile.
 func (s *Selection) Untick(key string) error {
 	switch {
-	case base(key):
+	case slices.Contains(s.Catalogue.Base, key):
 		return fmt.Errorf("%s", text("mod.untick.base", key))
 	case s.locked[key] != "":
 		return fmt.Errorf("%s", text("mod.untick.locked", key, s.locked[key]))
@@ -178,17 +138,12 @@ func (s *Selection) Untick(key string) error {
 	if _, ok := s.Catalogue.offer(key); !ok {
 		return s.unknown(key)
 	}
-	if dependents := s.Dependents(key); len(dependents) > 0 {
-		return fmt.Errorf("%s", text("mod.untick.needed", key, strings.Join(dependents, ", ")))
-	}
 	delete(s.Ticked, key)
 	delete(s.Groups, key)
 	return nil
 }
 
-// SetTicked applies a checklist answer: new ticks bring their requirements;
-// unticks that something still ticked needs are refused and stay ticked.
-// It returns the notes and the refusals.
+// SetTicked applies the explicit checklist and reports protected or profile locks.
 func (s *Selection) SetTicked(keys []string) (notes, refused []string) {
 	want := map[string]bool{}
 	for _, key := range keys {
@@ -203,34 +158,18 @@ func (s *Selection) SetTicked(keys []string) (notes, refused []string) {
 			notes = append(notes, n...)
 		}
 	}
-	// Untick to a fixpoint: a module whose dependents are unticked in the
-	// same answer goes once they have gone.
-	pending := []string{}
 	for _, key := range s.Keys() {
 		if !want[key] {
-			pending = append(pending, key)
-		}
-	}
-	for progress := true; progress && len(pending) > 0; {
-		progress = false
-		var left []string
-		for _, key := range pending {
-			if s.Untick(key) == nil {
-				progress = true
-			} else {
-				left = append(left, key)
+			if err := s.Untick(key); err != nil {
+				refused = append(refused, err.Error())
 			}
 		}
-		pending = left
-	}
-	for _, key := range pending {
-		refused = append(refused, s.Untick(key).Error())
 	}
 	return notes, refused
 }
 
 // UseProfile resets the ticks to the default, then ticks the profile's
-// Required and Recommended modules for the variant (with what they need)
+// Required and Recommended modules for the variant
 // and locks the Required ones. "" clears the profile. It returns the notes
 // and the suggested modules that are not in the catalogue yet.
 func (s *Selection) UseProfile(key, variant string) (notes, unavailable []string, err error) {
@@ -311,13 +250,17 @@ func (s *Selection) SetGroup(key, group string) error {
 	if !ok || !s.Ticked[key] {
 		return fmt.Errorf("%s", text("mod.group.unticked", key))
 	}
-	if err := module.ValidateGroup(group); err != nil {
+	if group == "" && offer.Group == "" {
+		delete(s.Groups, key)
+		return nil
+	}
+	if err := manifest.CheckGroup(group); err != nil {
 		return err
 	}
 	if group == key {
 		return fmt.Errorf("%s", text("mod.group.same", key))
 	}
-	if base(group) || s.Ticked[group] {
+	if slices.Contains(s.Catalogue.Base, group) || s.Ticked[group] {
 		return fmt.Errorf("%s", text("mod.group.key", group))
 	}
 	if group == offer.Group {
@@ -330,7 +273,7 @@ func (s *Selection) SetGroup(key, group string) error {
 
 // Group is where a ticked module will live.
 func (s *Selection) Group(key string) string {
-	if g := s.Groups[key]; g != "" {
+	if g, ok := s.Groups[key]; ok {
 		return g
 	}
 	offer, _ := s.Catalogue.offer(key)
@@ -360,7 +303,7 @@ func (s *Selection) ApplyModulesFlag(spec string) ([]string, error) {
 		}
 		remove := strings.HasPrefix(item, "-")
 		key := strings.TrimLeft(item, "+-")
-		if err := module.ValidateKey(key); err != nil && !base(key) {
+		if err := manifest.CheckKey(key); err != nil {
 			return notes, fmt.Errorf("--modules %q: %w", item, err)
 		}
 		if remove {
@@ -373,19 +316,7 @@ func (s *Selection) ApplyModulesFlag(spec string) ([]string, error) {
 		}
 		notes = append(notes, n...)
 	}
-	// Unticks run after the ticks, dependents named in the same flag first.
-	for progress := true; progress && len(unticks) > 0; {
-		progress = false
-		var left []string
-		for _, key := range unticks {
-			if base(key) || s.Untick(key) != nil {
-				left = append(left, key)
-				continue
-			}
-			progress = true
-		}
-		unticks = left
-	}
+
 	for _, key := range unticks {
 		if err := s.Untick(key); err != nil {
 			return notes, fmt.Errorf("--modules: %w", err)
@@ -417,11 +348,10 @@ type ModulePlan struct {
 	Add    []string `json:",omitempty"`
 	Remove []string // installed offered modules that are not ticked
 	// Moves maps a ticked module to a group other than its current (or, for
-	// an added module, its default) group.
+	// an added module, the flat placement).
 	Moves         map[string]string
 	Profile       modulecatalogue.LockProfile
-	Demo          []string // demo seeders of the kept modules, with --demo
-	DemoRequested bool     `json:",omitempty"`
+	DemoRequested bool `json:",omitempty"`
 	// DBValues are the wizard's database answers as .env keys; nil reads
 	// .env. The process environment overrides both (ResolveDatabase).
 	DBValues map[string]string `json:",omitempty"`
@@ -448,9 +378,6 @@ func (s *Selection) Plan() ModulePlan {
 		default:
 			if !o.Installed {
 				plan.Add = append(plan.Add, o.Key)
-			}
-			if s.Demo {
-				plan.Demo = append(plan.Demo, o.Demo...)
 			}
 		}
 	}

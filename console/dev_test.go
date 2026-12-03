@@ -183,12 +183,25 @@ func (*devWorkerFixture) Handle(frameworkconsole.Context) error {
 	return errors.New("worker lookup must not run the worker")
 }
 
-func TestDevWorkerUsesOnlyTheOwningApplicationCommands(t *testing.T) {
-	withWorker, withoutWorker := fakes.App(t), fakes.App(t)
-	registry, err := module.Of(withWorker)
-	if err != nil {
+// Contributing fixtures need a new registry: fakes.App deliberately returns
+// a finalized empty one. The caller controls the finalization boundary.
+func unfinishedConsoleRegistry(t *testing.T, app foundation.Application, modules ...module.Module) *module.Registry {
+	t.Helper()
+	core := module.New([]byte(`{"schema":2,"key":"core","package":"github.com/gorazana/core","version":"0.8.0","core":"^0.8.0","title":"Isolated Core","summary":"Explicit Core for command fixtures"}`))
+	registry := module.NewRegistry(append([]module.Module{core}, modules...)...)
+	module.Bind(app, registry)
+	for _, provider := range registry.Providers(app.MakeConfig()) {
+		provider.Register(app)
+	}
+	if err := registry.Err(); err != nil {
 		t.Fatal(err)
 	}
+	return registry
+}
+
+func TestDevWorkerUsesOnlyTheOwningApplicationCommands(t *testing.T) {
+	withWorker, withoutWorker := fakes.App(t), fakes.App(t)
+	registry := unfinishedConsoleRegistry(t, withWorker)
 	Commands.Add(registry.Registrar("core"), &devWorkerFixture{})
 	if err := registry.Finalize(); err != nil {
 		t.Fatal(err)
@@ -242,10 +255,7 @@ func TestDevRejectsUnavailableRegistryBeforeProcessSetup(t *testing.T) {
 
 func TestDevDoesNotStartFromUnfinishedCommandContributions(t *testing.T) {
 	app := fakes.App(t)
-	registry, err := module.Of(app)
-	if err != nil {
-		t.Fatal(err)
-	}
+	registry := unfinishedConsoleRegistry(t, app)
 	Commands.Add(registry.Registrar("core"), &devWorkerFixture{})
 	if registry.Err() != nil {
 		t.Fatal(registry.Err())

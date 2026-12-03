@@ -57,13 +57,19 @@ func TestCorePurgeKeepsPartialReportsAndThePrivateCause(t *testing.T) {
 func TestCorePurgeRejectsInvalidAndCancelledCallsBeforeStorage(t *testing.T) {
 	calls := 0
 	work := func(context.Context, module.PurgeRequest) (int64, error) { calls++; return 0, nil }
-	for _, key := range []string{"", "_bad", "A", "foreign.key"} {
-		if _, err := purgeWorkspace(context.Background(), module.PurgeRequest{Module: key}, work, work); errs.KindOf(err) != errs.Invalid {
-			t.Errorf("invalid module %q = %v", key, err)
+	for _, input := range []struct {
+		ctx context.Context
+		key string
+	}{
+		{context.Background(), ""},
+		{context.Background(), "_bad"},
+		{context.Background(), "A"},
+		{context.Background(), "foreign.key"},
+		{nil, "ledger"},
+	} {
+		if _, err := purgeWorkspace(input.ctx, module.PurgeRequest{Module: input.key}, work, work); errs.KindOf(err) != errs.Invalid {
+			t.Errorf("invalid input (nil context=%v, module=%q) = %v", input.ctx == nil, input.key, err)
 		}
-	}
-	if _, err := purgeWorkspace(nil, module.PurgeRequest{Module: "ledger"}, work, work); errs.KindOf(err) != errs.Invalid {
-		t.Errorf("nil context = %v", err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()

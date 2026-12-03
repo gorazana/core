@@ -13,7 +13,7 @@ import (
 func TestWorkspaceRegistrationsUseTheOwningApplication(t *testing.T) {
 	first, second := fakes.App(t), fakes.App(t)
 	alpha := module.New([]byte(`{"schema":2,"key":"alpha","package":"example.test/alpha","version":"0.1.0","core":"^0.8.0","title":"Alpha","summary":"Workspace fixture"}`))
-	module.Bind(first, module.NewRegistry(alpha))
+	module.Bind(first, module.NewRegistry(Module(Inputs{}), alpha))
 	registry, err := newWorkspaceRegistry(first)
 	if err != nil {
 		t.Fatal(err)

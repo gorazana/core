@@ -24,12 +24,16 @@ func (r *validationRouter) GetRoutes() []contracthttp.Info { return r.routes }
 func validationApplication(t *testing.T) (foundation.Application, *module.Registry, *validationRouter) {
 	t.Helper()
 	app := fakes.App(t)
-	var mods []module.Module
+	mods := []module.Module{module.New([]byte(`{"schema":2,"key":"core","package":"github.com/gorazana/core","version":"` + module.CoreVersion + `","core":"^` + module.CoreVersion + `","title":"Core","summary":"Core fixture"}`))}
 	for _, owner := range []string{"alpha", "beta"} {
 		mods = append(mods, module.New([]byte(fmt.Sprintf(`{"schema":2,"key":%q,"package":%q,"version":"1.0.0","core":"^0.8","title":%q,"summary":%q}`, owner, "example.test/"+owner, owner+".title", owner+".summary"))))
 	}
 	r := module.NewRegistry(mods...)
 	module.Bind(app, r)
+	r.Providers(app.MakeConfig())
+	if err := r.Err(); err != nil {
+		t.Fatal(err)
+	}
 	router := &validationRouter{}
 	app.Instance(binding.Route, router)
 	return app, r, router

@@ -35,7 +35,7 @@ func Run(ctx context.Context, opts Options) error {
 	if err != nil {
 		return err
 	}
-	return upgrade(ctx, opts, services{env.resolve, env.run, changelog})
+	return upgrade(ctx, opts, services{observe, env.resolve, env.run, changelog})
 }
 func upgrade(ctx context.Context, o Options, s services) error {
 	root, err := filepath.Abs(o.Root)
@@ -155,7 +155,29 @@ func upgrade(ctx context.Context, o Options, s services) error {
 	if err != nil {
 		return err
 	}
-	p, err := prepare(ctx, root, base, old, next, conflicts.Files)
+	startsObservations := semver.Compare(current.version, "v0.8.0") < 0 && semver.Compare(target.version, "v0.8.0") >= 0
+	incoming := next
+	var retained retainedComparison
+	const retainedPath = catalogue.RetiredSourcePath
+	hasHistory := len(lock.Retired)+len(lock.Purged) > 0
+	if startsObservations && (hasHistory || next[retainedPath] != nil && corepublication.Digest(old[retainedPath]) == retainedV072StubDigest) {
+		retained.path = retainedPath
+		retained.previous, err = previousRetainedV072(current, prior, base, old[retainedPath], lock)
+		if err != nil {
+			return err
+		}
+		if hasHistory {
+			// The incoming release publishes an empty template. Compose the
+			// actual retained and purged storage from this application's lock.
+			source, err := catalogue.RenderRetired(lock)
+			if err != nil {
+				return err
+			}
+			incoming = maps.Clone(next)
+			incoming[retainedPath] = source
+		}
+	}
+	p, err := prepare(ctx, root, base, old, incoming, conflicts.Files, retained)
 	if err != nil {
 		return err
 	}
@@ -216,6 +238,18 @@ func upgrade(ctx context.Context, o Options, s services) error {
 	if err = verifyDependencies(root, target, pins); err != nil {
 		return rollback(err)
 	}
+	// The first release with registry observations backfills every installed
+	// entry from the upgraded app before committing the release or migrating.
+	if len(lock.Modules) > 0 && startsObservations {
+		observations, err := s.observe(ctx, root)
+		if err != nil {
+			return rollback(err)
+		}
+		lock, err = lock.Capture(slices.Sorted(maps.Keys(lock.Modules)), observations)
+		if err != nil {
+			return rollback(err)
+		}
+	}
 	lock.Publication = corepublication.Record(target.version, next)
 	lock.Publication.Pending = "types"
 	if err = saveLock(root, &lock); err != nil {
@@ -231,8 +265,25 @@ func checkInstalled(root string, lock catalogue.Lock, target release) error {
 	}
 	manifests := []manifest.Manifest{core}
 	var blockers []error
+	var inventory *catalogue.Inventory
 	for _, key := range slices.Sorted(maps.Keys(lock.Modules)) {
 		item := lock.Modules[key]
+		if item.Origin == "linked" {
+			if inventory == nil {
+				current, err := catalogue.ReadInventory(root)
+				if err != nil {
+					return fmt.Errorf("cannot verify installed linked source inventory")
+				}
+				inventory = &current
+			}
+			declaration, err := linkedUpgradeManifest(*inventory, lock, key)
+			if err != nil {
+				blockers = append(blockers, err)
+			} else {
+				manifests = append(manifests, declaration)
+			}
+			continue
+		}
 		name := path.Join("modules", item.Group, key, "module.json")
 		f, err := read(root, name)
 		if err != nil {
@@ -252,6 +303,51 @@ func checkInstalled(root string, lock catalogue.Lock, target release) error {
 	blockers = append(blockers, module.CheckManifests(manifests, nil))
 	return errors.Join(blockers...)
 }
+
+// ReadInventory verifies the recorded checkout and its source descriptor;
+// its matching activation also proves the application's selected replacement.
+func linkedUpgradeManifest(inventory catalogue.Inventory, lock catalogue.Lock, key string) (manifest.Manifest, error) {
+	failure := fmt.Errorf("cannot verify installed linked source and activation for %q", key)
+	item := lock.Modules[key]
+	if inventory.Lock == nil || inventory.ModulePath != lock.ModulePath {
+		return manifest.Manifest{}, failure
+	}
+	current := inventory.Lock.Modules[key]
+	if current.Origin != item.Origin || current.From != item.From || current.Group != item.Group {
+		return manifest.Manifest{}, failure
+	}
+	for _, diagnostic := range inventory.Diagnostics {
+		if diagnostic.Module == key && diagnostic.Code == "inventory.linked" {
+			return manifest.Manifest{}, failure
+		}
+	}
+	leaf := catalogue.ModulePath(key, item)
+	var found *manifest.Manifest
+	for _, entry := range inventory.Installed {
+		if entry.Key != key {
+			continue
+		}
+		if found != nil || entry.Group != item.Group || entry.Path != leaf || entry.Manifest == nil || entry.Manifest.Key != key {
+			return manifest.Manifest{}, failure
+		}
+		found = entry.Manifest
+	}
+	active := 0
+	for _, a := range inventory.Activation {
+		if a.Key != key {
+			continue
+		}
+		if a.Path != leaf {
+			return manifest.Manifest{}, failure
+		}
+		active++
+	}
+	if found == nil || active != 1 {
+		return manifest.Manifest{}, failure
+	}
+	return *found, nil
+}
+
 func saveLock(root string, lock *catalogue.Lock) error {
 	raw, err := json.MarshalIndent(lock, "", "  ")
 	if err != nil {

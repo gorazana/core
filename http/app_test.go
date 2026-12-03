@@ -75,7 +75,7 @@ func TestProductLabelParamsResolveSettingsForEachContext(t *testing.T) {
 	seen := map[context.Context]bool{}
 	reader := productLabelReader(func(ctx context.Context, key string) (contracts.SettingValue, error) {
 		seen[ctx] = true
-		values := map[string]string{TenantLabelSetting: "Team", TenantLabelPluralSetting: "Teams"}
+		values := map[string]string{TenantLabelSetting: "  Acme  ", TenantLabelPluralSetting: "  Teams  "}
 		if ctx == second {
 			values = map[string]string{TenantLabelSetting: "Branch", TenantLabelPluralSetting: "Branches"}
 		}
@@ -87,7 +87,7 @@ func TestProductLabelParamsResolveSettingsForEachContext(t *testing.T) {
 	})
 	app.EXPECT().Make(contracts.SettingsReaderBinding).Return(reader, nil)
 
-	wantFirst := map[string]any{"productName": "Compass", "tenantLabel": "Team", "tenantLabelPlural": "Teams"}
+	wantFirst := map[string]any{"productName": "Compass", "tenantLabel": "Acme", "tenantLabelPlural": "Teams"}
 	wantSecond := map[string]any{"productName": "Compass", "tenantLabel": "Branch", "tenantLabelPlural": "Branches"}
 	got := ProductLabelParams(first)
 	if !maps.Equal(got, wantFirst) {
@@ -133,6 +133,7 @@ func TestCurrentBrandUsesBatchAppearanceInheritance(t *testing.T) {
 		{name: "source defaults", palette: brand.Default(), paletteFrom: "default", documentFrom: "default"},
 		{name: "platform legacy palette", palette: "teal", paletteFrom: contracts.SettingPlatform, documentFrom: "default", stylesheet: "/theme.css?palette=teal"},
 		{name: "platform document", palette: "teal", paletteFrom: contracts.SettingPlatform, document: platformDocument, documentFrom: contracts.SettingPlatform, stylesheet: "/theme.css?version=" + brand.Fingerprint(platformDocument)},
+		{name: "stored spelling canonicalized on read", palette: "teal", paletteFrom: contracts.SettingPlatform, document: ` { "tokens": {"scales.space-4":"1.75rem"}, "palette": "rose" } `, documentFrom: contracts.SettingPlatform, stylesheet: "/theme.css?version=" + brand.Fingerprint(platformDocument)},
 		{name: "tenant inherits platform document", tenant: true, palette: "teal", paletteFrom: contracts.SettingPlatform, document: platformDocument, documentFrom: contracts.SettingPlatform, stylesheet: "/theme.css?version=" + brand.Fingerprint(platformDocument)},
 		{name: "tenant legacy palette precedes inherited document", tenant: true, palette: "teal", paletteFrom: contracts.SettingTenant, document: platformDocument, documentFrom: contracts.SettingPlatform, stylesheet: "/theme.css?palette=teal"},
 		{name: "tenant document precedes legacy palette", tenant: true, palette: "rose", paletteFrom: contracts.SettingTenant, document: tenantDocument, documentFrom: contracts.SettingTenant, stylesheet: "/theme.css?version=" + brand.Fingerprint(tenantDocument)},

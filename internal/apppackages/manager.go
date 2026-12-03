@@ -38,14 +38,15 @@ type Options struct {
 }
 
 type manager struct {
-	root               string
-	run                func(*exec.Cmd) error
-	output             io.Writer
-	goFlags            string
-	moduleFile         string
-	goDirective        string
-	toolchainDirective string
-	goBaselineSet      bool
+	root                  string
+	run                   func(*exec.Cmd) error
+	output                io.Writer
+	goFlags               string
+	moduleFile            string
+	goDirective           string
+	toolchainDirective    string
+	goBaselineSet         bool
+	sourceMutationStarted bool
 }
 
 // Add acquires exactly the requested packages, validates their capabilities, publishes writable
@@ -101,17 +102,11 @@ func Add(options Options, inputs []string) error {
 		if err := m.verifyPins(); err != nil {
 			return false, err
 		}
-		packages, err := m.stageSelection(w, core, specs)
+		packages, err := m.stageSelection(w, core, specs, options.Group)
 		if err != nil {
 			return false, err
 		}
-		if _, clash := packages[options.Group]; options.Group != "" && clash {
-			return false, fmt.Errorf("group %s conflicts with a selected module key", options.Group)
-		}
-		ordered, err := orderedPackages(packages)
-		if err != nil {
-			return false, err
-		}
+		ordered := sortedPackages(packages)
 		composition, err := registerSelection(w.composition, ordered)
 		if err != nil {
 			return false, err
@@ -128,6 +123,9 @@ func Add(options Options, inputs []string) error {
 		if err != nil {
 			return false, err
 		}
+		var changed []string
+		history := maps.Clone(w.lock.Retired)
+		today := time.Now().UTC().Format(time.DateOnly)
 		for _, pkg := range ordered {
 			key := pkg.Manifest.Key
 			group := options.Group
@@ -171,6 +169,17 @@ func Add(options Options, inputs []string) error {
 				return false, fmt.Errorf("publish %s target: %w", key, err)
 			}
 			w.state.Packages[key] = packageownership.Record{ModulePath: pkg.ModulePath, Version: pkg.Version, Name: pkg.Name, Group: group, Files: map[string]string{}, SourceFiles: sourceFiles, TargetFiles: targetFiles}
+			if installed && old.Version == pkg.Version && maps.Equal(old.SourceFiles, sourceFiles) {
+				continue
+			}
+			changed = append(changed, key)
+			if installed {
+				date := history[key].RemovedAt
+				if date == "" {
+					date = today
+				}
+				history[key] = history[key].WithRemoved(w.packages[key].Manifest, *w.lock.Modules[key].Observed, date)
+			}
 			installedAt := w.lock.Modules[key].InstalledAt
 			if installedAt == "" {
 				installedAt = time.Now().UTC().Format(time.DateOnly)
@@ -183,12 +192,10 @@ func Add(options Options, inputs []string) error {
 				InstalledAt: installedAt, Files: map[string]string{},
 				Source: catalogue.LockSource{URL: "https://" + pkg.ModulePath, Ref: ref},
 			}
-			// Finish this key's transition before adding another: Reactivate
-			// validates the entire lock, including other retired packages.
-			w.lock, _, err = Reactivate(w.lock, pkg.Manifest)
-			if err != nil {
-				return false, err
+			if prior, ok := history[key]; ok {
+				w.lock.Retired[key] = prior
 			}
+			w.lock.UpdateLeftovers(pkg.Manifest, nil)
 		}
 		w.packages, w.composition = packages, composition
 		if err := w.writeMetadata(); err != nil {
@@ -196,6 +203,26 @@ func Add(options Options, inputs []string) error {
 		}
 		if err := m.verifyApplication(core, packages); err != nil {
 			return false, err
+		}
+		if len(changed) > 0 {
+			observations, err := m.observe()
+			if err != nil {
+				return false, err
+			}
+			w.lock, err = w.lock.Capture(changed, observations)
+			if err != nil {
+				return false, err
+			}
+			for _, key := range changed {
+				pkg := packages[key]
+				if prior, ok := history[key]; ok {
+					w.lock.Retired[pkg.Manifest.Key] = prior
+				}
+				w.lock, _, err = Reactivate(w.lock, pkg.Manifest)
+				if err != nil {
+					return false, err
+				}
+			}
 		}
 		if err := w.recordPublication(); err != nil {
 			return false, err
@@ -245,17 +272,6 @@ func Remove(options Options, inputs []string) error {
 			}
 			remove[key] = true
 		}
-		selected := packageManifests(w.packages)
-		for _, key := range sortedPackageKeys(w.packages) {
-			if remove[key] {
-				continue
-			}
-			for _, dependency := range catalogue.SelectedDependencies(w.packages[key].Manifest, selected) {
-				if remove[dependency] {
-					return false, fmt.Errorf("%s requires %s; remove its dependent first or include both modules", key, dependency)
-				}
-			}
-		}
 		ownedTargets := map[string]map[string]string{}
 		targetPlans := map[string][]targetFile{}
 		for key, record := range w.state.Packages {
@@ -289,11 +305,14 @@ func Remove(options Options, inputs []string) error {
 				removed = append(removed, pkg.Manifest)
 			}
 		}
-		lock, _, err := Retire(w.lock, removed, time.Now().UTC().Format(time.DateOnly))
-		if err != nil {
+		if err := m.prepareGoEnvironment(); err != nil {
 			return false, err
 		}
-		if err := m.prepareGoEnvironment(); err != nil {
+		if err := m.captureMissing(w, slices.Sorted(maps.Keys(remove))); err != nil {
+			return false, err
+		}
+		lock, _, err := Retire(w.lock, removed, time.Now().UTC().Format(time.DateOnly))
+		if err != nil {
 			return false, err
 		}
 		core, err := m.resolve(corePath)
@@ -303,9 +322,18 @@ func Remove(options Options, inputs []string) error {
 		if err := m.verifyPins(); err != nil {
 			return false, err
 		}
-		if err := m.verifyManagedSources(w); err != nil {
+		if err := m.verifyManagedSources(w, sortedPackageKeys(w.packages)); err != nil {
 			return false, err
 		}
+		remaining := maps.Clone(w.packages)
+		for key := range remove {
+			delete(remaining, key)
+		}
+		if err := preflightPackages(m.root, core, remaining, m.output); err != nil {
+			return false, err
+		}
+
+		m.sourceMutationStarted = true
 		for _, manifest := range removed {
 			record := w.state.Packages[manifest.Key]
 			if _, err := applyTargetFiles(m.root, tx, record.TargetFiles, nil); err != nil {
@@ -332,9 +360,6 @@ func Remove(options Options, inputs []string) error {
 			delete(w.packages, manifest.Key)
 		}
 		w.lock, w.composition = lock, composition
-		if err := preflightPackages(m.root, core, w.packages); err != nil {
-			return false, err
-		}
 		if err := w.writeMetadata(); err != nil {
 			return false, err
 		}
@@ -352,8 +377,8 @@ func Remove(options Options, inputs []string) error {
 // A replacement can change without changing the original module's Version.
 // Compare the selected source to the pre-generation publication baseline before
 // retiring metadata or continuing to build a surviving package's old frontend.
-func (m *manager) verifyManagedSources(w *workspace) error {
-	for _, key := range sortedPackageKeys(w.packages) {
+func (m *manager) verifyManagedSources(w *workspace, keys []string) error {
+	for _, key := range keys {
 		previous := w.packages[key]
 		selected, err := m.resolve(previous.ModulePath)
 		if err != nil {
@@ -364,14 +389,14 @@ func (m *manager) verifyManagedSources(w *workspace) error {
 			return err
 		}
 		if selected.Version != previous.Version || pkg.Manifest.Key != key {
-			return fmt.Errorf("%s selected source changed; run gorazana add %s before removing packages", key, previous.ModulePath)
+			return fmt.Errorf("%s selected source changed; restore the installed source of %s before capturing or removing it", key, previous.ModulePath)
 		}
 		files, err := selectedSourceFiles(pkg.Dir)
 		if err != nil {
 			return err
 		}
 		if !maps.Equal(files, w.state.Packages[key].SourceFiles) {
-			return fmt.Errorf("%s selected source changed; run gorazana add %s before removing packages", key, previous.ModulePath)
+			return fmt.Errorf("%s selected source changed; restore the installed source of %s before capturing or removing it", key, previous.ModulePath)
 		}
 		w.packages[key] = pkg
 	}
@@ -424,6 +449,26 @@ func newManager(options Options) (*manager, error) {
 	return &manager{root: root, run: run, output: output}, nil
 }
 
+func (m *manager) observe() (map[string]catalogue.Registrations, error) {
+	return catalogue.ObserveLive(clioutput.Context(), m.root, m.run)
+}
+
+func (m *manager) captureMissing(w *workspace, keys []string) error {
+	missing := slices.DeleteFunc(keys, func(key string) bool { return w.lock.Modules[key].Observed != nil })
+	if len(missing) == 0 {
+		return nil
+	}
+	if err := m.verifyManagedSources(w, missing); err != nil {
+		return err
+	}
+	observations, err := m.observe()
+	if err != nil {
+		return err
+	}
+	w.lock, err = w.lock.Capture(missing, observations)
+	return err
+}
+
 func (m *manager) change(action func(*workspace, *transaction) (bool, error)) (err error) {
 	lockPath := filepath.Join(m.root, ".gorazana-packages.lock")
 	handle, err := os.OpenFile(lockPath, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
@@ -445,7 +490,7 @@ func (m *manager) change(action func(*workspace, *transaction) (bool, error)) (e
 	defer func() { err = errors.Join(err, tx.Close()) }()
 	committed := false
 	defer func() {
-		if err == nil || committed {
+		if err == nil || committed || !m.sourceMutationStarted {
 			return
 		}
 		if rollbackErr := tx.Rollback(); rollbackErr != nil {
@@ -512,69 +557,30 @@ func (m *manager) resolveSelection(w *workspace, specs []packageSpec) (map[strin
 	for _, spec := range specs {
 		paths[spec.Path], explicit[spec.Path] = true, spec.Query
 	}
-	for {
-		packages := map[string]Package{}
-		for _, path := range slices.Sorted(maps.Keys(paths)) {
-			selected, err := m.resolve(path)
-			if err != nil {
-				return nil, err
-			}
-			if query := explicit[path]; semver.IsValid(query) && query != semver.Major(query) && query != semver.MajorMinor(query) && selected.Version != query {
-				return nil, fmt.Errorf("%s requested %s but Go selected %s; resolve the version constraints explicitly", path, query, selected.Version)
-			}
-			pkg, err := readPackage(selected)
-			if err != nil {
-				return nil, err
-			}
-			if other, exists := packages[pkg.Manifest.Key]; exists && other.ModulePath != path {
-				return nil, fmt.Errorf("module key %s is provided by both %s and %s", pkg.Manifest.Key, other.ModulePath, path)
-			}
-			for previous, old := range w.packages {
-				if old.ModulePath == path && previous != pkg.Manifest.Key {
-					return nil, fmt.Errorf("%s changed module key from %s to %s", path, previous, pkg.Manifest.Key)
-				}
-			}
-			packages[pkg.Manifest.Key] = pkg
+	packages := map[string]Package{}
+	for _, path := range slices.Sorted(maps.Keys(paths)) {
+		selected, err := m.resolve(path)
+		if err != nil {
+			return nil, err
 		}
-		additional := map[string]packageSpec{}
-		for _, key := range sortedPackageKeys(packages) {
-			for _, dependency := range packages[key].Manifest.Requires.Modules {
-				if _, installed := packages[dependency]; installed {
-					continue
-				}
-				spec, known := dependencySpec(dependency)
-				if !known {
-					return nil, fmt.Errorf("%s requires module %s; provide its Go package in the same gorazana add command", key, dependency)
-				}
-				if paths[spec.Path] {
-					return nil, fmt.Errorf("%s does not provide required module %s", spec.Path, dependency)
-				}
-				additional[spec.Path] = spec
+		if query := explicit[path]; semver.IsValid(query) && query != semver.Major(query) && query != semver.MajorMinor(query) && selected.Version != query {
+			return nil, fmt.Errorf("%s requested %s but Go selected %s; resolve the version constraints explicitly", path, query, selected.Version)
+		}
+		pkg, err := readPackage(selected)
+		if err != nil {
+			return nil, err
+		}
+		if other, exists := packages[pkg.Manifest.Key]; exists && other.ModulePath != path {
+			return nil, fmt.Errorf("module key %s is provided by both %s and %s", pkg.Manifest.Key, other.ModulePath, path)
+		}
+		for previous, old := range w.packages {
+			if old.ModulePath == path && previous != pkg.Manifest.Key {
+				return nil, fmt.Errorf("%s changed module key from %s to %s", path, previous, pkg.Manifest.Key)
 			}
 		}
-		if len(additional) == 0 {
-			if _, err := orderedPackages(packages); err != nil {
-				return nil, err
-			}
-			return packages, nil
-		}
-		next := []packageSpec{}
-		for _, path := range slices.Sorted(maps.Keys(additional)) {
-			paths[path] = true
-			// A Go dependency may already supply the required module without an
-			// activation. Keep its selected version instead of upgrading to latest.
-			if _, err := m.resolve(path); err != nil {
-				next = append(next, additional[path])
-			}
-		}
-		if len(next) != 0 {
-			if err := m.acquire(next); err != nil {
-				return nil, err
-			}
-		}
-		// go get can upgrade already selected dependencies through MVS. Resolve
-		// all packages again so backend and published source stay on one version.
+		packages[pkg.Manifest.Key] = pkg
 	}
+	return packages, nil
 }
 
 func (m *manager) verifyPins() error {
@@ -675,7 +681,7 @@ func (w *workspace) writeMetadata() error {
 	if err := w.lock.Validate(); err != nil {
 		return err
 	}
-	retired, err := RenderRetired(w.lock)
+	retired, err := catalogue.RenderRetired(w.lock)
 	if err != nil {
 		return err
 	}

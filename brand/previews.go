@@ -31,7 +31,7 @@ func (p *Previews) now() time.Time {
 }
 
 func (p *Previews) Put(owner, document string) (string, error) {
-	canonical, err := Normalise(document)
+	canonical, err := normalise(document)
 	if err != nil {
 		return "", err
 	}

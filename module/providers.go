@@ -15,12 +15,14 @@ import (
 )
 
 type providerDeclaration struct {
-	owner        string
-	index        int
-	provider     foundation.ServiceProvider
-	bindings     []string
-	dependencies []string
-	problem      error
+	owner         string
+	index         int
+	provider      foundation.ServiceProvider
+	bindings      []string
+	dependencies  []string
+	integrations  []string
+	problem       error
+	sensitiveKeys []string
 }
 
 // Providers selects whole providers and optional integrations, then configures
@@ -44,8 +46,22 @@ func (r *Registry) Providers(cfg config.Config) []foundation.ServiceProvider {
 	r.readProviderRelationships()
 	plan := r.planProviders(selection)
 	r.applyProviderPlan(plan)
+	declarations := plan.orderedProviders()
 	if r.Err() != nil {
-		return nil
+		// Invalid manifests, relationships, or order cannot establish a safe
+		// configuration order. Ambiguity alone leaves independent providers
+		// determinable, so collect their diagnostics before refusing startup.
+		if len(s.problems) != 0 || len(plan.issues) == 0 {
+			return nil
+		}
+		unavailable := map[string]bool{}
+		for _, issue := range plan.issues {
+			if !errs.Is(issue.err, "core.capability.ambiguous") {
+				return nil
+			}
+			unavailable[issue.capability] = true
+		}
+		declarations = plan.independentProviders(declarations, unavailable)
 	}
 	writes, err := newConfigWrites(s, cfg)
 	if err != nil {
@@ -54,14 +70,10 @@ func (r *Registry) Providers(cfg config.Config) []foundation.ServiceProvider {
 		return nil
 	}
 	s.configWrites = writes
-	r.prepareSensitiveContext(plan, cfg)
-	r.applyProviderPlan(plan)
-	if r.Err() != nil {
-		return nil
-	}
+	declarations = plan.prepareSensitiveContext(declarations, cfg)
 	var result []foundation.ServiceProvider
 	previous := selection
-	for _, declaration := range plan.orderedProviders() {
+	for _, declaration := range declarations {
 		if configurer, ok := declaration.provider.(Configurer); ok {
 			view := &ownerConfig{Config: cfg, registry: r, plan: plan, provider: declaration, writes: writes}
 			if err := configureProvider(configurer, view); err != nil {

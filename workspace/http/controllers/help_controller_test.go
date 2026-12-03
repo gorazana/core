@@ -40,9 +40,7 @@ func TestHelpPageListsAuthorizedItemsAndKeepsSemanticRouteKeys(t *testing.T) {
 		}
 		return nil
 	})
-	gate.Define("files.secret.view", func(context.Context, map[string]any) contractsaccess.Response {
-		return frameworkaccess.NewAllowResponse()
-	})
+	gate.Define("files.secret.view", func(context.Context, map[string]any) contractsaccess.Response { return frameworkaccess.NewAllowResponse() })
 	f.app.Instance(binding.Gate, gate)
 	f.finalize(t)
 	controller := helpPageController(t, f)

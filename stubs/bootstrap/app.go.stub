@@ -4,6 +4,9 @@ import (
 	"fmt"
 	"os"
 
+	contractsconsole "github.com/goravel/framework/contracts/console"
+	"github.com/goravel/framework/contracts/database/schema"
+	"github.com/goravel/framework/contracts/database/seeder"
 	contractsfoundation "github.com/goravel/framework/contracts/foundation"
 	contractsconfiguration "github.com/goravel/framework/contracts/foundation/configuration"
 	"github.com/goravel/framework/foundation"
@@ -68,6 +71,9 @@ func SetupFor(options target.Options) contractsfoundation.ApplicationBuilder {
 			}
 			return append(frameworkProviders(), providers...)
 		}).
+		WithCommands(func() []contractsconsole.Command { return console.Commands.All(registry) }).
+		WithMigrations(func() []schema.Migration { return coredatabase.Migrations.All(registry) }).
+		WithSeeders(func() []seeder.Seeder { return coredatabase.Seeders.All(registry) }).
 		WithRouting(routing).
 		WithMiddleware(Middleware).
 		WithCallback(func() {

@@ -543,7 +543,7 @@ func checkInventory(ctx context.Context, inventory Inventory, options commandOpt
 			}
 		}
 	}
-	result.OK = len(result.Stage1) == 0 && (result.Stage2.State == "passed" || result.Stage2.State == "not_requested")
+	result.OK = diagnosticError(result.Stage1) == nil && (result.Stage2.State == "passed" || result.Stage2.State == "not_requested")
 	return result
 }
 
@@ -555,12 +555,12 @@ func checkDeclaredInventory(ctx context.Context, inventory Inventory, entries []
 			manifests = append(manifests, *entry.Manifest)
 		}
 	}
-	if core, err := readSelectedCoreManifest(ctx, inventory.Root); err != nil {
-		diagnostics = append(diagnostics, Diagnostic{Code: "source.core", Module: "core", Path: "go.mod", Message: err.Error()})
-	} else {
-		manifests = append(manifests, core)
+	checkOptions, metadataProblems := SourceCheckOptions(ctx, inventory.Root, nil)
+	for _, entry := range inventory.Available {
+		if entry.Manifest != nil {
+			checkOptions.Available = append(checkOptions.Available, *entry.Manifest)
+		}
 	}
-	checkOptions, metadataProblems := sourceCheckOptions(inventory.Root)
 	diagnostics = append(diagnostics, metadataProblems...)
 	for _, problem := range CheckManifests(manifests, checkOptions) {
 		for _, entry := range entries {
@@ -604,10 +604,16 @@ func compareLive(entries []InventoryEntry, live []manifest.Manifest) liveResult 
 }
 
 func diagnosticError(problems []Diagnostic) error {
-	if len(problems) == 0 {
+	fatal := 0
+	for _, problem := range problems {
+		if problem.Code != "core.capability.ambiguous" {
+			fatal++
+		}
+	}
+	if fatal == 0 {
 		return nil
 	}
-	return fmt.Errorf("catalogue inspection reported %d problem(s)", len(problems))
+	return fmt.Errorf("catalogue inspection reported %d problem(s)", fatal)
 }
 
 func encodeJSON(out io.Writer, value any) error {

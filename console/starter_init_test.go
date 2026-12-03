@@ -302,7 +302,7 @@ func (h *moduleHost) ModuleCatalogue() (setup.ModuleCatalogue, error) {
 		{Key: "health", Installed: true, Title: "Health", Group: "platform"},
 		{Key: "cms", Installed: true, Title: "Pages", Group: "content"}}}, nil
 }
-func (h *moduleHost) CheckModules(setup.ModulePlan) []string { return nil }
+func (h *moduleHost) CheckModules(setup.ModulePlan) ([]string, []string) { return nil, nil }
 func (h *moduleHost) CheckModuleDatabase(context.Context, setup.ModulePlan) error {
 	return h.dbErr
 }
@@ -409,7 +409,7 @@ type catalogueHost struct {
 
 func (h *catalogueHost) ModuleCatalogue() (setup.ModuleCatalogue, error) {
 	return setup.ModuleCatalogue{Base: []string{"access"}, Offers: []setup.ModuleOffer{
-		{Key: "health", Title: "Health", Group: "platform", DefaultGroup: "platform"}}}, nil
+		{Key: "health", Title: "Health", Group: "platform"}}}, nil
 }
 func (h *catalogueHost) ApplyModules(ctx context.Context, plan setup.ModulePlan) error {
 	_, err := os.Stat(filepath.Join(h.Root, "catalogue", "catalogue.json"))
