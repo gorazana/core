@@ -491,7 +491,7 @@ type StorePurge struct {
 	Module            string
 	Tables            []string // scoped tables, parents before children
 	Migrations        []string // scoped migration signatures
-	AcceptUninspected bool     // today's acknowledgement, unchanged
+	AcceptUninspected []string // names from StorePurgeReport.Uninspected the operator acknowledges, one by one
 }
 
 type StorePurges interface {
@@ -500,7 +500,55 @@ type StorePurges interface {
 }
 ```
 
-`PurgedTenant`, `PurgedStore` and `StorePurgeReport` are as ADR-20 R3 lists them. Semantics, locking and completeness are today's. `Names` and `ExactNames` are not in this request: core passes them to each `module.Purger` inside `each`. Deleted in step 5: `contracts.ModulePurge`, `TenantModulePurges`, `TenantPurgeTenant`, `TenantPurgeStore`, `TenantPurgeReport`. Tenancy provides `tenancy.purges` 1.0 in its step-5 manifest. Step 15 adds `Stores` and `Tenants` to the same package and does not touch this port.
+The report types, complete (amendment, PR #54 comment 7387826861; this replaces the field lists in ADR-20 R3):
+
+```go
+type PurgedTenant struct {
+	Tenant     scope.TenantID
+	Name       string
+	Status     string
+	Connection string
+	Shared     bool
+	Rows       map[string]int64
+	Blocked    string      // placement reason (unfinished move or restore); rows untouched; never an error
+	Failed     *errs.Error // what stopped this tenant's purge at run time; nil when it was not stopped
+}
+
+type PurgedStore struct {
+	Connection string
+	Shared     bool
+	Rows       map[string]int64
+	Copies     []string
+	Dropped    []string
+	Failed     *errs.Error // what stopped this store's cleanup
+}
+
+type StorePurgeReport struct {
+	Tenants     []PurgedTenant
+	Stores      []PurgedStore
+	Uninspected []string // configured stores no tenant uses now and that could not be opened
+	Complete    bool
+}
+```
+
+- **Acknowledgement is per store name**, as today. `Complete` requires every name in `Uninspected` to be in `AcceptUninspected`. A name in `AcceptUninspected` that is not in `Uninspected` has no effect. A store that opened and then failed is a `PurgedStore` with `Failed`, never an uninspected one, and cannot be acknowledged.
+- **Tenant failure.** `PurgedTenant.Failed` carries every failure today's `TenantPurgeTenant.Failed` carries: row counting, taking the operation lock, tenant lookup or restore check, and an error returned by `each`. `Blocked` and `Failed` are different facts and may not be merged. A tenant with `Failed` keeps its rows, its stores are not dropped, the other tenants continue, and `Complete` is false; a later run can finish.
+- **Error value.** An `*errs.Error` from the cause is stored as it is. Any other error is stored as `errs.Wrap(cause, errs.Internal, "tenancy.purge.tenant_failed")` (for a store: `"tenancy.purge.store_failed"`), so `errors.Is` and `errors.As` still reach the cause through `Unwrap`, and no driver text is printed.
+- `Complete` is true only when no tenant is `Blocked` or `Failed`, no store is `Failed`, no inspected store still holds a module table, and every uninspected store is acknowledged.
+
+How the existing tests map (assertions unchanged; only type and field names change):
+
+| Existing test (tenancy `usecases/purge_test.go`) | On the final shapes |
+|---|---|
+| `TestPurgeCoversStoresNoOrganisationUsesNow`: acknowledging `elsewhere` does not cover `unreachable` | `AcceptUninspected: []string{"elsewhere"}` with `Uninspected: ["unreachable"]` → `Complete == false` |
+| same test: acknowledging `unreachable` completes once other work is done | `AcceptUninspected: []string{"unreachable"}` → `Complete == true` |
+| same test: a reachable store whose query failed cannot be acknowledged | that store is in `Stores` with `Failed != nil`; naming it in `AcceptUninspected` leaves `Complete == false` |
+| `TestPurgeLeavesBlockedAndFailedOrganisationsRecoverable`: callback failure is discoverable | `errors.Is(report.Tenants[2].Failed, failed)` holds through `Unwrap`; that tenant's rows remain; `Complete == false`; other tenants are purged; a second run completes |
+| same test: blocked tenant | `Blocked != ""`, `Failed == nil`, rows untouched |
+
+Added controls (B4, tenancy #2): a plain `error` from `each` is wrapped with code `tenancy.purge.tenant_failed` and stays reachable by `errors.Is`; an `*errs.Error` from `each` is stored with its own code; a tenant with both a placement block and no attempt has `Failed == nil`; an empty or nil `AcceptUninspected` acknowledges nothing.
+
+Semantics, locking and completeness are today's. `Names` and `ExactNames` are not in this request: core passes them to each `module.Purger` inside `each`. Deleted in step 5: `contracts.ModulePurge`, `TenantModulePurges`, `TenantPurgeTenant`, `TenantPurgeStore`, `TenantPurgeReport`. Tenancy provides `tenancy.purges` 1.0 in its step-5 manifest. Step 15 adds `Stores` and `Tenants` to the same package and does not touch this port.
 
 ### R27.4 Help (ledger 7) — B4
 `ui.HelpItem{Key, Title, Body, Route}` is content only.
