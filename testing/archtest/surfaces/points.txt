@@ -1,3 +1,7 @@
+core.audit
 core.features
+core.notifications
 core.references
+core.search
 core.subjects
+settings.levels

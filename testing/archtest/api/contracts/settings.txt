@@ -1,0 +1,7 @@
+package github.com/gorazana/core/contracts/settings
+field Level.Current func(ctx context.Context) (id string, ok bool)
+field Level.Name string
+field Level.Rank int
+field-order Level: Name, Rank, Current
+type Level struct
+var Levels *github.com/gorazana/core/kernel/extension.Point[github.com/gorazana/core/contracts/settings.Level]

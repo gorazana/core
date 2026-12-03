@@ -104,6 +104,25 @@ func TestNoLegacyDoesNotFlagCallsToOtherModules(t *testing.T) {
 	assertRuleFinding(t, a, "D-9", false)
 }
 
+func TestNoLegacyAllowsMethodCallers(t *testing.T) {
+	for _, tc := range []struct {
+		name, body string
+	}{
+		{"value_receiver", "type Provider struct{}; func (Provider) Apply(n int) int { return v.Apply(n) }"},
+		{"pointer_receiver", "type Provider struct{}; func (*Provider) Apply(n int) int { return v.Apply(n) }"},
+		{"provider_boot", "type Provider struct{}; func (*Provider) Boot(n int) { v.Record(n) }"},
+		{"lifecycle_hook", "type Hook struct{}; func (Hook) Install(n int) { v.Record(n) }"},
+		{"method_callee", "type Provider struct{}; func (Provider) Apply(n int) int { return v.Current().Apply(n) }"},
+		{"generic_receiver", "type Provider[T any] struct{}; func (Provider[T]) Apply(n T) T { return v.Echo[T](n) }"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			a := legacyRulesFixture(t, "import v \"github.com/gorazana/core/kernel/value\"; "+tc.body)
+			a.checkMechanisms()
+			assertRuleFinding(t, a, "D-9", false)
+		})
+	}
+}
+
 func legacyRulesFixture(t *testing.T, body string) *audit {
 	t.Helper()
 	return parseFixture(t, map[string]string{

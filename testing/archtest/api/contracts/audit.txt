@@ -1,0 +1,6 @@
+package github.com/gorazana/core/contracts/audit
+field Type.Name string
+field Type.Version int
+field-order Type: Name, Version
+type Type struct
+var Types *github.com/gorazana/core/kernel/extension.Point[github.com/gorazana/core/contracts/audit.Type]

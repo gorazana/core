@@ -1,6 +1,6 @@
 {
   "phase": "migration",
-  "release": "v0.7.0",
+  "release": "v0.8.0",
   "freeze_ref": "",
   "budgets": {
     "L-1": 7,
@@ -13,5 +13,5 @@
     "L4": 1877,
     "L5": 44
   },
-  "upgrade_rules": "internal/upgradepkg/rules/v0.7.0.json"
+  "upgrade_rules": "internal/upgradepkg/rules/v0.8.0.json"
 }

@@ -36,6 +36,9 @@ func (a *audit) checkSafety() {
 							a.add("H-3", f, x, "package mutex has no documented process-local scope")
 						}
 					case *ast.TypeSpec:
+						if layer == 1 && x.Name.IsExported() {
+							a.safetySecretFields(f, x)
+						}
 						if st, ok := x.Type.(*ast.StructType); ok {
 							for _, field := range st.Fields.List {
 								if x.Name.IsExported() && layer >= 1 && layer <= 3 && safetyFileContentField(f, x.Name.Name, field) {
@@ -43,14 +46,6 @@ func (a *audit) checkSafety() {
 								}
 								if safetyMutex(f, field.Type) && !a.safetyLocalMutex(f, x) {
 									a.add("H-3", f, field, "long-lived mutex has no documented process-local scope")
-								}
-								if layer == 1 && x.Name.IsExported() {
-									for _, name := range field.Names {
-										switch name.Name {
-										case "Password", "Secret", "Token", "Key":
-											a.add("H-5", f, field, "exported port value contains a secret-shaped field: "+name.Name)
-										}
-									}
 								}
 							}
 						}
@@ -110,6 +105,53 @@ func (a *audit) checkSafety() {
 	if secretSettings {
 		a.safetySecretTransportProof()
 	}
+}
+
+func (a *audit) safetySecretFields(f *sourceFile, spec *ast.TypeSpec) {
+	if f.pkg.TypesInfo == nil {
+		return
+	}
+	typ := f.pkg.TypesInfo.TypeOf(spec.Type)
+	if typ == nil {
+		return
+	}
+	st, ok := typ.Underlying().(*types.Struct)
+	if !ok {
+		return
+	}
+	for i := 0; i < st.NumFields(); i++ {
+		field := st.Field(i)
+		if !safetyCredentialField(field) {
+			continue
+		}
+		// Keep direct fields located at their declaration. An inherited field
+		// belongs to the exported type that exposes it, not its private source.
+		var node ast.Node = spec
+		if field.Pos() >= spec.Pos() && field.Pos() < spec.End() {
+			node = &ast.Ident{NamePos: field.Pos(), Name: field.Name()}
+		}
+		a.add("H-5", f, node, "exported port value contains a secret-shaped field: "+field.Name())
+	}
+}
+
+func safetyCredentialField(field *types.Var) bool {
+	if !field.Exported() {
+		return false
+	}
+	typ := field.Type()
+	text, isBasic := typ.Underlying().(*types.Basic)
+	if !(isBasic && text.Kind() == types.String) && !types.Identical(typ, types.NewSlice(types.Typ[types.Byte])) {
+		return false
+	}
+	for _, suffix := range []string{
+		"Password", "Passphrase", "Secret", "Token", "Credential", "Credentials",
+		"APIKey", "AccessKey", "SecretKey", "PrivateKey",
+	} {
+		if strings.HasSuffix(field.Name(), suffix) {
+			return true
+		}
+	}
+	return false
 }
 
 func (a *audit) safetyUnbounded(f *sourceFile, call *ast.CallExpr) {
