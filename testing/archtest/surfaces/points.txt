@@ -1,7 +1,11 @@
 core.audit
+core.events
 core.features
+core.listeners
 core.notifications
+core.permissions
 core.references
 core.search
+core.settings
 core.subjects
 settings.levels
