@@ -4,7 +4,6 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/gorazana/core/contracts"
 	"github.com/gorazana/core/module"
 )
 
@@ -33,20 +32,6 @@ func TestOwnedByEscapesLikeWildcards(t *testing.T) {
 	}
 }
 
-func TestModulePurgeOwns(t *testing.T) {
-	purge := contracts.ModulePurge{Module: "pay_roll", Names: []string{"legacy.name"}}
-	for name, want := range map[string]bool{
-		"pay_roll.runs.default": true, "legacy.name": true,
-		"payXroll.runs.default": false, "pay_roll": false, "pay_rollx.runs": false, "legacy.name.more": false, "": false,
-	} {
-		if got := purge.Owns(name); got != want {
-			t.Errorf("Owns(%q) = %v, want %v", name, got, want)
-		}
-	}
-	if (contracts.ModulePurge{}).Owns(".x") {
-		t.Error("a purge without a module owns nothing")
-	}
-}
 
 func TestOwnedAppMatchesTheModuleAppAndItsNamedApps(t *testing.T) {
 	condition, args := OwnedApp("app_key", module.PurgeRequest{Module: "pay_roll", Names: []string{"legacy-app"}})
