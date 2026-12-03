@@ -296,3 +296,20 @@ test('bootstrap map replacement keeps the existing mode even under a restrictive
  assert.equal(statSync(join(root,pathFile)).mode & 0o777,0o640)
  assert.equal(pathInventory(root).publications.beta,'modules/beta')
 }))
+
+test('bootstrap map writer refuses a linked ancestor of the output root before writes',()=>{
+ const fixture=mkdtempSync(join(tmpdir(),'maps-ancestor-review-'))
+ try {
+  const outside=join(fixture,'outside')
+  const actual=join(outside,'app')
+  const linked=join(fixture,'linked')
+  mkdirSync(join(actual,'modules/alpha/resources/js'),{recursive:true})
+  writeFileSync(join(actual,'modules/alpha/module.go'),'package alpha\n')
+  writeFileSync(join(actual,'go.mod'),'module example.test/product\n')
+  writeFileSync(join(actual,'tsconfig.json'),'{}')
+  symlinkSync(outside,linked,'dir')
+  assert.throws(()=>syncModules(join(linked,'app')),/real directory|regular file|symlink|symbolic/i)
+  assert.equal(readFileSync(join(actual,'tsconfig.json'),'utf8'),'{}')
+  assert.equal(existsSync(join(actual,'bootstrap/package_paths.generated.go')),false)
+ } finally {rmSync(fixture,{recursive:true,force:true})}
+})

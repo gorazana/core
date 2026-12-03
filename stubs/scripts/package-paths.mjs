@@ -1,5 +1,5 @@
 import { lstatSync, mkdirSync, readFileSync, writeFileSync, renameSync, rmSync, chmodSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { randomUUID } from 'node:crypto'
 
 export const packagePathsFile = 'bootstrap/package_paths.generated.go'
@@ -37,8 +37,15 @@ function render(inventory) {
 }
 
 function plainDirectory(directory) {
- const info = lstatSync(directory,{throwIfNoEntry:false})
- if (info && !info.isDirectory()) throw new Error(`${directory} must be a real directory without a symbolic link`)
+ // Lstat of the leaf alone follows links in its parents. Check the original
+ // path through every ancestor before a later mkdir or rename can follow one.
+ for (;;) {
+  const info = lstatSync(directory,{throwIfNoEntry:false})
+  if (info && !info.isDirectory()) throw new Error(`${directory} must be a real directory without a symbolic link`)
+  const parent = dirname(directory)
+  if (parent === directory) return
+  directory = parent
+ }
 }
 
 function checkOutput(root) {
