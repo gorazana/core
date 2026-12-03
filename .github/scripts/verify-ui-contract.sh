@@ -22,11 +22,16 @@ if result.stdout.strip():
 dependencies = subprocess.check_output(
     ['go', 'list', '-deps', '-f', '{{if not .Standard}}{{.ImportPath}}{{end}}', './ui'],
     text=True).splitlines()
-unexpected = [p for p in dependencies if p and p != 'github.com/gorazana/core/ui'
+# ADR-19 decision 7 places typed points in ui. Their only non-UI
+# dependencies are the two framework-independent L0 packages below.
+allowed = {'github.com/gorazana/core/ui',
+           'github.com/gorazana/core/kernel/errs',
+           'github.com/gorazana/core/kernel/extension'}
+unexpected = [p for p in dependencies if p and p not in allowed
               and not p.startswith('github.com/gorazana/core/ui/internal/')]
 if unexpected:
     raise SystemExit('Neutral ui imports an outer dependency: ' + ', '.join(unexpected))
-print('Neutral ui dependency boundary: PASS (standard library only)')
+print('Neutral ui dependency boundary: PASS (standard library and L0 point contracts only)')
 PY
 
 go test -count=1 ./ui/... ./uihttp ./module
