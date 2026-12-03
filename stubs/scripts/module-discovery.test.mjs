@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, renameSync, rmSync, symlinkSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, renameSync, rmSync, symlinkSync, existsSync, chmodSync, statSync, linkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { iconNames } from './glyphs.mjs'
@@ -31,7 +31,7 @@ test('discovery and generation are sorted, idempotent and preserve compiler opti
   writeFileSync(join(root,'tsconfig.json'),JSON.stringify({compilerOptions:{strict:true,paths:{'@stale/*':['stale']}},include:['custom']}))
   assert.deepEqual(discoverModules(root),['alpha','zeta'])
   assert.equal(moduleAliases(root)['@alpha'],join(root,'modules/alpha/resources/js'))
-  assert.deepEqual(syncModules(root).sort(),['tsconfig.json','tygo.yaml'])
+  assert.deepEqual(syncModules(root).sort(),['bootstrap/package_paths.generated.go','tsconfig.json','tygo.yaml'])
   assert.deepEqual(syncModules(root),[])
   const ts = JSON.parse(readFileSync(join(root,'tsconfig.json'),'utf8'))
   assert.equal(ts.compilerOptions.strict,true)
@@ -181,3 +181,118 @@ test('linked packages use checkout imports and application-relative asset paths'
  rmSync(external,{recursive:true,force:true})
  assert.deepEqual(moduleDirectories(root),{alpha:'modules/records/alpha'})
 })))
+
+const pathFile = 'bootstrap/package_paths.generated.go'
+const pathFixture = (root, ...paths) => {
+ fixture(root, ...paths)
+ writeFileSync(join(root,'go.mod'),'module example.test/product\n')
+ writeFileSync(join(root,'tsconfig.json'),'{}')
+}
+const pathInventory = root => {
+ const source = readFileSync(join(root,pathFile),'utf8')
+ const match = source.match(/^\/\/ Path inventory: (.*)$/m)
+ assert.ok(match, 'generated path inventory is explicit')
+ return JSON.parse(match[1])
+}
+
+test('bootstrap maps distinguish resource sources from writable application publications',()=>withRoot(root=>{
+ pathFixture(root,'zeta','records/alpha')
+ writeFileSync(join(root,'go.mod'),'module example.test/product\nreplace example.test/alpha => /readonly/go/pkg/mod/alpha\n')
+ syncModules(root)
+ assert.deepEqual(pathInventory(root), {
+  sources: {alpha:'modules/records/alpha',core:'core',zeta:'modules/zeta'},
+  publications: {alpha:'modules/records/alpha',core:'core',zeta:'modules/zeta'},
+ })
+ const source = readFileSync(join(root,pathFile),'utf8')
+ assert.match(source,/func PackageSources\(\) map\[string\]string/)
+ assert.match(source,/func PublicationDirectories\(\) map\[string\]string/)
+ assert.match(source,/path.Base\("modules\/records\/alpha"\)/)
+ assert.doesNotMatch(source,/readonly|pkg\/mod|example.test/)
+ assert.deepEqual(syncModules(root),[])
+}))
+
+test('a linked source is not implicitly a writable publication',()=>withRoot(root=>withRoot(checkout=>{
+ pathFixture(root,'records/local')
+ fixture(checkout,'external')
+ symlinkSync(join(checkout,'modules/external'),join(root,'modules/records/linked'),'dir')
+ syncModules(root)
+ assert.deepEqual(pathInventory(root), {
+  sources: {core:'core',linked:'modules/records/linked',local:'modules/records/local'},
+  publications: {core:'core',local:'modules/records/local'},
+ })
+ assert.doesNotMatch(readFileSync(join(root,pathFile),'utf8'),new RegExp(checkout))
+})))
+
+test('bootstrap maps follow local generation, group moves and removals',()=>withRoot(root=>{
+ pathFixture(root)
+ syncModules(root)
+ assert.deepEqual(pathInventory(root),{sources:{core:'core'},publications:{core:'core'}})
+ fixture(root,'records/alpha')
+ syncModules(root)
+ assert.equal(pathInventory(root).publications.alpha,'modules/records/alpha')
+ renameSync(join(root,'modules/records/alpha'),join(root,'modules/alpha'))
+ syncModules(root)
+ assert.equal(pathInventory(root).sources.alpha,'modules/alpha')
+ assert.equal(pathInventory(root).publications.alpha,'modules/alpha')
+ rmSync(join(root,'modules/alpha'),{recursive:true})
+ syncModules(root)
+ assert.deepEqual(pathInventory(root),{sources:{core:'core'},publications:{core:'core'}})
+}))
+
+for (const change of ['custom file','edited generated code','edited inventory','trailing code']) {
+ test(`bootstrap map writer preserves ${change} before other outputs change`,()=>withRoot(root=>{
+  pathFixture(root,'alpha')
+  syncModules(root)
+  let source = readFileSync(join(root,pathFile),'utf8')
+  if (change === 'custom file') source = 'package bootstrap\nfunc MyPaths() {}\n'
+  if (change === 'edited generated code') source = source.replace('path.Base("modules/alpha")','path.Base("elsewhere")')
+  if (change === 'edited inventory') source = source.replace('"alpha":"modules/alpha"','"alpha":"modules/other"')
+  if (change === 'trailing code') source += '\nfunc Custom() {}\n'
+  writeFileSync(join(root,pathFile),source)
+  fixture(root,'beta')
+  const ts = readFileSync(join(root,'tsconfig.json'))
+  const yaml = readFileSync(join(root,'tygo.yaml'))
+  assert.throws(()=>syncModules(root),/custom|modified|preserv/i)
+  assert.equal(readFileSync(join(root,pathFile),'utf8'),source)
+  assert.deepEqual(readFileSync(join(root,'tsconfig.json')),ts)
+  assert.deepEqual(readFileSync(join(root,'tygo.yaml')),yaml)
+ }))
+}
+
+for (const kind of ['bootstrap link','output link','output hardlink','output directory','core link','modules link','resource link']) {
+ test(`bootstrap map writer rejects ${kind} before changing outputs`,()=>withRoot(root=>withRoot(outside=>{
+  pathFixture(root,'alpha')
+  writeFileSync(join(outside,'sentinel'),'unchanged')
+  if (kind === 'bootstrap link') symlinkSync(outside,join(root,'bootstrap'),'dir')
+  if (kind === 'output link' || kind === 'output hardlink' || kind === 'output directory') {
+   mkdirSync(join(root,'bootstrap'))
+   if (kind === 'output link') symlinkSync(join(outside,'sentinel'),join(root,pathFile))
+   else if (kind === 'output hardlink') linkSync(join(outside,'sentinel'),join(root,pathFile))
+   else mkdirSync(join(root,pathFile))
+  }
+  if (kind === 'resource link') {
+   rmSync(join(root,'modules/alpha/resources'),{recursive:true})
+   symlinkSync(outside,join(root,'modules/alpha/resources'),'dir')
+  }
+  if (kind === 'core link') symlinkSync(outside,join(root,'core'),'dir')
+  if (kind === 'modules link') {
+   renameSync(join(root,'modules'),join(outside,'modules'))
+   symlinkSync(join(outside,'modules'),join(root,'modules'),'dir')
+  }
+  assert.throws(()=>syncModules(root),/real directory|regular file|symlink|symbolic/i)
+  assert.equal(readFileSync(join(root,'tsconfig.json'),'utf8'),'{}')
+  assert.equal(readFileSync(join(outside,'sentinel'),'utf8'),'unchanged')
+  assert.equal(existsSync(join(root,'tygo.yaml')),false)
+ })))
+}
+
+test('bootstrap map replacement keeps the existing mode even under a restrictive umask',()=>withRoot(root=>{
+ pathFixture(root,'alpha')
+ syncModules(root)
+ chmodSync(join(root,pathFile),0o640)
+ fixture(root,'beta')
+ const mask = process.umask(0o077)
+ try { syncModules(root) } finally { process.umask(mask) }
+ assert.equal(statSync(join(root,pathFile)).mode & 0o777,0o640)
+ assert.equal(pathInventory(root).publications.beta,'modules/beta')
+}))
