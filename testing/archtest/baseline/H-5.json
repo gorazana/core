@@ -230,12 +230,6 @@
   {
     "rule": "H-5",
     "path": "contracts/settings.go",
-    "symbol": "SettingDefinition",
-    "detail": "exported port value contains a secret-shaped field: Key"
-  },
-  {
-    "rule": "H-5",
-    "path": "contracts/settings.go",
     "symbol": "SettingValue",
     "detail": "exported port value contains a secret-shaped field: Key"
   },

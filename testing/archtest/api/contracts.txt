@@ -174,18 +174,8 @@ const SequenceResetYearly untyped string = "yearly"
 const SequenceScopeTenant untyped string = "tenant"
 const SequenceScopeUnit untyped string = "unit"
 const ServiceIdentityBase uint = 6917529027641081856
-const SettingBool untyped string = "bool"
-const SettingColour untyped string = "colour"
-const SettingDuration untyped string = "duration"
-const SettingEnum untyped string = "enum"
-const SettingFile untyped string = "file"
-const SettingInt untyped string = "int"
-const SettingLocale untyped string = "locale"
 const SettingPlatform untyped string = "platform"
-const SettingSecret untyped string = "secret"
-const SettingString untyped string = "string"
 const SettingTenant untyped string = "tenant"
-const SettingTimeZone untyped string = "time_zone"
 const SettingUser untyped string = "user"
 const SettingsReaderBinding untyped string = "settings.reader"
 const SignInOptionsBinding untyped string = "access.sign_in_options"
@@ -918,22 +908,6 @@ field SequenceDefinition.Label string
 field SequenceDefinition.Prefix string
 field SequenceDefinition.Reset string
 field SequenceDefinition.Scope string
-field SettingDefinition.Default string
-field SettingDefinition.Key string
-field SettingDefinition.Max int
-field SettingDefinition.Min int
-field SettingDefinition.Normalise func(string) (string, error) `json:"-"`
-field SettingDefinition.NormaliseContext func(ctx context.Context, value string) (string, error) `json:"-"`
-field SettingDefinition.Operator bool
-field SettingDefinition.Options []string
-field SettingDefinition.OptionsFunc func(ctx context.Context) ([]github.com/gorazana/core/contracts.SettingOption, error) `json:"-"`
-field SettingDefinition.Restart bool
-field SettingDefinition.Scopes []string
-field SettingDefinition.Sensitive bool
-field SettingDefinition.Type string
-field SettingDefinition.Update string
-field SettingOption.Labels map[string]string
-field SettingOption.Value string
 field SettingValue.Key string
 field SettingValue.Revision int
 field SettingValue.Source string
@@ -1222,8 +1196,6 @@ field-order SearchRequest: Text, Kinds, Facets, PerKind
 field-order SearchResult: ID, Kind, Title, Snippet, URL, UpdatedAt, Fields
 field-order SentMail: To, Subject, Text
 field-order SequenceDefinition: Key, Label, Prefix, Format, Reset, Scope, Gapless
-field-order SettingDefinition: Key, Type, Default, Options, Min, Max, Scopes, Sensitive, Restart, Update, Operator, Normalise, OptionsFunc, NormaliseContext
-field-order SettingOption: Value, Labels
 field-order SettingValue: Key, Value, Source, Revision
 field-order SignInOption: Label, URL
 field-order SupportActor: SessionID, TenantID, IdentityID, OperatorID, OperatorLabel, ReadOnly, Permissions, ExpiresAt
@@ -1259,7 +1231,6 @@ func ActorNames(context.Context, github.com/gorazana/core/contracts.WorkspaceAct
 func ActorsByEmail(context.Context, github.com/gorazana/core/contracts.WorkspaceActors, []string) (map[string]github.com/gorazana/core/contracts.WorkspaceActorName, error)
 func AllowsEach(context.Context, github.com/gorazana/core/contracts.PermissionChecker, []uint, string) (map[uint]bool, error)
 func AutoAccountKeys(string, string) (string, string)
-func AutoAccountSettings(string, string) []github.com/gorazana/core/contracts.SettingDefinition
 func CancelEach(context.Context, github.com/gorazana/core/contracts.Notifier, []string) error
 func DataString(string) github.com/gorazana/core/contracts.DataValue
 func DirectoryRegisterExportColumns() []github.com/gorazana/core/contracts.ExportColumn
@@ -1273,7 +1244,6 @@ func IsSecurityBinding(string) bool
 func IsServiceIdentity(uint) bool
 func IsSupportIdentity(uint) bool
 func JobPermanent(error) error
-func LabelSetting(string, string) github.com/gorazana/core/contracts.SettingDefinition
 func NormaliseRoleKeys(string) (string, error)
 func NotifyChannelsEach(context.Context, github.com/gorazana/core/contracts.NotificationChannels, []github.com/gorazana/core/contracts.Notice, []string) ([][]github.com/gorazana/core/contracts.NotificationChannelResult, []error)
 func NotifyEach(context.Context, github.com/gorazana/core/contracts.Notifier, []github.com/gorazana/core/contracts.Notice) []error
@@ -1542,8 +1512,6 @@ type Searcher interface{Search(ctx context.Context, actor github.com/gorazana/co
 type SecretProvider interface{Resolve(ctx context.Context, ref string) (string, error)}
 type SentMail struct
 type SequenceDefinition struct
-type SettingDefinition struct
-type SettingOption struct
 type SettingValue struct
 type SettingsBatchReader interface{EffectiveMany(ctx context.Context, keys []string) (map[string]github.com/gorazana/core/contracts.SettingValue, error)}
 type SettingsReader interface{Effective(ctx context.Context, key string) (github.com/gorazana/core/contracts.SettingValue, error)}

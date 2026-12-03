@@ -4890,6 +4890,146 @@
       "replacement": "Pass the application and the actual Goravel router to workspace/providers.Routes and propagate its error while composing web routes.",
       "guide": "docs/guide/upgrade-v0.8.0.md#application-http",
       "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-api-contracts-autoaccountsettings",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "AutoAccountSettings",
+      "change": "./contracts.AutoAccountSettings: removed",
+      "replacement": "Declare the two owner settings directly through settings.Definitions and preserve their keys, opt-in default, role normalization and existing MemberAccountsPermission. AutoAccountKeys, NormaliseRoleKeys and InviteAutomatically still exist until their scheduled ports step. Review the original helper in docs/contracts-staging/settings/; do not create a replacement Core helper or grant.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#setting-declarations",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-api-contracts-labelsetting",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "LabelSetting",
+      "change": "./contracts.LabelSetting: removed",
+      "replacement": "Move each label declaration to its owning provider using settings.Definition. Preserve label normalization in the owner's validator and reader. Select Edit only from an authority-backed permission with the required InstallationOnly or explicitly allowed Everywhere availability; do not infer a new grant or broaden tenant editing. The original helper and test are in docs/contracts-staging/settings/.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#setting-declarations",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-api-contracts-settingbool",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "SettingBool",
+      "change": "./contracts.SettingBool: removed",
+      "replacement": "Use settings.TypeBool from github.com/gorazana/core/contracts/settings in the new settings.Definition. Convert the old text default to the declared value type and preserve the owner's validation and effective reads. This is a manual declaration migration; the old source is in docs/contracts-staging/settings/.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#setting-declarations",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-api-contracts-settingcolour",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "SettingColour",
+      "change": "./contracts.SettingColour: removed",
+      "replacement": "The final settings.Type has no corresponding specialized type. Choose the actual supported value shape and owner validation manually, preserving existing reference, credential, permission and effective-value behavior. Do not infer a Secret flag or convert stored values. Review docs/contracts-staging/settings/ and the settings declaration migration.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#setting-declarations",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-api-contracts-settingdefinition",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "SettingDefinition",
+      "change": "./contracts.SettingDefinition: removed",
+      "replacement": "Declare settings.Definition from github.com/gorazana/core/contracts/settings on settings.Definitions with module.For(app, owner). Review typed defaults, levels, Validate and the existing edit permission manually. Keep canonicalization in the owning validator and reader; do not migrate stored text. The pre-removal source is preserved in docs/contracts-staging/settings/.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#setting-declarations",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-api-contracts-settingduration",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "SettingDuration",
+      "change": "./contracts.SettingDuration: removed",
+      "replacement": "Use settings.TypeDuration from github.com/gorazana/core/contracts/settings in the new settings.Definition. Convert the old text default to the declared value type and preserve the owner's validation and effective reads. This is a manual declaration migration; the old source is in docs/contracts-staging/settings/.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#setting-declarations",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-api-contracts-settingenum",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "SettingEnum",
+      "change": "./contracts.SettingEnum: removed",
+      "replacement": "Use settings.TypeEnum from github.com/gorazana/core/contracts/settings in the new settings.Definition. Convert the old text default to the declared value type and preserve the owner's validation and effective reads. This is a manual declaration migration; the old source is in docs/contracts-staging/settings/.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#setting-declarations",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-api-contracts-settingfile",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "SettingFile",
+      "change": "./contracts.SettingFile: removed",
+      "replacement": "The final settings.Type has no corresponding specialized type. Choose the actual supported value shape and owner validation manually, preserving existing reference, credential, permission and effective-value behavior. Do not infer a Secret flag or convert stored values. Review docs/contracts-staging/settings/ and the settings declaration migration.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#setting-declarations",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-api-contracts-settingint",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "SettingInt",
+      "change": "./contracts.SettingInt: removed",
+      "replacement": "Use settings.TypeInt from github.com/gorazana/core/contracts/settings in the new settings.Definition. Convert the old text default to the declared value type and preserve the owner's validation and effective reads. This is a manual declaration migration; the old source is in docs/contracts-staging/settings/.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#setting-declarations",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-api-contracts-settinglocale",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "SettingLocale",
+      "change": "./contracts.SettingLocale: removed",
+      "replacement": "The final settings.Type has no corresponding specialized type. Choose the actual supported value shape and owner validation manually, preserving existing reference, credential, permission and effective-value behavior. Do not infer a Secret flag or convert stored values. Review docs/contracts-staging/settings/ and the settings declaration migration.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#setting-declarations",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-api-contracts-settingoption",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "SettingOption",
+      "change": "./contracts.SettingOption: removed",
+      "replacement": "Keep dynamic option discovery and labels in the owning module's supported UI or reader contract. settings.Definition.Options is a static []string; it does not replace OptionsFunc or NormaliseContext. Preserve authorization and validation from docs/contracts-staging/settings/ before removing the old option shape.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#setting-declarations",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-api-contracts-settingsecret",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "SettingSecret",
+      "change": "./contracts.SettingSecret: removed",
+      "replacement": "The final settings.Type has no corresponding specialized type. Choose the actual supported value shape and owner validation manually, preserving existing reference, credential, permission and effective-value behavior. Do not infer a Secret flag or convert stored values. Review docs/contracts-staging/settings/ and the settings declaration migration.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#setting-declarations",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-api-contracts-settingstring",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "SettingString",
+      "change": "./contracts.SettingString: removed",
+      "replacement": "Use settings.TypeString from github.com/gorazana/core/contracts/settings in the new settings.Definition. Convert the old text default to the declared value type and preserve the owner's validation and effective reads. This is a manual declaration migration; the old source is in docs/contracts-staging/settings/.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#setting-declarations",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-api-contracts-settingtimezone",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "SettingTimeZone",
+      "change": "./contracts.SettingTimeZone: removed",
+      "replacement": "The final settings.Type has no corresponding specialized type. Choose the actual supported value shape and owner validation manually, preserving existing reference, credential, permission and effective-value behavior. Do not infer a Secret flag or convert stored values. Review docs/contracts-staging/settings/ and the settings declaration migration.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#setting-declarations",
+      "step": 5
     }
   ]
 }

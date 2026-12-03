@@ -1,7 +1,7 @@
 # Upgrading a package to core v0.8.0
 
-The step 5 staging cutover removes fourteen public import paths and 86 exported
-identifiers from the root `contracts` package. Their source and tests are
+The initial step 5 staging cutover removes fourteen public import paths and 86
+exported identifiers from the root `contracts` package. Their source and tests are
 preserved as documentation in the 13 owner folders linked below. The
 [release rule table](../../internal/upgradepkg/rules/v0.8.0.json) and
 [Breaking changelog](../../CHANGELOG.md) list every exact removal.
@@ -726,3 +726,61 @@ canonical representation used by their owner. For brand settings, use
 `brand.TokenDefinition().Validate` to validate a proposed document and
 `brand.DocumentValue(tokens, palette)` to read the effective value. Preserve
 the existing stored text. Test validation and effective reads separately.
+
+
+<a id="setting-declarations"></a>
+## Retired setting declarations
+
+Step 5 also removes `contracts.SettingDefinition`, `SettingOption`, the ten old
+`Setting…` type constants, `AutoAccountSettings` and `LabelSetting`. The
+[pre-removal source and helper tests](../contracts-staging/settings/README.md)
+retain the exact original declarations. Every use produces a located blocking
+manual diagnostic; the upgrader leaves the caller's source intact.
+
+Register each `settings.Definition` from `core/contracts/settings` with
+`settings.Definitions.Add(module.For(app, owner), definition)`. Preserve the
+setting key and explicitly review its default value, allowed levels, validator
+and edit permission. The new definition's default is a typed value, not an
+automatically converted copy of the former canonical-text default.
+
+| Retired type constant | Final declaration choice |
+| --- | --- |
+| `contracts.SettingString` | `settings.TypeString` |
+| `contracts.SettingInt` | `settings.TypeInt` |
+| `contracts.SettingBool` | `settings.TypeBool` |
+| `contracts.SettingEnum` | `settings.TypeEnum`, with the owner's static options |
+| `contracts.SettingDuration` | `settings.TypeDuration`, using a Go duration string |
+| `SettingColour`, `SettingLocale`, `SettingTimeZone`, `SettingFile`, `SettingSecret` | No corresponding specialized type; choose the owner's supported value shape and validation manually |
+
+Do not infer new credential storage, a `Secret` flag or a file-reference format
+from the retired type's name. `SettingOption`, `OptionsFunc` and
+`NormaliseContext` have no direct replacement in the final declaration. Keep
+dynamic choices, contextual validation and their authorization in the owner's
+supported implementation; `Definition.Options` is a static string list.
+
+For an old `Normalise` function, keep the canonicalization logic private to the
+owner: `Definition.Validate` calls it and returns only the error, and the owner's
+reader calls it on stored text. Preserve stored bytes. Move canonical-result
+assertions to that function and reader. For strings without their own normalizer,
+use `settings.Length(min, max)`: the old zero maximum means 500, surrounding
+whitespace is trimmed before counting Unicode code points, and the owner's
+reader trims the stored text. Core's two tenant labels use `Length(1, 40)`;
+`access.security.mfa_roles` uses `Length(0, 500)` (ADR-22 R27.8).
+
+`AutoAccountSettings` has no replacement Core helper. The declaring owner keeps
+the existing two keys, `false` opt-in default, empty role default, role-name
+normalization and `MemberAccountsPermission`. The key helper, role-name helpers
+and `InviteAutomatically` remain available until their scheduled ports step.
+
+`LabelSetting` has no replacement Core helper. Its owner declares each noun's
+setting and preserves label-form normalization in validation and effective reads.
+`blocks/labels.Normalise` remains a pure function. For editing, `Definition.Edit`
+must name an authority-backed permission with `security.InstallationOnly`
+availability, or `security.Everywhere` when the product explicitly allows tenant
+editing. Removing the helper does not choose that permission, add a grant or
+change who may edit a label.
+
+This cutover does not change `contracts.SettingsReader`, `SettingsBatchReader`,
+`SettingValue`, their source strings or scope constants, `SecretProvider` or
+organisation-profile ports. Their implementation and behavior remain until the
+scheduled settings-reader step 17.

@@ -4,12 +4,31 @@
 
 Step 5 moves unused business contracts and support code to their documented owners'
 staging folders. The [staging migration guide](docs/guide/upgrade-v0.8.0.md) covers
-all fourteen removed import paths and 86 removed root contracts identifiers. The
+the initial fourteen removed import paths and 86 removed root contracts identifiers.
+The remaining setting declarations and their helpers are documented separately
+in the same guide. The
 [release rule table](internal/upgradepkg/rules/v0.8.0.json) records each exact API
 change and its manual migration destination. These removals ship with the full
 coordinated step 5 release.
 
 ### Breaking
+
+#### Retired setting declarations
+
+- `./contracts.AutoAccountSettings: removed`. [Setting declarations](docs/guide/upgrade-v0.8.0.md#setting-declarations).
+- `./contracts.LabelSetting: removed`. [Setting declarations](docs/guide/upgrade-v0.8.0.md#setting-declarations).
+- `./contracts.SettingBool: removed`. [Setting declarations](docs/guide/upgrade-v0.8.0.md#setting-declarations).
+- `./contracts.SettingColour: removed`. [Setting declarations](docs/guide/upgrade-v0.8.0.md#setting-declarations).
+- `./contracts.SettingDefinition: removed`. [Setting declarations](docs/guide/upgrade-v0.8.0.md#setting-declarations).
+- `./contracts.SettingDuration: removed`. [Setting declarations](docs/guide/upgrade-v0.8.0.md#setting-declarations).
+- `./contracts.SettingEnum: removed`. [Setting declarations](docs/guide/upgrade-v0.8.0.md#setting-declarations).
+- `./contracts.SettingFile: removed`. [Setting declarations](docs/guide/upgrade-v0.8.0.md#setting-declarations).
+- `./contracts.SettingInt: removed`. [Setting declarations](docs/guide/upgrade-v0.8.0.md#setting-declarations).
+- `./contracts.SettingLocale: removed`. [Setting declarations](docs/guide/upgrade-v0.8.0.md#setting-declarations).
+- `./contracts.SettingOption: removed`. [Setting declarations](docs/guide/upgrade-v0.8.0.md#setting-declarations).
+- `./contracts.SettingSecret: removed`. [Setting declarations](docs/guide/upgrade-v0.8.0.md#setting-declarations).
+- `./contracts.SettingString: removed`. [Setting declarations](docs/guide/upgrade-v0.8.0.md#setting-declarations).
+- `./contracts.SettingTimeZone: removed`. [Setting declarations](docs/guide/upgrade-v0.8.0.md#setting-declarations).
 
 #### Application extension points
 

@@ -539,15 +539,14 @@ type AccountPersonLinks interface {
 // A module that creates people (workers, participants, contacts) may offer
 // to give each new person with an email a sign-in account. The offer is
 // opt-in per organisation and per kind of person, through two tenant
-// settings the module declares with AutoAccountSettings (core/module
-// AutoAccounts registers them):
+// settings declared by the module:
 //
 //	<module>.accounts.auto[_<kind>]   bool, default false
 //	<module>.accounts.roles[_<kind>]  role machine names, comma separated
 //
-// After writing the person, the module calls InviteAutomatically (or
-// core/module.InviteAutomatically, which resolves the ports). The module
-// never imports Access, and an email already used by an account is reported
+// After writing the person, the module calls InviteAutomatically with
+// its settings and member-account ports. The module never imports Access,
+// and an email already used by an account is reported
 // (ErrMemberEmailTaken), never linked: linking stays an explicit choice.
 
 // AutoAccountKeys returns the two setting keys of one kind ("" for a module
@@ -588,16 +587,6 @@ func ParseRoleKeys(value string) []string {
 	}
 	slices.Sort(out)
 	return out
-}
-
-// AutoAccountSettings declares the two tenant settings of one kind of person
-// (see AutoAccountKeys). Both default to off and no roles.
-func AutoAccountSettings(module, kind string) []SettingDefinition {
-	auto, roles := AutoAccountKeys(module, kind)
-	return []SettingDefinition{
-		{Key: auto, Type: SettingBool, Default: "false", Scopes: []string{SettingTenant}, Update: MemberAccountsPermission},
-		{Key: roles, Type: SettingString, Default: "", Max: 500, Scopes: []string{SettingTenant}, Update: MemberAccountsPermission, Normalise: NormaliseRoleKeys},
-	}
 }
 
 // AutoAccount is one new person a module may give an account to.
