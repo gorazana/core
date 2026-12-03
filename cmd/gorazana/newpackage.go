@@ -64,7 +64,7 @@ func newPackage(args []string) error {
 		coreVersion = corecompat.DevelopmentVersion
 	}
 	setPackageCoreVersion(files, importPath, coreVersion)
-	files["module.json"], err = packageManifest(key, *group, *storage, files, coreVersion)
+	files["module.json"], err = packageManifest(key, importPath, *storage, files, coreVersion)
 	if err != nil {
 		return err
 	}
