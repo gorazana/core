@@ -1,6 +1,6 @@
 # ADR-19: Phase B shapes, built directly in their final form
 
-Status: proposed by D1, 2026-12-02. **Amended by ADR-20** (point name `security.Declarations`, `module.StoreInspection` instead of `module.Doctors`, target data in the manifest, `pipeline.RouteRules`, versions, purge, settings and event types). Revision 2 follows the owner decision "No legacy, build the new design directly" (`owner-decisions.md`): no deprecation period, no aliases, no forwarding packages, breaking changes in any 0.x step, companions changed in lockstep. Revision 1 (PR #28) kept old names working until phase F; that part is withdrawn. Where this record and older text disagree, this record wins.
+Status: proposed by D1, 2026-12-02. **Amended by ADR-20** (point name `security.Declarations`, `module.StoreInspection` instead of `module.Doctors`, target data in the manifest, `pipeline.RouteRules`, versions, purge, settings and event types). **Amended by ADR-21** (provider selection) **and ADR-22** (`module.SensitiveContext` instead of the `observe.SensitiveKeys` point, `security.Permission.Available`, `database.Seeders` and `DemoSeeders`, `database.RetainedData`, `jobs.Definition.Backoff`). Revision 2 follows the owner decision "No legacy, build the new design directly" (`owner-decisions.md`): no deprecation period, no aliases, no forwarding packages, breaking changes in any 0.x step, companions changed in lockstep. Revision 1 (PR #28) kept old names working until phase F; that part is withdrawn. Where this record and older text disagree, this record wins.
 
 ## Context
 
@@ -223,18 +223,18 @@ Because old shapes may not coexist with new ones, step 5 removes every per-point
 | `Definition.BeforeSession`, `AfterSession` | `pipeline.Middleware` | `http/pipeline` | `pipeline.Stage{When; Handler http.Middleware; Order int}` |
 | `Definition.BodyLimits` | `pipeline.BodyLimits` | `http/pipeline` | `pipeline.BodyLimit{Route string; Bytes int64}` |
 | `Definition.StaticAssets`, `SignedEndpoints`, `Probes` | `pipeline.Paths` | `http/pipeline` | `pipeline.Path{Pattern string; Kind PathKind}` (Static, Signed, Probe) |
-| `Definition.SensitiveContextKeys` | `observe.SensitiveKeys` | `observe` | `any` (Unkeyed) |
+| `Definition.SensitiveContextKeys` | optional `module.SensitiveContext` on a provider (no point; ADR-22 R20) | `module` | — |
 | `Definition.ConfigureFramework` | `module.Configurer` on a provider | `module` | — |
 | `Definition.DiagnosticTables` | optional `module.StoreInspection` on the Module value (no point; ADR-20 R2) | `module` | — |
 | `Migrations` (phases) | `database.Migrations` | `database` | `schema.Migration`; order = dependency order |
 | `TenantMigrations` | `database.ScopedMigrations` | `database` | `database.ScopedMigration{Signature string; Up func(ctx, schema.Schema) error}` |
-| `Seeders` (phases) | `database.Seeders` | `database` | `database.Seeder{Seeder seeder.Seeder; Demo bool}` |
+| `Seeders` (phases) | `database.Seeders`; demonstration data: `database.DemoSeeders` (ADR-22 R27.9) | `database` | Goravel `seeder.Seeder`; `database.DemoSeeder{Name string; Seed func(ctx, rows int) error}` |
 | `Commands` | `console.Commands` | `console` | Goravel `console.Command` |
 | `Catalogues` | `i18n.Catalogues` | `i18n` | `i18n.Catalogue{Namespace string; Files fs.FS}` |
 | `UIDescriptions` | `ui.Pages` | `ui` | `ui.Module` |
 | `UIRoutes` | `ui.RouteKeys` | `ui` | `ui.RouteKey{Key, Route string}` |
 | `Help` | `ui.Help` | `ui` | `ui.HelpItem{Key, Title string; Body fs.FS; Route string}` |
-| permissions (provider fields), `TenantPermissions` | `security.Declarations` (ADR-20 R1) | `contracts/security` | `security.Permission{Name, Label string; Installation bool}` |
+| permissions (provider fields), `TenantPermissions` | `security.Declarations` (ADR-20 R1) | `contracts/security` | `security.Permission{Name, Label string; Available Availability}` (ADR-22 R24) |
 | `Settings` | `settings.Definitions` (+ `settings.Levels`) | `contracts/settings` | target §4.3 `settings.Definition` |
 | `Features` | `entitlement.Features` | `contracts/entitlement` | `entitlement.Feature{Key, Label string; Default bool}` |
 | `AuditTypes` | `audit.Types` | `contracts/audit` | `audit.Type{Name string; Version int}` |
@@ -246,6 +246,7 @@ Because old shapes may not coexist with new ones, step 5 removes every per-point
 | — | `events.Catalogue` | `events` | target §6.2 `events.Definition` |
 | `PurgeHandlers` | `module.Purger` on the Module (`PurgeRequest`, `PurgeReport`; ADR-20 R3) | `module` | — |
 | `LandlordTables`, core metadata | manifest `storage.installation` | `module/manifest` | — |
+| `RetiredTables`, `PurgedTables` | `database.RetainedData`, contributed by core from the generated `bootstrap.Retained()` (ADR-22 R18) | `database` | `database.Retained` |
 | native `init()` → `target.Register` | manifest `target.files` and `target.modes` (no point; ADR-20 R4) | `module/manifest`, `target` | `target.Definition` built from the manifest; `target.Has` lands with it |
 | defender's use of `RolePresetList` | `access.RolePresets`, defined by defender | defender | defender's type |
 | `APIOperations` | `pipeline.RouteRules` (authorization fields; ADR-20 R5) | `http/pipeline` | `pipeline.RouteRule{Method, Path; Public; Permission; AnyActor}` |

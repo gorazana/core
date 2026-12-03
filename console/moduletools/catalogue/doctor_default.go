@@ -3,7 +3,6 @@ package catalogue
 import (
 	"context"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/gorazana/core/kernel/errs"
@@ -26,35 +25,51 @@ func (s singleStoreInspector) InspectTables(ctx context.Context, request module.
 	if !validDoctorNames(request.Installation) || !validDoctorNames(request.Scoped) || !validDoctorNames(request.ScopedMigrations) {
 		return nil, errs.New(errs.Invalid, "core.module.inspection_request", "")
 	}
-	if len(request.Scoped)+len(request.ScopedMigrations) != 0 {
-		return nil, errs.New(errs.Unavailable, "core.module.inspection_scope", "")
-	}
-	if len(request.Installation) == 0 {
+	if len(request.Installation)+len(request.Scoped)+len(request.ScopedMigrations) == 0 {
 		return nil, nil
 	}
-	observation := module.TableObservation{Scope: module.InstallationStore, Connection: "<invalid>", Placement: "installation"}
+	var observations []module.TableObservation
+	if len(request.Installation) > 0 {
+		observations = append(observations, module.TableObservation{Scope: module.InstallationStore, Placement: "installation"})
+	}
+	if len(request.Scoped)+len(request.ScopedMigrations) > 0 {
+		observations = append(observations, module.TableObservation{Scope: module.ScopedStore, Placement: "shared"})
+	}
 	settings, configErr := singleStoreConfiguration(s.root)
-	if doctorConnectionName.MatchString(settings.connection) {
-		observation.Connection = settings.connection
+	if configErr == nil && len(request.ScopedMigrations) > 0 {
+		settings.history, configErr = singleStoreMigrationTable(settings.prefix)
+	}
+	for index := range observations {
+		observations[index].Connection = "<invalid>"
+		if doctorConnectionName.MatchString(settings.connection) {
+			observations[index].Connection = settings.connection
+		}
+		observations[index].Err = configErr
 	}
 	if configErr != nil {
-		observation.Err = configErr
-		return []module.TableObservation{observation}, ctx.Err()
+		return observations, ctx.Err()
 	}
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	names := slices.Clone(request.Installation)
-	slices.Sort(names)
-	physical := make([]string, len(names))
-	for index, name := range names {
-		physical[index] = settings.prefix + name
+	physical := make([]string, 0, len(request.Installation)+len(request.Scoped)+1)
+	for _, names := range [][]string{request.Installation, request.Scoped} {
+		for _, name := range names {
+			physical = append(physical, settings.prefix+name)
+		}
 	}
-	var present []string
+	if settings.history != "" {
+		physical = append(physical, settings.history)
+	}
+	slices.Sort(physical)
+	physical = slices.Compact(physical)
+	signatures := slices.Clone(request.ScopedMigrations)
+	slices.Sort(signatures)
+	var evidence singleStoreEvidence
 	var err error
 	if settings.driver == "sqlite" {
-		present, err = singleStoreSQLiteTables(ctx, settings.database, physical)
+		evidence, err = singleStoreSQLiteTables(ctx, settings, physical, signatures)
 	} else {
-		present, err = singleStorePostgresTables(ctx, settings, physical)
+		evidence, err = singleStorePostgresTables(ctx, settings, physical, signatures)
 	}
 	if err != nil {
 		kind := errs.Unavailable
@@ -63,18 +78,28 @@ func (s singleStoreInspector) InspectTables(ctx context.Context, request module.
 		}
 		// Raw driver errors can contain connection credentials and SQL text.
 		// Neither the public message nor a private wrapped cause retains them.
-		observation.Err = errs.New(kind, "core.module.inspection_unavailable", "")
-		return []module.TableObservation{observation}, ctx.Err()
+		for index := range observations {
+			observations[index].Err = errs.New(kind, "core.module.inspection_unavailable", "")
+		}
+		return observations, ctx.Err()
 	}
-	for index, name := range present {
-		present[index] = strings.TrimPrefix(name, settings.prefix)
-	}
-	slices.Sort(present)
-	observation.Present = present
-	for _, name := range names {
-		if _, found := slices.BinarySearch(present, name); !found {
-			observation.Missing = append(observation.Missing, name)
+	slices.Sort(evidence.present)
+	for index := range observations {
+		observation := &observations[index]
+		names := request.Installation
+		if observation.Scope == module.ScopedStore {
+			names = request.Scoped
+			observation.Recorded = evidence.recorded
+		}
+		names = slices.Clone(names)
+		slices.Sort(names)
+		for _, name := range names {
+			if _, found := slices.BinarySearch(evidence.present, settings.prefix+name); found {
+				observation.Present = append(observation.Present, name)
+			} else {
+				observation.Missing = append(observation.Missing, name)
+			}
 		}
 	}
-	return []module.TableObservation{observation}, ctx.Err()
+	return observations, ctx.Err()
 }

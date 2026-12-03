@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"github.com/goravel/framework/facades"
 	"github.com/gorazana/core/database"
@@ -19,6 +20,25 @@ import (
 
 type singleStoreSettings struct {
 	connection, driver, database, prefix, host, port, user, password, schema, sslmode, timezone string
+	history                                                                                     string
+}
+
+func singleStoreMigrationTable(prefix string) (string, *errs.Error) {
+	// Goravel v1.18's migration repository reads the migration column from
+	// database.migrations.table; its generated default is "migrations".
+	// The ORM prepends the selected connection's prefix to that table name.
+	table, ok := facades.Config().Get("database.migrations.table", "migrations").(string)
+	if !ok || table == "" || strings.ContainsRune(table, 0) {
+		return "", errs.New(errs.Invalid, "core.module.inspection_config", "")
+	}
+	physical := prefix + table
+	// ORM.Table treats qualification, aliases and quotes specially. This
+	// inspector supports one unqualified identifier, never an expression that
+	// could name a different relation when quoted as a single literal.
+	if strings.ContainsAny(physical, ".`\"") || strings.IndexFunc(physical, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }) >= 0 {
+		return "", errs.New(errs.Invalid, "core.module.inspection_config", "")
+	}
+	return physical, nil
 }
 
 // Root config initialization has already populated the framework config. Read
