@@ -9,6 +9,8 @@ const DefaultPoolMaxOpen untyped int = 20
 const FailureLogKeys untyped int = 512
 const FailureLogWindow time.Duration = 60000000000
 const LikeEscape untyped string = "ESCAPE '\\'"
+field DemoSeeder.Name string
+field DemoSeeder.Seed func(ctx context.Context, rows int) error
 field PostgresIndex.Definition string
 field PostgresIndex.Name string
 field PostgresIndex.Table string
@@ -30,10 +32,9 @@ field Runtime.ConnectionWait time.Duration
 field Runtime.IdleInTransactionMS int
 field ScopedMigration.Signature string
 field ScopedMigration.Up func(context.Context, github.com/goravel/framework/contracts/database/schema.Schema) error
-field Seeder.Demo bool
-field Seeder.Seeder github.com/goravel/framework/contracts/database/seeder.Seeder
 field TenantColumn.TenantID uint `gorm:"column:tenant_id;primaryKey;autoIncrement:false"`
 field TenantDB.TenantID uint
+field-order DemoSeeder: Name, Seed
 field-order Limiter:
 field-order PostgresIndex: Name, Table, Definition, Trigram
 field-order QueryCounter:
@@ -43,7 +44,6 @@ field-order RequestFailures:
 field-order Retained: Module, Installation, Scoped, ScopedMigrations, Purged
 field-order Runtime: ConnectionWait, ConnectTimeoutS, IdleInTransactionMS, ClientCheckMS
 field-order ScopedMigration: Signature, Up
-field-order Seeder: Seeder, Demo
 field-order TenantColumn: TenantID
 field-order TenantDB: TenantID
 func Aborted(context.Context, error) bool
@@ -129,6 +129,7 @@ method TenantDB.Save(any) error
 method TenantDB.Table(string) github.com/goravel/framework/contracts/database/orm.Query
 method TenantDB.Transaction(func(tx github.com/gorazana/core/database.TenantDB) error) error
 method TenantDB.WithContext(context.Context) (github.com/gorazana/core/database.TenantDB, error)
+type DemoSeeder struct
 type FailureLog interface{Warningf(ctx context.Context, format string, args ...any)}
 type Limiter struct
 type PostgresIndex struct
@@ -139,14 +140,14 @@ type RequestFailures struct
 type Retained struct
 type Runtime struct
 type ScopedMigration struct
-type Seeder struct
 type TenantColumn struct
 type TenantDB struct
 type TenantOwned interface{OwnerTenant() uint}
+var DemoSeeders *github.com/gorazana/core/kernel/extension.Point[github.com/gorazana/core/database.DemoSeeder]
 var ErrConnectionWait error
 var ErrScopeChanged error
 var ErrTenantMismatch error
 var Migrations *github.com/gorazana/core/kernel/extension.Point[github.com/goravel/framework/contracts/database/schema.Migration]
 var RetainedData *github.com/gorazana/core/kernel/extension.Point[github.com/gorazana/core/database.Retained]
 var ScopedMigrations *github.com/gorazana/core/kernel/extension.Point[github.com/gorazana/core/database.ScopedMigration]
-var Seeders *github.com/gorazana/core/kernel/extension.Point[github.com/gorazana/core/database.Seeder]
+var Seeders *github.com/gorazana/core/kernel/extension.Point[github.com/goravel/framework/contracts/database/seeder.Seeder]

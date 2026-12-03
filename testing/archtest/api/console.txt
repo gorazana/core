@@ -3,6 +3,7 @@ const DevBuiltEnv untyped string = "STARTER_DEV_BUILT"
 const DevStepsTotal untyped int = 5
 const RoutesFile untyped string = "routes.generated.ts"
 const WorkerCommand untyped string = "jobs:work"
+field DemoSeed.App github.com/goravel/framework/contracts/foundation.Application
 field DevOptions.Executable string
 field DevOptions.Port string
 field DevOptions.Root string
@@ -29,7 +30,7 @@ field StarterInit.Env func() string
 field StarterInit.Host github.com/gorazana/core/console/moduletools/setup.Host
 field StarterInit.Interactive func() bool
 field StarterInit.Root string
-field-order DemoSeed:
+field-order DemoSeed: App
 field-order Dev:
 field-order DevOptions: Executable, Root, Port, Vite, Worker
 field-order DevReadiness: Address, Dial, ViteURL, Every, SlowAfter, Now, Sleep, Waiting

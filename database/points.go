@@ -15,10 +15,10 @@ type ScopedMigration struct {
 	Up        func(context.Context, schema.Schema) error
 }
 
-// Seeder marks optional demonstration data independently from seed ordering.
-type Seeder struct {
-	Seeder seeder.Seeder
-	Demo   bool
+// DemoSeeder creates demonstration rows in the scope carried by ctx.
+type DemoSeeder struct {
+	Name string // "<module>.<name>".
+	Seed func(ctx context.Context, rows int) error
 }
 
 // Retained is data kept after removal or left by an earlier installed version.
@@ -57,7 +57,17 @@ var (
 		},
 	})
 	// Seeders registers seeds in module dependency order.
-	Seeders = extension.Define("core.seeders", extension.Options[Seeder]{
-		Key: func(s Seeder) string { return s.Seeder.Signature() }, Keys: extension.SharedKeys,
+	Seeders = extension.Define("core.seeders", extension.Options[seeder.Seeder]{
+		Key: func(s seeder.Seeder) string { return s.Signature() }, Keys: extension.SharedKeys,
+	})
+	// DemoSeeders registers explicitly selected, scoped demonstration data.
+	DemoSeeders = extension.Define("core.seeders.demo", extension.Options[DemoSeeder]{
+		Key: func(d DemoSeeder) string { return d.Name },
+		Validate: func(_ string, d DemoSeeder) error {
+			if d.Seed == nil {
+				return errs.New(errs.Invalid, "core.database.demo_seeder_required", "")
+			}
+			return nil
+		},
 	})
 )

@@ -69,7 +69,7 @@ func (p *CoreProvider) Register(app foundation.Application) {
 	security.Declarations.Add(registrar, security.Permission{Name: "core.home.view", Label: "core.home", Available: security.Everywhere})
 	console.Commands.Add(registrar, &console.MakeModule{PublicationDirectories: maps.Clone(p.PublicationDirectories)}, &console.StarterInit{},
 		&console.RoutesGenerate{App: app, PublicationDirectories: maps.Clone(p.PublicationDirectories)},
-		&console.ModuleDescribe{}, &console.Dev{App: app}, &console.DemoSeed{})
+		&console.ModuleDescribe{}, &console.Dev{App: app}, &console.DemoSeed{App: app})
 	console.Commands.Add(registrar, console.ModuleCatalogueCommands()...)
 	console.Commands.Add(registrar, &console.ModulePurge{})
 	console.Commands.Add(registrar, console.ModuleOpsCommands()...)
