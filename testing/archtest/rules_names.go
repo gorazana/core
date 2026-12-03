@@ -178,7 +178,7 @@ func abfBindingOwner(value string) bool {
 		return false
 	}
 	switch owner {
-	case "core", "security", "tenancy", "settings", "entitlement", "audit", "notify", "search", "files", "target", "ui":
+	case "core", "security", "tenancy", "units", "settings", "entitlement", "audit", "notify", "search", "files", "target", "ui":
 		return true
 	}
 	return false
