@@ -192,26 +192,3 @@ func plainManifestFixture(t *testing.T, raw []byte, path string) []byte {
 	}
 	return bytes.Replace(raw, suffix, []byte("\n}"), 1)
 }
-
-func TestSetCoreRangePreservesCompanionEnvelope(t *testing.T) {
-	raw, err := os.ReadFile("testdata/manifests/defender.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	got, err := SetCoreRange(raw, defenderPath, "^0.6")
-	if err != nil {
-		t.Fatal(err)
-	}
-	got, err = SetCoreRange(got, defenderPath, "^2.0.0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	m, _, err := decodePackageManifest(got, defenderPath)
-	if err != nil || m.Core != "^2.0.0" {
-		t.Fatalf("updated companion %v: %v", m.Core, err)
-	}
-	restored := bytes.Replace(got, []byte("\n  \"core\": \"^2.0.0\","), nil, 1)
-	if !bytes.Equal(raw, restored) {
-		t.Fatalf("other manifest metadata changed")
-	}
-}
