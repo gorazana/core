@@ -1,3 +1,23 @@
 package routes
-import ("{{.CorePath}}/facades";corehttp "{{.CorePath}}/http";"{{.Package}}/http/controllers";"{{.Package}}/providers";"github.com/goravel/framework/contracts/route")
-func Web(){c,err:=facades.Resolve[*controllers.Controller](providers.ControllerBinding);if err!=nil{panic(err)};facades.Route().Middleware(corehttp.SecurityHeaders()).Group(func(r route.Router){r.Get("/{{.Name}}",c.Index).Name("{{.Name}}.items.index")})}
+
+import (
+ "fmt"
+
+ "github.com/goravel/framework/contracts/foundation"
+ "github.com/goravel/framework/contracts/route"
+ corehttp "{{.CorePath}}/http"
+ "{{.Package}}/http/controllers"
+ "{{.Package}}/providers"
+)
+
+func Web(app foundation.Application, router route.Router) error {
+ if app == nil || router == nil { return fmt.Errorf("{{.Name}} routes require their application and router") }
+ value, err := app.Make(providers.ControllerBinding)
+ if err != nil { return err }
+ controller, ok := value.(*controllers.Controller)
+ if !ok || controller == nil { return fmt.Errorf("{{.Name}} controller binding has unexpected type") }
+ router.Middleware(corehttp.SecurityHeaders()).Group(func(r route.Router) {
+  r.Get("/{{.Name}}", controller.Index).Name("{{.Name}}.items.index")
+ })
+ return nil
+}

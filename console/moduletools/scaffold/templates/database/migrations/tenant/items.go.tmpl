@@ -1,3 +1,23 @@
 package tenant
-import ("context";"{{.CorePath}}/contracts";"github.com/goravel/framework/contracts/database/schema")
-func Items()contracts.TenantMigration{return contracts.TenantMigration{Signature:"00000000000000_create_{{.Name}}_items",Tables:[]contracts.TenantTableDefinition{ {Name:"{{.Name}}_items",Columns:[]string{"tenant_id","id","name"},PrimaryKey:[]string{"tenant_id","id"}}},Up:func(_ context.Context,s schema.Schema)error{if s.HasTable("{{.Name}}_items"){return nil};return s.Create("{{.Name}}_items",func(t schema.Blueprint){t.UnsignedBigInteger("tenant_id");t.String("id",64);t.String("name",200);t.Primary("tenant_id","id")})}}}
+
+import (
+ "context"
+
+ "github.com/goravel/framework/contracts/database/schema"
+ "{{.CorePath}}/database"
+)
+
+func Items() database.ScopedMigration {
+ return database.ScopedMigration{
+  Signature: "00000000000000_create_{{.Name}}_items",
+  Up: func(_ context.Context, s schema.Schema) error {
+   if s.HasTable("{{.Name}}_items") { return nil }
+   return s.Create("{{.Name}}_items", func(t schema.Blueprint) {
+    t.UnsignedBigInteger("tenant_id")
+    t.String("id", 64)
+    t.String("name", 200)
+    t.Primary("tenant_id", "id")
+   })
+  },
+ }
+}

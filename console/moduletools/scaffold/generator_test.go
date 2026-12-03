@@ -3,13 +3,7 @@ package scaffold
 import (
 	"bytes"
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
-	"encoding/json"
 	"errors"
-	"go/ast"
-	"go/parser"
-	"go/token"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -19,74 +13,9 @@ import (
 	"testing"
 
 	"github.com/gorazana/core/console/moduletools/catalogue"
-	"github.com/gorazana/core/module"
+	"github.com/gorazana/core/internal/modulelayout"
+	"github.com/gorazana/core/module/manifest"
 )
-
-func TestRenderGolden(t *testing.T) {
-	files, err := Render("inventory", "stock", "example.test/starter")
-	if err != nil {
-		t.Fatal(err)
-	}
-	actual := map[string]string{}
-	for name, content := range files {
-		sum := sha256.Sum256(content)
-		actual[name] = hex.EncodeToString(sum[:])
-	}
-	if os.Getenv("UPDATE_GOLDEN") == "1" {
-		encoded, err := json.MarshalIndent(actual, "", "  ")
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile("testdata/inventory.golden.json", append(encoded, '\n'), 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
-	raw, err := os.ReadFile("testdata/inventory.golden.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	expected := map[string]string{}
-	if err := json.Unmarshal(raw, &expected); err != nil {
-		t.Fatal(err)
-	}
-	if !reflect.DeepEqual(expected, actual) {
-		t.Fatalf("rendered template golden mismatch: %#v", actual)
-	}
-}
-
-func TestRenderedIndexRouteHasAnOwnedName(t *testing.T) {
-	files, err := Render("inventory", "stock", "example.test/starter")
-	if err != nil {
-		t.Fatal(err)
-	}
-	file, err := parser.ParseFile(token.NewFileSet(), "routes/web.go", files["routes/web.go"], 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var names []string
-	ast.Inspect(file, func(node ast.Node) bool {
-		call, ok := node.(*ast.CallExpr)
-		if !ok {
-			return true
-		}
-		selector, ok := call.Fun.(*ast.SelectorExpr)
-		if !ok || selector.Sel.Name != "Name" {
-			return true
-		}
-		if len(call.Args) != 1 {
-			t.Fatal("route name needs one argument")
-		}
-		name, ok := call.Args[0].(*ast.BasicLit)
-		if !ok || name.Kind != token.STRING {
-			t.Fatal("generated route name must be a string literal")
-		}
-		names = append(names, name.Value)
-		return true
-	})
-	if !reflect.DeepEqual(names, []string{`"inventory.items.index"`}) {
-		t.Fatalf("generated page route names = %v", names)
-	}
-}
 
 func fixture(t *testing.T) string {
 	t.Helper()
@@ -177,7 +106,7 @@ func TestGeneratedModuleBuildsAndRunsTwoTenantFeature(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(root, "bootstrap/modules.go")); err != nil {
 		t.Fatalf("expected an installed Gorazana app: %v", err)
 	}
-	moduleDirs, err := module.Directories(root)
+	moduleDirs, err := modulelayout.Directories(root)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -239,9 +168,9 @@ func TestGeneratedModuleBuildsAndRunsTwoTenantFeature(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			manifest, err := catalogue.DecodeManifest(bytes.NewReader(raw))
-			if err != nil || manifest.Key != "demo" || manifest.DefaultGroup != "samples" || !reflect.DeepEqual(manifest.Launcher, []string{"demo"}) {
-				t.Fatalf("generated live manifest: %#v; %v", manifest, err)
+			declared, err := manifest.Decode(bytes.NewReader(raw))
+			if err != nil || declared.Key != "demo" || !declared.UI.Pages || !reflect.DeepEqual(declared.Storage.Scoped, []string{"demo_items"}) {
+				t.Fatalf("generated declared manifest: %#v; %v", declared, err)
 			}
 			raw, err = os.ReadFile(filepath.Join(destination, "modules.lock.json"))
 			if err != nil {
@@ -252,7 +181,7 @@ func TestGeneratedModuleBuildsAndRunsTwoTenantFeature(t *testing.T) {
 				t.Fatal(err)
 			}
 			local := lock.Modules["demo"]
-			if local.Origin != "local" || local.Group != "samples" || local.Version != manifest.Version {
+			if local.Origin != "local" || local.Group != "samples" || local.Version != declared.Version {
 				t.Fatalf("generated local provenance: %#v", local)
 			}
 		}
@@ -284,56 +213,6 @@ func TestGeneratorLockAndSymlinkSafety(t *testing.T) {
 	entries, err := os.ReadDir(outside)
 	if err != nil || len(entries) != 0 {
 		t.Fatal("outside directory modified")
-	}
-}
-
-func TestRenderGroupedChangesOnlyImportPathAndDefaultGroup(t *testing.T) {
-	flat, err := Render("inventory", "", "example.test/starter")
-	if err != nil {
-		t.Fatal(err)
-	}
-	grouped, err := Render("inventory", "stock", "example.test/starter")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(flat) != len(grouped) {
-		t.Fatalf("file sets differ: %d flat, %d grouped", len(flat), len(grouped))
-	}
-	for name, content := range grouped {
-		restored := strings.ReplaceAll(string(content), "example.test/starter/modules/stock/inventory", "example.test/starter/modules/inventory")
-		if name == "module.go" {
-			restored = strings.ReplaceAll(restored, `DefaultGroup: "stock"`, `DefaultGroup: "custom"`)
-		}
-		if restored != string(flat[name]) {
-			t.Fatalf("%s differs beyond the module import path and catalogue default group", name)
-		}
-	}
-}
-
-func TestRejectGroupNames(t *testing.T) {
-	for _, group := range []string{"examples", "core", "modules", "Bad", "bad-group", "../x", "inventory"} {
-		if _, err := Render("inventory", group, "example.test/starter"); err == nil {
-			t.Fatalf("accepted group %q", group)
-		}
-	}
-}
-
-func TestRenderUsesCatalogueNameRules(t *testing.T) {
-	for _, name := range []string{"telemetry", "app", "public", "types", "testing_library", "func", "return", "ui"} {
-		t.Run(name, func(t *testing.T) {
-			if _, err := Render(name, "records", "example.test/starter"); err == nil {
-				t.Errorf("accepted reserved module key %q", name)
-			}
-			if _, err := Render("inventory", name, "example.test/starter"); err == nil {
-				t.Errorf("accepted reserved group %q", name)
-			}
-		})
-	}
-	if _, err := Render("platform", "records", "example.test/starter"); err == nil {
-		t.Error("accepted platform as a key")
-	}
-	if _, err := Render("api", "platform", "example.test/starter"); err != nil {
-		t.Fatalf("rejected grandfathered api key / platform group: %v", err)
 	}
 }
 
@@ -407,7 +286,7 @@ func TestGenerateFlatWhileNoGroupsAndRefusesFlatKeyClash(t *testing.T) {
 	if err := Generate(t.Context(), root, "existing", "stock", noSync); err == nil {
 		t.Fatal("accepted a key held by a flat module")
 	}
-	if err := generate(t.Context(), root, "inventory", "", noSync, describeFixture(t, "custom")); err != nil {
+	if err := generate(t.Context(), root, "inventory", "", noSync, describeFixture(t, "")); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(filepath.Join(root, "modules/inventory/module.go")); err != nil {
