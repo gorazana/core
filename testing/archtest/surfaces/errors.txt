@@ -2,6 +2,9 @@
 core.database.connection_wait
 core.database.migration_required
 core.database.unavailable
+core.help.not_found
+core.help.unauthenticated
+core.help.unavailable
 core.http.invalid_body_limit
 core.http.invalid_path
 core.http.invalid_route_rule

@@ -85,15 +85,6 @@ const FileRestoresBinding untyped string = "files.restores"
 const FileScannerBinding untyped string = "files.scanner"
 const FileSnapshotsBinding untyped string = "files.snapshots"
 const FileStoreBinding untyped string = "files.store"
-const HelpMember github.com/gorazana/core/contracts.HelpAudience = "member"
-const HelpPlatformOperator github.com/gorazana/core/contracts.HelpAudience = "platform_operator"
-const HelpReaderBinding untyped string = "help.reader"
-const HelpRealmAny untyped string = "any"
-const HelpRealmPlatform untyped string = "platform"
-const HelpRealmTenant untyped string = "tenant"
-const HelpRegistryBinding untyped string = "help.registry"
-const HelpTenantAdmin github.com/gorazana/core/contracts.HelpAudience = "tenant_admin"
-const HelpTenantOwnerStatusBinding untyped string = "help.tenant_owner_status"
 const HumanIdentityMax uint = 4611686018427387904
 const IdentityHuman github.com/gorazana/core/contracts.IdentityKind = "human"
 const IdentityService github.com/gorazana/core/contracts.IdentityKind = "service"
@@ -604,46 +595,6 @@ field FileVersion.MediaType string `json:"media_type"`
 field FileVersion.SHA256 string `json:"sha256"`
 field FileVersion.Size int64 `json:"size"`
 field FileVersion.Version int `json:"version"`
-field HelpArticle.Ability string
-field HelpArticle.Audience github.com/gorazana/core/contracts.HelpAudience
-field HelpArticle.Body io/fs.FS
-field HelpArticle.Key string
-field HelpArticle.Keywords []string
-field HelpArticle.Module string
-field HelpArticle.Realm string
-field HelpArticle.RequiresAbilities []string
-field HelpArticle.Self bool
-field HelpArticle.Summary string
-field HelpArticle.Title string
-field HelpDefinitions.Articles []github.com/gorazana/core/contracts.HelpArticle
-field HelpDefinitions.Guides []github.com/gorazana/core/contracts.HelpGuide
-field HelpDefinitions.Tasks []github.com/gorazana/core/contracts.HelpTask
-field HelpGuide.Ability string
-field HelpGuide.Audience github.com/gorazana/core/contracts.HelpAudience
-field HelpGuide.Key string
-field HelpGuide.Module string
-field HelpGuide.Realm string
-field HelpGuide.RequiresAbilities []string
-field HelpGuide.Self bool
-field HelpGuide.Steps []github.com/gorazana/core/contracts.HelpStep
-field HelpGuide.Title string
-field HelpStep.Advance string
-field HelpStep.Body string
-field HelpStep.Key string
-field HelpStep.Path string
-field HelpStep.Placement string
-field HelpStep.Title string
-field HelpTask.Ability string
-field HelpTask.Audience github.com/gorazana/core/contracts.HelpAudience
-field HelpTask.Body string
-field HelpTask.Done func(context.Context, github.com/gorazana/core/contracts.HelpActor) (bool, error)
-field HelpTask.Guide string
-field HelpTask.Href string
-field HelpTask.Key string
-field HelpTask.Order int
-field HelpTask.RequiresAbilities []string
-field HelpTask.Self bool
-field HelpTask.Title string
 field ImportField.Descriptions map[string]string
 field ImportField.Example string
 field ImportField.Identifier bool
@@ -1228,12 +1179,6 @@ field-order FileSnapshot: FileID, Version, Size, SHA256
 field-order FileStreamUpload: Owner, OwnerRef, Name, UploadedBy, Write
 field-order FileUpload: Owner, OwnerRef, Name, Data, UploadedBy
 field-order FileVersion: Version, Size, SHA256, MediaType, CreatedBy, CreatedAt
-field-order HelpActor:
-field-order HelpArticle: RequiresAbilities, Self, Key, Module, Ability, Title, Summary, Realm, Audience, Body, Keywords
-field-order HelpDefinitions: Tasks, Guides, Articles
-field-order HelpGuide: RequiresAbilities, Self, Key, Module, Ability, Title, Realm, Audience, Steps
-field-order HelpStep: Key, Path, Title, Body, Placement, Advance
-field-order HelpTask: RequiresAbilities, Self, Key, Audience, Ability, Title, Body, Href, Guide, Order, Done
 field-order ImportField: Key, Labels, Descriptions, Example, Type, Required, Identifier, MaxLength, Options
 field-order ImportIssue: Line, Field, Severity, Code, Message
 field-order ImportOptions: ValidOnly, Key
@@ -1365,7 +1310,6 @@ func IsServiceIdentity(uint) bool
 func IsSupportIdentity(uint) bool
 func JobPermanent(error) error
 func LabelSetting(string, string) github.com/gorazana/core/contracts.SettingDefinition
-func NewHelpActor(uint, uint, github.com/gorazana/core/contracts.HelpAudience, []string, []string) github.com/gorazana/core/contracts.HelpActor
 func NormaliseRoleKeys(string) (string, error)
 func NotifyChannelsEach(context.Context, github.com/gorazana/core/contracts.NotificationChannels, []github.com/gorazana/core/contracts.Notice, []string) ([][]github.com/gorazana/core/contracts.NotificationChannelResult, []error)
 func NotifyEach(context.Context, github.com/gorazana/core/contracts.Notifier, []github.com/gorazana/core/contracts.Notice) []error
@@ -1379,12 +1323,6 @@ method *MemberEmailTakenError.Error() string
 method *MemberEmailTakenError.Is(error) bool
 method ConsentState.Valid() bool
 method DataValue.MarshalJSON() ([]byte, error)
-method HelpActor.Allows(string) bool
-method HelpActor.Audience() github.com/gorazana/core/contracts.HelpAudience
-method HelpActor.CheckContext(context.Context, string, github.com/gorazana/core/contracts.HelpAudience, ...string) error
-method HelpActor.Enabled(string) bool
-method HelpActor.TenantID() uint
-method HelpActor.UserID() uint
 method ImportPlan.Blocking() bool
 method ImportPlan.Count(string) int
 method ModulePurge.Owns(string) bool
@@ -1518,16 +1456,6 @@ type FileStreamStore interface{PutStream(context.Context, github.com/gorazana/co
 type FileStreamUpload struct
 type FileUpload struct
 type FileVersion struct
-type HelpActor struct
-type HelpArticle struct
-type HelpAudience string
-type HelpDefinitions struct
-type HelpGuide struct
-type HelpReader interface{Definitions() (github.com/gorazana/core/contracts.HelpDefinitions, error)}
-type HelpRegistry interface{AddArticles(...github.com/gorazana/core/contracts.HelpArticle) error; AddGuides(...github.com/gorazana/core/contracts.HelpGuide) error; AddTasks(...github.com/gorazana/core/contracts.HelpTask) error}
-type HelpStep struct
-type HelpTask struct
-type HelpTenantOwnerStatus interface{HasOwner(context.Context, github.com/gorazana/core/contracts.HelpActor) (bool, error)}
 type IdentityKind string
 type ImportField struct
 type ImportIssue struct
@@ -1747,7 +1675,6 @@ var ErrFileQuota error
 var ErrFileRejected error
 var ErrFileSnapshotDriver error
 var ErrGaplessNeedsTransaction error
-var ErrHelpCheckUnauthorized error
 var ErrInvalidTenantOwner error
 var ErrJobCancelled error
 var ErrJobUnknownType error

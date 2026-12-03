@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/goravel/framework/contracts/foundation"
 	contractshttp "github.com/goravel/framework/contracts/http"
 
 	"github.com/gorazana/core/contracts"
@@ -20,11 +21,12 @@ import (
 
 // WorkspaceController renders the shared launcher shell pages.
 type WorkspaceController struct {
+	app       foundation.Application
 	workspace *usecases.Workspace
 }
 
-func NewWorkspaceController(workspace *usecases.Workspace) *WorkspaceController {
-	return &WorkspaceController{workspace: workspace}
+func NewWorkspaceController(app foundation.Application, workspace *usecases.Workspace) *WorkspaceController {
+	return &WorkspaceController{app: app, workspace: workspace}
 }
 
 func (c *WorkspaceController) Home(ctx contractshttp.Context) contractshttp.Response {
@@ -184,9 +186,17 @@ func (c *WorkspaceController) Help(ctx contractshttp.Context) contractshttp.Resp
 	if err != nil {
 		return corehttp.WorkspaceFailure(ctx, err)
 	}
-	return corehttp.SuccessResponse(ctx, map[string]any{"message": corehttp.Text(ctx, "core.help_and_support", nil)}, corehttp.ResponseOptions{
+	items, err := readHelp(c.app, ctx)
+	if err != nil {
+		return corehttp.WorkspaceFailure(ctx, err)
+	}
+	props := corehttp.WorkspaceHelpProps{Items: make([]corehttp.HelpItemView, 0, len(items))}
+	for _, item := range items {
+		props.Items = append(props.Items, corehttp.HelpItemView{Key: item.Key, Title: item.Title, Route: item.Route})
+	}
+	return corehttp.SuccessResponse(ctx, props, corehttp.ResponseOptions{
 		Component: "core/workspace/Help",
-		Props:     map[string]any{},
+		Props:     props,
 		Frame:     frame,
 	})
 }

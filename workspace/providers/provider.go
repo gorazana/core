@@ -29,9 +29,7 @@ func (*WorkspaceProvider) Relationship() binding.Relationship {
 }
 
 func (*WorkspaceProvider) Register(app foundation.Application) {
-	// D2 retains the existing Help authorization/completion declaration until
-	// its final representation is approved.
-	registerHelp()
+	registerHelp(app)
 	registrar := module.For(app, "core")
 	pipeline.Routes.Add(registrar, func(router route.Router) { mustWorkspaceRoutes(app, router) })
 	coredatabase.Migrations.Add(registrar, &workspacemigrations.CreateWorkspacePreferencesTables{}, &workspacemigrations.CreateWorkspaceSettingsTable{}, &workspacemigrations.DetachWorkspaceAccounts{})
