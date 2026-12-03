@@ -1,7 +1,18 @@
 
+core.brand.invalid_document
 core.database.connection_wait
+core.database.demo_seeder_required
 core.database.migration_required
 core.database.unavailable
+core.demo.failed
+core.demo.invalid_domain
+core.demo.invalid_size
+core.demo.production
+core.demo.seed_failed
+core.demo.unknown_module
+core.help.not_found
+core.help.unauthenticated
+core.help.unavailable
 core.http.invalid_body_limit
 core.http.invalid_path
 core.http.invalid_route_rule

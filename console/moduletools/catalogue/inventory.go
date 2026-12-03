@@ -22,6 +22,7 @@ import (
 // Baseline means hashes were recorded; it is not an assertion that code is clean.
 // ChangedFiles and MissingFiles are relative to this module's directory.
 type InventoryEntry struct {
+	linkedRoot   string             // verified checkout, only for read-only source inspection
 	Key          string             `json:"key"`
 	Group        string             `json:"group"`
 	Path         string             `json:"path"`
@@ -82,7 +83,7 @@ func ReadInventory(root string) (Inventory, error) {
 	}
 	inventory.Installed = inventory.discover("modules", true)
 	inventory.Available = inventory.discover("catalogue", false)
-	active, diagnostics, complete := readInventoryActivation(absolute, inventory.ModulePath)
+	active, diagnostics, complete := readInventoryActivation(absolute, inventory.ModulePath, inventory.Installed)
 	inventory.Activation = active
 	inventory.Diagnostics = append(inventory.Diagnostics, diagnostics...)
 	inventory.compareInstalled(complete)
@@ -110,6 +111,18 @@ func inventoryIODiagnostic(root, code, key, relative string, err error) Diagnost
 
 func (inventory *Inventory) discover(base string, flat bool) []InventoryEntry {
 	found := []InventoryEntry{}
+	inspectLink := func(directory, key, group string) {
+		if base == "modules" {
+			entry, err := inventory.linkedEntry(directory, key, group)
+			if err == nil {
+				found = append(found, entry)
+				return
+			}
+			inventory.ioDiagnostic("inventory.linked", key, directory, err)
+			return
+		}
+		inventory.ioDiagnostic("inventory.io", key, directory, &inventorySymlinkError{directory})
+	}
 	entries, err := readInventoryDirectory(inventory.Root, base)
 	if errors.Is(err, fs.ErrNotExist) {
 		return found
@@ -125,7 +138,7 @@ func (inventory *Inventory) discover(base string, flat bool) []InventoryEntry {
 		}
 		directory := path.Join(base, name)
 		if entry.Type()&os.ModeSymlink != 0 {
-			inventory.ioDiagnostic("inventory.io", "", directory, &inventorySymlinkError{directory})
+			inspectLink(directory, name, "")
 			continue
 		}
 		if !entry.IsDir() {
@@ -151,7 +164,7 @@ func (inventory *Inventory) discover(base string, flat bool) []InventoryEntry {
 			}
 			childPath := path.Join(directory, child.Name())
 			if child.Type()&os.ModeSymlink != 0 {
-				inventory.ioDiagnostic("inventory.io", child.Name(), childPath, &inventorySymlinkError{childPath})
+				inspectLink(childPath, child.Name(), name)
 				continue
 			}
 			if child.IsDir() && inventory.moduleMarker(childPath, child.Name()) {
@@ -254,6 +267,9 @@ func (inventory *Inventory) compareInstalled(activationComplete bool) {
 				continue // A duplicate directory cannot acquire a unique baseline.
 			}
 			entry := &inventory.Installed[indexes[0]]
+			if locked.Origin == "linked" && entry.linkedRoot == "" {
+				inventory.add("inventory.linked", key, entry.Path, "linked ownership requires a matching symbolic link")
+			}
 			if locked.Group != entry.Group {
 				inventory.add("inventory.lock.group", key, "modules.lock.json", fmt.Sprintf("lock group %q differs from installed group %q", locked.Group, entry.Group))
 			}

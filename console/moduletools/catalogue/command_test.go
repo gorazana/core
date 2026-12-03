@@ -5,12 +5,15 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/gorazana/core/module/manifest"
 )
 
 func TestReadOnlyArgumentsSelectOnlyOfflineCommands(t *testing.T) {
@@ -45,7 +48,7 @@ func TestCatalogueCommandsReadBrokenModulesWithoutWriting(t *testing.T) {
 	} {
 		t.Run(args[0], func(t *testing.T) {
 			var out bytes.Buffer
-			live := func(context.Context, string) ([]Manifest, error) {
+			live := func(context.Context, string) ([]manifest.Manifest, error) {
 				t.Fatal("file-only command tried to boot or build the application")
 				return nil, nil
 			}
@@ -57,7 +60,7 @@ func TestCatalogueCommandsReadBrokenModulesWithoutWriting(t *testing.T) {
 			}
 			if args[0] == "module:show" {
 				var got struct {
-					Manifest Manifest `json:"manifest"`
+					Manifest manifest.Manifest `json:"manifest"`
 				}
 				if err := json.Unmarshal(out.Bytes(), &got); err != nil || !reflect.DeepEqual(got.Manifest, manifests[0]) {
 					t.Fatalf("show lost manifest evidence: %#v; %v", got, err)
@@ -75,7 +78,7 @@ func TestCatalogueCheckSeparatesStaticAndLiveEvidence(t *testing.T) {
 		t.Run(mode, func(t *testing.T) {
 			root, manifests := commandFixture(t)
 			called := 0
-			live := func(_ context.Context, directory string) ([]Manifest, error) {
+			live := func(_ context.Context, directory string) ([]manifest.Manifest, error) {
 				called++
 				if directory != root {
 					t.Fatalf("live check used %q", directory)
@@ -84,7 +87,7 @@ func TestCatalogueCheckSeparatesStaticAndLiveEvidence(t *testing.T) {
 					return nil, errors.New("synthetic build failure")
 				}
 				if mode == "changed" {
-					manifests[0].Permissions = append(manifests[0].Permissions, "payroll.runs.update")
+					manifests[0].Summary = "Changed declared pay run behavior."
 				}
 				return manifests, nil
 			}
@@ -129,7 +132,7 @@ func TestCatalogueCandidateCannotClaimLiveVerificationWithoutActivation(t *testi
 		t.Run("stage "+stage, func(t *testing.T) {
 			var out bytes.Buffer
 			calls := 0
-			err := runCommand(t.Context(), root, []string{"module:check", "benefits", "--stage=" + stage, "--json"}, &out, func(context.Context, string) ([]Manifest, error) {
+			err := runCommand(t.Context(), root, []string{"module:check", "benefits", "--stage=" + stage, "--json"}, &out, func(context.Context, string) ([]manifest.Manifest, error) {
 				calls++
 				return installed, nil
 			})
@@ -164,7 +167,7 @@ func TestCatalogueHelpWorksWithoutSourceOrBoot(t *testing.T) {
 	for _, command := range []string{"module:list", "module:show", "module:check", "module:doctor"} {
 		for _, flag := range []string{"--help", "-h"} {
 			var out bytes.Buffer
-			err := runCommand(t.Context(), filepath.Join(t.TempDir(), "missing"), []string{command, flag}, &out, func(context.Context, string) ([]Manifest, error) {
+			err := runCommand(t.Context(), filepath.Join(t.TempDir(), "missing"), []string{command, flag}, &out, func(context.Context, string) ([]manifest.Manifest, error) {
 				t.Fatal("help requested a live export")
 				return nil, nil
 			})
@@ -217,20 +220,12 @@ type commandFailedWriter struct{ err error }
 
 func (w commandFailedWriter) Write([]byte) (int, error) { return 0, w.err }
 
-func commandFixture(t *testing.T) (string, []Manifest) {
+func commandFixture(t *testing.T) (string, []manifest.Manifest) {
 	t.Helper()
-	root := t.TempDir()
-	manifest, err := DecodeManifest(strings.NewReader(payrollManifest))
-	if err != nil {
-		t.Fatal(err)
-	}
-	manifest.Requires = Dependencies{Modules: []string{}, Bindings: []string{}}
-	manifest.Enhances = Dependencies{Modules: []string{}, Bindings: []string{}}
-	manifest.RuntimeRequires = []string{}
-	manifest.Icons = []string{}
-	manifest.Licences = []string{}
-	manifest.Launcher = []string{}
-	raw, err := json.MarshalIndent(manifest, "", "  ")
+	coreResolutionEnvironment(t)
+	root, coreSource, _ := coreResolutionFixture(t)
+	declaration := declaredCheckFixture(t, "payroll", `"kind":"module"`)
+	raw, err := json.MarshalIndent(declaration, "", "  ")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -241,17 +236,15 @@ func commandFixture(t *testing.T) (string, []Manifest) {
 		t.Fatal(err)
 	}
 	for name, content := range map[string]string{
-		"go.mod":                                                "module example.test/product\n\ngo 1.26.11\n",
-		"bootstrap/modules.go":                                  "package bootstrap\nimport (\"example.test/product/core/module\"; payrollmodule \"example.test/product/modules/hr/payroll\")\nfunc Modules() []module.Module { return []module.Module{payrollmodule.Module()} }\n",
-		"modules/hr/payroll/module.go":                          "package payroll\nTHIS IS INTENTIONALLY NOT VALID GO\n",
-		"modules/hr/payroll/module.json":                        string(raw),
-		"modules/hr/payroll/resources/lang/en.json":             `{"app_name":"Payroll"}`,
-		"modules/hr/payroll/resources/lang/fr.json":             `{"app_name":"Paie"}`,
-		"modules.lock.json":                                     string(lockJSON),
-		"package.json":                                          `{"dependencies":{},"devDependencies":{}}`,
-		"core/module/version.go":                                "package module\nconst StarterVersion = \"1.0.0\"\n",
-		"core/console/moduletools/catalogue/core-bindings.json": `{"schema":1,"bindings":[]}`,
-		"config/app.go":                                         "package config\nfunc defaults(){config.Env(\"APP_NAME\", \"Starter\");config.Env(\"APP_TENANT_LABEL\", \"Organisation\");config.Env(\"APP_TENANT_LABEL_PLURAL\", \"Organisations\")}\n",
+		"go.mod":                                    fmt.Sprintf("module example.test/product\n\ngo 1.26.11\n\nrequire github.com/gorazana/core v0.0.0\nreplace github.com/gorazana/core => %q\n", filepath.ToSlash(coreSource)),
+		"bootstrap/modules.go":                      "package bootstrap\nimport (\"github.com/gorazana/core/module\"; payrollmodule \"example.test/product/modules/hr/payroll\")\nfunc Modules() []module.Module { return []module.Module{payrollmodule.Module()} }\nfunc ModuleKeys() []string { return []string{\"payroll\"} }\n",
+		"modules/hr/payroll/module.go":              "package payroll\nTHIS IS INTENTIONALLY NOT VALID GO\n",
+		"modules/hr/payroll/module.json":            string(raw),
+		"modules/hr/payroll/resources/lang/en.json": `{"app_name":"Payroll"}`,
+		"modules/hr/payroll/resources/lang/fr.json": `{"app_name":"Paie"}`,
+		"modules.lock.json":                         string(lockJSON),
+		"package.json":                              `{"dependencies":{},"devDependencies":{}}`,
+		"config/app.go":                             "package config\nfunc defaults(){config.Env(\"APP_NAME\", \"Starter\");config.Env(\"APP_TENANT_LABEL\", \"Organisation\");config.Env(\"APP_TENANT_LABEL_PLURAL\", \"Organisations\")}\n",
 	} {
 		path := filepath.Join(root, name)
 		if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
@@ -261,7 +254,7 @@ func commandFixture(t *testing.T) (string, []Manifest) {
 			t.Fatal(err)
 		}
 	}
-	return root, []Manifest{manifest}
+	return root, []manifest.Manifest{declaration}
 }
 
 func commandFiles(t *testing.T, root string) map[string]string {

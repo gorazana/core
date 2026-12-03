@@ -14,7 +14,7 @@ func TestDeclaredChecksAcceptOptionalAbsenceAndConsumerOwnedCapabilities(t *test
 	alpha := declaredCheckFixture(t, "alpha", `"provides":[{"capability":"consumer.reader","version":"1.2"}],"requires":[{"capability":"uninstalled.reader","range":"^1","optional":true}],"storage":{"installation":["alpha_state"],"scoped":["alpha_items"]}`)
 	options := ManifestCheckOptions{NPMPackages: []string{"alpha", "@alphabeta/client", "@scope/alpha"}}
 	for _, input := range [][]manifest.Manifest{nil, {alpha}} {
-		if diagnostics := CheckManifests(input, options); diagnostics == nil || len(diagnostics) != 0 {
+		if diagnostics := checkDeclared(t, input, options); diagnostics == nil || len(diagnostics) != 0 {
 			t.Fatalf("valid declarations or optional absence rejected: %#v", diagnostics)
 		}
 	}
@@ -34,10 +34,10 @@ func TestDeclaredChecksRejectInvalidTypedDeclarations(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			m := declaredCheckFixture(t, "alpha", `"provides":[{"capability":"alpha.reader","version":"1.0"}],"requires":[{"capability":"beta.reader","range":"^1"}]`)
 			change(&m)
-			diagnostics := CheckManifests([]manifest.Manifest{m}, ManifestCheckOptions{})
-			declaredCheckDiagnostic(t, diagnostics, "manifest.invalid", "alpha")
-			if len(diagnostics) != 1 {
-				t.Fatalf("invalid declarations supplied claims or requirements: %#v", diagnostics)
+			diagnostics := checkDeclared(t, []manifest.Manifest{m}, ManifestCheckOptions{})
+			declaredCheckDiagnostic(t, diagnostics, "core.module.invalid_manifest", "", "alpha")
+			if diagnosticError(diagnostics) == nil {
+				t.Fatalf("invalid declaration was not fatal: %#v", diagnostics)
 			}
 		})
 	}
@@ -47,8 +47,8 @@ func TestDeclaredChecksReportEveryDuplicateProviderAndExactConfigChoice(t *testi
 	alpha := declaredCheckFixture(t, "alpha", `"provides":[{"capability":"shared.reader","version":"1.0"}]`)
 	beta := declaredCheckFixture(t, "beta", `"provides":[{"capability":"shared.reader","version":"2.0"}]`)
 	gamma := declaredCheckFixture(t, "gamma", `"provides":[{"capability":"shared.reader","version":"3.0"}]`)
-	got := CheckManifests([]manifest.Manifest{gamma, beta, alpha}, ManifestCheckOptions{})
-	declaredCheckDiagnostic(t, got, "manifest.ambiguous", "", "alpha, beta, gamma", "config/core.go", "core.capabilities", `"shared.reader": "alpha",`, `"shared.reader": "beta",`, `"shared.reader": "gamma",`)
+	got := checkDeclared(t, []manifest.Manifest{gamma, beta, alpha}, ManifestCheckOptions{})
+	declaredCheckDiagnostic(t, got, "core.capability.ambiguous", "", "alpha,beta,gamma", "config/core.go", "core.capabilities", `"shared.reader": "<module>",`)
 	if len(got) != 1 {
 		t.Fatalf("duplicate capabilities must be reported once, without choosing a provider: %#v", got)
 	}
@@ -58,33 +58,32 @@ func TestDeclaredChecksAvailabilityNeverInventsCoreOrFrameworkProviders(t *testi
 	for _, name := range []string{"core.modules", "workspace.registry", "goravel.config", "security.current_identity", "other.reader"} {
 		t.Run(name, func(t *testing.T) {
 			consumer := declaredCheckFixture(t, "consumer", `"requires":[{"capability":"`+name+`","range":"^1"}]`)
-			declaredCheckDiagnostic(t, CheckManifests([]manifest.Manifest{consumer}, ManifestCheckOptions{}), "manifest.dependency", "consumer", name, "requires[0]")
+			declaredCheckDiagnostic(t, checkDeclared(t, []manifest.Manifest{consumer}, ManifestCheckOptions{}), "core.capability.missing", "consumer", name)
 			consumer.Requires[0].Optional = true
-			if got := CheckManifests([]manifest.Manifest{consumer}, ManifestCheckOptions{}); len(got) != 0 {
+			if got := checkDeclared(t, []manifest.Manifest{consumer}, ManifestCheckOptions{}); len(got) != 0 {
 				t.Fatalf("absent optional capability became a prerequisite: %#v", got)
 			}
 		})
 	}
 }
 
-func TestDeclaredChecksPresentRangesRemainExplicitlyPending(t *testing.T) {
-	// These are the valid/invalid compatibility cases that the shared predicate
-	// must eventually evaluate. A declaration-only check cannot label either
-	// outcome passing while that predicate remains inaccessible to tooling.
+func TestDeclaredChecksEvaluatePresentRangesThroughSharedEngine(t *testing.T) {
 	for _, test := range []struct {
 		version   manifest.APIVersion
 		rangeText string
+		accept    bool
 	}{
-		{manifest.APIVersion{Major: 1, Minor: 2}, "^1"},
-		{manifest.APIVersion{Major: 2}, "^1"},
-		{manifest.APIVersion{Major: 1, Minor: 2}, ">=1.1 <2"},
-		{manifest.APIVersion{Major: 1}, ">=1.1 <2"},
-		{manifest.APIVersion{Major: 1, Minor: 2}, "~1.2"},
-		{manifest.APIVersion{Major: 1, Minor: 3}, "~1.2"},
-		{manifest.APIVersion{Minor: 5}, "^0.1"},
-		{manifest.APIVersion{Major: 1}, "^0.1"},
-		{manifest.APIVersion{Major: 2}, "^1 || ^2"},
-		{manifest.APIVersion{Major: 3}, "^1 || ^2"},
+		{manifest.APIVersion{Major: 1, Minor: 2}, "^1", true},
+		{manifest.APIVersion{Major: 2}, "^1", false},
+		{manifest.APIVersion{Major: 1, Minor: 2}, ">=1.1 <2", true},
+		{manifest.APIVersion{Major: 1}, ">=1.1 <2", false},
+		{manifest.APIVersion{Major: 1, Minor: 2}, "~1.2", true},
+		{manifest.APIVersion{Major: 1, Minor: 3}, "~1.2", false},
+		{manifest.APIVersion{Minor: 1}, "^0.1", true},
+		{manifest.APIVersion{Minor: 5}, "^0.1", true},
+		{manifest.APIVersion{Major: 2}, "^1 || ^2", true},
+		{manifest.APIVersion{Major: 3}, "^1 || ^2", false},
+		{manifest.APIVersion{Major: 1}, "^0.1", false},
 	} {
 		for _, optional := range []bool{false, true} {
 			t.Run(test.rangeText+"/"+stringVersion(test.version)+"/"+map[bool]string{true: "optional", false: "required"}[optional], func(t *testing.T) {
@@ -92,48 +91,57 @@ func TestDeclaredChecksPresentRangesRemainExplicitlyPending(t *testing.T) {
 				provider.Provides[0].Version = test.version
 				consumer := declaredCheckFixture(t, "consumer", `"requires":[{"capability":"shared.reader","range":"`+test.rangeText+`"}]`)
 				consumer.Requires[0].Optional = optional
-				got := CheckManifests([]manifest.Manifest{provider, consumer}, ManifestCheckOptions{})
-				declaredCheckDiagnostic(t, got, "manifest.range_unchecked", "consumer", "requires[0]", "shared.reader", test.rangeText, "provider "+stringVersion(test.version))
-				if len(got) != 1 {
-					t.Fatalf("range must remain exactly one explicit pending check: %#v", got)
+				got := checkDeclared(t, []manifest.Manifest{provider, consumer}, ManifestCheckOptions{})
+				if test.accept {
+					if len(got) != 0 {
+						t.Fatalf("compatible declaration rejected: %#v", got)
+					}
+				} else {
+					declaredCheckDiagnostic(t, got, "core.capability.version", "consumer", "shared.reader", test.rangeText, "provider", stringVersion(test.version))
+					if len(got) != 1 || diagnosticError(got) == nil {
+						t.Fatalf("expected one fatal range failure: %#v", got)
+					}
 				}
 			})
 		}
 	}
 }
 
-func TestDeclaredChecksSelfRequirementsAndAmbiguousRangesAreNotSilentlyPassed(t *testing.T) {
+func TestDeclaredChecksSelfRequirementsAndAmbiguousRanges(t *testing.T) {
 	alpha := declaredCheckFixture(t, "alpha", `"provides":[{"capability":"shared.reader","version":"1.0"}],"requires":[{"capability":"shared.reader","range":"^1"}]`)
-	declaredCheckDiagnostic(t, CheckManifests([]manifest.Manifest{alpha}, ManifestCheckOptions{}), "manifest.range_unchecked", "alpha", "alpha 1.0")
+	if got := checkDeclared(t, []manifest.Manifest{alpha}, ManifestCheckOptions{}); len(got) != 0 {
+		t.Fatalf("compatible self requirement rejected: %#v", got)
+	}
 	beta := declaredCheckFixture(t, "beta", `"provides":[{"capability":"shared.reader","version":"2.0"}]`)
-	got := CheckManifests([]manifest.Manifest{alpha, beta}, ManifestCheckOptions{})
-	declaredCheckDiagnostic(t, got, "manifest.range_unchecked", "alpha", "alpha 1.0, beta 2.0")
-	declaredCheckDiagnostic(t, got, "manifest.ambiguous", "", "config/core.go")
+	got := checkDeclared(t, []manifest.Manifest{alpha, beta}, ManifestCheckOptions{})
+	declaredCheckDiagnostic(t, got, "core.capability.ambiguous", "", "config/core.go")
+	if len(got) != 1 || diagnosticError(got) != nil {
+		t.Fatalf("static checker selected an ambiguous provider: %#v", got)
+	}
 }
 
 func TestDeclaredChecksPreserveStorageEnvironmentAndNPMScopeCollisionControls(t *testing.T) {
 	alpha := declaredCheckFixture(t, "alpha", `"storage":{"scoped":["alpha_items"]},"env":[{"name":"SHARED_MODE","default":false}]`)
 	beta := declaredCheckFixture(t, "beta", `"storage":{"installation":["alpha_items"]},"env":[{"name":"SHARED_MODE","default":0}]`)
-	got := CheckManifests([]manifest.Manifest{alpha, beta}, ManifestCheckOptions{NPMPackages: []string{"@alpha/client", "@beta", "@alphabet/client"}})
+	got := checkDeclared(t, []manifest.Manifest{alpha, beta}, ManifestCheckOptions{NPMPackages: []string{"@alpha/client", "@beta", "@alphabet/client"}})
 	declaredCheckDiagnostic(t, got, "manifest.collision", "beta", "table", "alpha_items", "storage.scoped", "storage.installation")
 	declaredCheckDiagnostic(t, got, "manifest.namespace", "beta", "alpha_items")
 	declaredCheckDiagnostic(t, got, "manifest.collision", "beta", "SHARED_MODE", "environment name")
 	declaredCheckDiagnostic(t, got, "manifest.npm_scope", "alpha", "@alpha")
 	declaredCheckDiagnostic(t, got, "manifest.npm_scope", "beta", "@beta")
 	alpha.Storage.Installation = []string{"alpha_items"}
-	declaredCheckDiagnostic(t, CheckManifests([]manifest.Manifest{alpha}, ManifestCheckOptions{}), "manifest.collision", "alpha", "alpha_items")
+	declaredCheckDiagnostic(t, checkDeclared(t, []manifest.Manifest{alpha}, ManifestCheckOptions{}), "manifest.collision", "alpha", "alpha_items")
 }
 
 func TestDeclaredChecksConflictsNameCapabilitiesAndDuplicateKeysSupplyNothing(t *testing.T) {
 	alpha := declaredCheckFixture(t, "alpha", `"conflicts":[{"capability":"shared.reader"}]`)
 	beta := declaredCheckFixture(t, "beta", `"provides":[{"capability":"shared.reader","version":"1.0"}]`)
-	declaredCheckDiagnostic(t, CheckManifests([]manifest.Manifest{alpha, beta}, ManifestCheckOptions{}), "manifest.conflict", "alpha", "conflicts[0]", "shared.reader", "beta")
+	declaredCheckDiagnostic(t, checkDeclared(t, []manifest.Manifest{alpha, beta}, ManifestCheckOptions{}), "core.module.capability_conflict", "", "alpha", "shared.reader", "beta")
 	alpha = declaredCheckFixture(t, "alpha", `"requires":[{"capability":"shared.reader","range":"^1"}]`)
-	got := CheckManifests([]manifest.Manifest{alpha, beta, beta}, ManifestCheckOptions{})
-	declaredCheckDiagnostic(t, got, "manifest.duplicate", "beta", "2 manifests")
-	declaredCheckDiagnostic(t, got, "manifest.dependency", "alpha", "shared.reader")
-	if len(got) != 2 {
-		t.Fatalf("ambiguous module identity supplied a claim: %#v", got)
+	got := checkDeclared(t, []manifest.Manifest{alpha, beta, beta}, ManifestCheckOptions{})
+	declaredCheckDiagnostic(t, got, "core.module.duplicate", "", "beta")
+	if len(got) != 1 || diagnosticError(got) == nil {
+		t.Fatalf("duplicate module identity was not fatal: %#v", got)
 	}
 }
 
@@ -143,11 +151,11 @@ func TestDeclaredChecksDiagnosticsAndInputsAreStable(t *testing.T) {
 	input := []manifest.Manifest{beta, alpha}
 	options := ManifestCheckOptions{NPMPackages: []string{"@alpha/client", "@alpha/client"}}
 	before, _ := json.Marshal([]any{input, options})
-	first := CheckManifests(input, options)
-	if len(first) != 4 {
+	first := checkDeclared(t, input, options)
+	if len(first) != 3 {
 		t.Fatalf("independent problems were lost or repeated: %#v", first)
 	}
-	if second := CheckManifests([]manifest.Manifest{alpha, beta}, options); !reflect.DeepEqual(first, second) {
+	if second := checkDeclared(t, []manifest.Manifest{alpha, beta}, options); !reflect.DeepEqual(first, second) {
 		t.Fatalf("input order changed diagnostics:\n%#v\n%#v", first, second)
 	}
 	if !slices.IsSortedFunc(first, compareInventoryDiagnostics) {
@@ -191,4 +199,13 @@ func declaredCheckDiagnostic(t *testing.T, diagnostics []Diagnostic, code, owner
 func stringVersion(version manifest.APIVersion) string {
 	raw, _ := json.Marshal(version)
 	return strings.Trim(string(raw), `"`)
+}
+
+func checkDeclared(t *testing.T, declarations []manifest.Manifest, options ManifestCheckOptions) []Diagnostic {
+	t.Helper()
+	if len(declarations) == 0 {
+		return CheckManifests(declarations, options)
+	}
+	selected := append([]manifest.Manifest{capabilityManifest(t, "core", "")}, declarations...)
+	return CheckManifests(selected, options)
 }

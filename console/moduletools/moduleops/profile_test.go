@@ -39,21 +39,22 @@ func TestAddProfileOffersMissingSuggestionsAndAddsTheConfirmedList(t *testing.T)
 		t.Fatalf("missing source: %v", err)
 	}
 	tools := &fakeTools{}
-	report, err := Add(context.Background(), AddDeps{Root: product, Tools: tools}, AddOptions{Keys: choice.TickedKeys(), From: source, Apply: true, Today: "2026-11-20"})
-	if err != nil {
-		t.Fatal(err)
+	before := snapshotTree(t, product)
+	if _, err := Add(t.Context(), AddDeps{Root: product, Tools: tools}, AddOptions{Keys: choice.TickedKeys(), From: source, Apply: true}); err == nil || !strings.Contains(err.Error(), "ledger.service") {
+		t.Fatalf("profile selection must not acquire an unconfirmed provider: %v", err)
 	}
-	// journal requires ledger: the closure comes along.
-	if strings.Join(report.Modules, ",") != "ledger,journal" {
-		t.Fatalf("modules = %v", report.Modules)
+	sameTree(t, before, snapshotTree(t, product))
+	report, err := Add(t.Context(), AddDeps{Root: product, Tools: tools}, AddOptions{Keys: []string{"journal", "ledger"}, Group: "work", From: source, Apply: true, Today: "2026-11-20"})
+	if err != nil || strings.Join(report.Modules, ",") != "journal,ledger" {
+		t.Fatalf("explicit profile selection or order changed: %+v, %v", report, err)
 	}
-	for _, folder := range []string{"modules/records/ledger", "modules/records/journal"} {
+	for _, folder := range []string{"modules/work/ledger", "modules/work/journal"} {
 		if _, err := os.Stat(filepath.Join(product, folder, "module.json")); err != nil {
 			t.Errorf("%s missing", folder)
 		}
 	}
-	if _, err := Add(context.Background(), AddDeps{Root: product, Tools: tools}, AddOptions{Keys: []string{"notes", "journal"}, Group: "work", From: source}); err == nil {
-		t.Fatal("--group with several modules accepted")
+	if _, err := Add(t.Context(), AddDeps{Root: product, Tools: tools}, AddOptions{Keys: []string{"notes", "journal"}, Group: "another", From: source}); err == nil || !strings.Contains(err.Error(), "module:move") {
+		t.Fatalf("group on an already installed module must give move advice: %v", err)
 	}
 }
 
@@ -71,11 +72,11 @@ func TestAddWritesTheProfileWordsOfTheAddedModules(t *testing.T) {
 		"notes.labels.note":   {En: "Memo"},
 	}}
 	tools := &fakeTools{}
-	report, err := Add(context.Background(), AddDeps{Root: product, Tools: tools}, AddOptions{Keys: []string{"journal"}, From: source, Profile: true, ProfileLabels: profile, Today: "2026-11-22"})
+	report, err := Add(context.Background(), AddDeps{Root: product, Tools: tools}, AddOptions{Keys: []string{"journal", "ledger"}, From: source, Profile: true, ProfileLabels: profile, Today: "2026-11-22"})
 	if err != nil || !strings.Contains(strings.Join(report.Steps, "\n"), "sample profile's words for 2 noun(s)") {
 		t.Fatalf("plan: %v %v", err, report)
 	}
-	if _, err := Add(context.Background(), AddDeps{Root: product, Tools: tools}, AddOptions{Keys: []string{"journal"}, From: source, Profile: true, ProfileLabels: profile, Apply: true, Today: "2026-11-22"}); err != nil {
+	if _, err := Add(context.Background(), AddDeps{Root: product, Tools: tools}, AddOptions{Keys: []string{"journal", "ledger"}, From: source, Profile: true, ProfileLabels: profile, Apply: true, Today: "2026-11-22"}); err != nil {
 		t.Fatal(err)
 	}
 	words := readProductLabels(t, product)

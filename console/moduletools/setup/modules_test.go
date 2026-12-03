@@ -16,12 +16,12 @@ func menuCatalogue() ModuleCatalogue {
 	return ModuleCatalogue{
 		Base: []string{"access", "files", "jobs", "notifications", "settings"},
 		Offers: []ModuleOffer{
-			{Key: "health", Installed: true, Title: "Health", Group: "platform", DefaultGroup: "platform", Requires: []string{"jobs"}},
-			{Key: "messages", Installed: true, Title: "Messages", Group: "collaboration", DefaultGroup: "collaboration", Requires: []string{"files", "jobs", "notifications", "settings"}},
-			{Key: "directory", Installed: true, Title: "Directory", Group: "records", DefaultGroup: "records", Requires: []string{"access"}},
-			{Key: "reports", Installed: true, Title: "Reports", Group: "records", DefaultGroup: "records", Requires: []string{"directory"}},
-			{Key: "tasks", Installed: true, Title: "Tasks", Group: "collaboration", DefaultGroup: "collaboration", Requires: []string{}},
-			{Key: "cms", Installed: true, Title: "Pages", Group: "content", DefaultGroup: "content", Demo: []string{"CmsDemoSeeder"}},
+			{Key: "health", Installed: true, Title: "Health", Group: "platform", Requires: []string{"jobs.run"}},
+			{Key: "messages", Installed: true, Title: "Messages", Group: "collaboration", Requires: []string{"files.read", "jobs.run", "notifications.send", "settings.read"}},
+			{Key: "directory", Installed: true, Title: "Directory", Group: "records", Requires: []string{"access.check"}},
+			{Key: "reports", Installed: true, Title: "Reports", Group: "records", Requires: []string{"directory.read"}},
+			{Key: "tasks", Installed: true, Title: "Tasks", Group: "collaboration", Requires: []string{}},
+			{Key: "cms", Installed: true, Title: "Pages", Group: "content"},
 		},
 		Profiles: []modulecatalogue.Profile{{Schema: 1, Key: "sample", Title: "Sample", Summary: "Synthetic.", DefaultVariant: "small",
 			Variants: []modulecatalogue.ProfileVariant{
@@ -37,23 +37,23 @@ func menuCatalogue() ModuleCatalogue {
 	}
 }
 
-func TestSelectionTicksClosureAndRefusesUnticks(t *testing.T) {
+func TestSelectionNamesRequiredCapabilitiesAndTicksOnlyChosenModules(t *testing.T) {
 	s := NewSelection(menuCatalogue(), false)
 	if got := strings.Join(s.Keys(), ","); got != "health" {
 		t.Fatalf("default = %s", got)
 	}
 	notes, err := s.Tick("messages")
-	if err != nil || len(notes) != 1 || notes[0] != "messages needs files, jobs, notifications, settings" {
+	if err != nil || len(notes) != 1 || notes[0] != "messages requires capabilities files.read, jobs.run, notifications.send, settings.read" {
 		t.Fatalf("notes = %q, %v", notes, err)
 	}
 	notes, _ = s.Tick("reports")
-	if !strings.Contains(strings.Join(notes, "|"), "reports needs directory (ticked: directory)") {
+	if s.Ticked["directory"] || strings.Join(notes, "|") != "reports requires capabilities directory.read" {
 		t.Fatalf("closure notes = %q", notes)
 	}
-	if err := s.Untick("directory"); err == nil || !strings.Contains(err.Error(), "reports need it") {
+	if err := s.Untick("directory"); err != nil {
 		t.Fatalf("untick needed = %v", err)
 	}
-	if err := s.Untick("access"); err == nil || !strings.Contains(err.Error(), "base module") {
+	if err := s.Untick("access"); err == nil || !strings.Contains(err.Error(), "protected module") {
 		t.Fatalf("untick base = %v", err)
 	}
 	// Unticking a dependent and its requirement together succeeds.
@@ -61,10 +61,10 @@ func TestSelectionTicksClosureAndRefusesUnticks(t *testing.T) {
 	if len(refused) != 0 || strings.Join(s.Keys(), ",") != "health,messages" {
 		t.Fatalf("keys = %v refused = %v", s.Keys(), refused)
 	}
-	// Unticking only the requirement is refused and it stays ticked.
+	// Leaving a possible provider unticked never acquires it.
 	s.Tick("reports")
 	_, refused = s.SetTicked([]string{"health", "messages", "reports"})
-	if len(refused) != 1 || !s.Ticked["directory"] {
+	if len(refused) != 0 || s.Ticked["directory"] {
 		t.Fatalf("refused = %v keys = %v", refused, s.Keys())
 	}
 	if _, err := s.Tick("payroll"); err == nil || !strings.Contains(err.Error(), "unknown module") {
@@ -78,7 +78,7 @@ func TestSelectionProfilePreselectsLocksAndPlans(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := strings.Join(s.Keys(), ","); got != "directory,health,messages,reports,tasks" {
+	if got := strings.Join(s.Keys(), ","); got != "health,messages,reports,tasks" {
 		t.Fatalf("profile keys = %s", got)
 	}
 	if strings.Join(unavailable, ",") != "rosters" {
@@ -106,7 +106,7 @@ func TestSelectionProfilePreselectsLocksAndPlans(t *testing.T) {
 	}
 	s.Demo = true
 	plan := s.Plan()
-	if strings.Join(plan.Remove, ",") != "cms,messages" || plan.Moves["tasks"] != "work" || len(plan.Demo) != 0 {
+	if strings.Join(plan.Remove, ",") != "cms,directory,messages" || plan.Moves["tasks"] != "work" || !plan.DemoRequested {
 		t.Fatalf("plan = %+v", plan)
 	}
 	if plan.Profile.Key != "sample" || plan.Profile.Variant != "large" || plan.Profile.Labels["reports.labels.report"].En != "Summary" ||
@@ -123,14 +123,13 @@ func TestSelectModulesFromFlags(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Join(plan.Keep, ",") != "cms,messages,tasks" || plan.Moves["tasks"] != "work" || strings.Join(plan.Demo, ",") != "CmsDemoSeeder" {
+	if strings.Join(plan.Keep, ",") != "cms,messages,tasks" || plan.Moves["tasks"] != "work" || !plan.DemoRequested {
 		t.Fatalf("plan = %+v notes = %v", plan, notes)
 	}
 	for spec, want := range map[string]string{
-		"-access":            "base module",
-		"payroll":            "unknown module",
-		"reports,-directory": "reports need it",
-		"Bad-Key":            "--modules",
+		"-access": "protected module",
+		"payroll": "unknown module",
+		"Bad-Key": "--modules",
 	} {
 		if _, _, err := SelectModules(menuCatalogue(), ModulePreset{Modules: spec}, false, nil); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%s: err = %v, want %q", spec, err, want)
@@ -157,11 +156,12 @@ func TestSelectModulesFromFlags(t *testing.T) {
 func TestWizardModulesStep(t *testing.T) {
 	host := newHost()
 	host.modules = menuCatalogue()
+	host.advice = []string{`choose a provider in config/core.go: "fixtures.lookup": "<module>",`}
 	script := happy()
 	script[text("mod.profile")] = []string{"sample"}
 	script[text("mod.variant", "sample")] = []string{"small"}
 	script[text("mod.label", "Team", "Teams")] = []string{"yes"}
-	// Untick messages (recommended) and directory (needed by reports: refused).
+	// Untick the recommended module and keep the required profile module.
 	script[text("mod.pick")] = []string{"health,reports,tasks"}
 	script[text("mod.regroup")] = []string{"yes"}
 	script[text("mod.group", "tasks")] = []string{"work"}
@@ -170,17 +170,15 @@ func TestWizardModulesStep(t *testing.T) {
 		t.Fatal(err, c.out.String())
 	}
 	out := c.out.String()
-	for _, want := range []string{"Step 3 of 8 — Modules", "Always installed (base): access, files",
-		"Modules the profile suggests that are not available yet: 1.", "module:check passed", "Step 8 of 8 — Done"} {
+	for _, want := range []string{"Step 3 of 8 — Modules", "Protected modules: access, files",
+		"Modules the profile suggests that are not available yet: 1.", "module:check passed", host.advice[0], "Step 8 of 8 — Done"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("transcript lacks %q", want)
 		}
 	}
-	// One tidy summary after the picker: what is chosen, then only what was
-	// added because another module needs it. No per-module "needs" lines,
-	// no list of the unavailable suggestions.
+	// The summary includes only the chosen modules.
 	picker := strings.Index(out, "? "+text("mod.pick"))
-	summary := strings.Index(out, "✓ 4 modules chosen: directory, health, reports, tasks.\n  added directory — needed by reports\n")
+	summary := strings.Index(out, "✓ 3 modules chosen: health, reports, tasks.\n")
 	if picker < 0 || summary < picker || strings.Contains(out[max(picker, 0):], " needs ") || strings.Contains(out, "rosters") {
 		t.Errorf("module summary:\n%s", out)
 	}
@@ -191,7 +189,7 @@ func TestWizardModulesStep(t *testing.T) {
 		t.Fatalf("applied = %v\n%s", host.applied, out)
 	}
 	plan := host.applied[0]
-	if strings.Join(plan.Keep, ",") != "directory,health,reports,tasks" || strings.Join(plan.Remove, ",") != "cms,messages" || plan.Moves["tasks"] != "work" || plan.Profile.Key != "sample" {
+	if strings.Join(plan.Keep, ",") != "health,reports,tasks" || strings.Join(plan.Remove, ",") != "cms,directory,messages" || plan.Moves["tasks"] != "work" || plan.Profile.Key != "sample" {
 		t.Fatalf("plan = %+v", plan)
 	}
 	if got := strings.Join(host.calls, "|"); !strings.HasPrefix(got, "record|rename|modules|cleanup|env|npm ci") {
@@ -215,7 +213,7 @@ func TestWizardReviewBlocksARefusedSelection(t *testing.T) {
 }
 
 func TestPlanRebuildsAfterTheModuleStep(t *testing.T) {
-	a := Answers{Tenant: true, TenantDomain: "demo.example.test", Identity: Options{Module: "example.test/x", TenantLabel: "Team"}, Modules: ModulePlan{Remove: []string{"cms"}, Demo: []string{"CmsDemoSeeder"}}}
+	a := Answers{Tenant: true, TenantDomain: "demo.example.test", Identity: Options{Module: "example.test/x", TenantLabel: "Team"}, Modules: ModulePlan{Remove: []string{"cms"}, DemoRequested: true}}
 	plan := BuildPlan(a, Facts{Module: "starter", StarterFiles: true})
 	if plan[1].Kind != ActionModules || plan[1].Skip != "" {
 		t.Fatalf("second action = %+v", plan[1])
@@ -409,11 +407,70 @@ func TestSelectionAddsTickedCatalogueModulesAndRemovesUntickedInstalledOnes(t *t
 		t.Fatal(err)
 	}
 	plan := s.Plan()
-	if strings.Join(plan.Add, ",") != "directory,health,reports" || strings.Join(plan.Remove, ",") != "cms,messages" || !plan.Changes() {
+	if strings.Join(plan.Add, ",") != "health,reports" || strings.Join(plan.Remove, ",") != "cms,messages" || !plan.Changes() {
 		t.Fatalf("plan = %+v", plan)
 	}
 	added, moved := addedMoves(plan)
 	if added["reports"] != "insight" || len(added) != 1 || moved["tasks"] != "work" || len(moved) != 1 {
 		t.Fatalf("added %v, moved %v", added, moved)
+	}
+}
+
+func TestSetupChecksSelectedDescriptorsAndKeepsProviderChoiceExplicit(t *testing.T) {
+	root := t.TempDir()
+	core, err := filepath.Abs("../../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	write := func(name, data string) {
+		t.Helper()
+		full := filepath.Join(root, name)
+		if err := os.MkdirAll(filepath.Dir(full), 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, []byte(data), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("go.mod", "module example.test/product\n\ngo 1.26.11\n\nrequire github.com/gorazana/core v0.0.0\nreplace github.com/gorazana/core => "+filepath.ToSlash(core)+"\n")
+	write("package.json", "{}")
+	module := func(dir, fields string) {
+		t.Helper()
+		key := filepath.Base(dir)
+		write(dir+"/module.go", "package "+key+"\n")
+		write(dir+"/module.json", `{"schema":2,"key":"`+key+`","package":"example.test/`+key+`","version":"1.0.0","core":"^0.8.0","title":"Fixture","summary":"Test fixture",`+fields+`}`)
+	}
+	module("modules/records/payroll", `"requires":[{"capability":"fixtures.lookup","range":"^1"},{"capability":"notes.extra","range":"^1","optional":true}]`)
+	module("modules/keeper", `"protected":true,"provides":[{"capability":"keeper.read","version":"1.0"}]`)
+	module("catalogue/search/locator", `"provides":[{"capability":"fixtures.lookup","version":"1.1"}]`)
+	c, err := ReadModuleCatalogue(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	protected := strings.Join(c.Base, ",")
+	payroll, _ := c.offer("payroll")
+	locator, ok := c.offer("locator")
+	if protected != "keeper" || !ok || locator.Installed || locator.Group != "" || payroll.Group != "records" || strings.Join(payroll.Requires, ",") != "fixtures.lookup" {
+		t.Fatalf("invalid setup inventory: %+v", c)
+	}
+	s := NewSelection(c, true)
+	plan := s.Plan()
+	host := System{Root: root}
+	problems, advice := host.CheckModules(plan)
+	if strings.Join(plan.Keep, ",") != "payroll" || len(plan.Add) != 0 || len(problems) != 1 || len(advice) != 0 || !strings.Contains(problems[0], "core.capability.missing") || !strings.Contains(problems[0], "locator") {
+		t.Fatalf("selection %+v, diagnostics %v", plan, problems)
+	}
+	module("modules/search/alternative", `"provides":[{"capability":"fixtures.lookup","version":"1.0"}]`)
+	plan.Keep = append(plan.Keep, "alternative")
+	if problems, advice = host.CheckModules(plan); len(problems) != 0 || len(advice) != 0 {
+		t.Fatalf("selected provider did not satisfy the requirement: %v", problems)
+	}
+	module("modules/backup", `"provides":[{"capability":"fixtures.lookup","version":"1.0"}]`)
+	plan.Keep = append(plan.Keep, "backup")
+	if problems, advice = host.CheckModules(plan); len(problems) != 0 || len(advice) != 1 || !strings.Contains(advice[0], "config/core.go") || !strings.Contains(advice[0], `"fixtures.lookup": "<module>",`) {
+		t.Fatalf("ambiguous providers: problems %v, advice %v", problems, advice)
+	}
+	if _, err := os.Stat(filepath.Join(root, "modules/locator")); !os.IsNotExist(err) {
+		t.Fatalf("preflight acquired catalogue provider: %v", err)
 	}
 }

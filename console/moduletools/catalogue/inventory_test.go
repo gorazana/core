@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	modulemanifest "github.com/gorazana/core/module/manifest"
 )
 
 const inventoryModulePath = "example.test/product"
@@ -338,7 +340,7 @@ func writeInventoryFile(t *testing.T, root, relative, contents string) {
 
 func writeInventoryModule(t *testing.T, root, directory, key, version string) {
 	t.Helper()
-	manifest, err := DecodeManifest(strings.NewReader(strings.ReplaceAll(payrollManifest, "payroll", key)))
+	manifest, err := modulemanifest.Decode(strings.NewReader(strings.ReplaceAll(payrollManifest, "payroll", key)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -363,7 +365,7 @@ func writeInventoryLock(t *testing.T, root string, lock Lock) {
 func writeInventoryComposition(t *testing.T, root string, active []Activation) {
 	t.Helper()
 	var source strings.Builder
-	source.WriteString("package bootstrap\nimport (\n\t\"" + inventoryModulePath + "/core/module\"\n")
+	source.WriteString("package bootstrap\nimport (\n\t\"github.com/gorazana/core/module\"\n")
 	for _, entry := range active {
 		source.WriteString("\t" + entry.Alias + " \"" + inventoryModulePath + "/" + entry.Path + "\"\n")
 	}
@@ -457,12 +459,12 @@ func TestReadInventoryReportsAPurgedTableDeclaredByAnInstalledModule(t *testing.
 	}
 	var table string
 	for _, entry := range got.Installed {
-		if entry.Manifest != nil && len(entry.Manifest.Tables.Tenant) > 0 {
-			table = entry.Manifest.Tables.Tenant[0]
+		if entry.Manifest != nil && len(entry.Manifest.Storage.Scoped) > 0 {
+			table = entry.Manifest.Storage.Scoped[0]
 		}
 	}
 	if table == "" {
-		t.Skip("the fixture declares no tenant table")
+		t.Fatal("the fixture must declare a scoped table to exercise retained storage")
 	}
 	for _, diagnostic := range got.Diagnostics {
 		if diagnostic.Code == "inventory.lock.purged" {

@@ -14,7 +14,7 @@ import (
 
 func fixtureModules(t *testing.T, app foundation.Application, keys ...string) {
 	t.Helper()
-	modules := make([]module.Module, 0, len(keys))
+	modules := []module.Module{featureCoreModule()}
 	for _, key := range keys {
 		modules = append(modules, module.New([]byte(fmt.Sprintf(`{"schema":2,"key":%q,"package":"example.test/fixture","version":"0.5.0","core":"^0.8.0","title":"Fixture","summary":"Installed module fixture"}`, key))))
 	}
@@ -23,6 +23,10 @@ func fixtureModules(t *testing.T, app foundation.Application, keys ...string) {
 	if err := registry.Finalize(); err != nil {
 		t.Fatal(err)
 	}
+}
+
+func featureCoreModule() module.Module {
+	return module.New([]byte(fmt.Sprintf(`{"schema":2,"key":"core","package":"github.com/gorazana/core","version":%q,"core":"^0.8.0","title":"Core","summary":"Selected Core fixture"}`, module.CoreVersion)))
 }
 
 func TestModuleInstalledUsesOwningApplicationAndExplicitRebind(t *testing.T) {
@@ -68,7 +72,7 @@ func TestModuleInstalledFailsClosedForUnavailableOrInvalidRegistry(t *testing.T)
 				})
 			case "invalid_registry":
 				declaration := module.New([]byte(`{"schema":2,"key":"alpha","package":"example.test/fixture","version":"0.5.0","core":"^0.8.0","title":"Fixture","summary":"Invalid duplicate fixture"}`))
-				registry := module.NewRegistry(declaration, declaration)
+				registry := module.NewRegistry(featureCoreModule(), declaration, declaration)
 				module.Bind(app, registry)
 				if registry.Finalize() == nil {
 					t.Fatal("invalid fixture registry unexpectedly finalized")

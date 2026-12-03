@@ -30,8 +30,13 @@ func loginApplication(t *testing.T, path, method string, exposed, finalized bool
 
 func installLoginFixture(t *testing.T, app foundation.Application, path, method string, exposed, finalized bool) {
 	t.Helper()
-	r := module.NewRegistry(module.New([]byte(`{"schema":2,"key":"access","package":"example.test/access","version":"1.0.0","core":"^0.8","title":"access.title","summary":"access.summary"}`)))
+	core := module.New([]byte(`{"schema":2,"key":"core","package":"github.com/gorazana/core","version":"` + module.CoreVersion + `","core":"^` + module.CoreVersion + `","title":"Core","summary":"Core fixture"}`))
+	r := module.NewRegistry(core, module.New([]byte(`{"schema":2,"key":"access","package":"example.test/access","version":"1.0.0","core":"^0.8","title":"access.title","summary":"access.summary"}`)))
 	module.Bind(app, r)
+	r.Providers(app.MakeConfig())
+	if err := r.Err(); err != nil {
+		t.Fatal(err)
+	}
 	router := &loginRouter{}
 	app.Instance(binding.Route, router)
 	app.Fresh(binding.Route)

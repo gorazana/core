@@ -32,7 +32,7 @@ func TestAddPreservesPublishedSchema2IdentityAndSourceOwnership(t *testing.T) {
 	if err := Add(f.options(), []string{path}); err != nil {
 		t.Fatal(err)
 	}
-	published, err := os.ReadFile(filepath.Join(f.app, "modules/features/inventory/module.json"))
+	published, err := os.ReadFile(filepath.Join(f.app, "modules/inventory/module.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -66,13 +66,20 @@ func TestAddPreservesOrdinaryManifestBytes(t *testing.T) {
 	f := newPackageFixture(t)
 	path := f.source("github.com/acme/inventory", "inventory", "features")
 	original := []byte(`{ "schema":2, "key":"inventory", "package":"github.com/acme/inventory", "version":"0.5.0", "core":"^0.8.0", "title":"Inventory", "summary":"Inventory module" }` + "\n")
-	if err := os.WriteFile(filepath.Join(f.available[path].Dir, "module.json"), original, 0644); err != nil {
+	name := filepath.Join(f.available[path].Dir, "module.json")
+	if err := os.Chmod(name, 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(name, original, 0444); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(name, 0444); err != nil {
 		t.Fatal(err)
 	}
 	if err := Add(f.options(), []string{path}); err != nil {
 		t.Fatal(err)
 	}
-	published, err := os.ReadFile(filepath.Join(f.app, "modules/features/inventory/module.json"))
+	published, err := os.ReadFile(filepath.Join(f.app, "modules/inventory/module.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

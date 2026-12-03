@@ -156,24 +156,6 @@ func Use(ctx context.Context, options Options) (Result, error) {
 	if err = json.Unmarshal(expectedBase, &base); err != nil {
 		return result, err
 	}
-	// Resolve the original application's copied module selection before staged
-	// relative replacements are relocated. Compatibility comes from the source
-	// descriptor, including a local replacement, never a tag or lock guess.
-	selectedCore, err := goenv.LookupModule(ctx, root, modulemanifest.CorePackage, options.Run)
-	if err != nil {
-		return result, err
-	}
-	coreDeclaration, err := catalogue.ReadCoreManifest(selectedCore.Dir)
-	if err != nil {
-		return result, err
-	}
-	if err = checkUIRange(ReactPackage, base.Core, coreDeclaration.Version); err != nil {
-		return result, err
-	}
-	coreVersion, err := installationCoreVersion(module, "v"+strings.TrimPrefix(coreDeclaration.Version, "v"))
-	if err != nil {
-		return result, err
-	}
 	coreRaw, _, err := readSource(stage, "modules.lock.json")
 	if err != nil {
 		return result, err
@@ -196,6 +178,24 @@ func Use(ctx context.Context, options Options) (Result, error) {
 		return result, fmt.Errorf("UI lock records %s but the application selects %s; migrate the package-manager locks before using the kit", old.PackageManager, manager)
 	}
 	if err = preflightDestinations(stage, base, coreLock, old); err != nil {
+		return result, err
+	}
+	// Resolve the original application's copied module selection before staged
+	// relative replacements are relocated. Compatibility comes from the source
+	// descriptor, including a local replacement, never a tag or lock guess.
+	selectedCore, err := goenv.LookupModule(ctx, root, modulemanifest.CorePackage, options.Run)
+	if err != nil {
+		return result, err
+	}
+	coreDeclaration, err := catalogue.ReadCoreManifest(selectedCore.Dir)
+	if err != nil {
+		return result, err
+	}
+	if err = checkUIRange(ReactPackage, base.Core, coreDeclaration.Version); err != nil {
+		return result, err
+	}
+	coreVersion, err := installationCoreVersion(module, "v"+strings.TrimPrefix(coreDeclaration.Version, "v"))
+	if err != nil {
 		return result, err
 	}
 	if old != nil {

@@ -216,7 +216,7 @@ func TestUseStagesOneManagerAndIsIdempotent(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if result.Changed || len(calls) != count {
+			if result.Changed || !reflect.DeepEqual(calls[count:], coreLookupCommands()) {
 				t.Fatal("same selected revision performed another install")
 			}
 			data, _ := os.ReadFile(filepath.Join(root, "storage/sentinel"))
@@ -251,27 +251,37 @@ func TestUseFailureLeavesAppAndDependencyLocksIntact(t *testing.T) {
 	}
 }
 
-func TestUseRefusesUnsupportedCoreBeforeCommands(t *testing.T) {
+func coreLookupCommands() []string {
+	return []string{"go env GOFLAGS", "go list -m -json -mod=readonly github.com/gorazana/core"}
+}
+
+func TestUseRefusesUnsupportedSelectedCoreBeforePreparation(t *testing.T) {
 	for _, version := range []string{"v0.3.0", "v0.6.3", "v0.7.0", "v0.7.2", "v0.9.0"} {
 		t.Run(version, func(t *testing.T) {
 			root := installFixture(t, "npm")
-			for _, name := range []string{"go.mod", "modules.lock.json"} {
-				raw, err := os.ReadFile(filepath.Join(root, name))
-				if err != nil {
-					t.Fatal(err)
-				}
-				writeFixture(t, root, name, strings.ReplaceAll(string(raw), "v0.8.0", version))
-			}
+			// The tag and publication baseline deliberately remain compatible. The
+			// effective selected source is the only authority for this refusal.
+			selected := t.TempDir()
+			writeFixture(t, selected, "go.mod", "module github.com/gorazana/core\n\ngo 1.26.11\n")
+			actualVersion := strings.TrimPrefix(version, "v")
+			writeFixture(t, selected, "providers/module.json", fmt.Sprintf(`{"schema":2,"key":"core","package":"github.com/gorazana/core","version":%q,"core":">=0","title":"Core","summary":"Selected source fixture"}`, actualVersion))
 			before, err := sourceTree(root, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
 			var calls []string
-			result, err := Use(context.Background(), Options{Dir: root, Kit: "react", Run: fixtureRunner(t, "npm", &calls, ""), Output: io.Discard})
-			if err == nil || !strings.Contains(err.Error(), `requires core "^0.8.0"`) || !strings.Contains(err.Error(), "app uses "+version) {
-				t.Fatalf("missing unsupported Core refusal: %v", err)
+			run := fixtureRunner(t, "npm", &calls, "")
+			result, err := Use(t.Context(), Options{Dir: root, Kit: "react", Output: io.Discard, Run: func(cmd *exec.Cmd) error {
+				if strings.Join(cmd.Args[1:], " ") != "list -m -json -mod=readonly github.com/gorazana/core" {
+					return run(cmd)
+				}
+				calls = append(calls, coreLookupCommands()[1])
+				return json.NewEncoder(cmd.Stdout).Encode(map[string]string{"Path": "github.com/gorazana/core", "Version": "v0.8.0", "Dir": selected})
+			}})
+			if err == nil || !strings.Contains(err.Error(), "requires ^0.8.0") || !strings.Contains(err.Error(), "selected version is "+actualVersion) {
+				t.Fatalf("missing unsupported selected Core refusal: %v", err)
 			}
-			if result.Changed || len(calls) != 0 {
+			if result.Changed || !reflect.DeepEqual(calls, coreLookupCommands()) {
 				t.Fatalf("unsupported Core started preparation: %+v, calls %v", result, calls)
 			}
 			after, err := sourceTree(root, nil)

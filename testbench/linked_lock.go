@@ -57,7 +57,7 @@ func (l *benchLinkedLock) check(app string, packages []localPackage) error {
 		if err != nil && (filepath.VolumeName(root) == filepath.VolumeName(p.dir) || !filepath.IsAbs(p.dir)) {
 			return fmt.Errorf("linked package %s checkout: %w", p.Key, err)
 		}
-		if previous, exists := l.lock.Modules[p.Key]; exists && (previous.Origin != "linked" || previous.Group != p.Group) {
+		if previous, exists := l.lock.Modules[p.Key]; exists && (previous.Origin != "linked" || previous.Group != p.localGroup) {
 			return fmt.Errorf("modules.lock.json already records %s with different ownership or placement", p.Key)
 		}
 	}
@@ -65,7 +65,7 @@ func (l *benchLinkedLock) check(app string, packages []localPackage) error {
 }
 
 func (l *benchLinkedLock) record(app string, p localPackage) error {
-	leaf := filepath.Join(app, "modules", p.Group, p.Key)
+	leaf := filepath.Join(app, "modules", p.localGroup, p.Key)
 	info, err := os.Lstat(leaf)
 	if err != nil {
 		return err
@@ -85,7 +85,7 @@ func (l *benchLinkedLock) record(app string, p localPackage) error {
 	if err != nil || !sameDirectory(resolved, p.dir) {
 		return fmt.Errorf("linked package %s no longer resolves to its selected checkout", p.Key)
 	}
-	next := metadata.LockedModule{Origin: "linked", Group: p.Group, From: p.dir}
+	next := metadata.LockedModule{Origin: "linked", Group: p.localGroup, From: p.dir}
 	if exists {
 		from := previous.From
 		if !filepath.IsAbs(from) {

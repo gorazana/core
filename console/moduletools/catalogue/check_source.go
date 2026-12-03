@@ -2,6 +2,7 @@ package catalogue
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -17,6 +18,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/gorazana/core/module/manifest"
 	"github.com/subosito/gotenv"
 	"golang.org/x/mod/modfile"
 )
@@ -78,7 +80,7 @@ func readSourceEnvironment(root string) (map[string]string, []Diagnostic) {
 // or executing a module. Import parsing stops before Go bodies, so an unrelated
 // syntax or type error does not hide metadata and language diagnostics.
 func CheckSourceFiles(root string, entries []InventoryEntry) ([]Diagnostic, []string) {
-	diagnostics := []Diagnostic{}
+	entries, diagnostics := currentSourceEntries(root, entries)
 	coverage := []string{
 		"Source checks read English/French catalogue keys and placeholders, declared licence files and Go import declarations.",
 		"The generated glyph stylesheet and all static glyph references require the separate node scripts/glyphs.mjs --check gate.",
@@ -95,22 +97,22 @@ func CheckSourceFiles(root string, entries []InventoryEntry) ([]Diagnostic, []st
 		}
 		for _, licence := range entry.Manifest.Licences {
 			file := path.Join(entry.Path, licence)
-			if raw, err := readInventoryFile(root, file); err != nil {
+			if raw, err := entry.readFile(root, licence); err != nil {
 				diagnostics = append(diagnostics, inventoryIODiagnostic(root, "source.licence", entry.Key, file, err))
 			} else if len(bytes.TrimSpace(raw)) == 0 {
 				diagnostics = append(diagnostics, Diagnostic{Code: "source.licence", Module: entry.Key, Path: file, Message: "declared licence file is empty"})
 			}
 		}
-		diagnostics = append(diagnostics, checkSourceCatalogues(root, entry.Key, entry.Path, true)...)
+		diagnostics = append(diagnostics, checkSourceCatalogues(root, entry, true)...)
 		diagnostics = append(diagnostics, checkSourceImports(root, modulePath, entry)...)
 	}
 	// Core's own catalogue copy follows the same source rules.
 	if _, err := readInventoryFile(root, "core/resources/lang/en.json"); !errors.Is(err, fs.ErrNotExist) {
-		diagnostics = append(diagnostics, checkSourceCatalogues(root, "core", "core", false)...)
+		diagnostics = append(diagnostics, checkSourceCatalogues(root, InventoryEntry{Key: "core", Path: "core"}, false)...)
 	} else if _, err := readInventoryFile(root, "core/resources/lang/fr.json"); !errors.Is(err, fs.ErrNotExist) {
-		diagnostics = append(diagnostics, checkSourceCatalogues(root, "core", "core", false)...)
+		diagnostics = append(diagnostics, checkSourceCatalogues(root, InventoryEntry{Key: "core", Path: "core"}, false)...)
 	}
-	vocabularyDiagnostics, vocabularyCoverage := CheckVocabulary(root, entries)
+	vocabularyDiagnostics, vocabularyCoverage := checkVocabulary(root, entries, true)
 	diagnostics = append(diagnostics, vocabularyDiagnostics...)
 	coverage = append(coverage, vocabularyCoverage...)
 	sortDiagnostics(diagnostics)
@@ -119,8 +121,8 @@ func CheckSourceFiles(root string, entries []InventoryEntry) ([]Diagnostic, []st
 
 var sourcePlaceholder = regexp.MustCompile(`\{[^{}]+\}`)
 
-func readSourceCatalogue(root, file string) (map[string]string, error) {
-	raw, err := readInventoryFile(root, file)
+func readSourceCatalogue(root string, owner InventoryEntry, name string) (map[string]string, error) {
+	raw, err := owner.readFile(root, name)
 	if err != nil {
 		return nil, err
 	}
@@ -158,11 +160,12 @@ func readSourceCatalogue(root, file string) (map[string]string, error) {
 	return values, nil
 }
 
-func checkSourceCatalogues(root, key, directory string, requireAppName bool) []Diagnostic {
+func checkSourceCatalogues(root string, entry InventoryEntry, requireAppName bool) []Diagnostic {
+	key, directory := entry.Key, entry.Path
 	diagnostics, languages := []Diagnostic{}, map[string]map[string]string{}
 	for _, language := range []string{"en", "fr"} {
 		file := path.Join(directory, "resources/lang", language+".json")
-		values, err := readSourceCatalogue(root, file)
+		values, err := readSourceCatalogue(root, entry, path.Join("resources/lang", language+".json"))
 		if err != nil {
 			diagnostics = append(diagnostics, inventoryIODiagnostic(root, "source.catalogue", key, file, err))
 			continue
@@ -207,15 +210,16 @@ func checkSourceImports(root, modulePath string, entry InventoryEntry) []Diagnos
 	if modulePath == "" {
 		return diagnostics // Inventory already reports the missing module path.
 	}
-	base := filepath.Join(root, filepath.FromSlash(entry.Path))
+	base := entry.sourceDirectory(root)
 	installedPrefix, cataloguePrefix := modulePath+"/modules/", modulePath+"/catalogue/"
 	ownPrefixes := []string{modulePath + "/" + entry.Path + "/"}
 	if strings.HasPrefix(entry.Path, "catalogue/") {
 		ownPrefixes = append(ownPrefixes, modulePath+"/modules/"+entry.Group+"/"+entry.Key+"/", modulePath+"/modules/"+entry.Key+"/")
 	}
 	err := filepath.WalkDir(base, func(file string, item fs.DirEntry, walkErr error) error {
-		relative, _ := filepath.Rel(root, file)
-		relative = filepath.ToSlash(relative)
+		name, _ := filepath.Rel(base, file)
+		name = filepath.ToSlash(name)
+		relative := path.Join(entry.Path, name)
 		if walkErr != nil {
 			diagnostics = append(diagnostics, inventoryIODiagnostic(root, "source.imports", entry.Key, relative, walkErr))
 			return nil
@@ -233,7 +237,7 @@ func checkSourceImports(root, modulePath string, entry InventoryEntry) []Diagnos
 		if !strings.HasSuffix(file, ".go") {
 			return nil
 		}
-		raw, err := readInventoryFile(root, relative)
+		raw, err := entry.readFile(root, name)
 		if err != nil {
 			diagnostics = append(diagnostics, inventoryIODiagnostic(root, "source.imports", entry.Key, relative, err))
 			return nil
@@ -264,9 +268,19 @@ func checkSourceImports(root, modulePath string, entry InventoryEntry) []Diagnos
 	return diagnostics
 }
 
-// SourceCheckOptions reads npm package names from the product source.
-// Selected Core declarations come from ReadCoreManifest and package identities
-// are validated independently; deployment environment values are not inputs.
-func SourceCheckOptions(root string) (ManifestCheckOptions, []Diagnostic) {
-	return sourceCheckOptions(root)
+// SourceCheckOptions gathers the host's npm names and Core declaration. A Go
+// package transaction supplies the descriptor it read from its selected source.
+// Other callers use the read-only module lookup for this host.
+func SourceCheckOptions(ctx context.Context, root string, core *manifest.Manifest) (ManifestCheckOptions, []Diagnostic) {
+	options, diagnostics := sourceCheckOptions(root)
+	if core == nil {
+		selected, err := readSelectedCoreManifest(ctx, root)
+		if err != nil {
+			diagnostics = append(diagnostics, Diagnostic{Code: "source.core", Module: "core", Path: "go.mod", Message: err.Error()})
+			return options, diagnostics
+		}
+		core = &selected
+	}
+	options.core = core
+	return options, diagnostics
 }

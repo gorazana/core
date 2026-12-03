@@ -18,13 +18,16 @@ type SensitiveContext interface {
 	SensitiveContextKeys() []any
 }
 
-func (r *Registry) prepareSensitiveContext(plan *providerPlan, cfg config.Config) {
-	var names []string
-	for _, declaration := range plan.orderedProviders() {
+func (plan *providerPlan) prepareSensitiveContext(declarations []providerDeclaration, cfg config.Config) []providerDeclaration {
+	unavailable := map[string]bool{}
+	eligible := declarations[:0]
+	for _, declaration := range declarations {
 		provider, ok := declaration.provider.(SensitiveContext)
 		if !ok {
+			eligible = append(eligible, declaration)
 			continue
 		}
+		before := len(plan.issues)
 		problem := func(cause error) {
 			plan.issues = append(plan.issues, capabilityIssue(declaration.owner, declaration.index, "",
 				errs.New(errs.Invalid, "core.module.sensitive_key", "core.module.sensitive_key"),
@@ -33,7 +36,6 @@ func (r *Registry) prepareSensitiveContext(plan *providerPlan, cfg config.Config
 		keys, err := providerSensitiveKeys(provider)
 		if err != nil {
 			problem(err)
-			continue
 		}
 		for _, key := range keys {
 			typ := reflect.TypeOf(key)
@@ -41,16 +43,33 @@ func (r *Registry) prepareSensitiveContext(plan *providerPlan, cfg config.Config
 				problem(nil)
 				continue
 			}
-			names = append(names, typ.PkgPath()+"."+typ.Name())
+			declaration.sensitiveKeys = append(declaration.sensitiveKeys, typ.PkgPath()+"."+typ.Name())
+		}
+		if len(plan.issues) == before {
+			eligible = append(eligible, declaration)
+			continue
+		}
+		for _, key := range declaration.bindings {
+			unavailable[key] = true
 		}
 	}
-	if len(plan.issues) != 0 {
-		return
+	eligible = plan.independentProviders(eligible, unavailable)
+	if len(plan.issues) != 0 && !slices.ContainsFunc(eligible, func(d providerDeclaration) bool {
+		_, ok := d.provider.(Configurer)
+		return ok
+	}) {
+		return nil // No eligible Configurer can yield further diagnostics.
+	}
+	var names []string
+	for _, declaration := range eligible {
+		names = append(names, declaration.sensitiveKeys...)
 	}
 	if err := writeContextExclusions(cfg, names); err != nil {
 		plan.issues = append(plan.issues, selectionIssue{index: -1,
 			err: bootProblem("core.module.invalid_provider", "logging exclusions could not be configured", err)})
+		return nil
 	}
+	return eligible
 }
 
 func providerSensitiveKeys(provider SensitiveContext) (keys []any, err error) {
@@ -70,7 +89,14 @@ func writeContextExclusions(cfg config.Config, names []string) (err error) {
 	}()
 	keys := append(slices.Clone(cfg.GetStringSlice("logging.context.exclude")), names...)
 	slices.Sort(keys)
-	cfg.Add("logging.context.exclude", slices.Compact(keys))
+	// Goravel v1.18.0's IOHandler reads the raw value as []any at its first
+	// contextual entry. Its config preserves the concrete slice type.
+	keys = slices.Compact(keys)
+	values := make([]any, len(keys))
+	for i, key := range keys {
+		values[i] = key
+	}
+	cfg.Add("logging.context.exclude", values)
 	return nil
 }
 

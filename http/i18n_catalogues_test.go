@@ -63,11 +63,16 @@ func catalogueTestApp(t *testing.T, translator contracts.Translator, resolver co
 	t.Helper()
 	original := foundation.App
 	app := &catalogueApp{Application: fakes.App(t)}
-	var installed []module.Module
+	installed := []module.Module{module.New([]byte(`{"schema":2,"key":"core","package":"github.com/gorazana/core","version":"` + module.CoreVersion + `","core":"^` + module.CoreVersion + `","title":"Core","summary":"Core fixture"}`))}
 	for _, key := range []string{"access", "other", "late"} {
 		installed = append(installed, module.New([]byte(`{"schema":2,"key":"`+key+`","package":"example.test/`+key+`","version":"1.0.0","core":"^0.8.0","title":"`+key+`.title","summary":"`+key+`.summary"}`)))
 	}
-	module.Bind(app.Application, module.NewRegistry(installed...))
+	r := module.NewRegistry(installed...)
+	module.Bind(app.Application, r)
+	r.Providers(app.MakeConfig())
+	if err := r.Err(); err != nil {
+		t.Fatal(err)
+	}
 	foundation.App = app
 	t.Cleanup(func() { foundation.App = original })
 	if translator != nil {
@@ -293,6 +298,7 @@ func TestCatalogueFallbackProductLabelsUseEachContextWithoutRecursiveExpansion(t
 	config.EXPECT().GetString("app.tenant_label", "Organisation").Return("Group")
 	config.EXPECT().GetString("app.tenant_label_plural", "Organisations").Return("Groups")
 	app.Instance(binding.Config, config)
+	app.Fresh(binding.Config)
 	type scopeKey struct{}
 	first := context.WithValue(t.Context(), scopeKey{}, "first")
 	second := context.WithValue(t.Context(), scopeKey{}, "second")

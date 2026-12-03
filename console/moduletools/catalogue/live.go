@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"unicode/utf8"
@@ -16,15 +17,20 @@ import (
 
 // DescribeLive compiles the target source in a fresh process. Metadata boot
 // uses isolated synthetic local storage, not the product's operational stores.
-// The child returns declared manifests; observed registrations need their own
-// evidence. The Go build may populate its ordinary external cache.
+// The Go build may populate its ordinary external cache.
 func DescribeLive(ctx context.Context, root string) ([]manifest.Manifest, error) {
+	return describeLive(ctx, root, "declared metadata", DecodeDescriptions, nil)
+}
+
+func describeLive[T any](ctx context.Context, root, description string, decode func(io.Reader) (T, error), run func(*exec.Cmd) error, flags ...string) (T, error) {
+	var zero T
 	temporary, err := os.MkdirTemp("", "starter-module-describe-")
 	if err != nil {
-		return nil, err
+		return zero, err
 	}
 	defer os.RemoveAll(temporary)
-	cmd := newCatalogueChild(ctx, "run", ".", "artisan", "module:describe", "--json")
+	args := append([]string{"run", ".", "artisan", "module:describe", "--json"}, flags...)
+	cmd := newCatalogueChild(ctx, args...)
 	cmd.Dir = root
 	cmd.Env = append(os.Environ(),
 		"GOFLAGS="+strings.TrimSpace(os.Getenv("GOFLAGS")+" -mod=readonly"),
@@ -41,18 +47,22 @@ func DescribeLive(ctx context.Context, root string) ([]manifest.Manifest, error)
 	cmd.Stderr = io.Discard
 	var output bytes.Buffer
 	cmd.Stdout = &output
-	err = runCatalogueChild(cmd)
-	if err != nil {
-		if ctx.Err() != nil {
-			return nil, ctx.Err()
-		}
-		return nil, fmt.Errorf("fresh module:describe failed: %w; build or bootstrap diagnostics are omitted because they may contain configuration values", err)
+	if run == nil {
+		run = (*exec.Cmd).Run
 	}
-	descriptions, err := DecodeDescriptions(&output)
+	err = run(cmd)
+	if err != nil {
+		stopExitedCatalogueChild(cmd)
+		if ctx.Err() != nil {
+			return zero, ctx.Err()
+		}
+		return zero, fmt.Errorf("fresh module:describe failed: %w; build or bootstrap diagnostics are omitted because they may contain configuration values", err)
+	}
+	descriptions, err := decode(&output)
 	if err != nil {
 		// Strict decoding remains detailed for direct source readers, but its
 		// errors can quote child-provided field names or invalid values.
-		return nil, fmt.Errorf("fresh module:describe returned invalid declared metadata; child output is omitted because it may contain configuration values")
+		return zero, fmt.Errorf("fresh module:describe returned invalid %s; child output is omitted because it may contain configuration values", description)
 	}
 	return descriptions, nil
 }

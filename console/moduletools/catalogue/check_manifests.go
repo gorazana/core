@@ -2,10 +2,13 @@ package catalogue
 
 import (
 	"cmp"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
 
+	"github.com/gorazana/core/kernel/errs"
+	"github.com/gorazana/core/module"
 	"github.com/gorazana/core/module/manifest"
 )
 
@@ -22,48 +25,31 @@ type Diagnostic struct {
 // executing providers. Include the selected Core descriptor among the manifests;
 // no framework prefix or binding-name table supplies a capability version.
 type ManifestCheckOptions struct {
-	NPMPackages []string // Package names, including scopes, from package.json.
+	core        *manifest.Manifest // Core source verified by SourceCheckOptions.
+	NPMPackages []string           // Package names, including scopes, from package.json.
+	// Available declarations are local catalogue evidence for provider hints.
+	// They never join the selected manifests or satisfy a requirement.
+	Available []manifest.Manifest
 }
 
-// CheckManifests checks strict declarations, ownership and declared capability
-// availability. It preserves caller-owned inputs and sorts all diagnostics.
-// Package identity and Core compatibility additionally need the selected Go
-// source and version; callers check those independently.
-//
-// Provider selection, omission, integration fixpoints and dependency ordering
-// belong to Registry.Providers. Duplicate declarations are reported with each
-// config choice; this function never chooses one. Capability range evaluation
-// remains an explicit diagnostic until tooling can use the registry's exact
-// predicate through an approved shared package.
+// CheckManifests delegates declaration and capability validation to the same
+// engine as NewRegistry. Static tooling supplies no runtime provider selection;
+// only core.capability.ambiguous is advice. Host ownership checks remain here.
 func CheckManifests(manifests []manifest.Manifest, options ManifestCheckOptions) []Diagnostic {
-	diagnostics := []Diagnostic{}
+	ordered := slices.Clone(manifests)
+	if options.core != nil {
+		ordered = append(ordered, *options.core)
+	}
+	slices.SortFunc(ordered, func(a, b manifest.Manifest) int { return strings.Compare(a.Key, b.Key) })
+	diagnostics := manifestDiagnostics(module.CheckManifests(ordered, nil), options.Available)
 	report := func(code, owner, message string) {
 		diagnostics = append(diagnostics, Diagnostic{Code: "manifest." + code, Module: owner, Path: "module.json", Message: message})
 	}
 	counts := map[string]int{}
-	for _, declaration := range manifests {
+	for _, declaration := range ordered {
 		counts[declaration.Key]++
 	}
-	ordered := slices.Clone(manifests)
-	slices.SortFunc(ordered, func(a, b manifest.Manifest) int { return strings.Compare(a.Key, b.Key) })
-	valid := make([]manifest.Manifest, 0, len(ordered))
-	for _, declaration := range ordered {
-		if count := counts[declaration.Key]; count > 1 {
-			report("duplicate", declaration.Key, fmt.Sprintf("module key %q appears in %d manifests", declaration.Key, count))
-			continue
-		}
-		if err := manifest.Validate(declaration); err != nil {
-			report("invalid", declaration.Key, err.Error())
-			continue
-		}
-		valid = append(valid, declaration)
-	}
 
-	type provider struct {
-		owner   string
-		version manifest.APIVersion
-	}
-	providers := map[string][]provider{}
 	type claim struct{ owner, field string }
 	claims := map[string]map[string]claim{"table": {}, "environment name": {}}
 	claimName := func(owner, kind, field, name string) {
@@ -73,9 +59,11 @@ func CheckManifests(manifests []manifest.Manifest, options ManifestCheckOptions)
 		}
 		claims[kind][name] = claim{owner: owner, field: field}
 	}
-	for _, declaration := range valid {
-		for _, capability := range declaration.Provides {
-			providers[capability.Capability] = append(providers[capability.Capability], provider{declaration.Key, capability.Version})
+	for _, declaration := range ordered {
+		// The shared engine already reports duplicate identities. Such entries
+		// cannot supply an unambiguous host ownership claim.
+		if counts[declaration.Key] != 1 {
+			continue
 		}
 		for _, field := range []struct {
 			name   string
@@ -100,44 +88,52 @@ func CheckManifests(manifests []manifest.Manifest, options ManifestCheckOptions)
 			}
 		}
 	}
-	for capability, candidates := range providers {
-		if len(candidates) < 2 {
-			continue
-		}
-		owners, choices := []string{}, []string{}
-		for _, candidate := range candidates {
-			owners = append(owners, candidate.owner)
-			choices = append(choices, fmt.Sprintf("%q: %q,", capability, candidate.owner))
-		}
-		report("ambiguous", "", fmt.Sprintf("capability %q is provided by %s; in config/core.go choose one entry under core.capabilities: %s; boot Registry.Providers applies the application's selection", capability, strings.Join(owners, ", "), strings.Join(choices, " or ")))
-	}
-	for _, declaration := range valid {
-		for index, requirement := range declaration.Requires {
-			candidates := providers[requirement.Capability]
-			if len(candidates) == 0 {
-				if !requirement.Optional {
-					report("dependency", declaration.Key, fmt.Sprintf("requires[%d] names unavailable capability %q", index, requirement.Capability))
-				}
-				continue
-			}
-			versions := []string{}
-			for _, candidate := range candidates {
-				versions = append(versions, fmt.Sprintf("%s %d.%d", candidate.owner, candidate.version.Major, candidate.version.Minor))
-			}
-			report("range_unchecked", declaration.Key, fmt.Sprintf("requires[%d] capability %q range %q has declared providers %s; range evaluation is pending access to the module registry's authoritative API-version predicate", index, requirement.Capability, requirement.Range, strings.Join(versions, ", ")))
-		}
-		for index, conflict := range declaration.Conflicts {
-			if candidates := providers[conflict.Capability]; len(candidates) != 0 {
-				owners := []string{}
-				for _, candidate := range candidates {
-					owners = append(owners, candidate.owner)
-				}
-				report("conflict", declaration.Key, fmt.Sprintf("conflicts[%d] names capability %q declared by %s", index, conflict.Capability, strings.Join(owners, ", ")))
-			}
-		}
-	}
 	sortDiagnostics(diagnostics)
 	return slices.Compact(diagnostics)
+}
+
+// Joined engine errors keep their original codes and wrapped context. In
+// particular, typed capability parameters supply hints without parsing text or
+// running a second range or provider-selection algorithm.
+func manifestDiagnostics(err error, available []manifest.Manifest) []Diagnostic {
+	diagnostics := []Diagnostic{}
+	var appendError func(error)
+	appendError = func(problem error) {
+		if problem == nil {
+			return
+		}
+		if joined, ok := problem.(interface{ Unwrap() []error }); ok {
+			for _, child := range joined.Unwrap() {
+				appendError(child)
+			}
+			return
+		}
+		diagnostic := Diagnostic{Code: "manifest.check", Path: "module.json", Message: problem.Error()}
+		var typed *errs.Error
+		if errors.As(problem, &typed) {
+			diagnostic.Code, diagnostic.Module = typed.Code, typed.Params["module"]
+			switch typed.Code {
+			case "core.capability.ambiguous":
+				diagnostic.Message = fmt.Sprintf("capability %q is provided by %s; in config/core.go choose one module under core.capabilities: %s", typed.Params["capability"], typed.Params["modules"], typed.Params["config"])
+			case "core.capability.missing", "core.capability.version":
+				var candidates []string
+				for _, candidate := range available {
+					for _, provided := range candidate.Provides {
+						if provided.Capability == typed.Params["capability"] {
+							candidates = append(candidates, fmt.Sprintf("%s (%s, API %d.%d)", candidate.Key, candidate.Package, provided.Version.Major, provided.Version.Minor))
+						}
+					}
+				}
+				slices.Sort(candidates)
+				if len(candidates) != 0 {
+					diagnostic.Message += "; local catalogue providers: " + strings.Join(slices.Compact(candidates), ", ") + "; review compatibility and add the chosen package explicitly"
+				}
+			}
+		}
+		diagnostics = append(diagnostics, diagnostic)
+	}
+	appendError(err)
+	return diagnostics
 }
 
 func compareInventoryDiagnostics(a, b Diagnostic) int {

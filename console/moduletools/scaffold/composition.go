@@ -196,6 +196,14 @@ func AddComposition(source []byte, importPath, key string) ([]byte, error) {
 	if err := checkAliasFree(parsed.file, importPath, alias); err != nil {
 		return nil, err
 	}
+	source, err = compositionKeys(source, parsed, key, -1)
+	if err != nil {
+		return nil, err
+	}
+	parsed, err = parseComposition(source)
+	if err != nil {
+		return nil, err
+	}
 	elements := parsed.list.Elts
 	if len(elements) == 0 {
 		// Nothing to follow: the descriptor goes before the closing brace.
@@ -278,6 +286,32 @@ func RemoveComposition(source []byte, importPath string) ([]byte, error) {
 	}
 	if spec == nil {
 		return nil, fmt.Errorf("composition does not import %s", importPath)
+	}
+	removed := -1
+	for index, element := range parsed.list.Elts {
+		if descriptorAlias(element) == alias {
+			if removed != -1 {
+				return nil, fmt.Errorf("composition lists %s.Module() twice", alias)
+			}
+			removed = index
+		}
+	}
+	if removed >= 0 {
+		source, err = compositionKeys(source, parsed, "", removed)
+		if err != nil {
+			return nil, err
+		}
+		parsed, err = parseComposition(source)
+		if err != nil {
+			return nil, err
+		}
+		for _, imported := range parsed.file.Imports {
+			_, name, _ := importName(imported)
+			if name == importPath {
+				spec = imported
+				break
+			}
+		}
 	}
 	var descriptor ast.Expr
 	for _, element := range parsed.list.Elts {

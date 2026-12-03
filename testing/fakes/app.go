@@ -2,8 +2,11 @@ package fakes
 
 import (
 	"context"
+	"path/filepath"
 	"testing"
 
+	frameworkconfig "github.com/goravel/framework/config"
+	"github.com/goravel/framework/contracts/binding"
 	contractsfoundation "github.com/goravel/framework/contracts/foundation"
 	"github.com/goravel/framework/foundation"
 
@@ -11,19 +14,29 @@ import (
 	"github.com/gorazana/core/subjects"
 )
 
-// App creates an isolated application container with a fresh module registry,
-// subjects service, and the test's context. Configure other dependencies through
-// its container bindings. The provider repository and Build/Boot lifecycle are
-// uninitialized and outside this fixture's supported surface.
+// App creates an isolated application container with its own configuration,
+// finalized empty module registry, subjects service, and the test's context.
+// Tests that contribute points explicitly bind a new registry, select and
+// register its providers, then finalize it. The framework provider repository
+// and Build/Boot lifecycle remain outside this fixture's supported surface.
 func App(t testing.TB) contractsfoundation.Application {
 	t.Helper()
 	app := &application{
 		Application: &foundation.Application{Container: foundation.NewContainer()},
 		ctx:         t.Context(),
 	}
-	module.Bind(app, module.NewRegistry())
+	cfg := frameworkconfig.NewApplication(filepath.Join(t.TempDir(), "missing.env"))
+	app.Instance(binding.Config, cfg)
+	registry := module.NewRegistry()
+	module.Bind(app, registry)
+	for _, provider := range registry.Providers(cfg) {
+		provider.Register(app)
+	}
 	if err := subjects.Bind(app); err != nil {
 		t.Fatalf("create test application: %v", err)
+	}
+	if err := registry.Finalize(); err != nil {
+		t.Fatalf("finalize test application: %v", err)
 	}
 	return app
 }

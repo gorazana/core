@@ -17,6 +17,7 @@ import (
 )
 
 type fixture struct {
+	observe          func(context.Context, string) (map[string]catalogue.Registrations, error)
 	root             string
 	previous, target release
 	out              bytes.Buffer
@@ -82,6 +83,7 @@ func (f *fixture) invoke(t *testing.T, to string, dry bool) error {
 	t.Helper()
 	f.out.Reset()
 	return upgrade(context.Background(), Options{Root: f.root, To: to, DryRun: dry, Out: &f.out}, services{
+		observe: f.observe,
 		resolve: func(_ context.Context, p, v string) (release, error) {
 			if v == f.previous.version {
 				return f.previous, nil
@@ -181,6 +183,9 @@ func TestMajorGuardAndInstalledPackageBlockBeforeMutation(t *testing.T) {
 		t.Fatal("blocked upgrade changed app")
 	}
 	put(t, f.root, "modules/sales/orders/module.json", installedManifest("orders", "^1.0.0"))
+	f.observe = func(context.Context, string) (map[string]catalogue.Registrations, error) {
+		return map[string]catalogue.Registrations{"orders": {ObservedModule: catalogue.ObservedModule{Names: []string{}, Migrations: catalogue.ScopedNames{Landlord: []string{}, Tenant: []string{}}}}}, nil
+	}
 	if err := f.invoke(t, "v1.0.0", false); err != nil {
 		t.Fatal(err)
 	}
@@ -243,7 +248,7 @@ func TestRecordedHashesWhenOldSourceCannotBeReconstructed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	plan, err := prepare(context.Background(), f.root, base, nil, next, nil)
+	plan, err := prepare(context.Background(), f.root, base, nil, next, nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -251,7 +256,7 @@ func TestRecordedHashesWhenOldSourceCannotBeReconstructed(t *testing.T) {
 		t.Fatal("clean recorded bytes must update")
 	}
 	put(t, f.root, p, "my modified file")
-	plan, err = prepare(context.Background(), f.root, base, nil, next, nil)
+	plan, err = prepare(context.Background(), f.root, base, nil, next, nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -283,5 +288,115 @@ func TestExistingConflictSidecarAndSymlinkArePreserved(t *testing.T) {
 	}
 	if get(t, outside, "external") != "outside edits" {
 		t.Fatal("followed symlink")
+	}
+}
+
+func TestUpgradeBackfillsEveryInstalledObservationBeforeCommit(t *testing.T) {
+	for _, missing := range []bool{false, true} {
+		t.Run(fmt.Sprintf("missing=%t", missing), func(t *testing.T) {
+			f := setup(t)
+			f.target.version = "v0.8.0"
+			putCoreManifest(t, f.target)
+			for _, key := range []string{"alpha", "beta"} {
+				put(t, f.root, "modules/"+key+"/module.json", installedManifest(key, "^0.8"))
+			}
+			before := strings.Replace(get(t, f.root, "modules.lock.json"), `"modules":{}`, `"modules":{"alpha":{"origin":"local"},"beta":{"origin":"local"}}`, 1)
+			put(t, f.root, "modules.lock.json", before)
+			calls := 0
+			f.observe = func(context.Context, string) (map[string]catalogue.Registrations, error) {
+				calls++
+				if !strings.Contains(get(t, f.root, "go.mod"), "v0.8.0") {
+					t.Fatal("capture used old Core")
+				}
+				facts := map[string]catalogue.Registrations{}
+				for _, key := range []string{"alpha", "beta"} {
+					facts[key] = catalogue.Registrations{ObservedModule: catalogue.ObservedModule{Names: []string{key + ".actual"}, Migrations: catalogue.ScopedNames{Landlord: []string{}, Tenant: []string{}}}}
+				}
+				if missing {
+					delete(facts, "beta")
+				}
+				return facts, nil
+			}
+			err := f.invoke(t, "v0.8.0", false)
+			if calls != 1 {
+				t.Fatalf("captures=%d; %v", calls, err)
+			}
+			if missing {
+				if err == nil || get(t, f.root, "modules.lock.json") != before || !strings.Contains(get(t, f.root, "go.mod"), f.previous.version) || slices.Contains(f.commands, "go run . artisan migrate") {
+					t.Fatalf("failed capture was committed: %v", err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			lock, err := catalogue.DecodeLock(strings.NewReader(get(t, f.root, "modules.lock.json")))
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, key := range []string{"alpha", "beta"} {
+				if entry := lock.Modules[key]; entry.Observed == nil || !slices.Equal(entry.Observed.Names, []string{key + ".actual"}) {
+					t.Fatalf("module %s: %#v", key, entry)
+				}
+			}
+		})
+	}
+}
+
+func TestUpgradeProjectsRetainedLockDataIntoTheNewBootstrap(t *testing.T) {
+	for _, custom := range []bool{false, true} {
+		t.Run(fmt.Sprintf("custom=%t", custom), func(t *testing.T) {
+			f := setup(t)
+			f.target.version = "v0.8.0"
+			putCoreManifest(t, f.target)
+			name := catalogue.RetiredSourcePath
+			stub := "stubs/" + name + ".stub"
+			const original = "package bootstrap\nfunc Previous() {}\n"
+			put(t, f.previous.dir, stub, original)
+			empty, err := os.ReadFile("../../stubs/bootstrap/retired.go.stub")
+			if err != nil {
+				t.Fatal(err)
+			}
+			put(t, f.target.dir, stub, string(empty))
+			local := original
+			if custom {
+				local = "// locally maintained retirement source\n"
+			}
+			put(t, f.root, name, local)
+			before := strings.Replace(get(t, f.root, "modules.lock.json"), `"retired":{}`, `"retired":{"archive":{"removedAt":"2026-12-03","names":[],"tables":{"landlord":[],"tenant":["archive_parent","archive_child"]},"migrations":{"landlord":[],"tenant":["parent_history","child_history"]}}},"purged":{"archive":{"purgedAt":"2026-12-02","tables":["archive_obsolete"]}}`, 1)
+			put(t, f.root, "modules.lock.json", before)
+			lock, err := catalogue.DecodeLock(strings.NewReader(before))
+			if err != nil {
+				t.Fatal(err)
+			}
+			want, err := catalogue.RenderRetired(lock)
+			if err != nil {
+				t.Fatal(err)
+			}
+			err = f.invoke(t, f.target.version, false)
+			if custom {
+				if err == nil || len(f.commands) != 0 || get(t, f.root, "modules.lock.json") != before || get(t, f.root, name) != local || get(t, f.root, name+".orig") != local || get(t, f.root, name+".rej") != string(want) {
+					t.Fatalf("conflict failed to preserve app or supply its lock-derived incoming source: %v", err)
+				}
+				put(t, f.root, name, string(want))
+				if err := os.Remove(filepath.Join(f.root, name+".rej")); err != nil {
+					t.Fatal(err)
+				}
+				err = f.invoke(t, f.target.version, false)
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			upgraded, err := catalogue.DecodeLock(strings.NewReader(get(t, f.root, "modules.lock.json")))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := catalogue.CheckRetiredSource(f.root, upgraded); err != nil {
+				t.Fatal(err)
+			}
+			if get(t, f.root, name) != string(want) || upgraded.Publication.Files[name] != corepublication.Digest(empty) {
+				t.Fatal("upgrade lost retained data or changed the upstream publication baseline")
+			}
+		})
 	}
 }

@@ -12,12 +12,15 @@ import (
 	"github.com/gorazana/core/internal/packageownership"
 )
 
-func TestAddUsesAlreadySelectedDependencyAndPrefixVersion(t *testing.T) {
+func TestAddKeepsInstalledDependencyVersionForExactAndPrefixQueries(t *testing.T) {
 	for _, query := range []string{"v0.1.0", "v0.1"} {
 		t.Run(query, func(t *testing.T) {
 			f := newPackageFixture(t)
 			access := f.source("github.com/gorazana/defender", "access", "identity")
-			f.selected[access] = f.available[access]
+			if err := Add(f.options(), []string{access + "@v0.1.0"}); err != nil {
+				t.Fatal(err)
+			}
+			f.calls = nil
 			newer := f.available[access]
 			newer.Version = "v0.2.0"
 			f.available[access] = newer
@@ -66,7 +69,7 @@ func TestAddRepublishesManagedPackagesChangedByGoSelection(t *testing.T) {
 	if err := Add(options, []string{orders}); err != nil {
 		t.Fatal(err)
 	}
-	raw, _ := os.ReadFile(filepath.Join(f.app, "modules/features/inventory/resources/js/page.tsx"))
+	raw, _ := os.ReadFile(filepath.Join(f.app, "modules/inventory/resources/js/page.tsx"))
 	if string(raw) != "new selected frontend" {
 		t.Fatalf("backend upgraded but publication stayed old: %q", raw)
 	}

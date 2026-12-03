@@ -23,11 +23,13 @@ func testConfig(t *testing.T) config.Config {
 func TestOptionsValidateStaticSelectionAndPaths(t *testing.T) {
 	r := fixtureRegistry()
 	for _, mode := range []string{"local", "client", "remote-db", "synced"} {
-		if err := (Options{Name: "fixture", Mode: mode}).Validate(r); err != nil {
+		options := Options{Name: "fixture", Mode: mode}
+		if err := options.Validate(r); err != nil {
 			t.Fatalf("valid selection %s failed: %v", mode, err)
 		}
 	}
-	if err := (Options{}).Validate(nil); err == nil {
+	var options Options
+	if err := options.Validate(nil); err == nil {
 		t.Fatal("missing registry accepted")
 	}
 	for _, options := range []Options{
@@ -54,10 +56,12 @@ func TestZeroOptionsKeepWebConfigurationAndPaths(t *testing.T) {
 	cfg.Add("app.disabled_runners", []string{"user:disabled"})
 	cfg.Add("session.files", "existing-sessions")
 	pathsBefore := support.Config.Paths
-	if err := (Options{}).ApplyPaths(fixtureRegistry(), configuration.NewPaths()); err != nil {
+	r := fixtureRegistry()
+	options := validatedOptions(t, r, Options{})
+	if err := options.ApplyPaths(r, configuration.NewPaths()); err != nil {
 		t.Fatal(err)
 	}
-	if err := (Options{}).ApplyConfiguration(newTargetApplication(cfg, fixtureRegistry())); err != nil {
+	if err := options.ApplyConfiguration(newTargetApplication(cfg, r)); err != nil {
 		t.Fatal(err)
 	}
 	if support.Config.Paths != pathsBefore || cfg.GetString("http.default") != "gin" ||
@@ -77,10 +81,14 @@ func TestTargetPathsReachFrameworkAndPrecomputedConfiguration(t *testing.T) {
 	}}
 	before := support.Config.Paths
 	t.Cleanup(func() { support.Config.Paths = before })
-	if err := options.ApplyPaths(fixtureRegistry(), configuration.NewPaths()); err != nil {
+	r := fixtureRegistry()
+	if err := options.Validate(r); err != nil {
 		t.Fatal(err)
 	}
-	if err := options.ApplyConfiguration(newTargetApplication(cfg, fixtureRegistry())); err != nil {
+	if err := options.ApplyPaths(r, configuration.NewPaths()); err != nil {
+		t.Fatal(err)
+	}
+	if err := options.ApplyConfiguration(newTargetApplication(cfg, r)); err != nil {
 		t.Fatal(err)
 	}
 	for actual, expected := range map[string]string{
@@ -126,7 +134,11 @@ func TestTargetModesAndExplicitConfiguration(t *testing.T) {
 				cfg.Add("app.disabled_runners", []string{"other:disabled"})
 				return nil
 			}}
-			if err := options.ApplyConfiguration(newTargetApplication(cfg, fixtureRegistry())); err != nil {
+			r := fixtureRegistry()
+			if err := options.Validate(r); err != nil {
+				t.Fatal(err)
+			}
+			if err := options.ApplyConfiguration(newTargetApplication(cfg, r)); err != nil {
 				t.Fatal(err)
 			}
 			if cfg.GetString("database.default") != "postgres" || cfg.GetString("session.files") != "/explicit/sessions" ||
@@ -137,34 +149,41 @@ func TestTargetModesAndExplicitConfiguration(t *testing.T) {
 	}
 	callbackCalled := false
 	client := Options{Name: "fixture", Mode: "client", Configure: func(config.Config) error { callbackCalled = true; return nil }}
-	if err := client.Validate(fixtureRegistry()); err != nil {
+	clientRegistry := fixtureRegistry()
+	if err := client.Validate(clientRegistry); err != nil {
 		t.Fatal(err)
 	}
-	if err := client.ApplyConfiguration(newTargetApplication(testConfig(t), fixtureRegistry())); err == nil || !strings.Contains(err.Error(), "must not create") || callbackCalled {
+	if err := client.ApplyConfiguration(newTargetApplication(testConfig(t), clientRegistry)); err == nil || !strings.Contains(err.Error(), "must not create") || callbackCalled {
 		t.Fatal("client configured a local backend")
 	}
 	want := errors.New("database settings unavailable")
 	options := Options{Name: "fixture", Mode: "local", Configure: func(config.Config) error { return want }}
-	if err := options.ApplyConfiguration(newTargetApplication(testConfig(t), fixtureRegistry())); !errors.Is(err, want) {
+	r := fixtureRegistry()
+	if err := options.Validate(r); err != nil {
+		t.Fatal(err)
+	}
+	if err := options.ApplyConfiguration(newTargetApplication(testConfig(t), r)); !errors.Is(err, want) {
 		t.Fatalf("configuration error = %v", err)
 	}
 }
 
 func TestTargetConfigurationFailureDoesNotPublishState(t *testing.T) {
 	want := errors.New("configuration rejected")
-	app := newTargetApplication(testConfig(t), fixtureRegistry())
-	options := Options{Name: "fixture", Mode: "local", Configure: func(config.Config) error { return want }}
+	r := fixtureRegistry()
+	app := newTargetApplication(testConfig(t), r)
+	options := validatedOptions(t, r, Options{Name: "fixture", Mode: "local", Configure: func(config.Config) error { return want }})
 	if err := options.ApplyConfiguration(app); !errors.Is(err, want) {
 		t.Fatalf("configuration failure lost its cause: %v", err)
 	}
 	if definition, mode := Current(app); definition.Name != "" || mode.Name != "" || Has(app, Embedded) {
 		t.Fatal("failed setup published target capabilities")
 	}
-	if err := (Options{}).ApplyConfiguration(nil); err == nil {
+	if err := validatedOptions(t, r, Options{}).ApplyConfiguration(nil); err == nil {
 		t.Fatal("missing application accepted")
 	}
-	missingConfig := newTargetApplication(nil, fixtureRegistry())
-	if err := (Options{Name: "fixture", Mode: "local"}).ApplyConfiguration(missingConfig); err == nil || Has(missingConfig, Embedded) {
+	missingRegistry := fixtureRegistry()
+	missingConfig := newTargetApplication(nil, missingRegistry)
+	if err := validatedOptions(t, missingRegistry, Options{Name: "fixture", Mode: "local"}).ApplyConfiguration(missingConfig); err == nil || Has(missingConfig, Embedded) {
 		t.Fatal("missing configuration published target capabilities")
 	}
 }

@@ -6,17 +6,15 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"slices"
 	"strings"
 
 	"github.com/gorazana/core/module/manifest"
 )
 
 // IndexFile is the catalogue index (catalogue plan section 4): the modules
-// catalogue/ offers, their versions, default groups and requirements. It is
-// generated from the module manifests (go run ./tools/modules
-// catalogue:index) and read by module:add before it fetches any module
-// folder, so a product can resolve a requires closure from the index alone.
+// catalogue/ offers, their versions and placement groups. It is generated
+// from module manifests (go run ./tools/modules catalogue:index) and read by
+// module:add before it fetches the explicitly requested module folders.
 const IndexFile = "catalogue/catalogue.json"
 
 // IndexSchemaVersion versions the index format.
@@ -33,15 +31,13 @@ type Index struct {
 
 // IndexEntry is one catalogue module.
 type IndexEntry struct {
-	Key      string   `json:"key"`
-	Group    string   `json:"group"`
-	Path     string   `json:"path"`
-	Kind     string   `json:"kind"`
-	Version  string   `json:"version"`
-	Title    string   `json:"title"`
-	Summary  string   `json:"summary"`
-	Requires []string `json:"requires"`
-	Enhances []string `json:"enhances"`
+	Key     string `json:"key"`
+	Group   string `json:"group"`
+	Path    string `json:"path"`
+	Kind    string `json:"kind"`
+	Version string `json:"version"`
+	Title   string `json:"title"`
+	Summary string `json:"summary"`
 }
 
 // Entry returns the module with key.
@@ -52,50 +48,6 @@ func (index Index) Entry(key string) (IndexEntry, bool) {
 		}
 	}
 	return IndexEntry{}, false
-}
-
-// Closure lists keys and every catalogue module they require, requirements
-// first. Keys skip reports as present (installed) are not followed. A key the
-// index does not offer is an error naming who needs it.
-func (index Index) Closure(keys []string, skip func(string) bool, enhancements bool) ([]string, error) {
-	var out []string
-	seen := map[string]bool{}
-	var visit func(key, reason string) error
-	visit = func(key, reason string) error {
-		if seen[key] || skip != nil && skip(key) {
-			return nil
-		}
-		entry, ok := index.Entry(key)
-		if !ok {
-			return fmt.Errorf("%s, which %s, is not installed and the catalogue does not offer it", key, reason)
-		}
-		seen[key] = true
-		for _, required := range entry.Requires {
-			if err := visit(required, key+" requires it"); err != nil {
-				return err
-			}
-		}
-		out = append(out, key)
-		return nil
-	}
-	for _, key := range keys {
-		if err := visit(key, "was requested"); err != nil {
-			return nil, err
-		}
-	}
-	if enhancements {
-		for _, key := range slices.Clone(out) {
-			entry, _ := index.Entry(key)
-			for _, partner := range entry.Enhances {
-				if _, offered := index.Entry(partner); offered {
-					if err := visit(partner, key+" is enhanced by it"); err != nil {
-						return nil, err
-					}
-				}
-			}
-		}
-	}
-	return out, nil
 }
 
 // BuildIndex generates the index from the catalogue/ folder below root.
@@ -121,17 +73,9 @@ func BuildIndex(root string) (Index, error) {
 		m := entry.Manifest
 		index.Modules = append(index.Modules, IndexEntry{
 			Key: m.Key, Group: entry.Group, Path: entry.Path, Kind: m.Kind, Version: m.Version, Title: m.Title, Summary: m.Summary,
-			Requires: nonNil(m.Requires.Modules), Enhances: nonNil(m.Enhances.Modules),
 		})
 	}
 	return index, nil
-}
-
-func nonNil(in []string) []string {
-	if in == nil {
-		return []string{}
-	}
-	return slices.Clone(in)
 }
 
 // EncodeIndex is the committed form of the index.

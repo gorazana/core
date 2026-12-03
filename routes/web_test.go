@@ -93,11 +93,16 @@ func webApplication(t *testing.T, owners ...string) *routeApplication {
 	t.Helper()
 	root := t.TempDir()
 	app := &routeApplication{Application: fakes.App(t), root: root, public: filepath.Join(root, "public"), resources: filepath.Join(root, "core", "resources"), router: &routeRecorder{}}
-	var modules []module.Module
+	modules := []module.Module{module.New([]byte(`{"schema":2,"key":"core","package":"github.com/gorazana/core","version":"` + module.CoreVersion + `","core":"^` + module.CoreVersion + `","title":"Core","summary":"Core fixture"}`))}
 	for _, owner := range owners {
 		modules = append(modules, module.New([]byte(fmt.Sprintf(`{"schema":2,"key":%q,"package":%q,"version":"1.0.0","core":"^0.8","title":%q,"summary":%q}`, owner, "example.test/"+owner, owner+".title", owner+".summary"))))
 	}
-	module.Bind(app, module.NewRegistry(modules...))
+	r := module.NewRegistry(modules...)
+	module.Bind(app, r)
+	r.Providers(app.MakeConfig())
+	if err := r.Err(); err != nil {
+		t.Fatal(err)
+	}
 	return app
 }
 

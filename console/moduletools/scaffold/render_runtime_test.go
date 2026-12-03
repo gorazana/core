@@ -256,7 +256,7 @@ func TestActualDescriptorAndTypedContributions(t *testing.T) {
   migrations:=database.Migrations.All(registry)
   if len(migrations)!=1 || migrations[0].Signature()!="00000000000000_create_inventory_items" || len(database.ScopedMigrations.All(registry))!=0 {t.Fatal("installation migration placement changed")}
   seeds:=database.Seeders.All(registry)
-  if len(seeds)!=1 || seeds[0].Demo {t.Fatal("permission seed registration changed")}
+  if len(seeds)!=1 || len(database.DemoSeeders.All(registry))!=0 {t.Fatal("permission seed registration changed")}
   callbacks:=pipeline.Routes.All(registry)
   if len(callbacks)!=1 {t.Fatalf("route callbacks: %d",len(callbacks))}
   callbacks[0](nil)

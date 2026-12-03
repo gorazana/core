@@ -17,7 +17,7 @@ import (
 	"golang.org/x/mod/semver"
 
 	"github.com/gorazana/core/console/moduletools/catalogue"
-	"github.com/gorazana/core/module"
+	"github.com/gorazana/core/module/manifest"
 )
 
 // module:status, module:diff and module:update (catalogue plan section 5,
@@ -39,11 +39,12 @@ const pendingUpdates = "storage/framework/module-update"
 
 // pendingUpdate is what module:update --continue needs.
 type pendingUpdate struct {
-	Key       string   `json:"key"`
-	From      string   `json:"from"`
-	To        string   `json:"to"`
-	Conflicts []string `json:"conflicts"`
-	Seeders   []string `json:"seeders"`
+	Key       string                   `json:"key"`
+	From      string                   `json:"from"`
+	To        string                   `json:"to"`
+	Conflicts []string                 `json:"conflicts"`
+	Previous  *catalogue.RetiredModule `json:"previous"`
+	Next      *catalogue.LockedModule  `json:"next"`
 	// With are all the modules the stopped run updated; --continue
 	// verifies them together.
 	With []string `json:"with,omitempty"`
@@ -525,7 +526,7 @@ type updatePlan struct {
 	// merged is the module.json the update leaves in place (upstream's,
 	// the local one, or their line merge): the manifest the checks, the
 	// retired leftovers and .env.example follow.
-	merged catalogue.Manifest
+	merged manifest.Manifest
 }
 
 // Update plans, and with Apply performs, a three-way merge of installed
@@ -546,7 +547,7 @@ func Update(ctx context.Context, deps UpdateDeps, options UpdateOptions) (*Repor
 		return report, errors.New("module:update needs the keys of installed modules")
 	}
 	for _, key := range options.Keys {
-		if err := module.ValidateKey(key); err != nil {
+		if err := manifest.CheckKey(key); err != nil {
 			return report, err
 		}
 	}
@@ -579,8 +580,8 @@ func Update(ctx context.Context, deps UpdateDeps, options UpdateOptions) (*Repor
 		if !ok {
 			return report, fmt.Errorf("module %q is not installed (module:add adds it)", key)
 		}
-		if module.Base(key) || inventory.Lock.Modules[key].Origin == "base" {
-			return report, fmt.Errorf("%s is a base module: base modules are updated with the starter itself, not by module:update", key)
+		if entry.Manifest != nil && entry.Manifest.Protected {
+			return report, fmt.Errorf("%s is protected: base modules are updated with the starter itself, not by module:update", key)
 		}
 		if _, ok := inventory.Lock.Modules[key]; !ok {
 			return report, fmt.Errorf("%s has no modules.lock.json entry; run module:doctor", key)
@@ -668,30 +669,23 @@ func Update(ctx context.Context, deps UpdateDeps, options UpdateOptions) (*Repor
 
 	// The new manifests against the product: requirements, conflicts,
 	// owner prefixes and the starter version they need.
-	manifests := []catalogue.Manifest{}
+	manifests := []manifest.Manifest{}
 	for _, entry := range inventory.Installed {
 		if entry.Manifest != nil && !updating[entry.Key] {
 			manifests = append(manifests, *entry.Manifest)
 		}
 	}
-	position := map[string]int{}
-	for index, activation := range inventory.Activation {
-		position[activation.Key] = index
-	}
 	var blocking []string
 	for _, plan := range plans {
 		manifests = append(manifests, plan.merged)
-		for _, required := range plan.merged.Requires.Modules {
-			if _, installed := installedEntry(inventory, required); !installed {
-				blocking = append(blocking, fmt.Sprintf("%s %s requires %s, which is not installed: module:add %s first", plan.key, plan.upstream.manifest.Version, required, required))
-			} else if position[required] > position[plan.key] {
-				blocking = append(blocking, fmt.Sprintf("%s %s requires %s, which bootstrap/modules.go activates after it: move %s's line below %s's first", plan.key, plan.upstream.manifest.Version, required, plan.key, required))
-			}
-		}
 	}
-	checkOptions, problems := catalogue.SourceCheckOptions(deps.Root)
+	checkOptions, problems := catalogue.SourceCheckOptions(ctx, deps.Root, nil)
 	problems = append(problems, catalogue.CheckManifests(manifests, checkOptions)...)
 	for _, problem := range problems {
+		if problem.Code == "core.capability.ambiguous" {
+			report.warn("%s", problem.Message)
+			continue
+		}
 		blocking = append(blocking, fmt.Sprintf("%s %s: %s", problem.Code, problem.Module, problem.Message))
 	}
 	if len(blocking) > 0 {
@@ -705,7 +699,6 @@ func Update(ctx context.Context, deps UpdateDeps, options UpdateOptions) (*Repor
 		envExample = raw
 	}
 	var conflicted []string
-	var seeders []string
 	changed := false
 	for _, plan := range plans {
 		counts := map[string]int{}
@@ -738,24 +731,12 @@ func Update(ctx context.Context, deps UpdateDeps, options UpdateOptions) (*Repor
 		if added := missingEnv(envExample, plan.merged); len(added) > 0 {
 			report.step("%s: add %s to .env.example", plan.key, strings.Join(added, ", "))
 		}
-		if dropped, kept := updateLeftover(lock.Retired[plan.key], plan, options.Today); kept {
-			report.step("%s: record what %s no longer registers as a leftover retired entry (tables %s); the data stays until module:purge %s",
-				plan.key, plan.upstream.manifest.Version, strings.Join(append(slices.Clone(dropped.Tables.Landlord), dropped.Tables.Tenant...), ", "), plan.key)
-		}
-		for _, seeder := range plan.merged.Seeders.Required {
-			if strings.HasSuffix(seeder, "DatabaseSeeder") {
-				seeders = append(seeders, seeder)
-			}
-		}
+		report.step("%s: retain tables and observed registrations absent from the verified update", plan.key)
 	}
 	if !changed {
 		return report, nil
 	}
 	report.step("record the new baseline in modules.lock.json, regenerate bootstrap/retired.go and %s, run npm run types, then verify the build (rolled back on failure)", catalogue.ModulesDocPath)
-	nextCommands := [][]string{{"migrate"}, {"tenant:migrate", "--all"}}
-	for _, seeder := range seeders {
-		nextCommands = append(nextCommands, []string{"db:seed", "--seeder=" + seeder})
-	}
 	markers := len(conflicted) > 0 && options.Conflicts == ConflictsMarkers
 	if len(conflicted) > 0 {
 		if !markers {
@@ -787,6 +768,18 @@ func Update(ctx context.Context, deps UpdateDeps, options UpdateOptions) (*Repor
 	}
 	fail := func(cause error) (*Report, error) { return report, s.rollback(cause) }
 	envExample = s.read(".env.example")
+	var changedKeys []string
+	for _, plan := range plans {
+		if !maps.Equal(plan.upstream.hashes, plan.locked.Files) {
+			changedKeys = append(changedKeys, plan.key)
+		}
+	}
+	lock, err = captureMissing(ctx, deps.Tools, deps.Root, lock, changedKeys)
+	if err != nil {
+		return fail(err)
+	}
+	history := maps.Clone(lock.Retired)
+	var declarations []manifest.Manifest
 	modules := cloneModules(lock.Modules)
 	retired := cloneRetired(lock.Retired)
 	purged := maps.Clone(lock.Purged)
@@ -857,6 +850,7 @@ func Update(ctx context.Context, deps UpdateDeps, options UpdateOptions) (*Repor
 			return fail(err)
 		}
 		record := plan.locked
+		record.Observed = nil
 		record.Version, record.Files, record.InstalledAt = plan.upstream.manifest.Version, plan.upstream.hashes, options.Today
 		record.Origin, record.From, record.Source = "local", "", catalogue.LockSource{}
 		if plan.upstream.fromCatalogue() {
@@ -866,53 +860,38 @@ func Update(ctx context.Context, deps UpdateDeps, options UpdateOptions) (*Repor
 			record.Source = *source
 		}
 		modules[plan.key] = record
-		if left, kept := updateLeftover(retired[plan.key], plan, options.Today); kept {
-			retired[plan.key] = left
-		} else {
-			delete(retired, plan.key)
+		date := history[plan.key].RemovedAt
+		if date == "" {
+			date = options.Today
 		}
-		if left := purgedLeftover(purged[plan.key], plan.merged); len(left.Tables) > 0 {
-			purged[plan.key] = left
-		} else {
-			delete(purged, plan.key)
-		}
+		prior := history[plan.key].WithRemoved(*plan.entry.Manifest, *lock.Modules[plan.key].Observed, date)
+		retired[plan.key], history[plan.key] = prior, prior
+		catalogue.Lock{Retired: retired, Purged: purged}.UpdateLeftovers(plan.merged, nil)
+		declarations = append(declarations, plan.merged)
 		envExample = appendEnv(envExample, plan.merged)
 		vet = append(vet, "./"+plan.entry.Path+"/...")
 		applied = append(applied, plan.key)
-		pending[plan.key] = pendingUpdate{Key: plan.key, From: plan.locked.Version, To: plan.upstream.manifest.Version, Conflicts: conflictsHere, Seeders: seeders}
+		if markers {
+			modules[plan.key] = lock.Modules[plan.key]
+		}
+		pending[plan.key] = pendingUpdate{Key: plan.key, From: plan.locked.Version, To: plan.upstream.manifest.Version, Conflicts: conflictsHere, Previous: &prior, Next: &record}
 	}
 	lock.Modules, lock.Retired, lock.Purged = modules, retired, purged
 	if len(purged) == 0 {
 		lock.Purged = nil
 	}
-	if err := lock.Validate(); err != nil {
-		return fail(fmt.Errorf("modules.lock.json after updating: %w", err))
-	}
-	encoded, err := json.MarshalIndent(lock, "", "  ")
-	if err != nil {
+	if err := writeLifecycle(s, lock); err != nil {
 		return fail(err)
-	}
-	registry, err := catalogue.RenderRetired(lock)
-	if err != nil {
-		return fail(err)
-	}
-	for _, write := range []struct {
-		name string
-		data []byte
-	}{{"modules.lock.json", append(encoded, '\n')}, {"bootstrap/retired.go", registry}} {
-		if err := s.write(write.name, write.data); err != nil {
-			return fail(err)
-		}
 	}
 	if !bytes.Equal(envExample, s.read(".env.example")) {
 		if err := s.write(".env.example", envExample); err != nil {
 			return fail(err)
 		}
 	}
-	if err := s.writeDocs(); err != nil {
-		return fail(err)
-	}
 	if markers {
+		if err := s.writeDocs(); err != nil {
+			return fail(err)
+		}
 		// The tree does not build until the markers are resolved: record
 		// every module of this run as pending (a module merged cleanly is
 		// verified by --continue too) and stop before verification. The
@@ -955,6 +934,10 @@ func Update(ctx context.Context, deps UpdateDeps, options UpdateOptions) (*Repor
 	if err := guarded(ctx, func() error { return deps.Tools.Verify(ctx, deps.Root, vet) }); err != nil {
 		return fail(fmt.Errorf("verification failed; the update was rolled back: %w", err))
 	}
+	nextCommands, err := completeCapture(ctx, deps.Tools, s, lock, declarations, history)
+	if err != nil {
+		return fail(err)
+	}
 	if err := s.close(); err != nil {
 		report.warn("cleanup: %v", err)
 	}
@@ -975,6 +958,8 @@ func continueUpdate(ctx context.Context, deps UpdateDeps, options UpdateOptions,
 		return report, errors.New("modules.lock.json is missing or invalid; run module:doctor")
 	}
 	var records []*pendingUpdate
+	var declarations []manifest.Manifest
+	history := map[string]catalogue.RetiredModule{}
 	var vet, problems []string
 	keys := slices.Clone(options.Keys)
 	for index := 0; index < len(keys); index++ {
@@ -999,9 +984,14 @@ func continueUpdate(ctx context.Context, deps UpdateDeps, options UpdateOptions,
 		if !ok {
 			return report, fmt.Errorf("module %q is not installed", key)
 		}
-		if version := inventory.Lock.Modules[key].Version; version != pending.To {
+		if pending.Previous == nil || pending.Next == nil || entry.Manifest == nil {
+			return report, fmt.Errorf("pending update of %s lacks the installed version's observation history or a valid declaration; restore the previous installation before retrying", key)
+		}
+		declarations = append(declarations, *entry.Manifest)
+		history[key] = *pending.Previous
+		if version := inventory.Lock.Modules[key].Version; version != pending.From {
 			return report, fmt.Errorf("%s records %s of %s, not the %s the update stopped at: the update did not complete (it was rolled back). Delete %s and run module:update %s again",
-				"modules.lock.json", version, key, pending.To, relSlash(deps.Root, pendingFile(deps.Root, key)), key)
+				"modules.lock.json", version, key, pending.From, relSlash(deps.Root, pendingFile(deps.Root, key)), key)
 		}
 		left, err := unresolved(filepath.Join(deps.Root, filepath.FromSlash(entry.Path)), pending.Conflicts)
 		if err != nil {
@@ -1031,6 +1021,9 @@ func continueUpdate(ctx context.Context, deps UpdateDeps, options UpdateOptions,
 		return report, err
 	}
 	fail := func(cause error) (*Report, error) { return report, s.rollback(cause) }
+	if err := s.unchanged(*inventory.Lock); err != nil {
+		return fail(err)
+	}
 	if err := guarded(ctx, func() error { return deps.Tools.Types(ctx, deps.Root) }); err != nil {
 		return fail(err)
 	}
@@ -1044,22 +1037,24 @@ func continueUpdate(ctx context.Context, deps UpdateDeps, options UpdateOptions,
 	if err := guarded(ctx, func() error { return deps.Tools.Verify(ctx, deps.Root, vet) }); err != nil {
 		return fail(fmt.Errorf("verification failed (fix the module's code and run --continue again): %w", err))
 	}
+	lock := *inventory.Lock
+	lock.Modules = maps.Clone(lock.Modules)
+	for _, r := range records {
+		lock.Modules[r.Key] = *r.Next
+	}
+	nextCommands, err := completeCapture(ctx, deps.Tools, s, lock, declarations, history)
+	if err != nil {
+		return fail(err)
+	}
+	for _, record := range records {
+		if err := s.move(pendingFile(deps.Root, record.Key), filepath.Join(s.stage, "completed-"+record.Key+".json")); err != nil {
+			return fail(err)
+		}
+	}
 	if err := s.close(); err != nil {
 		report.warn("cleanup: %v", err)
 	}
-	var seeders []string
-	for _, record := range records {
-		if err := os.Remove(pendingFile(deps.Root, record.Key)); err != nil && !errors.Is(err, os.ErrNotExist) {
-			return report, err
-		}
-		seeders = append(seeders, record.Seeders...)
-	}
 	report.Applied = true
-	nextCommands := [][]string{{"migrate"}, {"tenant:migrate", "--all"}}
-	slices.Sort(seeders)
-	for _, seeder := range slices.Compact(seeders) {
-		nextCommands = append(nextCommands, []string{"db:seed", "--seeder=" + seeder})
-	}
 	return report, runNext(ctx, deps.Tools, deps.Root, options.Migrate, nextCommands, report)
 }
 
@@ -1104,49 +1099,9 @@ func checkUpdatedSource(root string, updating map[string]bool) error {
 	return nil
 }
 
-// updateLeftover is the retired record an update leaves: the tables,
-// migrations and names the installed version (baseline and local manifest)
-// registered that the upstream version does not, merged with any earlier
-// leftover record. Their data stays until module:purge, as for module:add of
-// a version that no longer registers them.
-func updateLeftover(existing catalogue.RetiredModule, plan *updatePlan, today string) (catalogue.RetiredModule, bool) {
-	union := func(lists ...[]string) []string {
-		out := []string{}
-		for _, list := range lists {
-			for _, name := range list {
-				if !slices.Contains(out, name) {
-					out = append(out, name)
-				}
-			}
-		}
-		return out
-	}
-	old := []catalogue.Manifest{plan.baseline.manifest}
-	if plan.entry.Manifest != nil {
-		old = append(old, *plan.entry.Manifest)
-	}
-	record := catalogue.RetiredModule{RemovedAt: existing.RemovedAt,
-		Tables:     catalogue.ScopedNames{Landlord: slices.Clone(existing.Tables.Landlord), Tenant: slices.Clone(existing.Tables.Tenant)},
-		Migrations: catalogue.ScopedNames{Landlord: slices.Clone(existing.Migrations.Landlord), Tenant: slices.Clone(existing.Migrations.Tenant)},
-		Names:      slices.Clone(existing.Names)}
-	for _, manifest := range old {
-		record.Tables.Landlord = union(record.Tables.Landlord, manifest.Tables.Landlord)
-		record.Tables.Tenant = union(record.Tables.Tenant, manifest.Tables.Tenant)
-		record.Migrations.Landlord = union(record.Migrations.Landlord, manifest.Migrations.Landlord)
-		record.Migrations.Tenant = union(record.Migrations.Tenant, manifest.Migrations.Tenant)
-		record.Names = union(record.Names, manifest.Settings, manifest.Permissions, manifest.LegacyNames, manifest.Launcher,
-			manifest.Registries.JobTypes, manifest.Registries.AuditTypes, manifest.Registries.Features, manifest.Registries.ScheduledTasks, manifest.Registries.Sequences)
-	}
-	slices.Sort(record.Names)
-	if record.RemovedAt == "" {
-		record.RemovedAt = today
-	}
-	return leftover(record, plan.merged)
-}
-
 // mergedManifest decodes the module.json the merge leaves in place. A
 // conflict in module.json is refused even with markers: every check reads it.
-func mergedManifest(plan *updatePlan) (catalogue.Manifest, error) {
+func mergedManifest(plan *updatePlan) (manifest.Manifest, error) {
 	data := []byte(nil)
 	if local, ok := plan.local["module.json"]; ok {
 		data = local.data
@@ -1157,25 +1112,25 @@ func mergedManifest(plan *updatePlan) (catalogue.Manifest, error) {
 		}
 		switch {
 		case item.Action == mergeConflict:
-			return catalogue.Manifest{}, fmt.Errorf("%s/module.json changed both locally and upstream in the same place (%s): reconcile it first (module:diff %s and module:diff %s --upstream); markers cannot be used in module.json",
+			return manifest.Manifest{}, fmt.Errorf("%s/module.json changed both locally and upstream in the same place (%s): reconcile it first (module:diff %s and module:diff %s --upstream); markers cannot be used in module.json",
 				plan.entry.Path, item.Reason, plan.key, plan.key)
 		case item.write && item.remove:
-			return catalogue.Manifest{}, fmt.Errorf("the new version of %s has no module.json", plan.key)
+			return manifest.Manifest{}, fmt.Errorf("the new version of %s has no module.json", plan.key)
 		case item.write:
 			data = item.data
 		}
 	}
 	if data == nil {
-		return catalogue.Manifest{}, fmt.Errorf("%s/module.json is missing", plan.entry.Path)
+		return manifest.Manifest{}, fmt.Errorf("%s/module.json is missing", plan.entry.Path)
 	}
-	manifest, err := catalogue.DecodeManifest(bytes.NewReader(data))
+	declaration, err := manifest.Decode(bytes.NewReader(data))
 	if err != nil {
-		return catalogue.Manifest{}, fmt.Errorf("%s/module.json after the merge: %w", plan.entry.Path, err)
+		return manifest.Manifest{}, fmt.Errorf("%s/module.json after the merge: %w", plan.entry.Path, err)
 	}
-	if manifest.Key != plan.key {
-		return catalogue.Manifest{}, fmt.Errorf("%s/module.json after the merge declares module %q", plan.entry.Path, manifest.Key)
+	if declaration.Key != plan.key {
+		return manifest.Manifest{}, fmt.Errorf("%s/module.json after the merge declares module %q", plan.entry.Path, declaration.Key)
 	}
-	return manifest, nil
+	return declaration, nil
 }
 
 func sameFiles(a, b map[string]treeFile) bool {

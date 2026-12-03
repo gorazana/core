@@ -6,13 +6,12 @@ import (
 	"path/filepath"
 
 	"github.com/gorazana/core/internal/apppackages"
-	"golang.org/x/mod/modfile"
 )
 
 // Check the selected source before generating assets or replacing copied tests.
 // A matching UI link alone cannot prove which checkout Go will actually test.
 func validateInstallation(app string, p localPackage) error {
-	linked := filepath.Join("modules", p.Group, p.Key)
+	linked := filepath.Join("modules", p.localGroup, p.Key)
 	checkout, err := filepath.EvalSymlinks(filepath.Join(app, linked))
 	if err != nil {
 		return fmt.Errorf("run testbench add for this checkout first: %w", err)
@@ -35,38 +34,9 @@ func validateInstallation(app string, p localPackage) error {
 	if !active {
 		return fmt.Errorf("%s has no registered descriptor; run testbench add first", p.mod)
 	}
-	name := filepath.Join(app, "go.mod")
-	raw, err := os.ReadFile(name)
+	target, err := selectedCheckout(app, p.mod)
 	if err != nil {
 		return err
-	}
-	f, err := modfile.Parse(name, raw, nil)
-	if err != nil {
-		return fmt.Errorf("inspect app go.mod: %w", err)
-	}
-	required := false
-	for _, requirement := range f.Require {
-		required = required || requirement.Mod.Path == p.mod
-	}
-	if !required {
-		return fmt.Errorf("%s is not required by the app; run testbench add first", p.mod)
-	}
-	var replacements []*modfile.Replace
-	for _, replacement := range f.Replace {
-		if replacement.Old.Path == p.mod {
-			replacements = append(replacements, replacement)
-		}
-	}
-	if len(replacements) != 1 || replacements[0].Old.Version != "" || replacements[0].New.Version != "" {
-		return fmt.Errorf("%s needs one unversioned local Go replacement; run testbench add first", p.mod)
-	}
-	target := replacements[0].New.Path
-	if !filepath.IsAbs(target) {
-		target = filepath.Join(app, target)
-	}
-	target, err = filepath.EvalSymlinks(target)
-	if err != nil {
-		return fmt.Errorf("resolve Go replacement for %s: %w", p.mod, err)
 	}
 	if target != p.dir {
 		//lint:ignore ST1005 Go is the proper name of the module system in this diagnostic.

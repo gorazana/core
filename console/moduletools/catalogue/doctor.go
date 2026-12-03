@@ -88,7 +88,7 @@ func runDoctorWithInspector(ctx context.Context, inventory Inventory, options co
 	}
 	sortDiagnostics(result.Diagnostics)
 	sortDiagnostics(result.Database.Diagnostics)
-	result.OK = len(result.Diagnostics) == 0 && len(result.Database.Diagnostics) == 0 &&
+	result.OK = diagnosticError(result.Diagnostics) == nil && len(result.Database.Diagnostics) == 0 &&
 		(result.Database.State == "passed" || result.Database.State == "not_required")
 	if err := writeResult(out, options.json, result, func() error { return writeDoctorResult(out, result) }); err != nil {
 		return err

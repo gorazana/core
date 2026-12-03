@@ -46,6 +46,10 @@ func testApplication(t *testing.T, environment string) foundation.Application {
 	return app
 }
 
+func testCoreModule() module.Module {
+	return module.New([]byte(`{"schema":2,"key":"core","package":"` + manifest.CorePackage + `","version":"` + module.CoreVersion + `","core":"^` + module.CoreVersion + `","title":"Core","summary":"Isolated fixture composition"}`))
+}
+
 func TestProviderRefusesAccidentalProductionUseBeforeBinding(t *testing.T) {
 	for _, tc := range []struct{ environment, flag string }{{"production", "1"}, {"local", "1"}, {"testing", ""}, {"testing", "true"}} {
 		t.Run(tc.environment+"/"+tc.flag, func(t *testing.T) {
@@ -74,7 +78,7 @@ func TestProviderAndPortableManifestAgree(t *testing.T) {
 	t.Setenv(fakeauth.EnableEnv, "1")
 	descriptor := fakeauth.Module()
 	app := testApplication(t, "testing")
-	registry := module.NewRegistry(descriptor)
+	registry := module.NewRegistry(testCoreModule(), descriptor)
 	module.Bind(app, registry)
 	provider := descriptor.Providers()[0].(*fakeauth.Provider)
 	selected := registry.Providers(app.MakeConfig())

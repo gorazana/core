@@ -16,7 +16,10 @@ import (
 	"time"
 
 	corecontracts "github.com/gorazana/core/contracts"
+	"github.com/gorazana/core/contracts/tenancy"
+	"github.com/gorazana/core/kernel/scope"
 	"github.com/gorazana/core/module"
+	"github.com/gorazana/core/module/manifest"
 )
 
 // Target is what a module owns, from the live registry (installed) or from
@@ -24,6 +27,7 @@ import (
 type Target struct {
 	Key       string
 	Installed bool
+	Protected bool
 	// LandlordTables and TenantTables list parents before children.
 	LandlordTables, TenantTables         []string
 	LandlordMigrations, TenantMigrations []string
@@ -93,8 +97,9 @@ type Dependencies struct {
 	// Leftover describes only the leftover record of an installed module.
 	Leftover func(key string) (Target, bool, error)
 	Landlord LandlordStore
-	Tenants  corecontracts.TenantModulePurges
-	Handlers []module.PurgeHandler
+	Tenants  tenancy.StorePurges
+	// Modules retains the installed lifecycle implementations in dependency order.
+	Modules []module.Module
 	// LandlordPermissions is core/authz; TenantPermissions is Access's
 	// installer for the organisation in scope.
 	LandlordPermissions Permissions
@@ -117,7 +122,7 @@ var ErrIncomplete = errors.New("the purge is incomplete")
 type counted struct {
 	label string
 	rows  int64
-	note  string
+	files int64
 }
 
 type tenantCounts struct {
@@ -130,8 +135,8 @@ type tenantCounts struct {
 type planned struct {
 	// holding lists organisations with something to delete; cleared those
 	// that were counted without error and not blocked (holding or not).
-	holding []uint
-	cleared map[uint]bool
+	holding []scope.TenantID
+	cleared map[scope.TenantID]bool
 	// failed names organisations and stores that could not be counted.
 	failed []string
 }
@@ -140,21 +145,69 @@ type runner struct {
 	Dependencies
 	options Options
 	target  Target
-	purge   corecontracts.ModulePurge
+	purge   module.PurgeRequest
+	store   tenancy.StorePurge
 	plan    planned
 }
 
 func (r *runner) printf(format string, args ...any) { fmt.Fprintf(r.Out, format, args...) }
 
-// handlers lists the purge handlers that apply: never the purged module's own.
-func (r *runner) handlers() []module.PurgeHandler {
-	var out []module.PurgeHandler
-	for _, handler := range r.Handlers {
-		if handler.Owner != r.target.Key {
-			out = append(out, handler)
+func (r *runner) storeRequest() tenancy.StorePurge {
+	request := r.store
+	request.Tables = slices.Clone(request.Tables)
+	request.Migrations = slices.Clone(request.Migrations)
+	request.AcceptUninspected = slices.Clone(request.AcceptUninspected)
+	return request
+}
+
+type purger struct {
+	owner string
+	work  module.Purger
+}
+
+// purgers uses the concrete installed descriptors, never the target's own
+// lifecycle implementation or a callback reconstructed from declarations.
+func (r *runner) purgers() []purger {
+	var out []purger
+	for _, installed := range r.Modules {
+		owner := installed.Manifest().Key
+		if work, ok := installed.(module.Purger); ok && owner != r.target.Key {
+			out = append(out, purger{owner: owner, work: work})
 		}
 	}
 	return out
+}
+
+func (r *runner) moduleWork(ctx context.Context, tenant scope.TenantID, apply bool) ([]counted, error) {
+	var counts []counted
+	var failures []error
+	for _, purger := range r.purgers() {
+		req := r.purge
+		req.Names = slices.Clone(req.Names)
+		req.Tenant, req.Apply = tenant, apply
+		reports, err := purger.work.Purge(ctx, req)
+		for _, report := range reports {
+			counts = append(counts, counted{label: report.Label, rows: report.Rows, files: report.Files})
+		}
+		if err != nil {
+			failures = append(failures, fmt.Errorf("%s: %w", purger.owner, err))
+			if tenant != 0 || !apply {
+				return counts, errors.Join(failures...)
+			}
+		}
+	}
+	return counts, errors.Join(failures...)
+}
+
+func (r *runner) printCounts(counts []counted, prefix string, width int) {
+	for _, item := range counts {
+		if item.rows != 0 || item.files == 0 {
+			r.printf("%s%-*s %d\n", prefix, width, item.label, item.rows)
+		}
+		if item.files != 0 {
+			r.printf("%s%-*s %d%s\n", prefix, width, item.label, item.files, r.keptFiles())
+		}
+	}
 }
 
 // Run prints the plan and, with Apply, purges. Nothing is deleted before every
@@ -167,15 +220,8 @@ func Run(ctx context.Context, deps Dependencies, options Options) error {
 	if deps.Now == nil {
 		deps.Now = time.Now
 	}
-	if err := module.ValidateKey(options.Key); err != nil {
+	if err := manifest.CheckKey(options.Key); err != nil {
 		return err
-	}
-	switch {
-	case module.Kernel(options.Key):
-		return fmt.Errorf("%s is a kernel module: its data cannot be purged", options.Key)
-	case module.Base(options.Key):
-		// Owner decision P2: base modules are always installed.
-		return fmt.Errorf("%s is a base module: base modules are always installed and are never removed, retired or purged", options.Key)
 	}
 	describe := deps.Target
 	if options.Leftover {
@@ -194,8 +240,19 @@ func Run(ctx context.Context, deps Dependencies, options Options) error {
 	if !found {
 		return fmt.Errorf("%s is neither an installed module nor a retired one: there is nothing recorded to purge", options.Key)
 	}
+	if target.Protected {
+		return fmt.Errorf("%s is protected and cannot be purged", target.Key)
+	}
+	if deps.Tenants == nil {
+		// With no store owner both declarations name the default connection
+		// and its configured migration history (ADR-20 R3, ADR-22 R23).
+		target.LandlordTables = append(slices.Clone(target.LandlordTables), target.TenantTables...)
+		target.LandlordMigrations = append(slices.Clone(target.LandlordMigrations), target.TenantMigrations...)
+	}
+	ctx = scope.WithTenant(ctx, 0)
 	r := &runner{Dependencies: deps, options: options, target: target}
-	r.purge = corecontracts.ModulePurge{Module: target.Key, Names: target.Names, ExactNames: target.Leftover, TenantTables: target.TenantTables, TenantMigrations: target.TenantMigrations, Files: options.PurgeFiles, AcceptUninspected: options.AcceptUninspected}
+	r.purge = module.PurgeRequest{Module: target.Key, Names: slices.Clone(target.Names), ExactNames: target.Leftover, Files: options.PurgeFiles}
+	r.store = tenancy.StorePurge{Module: target.Key, Tables: slices.Clone(target.TenantTables), Migrations: slices.Clone(target.TenantMigrations), AcceptUninspected: slices.Clone(options.AcceptUninspected)}
 	if target.Leftover {
 		// The installed module still owns its permissions.
 		r.LandlordPermissions, r.TenantPermissions = Permissions{}, nil
@@ -228,7 +285,7 @@ func Run(ctx context.Context, deps Dependencies, options Options) error {
 
 // count counts everything and prints the plan.
 func (r *runner) count(ctx context.Context) (planned, error) {
-	plan := planned{cleared: map[uint]bool{}}
+	plan := planned{cleared: map[scope.TenantID]bool{}}
 	err := r.printPlan(ctx, &plan)
 	return plan, err
 }
@@ -269,23 +326,18 @@ func (r *runner) printPlan(ctx context.Context, plan *planned) error {
 		}
 		r.printf("  %-46s %s\n", "permissions", describePermissions(permissions))
 	}
-	for _, handler := range r.handlers() {
-		if handler.Landlord == nil {
-			continue
-		}
-		count, err := handler.Landlord(ctx, r.purge, false)
-		if err != nil {
-			return fmt.Errorf("%s: %w", handler.Key, err)
-		}
-		r.printf("  %-46s %d%s\n", handler.Label, count, r.kept(handler))
+	counts, err := r.moduleWork(ctx, 0, false)
+	r.printCounts(counts, "  ", 46)
+	if err != nil {
+		return fmt.Errorf("%w: %w", ErrIncomplete, err)
 	}
 
 	if r.Tenants == nil {
 		return nil
 	}
-	perTenant := map[uint]tenantCounts{}
-	report, err := r.Tenants.Inspect(ctx, r.purge, func(scoped context.Context, id uint) error {
-		counts, err := r.tenantWork(scoped, false)
+	perTenant := map[scope.TenantID]tenantCounts{}
+	report, err := r.Tenants.Inspect(ctx, r.storeRequest(), func(scoped context.Context, id scope.TenantID) error {
+		counts, err := r.tenantWork(scoped, id, false)
 		perTenant[id] = counts
 		return err
 	})
@@ -301,17 +353,19 @@ func (r *runner) printPlan(ctx context.Context, plan *planned) error {
 		if tenant.Shared {
 			store = fmt.Sprintf("shared store %q", tenant.Connection)
 		}
-		r.printf("  #%d %s (%s, %s)\n", tenant.TenantID, tenant.Name, tenant.Status, store)
+		r.printf("  #%d %s (%s, %s)\n", tenant.Tenant, tenant.Name, tenant.Status, store)
 		if tenant.Blocked != "" {
 			r.printf("    blocked: %s\n", tenant.Blocked)
-			continue
 		}
 		if tenant.Failed != nil {
 			r.printf("    could not be counted: %v\n", tenant.Failed)
-			plan.failed = append(plan.failed, fmt.Sprintf("organisation #%d %s", tenant.TenantID, tenant.Name))
+			plan.failed = append(plan.failed, fmt.Sprintf("organisation #%d %s", tenant.Tenant, tenant.Name))
+		}
+		if tenant.Blocked != "" || tenant.Failed != nil {
+			r.printCounts(perTenant[tenant.Tenant].handlers, "    ", 44)
 			continue
 		}
-		plan.cleared[tenant.TenantID] = true
+		plan.cleared[tenant.Tenant] = true
 		has := false
 		for _, table := range r.target.TenantTables {
 			if count, present := tenant.Rows[table]; present {
@@ -319,21 +373,20 @@ func (r *runner) printPlan(ctx context.Context, plan *planned) error {
 				has = has || count > 0
 			}
 		}
-		counts := perTenant[tenant.TenantID]
+		counts := perTenant[tenant.Tenant]
 		if r.TenantPermissions != nil {
 			r.printf("    %-44s %s\n", "permissions", describePermissions(counts.permissions))
 			has = has || counts.permissions != (corecontracts.PermissionPrune{})
 		}
+		r.printCounts(counts.handlers, "    ", 44)
 		for _, item := range counts.handlers {
-			r.printf("    %-44s %d%s\n", item.label, item.rows, item.note)
-			// Rows that this run keeps (stored files without --purge-files)
-			// are not a reason to back the organisation up.
-			has = has || item.rows > 0 && item.note == ""
+			// Files this run keeps are not a reason to take a snapshot.
+			has = has || item.rows > 0 || item.files > 0 && r.options.PurgeFiles
 		}
 		if has {
 			// Archived organisations are backed up too, as they are: the
 			// snapshot does not change their status (owner decision P6).
-			plan.holding = append(plan.holding, tenant.TenantID)
+			plan.holding = append(plan.holding, tenant.Tenant)
 		}
 	}
 	r.printf("\nOrganisation stores\n")
@@ -383,8 +436,8 @@ func (r *runner) printPlan(ctx context.Context, plan *planned) error {
 	return nil
 }
 
-func (r *runner) kept(handler module.PurgeHandler) string {
-	if handler.Files && !r.options.PurgeFiles {
+func (r *runner) keptFiles() string {
+	if !r.options.PurgeFiles {
 		return " (kept: pass --purge-files)"
 	}
 	return ""
@@ -396,7 +449,7 @@ func describePermissions(p corecontracts.PermissionPrune) string {
 
 // tenantWork counts or deletes the other modules' rows for the organisation
 // in ctx: its permissions and grants, then each purge handler.
-func (r *runner) tenantWork(ctx context.Context, apply bool) (tenantCounts, error) {
+func (r *runner) tenantWork(ctx context.Context, tenant scope.TenantID, apply bool) (tenantCounts, error) {
 	var counts tenantCounts
 	if r.TenantPermissions != nil {
 		work := r.TenantPermissions.Prunable
@@ -409,18 +462,9 @@ func (r *runner) tenantWork(ctx context.Context, apply bool) (tenantCounts, erro
 		}
 		counts.permissions = permissions
 	}
-	for _, handler := range r.handlers() {
-		if handler.Tenant == nil {
-			continue
-		}
-		// Stored files are only counted unless the operator asked for them.
-		rows, err := handler.Tenant(ctx, r.purge, apply && (!handler.Files || r.options.PurgeFiles))
-		counts.handlers = append(counts.handlers, counted{label: handler.Label, rows: rows, note: r.kept(handler)})
-		if err != nil {
-			return counts, fmt.Errorf("%s: %w", handler.Key, err)
-		}
-	}
-	return counts, nil
+	var err error
+	counts.handlers, err = r.moduleWork(ctx, tenant, apply)
+	return counts, err
 }
 
 // preconditions refuse before anything is deleted.
@@ -480,7 +524,7 @@ func (r *runner) preconditions() error {
 
 // snapshot backs up every organisation that holds something to delete. One
 // failure stops the purge before any deletion.
-func (r *runner) snapshot(ctx context.Context, organisations []uint) error {
+func (r *runner) snapshot(ctx context.Context, organisations []scope.TenantID) error {
 	if r.options.NoSnapshot {
 		r.printf("\nNo snapshot was taken (--no-snapshot).\n")
 		return nil
@@ -488,7 +532,10 @@ func (r *runner) snapshot(ctx context.Context, organisations []uint) error {
 	r.printf("\nSnapshots\n")
 	stamp := r.Now().UTC().Format("20060102T150405")
 	for _, id := range organisations {
-		archive, err := r.Backups.Backup(ctx, r.options.Actor, id, fmt.Sprintf("purge-%s-%d-%s", r.target.Key, id, stamp))
+		if scope.TenantID(uint(id)) != id {
+			return fmt.Errorf("organisation %d cannot be represented by the backup port; nothing was deleted", id)
+		}
+		archive, err := r.Backups.Backup(ctx, r.options.Actor, uint(id), fmt.Sprintf("purge-%s-%d-%s", r.target.Key, id, stamp))
 		if err != nil {
 			return fmt.Errorf("the backup of organisation %d failed, so nothing was deleted: %w", id, err)
 		}
@@ -509,21 +556,22 @@ func (r *runner) apply(ctx context.Context) error {
 	if r.Tenants != nil {
 		totals := map[string]int64{}
 		var permissions corecontracts.PermissionPrune
-		report, err := r.Tenants.Purge(ctx, r.purge, func(scoped context.Context, id uint) error {
+		report, err := r.Tenants.Purge(ctx, r.storeRequest(), func(scoped context.Context, id scope.TenantID) error {
 			// Snapshot first: an organisation the plan did not count (it
 			// was blocked or new then) has no backup from this run.
 			if !r.options.NoSnapshot && !r.plan.cleared[id] {
 				return errors.New("it was not counted and backed up in this run; run the command again")
 			}
-			counts, err := r.tenantWork(scoped, true)
+			counts, err := r.tenantWork(scoped, id, true)
 			permissions.Permissions += counts.permissions.Permissions
 			permissions.RoleGrants += counts.permissions.RoleGrants
 			permissions.UserGrants += counts.permissions.UserGrants
 			for _, item := range counts.handlers {
-				if item.note == "" {
-					totals[item.label] += item.rows
+				totals[item.label] += item.rows
+				if r.options.PurgeFiles {
+					totals[item.label] += item.files
 				} else {
-					filesKept += item.rows
+					filesKept += item.files
 				}
 			}
 			return err
@@ -532,18 +580,21 @@ func (r *runner) apply(ctx context.Context) error {
 			return fmt.Errorf("%w: %w", ErrIncomplete, err)
 		}
 		var left []string
+		var causes []error
 		for _, tenant := range report.Tenants {
-			switch {
-			case tenant.Blocked != "":
-				left = append(left, fmt.Sprintf("organisation #%d %s was skipped: %s", tenant.TenantID, tenant.Name, tenant.Blocked))
-			case tenant.Failed != nil:
-				left = append(left, fmt.Sprintf("organisation #%d %s failed: %v", tenant.TenantID, tenant.Name, tenant.Failed))
-			default:
+			if tenant.Blocked != "" {
+				left = append(left, fmt.Sprintf("organisation #%d %s was skipped: %s", tenant.Tenant, tenant.Name, tenant.Blocked))
+			}
+			if tenant.Failed != nil {
+				left = append(left, fmt.Sprintf("organisation #%d %s failed: %v", tenant.Tenant, tenant.Name, tenant.Failed))
+				causes = append(causes, tenant.Failed)
+			}
+			if tenant.Blocked == "" && tenant.Failed == nil {
 				var rows int64
 				for _, count := range tenant.Rows {
 					rows += count
 				}
-				r.printf("  organisation #%d %s: %d table row(s) deleted\n", tenant.TenantID, tenant.Name, rows)
+				r.printf("  organisation #%d %s: %d table row(s) deleted\n", tenant.Tenant, tenant.Name, rows)
 			}
 		}
 		if r.TenantPermissions != nil {
@@ -572,6 +623,7 @@ func (r *runner) apply(ctx context.Context) error {
 			switch {
 			case store.Failed != nil:
 				left = append(left, fmt.Sprintf("store %q failed: %v", store.Connection, store.Failed))
+				causes = append(causes, store.Failed)
 			case len(store.Rows) != 0:
 				left = append(left, fmt.Sprintf("store %q still holds rows in %s: its tables were kept", store.Connection, strings.Join(sortedKeys(store.Rows), ", ")))
 			case len(store.Dropped) > 0:
@@ -579,39 +631,45 @@ func (r *runner) apply(ctx context.Context) error {
 			}
 		}
 		if len(left) > 0 || !report.Complete {
-			return r.incomplete(left, "The central database was not touched yet.")
+			return r.incomplete(left, "The central database was not touched yet.", causes...)
 		}
 	}
 
 	var left []string
-	for _, handler := range r.handlers() {
-		if handler.Landlord == nil || (handler.Files && !r.options.PurgeFiles) {
-			continue
+	var causes []error
+	counts, err := r.moduleWork(ctx, 0, true)
+	for _, item := range counts {
+		r.printf("  central %s deleted: %d\n", item.label, item.rows)
+		if r.options.PurgeFiles {
+			if item.files > 0 {
+				r.printf("  central %s files deleted: %d\n", item.label, item.files)
+			}
+		} else {
+			filesKept += item.files
 		}
-		count, err := handler.Landlord(ctx, r.purge, true)
-		if err != nil {
-			left = append(left, fmt.Sprintf("%s failed: %v", handler.Key, err))
-			continue
-		}
-		r.printf("  central %s deleted: %d\n", handler.Label, count)
+	}
+	if err != nil {
+		left = append(left, fmt.Sprintf("central cleanup failed: %v", err))
+		causes = append(causes, err)
 	}
 	if r.LandlordPermissions.Prune != nil {
 		permissions, err := r.LandlordPermissions.Prune(ctx, r.target.Key)
 		if err != nil {
 			left = append(left, fmt.Sprintf("central permissions failed: %v", err))
+			causes = append(causes, err)
 		} else {
 			r.printf("  central permissions deleted: %s\n", describePermissions(permissions))
 		}
 	}
 	if len(left) > 0 {
-		return r.incomplete(left, "The central tables were kept.")
+		return r.incomplete(left, "The central tables were kept.", causes...)
 	}
 	dropped, err := r.Landlord.Drop(ctx, r.target.LandlordTables, r.target.LandlordMigrations)
 	if len(dropped) > 0 {
 		r.printf("  central database: dropped %s\n", strings.Join(dropped, ", "))
 	}
 	if err != nil {
-		return r.incomplete([]string{fmt.Sprintf("central tables failed: %v", err)}, "")
+		return r.incomplete([]string{fmt.Sprintf("central tables failed: %v", err)}, "", err)
 	}
 
 	if r.target.Installed {
@@ -634,7 +692,7 @@ func (r *runner) apply(ctx context.Context) error {
 	return nil
 }
 
-func (r *runner) incomplete(left []string, note string) error {
+func (r *runner) incomplete(left []string, note string, causes ...error) error {
 	r.printf("\nThe purge is incomplete. What was deleted stays deleted; the rest is untouched.\n")
 	for _, line := range left {
 		r.printf("  - %s\n", line)
@@ -646,7 +704,7 @@ func (r *runner) incomplete(left []string, note string) error {
 		r.printf("The retired record of %s is kept. ", r.target.Key)
 	}
 	r.printf("Resolve the points above and run the same command again.\n")
-	return ErrIncomplete
+	return errors.Join(append([]error{ErrIncomplete}, causes...)...)
 }
 
 // isProduction reports whether app.env names the production environment.

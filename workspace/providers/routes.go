@@ -60,7 +60,7 @@ func Routes(app foundation.Application, router route.Router) (err error) {
 			return err
 		}
 	}
-	controller := controllers.NewWorkspaceController(service)
+	controller := controllers.NewWorkspaceController(app, service)
 	router.Middleware(corehttp.SecurityHeaders()).Group(func(router route.Router) {
 		router.Get("/dashboard", controller.Home).Name("core.workspace.home")
 		router.Get("/apps", controller.Apps).Name("core.workspace.apps.index")

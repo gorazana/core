@@ -59,7 +59,7 @@ func (p *{{.Title}}Provider) Register(app foundation.Application) {
  }
  {{if .Plain}}
  coredatabase.Migrations.Add(registrar, &migrations.Items{App: app})
- coredatabase.Seeders.Add(registrar, coredatabase.Seeder{Seeder: &seeders.Permissions{Definitions: p.Permissions}})
+ coredatabase.Seeders.Add(registrar, &seeders.Permissions{Definitions: p.Permissions})
  {{else}}
  coredatabase.ScopedMigrations.Add(registrar, tenantmigrations.Items())
  coreconsole.Commands.Add(registrar, &console.InstallPermissions{App: app, Definitions: p.Permissions})

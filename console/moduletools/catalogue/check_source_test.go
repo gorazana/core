@@ -105,24 +105,21 @@ func TestSourceChecksRequireDeclaredLicencesAndRefuseSymlinks(t *testing.T) {
 	}
 }
 
-func TestSourceOptionsUseTargetMetadataAndNeverExposeEnvironmentValues(t *testing.T) {
+func TestSourceEnvironmentPrecedenceNeverExposesValuesInDiagnostics(t *testing.T) {
 	root, _ := commandFixture(t)
 	t.Setenv("PAYROLL_REQUIRED", "")
 	t.Setenv("PAYROLL_PROCESS", "synthetic-process-secret")
 	if err := os.WriteFile(filepath.Join(root, ".env"), []byte("PAYROLL_REQUIRED=synthetic-file-secret\nPAYROLL_FILE=present\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(root, "core/module/version.go"), []byte("package module\nconst StarterVersion = \"2027.3.0\"\n"), 0644); err != nil {
-		t.Fatal(err)
-	}
-	options, diagnostics := sourceCheckOptions(root)
-	if len(diagnostics) != 0 || options.StarterVersion != "2027.3.0" || options.EnvironmentKeys["PAYROLL_REQUIRED"] || !options.EnvironmentKeys["PAYROLL_PROCESS"] || !options.EnvironmentKeys["PAYROLL_FILE"] {
-		t.Fatalf("options=%+v diagnostics=%v", options, diagnostics)
+	values, diagnostics := readSourceEnvironment(root)
+	if len(diagnostics) != 0 || values["PAYROLL_REQUIRED"] != "" || values["PAYROLL_PROCESS"] != "synthetic-process-secret" || values["PAYROLL_FILE"] != "present" {
+		t.Fatal("environment precedence changed or produced unexpected diagnostics")
 	}
 	if err := os.WriteFile(filepath.Join(root, ".env"), []byte("PAYROLL_REQUIRED=\"synthetic-secret-unclosed\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	_, diagnostics = sourceCheckOptions(root)
+	_, diagnostics = readSourceEnvironment(root)
 	encoded, _ := json.Marshal(diagnostics)
 	if len(diagnostics) == 0 || strings.Contains(string(encoded), "synthetic-secret") {
 		t.Fatalf("invalid environment was accepted or exposed: %s", encoded)

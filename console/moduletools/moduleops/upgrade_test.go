@@ -123,7 +123,7 @@ func upgradeFixture(t *testing.T) (source, bare, product string) {
 	lock := readLock(t, product)
 	lock.Source = catalogue.LockSource{URL: bare, Ref: "v1.0.0"}
 	writeLock(t, product, lock)
-	if _, err := Add(context.Background(), AddDeps{Root: product, Tools: &fakeTools{}}, AddOptions{Key: "ledger", Apply: true, Today: "2026-11-20"}); err != nil {
+	if _, err := Add(context.Background(), AddDeps{Root: product, Tools: &fakeTools{}}, AddOptions{Key: "ledger", Group: "records", Apply: true, Today: "2026-11-20"}); err != nil {
 		t.Fatal(err)
 	}
 	return source, bare, product
@@ -288,8 +288,8 @@ func TestUpdateRefusesConflictsUnlessMarkersAreAskedFor(t *testing.T) {
 	if !report.Applied || len(tools.calls) != 0 || !strings.Contains(strings.ReplaceAll(readme, "\r\n", "\n"), markerLocal+"\n") || !strings.Contains(readme, "Intro from upstream.") {
 		t.Fatalf("report = %+v, calls %v, README:\n%s", report, tools.calls, readme)
 	}
-	if readLock(t, product).Modules["ledger"].Version != "1.2.0" {
-		t.Fatal("the lock does not record the new baseline")
+	if readLock(t, product).Modules["ledger"].Version != "1.0.0" {
+		t.Fatal("the lock changed version before a successful observation")
 	}
 	status, err := Status(ctx, product, StatusOptions{})
 	if err != nil || strings.Join(status.Modules[1].Pending, ",") != "README.md" {
@@ -395,7 +395,7 @@ func TestUpdateRefusesBaseModulesAndAnUnknownBaseline(t *testing.T) {
 // whatever the map order, and module:docs --check reports a stale page.
 func TestModulesDocIsDeterministicAndCheckable(t *testing.T) {
 	product := newProduct(t, productPath, fixtureModules...)
-	manifest := manifestFor(fixtureModules[1])
+	manifest := manifestFor(t, fixtureModules[1])
 	manifest.Licences = []string{"data/LICENSE", "data/NOTICE.md"}
 	encoded, err := json.MarshalIndent(manifest, "", "  ")
 	if err != nil {
@@ -456,7 +456,7 @@ func TestUpdateRecordsWhatTheNewVersionNoLongerRegisters(t *testing.T) {
 		t.Fatal(err)
 	}
 	manifest["version"] = "2.0.0"
-	manifest["tables"] = map[string]any{"landlord": []string{}, "tenant": []string{"ledger_accounts"}}
+	manifest["storage"] = map[string]any{"scoped": []string{"ledger_accounts"}}
 	encoded, _ := json.MarshalIndent(manifest, "", "  ")
 	writeFile(t, source, ledger+"/module.json", append(encoded, '\n'))
 	release(t, source, bare, "v2.0.0")
@@ -485,7 +485,7 @@ func TestUpdateFromALocalCheckoutFindsItsBaseline(t *testing.T) {
 	first := git(t, source, "rev-parse", "HEAD")
 	product := newProduct(t, productPath, fixtureModules[0])
 	ctx := context.Background()
-	if _, err := Add(ctx, AddDeps{Root: product, Tools: &fakeTools{}}, AddOptions{Key: "notes", From: source, Apply: true, Today: "2026-11-20"}); err != nil {
+	if _, err := Add(ctx, AddDeps{Root: product, Tools: &fakeTools{}}, AddOptions{Key: "notes", Group: "content", From: source, Apply: true, Today: "2026-11-20"}); err != nil {
 		t.Fatal(err)
 	}
 	if got := readLock(t, product).Modules["notes"].Source; got != (catalogue.LockSource{URL: source, Ref: first, Commit: first}) {
@@ -536,7 +536,7 @@ func TestBaselineAcceptsTheUnformattedRenameOfAModule(t *testing.T) {
 	lock.Source = catalogue.LockSource{URL: bare, Ref: "v1.0.0"}
 	writeLock(t, product, lock)
 	ctx := context.Background()
-	if _, err := Add(ctx, AddDeps{Root: product, Tools: &fakeTools{}}, AddOptions{Key: "ledger", Apply: true, Today: "2026-11-20"}); err != nil {
+	if _, err := Add(ctx, AddDeps{Root: product, Tools: &fakeTools{}}, AddOptions{Key: "ledger", Group: "records", Apply: true, Today: "2026-11-20"}); err != nil {
 		t.Fatal(err)
 	}
 	renamed := strings.Replace(raw, "zz.test/starter", productPath, 1)
@@ -635,7 +635,7 @@ func TestPendingRecordIsJournaledAndCheckedAgainstTheLock(t *testing.T) {
 	// A stale record (written by hand here) is refused by --continue.
 	writeFile(t, product, pendingUpdates+"/ledger.json", []byte(`{"key": "ledger", "from": "1.0.0", "to": "1.1.0", "conflicts": [], "seeders": []}`))
 	tools := &fakeTools{}
-	if _, err := Update(context.Background(), UpdateDeps{Root: product, Tools: tools}, UpdateOptions{Keys: []string{"ledger"}, Continue: true, Apply: true}); err == nil || !strings.Contains(err.Error(), "did not complete") {
+	if _, err := Update(context.Background(), UpdateDeps{Root: product, Tools: tools}, UpdateOptions{Keys: []string{"ledger"}, Continue: true, Apply: true}); err == nil || !strings.Contains(err.Error(), "lacks the installed version's observation history") {
 		t.Fatalf("stale record: %v", err)
 	}
 	if len(tools.calls) != 0 {
@@ -718,7 +718,7 @@ func TestAddFromAModuleFolderRecordsNoSource(t *testing.T) {
 func TestMarkersRunVerifiesCleanModulesOnContinue(t *testing.T) {
 	source, bare, product := upgradeFixture(t)
 	ctx := context.Background()
-	if _, err := Add(ctx, AddDeps{Root: product, Tools: &fakeTools{}}, AddOptions{Key: "notes", Apply: true, Today: "2026-11-20"}); err != nil {
+	if _, err := Add(ctx, AddDeps{Root: product, Tools: &fakeTools{}}, AddOptions{Key: "notes", Group: "content", Apply: true, Today: "2026-11-20"}); err != nil {
 		t.Fatal(err)
 	}
 	ledger, installed := "catalogue/records/ledger", "modules/records/ledger"

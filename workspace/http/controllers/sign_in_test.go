@@ -44,8 +44,13 @@ func signInApplication(t *testing.T, path, method string, exposed, finalized boo
 	t.Cleanup(func() { framework.App = previous })
 	app.Instance(binding.Log, &signInLog{})
 	app.Instance(contracts.CurrentIdentityBinding, signedOutIdentity{})
-	r := module.NewRegistry(module.New([]byte(`{"schema":2,"key":"access","package":"example.test/access","version":"1.0.0","core":"^0.8","title":"access.title","summary":"access.summary"}`)))
+	core := module.New([]byte(`{"schema":2,"key":"core","package":"github.com/gorazana/core","version":"` + module.CoreVersion + `","core":"^` + module.CoreVersion + `","title":"Core","summary":"Core fixture"}`))
+	r := module.NewRegistry(core, module.New([]byte(`{"schema":2,"key":"access","package":"example.test/access","version":"1.0.0","core":"^0.8","title":"access.title","summary":"access.summary"}`)))
 	module.Bind(app, r)
+	r.Providers(app.MakeConfig())
+	if err := r.Err(); err != nil {
+		t.Fatal(err)
+	}
 	router := &signInRouter{}
 	app.Instance(binding.Route, router)
 	registrar := module.For(app, "access")

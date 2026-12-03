@@ -451,7 +451,7 @@ func (a *audit) portSettingsBoundaryField(f *sourceFile, ts *ast.TypeSpec, field
 }
 
 func (a *audit) portSettingsBoundaryMethod(f *sourceFile, decl *ast.FuncDecl) bool {
-	if f.pkg.PkgPath != a.modulePath+"/contracts/settings" || f.pkg.TypesInfo == nil || decl.Name.Name != "Decode" {
+	if f.pkg.PkgPath != a.modulePath+"/contracts/settings" || f.pkg.TypesInfo == nil || (decl.Name.Name != "Decode" && decl.Name.Name != "Length") {
 		return false
 	}
 	fn, ok := f.pkg.TypesInfo.Defs[decl.Name].(*types.Func)
@@ -459,6 +459,13 @@ func (a *audit) portSettingsBoundaryMethod(f *sourceFile, decl *ast.FuncDecl) bo
 		return false
 	}
 	sig := fn.Type().(*types.Signature)
+	if decl.Name.Name == "Length" {
+		// ADR-22 R27.8 admits only the declared pure string-bound validator.
+		return sig.Recv() == nil && sig.TypeParams().Len() == 0 && !sig.Variadic() &&
+			sig.Params().Len() == 2 && types.Identical(sig.Params().At(0).Type(), types.Typ[types.Int]) &&
+			types.Identical(sig.Params().At(1).Type(), types.Typ[types.Int]) && sig.Results().Len() == 1 &&
+			portBoundarySignature(sig.Results().At(0).Type(), []types.Type{types.Universe.Lookup("any").Type()}, types.Universe.Lookup("error").Type())
+	}
 	if sig.Recv() == nil || sig.TypeParams().Len() != 0 || sig.RecvTypeParams().Len() != 0 {
 		return false
 	}

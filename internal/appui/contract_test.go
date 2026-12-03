@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -135,7 +136,7 @@ func TestUsePreservesEvolvingModuleTypeScriptPaths(t *testing.T) {
 	writeFixture(t, root, "tsconfig.json", string(raw))
 	count := len(calls)
 	result, err := Use(context.Background(), options)
-	if err != nil || result.Changed || len(calls) != count {
+	if err != nil || result.Changed || !slices.Equal(calls[count:], coreLookupCommands()) {
 		t.Fatalf("normal module paths invalidated UI selection: %+v %v", result, err)
 	}
 	compiler["types"] = []any{"node"}

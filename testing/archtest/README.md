@@ -126,6 +126,12 @@ signatures, pointer receivers and similarly named packages gain no exemption.
 Other untyped fields and recursive uses of these types still fail. The existing
 `Definition.Default` exception and port-interface checks are unchanged.
 
+ADR-22 R27.8 also permits the exact free function
+`contracts/settings.Length(min, max int) func(value any) error`. It must be
+nongeneric and nonvariadic, with two built-in `int` inputs and one unnamed
+`func(any) error` result. Methods, named callback types, other packages and changed
+signatures receive no exemption; `interface{}` remains identical to `any`.
+
 C-6 exempts an engine catalogue reference only in the single `SELECT` statement
 specified by ADR-22 R22: `sqlite_schema`, or a table qualified with `pg_catalog`
 or `information_schema`, and no `INSERT`, `UPDATE`, `DELETE`, `CREATE`, `ALTER`,

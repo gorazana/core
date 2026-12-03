@@ -40,11 +40,10 @@ func (app failingFeatureApp) Make(key any) (any, error) {
 func featureApplication(t *testing.T, defaultValue bool) foundation.Application {
 	t.Helper()
 	app := fakes.App(t)
+	r := module.NewRegistry()
+	module.Bind(app, r)
+	r.Providers(app.MakeConfig())
 	entitlement.Features.Add(module.For(app, "core"), entitlement.Feature{Key: "core.testing", Default: defaultValue})
-	r, err := module.Of(app)
-	if err != nil {
-		t.Fatal(err)
-	}
 	if err := r.Finalize(); err != nil {
 		t.Fatal(err)
 	}
@@ -107,8 +106,16 @@ func TestFeatureResolutionFailsClosedForInvalidApplicationBindings(t *testing.T)
 
 func TestFeatureDefaultsRequireFinalizedApplicationRegistry(t *testing.T) {
 	app := fakes.App(t)
+	r := module.NewRegistry()
+	module.Bind(app, r)
+	r.Providers(app.MakeConfig())
 	entitlement.Features.Add(module.For(app, "core"), entitlement.Feature{Key: "core.testing", Default: true})
+	if err := r.Err(); err != nil {
+		t.Fatal(err)
+	}
 	if allowed, err := featureAllowed(app, t.Context(), "core.testing"); allowed || errs.KindOf(err) != errs.Unavailable {
 		t.Fatalf("unfinalized feature = %v, %v", allowed, err)
+	} else if !errs.Is(err, "core.modules.unavailable") {
+		t.Fatalf("unfinalized registry error = %v", err)
 	}
 }

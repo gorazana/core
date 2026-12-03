@@ -35,7 +35,7 @@ func Run(ctx context.Context, opts Options) error {
 	if err != nil {
 		return err
 	}
-	return upgrade(ctx, opts, services{env.resolve, env.run, changelog})
+	return upgrade(ctx, opts, services{env.observe, env.resolve, env.run, changelog})
 }
 func upgrade(ctx context.Context, o Options, s services) error {
 	root, err := filepath.Abs(o.Root)
@@ -155,7 +155,21 @@ func upgrade(ctx context.Context, o Options, s services) error {
 	if err != nil {
 		return err
 	}
-	p, err := prepare(ctx, root, base, old, next, conflicts.Files)
+	startsObservations := semver.Compare(current.version, "v0.8.0") < 0 && semver.Compare(target.version, "v0.8.0") >= 0
+	incoming := next
+	exact := ""
+	if startsObservations && len(lock.Retired)+len(lock.Purged) > 0 {
+		// The release publishes an empty initial template. Existing installations
+		// must compose their own retained and purged storage from the lock.
+		retained, err := catalogue.RenderRetired(lock)
+		if err != nil {
+			return err
+		}
+		incoming = maps.Clone(next)
+		exact = catalogue.RetiredSourcePath
+		incoming[exact] = retained
+	}
+	p, err := prepare(ctx, root, base, old, incoming, conflicts.Files, exact)
 	if err != nil {
 		return err
 	}
@@ -215,6 +229,18 @@ func upgrade(ctx context.Context, o Options, s services) error {
 	}
 	if err = verifyDependencies(root, target, pins); err != nil {
 		return rollback(err)
+	}
+	// The first release with registry observations backfills every installed
+	// entry from the upgraded app before committing the release or migrating.
+	if len(lock.Modules) > 0 && startsObservations {
+		observations, err := s.observe(ctx, root)
+		if err != nil {
+			return rollback(err)
+		}
+		lock, err = lock.Capture(slices.Sorted(maps.Keys(lock.Modules)), observations)
+		if err != nil {
+			return rollback(err)
+		}
 	}
 	lock.Publication = corepublication.Record(target.version, next)
 	lock.Publication.Pending = "types"

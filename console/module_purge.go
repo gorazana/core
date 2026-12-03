@@ -18,6 +18,7 @@ import (
 	"github.com/gorazana/core/console/moduletools/catalogue"
 	"github.com/gorazana/core/console/moduletools/purge"
 	corecontracts "github.com/gorazana/core/contracts"
+	"github.com/gorazana/core/contracts/tenancy"
 	"github.com/gorazana/core/facades"
 	"github.com/gorazana/core/module"
 )
@@ -69,30 +70,42 @@ func (*ModulePurge) Handle(ctx console.Context) error {
 	})
 }
 
-// PurgeDependencies resolves the ports from the booted application. Tenancy
-// and Access are kernel modules; Backup is optional and filtered explicitly.
+// PurgeDependencies resolves only the booted application's explicit registry
+// and ports. An installed store owner must supply its purge capability; a
+// failed or mistyped binding never falls back to single-store deletion.
 func PurgeDependencies(root string) (purge.Dependencies, error) {
+	registry, lock, selection, err := readPurgeInputs(root)
+	if err != nil {
+		return purge.Dependencies{}, err
+	}
 	deps := purge.Dependencies{
 		Environment: facades.Config().GetString("app.env"),
-		Target:      PurgeTarget,
-		Leftover:    LeftoverTarget,
-		Landlord:    landlordPurge{},
-		LandlordPermissions: purge.Permissions{
-			Prunable: authz.PrunablePermissions,
-			Prune:    authz.PrunePermissions,
+		Target: func(key string) (purge.Target, bool, error) {
+			return purgeTarget(registry, lock, selection, key, false)
 		},
-		Retire: func(key string) (string, error) { return retirePurged(root, key) },
+		Leftover: func(key string) (purge.Target, bool, error) {
+			return purgeTarget(registry, lock, selection, key, true)
+		},
+		Landlord: landlordPurge{}, Modules: registry.Modules(),
+		LandlordPermissions: purge.Permissions{Prunable: authz.PrunablePermissions, Prune: authz.PrunePermissions},
+		Retire:              func(key string) (string, error) { return retirePurged(root, key) },
 	}
-	handlers, err := module.Current().PurgeHandlerList()
-	if err != nil {
-		return deps, err
+	bound := slices.ContainsFunc(facades.App().Bindings(), func(key any) bool { return key == tenancy.StorePurgesBinding })
+	storeOwner := false
+	for _, installed := range registry.Modules() {
+		_, ownsStores := installed.(module.StoreInspection)
+		storeOwner = storeOwner || ownsStores
+		for _, provided := range installed.Manifest().Provides {
+			storeOwner = storeOwner || provided.Capability == tenancy.StorePurgesBinding
+		}
 	}
-	deps.Handlers = handlers
-	tenants, err := facades.Resolve[corecontracts.TenantModulePurges](corecontracts.TenantModulePurgesBinding)
-	if err != nil {
-		return deps, fmt.Errorf("tenancy's purge capability is unavailable: %w", err)
+	if bound || storeOwner {
+		stores, err := facades.Resolve[tenancy.StorePurges](tenancy.StorePurgesBinding)
+		if err != nil {
+			return deps, fmt.Errorf("the store owner's purge capability is unavailable: %w", err)
+		}
+		deps.Tenants = stores
 	}
-	deps.Tenants = tenants
 	if installer, err := facades.Resolve[corecontracts.TenantPermissionInstaller](corecontracts.TenantPermissionsBinding); err == nil {
 		deps.TenantPermissions = &purge.Permissions{Prunable: installer.Prunable, Prune: installer.Prune}
 	}
@@ -102,85 +115,23 @@ func PurgeDependencies(root string) (purge.Dependencies, error) {
 	return deps, nil
 }
 
-// RetiredPurgeTarget describes a removed module from its retired record,
-// including every registry name module:remove recorded (owner decision P4),
-// so rows stored under names outside "<key>." are purged too.
-func RetiredPurgeTarget(item module.RetiredModule) purge.Target {
-	return purge.Target{Key: item.Key, LandlordTables: item.Tables.Landlord, TenantTables: item.Tables.Tenant,
-		LandlordMigrations: item.Migrations.Landlord, TenantMigrations: item.Migrations.Tenant, Names: slices.Clone(item.Names), Leftover: item.Leftover}
-}
-
-// LeftoverTarget describes only what an earlier version of an installed
-// module left (module:purge <key> --leftover).
+// LeftoverTarget describes only a recorded earlier version of an installed module.
 func LeftoverTarget(key string) (purge.Target, bool, error) {
-	retired, err := module.Current().RetiredModuleList()
+	registry, lock, selection, err := readPurgeInputs(path.Base())
 	if err != nil {
 		return purge.Target{}, false, err
 	}
-	for _, item := range retired {
-		if item.Key == key && item.Leftover {
-			return RetiredPurgeTarget(item), true, nil
-		}
-	}
-	return purge.Target{}, false, nil
+	return purgeTarget(registry, lock, selection, key, true)
 }
 
-// PurgeTarget describes what a module owns: from the live registry when it
-// is installed, from its retired record when it was removed.
+// PurgeTarget reads installed names from the finalized live registry and removed
+// names from the lock. Storage must agree with the booted retained-data input.
 func PurgeTarget(key string) (purge.Target, bool, error) {
-	registry := module.Current()
-	retired, err := registry.RetiredModuleList()
+	registry, lock, selection, err := readPurgeInputs(path.Base())
 	if err != nil {
 		return purge.Target{}, false, err
 	}
-	var left *module.RetiredModule
-	for _, item := range retired {
-		if item.Key == key && item.Leftover {
-			left = &item
-		} else if item.Key == key {
-			return RetiredPurgeTarget(item), true, nil
-		}
-	}
-	snapshot, err := registry.Snapshot()
-	if err != nil {
-		return purge.Target{}, false, err
-	}
-	for _, item := range snapshot {
-		if item.Key != key || key == "core" {
-			continue
-		}
-		target := purge.Target{Key: key, Installed: true, LandlordTables: slices.Clone(item.Metadata.LandlordTables)}
-		for _, migration := range item.Migrations {
-			target.LandlordMigrations = append(target.LandlordMigrations, migration.Signature)
-		}
-		for _, migration := range item.TenantMigrations {
-			target.TenantMigrations = append(target.TenantMigrations, migration.Signature)
-			for _, table := range migration.Tables {
-				target.TenantTables = append(target.TenantTables, table.Name)
-			}
-		}
-		if target.Names, err = registry.RegisteredNames(key); err != nil {
-			return purge.Target{}, false, err
-		}
-		if left != nil {
-			// Purging the module also purges what its earlier version left.
-			target.LandlordTables = append(target.LandlordTables, left.Tables.Landlord...)
-			target.TenantTables = append(target.TenantTables, left.Tables.Tenant...)
-			target.LandlordMigrations = append(target.LandlordMigrations, left.Migrations.Landlord...)
-			target.TenantMigrations = append(target.TenantMigrations, left.Migrations.Tenant...)
-			target.Names = append(target.Names, left.Names...)
-		}
-		for _, provider := range item.Providers {
-			target.ProvidesBackups = target.ProvidesBackups || slices.Contains(provider.Bindings, corecontracts.TenantBackupsBinding)
-		}
-		for _, other := range registry.ModuleList() {
-			if other.Key != key && slices.Contains(other.Requires, key) {
-				target.Dependents = append(target.Dependents, other.Key)
-			}
-		}
-		return target, true, nil
-	}
-	return purge.Target{}, false, nil
+	return purgeTarget(registry, lock, selection, key, false)
 }
 
 // landlordPurge works on the central database through Goravel's schema and

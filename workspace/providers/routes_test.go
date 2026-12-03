@@ -66,8 +66,10 @@ type workspacePreferences struct{ contracts.WorkspacePreferences }
 func workspaceApplication(t *testing.T) (foundation.Application, *module.Registry, *workspaceRouter) {
 	t.Helper()
 	app := fakes.App(t)
-	r, err := module.Of(app)
-	if err != nil {
+	r := module.NewRegistry()
+	module.Bind(app, r)
+	r.Providers(app.MakeConfig())
+	if err := r.Err(); err != nil {
 		t.Fatal(err)
 	}
 	router := &workspaceRouter{}

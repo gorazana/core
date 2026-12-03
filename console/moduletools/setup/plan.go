@@ -139,7 +139,7 @@ func BuildPlan(a Answers, f Facts) []Action {
 		plan = append(plan, Action{Kind: ActionForgetSeed, Title: text("app.forget"), Env: forgetSeed, Rerun: wizard})
 	}
 	// Demo data is synthetic, never part of db:seed, and only with --demo.
-	if a.Tenant && (a.Modules.DemoRequested || len(a.Modules.Demo) > 0) {
+	if a.Tenant && a.Modules.DemoRequested {
 		command(text("app.demo", a.TenantDomain), true, "demo:seed", "--organisation="+strings.ToLower(a.TenantDomain), "--size=small")
 	}
 	return plan

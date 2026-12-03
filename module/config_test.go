@@ -28,6 +28,15 @@ func ownedConfigModule(t *testing.T, owner string, providers ...foundation.Servi
 
 func ownedConfigApp(t *testing.T, modules ...module.Module) (foundation.Application, config.Config, *module.Registry) {
 	t.Helper()
+	// Every nonempty test composition supplies Core metadata. A test may
+	// provide its own Core provider to exercise Core's configuration rights.
+	hasCore := false
+	for _, installed := range modules {
+		hasCore = hasCore || installed.Manifest().Key == "core"
+	}
+	if !hasCore {
+		modules = append([]module.Module{ownedConfigModule(t, "core")}, modules...)
+	}
 	t.Setenv("APP_KEY", "0123456789abcdef0123456789abcdef")
 	cfg := frameworkconfig.NewApplication(filepath.Join(t.TempDir(), "missing.env"))
 	app := fakes.App(t)
