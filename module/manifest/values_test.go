@@ -14,7 +14,7 @@ func TestModuleKeyBoundaries(t *testing.T) {
 		valid bool
 	}{
 		{"a", false}, {"ab", true}, {strings.Repeat("a", 32), true}, {strings.Repeat("a", 33), false},
-		{"core", true}, {"sample_2", true}, {"Sample", false}, {"2sample", false},
+		{"core", false}, {"sample_2", true}, {"Sample", false}, {"2sample", false},
 		{"sample-key", false}, {"sample.key", false}, {"sample/other", false}, {" sample", false},
 	} {
 		t.Run(tc.key, func(t *testing.T) {

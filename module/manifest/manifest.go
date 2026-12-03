@@ -2,6 +2,9 @@ package manifest
 
 import "encoding/json"
 
+// CorePackage is the package path of the only manifest whose key is "core".
+const CorePackage = "github.com/gorazana/core"
+
 // Manifest describes a module without loading it. Optional declarations may be
 // omitted; their zero values mean no declaration, not a deployment default.
 type Manifest struct {
