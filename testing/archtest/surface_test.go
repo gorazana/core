@@ -82,14 +82,15 @@ func Get() record { return record{} }
 
 func TestProtocolInventoryUsesTypedConstantsAndActualTableDeclarations(t *testing.T) {
 	a := parseFixture(t, map[string]string{
-		"contracts/tables.go": `package contracts
-type TenantTableDefinition struct { Name string }
+		"database/migration.go": `package database
+import("context";"github.com/goravel/framework/contracts/database/schema")
+type ScopedMigration struct { Signature string; Up func(context.Context,schema.Schema)error }
 `,
-		"database/migrations/tables.go": `package migrations
-import "github.com/gorazana/core/contracts"
+		"providers/tables.go": `package providers
+import("context";"github.com/goravel/framework/contracts/database/schema";db "github.com/gorazana/core/database")
 const prefix = "core_"
 const tableName = prefix + "items"
-var Tables = []contracts.TenantTableDefinition{{Name: tableName}}
+var Migrations = []db.ScopedMigration{{Signature:"create_items", Up:func(ctx context.Context,s schema.Schema)error{return s.Create(tableName,nil)}}}
 `,
 		"jobs/jobs.go": `package jobs
 const prefix = "core."
@@ -127,5 +128,32 @@ func encodeSchema(value string) string { return "changed" }
 	}
 	if !strings.Contains(old, `"version":2`) {
 		t.Fatal("UI wire fixture is absent from schema snapshot")
+	}
+}
+
+func TestSurfaceFinalMigrationExcludesLookalikesAndRetiredMetadata(t *testing.T) {
+	a := parseFixture(t, map[string]string{
+		"database/migration.go": `package database
+import("context";"github.com/goravel/framework/contracts/database/schema")
+type ScopedMigration struct{Signature string;Up func(context.Context,schema.Schema)error}
+`,
+		"providers/items.go": `package providers
+import("context";"github.com/goravel/framework/contracts/database/schema";"github.com/gorazana/core/database")
+type unrelated struct{}
+func(unrelated)Create(string){}
+type ScopedMigration struct{Up func()}
+type TenantTableDefinition struct{Name string}
+var old=TenantTableDefinition{Name:"retired_metadata"}
+var lookalike=ScopedMigration{Up:func(){unrelated{}.Create("lookalike_table")}}
+var final=database.ScopedMigration{Signature:"items",Up:func(ctx context.Context,s schema.Schema)error{
+ unrelated{}.Create("unrelated_method")
+ _="CREATE TABLE core_raw (id integer)"
+ return s.Create("core_items",nil)
+}}
+`,
+	}, true)
+	got := surfaceInventory(a)["tables.txt"]
+	if got != "core_items\ncore_raw\n" {
+		t.Fatalf("migration inventory includes unrelated or retired declarations: %q", got)
 	}
 }

@@ -17,15 +17,15 @@ func TestPackageRulesDetectViolations(t *testing.T) {
 	for _, tt := range []struct{ rule, name, bad, good, manifest string }{
 		{"P-1", "providers/ports.go", `package providers; import _ "github.com/gorazana/other/usecases"`, `package providers; import _ "github.com/gorazana/other/contracts"`, ""},
 		{"P-2", "domain/model.go", `package domain; import _ "example.com/sample/usecases"`, `package domain; import _ "time"`, ""},
-		{"P-3", "providers/permission.go", `package providers; import "github.com/gorazana/core/contracts"; var P = contracts.PermissionDefinition{Name:"foreign.read"}`, `package providers; import "github.com/gorazana/core/contracts"; var P = contracts.PermissionDefinition{Name:"sample.read"}`, ""},
-		{"P-3", "providers/routes.go", `package providers; import "github.com/gorazana/core/module"; var R=module.UIRoute{Key:"auth.login",Name:"foreign.login"}`, `package providers; import "github.com/gorazana/core/module"; var R=module.UIRoute{Key:"auth.login",Name:"sample.login"}`, ""},
+		{"P-3", "providers/permission.go", `package providers; import "github.com/gorazana/core/contracts/security"; var P = security.Permission{Name:"foreign.read"}`, `package providers; import "github.com/gorazana/core/contracts/security"; var P = security.Permission{Name:"sample.read"}`, ""},
+		{"P-3", "providers/routes.go", `package providers; import "github.com/gorazana/core/ui"; var R=ui.RouteKey{Key:"auth.login",Route:"foreign.login"}`, `package providers; import "github.com/gorazana/core/ui"; var R=ui.RouteKey{Key:"auth.login",Route:"sample.login"}`, ""},
 		{"P-3", "providers/source.go", `package providers;import "github.com/gorazana/core/contracts";var S=contracts.ReadSourceSchema{SourceID:"foreign.items"}`, `package providers;import "github.com/gorazana/core/contracts";var S=contracts.ReadSourceSchema{SourceID:"sample.items"}`, ""},
-		{"P-4", "providers/provider.go", `package providers; import "github.com/goravel/framework/contracts/binding"; type Provider struct{}; func (Provider) Relationship() binding.Relationship { return binding.Relationship{Bindings:[]string{"sample.other"}} }`, `package providers; import "github.com/goravel/framework/contracts/binding"; type Provider struct{}; func (Provider) Relationship() binding.Relationship { return binding.Relationship{Bindings:[]string{"sample.store"}} }`, `{"schema":2,"key":"sample","provides":[{"capability":"sample.store","version":"1.0"}],"requires":[]}`},
-		{"P-5", "domain/item.go", `package domain; type Item struct { TenantID uint64 }; func(Item) TableName() string { return "sample_items" }`, `package domain; import "github.com/gorazana/core/database"; type Item struct { database.Owned }; func(Item) TableName() string { return "sample_items" }`, `{"schema":2,"key":"sample","provides":[],"requires":[],"storage":{"scoped":["sample_items"]}}`},
+		{"P-4", "providers/provider.go", `package providers; import("github.com/goravel/framework/contracts/binding";"github.com/gorazana/core/module"); type Provider struct{}; func (Provider) Relationship() binding.Relationship { return binding.Relationship{Bindings:[]string{"sample.other"}} };var Module=module.New(raw,Provider{})`, `package providers; import("github.com/goravel/framework/contracts/binding";"github.com/gorazana/core/module"); type Provider struct{}; func (Provider) Relationship() binding.Relationship { return binding.Relationship{Bindings:[]string{"sample.store"}} };var Module=module.New(raw,Provider{})`, packageSchema2(`,"provides":[{"capability":"sample.store","version":"1.0"}]`)},
+		{"P-5", "domain/item.go", `package domain; type Item struct { TenantID uint64 }; func(Item) TableName() string { return "sample_items" }`, `package domain; import "github.com/gorazana/core/database"; type Item struct { database.Owned }; func(Item) TableName() string { return "sample_items" }`, packageSchema2(`,"storage":{"scoped":["sample_items"]}`)},
 		{"P-6", "providers/events.go", `package providers; import "github.com/gorazana/core/events"; type Payload struct{}; func Register(){events.Catalogue.Add(r,events.Definition{Name:"sample.created",Payload:Payload{}})}; var E = events.Event{Name:"sample.missing",Payload:Payload{}}`, `package providers; import "github.com/gorazana/core/events"; type Payload struct{}; func Register(){events.Catalogue.Add(r,events.Definition{Name:"sample.created",Payload:Payload{}})}; var E = events.Event{Name:"sample.created",Payload:Payload{}}`, ""},
 		{"P-7", "providers/bench.go", `package providers; import _ "github.com/gorazana/core/testing/bench"`, `package providers; import _ "github.com/gorazana/core/module"`, ""},
 		{"P-8", "usecases/load.go", `package usecases; import _ "github.com/goravel/framework/facades"`, `package usecases; import _ "context"`, ""},
-		{"P-9", "providers/permissions.go", `package providers; import "github.com/gorazana/core/contracts"; var P = contracts.PermissionDefinition{Name:"sample.read"}`, `package providers; var P = "sample.read"`, ""},
+		{"P-9", "providers/permissions.go", `package providers; import "github.com/gorazana/core/contracts/security"; var P = security.Permission{Name:"sample.read"}`, `package providers; var P = "sample.read"`, ""},
 	} {
 		t.Run(tt.rule, func(t *testing.T) {
 			for _, valid := range []bool{false, true} {
@@ -54,7 +54,7 @@ func TestPackageScopedQueryMustOriginateFromScoped(t *testing.T) {
 			query = `db, _ := database.Scoped(ctx); db.Table("sample_items").Get(&rows)`
 		}
 		a := packageRulesFixture(t, map[string]string{
-			"module.json":       `{"schema":2,"key":"sample","storage":{"scoped":["sample_items"]}}`,
+			"module.json":       packageSchema2(`,"storage":{"scoped":["sample_items"]}`),
 			"database/query.go": `package database; import("github.com/gorazana/core/database"; "github.com/goravel/framework/facades"); func Read(ctx context.Context) { var rows []int; ` + query + ` }`,
 		})
 		a.checkPackage()
@@ -65,7 +65,7 @@ func TestPackageScopedQueryMustOriginateFromScoped(t *testing.T) {
 }
 
 func TestPackageDynamicRelationshipNeedsRuntimeProof(t *testing.T) {
-	a := packageRulesFixture(t, map[string]string{"providers/provider.go": `package providers; import "github.com/goravel/framework/contracts/binding"; type Provider struct{}; func (Provider) Relationship() binding.Relationship { return buildRelationship() }`})
+	a := packageRulesFixture(t, map[string]string{"providers/provider.go": `package providers; import("github.com/goravel/framework/contracts/binding";"github.com/gorazana/core/module"); type Provider struct{}; func (Provider) Relationship() binding.Relationship { return buildRelationship() };var Module=module.New(raw,Provider{})`})
 	a.checkPackage()
 	if !packageHasRule(a, "P-4") {
 		t.Fatal("computed relationship was silently accepted")
@@ -74,13 +74,13 @@ func TestPackageDynamicRelationshipNeedsRuntimeProof(t *testing.T) {
 
 func TestPackagePermissionRequiresNonOptionalSecurityPort(t *testing.T) {
 	for _, required := range []bool{false, true} {
-		req := `{"capability":"security.permissions","optional":true}`
+		req := `{"capability":"security.permissions","range":"^1","optional":true}`
 		if required {
 			req = `{"capability":"security.permissions","range":"^1"}`
 		}
 		a := packageRulesFixture(t, map[string]string{
-			"module.json": `{"schema":2,"key":"sample","permissions":["sample.read"],"requires":[` + req + `]}`,
-			"sample.go":   `package sample`,
+			"module.json": packageSchema2(`,"requires":[` + req + `]`),
+			"sample.go":   `package sample; import "github.com/gorazana/core/contracts/security"; var P=security.Permission{Name:"sample.read"}`,
 		})
 		a.checkPackage()
 		if got := packageHasRule(a, "P-9"); got == required {
@@ -123,9 +123,9 @@ func TestPackageTableOwnershipAndMigrationParity(t *testing.T) {
 		{"sample_items", false, false}, {"sample_other", false, true}, {"foreign_items", true, true},
 	} {
 		a := packageRulesFixture(t, map[string]string{
-			"module.json":                         `{"schema":2,"key":"sample","storage":{"scoped":["sample_items"]}}`,
-			"database/migrations/scoped/items.go": `package scoped; import "github.com/goravel/framework/facades"; type Items struct{};func(Items) Up() { facades.Schema().Create("` + tt.table + `",nil) }`,
-			"providers/migrations.go":             `package providers;import("github.com/gorazana/core/database";"example.com/sample/database/migrations/scoped");func Register(){database.ScopedMigrations.Add(r,scoped.Items{})}`,
+			"module.json":                         packageSchema2(`,"storage":{"scoped":["sample_items"]}`),
+			"database/migrations/scoped/items.go": `package scoped; import("context";"github.com/goravel/framework/contracts/database/schema");func Up(ctx context.Context,s schema.Schema)error{return s.Create("` + tt.table + `",nil)}`,
+			"providers/migrations.go":             `package providers;import("github.com/gorazana/core/database";"example.com/sample/database/migrations/scoped");func Register(){database.ScopedMigrations.Add(r,database.ScopedMigration{Signature:"create_items",Up:scoped.Up})}`,
 		})
 		a.checkPackage()
 		if packageHasRule(a, "P-3") != tt.nameRule || packageHasRule(a, "P-4") != tt.parityRule {
@@ -152,12 +152,12 @@ func TestPackageLayersRejectImportOfOwnRoot(t *testing.T) {
 	}
 }
 
-func TestPackageLegacyPermissionElidedLiteral(t *testing.T) {
+func TestPackagePermissionElidedLiteral(t *testing.T) {
 	for _, name := range []string{"foreign.read", "sample.read"} {
 		a := parseFixture(t, map[string]string{
-			"module.json":              `{"key":"sample","provides":[],"requires":[]}`,
-			"contracts/permission.go":  `package contracts;type PermissionDefinition struct{Name string;Module string;Description string}`,
-			"providers/permissions.go": `package providers;import "github.com/gorazana/core/contracts";var Permissions=[]contracts.PermissionDefinition{{Name:"` + name + `"}}`,
+			"module.json":                      packageSchema2(""),
+			"contracts/security/permission.go": `package security;type Permission struct{Name string;Label string;Installation bool}`,
+			"providers/permissions.go":         `package providers;import "github.com/gorazana/core/contracts/security";var Permissions=[]security.Permission{{Name:"` + name + `"}}`,
 		}, true)
 		a.core = false
 		a.modulePath = "example.test/sample"
@@ -171,9 +171,9 @@ func TestPackageLegacyPermissionElidedLiteral(t *testing.T) {
 	}
 }
 
-func TestPackageLegacyListenerTypesAreChecked(t *testing.T) {
+func TestPackageListenerEventsAreChecked(t *testing.T) {
 	for _, event := range []string{"sample.unknown", "*.record.created"} {
-		a := packageRulesFixture(t, map[string]string{"providers/events.go": `package providers;import "github.com/gorazana/core/contracts";var Listener=contracts.EventSubscriber{Key:"sample.listen",Types:[]string{"` + event + `"}}`})
+		a := packageRulesFixture(t, map[string]string{"providers/events.go": `package providers;import "github.com/gorazana/core/events";var Listener=events.Listener{Name:"sample.listen",Events:[]string{"` + event + `"}}`})
 		a.checkPackage()
 		if got := packageHasRule(a, "P-6"); got != (event == "sample.unknown") {
 			t.Fatalf("event=%s findings=%+v", event, a.findings)
@@ -197,11 +197,11 @@ func TestPackageTenantDTOIsNotAnORMModel(t *testing.T) {
 
 func TestPackageRegisteredDefinitionFieldNames(t *testing.T) {
 	for _, declaration := range []string{
-		`jobs := contracts.JobDefinition{Type:"sample.run"}; _ = jobs`,
+		`job := jobs.Definition{Name:"sample.run"}; _ = job`,
 		`permission := security.Permission{Name:"sample.read"}; _ = permission`,
 		`setting := settings.Definition{Key:"sample.enabled"}; _ = setting`,
 	} {
-		a := packageRulesFixture(t, map[string]string{"providers/register.go": `package providers; import("github.com/gorazana/core/contracts";"github.com/gorazana/core/contracts/security";"github.com/gorazana/core/contracts/settings");func Register(){` + declaration + `}`})
+		a := packageRulesFixture(t, map[string]string{"providers/register.go": `package providers; import("github.com/gorazana/core/jobs";"github.com/gorazana/core/contracts/security";"github.com/gorazana/core/contracts/settings");func Register(){` + declaration + `}`})
 		a.checkPackage()
 		if packageHasRule(a, "P-3") {
 			t.Fatalf("valid declaration rejected: %s; %+v", declaration, a.findings)
@@ -227,7 +227,7 @@ func TestPackageComputedPublicationNeedsRuntimeProof(t *testing.T) {
 
 func TestPackageConditionalScopeIsNotGuaranteed(t *testing.T) {
 	a := packageRulesFixture(t, map[string]string{
-		"module.json":       `{"key":"sample","storage":{"scoped":["sample_items"]}}`,
+		"module.json":       packageSchema2(`,"storage":{"scoped":["sample_items"]}`),
 		"database/query.go": `package database;import "github.com/gorazana/core/database";func Load(ctx context.Context,condition bool){var db DB;if condition{db,_=database.Scoped(ctx)};db.Table("sample_items").Get(&rows)}`,
 	})
 	a.checkPackage()
@@ -238,8 +238,8 @@ func TestPackageConditionalScopeIsNotGuaranteed(t *testing.T) {
 
 func TestPackageUnregisteredMigrationDoesNotProveParity(t *testing.T) {
 	a := packageRulesFixture(t, map[string]string{
-		"module.json":                         `{"key":"sample","storage":{"scoped":["sample_items"]}}`,
-		"database/migrations/scoped/items.go": `package scoped;import "github.com/goravel/framework/facades";type Items struct{};func(Items)Up(){facades.Schema().Create("sample_items",nil)}`,
+		"module.json":                         packageSchema2(`,"storage":{"scoped":["sample_items"]}`),
+		"database/migrations/scoped/items.go": `package scoped;import("context";"github.com/goravel/framework/contracts/database/schema");func Up(ctx context.Context,s schema.Schema)error{return s.Create("sample_items",nil)}`,
 	})
 	a.checkPackage()
 	if !packageHasRule(a, "P-4") {
@@ -254,7 +254,7 @@ func TestPackageImplicitModelQueryMustBeScoped(t *testing.T) {
 			query = `db,_:=database.Scoped(ctx);db.Query().Find(&[]domain.Item{})`
 		}
 		a := packageRulesFixture(t, map[string]string{
-			"module.json":       `{"key":"sample","storage":{"scoped":["sample_items"]}}`,
+			"module.json":       packageSchema2(`,"storage":{"scoped":["sample_items"]}`),
 			"domain/model.go":   `package domain;import "github.com/gorazana/core/database";type Item struct{database.Owned};func(Item)TableName()string{return "sample_items"}`,
 			"database/query.go": `package database;import("github.com/gorazana/core/database";"github.com/goravel/framework/facades";"example.com/sample/domain");func Load(){` + query + `}`,
 		})
@@ -331,7 +331,7 @@ func packageRulesFixture(t *testing.T, files map[string]string) *audit {
 	t.Helper()
 	root := t.TempDir()
 	if _, ok := files["module.json"]; !ok {
-		files["module.json"] = `{"schema":2,"key":"sample","provides":[],"requires":[]}`
+		files["module.json"] = packageSchema2("")
 	}
 	a := &audit{root: root, modulePath: "example.com/sample", opts: Options{Key: "sample", Dir: root}}
 	fset := token.NewFileSet()
