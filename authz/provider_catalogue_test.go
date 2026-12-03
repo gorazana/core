@@ -8,16 +8,19 @@ import (
 	"github.com/goravel/framework/foundation"
 	foundationmocks "github.com/goravel/framework/mocks/foundation"
 	"github.com/gorazana/core/contracts"
+	"github.com/gorazana/core/contracts/security"
 )
 
 type independentCatalogue struct {
-	definitions []contracts.PermissionDefinition
+	owner       string
+	definitions []security.Permission
 	failure     error
 	pruned      bool
 }
 
 func (c *independentCatalogue) Allows(context.Context, uint, string) (bool, error) { return false, nil }
-func (c *independentCatalogue) SeedLandlordPermissions(_ context.Context, d []contracts.PermissionDefinition) error {
+func (c *independentCatalogue) SeedLandlordPermissions(_ context.Context, owner string, d []security.Permission) error {
+	c.owner = owner
 	c.definitions = append(c.definitions, d...)
 	return c.failure
 }
@@ -39,11 +42,11 @@ func TestIndependentPermissionCatalogueDoesNotUseIdentityTables(t *testing.T) {
 	t.Cleanup(func() { foundation.App = previous })
 	provider := &independentCatalogue{}
 	app.EXPECT().Make(contracts.PermissionCheckerBinding).Return(provider, nil)
-	definition := contracts.PermissionDefinition{Name: "records.entries.view", Module: "records", Description: "View records"}
-	if err := SeedPermissions([]contracts.PermissionDefinition{definition}); err != nil {
+	definition := security.Permission{Name: "records.entries.view", Label: "View records"}
+	if err := SeedPermissions("records", []security.Permission{definition}); err != nil {
 		t.Fatal(err)
 	}
-	if len(provider.definitions) != 1 {
+	if len(provider.definitions) != 1 || provider.owner != "records" || provider.definitions[0] != definition {
 		t.Fatal("definitions did not reach provider")
 	}
 	if names, err := LandlordPermissionNames(context.Background()); err != nil || !names[definition.Name] {
@@ -56,7 +59,7 @@ func TestIndependentPermissionCatalogueDoesNotUseIdentityTables(t *testing.T) {
 		t.Fatalf("prune error=%v", err)
 	}
 	provider.failure = errors.New("identity store unavailable")
-	if err := SeedPermissions([]contracts.PermissionDefinition{definition}); !errors.Is(err, provider.failure) {
+	if err := SeedPermissions("records", []security.Permission{definition}); !errors.Is(err, provider.failure) {
 		t.Fatalf("provider error replaced: %v", err)
 	}
 }
@@ -68,8 +71,8 @@ func TestPermissionCatalogueResolutionFailureDoesNotFallBackToSQL(t *testing.T) 
 	t.Cleanup(func() { foundation.App = previous })
 	failure := errors.New("identity provider unavailable")
 	app.EXPECT().Make(contracts.PermissionCheckerBinding).Return(nil, failure)
-	definition := contracts.PermissionDefinition{Name: "records.entries.view", Module: "records", Description: "View records"}
-	if err := SeedPermissions([]contracts.PermissionDefinition{definition}); !errors.Is(err, failure) {
+	definition := security.Permission{Name: "records.entries.view", Label: "View records"}
+	if err := SeedPermissions("records", []security.Permission{definition}); !errors.Is(err, failure) {
 		t.Fatalf("seed error=%v", err)
 	}
 	if _, err := LandlordPermissionNames(context.Background()); !errors.Is(err, failure) {
