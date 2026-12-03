@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/gorazana/core/console/moduletools/catalogue"
+	"github.com/gorazana/core/internal/packageownership"
 )
 
 // These complete manifests are the companion repositories' published package
@@ -132,7 +133,7 @@ func TestAddCanonicalizesPublicationWithoutChangingSourceOwnership(t *testing.T)
 	if err != nil || !bytes.Equal(source, original) {
 		t.Fatalf("upstream source was rewritten: %v", err)
 	}
-	state, err := readState(f.app)
+	state, err := packageownership.Read(f.app)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -16,8 +16,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/gorazana/core/console/moduletools/catalogue"
-	"github.com/gorazana/core/module"
+	"github.com/gorazana/core/internal/modulelayout"
 	gomodule "golang.org/x/mod/module"
 )
 
@@ -49,7 +48,7 @@ func checkTargetReferences(root, appModule string, owned map[string]map[string]s
 			if !strings.HasSuffix(name, ".go") {
 				continue
 			}
-			if err := catalogue.ValidateTargetDestination(name); err != nil {
+			if err := modulelayout.ValidateTargetDestination(name); err != nil {
 				return err
 			}
 			replacement, keep := next[name]
@@ -140,7 +139,7 @@ func checkTargetReferences(root, appModule string, owned map[string]map[string]s
 		}
 	}
 
-	publications, err := module.Directories(root)
+	publications, err := modulelayout.Directories(root)
 	if err != nil {
 		return err
 	}
