@@ -151,6 +151,10 @@ field FormPage.Content github.com/gorazana/core/ui.Content `json:"content"`
 field FormPage.GuardUnsaved bool `json:"guardUnsaved"`
 field FormPage.Input github.com/gorazana/core/ui.ModelID `json:"input"`
 field FormPage.Mode github.com/gorazana/core/ui.FormMode `json:"mode"`
+field HelpItem.Body io/fs.FS
+field HelpItem.Key string
+field HelpItem.Route string
+field HelpItem.Title string
 field ListPage.Accessories []github.com/gorazana/core/ui.Accessory `json:"accessories,omitempty"`
 field ListPage.ColumnPicker bool `json:"columnPicker"`
 field ListPage.Columns []github.com/gorazana/core/ui.Column `json:"columns"`
@@ -258,6 +262,8 @@ field RouteDefinition.Method string
 field RouteDefinition.Name github.com/gorazana/core/ui.RouteName
 field RouteDefinition.Owner github.com/gorazana/core/ui.ModuleID
 field RouteDefinition.Parameters []string
+field RouteKey.Key string
+field RouteKey.Route string
 field RouteParameter.Name string `json:"name"`
 field RouteParameter.Value string `json:"value"`
 field SchemaRef.ID string `json:"id" ui:"minlen=1"`
@@ -339,6 +345,7 @@ field-order FieldSpec: ID, Label, Value, Input, Required
 field-order Filter: ID, Type, Label, Parameter, Operators, Options
 field-order FilterSpec: ID, Label, Parameter, Operators
 field-order FormPage: Mode, Input, Content, GuardUnsaved
+field-order HelpItem: Key, Title, Body, Route
 field-order ListPage: Rows, Query, Columns, Filters, Search, Paging, PageSize, DefaultSort, ColumnPicker, SavedViews, Empty, Accessories
 field-order Manifest: KitID, BuildID, ContractDigest, SchemaVersions, Types
 field-order Message: Key
@@ -368,6 +375,7 @@ field-order Resource: ID, Owner, Key, Models, Pages, Actions
 field-order Response: SchemaRef, Data, Controls, FieldErrors
 field-order ResponseContext: Scope, Instance, Generation, Request
 field-order RouteDefinition: Name, Owner, Method, Parameters, Exposed
+field-order RouteKey: Key, Route
 field-order RouteParameter: Name, Value
 field-order SchemaDocument:
 field-order SchemaRef: ID, Version
@@ -475,6 +483,7 @@ type Filter struct
 type FilterSpec struct
 type FormMode string
 type FormPage struct
+type HelpItem struct
 type InputProperty = github.com/gorazana/core/ui.Property
 type LayoutKind string
 type ListPage struct
@@ -519,6 +528,7 @@ type ResourceID string
 type ResponseContext struct
 type Response[D any] struct
 type RouteDefinition struct
+type RouteKey struct
 type RouteName string
 type RouteParameter struct
 type SchemaDocument struct
@@ -551,3 +561,6 @@ var ErrNotFound error
 var ErrStaleResponse error
 var ErrUnrepresentable error
 var ErrUnsupportedVersion error
+var Help *github.com/gorazana/core/kernel/extension.Point[github.com/gorazana/core/ui.HelpItem]
+var Pages *github.com/gorazana/core/kernel/extension.Point[github.com/gorazana/core/ui.Module]
+var RouteKeys *github.com/gorazana/core/kernel/extension.Point[github.com/gorazana/core/ui.RouteKey]

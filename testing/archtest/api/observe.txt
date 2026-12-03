@@ -1,0 +1,2 @@
+package github.com/gorazana/core/observe
+var SensitiveKeys *github.com/gorazana/core/kernel/extension.Point[any]
