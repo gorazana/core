@@ -18,7 +18,7 @@ func TestPackagePreflightKeepsPublishedDefenderTablesAndRejectsOtherOwners(t *te
 		t.Fatal(err)
 	}
 	selectionWrite(t, f.core.Dir, "providers/module.json", string(core))
-	raw, err := os.ReadFile("testdata/manifests/defender-r29.json")
+	raw, err := os.ReadFile("testdata/manifests/security-provider-r29.json")
 	if err != nil {
 		t.Fatal(err)
 	}
