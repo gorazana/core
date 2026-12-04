@@ -16,7 +16,6 @@ import (
 	"github.com/gorazana/core/internal/goenv"
 	"github.com/gorazana/core/internal/modulelayout"
 	"github.com/gorazana/core/module/manifest"
-	"github.com/gorazana/core/testbench/standins"
 	"golang.org/x/mod/modfile"
 	"golang.org/x/mod/module"
 )
@@ -215,7 +214,7 @@ func addPackages(app string, dirs []string, execute executor) (err error) {
 		}
 		targetPackages = append(targetPackages, apppackages.TargetPackage{Dir: p.dir, Manifest: p.Manifest})
 	}
-	finishFiles, err := apppackages.WatchBenchFiles(app, "go.mod", "go.sum", "modules.lock.json", "bootstrap/modules.go", "bootstrap/package_paths.generated.go", standins.ConfigName, "tygo.yaml", "tsconfig.json", "core/resources", "public/build", "public/site.webmanifest", "vitest.setup.ts")
+	finishFiles, err := apppackages.WatchBenchFiles(app, "go.mod", "go.sum", "modules.lock.json", "bootstrap/modules.go", "bootstrap/package_paths.generated.go", "tygo.yaml", "tsconfig.json", "core/resources", "public/build", "public/site.webmanifest", "vitest.setup.ts")
 	if err != nil {
 		return err
 	}
@@ -231,10 +230,7 @@ func addPackages(app string, dirs []string, execute executor) (err error) {
 			err = errors.Join(err, links.restore())
 		}
 	}()
-	tenantFixture, err := publishFixtures(app, ordered)
-	if err != nil {
-		return err
-	}
+	tenantFixture := reportFixtures(ordered)
 	for _, p := range selected {
 		if err = links.install(app, p); err != nil {
 			return err

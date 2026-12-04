@@ -13,13 +13,17 @@ import (
 	"github.com/gorazana/core/module"
 )
 
-// Identity contains one signed-in test user. Only manifest-declared permissions
-// are granted; registering or installing additional definitions adds no grants.
+// Identity contains one signed-in test user. A module's identity grants only
+// its configured real packages' finalized declarations; installing or seeding
+// additional definitions never adds grants.
 type Identity struct {
-	mu          sync.RWMutex
-	app         foundation.Application
-	grants      map[string]bool
-	definitions map[string]string
+	mu             sync.RWMutex
+	app            foundation.Application
+	grants         map[string]bool
+	definitions    map[string]string
+	packages       []string
+	registryGrants bool
+	grantsLoaded   bool
 }
 
 func NewIdentity(permissions []string) *Identity {
@@ -57,9 +61,39 @@ func (f *Identity) Allows(ctx context.Context, user uint, permission string) (bo
 	if err := contextError(ctx); err != nil {
 		return false, err
 	}
+	if err := f.loadGrants(); err != nil {
+		return false, err
+	}
 	f.mu.RLock()
 	defer f.mu.RUnlock()
 	return user == UserID && f.grants[permission], nil
+}
+
+// Take the grant snapshot only after the registry has finalized successfully.
+// A failed early read can retry after boot; pruning can never reload a grant.
+func (f *Identity) loadGrants() error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if !f.registryGrants {
+		return nil
+	}
+	registry, err := module.Of(f.app)
+	if err != nil {
+		return err
+	}
+	if _, err := registry.Observe(); err != nil {
+		return err
+	}
+	if f.grantsLoaded {
+		return nil
+	}
+	for _, key := range f.packages {
+		for _, permission := range security.Declarations.ByOwner(registry, key) {
+			f.grants[permission.Name] = true
+		}
+	}
+	f.grantsLoaded = true
+	return nil
 }
 func (f *Identity) Find(ctx context.Context, user uint) (*contracts.WorkspaceActor, error) {
 	if err := contextError(ctx); err != nil {
@@ -161,6 +195,9 @@ func (f *Identity) PrunableLandlordPermissions(ctx context.Context, owner string
 }
 func (f *Identity) PruneLandlordPermissions(ctx context.Context, owner string) (contracts.PermissionPrune, error) {
 	if err := contextError(ctx); err != nil {
+		return contracts.PermissionPrune{}, err
+	}
+	if err := f.loadGrants(); err != nil {
 		return contracts.PermissionPrune{}, err
 	}
 	f.mu.Lock()

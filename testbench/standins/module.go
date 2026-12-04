@@ -7,11 +7,11 @@ import (
 	"slices"
 
 	"github.com/goravel/framework/contracts/binding"
+	"github.com/goravel/framework/contracts/config"
 	"github.com/goravel/framework/contracts/console"
 	"github.com/goravel/framework/contracts/console/command"
 	"github.com/goravel/framework/contracts/foundation"
 	frameworkhttp "github.com/goravel/framework/contracts/http"
-	"github.com/goravel/framework/support/path"
 	coreconsole "github.com/gorazana/core/console"
 	"github.com/gorazana/core/contracts"
 	"github.com/gorazana/core/database"
@@ -23,15 +23,19 @@ import (
 	"github.com/gorazana/core/requestcontext"
 )
 
-func Module() module.Module {
-	c, err := load(path.Base())
-	if err != nil {
-		panic(err)
-	}
-	provider := &Provider{config: c, identity: NewIdentity(c.Permissions)}
+// Module builds a passive descriptor from explicit application inputs. The
+// environment and disposable-bench ownership are checked during Configure.
+func Module(c Config) module.Module {
+	c.Capabilities = slices.Clone(c.Capabilities)
+	c.Packages = slices.Clone(c.Packages)
+	c.TenantPackages = slices.Clone(c.TenantPackages)
+	identity := NewIdentity(nil)
+	identity.packages = c.Packages
+	identity.registryGrants = true
+	provider := &Provider{config: c, identity: identity}
 	d := manifest.Manifest{Schema: 2, Key: Key, Package: ImportPath, Version: "0.6.0", Core: "^0.8.0", Title: "Testbench stand-ins", Summary: "Disposable contract stand-ins"}
 	// These retained neutral ports have published interface version 1.0.
-	for _, name := range c.Bindings {
+	for _, name := range c.Capabilities {
 		d.Provides = append(d.Provides, manifest.Capability{Capability: name, Version: manifest.APIVersion{Major: 1}})
 	}
 	encoded, err := json.Marshal(d)
@@ -47,20 +51,22 @@ type Provider struct {
 }
 
 func (p *Provider) Relationship() binding.Relationship {
-	return binding.Relationship{Bindings: slices.Clone(p.config.Bindings), Dependencies: []string{binding.Config, binding.Orm, binding.Schema}}
+	return binding.Relationship{Bindings: slices.Clone(p.config.Capabilities), Dependencies: []string{binding.Config, binding.Orm, binding.Schema}}
 }
+
+func (p *Provider) Configure(cfg config.Config) error {
+	if err := p.config.Validate(); err != nil {
+		return err
+	}
+	return benchEnvironment(cfg)
+}
+
 func (p *Provider) Register(app foundation.Application) {
-	if _, err := load(path.Base()); err != nil {
-		panic(err)
-	}
-	if env := app.MakeConfig().GetString("app.env"); env != "local" && env != "testing" {
-		panic("testbench stand-ins refuse app.env=" + env + "; use a disposable local or testing bench")
-	}
 	p.identity.mu.Lock()
 	p.identity.app = app
 	p.identity.mu.Unlock()
 	tenant := Tenant{Connection: app.MakeConfig().GetString("database.default")}
-	for _, key := range p.config.Bindings {
+	for _, key := range p.config.Capabilities {
 		var value any = p.identity
 		switch key {
 		case contracts.TenantDatabaseProviderBinding, contracts.TenantOperationsBinding, contracts.WorkspaceTenantsBinding:
@@ -70,7 +76,7 @@ func (p *Provider) Register(app foundation.Application) {
 	}
 	registrar := module.For(app, Key)
 	if p.config.Tenant() {
-		pipeline.Middleware.Add(registrar, pipeline.Stage{When: pipeline.BeforeSession, Handler: &scopeMiddleware{config: p.config}})
+		pipeline.Middleware.Add(registrar, pipeline.Stage{When: pipeline.BeforeSession, Handler: &scopeMiddleware{app: app, config: p.config}})
 	}
 	if p.config.OwnsDatabase() {
 		coreconsole.Commands.Add(registrar, &migrate{})
@@ -78,11 +84,20 @@ func (p *Provider) Register(app foundation.Application) {
 }
 func (*Provider) Boot(foundation.Application) {}
 
-type scopeMiddleware struct{ config Config }
+type scopeMiddleware struct {
+	app    foundation.Application
+	config Config
+}
 
 func (*scopeMiddleware) Signature() string { return "testbench.fixed_organisation" }
 func (m *scopeMiddleware) Handle(ctx frameworkhttp.Context) {
-	if !m.config.scopedRequest(ctx.Request().Path()) {
+	registry, err := module.Of(m.app)
+	if err != nil {
+		ctx.Request().Next()
+		return
+	}
+	owner, err := registry.RouteOwner(ctx.Request().Method(), ctx.Request().OriginPath())
+	if err != nil || !slices.Contains(m.config.TenantPackages, owner) {
 		ctx.Request().Next()
 		return
 	}
@@ -105,11 +120,22 @@ func (*migrate) Handle(console.Context) error { return Migrate(context.Backgroun
 
 // Migrate applies the registered idempotent tenant migrations in the fixture.
 func Migrate(ctx context.Context) error {
-	c, err := load(path.Base())
+	if err := benchEnvironment(facades.Config()); err != nil {
+		return err
+	}
+	registry, err := module.Of(facades.App())
 	if err != nil {
 		return err
 	}
-	if !c.OwnsDatabase() {
+	if _, err := registry.Observe(); err != nil {
+		return err
+	}
+	descriptor, installed := registry.Module(Key)
+	if !installed {
+		return nil
+	}
+	capabilities := descriptor.Manifest().Provides
+	if !slices.ContainsFunc(capabilities, func(c manifest.Capability) bool { return c.Capability == contracts.TenantDatabaseProviderBinding }) {
 		return nil
 	}
 	// The fixed fixture owns this connection. A consumer of tenancy.database
@@ -120,13 +146,6 @@ func Migrate(ctx context.Context) error {
 		return err
 	}
 	defer release()
-	registry, err := module.Of(facades.App())
-	if err != nil {
-		return err
-	}
-	if err := registry.Err(); err != nil {
-		return err
-	}
 	migrations := database.ScopedMigrations.All(registry)
 	schema := facades.Schema().Connection(connection)
 	for _, m := range migrations {
