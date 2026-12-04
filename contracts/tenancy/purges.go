@@ -1,4 +1,3 @@
-// Package tenancy defines the neutral contracts implemented by the scoped-store owner.
 package tenancy
 
 import (

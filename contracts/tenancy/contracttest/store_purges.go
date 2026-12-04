@@ -1,4 +1,3 @@
-// Package contracttest checks the behavior shared by scoped-store purge providers.
 package contracttest
 
 import (

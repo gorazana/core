@@ -1,4 +1,3 @@
-// Package fake supplies programmable tenancy ports for consumers' tests.
 package fake
 
 import (
