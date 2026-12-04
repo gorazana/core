@@ -139,8 +139,9 @@ func TestObserveExcludesSelectedAwayProviderContributions(t *testing.T) {
 	want := []module.Observation{
 		{Module: "core", Points: map[string][]string{}},
 		{Module: "alpha", Points: map[string][]string{keys.Name(): {"alpha.x"}}},
-		{Module: "beta", Points: map[string][]string{keys.Name(): {"beta.y"}}},
+		// R30 preserves the earlier input's priority once alpha makes it ready.
 		{Module: "client", Points: map[string][]string{}},
+		{Module: "beta", Points: map[string][]string{keys.Name(): {"beta.y"}}},
 	}
 	if got, err := r.Observe(); err != nil || !reflect.DeepEqual(got, want) {
 		t.Fatalf("selected-away provider appeared in observations: %#v, %v", got, err)

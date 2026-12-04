@@ -20,7 +20,7 @@ func CheckManifests(manifests []manifest.Manifest, selection map[string]string) 
 	p := planManifests(manifests, capabilitySelection{values: selection})
 	bound := p.declaredBindings()
 	p.checkRequiredCapabilities(bound)
-	p.orderModules(bound)
+	p.orderModules()
 	return errors.Join(orderedSelectionErrors(p.issues)...)
 }
 

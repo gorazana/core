@@ -95,7 +95,7 @@ func NewRegistry(modules ...Module) *Registry {
 	s.graph = []error{r.manifestContext(CheckManifests(s.input, nil))}
 	plan := indexCapabilities(s)
 	plan.chooseCapabilities(capabilitySelection{})
-	plan.orderModules(plan.declaredBindings())
+	plan.orderModules()
 	s.order, s.modules = plan.order, plan.modules
 	return r
 }

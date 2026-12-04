@@ -37,6 +37,14 @@ capability bound by another provider in its own module must declare that
 requirement too, so a selected replacement is checked against its range.
 Configurers must not change the selected `core.capabilities` map.
 
+Only required capabilities order modules. Core comes first; each next ready
+module follows the input order from `Modules()`. Required cycles fail with
+`core.module.dependency_cycle` and sorted cycle members. Optional capabilities
+still undergo version checks when present and gate integration providers, but
+create no module ordering edge. Contributions therefore may rely on required
+modules preceding them, never on an optional partner's position. Goravel keeps
+ordering providers by their `Relationship()` dependencies.
+
 Each Configurer receives a view owned by its module. Reads use the application's
 configuration; writes follow ADR-22 R19's root and named-extension rules. Claims
 belong to this registry. Pre-existing application values and another provider's

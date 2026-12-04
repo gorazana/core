@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/gorazana/core/console/moduletools/catalogue"
@@ -94,7 +95,7 @@ func TestGeneratedPackageAcceptsEitherSecurityProvider(t *testing.T) {
 	if fakeauth.Package != fixtureModule.Module.Mod.Path {
 		t.Fatalf("fixture descriptor identity differs from its actual go.mod: %s", fakeauth.Package)
 	}
-	defender := read("../../internal/apppackages/testdata/manifests/defender.json")
+	defender := read("../../internal/apppackages/testdata/manifests/security-provider-r29.json")
 	tenantConfig := standins.Config{
 		Capabilities:   []string{"tenancy.database", "tenancy.operations"},
 		Packages:       []string{generated.Key},
@@ -104,33 +105,40 @@ func TestGeneratedPackageAcceptsEitherSecurityProvider(t *testing.T) {
 		t.Fatal(err)
 	}
 	tenantStore := standins.Module(tenantConfig).Manifest()
-	// The published pair has a real cycle: Tenancy requires Defender's security
-	// ports, while Defender requires present optional Tenancy ports. Preserve
-	// both declarations and reject that graph; independent tenant storage proves
-	// the generated package accepts either unchanged security provider.
+	// R30 orders required capabilities only. The real pair keeps its optional
+	// integration declarations and is accepted alongside independent providers.
 	for _, tc := range []struct {
-		name      string
-		tenant    manifest.Manifest
-		security  manifest.Manifest
-		wantCycle bool
+		name     string
+		tenant   manifest.Manifest
+		security manifest.Manifest
 	}{
-		{"Defender with tenant stand-ins", tenantStore, defender, false},
-		{"Fakeauth with tenant stand-ins", tenantStore, fakeauth, false},
-		{"Fakeauth with published Tenancy", tenancy, fakeauth, false},
-		{"published Defender and Tenancy cycle", tenancy, defender, true},
+		{"Defender with tenant stand-ins", tenantStore, defender},
+		{"Fakeauth with tenant stand-ins", tenantStore, fakeauth},
+		{"Fakeauth with published Tenancy", tenancy, fakeauth},
+		{"published Defender and Tenancy", tenancy, defender},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			selection := []manifest.Manifest{core, generated, tc.tenant, tc.security}
-			err := module.CheckManifests(selection, nil)
-			if tc.wantCycle {
-				if !errs.Is(err, "core.module.dependency_cycle") {
-					t.Fatalf("published dependency cycle was not rejected: %v", err)
-				}
-				return
-			}
-			if err != nil {
+			if err := module.CheckManifests(selection, nil); err != nil {
 				t.Fatalf("generated package with %s: %v", tc.security.Key, err)
 			}
 		})
 	}
+	t.Run("required back-edge remains a cycle", func(t *testing.T) {
+		// Keep the original captured fixture as the ruled negative control.
+		required := read("../../internal/apppackages/testdata/manifests/defender.json")
+		changed := false
+		for i := range required.Requires {
+			if required.Requires[i].Capability == "tenancy.database" && required.Requires[i].Optional {
+				required.Requires[i].Optional, changed = false, true
+			}
+		}
+		if !changed {
+			t.Fatal("published optional integration edge is missing")
+		}
+		err := module.CheckManifests([]manifest.Manifest{core, generated, tenancy, required}, nil)
+		if !errs.Is(err, "core.module.dependency_cycle") || !strings.Contains(err.Error(), "cycle among access, tenancy") {
+			t.Fatalf("required dependency cycle was not rejected: %v", err)
+		}
+	})
 }

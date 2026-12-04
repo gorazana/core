@@ -44,7 +44,7 @@ func (r *Registry) planProviders(selection capabilitySelection) *providerPlan {
 	p.checkInternalBindings()
 	bound := p.runningBindings()
 	p.checkRequiredCapabilities(bound)
-	p.orderModules(bound)
+	p.orderModules()
 	return p
 }
 
@@ -234,12 +234,13 @@ func (p *providerPlan) checkInternalBindings() {
 	}
 }
 
-func (p *providerPlan) orderModules(bound map[string]bool) {
+func (p *providerPlan) orderModules() {
 	dependencies := map[string][]string{}
 	for _, owner := range p.state.keys {
 		for _, capability := range capabilityKeys(p.required[owner]) {
 			provider, selected := p.selected[capability]
-			if selected && bound[capability] && provider.owner != owner && !slices.Contains(dependencies[owner], provider.owner) {
+			// Optional capabilities gate integrations, but never order modules.
+			if !p.required[owner][capability].Optional && selected && provider.owner != owner && !slices.Contains(dependencies[owner], provider.owner) {
 				dependencies[owner] = append(dependencies[owner], provider.owner)
 			}
 		}
@@ -257,8 +258,7 @@ func (p *providerPlan) orderModules(bound map[string]bool) {
 	}
 	for len(pending) != 0 {
 		progress := false
-		for i := 0; i < len(pending); {
-			owner := pending[i]
+		for i, owner := range pending {
 			ready := true
 			for _, dependency := range dependencies[owner] {
 				if _, ordered := p.order[dependency]; !ordered {
@@ -267,7 +267,6 @@ func (p *providerPlan) orderModules(bound map[string]bool) {
 				}
 			}
 			if !ready {
-				i++
 				continue
 			}
 			p.order[owner] = len(p.order)
@@ -276,6 +275,9 @@ func (p *providerPlan) orderModules(bound map[string]bool) {
 			}
 			pending = append(pending[:i], pending[i+1:]...)
 			progress = true
+			// A prior input may now be ready; preserve its priority before
+			// choosing another module from later in the input.
+			break
 		}
 		if !progress {
 			for _, owner := range pending {
@@ -289,39 +291,54 @@ func (p *providerPlan) orderModules(bound map[string]bool) {
 	}
 }
 
-// Cycle detection includes Core's edges independently of Core-first ordering.
+// Cycle detection includes Core's required edges independently of Core-first
+// ordering. Only strongly connected members belong in the diagnostic, not
+// otherwise acyclic modules waiting for a cyclic dependency.
 func (p *providerPlan) checkDependencyCycles(dependencies map[string][]string) {
-	remaining := map[string]int{}
-	dependents := map[string][]string{}
-	var ready []string
-	for _, owner := range p.state.keys {
-		remaining[owner] = len(dependencies[owner])
-		if remaining[owner] == 0 {
-			ready = append(ready, owner)
-		}
+	index, low := map[string]int{}, map[string]int{}
+	onStack := map[string]bool{}
+	var stack, cyclic []string
+	next := 0
+	var visit func(string)
+	visit = func(owner string) {
+		next++
+		index[owner], low[owner] = next, next
+		stack, onStack[owner] = append(stack, owner), true
 		for _, dependency := range dependencies[owner] {
-			dependents[dependency] = append(dependents[dependency], owner)
-		}
-	}
-	for i := 0; i < len(ready); i++ {
-		for _, owner := range dependents[ready[i]] {
-			remaining[owner]--
-			if remaining[owner] == 0 {
-				ready = append(ready, owner)
+			if index[dependency] == 0 {
+				visit(dependency)
+				low[owner] = min(low[owner], low[dependency])
+			} else if onStack[dependency] {
+				low[owner] = min(low[owner], index[dependency])
 			}
 		}
+		if low[owner] != index[owner] {
+			return
+		}
+		start := len(stack) - 1
+		for stack[start] != owner {
+			start--
+		}
+		component := stack[start:]
+		if len(component) > 1 {
+			cyclic = append(cyclic, component...)
+		}
+		for _, member := range component {
+			delete(onStack, member)
+		}
+		stack = stack[:start]
 	}
-	if len(ready) == len(p.state.keys) {
-		return
-	}
-	var pending []string
 	for _, owner := range p.state.keys {
-		if remaining[owner] != 0 {
-			pending = append(pending, owner)
+		if index[owner] == 0 {
+			visit(owner)
 		}
 	}
-	p.issues = append(p.issues, selectionIssue{owner: slices.Min(pending), index: -1,
-		err: bootProblem("core.module.dependency_cycle", "capability dependency cycle among "+strings.Join(pending, ", "), nil)})
+	if len(cyclic) == 0 {
+		return
+	}
+	slices.Sort(cyclic)
+	p.issues = append(p.issues, selectionIssue{owner: cyclic[0], index: -1,
+		err: bootProblem("core.module.dependency_cycle", "capability dependency cycle among "+strings.Join(cyclic, ", "), nil)})
 }
 
 func (p *providerPlan) orderedProviders() []providerDeclaration {
