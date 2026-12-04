@@ -124,11 +124,13 @@ func TestDeclaredChecksPreserveStorageEnvironmentAndNPMScopeCollisionControls(t 
 	alpha := declaredCheckFixture(t, "alpha", `"storage":{"scoped":["alpha_items"]},"env":[{"name":"SHARED_MODE","default":false}]`)
 	beta := declaredCheckFixture(t, "beta", `"storage":{"installation":["alpha_items"]},"env":[{"name":"SHARED_MODE","default":0}]`)
 	got := checkDeclared(t, []manifest.Manifest{alpha, beta}, ManifestCheckOptions{NPMPackages: []string{"@alpha/client", "@beta", "@alphabet/client"}})
-	declaredCheckDiagnostic(t, got, "manifest.collision", "beta", "table", "alpha_items", "storage.scoped", "storage.installation")
-	declaredCheckDiagnostic(t, got, "manifest.namespace", "beta", "alpha_items")
+	declaredCheckDiagnostic(t, got, "core.storage.duplicate_table", "", "alpha_items", "alpha,beta")
 	declaredCheckDiagnostic(t, got, "manifest.collision", "beta", "SHARED_MODE", "environment name")
 	declaredCheckDiagnostic(t, got, "manifest.npm_scope", "alpha", "@alpha")
 	declaredCheckDiagnostic(t, got, "manifest.npm_scope", "beta", "@beta")
+	if len(got) != 4 || diagnosticError(got) == nil {
+		t.Fatalf("host ownership controls changed or table checks were duplicated: %#v", got)
+	}
 	alpha.Storage.Installation = []string{"alpha_items"}
 	declaredCheckDiagnostic(t, checkDeclared(t, []manifest.Manifest{alpha}, ManifestCheckOptions{}), "manifest.collision", "alpha", "alpha_items")
 }

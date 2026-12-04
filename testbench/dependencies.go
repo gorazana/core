@@ -108,8 +108,8 @@ func selectPackages(app string, dirs []string, lock catalogue.Lock) (selected, o
 	for _, p := range chosen {
 		selected = append(selected, packages[p.Key])
 	}
-	// Automatic disposable fixture inference is a separately held concern:
-	// schema 2 has no static permission or route declarations to substitute.
+	// A marked bench explicitly projects missing supported capabilities and
+	// the real package keys used to read runtime declarations after Finalize.
 	fixture, err := fixtureSelection(app, packages)
 	if err != nil {
 		return nil, nil, err
@@ -145,7 +145,12 @@ func registerPackages(source []byte, ordered []localPackage) ([]byte, error) {
 		}
 	}
 	for _, p := range ordered {
-		source, err = apppackages.Register(source, p.mod, p.Key, p.name)
+		if p.fixture {
+			c := p.fixtureInputs
+			source, err = apppackages.RegisterStandins(source, c.Capabilities, c.Packages, c.TenantPackages)
+		} else {
+			source, err = apppackages.Register(source, p.mod, p.Key, p.name)
+		}
 		if err != nil {
 			return nil, err
 		}

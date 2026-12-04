@@ -32,9 +32,9 @@ type ManifestCheckOptions struct {
 	Available []manifest.Manifest
 }
 
-// CheckManifests delegates declaration and capability validation to the same
-// engine as NewRegistry. Static tooling supplies no runtime provider selection;
-// only core.capability.ambiguous is advice. Host ownership checks remain here.
+// CheckManifests delegates declaration, capability and table ownership validation
+// to the same engine as NewRegistry. Static tooling supplies no runtime provider
+// selection; only core.capability.ambiguous is advice. Host checks remain here.
 func CheckManifests(manifests []manifest.Manifest, options ManifestCheckOptions) []Diagnostic {
 	ordered := slices.Clone(manifests)
 	if options.core != nil {
@@ -65,16 +65,14 @@ func CheckManifests(manifests []manifest.Manifest, options ManifestCheckOptions)
 		if counts[declaration.Key] != 1 {
 			continue
 		}
+		// The shared engine checks ownership across modules. Keep the host's
+		// check for a table repeated within one module's storage declarations.
+		claims["table"] = map[string]claim{}
 		for _, field := range []struct {
 			name   string
 			values []string
 		}{{"storage.installation", declaration.Storage.Installation}, {"storage.scoped", declaration.Storage.Scoped}} {
 			for _, name := range field.values {
-				// Core's installation descriptor carries its reviewed shared tables.
-				// Package registrations retain P-3's module-key namespace.
-				if declaration.Key != "core" && !strings.HasPrefix(name, declaration.Key+"_") {
-					report("namespace", declaration.Key, fmt.Sprintf("table %q in %s must use module %q's namespace", name, field.name, declaration.Key))
-				}
 				claimName(declaration.Key, "table", field.name, name)
 			}
 		}

@@ -278,3 +278,19 @@ func TestReadRejectsGroupThatIsAnotherInstalledKey(t *testing.T) {
 		t.Fatalf("a group that is another installed key was accepted: %v", err)
 	}
 }
+
+func TestReadRejectsForbiddenTargetDestinations(t *testing.T) {
+	for _, name := range []string{"", ".", "../outside", "/tmp/outside", "cmd/../main.go", `cmd\native.go`, "cmd/native:main.go", "cmd/native\x00.go", "cmd/native\n.go", "cmd/.native/main.go", "cmd/.env", "cmd", "cmd/", "cmd//main.go", ".env", "go.mod", "go.sum", "bootstrap/app.go", ".github/workflows/publish.yml", "core/resources/page.tsx", "Taskfile.native.yaml", "wails.JSON"} {
+		t.Run(name, func(t *testing.T) {
+			root := t.TempDir()
+			state := validState()
+			record := state.Packages["alpha"]
+			record.TargetFiles = map[string]string{name: sourceHash}
+			state.Packages["alpha"] = record
+			writeMetadata(t, root, encodeState(t, state))
+			if _, err := packageownership.Read(root); err == nil {
+				t.Fatalf("persisted unsafe target destination accepted: %q", name)
+			}
+		})
+	}
+}

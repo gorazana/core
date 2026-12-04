@@ -85,7 +85,7 @@ func Read(root string) (State, error) {
 			}
 		}
 		for name, hash := range record.TargetFiles {
-			if err := modulelayout.ValidateTargetDestination(name); err != nil {
+			if err := manifest.CheckTargetDestination(name); err != nil {
 				return state, err
 			}
 			if !ValidHash(hash) {

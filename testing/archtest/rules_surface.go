@@ -214,7 +214,7 @@ func (a *audit) hasUpgradeRecord(policy surfacePolicy, change string) bool {
 	if !fullCoreReleaseTag.MatchString(policy.Release) || !strings.HasSuffix(policy.Release, ".0") || policy.UpgradeRules != filename {
 		return false
 	}
-	if exists, err := releaseTagExists(a.root, policy.Release); err != nil || exists {
+	if published, err := releaseTagOnOtherCommit(a.root, policy.Release); err != nil || published {
 		return false
 	}
 	raw, err := os.ReadFile(filepath.Join(a.root, filename))

@@ -10,27 +10,25 @@ import (
 	"testing"
 
 	"github.com/gorazana/core/contracts"
-	"github.com/gorazana/core/testbench/standins"
 )
 
 func TestAddRestoresSelectionBeforeAndAfterCompositionChange(t *testing.T) {
 	for _, failure := range []string{"go mod edit", "go mod tidy", "go build"} {
 		t.Run(failure, func(t *testing.T) {
 			app := fixtureBench(t)
-			consumer := dependencyFixture(t, "billing", "finance")
-			put(t, consumer, "module.json", `{"key":"billing","defaultGroup":"finance","requires":{"bindings":["security.current_identity"]}}`)
-			if err := addPackages(app, []string{consumer}, func(*exec.Cmd) error { return nil }); err != nil {
+			consumer := benchSourceFixture(t, "billing", nil, requiredCapabilities("security.current_identity"))
+			benchInstallFixture(t, app, consumer, "finance")
+			if err := addPackages(app, []string{consumer}, benchExecutor(t, nil)); err != nil {
 				t.Fatal(err)
 			}
-			config := get(t, app, standins.ConfigName)
+			generatedStandinConfig(t, app)
 			composition := get(t, app, "bootstrap/modules.go")
 			gm := get(t, app, "go.mod")
-			real := dependencyFixture(t, "identityprovider", "identity")
-			put(t, real, "module.json", `{"key":"identityprovider","defaultGroup":"identity","provides":{"bindings":["security.current_identity"]}}`)
-			err := addPackages(app, []string{real}, func(c *exec.Cmd) error {
+			real := benchSourceFixture(t, "identityprovider", providedCapabilities("security.current_identity"), nil)
+			err := addPackages(app, []string{real}, benchExecutor(t, func(c *exec.Cmd) error {
 				cmd := strings.Join(c.Args, " ")
 				if strings.HasPrefix(cmd, "go mod edit") {
-					put(t, app, "go.mod", "altered")
+					put(t, app, "go.mod", get(t, app, "go.mod")+"\n// altered by failed operation\n")
 					put(t, app, "go.sum", "fresh")
 				}
 				if strings.HasPrefix(cmd, failure) {
@@ -40,14 +38,14 @@ func TestAddRestoresSelectionBeforeAndAfterCompositionChange(t *testing.T) {
 					return errors.New("injected verification error")
 				}
 				return nil
-			})
+			}))
 			if err == nil {
 				t.Fatal("injected failure was swallowed")
 			}
-			if get(t, app, "bootstrap/modules.go") != composition || get(t, app, standins.ConfigName) != config || get(t, app, "go.mod") != gm {
-				t.Fatal("failed add changed the existing selection")
+			if get(t, app, "bootstrap/modules.go") != composition || get(t, app, "go.mod") != gm {
+				t.Fatal("failed add changed the existing selection and its static fixture inputs")
 			}
-			for _, p := range []string{"go.sum", "modules/identity"} {
+			for _, p := range []string{"go.sum", "modules/identityprovider"} {
 				if _, err := os.Lstat(filepath.Join(app, p)); !os.IsNotExist(err) {
 					t.Fatalf("%s survived rollback: %v", p, err)
 				}
@@ -61,6 +59,7 @@ func TestAddRestoresSelectionBeforeAndAfterCompositionChange(t *testing.T) {
 		})
 	}
 }
+
 func TestRuntimeContractsAndTenantRouteOwnership(t *testing.T) {
 	app := fixtureBench(t)
 	appModule, err := modulePath(app)
@@ -71,20 +70,17 @@ func TestRuntimeContractsAndTenantRouteOwnership(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	plain := dependencyFixture(t, "invoices", "finance")
-	tenant := dependencyFixture(t, "orders", "sales")
-	put(t, plain, "module.json", `{"key":"invoices","defaultGroup":"finance","runtimeRequires":["security.current_identity"],"routes":{"web":["/invoices"]}}`)
-	put(t, tenant, "module.json", `{"key":"orders","defaultGroup":"sales","runtimeRequires":["tenancy.database"],"routes":{"web":["/orders"],"api":["/api/orders"]}}`)
+	plain := benchSourceFixture(t, "invoices", nil, requiredCapabilities(contracts.CurrentIdentityBinding))
+	tenant := benchSourceFixture(t, "orders", nil, requiredCapabilities(contracts.TenantDatabaseProviderBinding))
 	_, ordered, err := selectPackages(app, []string{plain, tenant}, linkedLock.lock)
 	if err != nil {
 		t.Fatal(err)
 	}
 	cfg := fixtureConfig(ordered)
-	if !slices.Equal(cfg.TenantRoutes, []string{"/api/orders", "/orders"}) || !slices.Equal(cfg.Bindings, []string{contracts.CurrentIdentityBinding, contracts.TenantDatabaseProviderBinding}) {
+	if !slices.Equal(cfg.TenantPackages, []string{"orders"}) || !slices.Equal(cfg.Packages, []string{"invoices", "orders"}) || !slices.Equal(cfg.Capabilities, []string{contracts.CurrentIdentityBinding, contracts.TenantDatabaseProviderBinding}) {
 		t.Fatalf("bad mixed selection: %+v", cfg)
 	}
-	real := dependencyFixture(t, "zauth", "identity")
-	put(t, real, "module.json", `{"key":"zauth","defaultGroup":"identity","provides":{"bindings":["security.current_identity"]}}`)
+	real := benchSourceFixture(t, "zauth", providedCapabilities(contracts.CurrentIdentityBinding), nil)
 	_, ordered, err = selectPackages(app, []string{plain, tenant, real}, linkedLock.lock)
 	if err != nil {
 		t.Fatal(err)
@@ -93,23 +89,30 @@ func TestRuntimeContractsAndTenantRouteOwnership(t *testing.T) {
 	for _, p := range ordered {
 		keys = append(keys, p.Key)
 	}
-	if slices.Index(keys, "zauth") > slices.Index(keys, "invoices") || slices.Contains(fixtureConfig(ordered).Bindings, contracts.CurrentIdentityBinding) {
-		t.Fatalf("provider order/selection: %v", keys)
+	// Explicit source order stays under the application's authority; the
+	// registry orders providers from the complete capability declarations.
+	if !slices.Equal(keys, []string{"testbench", "invoices", "orders", "zauth"}) || slices.Contains(fixtureConfig(ordered).Capabilities, contracts.CurrentIdentityBinding) {
+		t.Fatalf("provider replacement changed explicit selection: %v", keys)
 	}
 }
+
 func TestFixtureWriteDoesNotMutateExternalHardlink(t *testing.T) {
 	app := fixtureBench(t)
 	outside := t.TempDir()
-	put(t, outside, "original", "unchanged")
-	if err := os.Link(filepath.Join(outside, "original"), filepath.Join(app, standins.ConfigName)); err != nil {
-		t.Skip(err)
-	}
-	cfg := localPackage{fixture: true}
-	cfg.Provides.Bindings = []string{contracts.CurrentIdentityBinding}
-	if _, err := publishFixtures(app, []localPackage{cfg}); err != nil {
+	put(t, outside, "original", bare)
+	composition := filepath.Join(app, "bootstrap/modules.go")
+	if err := os.Remove(composition); err != nil {
 		t.Fatal(err)
 	}
-	if get(t, outside, "original") != "unchanged" {
+	if err := os.Link(filepath.Join(outside, "original"), composition); err != nil {
+		t.Skip(err)
+	}
+	consumer := benchSourceFixture(t, "invoices", nil, requiredCapabilities(contracts.CurrentIdentityBinding))
+	if err := addPackages(app, []string{consumer}, benchExecutor(t, nil)); err != nil {
+		t.Fatal(err)
+	}
+	generatedStandinConfig(t, app)
+	if get(t, outside, "original") != bare {
 		t.Fatal("fixture publication changed external inode")
 	}
 }

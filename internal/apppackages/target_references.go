@@ -17,6 +17,7 @@ import (
 	"strings"
 
 	"github.com/gorazana/core/internal/modulelayout"
+	"github.com/gorazana/core/module/manifest"
 	gomodule "golang.org/x/mod/module"
 )
 
@@ -48,7 +49,7 @@ func checkTargetReferences(root, appModule string, owned map[string]map[string]s
 			if !strings.HasSuffix(name, ".go") {
 				continue
 			}
-			if err := modulelayout.ValidateTargetDestination(name); err != nil {
+			if err := manifest.CheckTargetDestination(name); err != nil {
 				return err
 			}
 			replacement, keep := next[name]

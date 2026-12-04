@@ -50,6 +50,7 @@ func planManifests(manifests []manifest.Manifest, selection capabilitySelection)
 	p := indexCapabilities(s)
 	p.issues = issues
 	p.checkCoreVersions(len(manifests) != 0)
+	p.checkTableOwnership()
 	p.chooseCapabilities(selection)
 	p.checkVersionsAndConflicts()
 	return p

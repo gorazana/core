@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 
 	"github.com/gorazana/core/module/manifest"
+	"github.com/gorazana/core/testbench/standins"
 	"golang.org/x/mod/modfile"
 	"golang.org/x/mod/module"
 )
@@ -23,9 +24,9 @@ type packageSource struct {
 
 type localPackage struct {
 	packageSource
-	localGroup   string
-	fixture      bool
-	tenantRoutes []string
+	localGroup    string
+	fixture       bool
+	fixtureInputs standins.Config
 }
 
 func readPackageSource(dir string) (packageSource, error) {

@@ -699,6 +699,11 @@ the old checks used `access.dashboard.view`.
 
 ## Target composition
 
+Use `manifest.CheckTargetDestination(path)` when validating a destination from a
+persisted target ownership map. `manifest.Validate` applies the same pure check
+to `target.files[].destination`. Keep the separate file ownership and overlap
+checks; a path-only caller does not need to construct a manifest.
+
 Move target files and supported modes from process-global registrations into
 the target module’s schema-2 descriptor. Set `Options.Mode` to the mode name,
 then call `Options.Validate(registry)` before application setup. The setup

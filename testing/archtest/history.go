@@ -229,11 +229,28 @@ func publishedUpgradeHistory(root, base string) (map[string][]upgradeRecord, []u
 	return published, records, nil
 }
 
-func releaseTagExists(root, release string) (bool, error) {
+// releaseTagOnOtherCommit distinguishes an earlier publication from the tag
+// whose candidate commit is being verified. Annotated tags are peeled to commits.
+func releaseTagOnOtherCommit(root, release string) (bool, error) {
 	cmd := exec.Command("git", "tag", "--list", release)
 	cmd.Dir = root
 	raw, err := cmd.Output()
-	return len(strings.TrimSpace(string(raw))) > 0, err
+	if err != nil || len(strings.TrimSpace(string(raw))) == 0 {
+		return false, err
+	}
+	cmd = exec.Command("git", "rev-parse", "--verify", "refs/tags/"+release+"^{commit}")
+	cmd.Dir = root
+	tagged, err := cmd.Output()
+	if err != nil {
+		return false, err
+	}
+	cmd = exec.Command("git", "rev-parse", "--verify", "HEAD^{commit}")
+	cmd.Dir = root
+	head, err := cmd.Output()
+	if err != nil {
+		return false, err
+	}
+	return strings.TrimSpace(string(tagged)) != strings.TrimSpace(string(head)), nil
 }
 
 func (a *audit) preservePublishedUpgradeTables(base string) error {

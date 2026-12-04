@@ -11,6 +11,7 @@ import (
 	"github.com/goravel/framework/contracts/config"
 	"github.com/goravel/framework/contracts/database/schema"
 	"github.com/goravel/framework/contracts/foundation"
+	"github.com/goravel/framework/contracts/route"
 	"github.com/gorazana/core/contracts/security"
 	"github.com/gorazana/core/kernel/errs"
 	kernelscope "github.com/gorazana/core/kernel/scope"
@@ -23,6 +24,7 @@ type standinApplication struct {
 	foundation.Application
 	cfg       config.Config
 	schema    schema.Schema
+	router    route.Route
 	instances map[any]any
 	factories map[any]func(foundation.Application) (any, error)
 }
@@ -34,6 +36,7 @@ func newStandinApplication() *standinApplication {
 func (a *standinApplication) Instance(key, value any)   { a.instances[key] = value }
 func (a *standinApplication) MakeConfig() config.Config { return a.cfg }
 func (a *standinApplication) MakeSchema() schema.Schema { return a.schema }
+func (a *standinApplication) MakeRoute() route.Route    { return a.router }
 func (a *standinApplication) Fresh(...any)              {}
 func (a *standinApplication) Singleton(key any, factory func(foundation.Application) (any, error)) {
 	a.factories[key] = factory

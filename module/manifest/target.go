@@ -62,7 +62,9 @@ func validateTarget(m Manifest) []error {
 	return problems
 }
 
-func validateTargetDestination(name string) error {
+// CheckTargetDestination reports whether name is a valid target file destination.
+// It applies the same additive application-path rule as Validate.
+func CheckTargetDestination(name string) error {
 	if err := validateString(name, "path"); err != nil {
 		return err
 	}
