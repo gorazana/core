@@ -147,10 +147,11 @@ The CLI plans each release stage before changing the package. A migration from
 v0.6 first completes the v0.7 source changes and keeps schema 1 at that stage.
 At v0.8 it validates the original manifest and selected Go module identity,
 resolves the capability versions below, and validates the complete schema-2
-result before writing the manifest, source edits and Core requirement. The
-new required `package` value is the package's independently selected Go module
-identity. An existing different identity is an error. Schema-2 input keeps its
-existing capability versions and changes only the Core compatibility range.
+result before writing the manifest, source edits, historical-table baseline and
+Core requirement. The new required `package` value is the package's independently
+selected Go module identity. An existing different identity is an error.
+Schema-2 input keeps its existing capability versions and changes only the Core
+compatibility range.
 
 An unknown schema or unresolved capability stops that stage with a diagnostic
 containing the file, line, column, rule ID and guide link. The failed planning
@@ -181,6 +182,35 @@ conversion can continue:
   fixture's schema-2 `module.json`, with the same key, ID field, revision field
   and conflict policy. Core retains only `sync.events`; do not discard an entity
   declaration to make decoding pass.
+
+### Historical table baselines
+
+Published tables keep their physical names. Schema-1 conversion records each
+unprefixed historical table as a P-3 finding in
+`testing/archtest/baseline/P-3.json`, alongside the manifest and source edits.
+It preserves unrelated existing baseline records and stops before writing if
+an existing table record is malformed, repeated, stale or conflicting. A package
+created with `new-package` starts with an empty P-3 baseline.
+
+If your `archtest.Package` call sets `Options.BaselineDir`, select that same
+directory **before the first schema-1 conversion**:
+
+```sh
+gorazana upgrade-package --to v0.8.0 --baseline-dir architecture/baseline
+```
+
+The directory is relative to the package root or an absolute path; the CLI
+appends `P-3.json`. See the
+[baseline record format](../../testing/archtest/README.md#existing-debt-and-new-violations).
+Schema-2 input does not create historical exceptions. If conversion already
+wrote records to the default directory, merge those generated table records
+into the configured baseline without duplicating or replacing existing records;
+changing the flag on a schema-2 retry does not recreate them.
+
+A new unprefixed table still fails P-3. Removing or renaming a recorded table,
+changing its storage scope, or repeating its record fails as a stale baseline.
+Packages may retain valid historical table records indefinitely. Host checks
+continue to enforce one owning module per physical table.
 
 ## Capabilities
 
