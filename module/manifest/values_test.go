@@ -60,7 +60,7 @@ func TestPackageVersionAndRanges(t *testing.T) {
 		value string
 		valid bool
 	}{
-		{"0.0.0", true}, {"1.2.3-rc.1+build.02", true}, {"1.2.3+001", true},
+		{"0.0.0", true}, {"1.2.3-rc.1", true}, {"1.2.3-rc.1+build.02", false}, {"1.2.3+001", false},
 		{"1", false}, {"1.2", false}, {"v1.2.3", false}, {"01.2.3", false},
 		{"1.2.3-01", false}, {"1.2.3-", false}, {"1.2.3+", false},
 	} {

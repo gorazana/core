@@ -21,14 +21,15 @@ type Manifest struct {
 	Env       []environment `json:"env,omitzero" unique:"Name"`
 	UI        ui            `json:"ui,omitzero"`
 	Sync      sync          `json:"sync,omitzero"`
+	Target    *target       `json:"target,omitzero"`
 	Licences  []string      `json:"licences,omitzero" items:"path" unique:"true"`
 }
 
 // Capability names the interface and major.minor version supplied by a module.
 // Its namespace belongs to the interface owner, which may differ from the provider.
 type Capability struct {
-	Capability string `json:"capability" check:"capability"`
-	Version    string `json:"version" check:"interface-version"`
+	Capability string     `json:"capability" check:"capability"`
+	Version    APIVersion `json:"version"`
 }
 
 // Requirement names an interface version range. Optional false requires a
