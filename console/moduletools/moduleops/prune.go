@@ -227,7 +227,7 @@ func Prune(ctx context.Context, deps PruneDeps, options PruneOptions) (*Report, 
 		return report, pruneFailure(errs.Wrap(errors.Join(cause, undoErr, closeErr), errs.Internal, "core.module.prune_failed"), message)
 	}
 	if err := s.unchanged(*inventory.Lock); err != nil {
-		return fail(pruneFailure(errs.Wrap(err, errs.Conflict, "core.module.prune_failed"), "module state changed or became invalid before pruning; run module:doctor"))
+		return fail(pruneFailure(errs.Wrap(err, errs.Conflict, "core.module.prune_failed"), "modules.lock.json changed while this command was planning or is no longer valid; run module:doctor"))
 	}
 	for _, note := range s.recovered {
 		report.warn("%s", note)
