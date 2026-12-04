@@ -221,7 +221,7 @@ func (view *ownerConfig) claim(key string) (string, bool) {
 	if len(parts) >= 3 {
 		switch {
 		case parts[0] == "database" && parts[1] == "connections",
-			parts[0] == "auth" && parts[1] == "guards":
+			parts[0] == "auth" && (parts[1] == "guards" || parts[1] == "providers" || parts[1] == "defaults"):
 			return strings.Join(parts[:3], "."), true
 		case parts[0] == "http" && parts[1] == "clients" && parts[2] == owner:
 			return strings.Join(parts[:3], "."), true

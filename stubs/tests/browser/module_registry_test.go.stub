@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -17,10 +18,14 @@ import (
 func checkModuleRegistryBootAndMigrationLifecycle(t *testing.T, app foundation.Application) {
 	hasTenancy := featuretest.ModuleInstalled(app, "tenancy")
 	hasDefender := featuretest.ModuleInstalled(app, "access")
-	registered, err := module.Current().MigrationList()
+	registry, err := module.Of(app)
 	if err != nil {
 		t.Fatal(err)
 	}
+	if err := registry.Err(); err != nil {
+		t.Fatal(err)
+	}
+	registered := coredatabase.Migrations.All(registry)
 	if len(registered) < 3 || !strings.Contains(registered[0].Signature(), "sessions") || !strings.Contains(registered[1].Signature(), "sqlite_wal") {
 		t.Fatal("infrastructure not first")
 	}
@@ -41,10 +46,7 @@ func checkModuleRegistryBootAndMigrationLifecycle(t *testing.T, app foundation.A
 	if hasDefender && (userAt < 0 || workspaceAt <= userAt) {
 		t.Fatal("workspace before identity")
 	}
-	seeders, err := module.Current().SeederList()
-	if err != nil {
-		t.Fatal(err)
-	}
+	seeders := coredatabase.Seeders.All(registry)
 	names := []string{}
 	for _, s := range seeders {
 		names = append(names, s.Signature())
@@ -154,35 +156,52 @@ func checkModuleRegistryBootAndMigrationLifecycle(t *testing.T, app foundation.A
 }
 
 func checkTenantRegistryForeignKeyOrder(t *testing.T, app foundation.Application) {
-	migrations, err := module.Current().TenantMigrationList()
+	registry, err := module.Of(app)
 	if err != nil {
 		t.Fatal(err)
 	}
+	if err := registry.Err(); err != nil {
+		t.Fatal(err)
+	}
+	migrations := coredatabase.ScopedMigrations.All(registry)
+	before := registry.Modules()
+	declared := map[string][]string{}
+	for _, descriptor := range before {
+		metadata := descriptor.Manifest()
+		declared[metadata.Key] = slices.Clone(metadata.Storage.Scoped)
+	}
 	seen := map[string]bool{}
 	foreignKeys := 0
-	for _, m := range migrations {
-		if err := m.Up(context.Background(), app.MakeSchema()); err != nil {
-			t.Fatalf("%s: %v", m.Signature, err)
+	for _, descriptor := range before {
+		metadata := descriptor.Manifest()
+		// Scoped tables are declared in parent-first order by the owner. Schema
+		// metadata comes from the live store after that owner's migrations ran.
+		for _, migration := range coredatabase.ScopedMigrations.ByOwner(registry, metadata.Key) {
+			if err := migration.Up(context.Background(), app.MakeSchema()); err != nil {
+				t.Fatalf("%s: %v", migration.Signature, err)
+			}
+			if err := migration.Up(context.Background(), app.MakeSchema()); err != nil {
+				t.Fatalf("non-idempotent %s: %v", migration.Signature, err)
+			}
 		}
-		// Metadata order within a migration must also put referenced tables first.
-		for _, table := range m.Tables {
-			keys, err := app.MakeSchema().GetForeignKeys(table.Name)
+		for _, table := range metadata.Storage.Scoped {
+			if !app.MakeSchema().HasTable(table) {
+				t.Fatalf("scoped table %s declared by %s was not migrated", table, metadata.Key)
+			}
+			keys, err := app.MakeSchema().GetForeignKeys(table)
 			if err != nil {
 				t.Fatal(err)
 			}
 			for _, key := range keys {
 				foreignKeys++
-				if key.ForeignTable != table.Name && !seen[key.ForeignTable] {
-					t.Errorf("%s references %s before registry parent", table.Name, key.ForeignTable)
+				if key.ForeignTable != table && !seen[key.ForeignTable] {
+					t.Errorf("%s references %s before registry parent", table, key.ForeignTable)
 				}
 				if len(key.Columns) == 0 || key.Columns[0] != "tenant_id" || len(key.ForeignColumns) == 0 || key.ForeignColumns[0] != "tenant_id" {
 					t.Errorf("unscoped relation: %#v", key)
 				}
 			}
-			seen[table.Name] = true
-		}
-		if err := m.Up(context.Background(), app.MakeSchema()); err != nil {
-			t.Fatalf("non-idempotent %s: %v", m.Signature, err)
+			seen[table] = true
 		}
 	}
 	if featuretest.ModuleInstalled(app, "access") && foreignKeys == 0 {
@@ -193,12 +212,20 @@ func checkTenantRegistryForeignKeyOrder(t *testing.T, app foundation.Application
 			"member_role_user": {"tenant_id", "user_id"}, "member_permission_user": {"tenant_id", "user_id"}, "member_permission_role": {"tenant_id", "role_id"},
 		})
 	}
-	copied, err := module.Current().TenantMigrationList()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(copied) != len(migrations) || len(migrations) > 0 && !reflect.DeepEqual(copied[0].Tables, migrations[0].Tables) {
+	copied := coredatabase.ScopedMigrations.All(registry)
+	if len(copied) != len(migrations) {
 		t.Fatal("registry changed")
+	}
+	for i := range migrations {
+		if copied[i].Signature != migrations[i].Signature || reflect.ValueOf(copied[i].Up).Pointer() != reflect.ValueOf(migrations[i].Up).Pointer() {
+			t.Fatal("registry changed")
+		}
+	}
+	for _, descriptor := range registry.Modules() {
+		metadata := descriptor.Manifest()
+		if !slices.Equal(declared[metadata.Key], metadata.Storage.Scoped) {
+			t.Fatal("scoped table declarations changed")
+		}
 	}
 }
 

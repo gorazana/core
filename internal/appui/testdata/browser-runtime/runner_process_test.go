@@ -4,28 +4,18 @@ import (
 	"context"
 	"os"
 	"os/exec"
-	"path/filepath"
-	"reflect"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/goravel/framework/contracts/foundation"
-	"github.com/goravel/framework/contracts/schedule"
 	frameworkscheduler "github.com/goravel/framework/schedule"
 	corecontracts "github.com/gorazana/core/contracts"
+	coredatabase "github.com/gorazana/core/database"
 	"github.com/gorazana/core/facades"
 	"github.com/gorazana/core/http/featuretest"
 	"github.com/gorazana/core/module"
-	"starter/bootstrap"
 )
-
-type scheduledFixtureProvider struct{}
-
-func (scheduledFixtureProvider) Register(foundation.Application) {}
-func (scheduledFixtureProvider) Boot(app foundation.Application) {
-	app.MakeSchedule().Register([]schedule.Event{app.MakeSchedule().Call(func() {}).EveryMinute().Name("fixture.tick")})
-}
 
 type observedRunner struct {
 	checked *bool
@@ -66,7 +56,7 @@ func TestRegistryRunnerProcess(t *testing.T) {
 	}
 	checked := false
 	app := fixture(t, func(builder foundation.ApplicationBuilder) foundation.ApplicationBuilder {
-		return builder.WithProviders(func() []foundation.ServiceProvider { return append(bootstrap.Providers(), scheduledFixtureProvider{}) }).WithRunners(func() []foundation.Runner {
+		return builder.WithRunners(func() []foundation.Runner {
 			return []foundation.Runner{observedRunner{checked: &checked, app: facades.App()}}
 		})
 	})
@@ -95,34 +85,13 @@ func TestDocumentationRemovalProcess(t *testing.T) {
 	if os.Getenv("STARTER_TEST_REMOVE_DOCUMENTATION") != "1" {
 		t.Skip("isolated child process only")
 	}
-	removed := map[reflect.Type]bool{}
-	for _, descriptor := range bootstrap.Modules() {
-		if descriptor.Name() == "documentation" {
-			for _, p := range descriptor.Providers() {
-				removed[reflect.TypeOf(p)] = true
-			}
-		}
+	// The generator proof removes this descriptor from Modules before compiling
+	// this application, retaining the source checkout and unrelated providers.
+	// Every bootstrap callback therefore closes over the same final registry.
+	app := fixture(t)
+	if !featuretest.ModuleInstalled(app, "access") {
+		t.Fatal("independent permission provider missing from the fixture")
 	}
-	// In the lean starter Documentation is a catalogue module and is not
-	// activated: the application as it is must then pass the same checks.
-	directories, err := module.Directories(filepath.Join("..", ".."))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, discovered := directories["documentation"]; len(removed) == 0 && discovered {
-		t.Fatal("missing documentation descriptor")
-	}
-	app := fixture(t, func(builder foundation.ApplicationBuilder) foundation.ApplicationBuilder {
-		return builder.WithProviders(func() []foundation.ServiceProvider {
-			var providers []foundation.ServiceProvider
-			for _, p := range bootstrap.Providers() {
-				if !removed[reflect.TypeOf(p)] {
-					providers = append(providers, p)
-				}
-			}
-			return module.EnabledProviders(providers)
-		})
-	})
 	if featuretest.ModuleInstalled(app, "access") {
 		if _, err := facades.Resolve[corecontracts.TenantPermissionInstaller](corecontracts.TenantPermissionsBinding); err != nil {
 			t.Fatalf("tenant permission capability disappeared with optional Documentation: %v", err)
@@ -130,16 +99,19 @@ func TestDocumentationRemovalProcess(t *testing.T) {
 	}
 	for _, route := range app.MakeRoute().GetRoutes() {
 		if strings.Contains(route.Path, "documentation") {
-			t.Fatalf("removed module route: %s", route.Path)
+			t.Errorf("removed module route: %s", route.Path)
 		}
 	}
-	migrations, err := module.Current().TenantMigrationList()
+	registry, err := module.Of(app)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, migration := range migrations {
+	if err := registry.Err(); err != nil {
+		t.Fatal(err)
+	}
+	for _, migration := range coredatabase.ScopedMigrations.All(registry) {
 		if strings.Contains(migration.Signature, "documentation") {
-			t.Fatal("removed module migration")
+			t.Error("removed module migration")
 		}
 	}
 }

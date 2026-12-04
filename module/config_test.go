@@ -64,10 +64,20 @@ func TestConfigurerWritesFollowOwnerRules(t *testing.T) {
 		{"framework session", "alpha", "session.enabled", false},
 		{"connection", "alpha", "database.connections.shared.driver", true},
 		{"guard", "alpha", "auth.guards.shared.driver", true},
+		{"authentication provider", "alpha", "auth.providers.shared.driver", true},
+		{"authentication provider case alias", "alpha", "AUTH.Providers.Shared.driver", true},
+		{"authentication default", "alpha", "auth.defaults.guard", true},
+		{"authentication default case alias", "alpha", "AUTH.Defaults.Guard", true},
 		{"own HTTP client", "alpha", "http.clients.alpha.timeout", true},
 		{"foreign HTTP client", "alpha", "http.clients.beta.timeout", false},
 		{"connection parent", "alpha", "database.connections", false},
 		{"guard parent", "alpha", "auth.guards", false},
+		{"authentication root", "alpha", "auth", false},
+		{"authentication providers parent", "alpha", "auth.providers", false},
+		{"authentication defaults parent", "alpha", "auth.defaults", false},
+		{"unknown authentication category", "alpha", "auth.options.shared", false},
+		{"empty authentication provider", "alpha", "auth.providers..driver", false},
+		{"empty authentication default", "alpha", "auth.defaults.", false},
 		{"client parent", "alpha", "http.clients", false},
 		{"empty key", "core", "", false},
 		{"empty first", "alpha", ".alpha", false},
@@ -97,7 +107,7 @@ func TestConfigurerWritesFollowOwnerRules(t *testing.T) {
 }
 
 func TestConfigurerClaimsKeepTheFirstProfileOwner(t *testing.T) {
-	for _, prefix := range []string{"database.connections.shared", "auth.guards.shared"} {
+	for _, prefix := range []string{"database.connections.shared", "auth.guards.shared", "auth.providers.shared"} {
 		t.Run(prefix, func(t *testing.T) {
 			first := &selectionProvider{configure: func(cfg config.Config) error {
 				cfg.Add(strings.ToUpper(prefix), map[string]any{"driver": "first"})
@@ -114,10 +124,30 @@ func TestConfigurerClaimsKeepTheFirstProfileOwner(t *testing.T) {
 	}
 }
 
+func TestConfigurerDefaultKeepsTheFirstEntryOwner(t *testing.T) {
+	first := &selectionProvider{configure: func(cfg config.Config) error {
+		cfg.Add("AUTH.Defaults.Guard", "initial")
+		cfg.Add("auth.defaults.guard", "updated")
+		return nil
+	}}
+	second := &selectionProvider{configure: func(cfg config.Config) error {
+		cfg.Add("auth.defaults.guard", "foreign")
+		return nil
+	}}
+	_, cfg, r := ownedConfigApp(t, ownedConfigModule(t, "alpha", first), ownedConfigModule(t, "beta", second))
+	if len(r.Providers(cfg)) != 0 || cfg.GetString("auth.defaults.guard") != "updated" {
+		t.Fatal("foreign writer replaced the authentication default")
+	}
+	selectionProblem(t, r.Finalize(), "core.config.foreign_write", map[string]string{
+		"module": "beta", "key": "auth.defaults.guard", "owner": "alpha",
+	})
+}
+
 func TestConfigurerCannotTakeApplicationValues(t *testing.T) {
 	for _, tc := range []struct{ owner, key string }{
 		{"alpha", "alpha.enabled"}, {"alpha", "database.connections.shared.driver"},
 		{"alpha", "auth.guards.shared.driver"}, {"alpha", "http.clients.alpha.timeout"},
+		{"alpha", "auth.providers.shared.driver"}, {"alpha", "auth.defaults.guard"},
 		{"core", "app.name"},
 	} {
 		t.Run(tc.key, func(t *testing.T) {
