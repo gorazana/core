@@ -533,7 +533,7 @@ func (r *runner) snapshot(ctx context.Context, organisations []scope.TenantID) e
 	stamp := r.Now().UTC().Format("20060102T150405")
 	for _, id := range organisations {
 		if scope.TenantID(uint(id)) != id {
-			return fmt.Errorf("organisation %d cannot be represented by the backup port; nothing was deleted", id)
+			return fmt.Errorf("tenant %d cannot be represented by the backup port; nothing was deleted", id)
 		}
 		archive, err := r.Backups.Backup(ctx, r.options.Actor, uint(id), fmt.Sprintf("purge-%s-%d-%s", r.target.Key, id, stamp))
 		if err != nil {
