@@ -116,7 +116,19 @@ func NameRules() Names // an independent copy
   - rejected: `key: "core"` with any other `package`; `package: CorePackage` with any key other than `core`; every other reserved key (for example `config`, `modules`) with any `package`, `CorePackage` included; `CheckKey("core")` returns an error.
 - `cmd/internal/exportmodulenames` generates `stubs/scripts/module-names.json` from `manifest.NameRules()`.
 - **Rule for every other shared helper** (#54 comment 7373753051, #80): code that both an in-application command (`console/*`, L4) and the CLI need must be pure and live in L0–L2. Code that touches the application's files (directory discovery, publication, ownership, target file planning) lives in `internal/*` and is reached by L4 only through explicit inputs: the generated `bootstrap.PackageSources()` and `bootstrap.PublicationDirectories()` maps and command arguments. `console/moduletools/scaffold` therefore imports `module/manifest` (R13) and `module` (R12, R14) and neither `internal/modulelayout` nor `internal/corecompat`. No layer mapping, baseline or allow-list changes. The two existing baselined `console/moduletools → internal` imports leave with step 23.
-- Target destination rules are already part of `manifest.Validate`; `internal/modulelayout.ValidateTargetDestination` is deleted in favour of it if the rules are equal, otherwise it stays internal with its `internal` callers.
+- **Target destinations (amended, PR #98 comment 7387408455).** The rules are equal today, so there is one implementation, in `module/manifest`, and it is exported for callers that hold a path but no manifest (the persisted ownership maps read by `internal/packageownership` and `internal/apppackages`):
+
+  ```go
+  package manifest
+
+  // CheckTargetDestination reports whether path is a valid target file
+  // destination: the rule Validate applies to target.files[].destination.
+  func CheckTargetDestination(path string) error
+  ```
+
+  `Validate` calls this same function. `internal/modulelayout.ValidateTargetDestination` is deleted and its callers call `manifest.CheckTargetDestination`; no manifest is fabricated to reach the rule. `TargetPathsOverlap` compares two application paths and stays in `internal/modulelayout`.
+
+  Tests (C4): the deleted function's whole test table moves to `module/manifest` unchanged; for every row, `Validate` of a `kind: "target"` manifest with that destination fails exactly when `CheckTargetDestination` fails; the ownership-map readers reject the same persisted paths as before.
 
 ## R14 — Static manifest check and the core version
 
@@ -463,7 +475,7 @@ type Permission struct {
 
 Exact rule for `hasUpgradeRecord` (C3, `testing/archtest/rules_surface.go`): a breaking change found against the base is covered when the release's table (`internal/upgradepkg/rules/<policy.Release>.json`) contains a rule whose `Change` equals the change text, and
 
-1. `policy.Release` has no tag (the release is unreleased);
+1. no tag named `policy.Release` points at a commit other than the candidate commit (`HEAD`): the release is unreleased, or this is its own tag-triggered verification run (amended, PR #98 comment 7386632038; see below);
 2. the rule's id and its meaning occur in no **published** table (the tables of tagged releases, which `preservePublishedUpgradeTables` already loads);
 3. `CHANGELOG.md` has a Breaking line for the change that is not in the changelog at the latest published tag.
 
@@ -471,6 +483,10 @@ It no longer matters whether the rule or the line was added in this pull request
 
 - A declaration that the cohort itself introduced and then changed (for example `manifest.Capability.Version`, `security.Permission`, `providers.Module`) needs its rule only if the declaration existed at the latest published tag. If it did not, there is nothing for a third party to upgrade from: the checker reports no G-2 finding for a change to a declaration that is absent from the API snapshot at that tag, and C3 removes a rule prepared for such a change before release.
 - The authoritative gate is unchanged: the release pull request (#54, `release/v0.8` → `main`) is checked against `main`, where the cohort is one diff.
+
+**Tag run.** The tag-triggered verification of a release checks the tagged commit itself, with `GITHUB_REF=refs/tags/<policy.Release>`. That tag on `HEAD` is the release being verified, not an earlier publication, so it satisfies condition 1. "Published" in conditions 2 and 3 keeps meaning the latest release tag reachable from the **base**, which never includes the candidate's own tag; the existing gate already chooses history that way and already rejects a `GITHUB_REF` tag that differs from `policy.Release`. No separate post-publication path is added. Once the tag exists on an ancestor, any later commit fails condition 1 until `policy.Release` moves to the next minor.
+
+Required controls (C4), in addition to those below: candidate tagged `policy.Release` on `HEAD`, matching `GITHUB_REF`, previous published base, fresh rule and Breaking line → passes; the same tag on an ancestor of `HEAD` → fails; `GITHUB_REF` naming another tag → fails (existing); a tag run whose rule id occurs in a published table → fails.
 
 Required controls (C3): a rule prepared in an earlier cohort PR passes; a rule copied from a published table fails; a missing Breaking line fails; a change to a published declaration with no rule fails; a change to a cohort-only declaration passes without a rule.
 
