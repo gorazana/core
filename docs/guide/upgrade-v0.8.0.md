@@ -669,6 +669,65 @@ interface the caller consumes. A module that reads role presets from Defender
 uses Defender’s `access.RolePresets`. The Core registry supplies no role
 preset collection.
 
+<a id="typed-jobs"></a>
+## Typed job handlers and schedules
+
+Replace `contracts.JobDefinition` and `contracts.ScheduledTask` declarations
+with `jobs.Definition` on `jobs.Jobs` and `jobs.Task` on `jobs.Schedule`, using
+`module.For(app, owner)` during provider registration. A definition's `Handle`
+is `jobs.Handler(func(ctx context.Context, payload P) error { ... })`, with the
+job's actual payload type `P`. The current
+[Core declaration](../../jobs/points.go) validates this two-argument, one-error
+function shape and retains its payload type; registering it does not run it.
+
+Apply [ADR-22 R27.7 and R28.2](../architecture/adr/22-step5-rulings.md) to each
+old handler and its runner together:
+
+| Old handler behavior | Required migration |
+| --- | --- |
+| `JobRun.Payload` decoding | The runner decodes the dispatched value into the handler's `P`; session pruning uses `struct{}` |
+| `JobRun.Cancelled` polling | The runner cancels the handler context; the handler returns `ctx.Err()` and the runner records cancellation |
+| `JobRun.Stage` progress | Write any required progress through the owner's own records and propagate write errors; Core supplies no progress sink |
+| `JobRun.RequestedBy` | Read `scope.From(ctx).Actor`, restored by the trusted runner from the authenticated dispatch record |
+| Retry backoff | Preserve the duration in `Definition.Backoff`; zero means immediate retry |
+| `Concurrency: type` | Use `Definition.Unique: true` and verify the ruled constant dispatch key and serialization in the owning runner |
+| Existing execution and schedule limits | Preserve `Queue`, `Timeout`, `MaxAttempts` and the actual `Task.Cron`; use `Task.Job` to name the declared job and choose `Installation` or `EachTenant` from the old schedule scope |
+
+The runner behavior in this table is a coordinated implementation requirement.
+Core's step-5 points alone do not establish cancellation, retries, dispatch
+locking or execution. Until step 9 replaces it, the existing runner must consume
+`jobs.Jobs` and the [retained dispatcher contract](../../contracts/jobs.go)
+is `contracts.JobDispatcher.Dispatch(ctx, contracts.JobRequest)`. Core v0.8
+does not export `jobs.Dispatch` or `jobs.Options`. R27.7's constant
+`Options.Key` requirement therefore needs evidence from the owning runner's
+actual dispatch/locking path; do not infer that `Unique` alone proves it or
+mechanically equate that key with `JobRequest.IdempotencyKey`, whose documented
+purpose is to return an existing execution. R27.7 requires the runner to pass
+the decoded payload, never a `JobRun`; the shape validator alone does not
+enforce that requirement.
+
+If a job previously had an `Ability`, build its handler with the
+`contracts.PermissionChecker` resolved by the provider at
+`contracts.PermissionCheckerBinding` (`security.permission_checker`). At the
+start of each attempt, read the restored actor. A runner-created `scope.System`
+actor skips this recheck; every other actor with ID zero is refused. For other
+actors, call `checker.Allows(ctx, uint(actor.ID), ability)` with the original
+permission. Refusal returns an `errs.Forbidden` error and is not retried;
+return checker errors unchanged so the job's retry policy can handle a store
+failure. Keep the owner's error code and the original permission.
+
+This handler recheck does not authenticate a request. Only the runner supplies
+the trusted execution context, after dispatch passed the real Gate; request
+handlers keep their existing Gate checks. Do not create a session, substitute
+an identity from scope, or call the application Gate with a bare restored
+actor. The new handler is invoked by the runner, not exposed as a route.
+
+Verify the companion runner's actual cancellation, permission revocation,
+checker-error retry, type-wide serialization and schedule behavior before
+claiming the migration complete. Defender's checked-in declaration preserves
+its 30-minute timeout, three attempts, five-minute backoff and installation
+schedule; that declaration by itself is not a runner execution receipt.
+
 ## Schema-2 selection
 
 Pass each confirmed package explicitly. Check the selected Core descriptor and
