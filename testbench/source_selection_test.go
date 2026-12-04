@@ -138,9 +138,72 @@ type selectionFailedWriter struct{ err error }
 func (w selectionFailedWriter) Write([]byte) (int, error) { return 0, w.err }
 
 func TestSourceSelectionPreservesStorageOwnershipChecks(t *testing.T) {
-	alpha := selectionCheckout(t, "alpha", nil, nil)
-	alpha.Storage.Installation = []string{"users"}
-	if err := checkSourceSelection(selectedCore(t, "0.8.0"), []packageSource{alpha}, io.Discard); err == nil || !strings.Contains(err.Error(), "manifest.namespace") {
-		t.Fatalf("an unrelated schema2 source bypassed current table ownership: %v", err)
+	t.Run("one historical owner", func(t *testing.T) {
+		alpha := selectionCheckout(t, "alpha", nil, nil)
+		alpha.Storage.Installation = []string{"users"}
+		// R29.2 keeps physical names; package rule P-3 owns prefix checks.
+		var advice bytes.Buffer
+		if err := checkSourceSelection(selectedCore(t, "0.8.0"), []packageSource{alpha}, &advice); err != nil {
+			t.Fatalf("existing physical table name rejected: %v", err)
+		}
+		if advice.Len() != 0 {
+			t.Fatalf("table spelling produced host advice: %s", advice.String())
+		}
+	})
+	for _, tc := range []struct {
+		name      string
+		scoped    bool
+		coreOwner bool
+		ambiguous bool
+	}{
+		{name: "selected owners"},
+		{name: "selected owners across scopes", scoped: true},
+		{name: "Core owner", coreOwner: true},
+		{name: "ambiguity does not hide ownership", scoped: true, ambiguous: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			core := selectedCore(t, "0.8.0")
+			alpha := selectionCheckout(t, "alpha", nil, nil)
+			alpha.Storage.Installation = []string{"users"}
+			sources := []packageSource{alpha}
+			owners := "alpha,core"
+			if tc.coreOwner {
+				core.Storage.Installation = []string{"users"}
+			} else {
+				bravo := selectionCheckout(t, "bravo", nil, nil)
+				if tc.scoped {
+					bravo.Storage.Scoped = []string{"users"}
+				} else {
+					bravo.Storage.Installation = []string{"users"}
+				}
+				if tc.ambiguous {
+					capability := []manifest.Capability{{Capability: "identity.login", Version: manifest.APIVersion{Major: 1}}}
+					alpha.Provides, bravo.Provides = capability, capability
+				}
+				sources, owners = []packageSource{bravo, alpha}, "alpha,bravo"
+			}
+			var advice bytes.Buffer
+			err := checkSourceSelection(core, sources, &advice)
+			if err == nil {
+				t.Fatal("two selected owners claimed the same physical table")
+			}
+			for _, text := range []string{"core.storage.duplicate_table", `table="users"`, `modules="` + owners + `"`} {
+				if !strings.Contains(err.Error(), text) {
+					t.Fatalf("missing ownership evidence %q in %v", text, err)
+				}
+			}
+			if tc.ambiguous {
+				for _, text := range []string{"core.capability.ambiguous", "identity.login", "alpha", "bravo"} {
+					if !strings.Contains(advice.String(), text) {
+						t.Fatalf("missing provider selection advice %q in %s", text, advice.String())
+					}
+				}
+				if strings.Contains(err.Error(), "core.capability.ambiguous") {
+					t.Fatalf("capability ambiguity became a blocking error: %v", err)
+				}
+			} else if advice.Len() != 0 {
+				t.Fatalf("ownership failure produced advice: %s", advice.String())
+			}
+		})
 	}
 }
