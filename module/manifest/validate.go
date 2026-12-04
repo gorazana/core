@@ -138,7 +138,7 @@ func validateString(value, check string) error {
 		return fmt.Errorf("must be a non-empty string")
 	}
 	if check == "target-destination" {
-		return validateTargetDestination(value)
+		return CheckTargetDestination(value)
 	}
 	if check == "path" || check == "target-source" {
 		if value == "." || !fs.ValidPath(value) || strings.ContainsAny(value, `\:`) || strings.IndexFunc(value, unicode.IsControl) >= 0 {

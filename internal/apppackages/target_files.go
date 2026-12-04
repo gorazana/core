@@ -110,7 +110,7 @@ func targetHash(raw []byte) string { return fmt.Sprintf("sha256:%x", sha256.Sum2
 
 func checkTargetFiles(root string, owned map[string]string) error {
 	for _, name := range slices.Sorted(maps.Keys(owned)) {
-		if err := modulelayout.ValidateTargetDestination(name); err != nil {
+		if err := manifest.CheckTargetDestination(name); err != nil {
 			return err
 		}
 		if !packageownership.ValidHash(owned[name]) {

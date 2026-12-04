@@ -1297,7 +1297,7 @@
       "package": "github.com/gorazana/core/console/moduletools/catalogue",
       "symbol": "ValidateTargetDestination",
       "change": "./console/moduletools/catalogue.ValidateTargetDestination: removed",
-      "replacement": "Decode the final target declaration with manifest.Decode and validate the complete manifest with manifest.Validate, preserving all file fields, path-safety checks and explicit target modes. Do not retain a catalogue target alias or forwarding validator.",
+      "replacement": "Use manifest.CheckTargetDestination(path) for a persisted target ownership path. Validate complete declarations with manifest.Validate, which applies the same pure path check. Preserve file ownership and overlap checks; do not fabricate a manifest or retain a forwarding validator.",
       "guide": "docs/guide/upgrade-v0.8.0.md#catalogue-schema-two",
       "step": 5
     },
