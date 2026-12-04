@@ -38,7 +38,7 @@ Test bench
   testbench         Manage a disposable package test application
 
 Self
-  doctor            Check build tools and private module access
+  doctor            Check build tools, module declarations and registration drift
   self-remove       Remove the running Gorazana executable
   self-update       Install the latest or selected Gorazana CLI
   version           Print the CLI, core and Goravel versions

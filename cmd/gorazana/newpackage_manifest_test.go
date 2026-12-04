@@ -10,8 +10,10 @@ import (
 	"testing"
 
 	"github.com/gorazana/core/console/moduletools/catalogue"
+	"github.com/gorazana/core/kernel/errs"
 	"github.com/gorazana/core/module"
 	"github.com/gorazana/core/module/manifest"
+	"github.com/gorazana/core/testbench/standins"
 	"golang.org/x/mod/modfile"
 )
 
@@ -88,14 +90,47 @@ func TestGeneratedPackageAcceptsEitherSecurityProvider(t *testing.T) {
 	if err != nil || fixtureModule.Module == nil {
 		t.Fatalf("read actual fixture identity: %v", err)
 	}
-	for _, path := range []string{"../../internal/apppackages/testdata/manifests/defender.json", filepath.Join(fakeauthRoot, "module.json")} {
-		provider := read(path)
-		if provider.Key == "fakeauth" && provider.Package != fixtureModule.Module.Mod.Path {
-			t.Fatalf("fixture descriptor identity differs from its actual go.mod: %s", provider.Package)
-		}
-		selection := []manifest.Manifest{core, generated, tenancy, provider}
-		if err := module.CheckManifests(selection, nil); err != nil {
-			t.Fatalf("generated package with %s: %v", provider.Key, err)
-		}
+	fakeauth := read(filepath.Join(fakeauthRoot, "module.json"))
+	if fakeauth.Package != fixtureModule.Module.Mod.Path {
+		t.Fatalf("fixture descriptor identity differs from its actual go.mod: %s", fakeauth.Package)
+	}
+	defender := read("../../internal/apppackages/testdata/manifests/defender.json")
+	tenantConfig := standins.Config{
+		Capabilities:   []string{"tenancy.database", "tenancy.operations"},
+		Packages:       []string{generated.Key},
+		TenantPackages: []string{generated.Key},
+	}
+	if err := tenantConfig.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	tenantStore := standins.Module(tenantConfig).Manifest()
+	// The published pair has a real cycle: Tenancy requires Defender's security
+	// ports, while Defender requires present optional Tenancy ports. Preserve
+	// both declarations and reject that graph; independent tenant storage proves
+	// the generated package accepts either unchanged security provider.
+	for _, tc := range []struct {
+		name      string
+		tenant    manifest.Manifest
+		security  manifest.Manifest
+		wantCycle bool
+	}{
+		{"Defender with tenant stand-ins", tenantStore, defender, false},
+		{"Fakeauth with tenant stand-ins", tenantStore, fakeauth, false},
+		{"Fakeauth with published Tenancy", tenancy, fakeauth, false},
+		{"published Defender and Tenancy cycle", tenancy, defender, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			selection := []manifest.Manifest{core, generated, tc.tenant, tc.security}
+			err := module.CheckManifests(selection, nil)
+			if tc.wantCycle {
+				if !errs.Is(err, "core.module.dependency_cycle") {
+					t.Fatalf("published dependency cycle was not rejected: %v", err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("generated package with %s: %v", tc.security.Key, err)
+			}
+		})
 	}
 }
