@@ -1,6 +1,6 @@
 # ADR-21: Provider selection for singular capabilities
 
-Status: D2 ruling, 2026-12-03. ADR-22 adds to `Registry.Providers`: the log exclusions (R20) and the owner-bound Configurer view (R19), and gives the complete generated bootstrap (R21). It amends ADR-02, ADR-19 decision 4 and target §5.1–5.2; this record wins over older text. Question: core PR #54, comment 7372087654 (B4). It follows the owner decision "No legacy": the old provider filters are deleted in the same step, with no aliases.
+Status: D2 ruling, 2026-12-03. ADR-22 adds to `Registry.Providers`: the log exclusions (R20) and the owner-bound Configurer view (R19), and gives the complete generated bootstrap (R21). "Module dependency order" counts required capabilities only; optional requirements create no ordering or cycle edge (ADR-22 R30). It amends ADR-02, ADR-19 decision 4 and target §5.1–5.2; this record wins over older text. Question: core PR #54, comment 7372087654 (B4). It follows the owner decision "No legacy": the old provider filters are deleted in the same step, with no aliases.
 
 ## Question
 
