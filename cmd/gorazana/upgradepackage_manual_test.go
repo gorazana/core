@@ -47,7 +47,7 @@ func TestUpgradePackageAdvisoryRunsRealVerification(t *testing.T) {
 			clioutput.Configure(&clioutput.Settings{Out: &out, Err: &diagnostic, NoColor: true})
 			defer clioutput.Configure(nil)
 			sets := []upgradepkg.RuleSet{{Release: "v0.8.0", Rules: []upgradepkg.Rule{rule}}}
-			err := migratePackageRelease(root, "v0.8.0", sets)
+			err := migratePackageRelease(root, "v0.8.0", "", sets)
 			if stage == "complete" {
 				if err != nil || !strings.Contains(out.String(), "Package migrated") {
 					t.Fatalf("advisory blocked a verified caller: %v\n%s", err, &out)
@@ -76,7 +76,7 @@ func TestUpgradePackageAdvisoryRunsRealVerification(t *testing.T) {
 				// imports the changed package and must be able to finish a retry.
 				writeReleaseTestFile(t, filepath.Join(root, "version.go"), adapted)
 				out.Reset()
-				if err := migratePackageRelease(root, "v0.8.0", sets); err != nil || !strings.Contains(out.String(), "advisory") || !strings.Contains(out.String(), "Package migrated") {
+				if err := migratePackageRelease(root, "v0.8.0", "", sets); err != nil || !strings.Contains(out.String(), "advisory") || !strings.Contains(out.String(), "Package migrated") {
 					t.Fatalf("fixed caller could not finish retry: %v\n%s", err, &out)
 				}
 			}

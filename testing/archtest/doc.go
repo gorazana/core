@@ -48,6 +48,9 @@ func check(t *testing.T, opts Options, core bool) {
 	}
 	active := a.activeFindings()
 	newFindings := unbaselined(active, baseline)
+	if !core {
+		newFindings = append(newFindings, stalePackageTableBaselines(active, baseline)...)
+	}
 	counts := map[string]int{}
 	warnings := map[string]int{}
 	for _, item := range active {

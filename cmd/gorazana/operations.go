@@ -74,6 +74,7 @@ func (c *console) operations(root *cobra.Command) {
 	f.String("dir", "", "Destination directory (defaults to the package key)")
 	major := command(root, "packages", "upgrade-package", "Migrate the package through core release rules", "", []string{"upgrade-package --to v0.7.0", "upgrade-package --to v2"}, cobra.NoArgs, step("Upgrading package", upgradePackage))
 	major.Flags().String("to", "", "Required full 0.x release or explicit future module major")
+	major.Flags().String("baseline-dir", "", "Package architecture baseline directory (default testing/archtest/baseline)")
 	bench := command(root, "bench", "testbench", "Manage a disposable package test application", "", []string{"testbench init", "testbench test ."}, cobra.NoArgs, func(cmd *cobra.Command, args []string) error { return cmd.Help() })
 	for _, spec := range []struct {
 		use, desc, argument, first, second string

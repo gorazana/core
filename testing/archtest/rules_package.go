@@ -272,7 +272,12 @@ func (a *audit) packageCalls(f *sourceFile, s *packageEvidence) {
 		}
 		if sel.Sel.Name == "Create" && strings.Contains(f.path, "migrations/") && len(call.Args) > 0 {
 			if value, ok := packageString(f, call.Args[0]); ok {
-				a.packageOwned(f, call, value, true)
+				// Declared tables have one canonical P-3 finding in module.json;
+				// their historical baseline must survive source moves. A write to
+				// an undeclared name still carries its own source finding.
+				if !s.manifest.installation[value] && !s.manifest.scoped[value] {
+					a.packageOwned(f, call, value, true)
+				}
 			} else {
 				a.add("P-4", f, call, "computed migration table name needs an observed migration contract test")
 			}

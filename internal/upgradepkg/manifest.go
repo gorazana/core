@@ -26,6 +26,10 @@ type ManifestOptions struct {
 	Package   string
 	CoreTable Source
 	Providers []ManifestProvider
+	// TableBaseline selects the package's P-3.json and its existing contents.
+	// An empty File uses testing/archtest/baseline beside the source manifest;
+	// nil Data means the file does not exist. Only schema 1 conversion uses it.
+	TableBaseline Source
 }
 
 // ManifestPlan contains either verified edits or blocking manual diagnostics.
@@ -105,7 +109,15 @@ func PlanManifest(source Source, opts ManifestOptions) (ManifestPlan, error) {
 	if _, err := decodeCurrentManifest(after, opts.Package); err != nil {
 		return ManifestPlan{}, fmt.Errorf("converted manifest: %w", err)
 	}
-	return manifestEdit(source, after, plan), nil
+	baseline, err := planTableBaseline(source, opts.TableBaseline, old)
+	if err != nil {
+		return ManifestPlan{}, err
+	}
+	plan = manifestEdit(source, after, plan)
+	if baseline != nil {
+		plan.Edits = append(plan.Edits, *baseline)
+	}
+	return plan, nil
 }
 
 func manifestEdit(source Source, after []byte, plan ManifestPlan) ManifestPlan {

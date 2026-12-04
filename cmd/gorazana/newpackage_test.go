@@ -16,6 +16,10 @@ func TestNewPackageRunsOnCoreTestbench(t *testing.T) {
 	if err := newPackage([]string{"inventory", "--org", "example", "--dir", target}); err != nil {
 		t.Fatal(err)
 	}
+	baseline, err := os.ReadFile(filepath.Join(target, "testing", "archtest", "baseline", "P-3.json"))
+	if err != nil || string(baseline) != "[]\n" {
+		t.Fatalf("new package must start with an empty table baseline: %q, %v", baseline, err)
+	}
 	raw, err := os.ReadFile(filepath.Join(target, "go.mod"))
 	if err != nil {
 		t.Fatal(err)

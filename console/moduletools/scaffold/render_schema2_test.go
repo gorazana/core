@@ -41,6 +41,13 @@ func TestRenderStagesDeclaredSchema2ManifestWithItsDescriptor(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			baseline, exists := files["testing/archtest/baseline/P-3.json"]
+			if test.standalone && (!exists || string(baseline) != "[]\n") {
+				t.Fatalf("new package must start with an empty P-3 baseline: %q", baseline)
+			}
+			if !test.standalone && exists {
+				t.Fatal("an application module received a package architecture baseline")
+			}
 			raw, exists := files["module.json"]
 			if !exists {
 				t.Fatal("rendered descriptor has no declared manifest available before compilation")

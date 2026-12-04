@@ -17,8 +17,22 @@ import (
 	"golang.org/x/mod/semver"
 )
 
-func planPackageManifest(root string, source upgradepkg.Source, packagePath, release, flags string) (upgradepkg.ManifestPlan, error) {
+func planPackageManifest(root string, source upgradepkg.Source, packagePath, release, flags, baselineDir string) (upgradepkg.ManifestPlan, error) {
 	opts := upgradepkg.ManifestOptions{Release: release, Package: packagePath}
+	if semver.Compare(release, "v0.8.0") >= 0 && packageManifestSchema(source.Data, 1) {
+		if baselineDir == "" {
+			baselineDir = "testing/archtest/baseline"
+		}
+		if !filepath.IsAbs(baselineDir) {
+			baselineDir = filepath.Join(root, baselineDir)
+		}
+		opts.TableBaseline.File = filepath.Join(baselineDir, "P-3.json")
+		raw, _, err := readPackageEditFile(opts.TableBaseline.File)
+		if err != nil {
+			return upgradepkg.ManifestPlan{}, err
+		}
+		opts.TableBaseline.Data = raw
+	}
 	plan, err := upgradepkg.PlanManifest(source, opts)
 	if err != nil || !packageManifestNeedsAuthority(plan) || semver.Compare(release, "v0.8.0") < 0 || !packageManifestSchema(source.Data, 1) {
 		return plan, err

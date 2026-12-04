@@ -53,6 +53,31 @@ literal collections; computed registrations require an observed contract test.
 The protocol snapshot records actual schema creation in migration code and typed
 scoped callbacks, rather than removed table metadata declarations.
 
+P-3 checks the `<key>_` prefix of tables in the package manifest. Under ADR-22
+R29.2, a table published before v0.8.0 keeps its physical name and has one record
+in the package's `P-3.json` baseline, regardless of which migration creates it:
+
+```json
+[
+  {
+    "rule": "P-3",
+    "path": "module.json",
+    "symbol": "storage.installation",
+    "detail": "registered name must start with invoices_: orders"
+  }
+]
+```
+
+Use `storage.scoped` for a scoped table. These records must match the current
+manifest declaration exactly: removing or renaming a table, changing its storage
+scope, or repeating the record fails as a stale table baseline. Other fixed
+architecture findings retain their existing baseline behavior. A new unprefixed
+table and an undeclared migration table still fail. The schema-1 upgrade writes
+these records from `tables`; `new-package` starts with an empty P-3 baseline.
+For a custom `Options.BaselineDir`, pass the same directory to
+`gorazana upgrade-package --baseline-dir` (relative to the package root or
+absolute). The upgrade preserves unrelated baseline records.
+
 P-4 counts provider instances in statically declared `Module.Providers()` slices
 and direct `module.New` arguments. Unused receiver declarations are not providers;
 two instances of one type remain two claims. Computed, written or escaped source

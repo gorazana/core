@@ -22,7 +22,8 @@ type Source struct {
 	Data []byte
 }
 type Edit struct {
-	File          string
+	File string
+	// A nil Before denotes a new file; an existing empty file is non-nil.
 	Before, After []byte
 }
 type Diagnostic struct {

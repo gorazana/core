@@ -25,13 +25,14 @@ import (
 func upgradePackage(args []string) error {
 	f := flag.NewFlagSet("upgrade-package", flag.ContinueOnError)
 	to := f.String("to", "", "target core release (v0.7.0) or future module major (v2)")
+	baselineDir := f.String("baseline-dir", "", "package architecture baseline directory (default testing/archtest/baseline)")
 	if err := f.Parse(args); err != nil {
 		return err
 	}
 	if f.NArg() != 0 {
-		return fmt.Errorf("usage: gorazana upgrade-package --to v0.7.0|v2")
+		return fmt.Errorf("usage: gorazana upgrade-package --to v0.7.0|v2 [--baseline-dir directory]")
 	}
-	return migratePackage(".", *to)
+	return migratePackage(".", *to, *baselineDir)
 }
 
 type packageEdit struct {
@@ -39,7 +40,7 @@ type packageEdit struct {
 	before, after []byte
 }
 
-func migratePackageRelease(root, target string, sets []upgradepkg.RuleSet) error {
+func migratePackageRelease(root, target, baselineDir string, sets []upgradepkg.RuleSet) error {
 	if err := clioutput.Context().Err(); err != nil {
 		return err
 	}
@@ -91,7 +92,7 @@ func migratePackageRelease(root, target string, sets []upgradepkg.RuleSet) error
 		if err != nil {
 			return err
 		}
-		manifestPlan, err := planPackageManifest(root, upgradepkg.Source{File: manifest, Data: raw}, mod.Module.Mod.Path, version, flags)
+		manifestPlan, err := planPackageManifest(root, upgradepkg.Source{File: manifest, Data: raw}, mod.Module.Mod.Path, version, flags, baselineDir)
 		if err != nil {
 			return err
 		}
@@ -152,7 +153,7 @@ func migratePackageRelease(root, target string, sets []upgradepkg.RuleSet) error
 	return nil
 }
 
-func migratePackage(root, target string) error {
+func migratePackage(root, target, baselineDir string) error {
 	if target == "" {
 		return fmt.Errorf("--to is required: choose a full 0.x release such as v0.7.0 or an explicit future module major such as v2")
 	}
@@ -161,7 +162,7 @@ func migratePackage(root, target string) error {
 		if err != nil {
 			return err
 		}
-		return migratePackageRelease(root, target, sets)
+		return migratePackageRelease(root, target, baselineDir, sets)
 	}
 	return migratePackageMajor(root, target)
 }
@@ -320,24 +321,6 @@ func migratePackageMajor(root, target string) error {
 		return fmt.Errorf("package migrated to %s; fix the reported module or API errors and rerun verification: %w", next, err)
 	}
 	fmt.Printf("Package migrated to %s@%s. Build, vet and tests passed.\n", next, vers)
-	return nil
-}
-
-func writePackageEdits(edits []packageEdit) error {
-	for i, e := range edits {
-		if bytes.Equal(e.before, e.after) {
-			continue
-		}
-		if err := os.WriteFile(e.path, e.after, 0); err != nil {
-			failures := []error{err}
-			for _, restore := range edits[:i+1] {
-				if revert := os.WriteFile(restore.path, restore.before, 0); revert != nil {
-					failures = append(failures, revert)
-				}
-			}
-			return errors.Join(failures...)
-		}
-	}
 	return nil
 }
 

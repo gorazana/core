@@ -90,7 +90,7 @@ func TestMigratedIntegration(t *testing.T) {
 			var output, diagnostic bytes.Buffer
 			clioutput.Configure(&clioutput.Settings{Out: &output, Err: &diagnostic, NoColor: true})
 			defer clioutput.Configure(nil)
-			err := migratePackageRelease(root, "v0.8.0", selected)
+			err := migratePackageRelease(root, "v0.8.0", "", selected)
 			if stage == "complete" {
 				if err != nil || !strings.Contains(output.String(), "Package migrated") {
 					t.Fatalf("proved rename failed real verification: %v\n%s", err, &output)
@@ -121,7 +121,7 @@ func TestMigratedIntegration(t *testing.T) {
 					writeReleaseTestFile(t, filepath.Join(root, "provider.go"), provider)
 				}
 				output.Reset()
-				if err := migratePackageRelease(root, "v0.8.0", selected); err != nil || !strings.Contains(output.String(), "Package migrated") {
+				if err := migratePackageRelease(root, "v0.8.0", "", selected); err != nil || !strings.Contains(output.String(), "Package migrated") {
 					t.Fatalf("target-pin retry failed: %v\n%s", err, &output)
 				}
 			}

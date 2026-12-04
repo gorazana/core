@@ -108,7 +108,7 @@ func TestUpgradePackageInvalidAuthorityDoesNotWriteStage(t *testing.T) {
 			for _, name := range []string{"module.json", "go.mod", "go.sum", "migration.go"} {
 				before[name] = readReleaseTestFile(t, root, name)
 			}
-			if err := migratePackageRelease(root, "v0.8.0", packageReleaseRules()); err == nil {
+			if err := migratePackageRelease(root, "v0.8.0", "", packageReleaseRules()); err == nil {
 				t.Fatal("invalid authority allowed a recorded upgrade")
 			}
 			for name, want := range before {
@@ -142,7 +142,7 @@ func TestUpgradeManifestOwnerMigrationDoesNotResolveAuthority(t *testing.T) {
 	// that known instruction behind unrelated capability-resolution work.
 	t.Setenv("PATH", t.TempDir())
 	source := upgradepkg.Source{File: filepath.Join(root, "module.json"), Data: []byte(raw)}
-	plan, err := planPackageManifest(root, source, "github.com/gorazana/inventory", "v0.8.0", "")
+	plan, err := planPackageManifest(root, source, "github.com/gorazana/inventory", "v0.8.0", "", "")
 	if err != nil || len(plan.Edits) != 0 || len(plan.Diagnostics) != 1 || plan.Diagnostics[0].RuleID != "v0.8.0-manifest-target" {
 		t.Fatalf("owner-only migration invoked capability lookup: plan=%+v err=%v", plan, err)
 	}
@@ -166,7 +166,7 @@ func TestUpgradeManifestAuthorityFailureKeepsLocatedDiagnosticAndCause(t *testin
 	if err != nil || len(first.Diagnostics) != 1 {
 		t.Fatalf("fixture must have exactly one unresolved capability: %+v %v", first, err)
 	}
-	plan, err := planPackageManifest(root, source, "github.com/gorazana/inventory", "v0.8.0", "")
+	plan, err := planPackageManifest(root, source, "github.com/gorazana/inventory", "v0.8.0", "", "")
 	if err == nil || len(plan.Edits) != 0 || !strings.Contains(err.Error(), packageManifestDiagnostics(first.Diagnostics).Error()) || !errors.Is(err, exec.ErrNotFound) {
 		t.Fatalf("lost located manual instruction or original lookup cause: plan=%+v err=%v", plan, err)
 	}
