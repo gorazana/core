@@ -12,7 +12,9 @@ import (
 // ScopedMigration applies a module's schema to the selected scoped store.
 type ScopedMigration struct {
 	Signature string
-	Up        func(context.Context, schema.Schema) error
+	// Up may run again on a store where it already ran to the end; it must
+	// then change neither schema nor rows.
+	Up func(context.Context, schema.Schema) error
 }
 
 // DemoSeeder creates demonstration rows in the scope carried by ctx.
