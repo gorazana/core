@@ -298,10 +298,14 @@ read-only store access happen inside `InspectTables(ctx, request)`.
 
 Only one installed Module may own inspection. Multiple owners fail before any
 factory is invoked. A failing or nil factory is an error. Without an owner, the
-Core default inspects the default connection and returns installation-store
-observations. The default must not create databases or directories or modify
-schema or rows. It cannot substitute an empty successful observation for an
-uninspectable store.
+Core default inspects the default connection. Requested installation tables
+produce an `InstallationStore` observation with placement `installation`.
+Requested scoped tables or scoped migration signatures produce a `ScopedStore`
+observation with placement `shared` for that same connection. Scoped signatures
+come from its configured migration-history table; an absent history table has
+no recorded signatures. The default must not create databases or directories
+or modify schema or rows. An uninspectable store produces an error, not an
+empty successful observation.
 
 Direct users of `catalogue.ReadDatabaseDoctorRequest` and
 `catalogue.WriteDatabaseDoctorResponse` must use the new module types:
@@ -519,9 +523,12 @@ declaration with `manifest.Validate`; the catalogue `Target`, `TargetFile`,
 and validators are removed. Core `sync` declares events only; native entity
 policies belong to the native-owned `sync.json` migration described above.
 
-`ManifestCheckOptions` retains npm package names only. It no longer takes a
-`StarterVersion`, environment-presence map or bool `CoreBindings` map. Read the
-actual selected Core descriptor with `catalogue.ReadCoreManifest(coreSource)`
+`ManifestCheckOptions` accepts npm package names and optional local-catalogue
+declarations in `Available`. Available declarations provide diagnostic hints
+only: they do not join the selected composition, satisfy a requirement, or
+authorize installation. The removed `StarterVersion`, environment-presence
+map and bool `CoreBindings` map remain removed. Read the actual selected Core
+descriptor with `catalogue.ReadCoreManifest(coreSource)`
 and include it in the `[]manifest.Manifest` input. Its source `go.mod` and
 `providers/module.json` must independently name Core, including replacements.
 Package versions are not interface versions. The reader does not infer source
@@ -552,19 +559,32 @@ pins effective Go flags against `-modfile`/`-overlay` redirects, and has a share
 metadata network/cache activity remains possible under the caller's Go
 configuration. Application and selected-source metadata bytes are preserved.
 
-`module:describe` returns declared schema-2 metadata. Its optional fresh child
-still boots an isolated application before Artisan; equality with the source
-manifest establishes declared parity only. It must not be used as substitute
-proof of observed registrations or retirement capture.
+`module:describe --json` returns declared schema-2 metadata. Equality with the
+source manifest establishes declared parity only. Use `module:describe
+--observed` to obtain the finalized registry's actual contributions.
+`catalogue.ObserveLive` runs that observation in an isolated application under
+its configured provider selection; lifecycle tooling captures the resulting
+names and migration signatures in the lock. Declaration output must not
+substitute for those observed facts.
 
-ADR-21 duplicate capability reports list all providers and the exact
-`config/core.go` choices; tooling never selects or omits a provider. Capability
-range acceptance is still pending access to the registry's authoritative
-predicate. A `manifest.range_unchecked` diagnostic is an incomplete check, not
-a compatibility pass. Static auto-acquisition from capability requirements,
-first-install grouping, removed vocabulary metadata and observed retirement
-capture must follow their coordinated owner rulings; do not infer module keys
-from capability prefixes or populate invented empty lock facts.
+Static capability checks call `module.CheckManifests` with the selected Core
+descriptor and no runtime capability selection. The shared `module.Range`
+implementation validates Core/package ranges and capability API ranges.
+`core.capability.ambiguous` is advice that lists the providers and the required
+`config/core.go` choice; missing or incompatible required capabilities block
+package publication. Tooling never selects or omits a runtime provider.
+
+`gorazana add` installs only the packages named by the operator. Local-catalogue
+providers may appear as hints and still require an explicit install request.
+A first installation uses `modules/<key>` unless the operator supplies
+`--group`; installed modules keep their recorded placement. Runtime names and
+migration signatures come from observed registrations, as described under
+Retained storage below.
+
+The removed `vocabulary` manifest field has no replacement. The `industry.*`
+vocabulary rules apply only to Core's catalogues and Help files; the
+developer-tenant and configured-label rules continue to apply to Core and
+installed packages.
 
 ## Application registry
 
@@ -582,6 +602,15 @@ a facade guard into `Configure(cfg config.Config) error` on the owning provider.
 Declare sensitive context key samples on that provider through
 `SensitiveContextKeys() []any` so their types are known before the first
 contextual log entry.
+
+Write authentication configuration as individual named entries:
+`auth.guards.<name>`, `auth.providers.<name>` and `auth.defaults.<name>`.
+The first module to write an entry owns it, and values already configured by
+the application remain application-owned. Set a default such as
+`auth.defaults.guard` only when `cfg.Get("auth.defaults.guard") == nil`.
+Writing the entire `auth`, `auth.guards`, `auth.providers` or `auth.defaults`
+map from a package provider is refused. Use the supplied `Configure` parameter
+for these writes; do not restore the removed facade guard.
 
 ## Application points
 
