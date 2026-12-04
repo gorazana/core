@@ -24,6 +24,7 @@ Implementing lanes: **B4** registry, runtime and the defender, tenancy and nativ
 | R25 | Generated output of a linked package | C3 |
 | R26 | G-2 inside one unreleased cohort | C3 |
 | R27 | Remaining ledger items | see each item |
+| R29 | Follow-up rulings: test-bench stand-in inputs, existing table names | C4 |
 | R28 | Follow-up rulings: adoption replay, job permission re-check, passive tenancy configuration, authentication entries | B5 (tenancy, defender) |
 
 ---
@@ -115,7 +116,19 @@ func NameRules() Names // an independent copy
   - rejected: `key: "core"` with any other `package`; `package: CorePackage` with any key other than `core`; every other reserved key (for example `config`, `modules`) with any `package`, `CorePackage` included; `CheckKey("core")` returns an error.
 - `cmd/internal/exportmodulenames` generates `stubs/scripts/module-names.json` from `manifest.NameRules()`.
 - **Rule for every other shared helper** (#54 comment 7373753051, #80): code that both an in-application command (`console/*`, L4) and the CLI need must be pure and live in L0–L2. Code that touches the application's files (directory discovery, publication, ownership, target file planning) lives in `internal/*` and is reached by L4 only through explicit inputs: the generated `bootstrap.PackageSources()` and `bootstrap.PublicationDirectories()` maps and command arguments. `console/moduletools/scaffold` therefore imports `module/manifest` (R13) and `module` (R12, R14) and neither `internal/modulelayout` nor `internal/corecompat`. No layer mapping, baseline or allow-list changes. The two existing baselined `console/moduletools → internal` imports leave with step 23.
-- Target destination rules are already part of `manifest.Validate`; `internal/modulelayout.ValidateTargetDestination` is deleted in favour of it if the rules are equal, otherwise it stays internal with its `internal` callers.
+- **Target destinations (amended, PR #98 comment 7387408455).** The rules are equal today, so there is one implementation, in `module/manifest`, and it is exported for callers that hold a path but no manifest (the persisted ownership maps read by `internal/packageownership` and `internal/apppackages`):
+
+  ```go
+  package manifest
+
+  // CheckTargetDestination reports whether path is a valid target file
+  // destination: the rule Validate applies to target.files[].destination.
+  func CheckTargetDestination(path string) error
+  ```
+
+  `Validate` calls this same function. `internal/modulelayout.ValidateTargetDestination` is deleted and its callers call `manifest.CheckTargetDestination`; no manifest is fabricated to reach the rule. `TargetPathsOverlap` compares two application paths and stays in `internal/modulelayout`.
+
+  Tests (C4): the deleted function's whole test table moves to `module/manifest` unchanged; for every row, `Validate` of a `kind: "target"` manifest with that destination fails exactly when `CheckTargetDestination` fails; the ownership-map readers reject the same persisted paths as before.
 
 ## R14 — Static manifest check and the core version
 
@@ -133,6 +146,7 @@ const CoreVersion = "0.8.0"
 // the version of the manifest whose key is "core", conflicts, and for every
 // non-optional requirement a providing module with a version in range.
 // selection is "core.capabilities" (ADR-21 R11.1); nil means none.
+// It also reports a storage table declared by more than one manifest (R29.2).
 // It returns nil or the joined *errs.Error values, with the codes of ADR-21
 // R11.4 and "core.module.*". It reads no file, provider or configuration.
 func CheckManifests(manifests []manifest.Manifest, selection map[string]string) error
@@ -461,7 +475,7 @@ type Permission struct {
 
 Exact rule for `hasUpgradeRecord` (C3, `testing/archtest/rules_surface.go`): a breaking change found against the base is covered when the release's table (`internal/upgradepkg/rules/<policy.Release>.json`) contains a rule whose `Change` equals the change text, and
 
-1. `policy.Release` has no tag (the release is unreleased);
+1. no tag named `policy.Release` points at a commit other than the candidate commit (`HEAD`): the release is unreleased, or this is its own tag-triggered verification run (amended, PR #98 comment 7386632038; see below);
 2. the rule's id and its meaning occur in no **published** table (the tables of tagged releases, which `preservePublishedUpgradeTables` already loads);
 3. `CHANGELOG.md` has a Breaking line for the change that is not in the changelog at the latest published tag.
 
@@ -469,6 +483,10 @@ It no longer matters whether the rule or the line was added in this pull request
 
 - A declaration that the cohort itself introduced and then changed (for example `manifest.Capability.Version`, `security.Permission`, `providers.Module`) needs its rule only if the declaration existed at the latest published tag. If it did not, there is nothing for a third party to upgrade from: the checker reports no G-2 finding for a change to a declaration that is absent from the API snapshot at that tag, and C3 removes a rule prepared for such a change before release.
 - The authoritative gate is unchanged: the release pull request (#54, `release/v0.8` → `main`) is checked against `main`, where the cohort is one diff.
+
+**Tag run.** The tag-triggered verification of a release checks the tagged commit itself, with `GITHUB_REF=refs/tags/<policy.Release>`. That tag on `HEAD` is the release being verified, not an earlier publication, so it satisfies condition 1. "Published" in conditions 2 and 3 keeps meaning the latest release tag reachable from the **base**, which never includes the candidate's own tag; the existing gate already chooses history that way and already rejects a `GITHUB_REF` tag that differs from `policy.Release`. No separate post-publication path is added. Once the tag exists on an ancestor, any later commit fails condition 1 until `policy.Release` moves to the next minor.
+
+Required controls (C4), in addition to those below: candidate tagged `policy.Release` on `HEAD`, matching `GITHUB_REF`, previous published base, fresh rule and Breaking line → passes; the same tag on an ancestor of `HEAD` → fails; `GITHUB_REF` naming another tag → fails (existing); a tag run whose rule id occurs in a published table → fails.
 
 Required controls (C3): a rule prepared in an earlier cohort PR passes; a rule copied from a published table fails; a missing Breaking line fails; a change to a published declaration with no rule fails; a change to a cohort-only declaration passes without a rule.
 
@@ -668,6 +686,59 @@ A package's own contract that other packages may require must be in `provides`; 
 Ledger 1 (ADR-21); 2 (R15); 11 (R14); 12 (R18); 13 (R16); 14 (R13); 15 (R22, R23); 18 (R19); 19 (R20); 20 (R26); 6 (R24).
 
 ---
+
+## R29 — Follow-up rulings (questions from C4)
+
+### R29.1 Inputs of the automatic test-bench stand-in (PR #85 comment 7387901696) — C4
+
+**Decision.** The stand-in becomes a passive module built from **explicit static inputs that the bench writes into the generated `bootstrap/modules.go`**. `.gorazana-testbench-standins.json` and the file read in `standins.Module()` are deleted. Grants and tenant routes are no longer copied from manifest fields (schema 2 has none); they are **read from the application's registry**, for a static list of package keys.
+
+```go
+package standins
+
+type Config struct {
+	Capabilities   []string // capabilities the stand-in provides, each at version 1.0
+	Packages       []string // keys of the real packages under test
+	TenantPackages []string // subset of Packages whose routes run in the fixed tenant scope
+}
+
+// Module only builds values: the manifest is rendered in memory from c.
+// It opens no file and reads no environment (R21).
+func Module(c Config) module.Module
+```
+
+Generated call (bench): `standins.Module(standins.Config{Capabilities: []string{…}, Packages: []string{…}, TenantPackages: []string{…}})`, with sorted literal values.
+
+How the bench computes the three lists, from schema-2 manifests only (the same projection as today, field for field):
+
+| Input | Today (schema 1) | Now |
+|---|---|---|
+| `Capabilities` | required bindings no real package provides and the stand-in supports | every non-optional `requires` capability of a real package that no real package `provides` and `standins.Supports` accepts |
+| `Packages` | the packages whose manifest `permissions` were granted | the keys of the real packages in the bench (never `core`, never the stand-in) |
+| `TenantPackages` | the packages requiring a tenant-store binding, whose route prefixes were scoped | the keys of the real packages whose `requires` name a tenant-store capability the stand-in provides |
+
+If `Capabilities` is empty, no stand-in is generated, as today.
+
+At run time:
+
+- **Grants.** The single test user holds exactly the permissions declared through `security.Declarations` by the modules in `Packages` (`Declarations.ByOwner(registry, key)`), read once after `Finalize`. This equals the old rule ("only manifest-declared permissions are granted"), because the manifest list had to equal the registrations. Permissions of core, of the stand-in or of any other module are not granted; `InstallRegistered` and seeding still add no grant; R24's filters apply to the catalogues as ruled.
+- **Tenant routes.** A request is given the fixed tenant scope when the registry's owner of its route (`(*Registry).RouteOwner`, the reader the HTTP pipeline uses) is in `TenantPackages`. No path prefix is stored or inferred. An unknown owner is not scoped; core's own fail-closed answer for an unowned route stays.
+- **Checks.** `Configure` validates `Config` (supported, unrepeated capabilities; valid keys by `manifest.CheckKey`; `TenantPackages ⊆ Packages`) and the existing marker and environment conditions, and returns an error; nothing registers when it fails. The production refusal is unchanged.
+
+Tests (C4): existing grant, prune and production-refusal assertions stay. Added: `Module(c)` in a directory without marker or file neither panics nor reads the file system, and the error appears at `Configure`; a permission declared by a module outside `Packages`, and one declared by core, are not granted; installing more definitions adds no grant; a route of a `TenantPackages` module gets the scope and a route of another module does not; the bench's projection for a fixture with two real packages produces the three sorted lists and no JSON file.
+
+### R29.2 Existing physical table names (PR #54 comment 7388359090) — C4, B5 for companion baselines
+
+**Decision.** Existing tables **keep their names**. Nothing is renamed, prefixed or mapped in step 5, and `legacyNames` does not return. The two things the old check mixed are separated:
+
+1. **Ownership is enforced by the host, for every table, old or new.** A table belongs to the one installed module whose manifest `storage` declares it. `module.CheckManifests` (R14) reports a name declared by two manifests as `core.storage.duplicate_table` (kind `Invalid`, fields `table`, `modules`); R18's `core.storage.retained_conflict` covers retained data. The host preflight no longer checks how a table name is spelled.
+2. **The `<key>_` prefix is rule P-3, checked where the package is developed**, by `archtest.Package`, and it applies to every table that is not already recorded. Tables published before v0.8.0 without the prefix are **P-3 baseline records** in the package's own baseline directory (`archtest.Options.BaselineDir`), the mechanism the architecture tests already use for known violations. A baseline record that no longer matches a `storage` table fails as stale; a new unprefixed table is not in the baseline and fails.
+
+- Defender's `users`, `roles`, `member_users` and the others, and tenancy's, are written to their baselines once, in their step-5 PRs, from their v0.7 manifests' table lists. Core's own unprefixed tables stay in core's baseline until their planned migration (step 20).
+- The schema 1 → 2 conversion of `gorazana upgrade-package` writes the same baseline for a third-party package from its schema-1 `tables`, so an upgraded package passes without renaming anything. A package created with `new-package` has an empty baseline.
+- Renaming a published table is the owning package's own decision and its own migration; core does not ask for it. A package that never renames keeps its baseline records (the "baselines must be empty at the end state" rule is about core's baselines).
+
+Tests (C4): host preflight on defender #2's real manifest passes; two manifests declaring `users` fail with `core.storage.duplicate_table` naming both; `archtest.Package` on a package with a new table `orders` (key `invoices`) fails P-3, with `invoices_orders` passes, with `orders` in the baseline passes, and with a baseline entry absent from `storage` fails as stale.
 
 ## R28 — Follow-up rulings (questions from B5, PR #54)
 
