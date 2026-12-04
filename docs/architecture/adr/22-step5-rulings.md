@@ -24,6 +24,7 @@ Implementing lanes: **B4** registry, runtime and the defender, tenancy and nativ
 | R25 | Generated output of a linked package | C3 |
 | R26 | G-2 inside one unreleased cohort | C3 |
 | R27 | Remaining ledger items | see each item |
+| R30 | Module order: only required capabilities create ordering edges | B5 (planner), C4 (paired acceptance) |
 | R29 | Follow-up rulings: test-bench stand-in inputs, existing table names | C4 |
 | R28 | Follow-up rulings: adoption replay, job permission re-check, passive tenancy configuration, authentication entries | B5 (tenancy, defender) |
 
@@ -686,6 +687,33 @@ A package's own contract that other packages may require must be in `provides`; 
 Ledger 1 (ADR-21); 2 (R15); 11 (R14); 12 (R18); 13 (R16); 14 (R13); 15 (R22, R23); 18 (R19); 19 (R20); 20 (R26); 6 (R24).
 
 ---
+
+## R30 — Module order and optional requirements (PR #54 comment 7408154158) — B5 (planner), C4 (paired acceptance)
+
+**Decision.** Only **required** capabilities order modules. An optional requirement never creates an ordering edge and never takes part in cycle detection, whether its capability is present or not. No companion changes its declarations: defender keeps its optional `tenancy.*` requirements (ADR-21 needs them for its integrations) and tenancy keeps its required `security.*` ones.
+
+**Reason.** An optional requirement says "I work without it", so the module cannot need its partner to come first. Before step 5 the registry derived no module order from dependencies at all, and this pair booted; the cycle is an artefact of counting optional edges. What does need ordering between the two, an integration provider running after the capability it integrates, is ordered per provider by Goravel from `Relationship()`, where there is no cycle.
+
+**Planner rule** (`orderModules`, shared by `Registry.Providers` and `module.CheckManifests`):
+
+1. Edge `M → N` exists exactly when `M`'s manifest has a `requires` entry without `"optional": true` whose capability is supplied by module `N` (the winner after selection, ADR-21 R11.3 step 2), and `N != M`.
+2. The order is a topological order of those edges with `core` first. Among modules that are ready at the same time, the order of the input (`Modules()`) decides. The result is therefore the same on every run.
+3. `core.module.dependency_cycle` is reported only for a cycle of such edges. Its message lists the module keys of the cycle, sorted.
+4. Everything else about an optional requirement is unchanged: when its capability is present its version must be in range (`core.capability.version`), it gates `Integration` providers (ADR-21 step 5), and it must be declared (P-4).
+
+No Go shape changes; this is the definition of "module dependency order" wherever ADR-19 and ADR-21 use the term.
+
+**What may rely on the order.** Contributions are read in module order, then registration order. A module's contributions may rely on coming after the modules it *requires*. They may not rely on coming before or after a module it only optionally requires; in particular a migration contributed by an `Integration` provider must not assume its partner's migrations already ran in the same pass (it references the partner by subject reference, or creates its own table only).
+
+Tests (B5, `module`, real `NewRegistry`; the same cases through `CheckManifests`):
+1. **The real pair:** manifests equal to defender's and tenancy's (defender optionally requires `tenancy.database`, `tenancy.operations`, `tenancy.urls`; tenancy requires `security.current_identity`, `security.landlord_accounts`, `security.permission_checker`, `security.tenant_accounts`) → no error; order is core, defender, tenancy for either input order; defender's integration providers run.
+2. **Required cycle:** A requires a capability of B and B requires one of A, both non-optional → `core.module.dependency_cycle` naming `a, b`; no provider is returned.
+3. **Optional-only cycle:** A optionally requires B's capability and B optionally requires A's → no error; the order is the input order; reversing the input reverses it.
+4. **Mixed longer chain:** A requires B, B requires C, C optionally requires A → no error; the order is C, B, A. With that last edge made required → cycle naming `a, b, c`.
+5. **Present optional, wrong version:** defender optionally requires `tenancy.database ^2` and tenancy provides 1.0 → `core.capability.version`, and no cycle error.
+6. **Determinism:** two runs give identical module, provider and contribution order; two registries with different input orders are independent.
+
+C4: `TestGeneratedPackageAcceptsEitherSecurityProvider` passes with the real declarations; the original fixture stays as a negative control only after one of its optional edges is made required.
 
 ## R29 — Follow-up rulings (questions from C4)
 
