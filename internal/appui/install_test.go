@@ -29,7 +29,7 @@ func installFixture(t *testing.T, manager string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"bootstrap/app.go", "core/resources/js/app.tsx", "core/resources/js/lib/ui/contract.ts", "package.json", "vite.config.ts", "tsconfig.json"} {
+	for _, name := range []string{"bootstrap/app.go", "bootstrap/ui.go", "core/resources/js/app.tsx", "core/resources/js/lib/ui/contract.ts", "package.json", "vite.config.ts", "tsconfig.json"} {
 		writeFixture(t, root, name, string(files[name]))
 	}
 	var pkg map[string]any
@@ -174,6 +174,10 @@ func TestUseStagesOneManagerAndIsIdempotent(t *testing.T) {
 	for _, manager := range []string{"npm", "pnpm"} {
 		t.Run(manager, func(t *testing.T) {
 			root := installFixture(t, manager)
+			bareUI, err := os.ReadFile(filepath.Join(root, "bootstrap/ui.go"))
+			if err != nil {
+				t.Fatal(err)
+			}
 			var calls []string
 			options := Options{Dir: root, Kit: "react", Run: fixtureRunner(t, manager, &calls, ""), Output: io.Discard}
 			result, err := Use(context.Background(), options)
@@ -205,6 +209,10 @@ func TestUseStagesOneManagerAndIsIdempotent(t *testing.T) {
 				if lock.ManagedFiles[name] == "" {
 					t.Fatalf("missing ownership of %s", name)
 				}
+			}
+			installedUI, err := os.ReadFile(filepath.Join(root, "bootstrap/ui.go"))
+			if err != nil || string(installedUI) == string(bareUI) || !strings.Contains(string(installedUI), "uihttp.Configure(app,") || lock.ManagedFiles["bootstrap/ui.go"] != corepublication.Digest(installedUI) {
+				t.Fatalf("kit did not replace and claim the published no-kit hook: %v", err)
 			}
 			for _, call := range calls {
 				if strings.HasPrefix(call, "bun ") || manager == "pnpm" && strings.HasPrefix(call, "npm ") {

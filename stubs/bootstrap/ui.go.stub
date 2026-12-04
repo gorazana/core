@@ -1,0 +1,8 @@
+package bootstrap
+
+import "github.com/goravel/framework/contracts/foundation"
+
+// configureUI leaves the transport unconfigured until a kit is installed.
+// The kit installer replaces this Core-owned file with its configuration.
+// Described pages still fail finalization without a configured adapter.
+func configureUI(app foundation.Application) error { return nil }
