@@ -24,6 +24,7 @@ Implementing lanes: **B4** registry, runtime and the defender, tenancy and nativ
 | R25 | Generated output of a linked package | C3 |
 | R26 | G-2 inside one unreleased cohort | C3 |
 | R27 | Remaining ledger items | see each item |
+| R29 | Follow-up rulings: test-bench stand-in inputs, existing table names | C4 |
 | R28 | Follow-up rulings: adoption replay, job permission re-check, passive tenancy configuration, authentication entries | B5 (tenancy, defender) |
 
 ---
@@ -133,6 +134,7 @@ const CoreVersion = "0.8.0"
 // the version of the manifest whose key is "core", conflicts, and for every
 // non-optional requirement a providing module with a version in range.
 // selection is "core.capabilities" (ADR-21 R11.1); nil means none.
+// It also reports a storage table declared by more than one manifest (R29.2).
 // It returns nil or the joined *errs.Error values, with the codes of ADR-21
 // R11.4 and "core.module.*". It reads no file, provider or configuration.
 func CheckManifests(manifests []manifest.Manifest, selection map[string]string) error
@@ -668,6 +670,59 @@ A package's own contract that other packages may require must be in `provides`; 
 Ledger 1 (ADR-21); 2 (R15); 11 (R14); 12 (R18); 13 (R16); 14 (R13); 15 (R22, R23); 18 (R19); 19 (R20); 20 (R26); 6 (R24).
 
 ---
+
+## R29 — Follow-up rulings (questions from C4)
+
+### R29.1 Inputs of the automatic test-bench stand-in (PR #85 comment 7387901696) — C4
+
+**Decision.** The stand-in becomes a passive module built from **explicit static inputs that the bench writes into the generated `bootstrap/modules.go`**. `.gorazana-testbench-standins.json` and the file read in `standins.Module()` are deleted. Grants and tenant routes are no longer copied from manifest fields (schema 2 has none); they are **read from the application's registry**, for a static list of package keys.
+
+```go
+package standins
+
+type Config struct {
+	Capabilities   []string // capabilities the stand-in provides, each at version 1.0
+	Packages       []string // keys of the real packages under test
+	TenantPackages []string // subset of Packages whose routes run in the fixed tenant scope
+}
+
+// Module only builds values: the manifest is rendered in memory from c.
+// It opens no file and reads no environment (R21).
+func Module(c Config) module.Module
+```
+
+Generated call (bench): `standins.Module(standins.Config{Capabilities: []string{…}, Packages: []string{…}, TenantPackages: []string{…}})`, with sorted literal values.
+
+How the bench computes the three lists, from schema-2 manifests only (the same projection as today, field for field):
+
+| Input | Today (schema 1) | Now |
+|---|---|---|
+| `Capabilities` | required bindings no real package provides and the stand-in supports | every non-optional `requires` capability of a real package that no real package `provides` and `standins.Supports` accepts |
+| `Packages` | the packages whose manifest `permissions` were granted | the keys of the real packages in the bench (never `core`, never the stand-in) |
+| `TenantPackages` | the packages requiring a tenant-store binding, whose route prefixes were scoped | the keys of the real packages whose `requires` name a tenant-store capability the stand-in provides |
+
+If `Capabilities` is empty, no stand-in is generated, as today.
+
+At run time:
+
+- **Grants.** The single test user holds exactly the permissions declared through `security.Declarations` by the modules in `Packages` (`Declarations.ByOwner(registry, key)`), read once after `Finalize`. This equals the old rule ("only manifest-declared permissions are granted"), because the manifest list had to equal the registrations. Permissions of core, of the stand-in or of any other module are not granted; `InstallRegistered` and seeding still add no grant; R24's filters apply to the catalogues as ruled.
+- **Tenant routes.** A request is given the fixed tenant scope when the registry's owner of its route (`(*Registry).RouteOwner`, the reader the HTTP pipeline uses) is in `TenantPackages`. No path prefix is stored or inferred. An unknown owner is not scoped; core's own fail-closed answer for an unowned route stays.
+- **Checks.** `Configure` validates `Config` (supported, unrepeated capabilities; valid keys by `manifest.CheckKey`; `TenantPackages ⊆ Packages`) and the existing marker and environment conditions, and returns an error; nothing registers when it fails. The production refusal is unchanged.
+
+Tests (C4): existing grant, prune and production-refusal assertions stay. Added: `Module(c)` in a directory without marker or file neither panics nor reads the file system, and the error appears at `Configure`; a permission declared by a module outside `Packages`, and one declared by core, are not granted; installing more definitions adds no grant; a route of a `TenantPackages` module gets the scope and a route of another module does not; the bench's projection for a fixture with two real packages produces the three sorted lists and no JSON file.
+
+### R29.2 Existing physical table names (PR #54 comment 7388359090) — C4, B5 for companion baselines
+
+**Decision.** Existing tables **keep their names**. Nothing is renamed, prefixed or mapped in step 5, and `legacyNames` does not return. The two things the old check mixed are separated:
+
+1. **Ownership is enforced by the host, for every table, old or new.** A table belongs to the one installed module whose manifest `storage` declares it. `module.CheckManifests` (R14) reports a name declared by two manifests as `core.storage.duplicate_table` (kind `Invalid`, fields `table`, `modules`); R18's `core.storage.retained_conflict` covers retained data. The host preflight no longer checks how a table name is spelled.
+2. **The `<key>_` prefix is rule P-3, checked where the package is developed**, by `archtest.Package`, and it applies to every table that is not already recorded. Tables published before v0.8.0 without the prefix are **P-3 baseline records** in the package's own baseline directory (`archtest.Options.BaselineDir`), the mechanism the architecture tests already use for known violations. A baseline record that no longer matches a `storage` table fails as stale; a new unprefixed table is not in the baseline and fails.
+
+- Defender's `users`, `roles`, `member_users` and the others, and tenancy's, are written to their baselines once, in their step-5 PRs, from their v0.7 manifests' table lists. Core's own unprefixed tables stay in core's baseline until their planned migration (step 20).
+- The schema 1 → 2 conversion of `gorazana upgrade-package` writes the same baseline for a third-party package from its schema-1 `tables`, so an upgraded package passes without renaming anything. A package created with `new-package` has an empty baseline.
+- Renaming a published table is the owning package's own decision and its own migration; core does not ask for it. A package that never renames keeps its baseline records (the "baselines must be empty at the end state" rule is about core's baselines).
+
+Tests (C4): host preflight on defender #2's real manifest passes; two manifests declaring `users` fail with `core.storage.duplicate_table` naming both; `archtest.Package` on a package with a new table `orders` (key `invoices`) fails P-3, with `invoices_orders` passes, with `orders` in the baseline passes, and with a baseline entry absent from `storage` fails as stale.
 
 ## R28 — Follow-up rulings (questions from B5, PR #54)
 
