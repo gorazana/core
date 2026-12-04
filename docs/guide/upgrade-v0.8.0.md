@@ -713,6 +713,121 @@ landlord seeding. Update implementations of the permission catalogue and
 installer ports to use `[]security.Permission`. Verify each grant location
 with an allowed and a denied case.
 
+<a id="defender-application-ownership"></a>
+## Defender application ownership
+
+The coordinated Defender update changes three public declarations that existed
+in [Defender v0.4.0](https://github.com/gorazana/defender/tree/ee7fd4801c8220f0bc3a3950e38c9cf1e29f0e8b).
+The [Defender PR's C3 handoff](https://github.com/gorazana/defender/pull/2)
+assigns these caller migrations to this release's rule set. The source mapping
+below was verified against Defender
+[`5dec932`](https://github.com/gorazana/defender/tree/5dec932780757b9b69afd22cd7c174d7c42bfc00).
+Defender owns its implementation and companion release; these rules help
+third-party callers move with Core v0.8.0.
+
+| Exact Defender import | Published call or field | Required caller shape |
+| --- | --- | --- |
+| `github.com/gorazana/defender/providers` | `AccountPersonalData()` | `AccountPersonalData(app)` |
+| `github.com/gorazana/defender/documents` | `MemberPermissions.Registered` callback | `MemberPermissions{App: app}` |
+| `github.com/gorazana/defender/database/repositories` | `InstallRegisteredPermissions(ctx, definitions, grantOwner)` | `InstallRegisteredPermissions(ctx, app, definitions, grantOwner)` |
+
+Choose the `foundation.Application` that owns the provider or service, normally
+passed to its `Register`, `Boot` or singleton factory. Carry that same application
+into deferred callbacks. `AccountPersonalData(app)` uses it when resolving the
+account-person unlink operation after account erasure. Preserve the existing
+registration and error handling; the upgrader cannot choose an application from
+a variable name or substitute a global facade.
+
+`MemberPermissions` no longer accepts an arbitrary `Registered` function. Its
+`InstallRegistered` method reads the owning application's finalized, healthy
+module registry and includes `security.Declarations` whose `Available` is not
+`security.InstallationOnly`. A zero-value installer or an unavailable,
+unfinalized or rejected-late registry fails before installation. Review any
+custom callback logic before removing it: contribute the intended declarations
+through the owning module during registration, and preserve their actual
+availability and caller authorization. An old callback is not evidence that
+another application's catalogue may be used.
+
+Where an installer call supplies definitions, use `[]security.Permission`
+from `github.com/gorazana/core/contracts/security` in place of
+`[]contracts.PermissionDefinition`. Convert each definition using its actual
+name, label and previous grant location, as described under Permission
+availability above. For the direct repository call, keep `ctx` first, insert
+`app` second and retain the existing `grantOwner` value. Defender uses that
+application to validate tenancy-owned declarations against its trusted tenant
+catalogue. Preserve the caller's transaction, error and authorization behavior;
+this migration supplies no new permission names, grants or data policy.
+
+The two changed-function rules produce advisories at their exact import paths,
+including aliased, dot, blank and currently unused imports. The removed-field
+rule reports actual `MemberPermissions.Registered` references for manual repair.
+These diagnostics leave source bytes unchanged. After adapting the calls, the
+function advisories can remain; the build, vet and test gates verify the final
+caller. The removed field must no longer be referenced. Neither an unrelated
+`Registered` member nor a similar import path authorizes a rewrite.
+
+<a id="defender-search"></a>
+## Defender search
+
+Defender's published `providers.UsersSearchKind` constant is removed. For the
+search **provider name**, use `providers.UsersSearchName`; its value remains
+`"access.users"`. This is the key for `search.Providers.Get(registry, name)`.
+The same value does not identify an account subject in the final API.
+
+Account subject references have separate ID spaces:
+
+| Account realm | Declared subject kind |
+| --- | --- |
+| Tenant account | `providers.TenantAccountKind` (`"access.tenant_account"`) |
+| Installation account | `providers.InstallationAccountKind` (`"access.installation_account"`) |
+
+Select the kind from the account's actual realm and preserve its tenant and ID.
+Defender's provider declares both kinds through `subject.Types` and resolves
+its references through the owning application. The upgrader cannot decide
+whether an old `UsersSearchKind` use meant a provider lookup, a result identity
+or persisted application data. Review that use explicitly; no string or stored
+identifier is rewritten.
+
+The [R27.5 mapping](../architecture/adr/22-step5-rulings.md)
+from the old search result shape is:
+
+| Old result data | Final `search.Hit` data |
+| --- | --- |
+| Account identity | `Subject`: a `subject.Ref` with the correct registered kind, tenant and record ID |
+| Title | `Label` |
+| Labelled field values | `Detail`: keep their old order, skip empty values and join with `" · "` |
+| Provider rank, if any | `Score`; otherwise zero |
+| Direct result URL | Resolve the link through the subject type's summary |
+| Query facets | Removed; the final query does not filter by facets |
+
+Defender preserves its email, status and role values in that order and uses
+zero score. Preserve the provider permission and subject authorization checks,
+including realm separation and the owning application's Gate behavior. A
+provider name is not an authorization decision, and replacing a result URL
+with a subject must keep the subject's actual visibility checks.
+
+The removed-constant diagnostic is located at the bound symbol reference and
+leaves its source unchanged. An aliased or dot import is still the same public
+API; an unrelated local constant or a similar import path is not.
+
+### Removed Defender binding forwarders
+
+The same companion handoff removes three old service aliases. When a string
+is used as an application binding or manifest capability, migrate it manually
+to the existing Core contract constant:
+
+| Old binding | Contract constant and its value |
+| --- | --- |
+| `access.landlord_accounts` | `contracts.LandlordAccountsBinding` (`security.landlord_accounts`) |
+| `access.tenant_accounts` | `contracts.TenantAccountsBinding` (`security.tenant_accounts`) |
+| `access.member_permissions` | `contracts.TenantPermissionsBinding` (`security.tenant_permissions`) |
+
+Here `contracts` is `github.com/gorazana/core/contracts`. Inspect the context
+before changing a string. Defender's document `SourceID`, `TargetID` and
+`ExportID` still equal `"access.tenant_accounts"`; their data schemas and source
+identities remain in use. The removed forwarder constants were private, so
+there is no public Go symbol rule for them and no blanket text replacement.
+
 <a id="testbench-stand-ins"></a>
 ## Testbench stand-ins
 

@@ -5080,6 +5080,46 @@
       "replacement": "The final settings.Type has no corresponding specialized type. Choose the actual supported value shape and owner validation manually, preserving existing reference, credential, permission and effective-value behavior. Do not infer a Secret flag or convert stored values. Review docs/contracts-staging/settings/ and the settings declaration migration.",
       "guide": "docs/guide/upgrade-v0.8.0.md#setting-declarations",
       "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-defender-account-personal-data",
+      "kind": "manual",
+      "package": "github.com/gorazana/defender/providers",
+      "symbol": "AccountPersonalData",
+      "change": "./providers.AccountPersonalData: changed from func() github.com/gorazana/core/contracts.PersonalDataProvider to func(github.com/goravel/framework/contracts/foundation.Application) github.com/gorazana/core/contracts.PersonalDataProvider",
+      "replacement": "Pass the owning foundation.Application to AccountPersonalData(app), including in callbacks and custom privacy registration. Preserve the existing personal-data registration and error handling; the account-person unlink callback resolves through that same application. Select the owning app manually; do not substitute a process-wide facade or invent an application.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#defender-application-ownership",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-defender-member-permissions-registered",
+      "kind": "remove",
+      "package": "github.com/gorazana/defender/documents",
+      "symbol": "MemberPermissions.Registered",
+      "change": "./documents.MemberPermissions.Registered: removed",
+      "replacement": "Construct documents.MemberPermissions{App: app} with the owning foundation.Application and remove the Registered callback. Its registered catalogue now comes from security.Declarations in that application's finalized healthy module.Registry, excluding InstallationOnly entries. Review any custom callback logic and preserve its required declarations and availability through the owning registration; do not silently discard policy or infer another application's catalogue.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#defender-application-ownership",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-defender-install-registered-permissions",
+      "kind": "manual",
+      "package": "github.com/gorazana/defender/database/repositories",
+      "symbol": "InstallRegisteredPermissions",
+      "change": "./database/repositories.InstallRegisteredPermissions: changed from func(context.Context, []github.com/gorazana/core/contracts.PermissionDefinition, bool) (int, error) to func(context.Context, github.com/goravel/framework/contracts/foundation.Application, []github.com/gorazana/core/contracts/security.Permission, bool) (int, error)",
+      "replacement": "Call InstallRegisteredPermissions(ctx, app, definitions, grantOwner) with the owning foundation.Application after ctx. Convert definitions to []security.Permission using their actual names, labels and prior tenant/installation availability. Preserve ctx, grantOwner, transaction/error handling and caller authorization; the app supplies the trusted tenancy catalogue. Application selection, permission data and grant policy require manual review.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#defender-application-ownership",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-defender-users-search-kind",
+      "kind": "remove",
+      "package": "github.com/gorazana/defender/providers",
+      "symbol": "UsersSearchKind",
+      "change": "./providers.UsersSearchKind: removed",
+      "replacement": "Use providers.UsersSearchName where the value identifies the account search provider. It remains access.users, but it is not a subject kind. Account subjects use providers.TenantAccountKind or providers.InstallationAccountKind according to their actual realm and ID space. Migrate search results to subject-backed search.Hit values using the ruled Label, Detail and Score mapping; URLs come from subject summaries and facets are removed. Review each use manually; do not rename stored identifiers or blindly substitute provider names for subject kinds.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#defender-search",
+      "step": 5
     }
   ]
 }

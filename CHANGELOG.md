@@ -13,6 +13,20 @@ coordinated step 5 release.
 
 ### Breaking
 
+#### Defender application ownership
+
+These coordinated companion changes are relative to Defender, whose published
+`v0.4.0` API supplied the old declarations. The exact Defender import paths are
+recorded in the release table.
+
+- `./providers.AccountPersonalData: changed from func() github.com/gorazana/core/contracts.PersonalDataProvider to func(github.com/goravel/framework/contracts/foundation.Application) github.com/gorazana/core/contracts.PersonalDataProvider`. [Defender application ownership](docs/guide/upgrade-v0.8.0.md#defender-application-ownership).
+- `./documents.MemberPermissions.Registered: removed`. [Defender application ownership](docs/guide/upgrade-v0.8.0.md#defender-application-ownership).
+- `./database/repositories.InstallRegisteredPermissions: changed from func(context.Context, []github.com/gorazana/core/contracts.PermissionDefinition, bool) (int, error) to func(context.Context, github.com/goravel/framework/contracts/foundation.Application, []github.com/gorazana/core/contracts/security.Permission, bool) (int, error)`. [Defender application ownership](docs/guide/upgrade-v0.8.0.md#defender-application-ownership).
+
+#### Defender search identity
+
+- `./providers.UsersSearchKind: removed`. [Defender search](docs/guide/upgrade-v0.8.0.md#defender-search). The provider name stays `access.users`; tenant and installation accounts have separate subject kinds. Search hits carry subjects, labels, ordered detail values and scores; their links come from subject summaries and facets are removed.
+
 #### Retired setting declarations
 
 - `./contracts.AutoAccountSettings: removed`. [Setting declarations](docs/guide/upgrade-v0.8.0.md#setting-declarations).
