@@ -3,7 +3,7 @@ package controllers
 import (
 	"github.com/goravel/framework/contracts/foundation"
 	contractshttp "github.com/goravel/framework/contracts/http"
-	"github.com/gorazana/core/facades"
+	frameworkfoundation "github.com/goravel/framework/foundation"
 	corehttp "github.com/gorazana/core/http"
 	"github.com/gorazana/core/kernel/errs"
 )
@@ -12,7 +12,7 @@ func signInResponse(ctx contractshttp.Context) contractshttp.Response {
 	if ctx.Err() != nil || corehttp.Unavailable(ctx) {
 		return corehttp.UnavailableResponse(ctx)
 	}
-	location, err := loginLocation(facades.App())
+	location, err := loginLocation(frameworkfoundation.App)
 	if err != nil {
 		corehttp.ReportFailure(ctx, "Sign-in route", err)
 		return corehttp.UnavailableResponse(ctx)

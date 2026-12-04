@@ -12,10 +12,10 @@ import (
 	kernelscope "github.com/gorazana/core/kernel/scope"
 
 	contractshttp "github.com/goravel/framework/contracts/http"
+	"github.com/goravel/framework/foundation"
 	"github.com/goravel/inertia/facades"
 
 	"github.com/gorazana/core/contracts"
-	corefacades "github.com/gorazana/core/facades"
 	"github.com/gorazana/core/workspace"
 	"github.com/gorazana/core/workspace/domain"
 	"github.com/gorazana/core/workspace/usecases"
@@ -432,7 +432,7 @@ func Page(ctx contractshttp.Context, component string, props any, frame *Frame, 
 	merged["title"] = title
 	merged["product"] = app
 	merged["brand"] = CurrentBrand(ctx)
-	urls, err := clientRoutesView(corefacades.App())
+	urls, err := clientRoutesView(foundation.App)
 	if err != nil {
 		MarkUnavailable(ctx, err)
 		// A registry failure also prevents rendering the normal error page,
@@ -441,7 +441,7 @@ func Page(ctx contractshttp.Context, component string, props any, frame *Frame, 
 		return ctx.Response().Data(contractshttp.StatusServiceUnavailable, "text/plain; charset=utf-8", []byte("Service Unavailable"))
 	}
 	merged["urls"] = urls
-	includeHost, err := includesHostTenant(corefacades.App(), shell, component)
+	includeHost, err := includesHostTenant(foundation.App, shell, component)
 	if err != nil {
 		MarkUnavailable(ctx, err)
 		unavailableHeaders(ctx)

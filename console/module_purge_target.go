@@ -8,18 +8,18 @@ import (
 	"path/filepath"
 	"slices"
 
+	"github.com/goravel/framework/foundation"
 	"github.com/gorazana/core/console/moduletools/catalogue"
 	"github.com/gorazana/core/console/moduletools/purge"
 	corecontracts "github.com/gorazana/core/contracts"
 	"github.com/gorazana/core/database"
-	"github.com/gorazana/core/facades"
 	"github.com/gorazana/core/kernel/errs"
 	"github.com/gorazana/core/module"
 	"github.com/gorazana/core/module/manifest"
 )
 
 func readPurgeInputs(root string) (*module.Registry, catalogue.Lock, map[string]string, error) {
-	registry, err := module.Of(facades.App())
+	registry, err := module.Of(foundation.App)
 	if err != nil {
 		return nil, catalogue.Lock{}, nil, err
 	}
@@ -30,7 +30,7 @@ func readPurgeInputs(root string) (*module.Registry, catalogue.Lock, map[string]
 	if err != nil {
 		return nil, catalogue.Lock{}, nil, err
 	}
-	selection, err := purgeSelection(facades.Config().Get("core.capabilities", map[string]any{}))
+	selection, err := purgeSelection(foundation.App.MakeConfig().Get("core.capabilities", map[string]any{}))
 	return registry, lock, selection, err
 }
 

@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/goravel/framework/foundation"
 	"github.com/gorazana/core/console/moduletools/catalogue"
 	"github.com/gorazana/core/database"
 	"github.com/gorazana/core/kernel/errs"
@@ -16,6 +17,16 @@ import (
 	"github.com/gorazana/core/module"
 	"github.com/gorazana/core/module/manifest"
 )
+
+func TestReadPurgeInputsRejectsMissingApplication(t *testing.T) {
+	previous := foundation.App
+	foundation.App = nil
+	t.Cleanup(func() { foundation.App = previous })
+	registry, _, selection, err := readPurgeInputs(t.TempDir())
+	if registry != nil || selection != nil || !errs.Is(err, "core.modules.unavailable") || errs.KindOf(err) != errs.Unavailable {
+		t.Fatalf("purge without an application = %v, %v, %v", registry, selection, err)
+	}
+}
 
 func purgeManifest(key string) manifest.Manifest {
 	m := manifest.Manifest{Schema: 2, Key: key, Package: "example.test/" + key, Title: key, Summary: "Purge fixture", Version: "0.8.0", Core: "^0.8"}
