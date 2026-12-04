@@ -24,6 +24,7 @@ Implementing lanes: **B4** registry, runtime and the defender, tenancy and nativ
 | R25 | Generated output of a linked package | C3 |
 | R26 | G-2 inside one unreleased cohort | C3 |
 | R27 | Remaining ledger items | see each item |
+| R28 | Follow-up rulings: adoption replay, job permission re-check, passive tenancy configuration, authentication entries | B5 (tenancy, defender) |
 
 ---
 
@@ -254,7 +255,7 @@ Claim rule for `Add(key, …)` by module `owner` (keys compared in lower case, a
 
 1. `owner == "core"` (core's own providers): allowed unless the first element is the key of another installed module. The claim is the first element.
 2. first element `== owner`: allowed; the claim is the first element.
-3. `database.connections.<name>…` and `auth.guards.<name>…`: allowed; the claim is the three-element path, and the first writer owns it.
+3. `database.connections.<name>…`, `auth.guards.<name>…`, `auth.providers.<name>…` and `auth.defaults.<name>…`: allowed; the claim is the three-element path, and the first writer owns it (amended by R28.4).
 4. `http.clients.<name>…`: allowed when `<name> == owner`; the claim is the three-element path.
 5. anything else is refused: another module's root, or a framework root (`app`, `logging`, `session`, …), which belongs to the application.
 
@@ -576,7 +577,7 @@ Backoff time.Duration // wait before each retry; 0 = retry at once
 | `JobRun.Stage` (progress) | no core sink. A handler that reports progress writes its own record (tenancy: the transfer's `moving`/`moved` state); an error of that write is the handler's error. Session pruning reports through its return value |
 | `JobRun.Payload` | the typed payload; an empty struct for pruning |
 | `JobRun.RequestedBy` | `scope.From(ctx).Actor` |
-| `Ability` re-check | the first statement of the handler checks the permission for the actor in scope and returns `errs.Forbidden`, which is not retried |
+| `Ability` re-check | the first statement of the handler checks the permission for the actor in scope through the permission-checker port, not the Gate, and returns `errs.Forbidden`, which is not retried (exact rule: R28.2) |
 | `Backoff` | `Definition.Backoff` |
 | `Concurrency: type` | `Unique: true`, dispatched with a constant `Options.Key` |
 
@@ -665,6 +666,111 @@ A package's own contract that other packages may require must be in `provides`; 
 
 ### R27.11 Items already settled
 Ledger 1 (ADR-21); 2 (R15); 11 (R14); 12 (R18); 13 (R16); 14 (R13); 15 (R22, R23); 18 (R19); 19 (R20); 20 (R26); 6 (R24).
+
+---
+
+## R28 — Follow-up rulings (questions from B5, PR #54)
+
+### R28.1 Which recorded migrations replay when a data-only copy is adopted (comment 7388010476) — B5 (tenancy)
+
+**Decision.** Replay is **per owning module**. When a store adopts a data-only copy of table `t`, the store owner runs again, in registration order, every `database.ScopedMigration` contributed by the module that owns `t`, including those the store already records. Migrations of other modules are not replayed. No table list is added to `ScopedMigration` and none is derived from its `Up`.
+
+- Owner of a table: the installed module whose manifest `storage.scoped` lists it. Migrations of a module: `database.ScopedMigrations.ByOwner(source, module)`.
+- **This asks nothing new of a migration.** `Up` is already required to be idempotent, because a run can stop after `Up` succeeded and before its signature was recorded, and the next run executes it again on the finished schema. A replay on a store that records the signature is that same situation. The contract text of `ScopedMigration.Up` now says it in full: *"`Up` may run again on a store where it already ran to the end; it must then change neither schema nor rows."* A package whose migration cannot meet this was already wrong.
+- Everything else in the adoption is unchanged: copies are set aside first, the real tables are built by the replay, rows move back parents first in one transaction, a failure leaves the rows in the aside copy, and every step can be run again. A replayed signature is not recorded twice. If an adopted table does not exist after the replay, adoption fails as today (registry verification).
+
+Tests (tenancy `database/storage`): `TestMigrateRebuildsADataOnlyCopyAsTheRealTable`, `TestMigrationsStayOnSelectedConnectionAndAreIdempotent`, the failure/retry and PostgreSQL adoption cases keep their assertions. Added:
+1. module A has migration 1 (creates `a_one`) and migration 2 (creates `a_two`, adds an index to `a_one`); the store records both and holds a copy of `a_one` only → both replay; `a_two`'s rows and schema are identical before and after; `a_one` is the real table with its rows.
+2. module B's recorded migrations are not run (a counter on its `Up` stays at its value).
+3. no signature appears twice in the store's history after adoption.
+4. a store with nothing to adopt replays nothing (today's skip of recorded migrations is unchanged).
+
+### R28.2 How a job re-checks its requester's permission (comment 7390939424) — B5 (tenancy)
+
+**Decision.** A job does **not** authenticate, and it does not go through the Gate. The handler asks the permission-checker port directly, as the job worker did before step 5 (`Permissions.Allows(ctx, requestedBy, ability)` in the worker's attempt). The Gate's identity callback proves who sent a request (session or bearer credential); a job attempt has no credential, and none is made up for it. R27.7's "checks the permission" means this:
+
+```go
+// first statements of a handler that had an Ability
+actor := scope.From(ctx).Actor
+if actor.Kind != scope.System {
+	if actor.ID == 0 {
+		return errs.New(errs.Forbidden, "tenancy.transfer.permission_revoked", "")
+	}
+	allowed, err := checker.Allows(ctx, uint(actor.ID), "tenancy.databases.transfer")
+	if err != nil {
+		return err // a store failure: retried by the job's policy
+	}
+	if !allowed {
+		return errs.New(errs.Forbidden, "tenancy.transfer.permission_revoked", "")
+	}
+}
+```
+
+`checker` is the `contracts.PermissionChecker` bound at `security.permission_checker`, resolved by the provider and given to the handler when it is built (step 14 replaces it with `security.Permissions`). `errs.Forbidden` is permanent: the attempt is not retried.
+
+**Trust boundary.**
+- The actor in a job's context is trusted because of who put it there: only the runner calls a handler, and it restores the actor from the execution record that was written at dispatch, after the dispatching request passed the real Gate. The handler is not reachable from a route.
+- `scope.System` is set only by the runner for work it started itself (schedule, relay); it corresponds to the old `System` flag and skips the re-check. An actor of any other kind with ID 0 is refused, as before.
+- Request code is unchanged: it keeps using the Gate, where scope alone is never identity proof. No `CurrentIdentity` fallback, synthetic session or new port is added.
+- What the Gate adds on top of the checker (module enablement, `Before` hooks) was not part of the job re-check before and is not now.
+
+Tests (tenancy): the proposed assertion that the application Gate allows a bare restored actor is **not** adopted: the Gate must keep denying it. Instead, in the existing transfer feature test, after the authenticated dispatch:
+1. the handler run with the restored operator actor and the real bound checker proceeds;
+2. the grant is removed between dispatch and attempt → `errs.Forbidden`, the transfer does not start, the attempt is not retried;
+3. actor ID 0 with kind `User` → `errs.Forbidden`; kind `System` → proceeds without calling the checker;
+4. the checker returns an error → that error is returned and the attempt is retried by policy;
+5. `app.MakeGate().WithContext(ctx).Allows("tenancy.databases.transfer", nil)` with the same bare context stays false.
+
+### R28.3 Where passive tenancy inspection gets its configuration (comment 7392109815, question 1) — B5 (tenancy)
+
+**Decision.** From the application's initialized configuration, read at `InspectTables` time, plus tenancy's own **pure resolver**. Nothing is written to configuration during a diagnostic, so R19 is not involved, and core gains no API. The generated diagnostics bootstrap loads application configuration and runs no module hook (ADR-20 R2, R21); that stays.
+
+Tenancy splits its `config.Register` in two (names are tenancy's):
+
+```go
+package config // gorazana/tenancy/config
+
+// Placement is tenancy's resolved store configuration.
+type Placement struct {
+	SharedConnection string
+	Servers          []map[string]string       // the value written to "tenancy.servers"
+	Connections      map[string]map[string]any // "tsrv_<key>" → profile written to "database.connections.<name>"
+}
+
+// Resolve computes Placement from cfg (its values and Env). It only reads.
+func Resolve(cfg config.Config) (Placement, error)
+
+// Apply writes p. It is called only from the provider's Configure, with the
+// owner-bound view (R19).
+func Apply(cfg config.Config, p Placement)
+```
+
+- `Configure(cfg)` is `Resolve` then `Apply`. The inspector calls `Resolve(facades.Config())` and builds its options from the returned value merged in memory with the connections the application configured; it never calls `Apply`, `Configure`, `ConfigFor` or a registry.
+- `Resolve` is the single place that knows the environment names and defaults, so the diagnostic and the running application cannot disagree.
+
+Test mapping: `TestRetainedDiagnosticInspectionReadsConfiguredServerWithoutConnecting` keeps `TENANT_DATABASE_SERVERS=extra`, the `tsrv_extra` diagnostic profile and the no-driver/no-files assertions. Added: after `InspectTables`, the application configuration has no `tenancy.*` key and no `database.connections.tsrv_extra` (nothing was written); `Resolve` followed by `Apply` on a fresh configuration produces exactly the keys and values the old `Register` produced.
+
+### R28.4 Authentication defaults and providers (comment 7392109815, question 2) — B5 (defender), B4/C3 for the claim rule
+
+**Decision.** No application-owned file supplies these entries today: there is no `config/auth.go` in the application, and before step 5 the identity module owned the whole `auth` root through its manifest's legacy name. That special case is gone, and it is not replaced by another. Instead R19's rule for named framework entries is completed: Goravel's authentication configuration consists of the named entries `guards.<name>`, `providers.<name>` and `defaults.<name>`, and each is claimed like a database connection. R19 rule 3 is amended accordingly (above). Writing the `auth` root, or `auth.guards`, `auth.providers` or `auth.defaults` as a whole map, stays refused.
+
+Defender's `Configure` therefore writes five entries, one `Add` each, plus its own key:
+
+```go
+cfg.Add("access.registration_enabled", cfg.Env("AUTH_REGISTRATION_ENABLED", false))
+cfg.Add("auth.guards.tenant", map[string]any{"driver": "tenant-session", "provider": "tenant"})
+cfg.Add("auth.guards.user", map[string]any{"driver": "session", "provider": "user"})
+cfg.Add("auth.providers.tenant", map[string]any{"driver": "tenant"})
+cfg.Add("auth.providers.user", map[string]any{"driver": "orm"})
+if cfg.Get("auth.defaults.guard") == nil {
+	cfg.Add("auth.defaults.guard", "user")
+}
+```
+
+- The default guard is one value for the whole application. A value the application configured belongs to the application (R19, pre-existing values), so the module sets it only when it is unset; otherwise the first module to set it owns it.
+- This is the neutral rule, with no module name in core: any identity module gets its entries the same way, and two modules cannot both define `auth.guards.user`.
+
+Tests: (defender) after `Configure` on an empty configuration the `auth` root is deeply equal to the map the old `Register` wrote; with `auth.defaults.guard` preset by the application it is left as it is and no error is recorded; the existing guarded-write assertions stay. (core `module`, added to R19's list) `auth.providers.<name>` and `auth.defaults.<name>` allowed and first-writer-owned; a second module writing the same entry → `core.config.foreign_write`; a write to `auth`, `auth.guards`, `auth.providers` or `auth.defaults` as a whole → refused.
 
 ---
 
