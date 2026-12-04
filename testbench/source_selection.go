@@ -35,7 +35,7 @@ func mergeSourceSelection(active, requested []packageSource) (selected, ordered 
 			return nil, nil, fmt.Errorf("module key %q is active more than once", source.Key)
 		}
 		if previous, exists := byModule[source.mod]; exists {
-			return nil, nil, fmt.Errorf("Go module %q declares both %q and %q", source.mod, previous, source.Key)
+			return nil, nil, fmt.Errorf("the Go module %q declares both %q and %q", source.mod, previous, source.Key)
 		}
 		activeByKey[source.Key], byModule[source.mod] = source, source.Key
 	}
@@ -50,7 +50,7 @@ func mergeSourceSelection(active, requested []packageSource) (selected, ordered 
 			return nil, nil, fmt.Errorf("module key %q already belongs to %s", source.Key, previous.mod)
 		}
 		if previous, exists := byModule[source.mod]; exists && previous != source.Key {
-			return nil, nil, fmt.Errorf("Go module %q declares both %q and %q", source.mod, previous, source.Key)
+			return nil, nil, fmt.Errorf("the Go module %q declares both %q and %q", source.mod, previous, source.Key)
 		}
 		requestedByKey[source.Key], byModule[source.mod] = source, source.Key
 		selected = append(selected, source)

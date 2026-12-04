@@ -57,7 +57,7 @@ func selectedCheckout(app, importPath string) (string, error) {
 		return "", err
 	}
 	if !info.IsDir() {
-		return "", fmt.Errorf("Go replacement for %s must select a checkout directory", importPath)
+		return "", fmt.Errorf("the Go replacement for %s must select a checkout directory", importPath)
 	}
 	return target, nil
 }
