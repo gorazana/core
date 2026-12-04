@@ -101,7 +101,7 @@ func TestRemoveKeepsDataAndRecordsEveryName(t *testing.T) {
 	}
 	ledger := lock.Retired["ledger"]
 	if ledger.RemovedAt != "2027-02-01" || !slices.Equal(ledger.Tables.Tenant, []string{"ledger_accounts", "ledger_entries"}) ||
-		!slices.Equal(ledger.Tables.Landlord, []string{"platform_ledger_rates"}) || !slices.Equal(ledger.Migrations.Tenant, []string{"20270101000000_create_ledger_tables"}) ||
+		!slices.Equal(ledger.Tables.Installation, []string{"platform_ledger_rates"}) || !slices.Equal(ledger.Migrations.Tenant, []string{"20270101000000_create_ledger_tables"}) ||
 		!slices.Equal(ledger.Names, []string{"ledger", "ledger.entries.view", "notify.ledger_closed"}) {
 		t.Fatalf("ledger retired record = %+v", ledger)
 	}

@@ -232,11 +232,11 @@ func (f *fakeTools) Observe(ctx context.Context, root string) (map[string]catalo
 	}
 	facts := map[string]catalogue.Registrations{}
 	for _, entry := range inventory.Installed {
-		observed := catalogue.ObservedModule{Names: []string{}, Migrations: catalogue.ScopedNames{Landlord: []string{}, Tenant: []string{}}}
+		observed := catalogue.ObservedModule{Names: []string{}, Migrations: catalogue.ScopedNames{Installation: []string{}, Tenant: []string{}}}
 		switch entry.Key {
 		case "ledger":
 			observed.Names = []string{"ledger", "ledger.entries.view", "notify.ledger_closed"}
-			observed.Migrations = catalogue.ScopedNames{Landlord: []string{"20270101000000_create_platform_ledger_rates"}, Tenant: []string{"20270101000000_create_ledger_tables"}}
+			observed.Migrations = catalogue.ScopedNames{Installation: []string{"20270101000000_create_platform_ledger_rates"}, Tenant: []string{"20270101000000_create_ledger_tables"}}
 		case "journal":
 			observed.Names = []string{"journal.pages.view"}
 			observed.Migrations.Tenant = []string{"20270102000000_create_journal_pages"}

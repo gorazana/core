@@ -250,8 +250,8 @@ func (w *world) deps(out *bytes.Buffer) Dependencies {
 			if key != "old" {
 				return Target{}, false, nil
 			}
-			return Target{Key: "old", Installed: !w.retired, LandlordTables: []string{"old_rollups"}, TenantTables: []string{"old_lists", "old_items"},
-				LandlordMigrations: []string{"create_old_rollups"}, TenantMigrations: []string{"create_old_tables"}}, true, nil
+			return Target{Key: "old", Installed: !w.retired, InstallationTables: []string{"old_rollups"}, TenantTables: []string{"old_lists", "old_items"},
+				InstallationMigrations: []string{"create_old_rollups"}, TenantMigrations: []string{"create_old_tables"}}, true, nil
 		},
 		Modules: []module.Module{
 			w.purger("settings", "settings.values", "setting values", w.settings, false),

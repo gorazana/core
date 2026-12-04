@@ -21,7 +21,7 @@ func doctorObservationFixture(t *testing.T) (string, catalogue.Lock) {
 	lock := catalogue.Lock{Schema: 1, ModulePath: "example.test/product",
 		Source: catalogue.LockSource{URL: "https://example.test/core", Ref: "fixture"},
 		Modules: map[string]catalogue.LockedModule{"alpha": {Origin: "local", Observed: &catalogue.ObservedModule{
-			Names: []string{"alpha.old"}, Migrations: catalogue.ScopedNames{Landlord: []string{"z_parent", "a_child"}, Tenant: []string{}},
+			Names: []string{"alpha.old"}, Migrations: catalogue.ScopedNames{Installation: []string{"z_parent", "a_child"}, Tenant: []string{}},
 		}}}, Retired: map[string]catalogue.RetiredModule{}}
 	writeDoctorObservationLock(t, root, lock)
 	return root, lock
@@ -46,7 +46,7 @@ func TestDoctorReportsObservationDriftWithoutChangingEvidence(t *testing.T) {
 			want := "match"
 			switch mode {
 			case "changed":
-				live["alpha"] = catalogue.Registrations{ObservedModule: catalogue.ObservedModule{Names: []string{"alpha.new"}, Migrations: catalogue.ScopedNames{Landlord: []string{"a_child", "z_parent"}, Tenant: []string{"tenant_create"}}}}
+				live["alpha"] = catalogue.Registrations{ObservedModule: catalogue.ObservedModule{Names: []string{"alpha.new"}, Migrations: catalogue.ScopedNames{Installation: []string{"a_child", "z_parent"}, Tenant: []string{"tenant_create"}}}}
 				want = "alpha:"
 			case "missing capture":
 				entry := lock.Modules["alpha"]

@@ -23,7 +23,7 @@ func TestDoctorObservationReviewRequiresCompletePlacementsForRetiredEmpty(t *tes
 	}{
 		{
 			name: "empty installation success", state: "unavailable",
-			tables: ScopedNames{Landlord: []string{"old_meta"}},
+			tables: ScopedNames{Installation: []string{"old_meta"}},
 		},
 		{
 			name: "empty scoped success", state: "unavailable",
@@ -31,14 +31,14 @@ func TestDoctorObservationReviewRequiresCompletePlacementsForRetiredEmpty(t *tes
 		},
 		{
 			name: "installation placement omitted", state: "partial",
-			tables: ScopedNames{Landlord: []string{"old_meta"}, Tenant: []string{"old_rows"}},
+			tables: ScopedNames{Installation: []string{"old_meta"}, Tenant: []string{"old_rows"}},
 			observed: []module.TableObservation{
 				{Scope: module.ScopedStore, Connection: "shared", Placement: "shared", Missing: []string{"old_rows"}},
 			},
 		},
 		{
 			name: "shared placement omitted with direct missing evidence", state: "partial", tableMissing: true,
-			tables: ScopedNames{Landlord: []string{"old_meta"}, Tenant: []string{"old_rows"}},
+			tables: ScopedNames{Installation: []string{"old_meta"}, Tenant: []string{"old_rows"}},
 			observed: []module.TableObservation{
 				{Scope: module.InstallationStore, Connection: "central", Placement: "installation", Missing: []string{"old_meta"}},
 			},
@@ -96,7 +96,7 @@ func TestDoctorObservationReviewKeepsCancellationAndPlacementEvidence(t *testing
 			inventory := Inventory{
 				Root: t.TempDir(),
 				Lock: &Lock{Retired: map[string]RetiredModule{"old": {
-					Tables:     ScopedNames{Landlord: []string{"old_meta"}, Tenant: []string{"old_rows", "old_lists"}},
+					Tables:     ScopedNames{Installation: []string{"old_meta"}, Tenant: []string{"old_rows", "old_lists"}},
 					Migrations: ScopedNames{Tenant: []string{migration}},
 				}}},
 			}

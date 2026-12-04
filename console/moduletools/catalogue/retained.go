@@ -36,7 +36,7 @@ func Retained(lock Lock) []database.Retained {
 	for _, key := range slices.Sorted(maps.Keys(keys)) {
 		if item, ok := lock.Retired[key]; ok {
 			out = append(out, database.Retained{
-				Module: key, Installation: names(item.Tables.Landlord), Scoped: names(item.Tables.Tenant),
+				Module: key, Installation: names(item.Tables.Installation), Scoped: names(item.Tables.Tenant),
 				ScopedMigrations: names(item.Migrations.Tenant),
 			})
 		}

@@ -81,7 +81,7 @@ func doctorRetiredRequest(lock *Lock) (module.TableRequest, []doctorTableSource,
 		for _, scoped := range []struct {
 			scope string
 			names []string
-		}{{"installation", retired.Tables.Landlord}, {"scoped", retired.Tables.Tenant}} {
+		}{{"installation", retired.Tables.Installation}, {"scoped", retired.Tables.Tenant}} {
 			for _, table := range scoped.names {
 				owners[scoped.scope][table] = append(owners[scoped.scope][table], key)
 			}

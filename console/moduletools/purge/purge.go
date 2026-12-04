@@ -28,9 +28,9 @@ type Target struct {
 	Key       string
 	Installed bool
 	Protected bool
-	// LandlordTables and TenantTables list parents before children.
-	LandlordTables, TenantTables         []string
-	LandlordMigrations, TenantMigrations []string
+	// InstallationTables and TenantTables list parents before children.
+	InstallationTables, TenantTables         []string
+	InstallationMigrations, TenantMigrations []string
 	// Leftover marks the retired record of tables and names an earlier
 	// version of the installed module left: only those exact names match,
 	// never the installed module's "<key>." namespace or its permissions.
@@ -246,8 +246,8 @@ func Run(ctx context.Context, deps Dependencies, options Options) error {
 	if deps.Tenants == nil {
 		// With no store owner both declarations name the default connection
 		// and its configured migration history (ADR-20 R3, ADR-22 R23).
-		target.LandlordTables = append(slices.Clone(target.LandlordTables), target.TenantTables...)
-		target.LandlordMigrations = append(slices.Clone(target.LandlordMigrations), target.TenantMigrations...)
+		target.InstallationTables = append(slices.Clone(target.InstallationTables), target.TenantTables...)
+		target.InstallationMigrations = append(slices.Clone(target.InstallationMigrations), target.TenantMigrations...)
 	}
 	ctx = scope.WithTenant(ctx, 0)
 	r := &runner{Dependencies: deps, options: options, target: target}
@@ -298,22 +298,22 @@ func (r *runner) printPlan(ctx context.Context, plan *planned) error {
 	r.printf("module:purge %s (%s)\n", r.target.Key, state)
 
 	r.printf("\nCentral database\n")
-	rows, err := r.Landlord.Rows(ctx, r.target.LandlordTables)
+	rows, err := r.Landlord.Rows(ctx, r.target.InstallationTables)
 	if err != nil {
 		return err
 	}
-	for _, table := range r.target.LandlordTables {
+	for _, table := range r.target.InstallationTables {
 		if count, present := rows[table]; present {
 			r.printf("  table %-40s %d row(s)\n", table, count)
 		} else {
 			r.printf("  table %-40s absent\n", table)
 		}
 	}
-	if len(r.target.LandlordTables) == 0 {
+	if len(r.target.InstallationTables) == 0 {
 		r.printf("  no tables\n")
 	}
-	if len(r.target.LandlordMigrations) > 0 {
-		recorded, err := r.Landlord.Migrations(ctx, r.target.LandlordMigrations)
+	if len(r.target.InstallationMigrations) > 0 {
+		recorded, err := r.Landlord.Migrations(ctx, r.target.InstallationMigrations)
 		if err != nil {
 			return err
 		}
@@ -424,7 +424,7 @@ func (r *runner) printPlan(ctx context.Context, plan *planned) error {
 	if r.target.ProvidesBackups {
 		r.printf("%s provides the backups itself: its archive records are deleted with it, so no snapshot is taken. Secure the data yourself and pass --no-snapshot.\n", r.target.Key)
 	}
-	if len(r.target.LandlordTables) > 0 {
+	if len(r.target.InstallationTables) > 0 {
 		r.printf("Organisation backups do not contain the central database: back it up yourself before --apply.\n")
 	}
 	if r.target.Installed {
@@ -664,7 +664,7 @@ func (r *runner) apply(ctx context.Context) error {
 	if len(left) > 0 {
 		return r.incomplete(left, "The central tables were kept.", causes...)
 	}
-	dropped, err := r.Landlord.Drop(ctx, r.target.LandlordTables, r.target.LandlordMigrations)
+	dropped, err := r.Landlord.Drop(ctx, r.target.InstallationTables, r.target.InstallationMigrations)
 	if len(dropped) > 0 {
 		r.printf("  central database: dropped %s\n", strings.Join(dropped, ", "))
 	}

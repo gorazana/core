@@ -177,7 +177,7 @@ func checkIsolatedObservation(t *testing.T, ctx context.Context, root string) {
 		t.Fatalf("capture real application in private storage: %v", err)
 	}
 	facts, ok := actual["startup"]
-	if !ok || !slices.Equal(facts.Migrations.Landlord, []string{"startup_install"}) ||
+	if !ok || !slices.Equal(facts.Migrations.Installation, []string{"startup_install"}) ||
 		!slices.Equal(facts.Migrations.Tenant, []string{"startup_scoped"}) ||
 		!slices.Equal(facts.Seeders, []string{"startup_seed"}) ||
 		!slices.Equal(facts.Names, []string{"startup.demo", "startup:registrations", "startup_seed"}) {

@@ -14,11 +14,11 @@ func retiredLock() Lock {
 	lock := Lock{Schema: LockSchemaVersion, Source: LockSource{URL: "https://example.test/starter.git", Ref: "v1.0.0"}, ModulePath: "product",
 		Modules: map[string]LockedModule{}, Retired: map[string]RetiredModule{}}
 	lock.Retired["zeta"] = RetiredModule{RemovedAt: "2027-02-01",
-		Tables:     ScopedNames{Landlord: []string{}, Tenant: []string{"zeta_parents", "zeta_children"}},
-		Migrations: ScopedNames{Landlord: []string{}, Tenant: []string{"20270101000000_create_zeta_tables"}}}
+		Tables:     ScopedNames{Installation: []string{}, Tenant: []string{"zeta_parents", "zeta_children"}},
+		Migrations: ScopedNames{Installation: []string{}, Tenant: []string{"20270101000000_create_zeta_tables"}}}
 	lock.Retired["alpha"] = RetiredModule{RemovedAt: "2027-01-01",
-		Tables:     ScopedNames{Landlord: []string{"alpha_runs"}, Tenant: []string{}},
-		Migrations: ScopedNames{Landlord: []string{"20270101000000_create_alpha_runs"}, Tenant: []string{}}}
+		Tables:     ScopedNames{Installation: []string{"alpha_runs"}, Tenant: []string{}},
+		Migrations: ScopedNames{Installation: []string{"20270101000000_create_alpha_runs"}, Tenant: []string{}}}
 	return lock
 }
 
@@ -70,7 +70,7 @@ func TestRenderRetiredForAnEmptyLockReturnsNil(t *testing.T) {
 
 func TestRenderRetiredRefusesAnInvalidLock(t *testing.T) {
 	lock := retiredLock()
-	lock.Retired["alpha"] = RetiredModule{RemovedAt: "2027-01-01", Tables: ScopedNames{Landlord: []string{"zeta_parents"}, Tenant: []string{}}, Migrations: ScopedNames{Landlord: []string{}, Tenant: []string{}}}
+	lock.Retired["alpha"] = RetiredModule{RemovedAt: "2027-01-01", Tables: ScopedNames{Installation: []string{"zeta_parents"}, Tenant: []string{}}, Migrations: ScopedNames{Installation: []string{}, Tenant: []string{}}}
 	if _, err := RenderRetired(lock); err == nil {
 		t.Fatal("a table retained by two modules was rendered")
 	}
@@ -261,7 +261,7 @@ func TestRetainedNormalisesEmptyListsAndOwnsItsSlices(t *testing.T) {
 	retained[0].Installation[0] = "mutated"
 	retained[1].Scoped[0] = "mutated"
 	retained[1].ScopedMigrations[0] = "mutated"
-	if lock.Retired["alpha"].Tables.Landlord[0] != "alpha_runs" || lock.Retired["zeta"].Tables.Tenant[0] != "zeta_parents" || lock.Retired["zeta"].Migrations.Tenant[0] != "20270101000000_create_zeta_tables" {
+	if lock.Retired["alpha"].Tables.Installation[0] != "alpha_runs" || lock.Retired["zeta"].Tables.Tenant[0] != "zeta_parents" || lock.Retired["zeta"].Migrations.Tenant[0] != "20270101000000_create_zeta_tables" {
 		t.Fatal("runtime inputs alias the persisted lock")
 	}
 }
@@ -301,7 +301,7 @@ func TestLockPurgedRecordIsValidated(t *testing.T) {
 			t.Errorf("purged provider module %s: %v", key, err)
 		}
 		broken = retiredLock()
-		broken.Retired[key] = RetiredModule{RemovedAt: "2027-01-31", Tables: ScopedNames{Landlord: []string{}, Tenant: []string{key + "_rows"}}, Migrations: ScopedNames{Landlord: []string{}, Tenant: []string{}}}
+		broken.Retired[key] = RetiredModule{RemovedAt: "2027-01-31", Tables: ScopedNames{Installation: []string{}, Tenant: []string{key + "_rows"}}, Migrations: ScopedNames{Installation: []string{}, Tenant: []string{}}}
 		if err := broken.Validate(); err != nil {
 			t.Errorf("retired provider module %s: %v", key, err)
 		}

@@ -19,8 +19,8 @@ import (
 func TestDoctorAggregatesRetiredRequestsAndPreservesSourceAssociations(t *testing.T) {
 	inventory := doctorInventory(t)
 	inventory.Lock.Retired = map[string]RetiredModule{
-		"zeta":  {Tables: ScopedNames{Landlord: []string{"a_meta"}, Tenant: []string{"common_items"}}},
-		"alpha": {Tables: ScopedNames{Landlord: []string{"z_meta"}, Tenant: []string{"old_items", "common_items"}}},
+		"zeta":  {Tables: ScopedNames{Installation: []string{"a_meta"}, Tenant: []string{"common_items"}}},
+		"alpha": {Tables: ScopedNames{Installation: []string{"z_meta"}, Tenant: []string{"old_items", "common_items"}}},
 	}
 	want := module.TableRequest{Installation: []string{"a_meta", "z_meta"}, Scoped: []string{"common_items", "old_items"}, ScopedMigrations: []string{}}
 	calls := 0
@@ -56,7 +56,7 @@ func TestDoctorAggregatesRetiredRequestsAndPreservesSourceAssociations(t *testin
 func TestDoctorSkipsDatabaseWithoutRetainedTablesAndKeepsSourceFailures(t *testing.T) {
 	for _, brokenSource := range []bool{false, true} {
 		inventory := doctorInventory(t)
-		inventory.Lock.Retired["empty"] = RetiredModule{Tables: ScopedNames{Landlord: []string{}, Tenant: []string{}}}
+		inventory.Lock.Retired["empty"] = RetiredModule{Tables: ScopedNames{Installation: []string{}, Tenant: []string{}}}
 		if brokenSource {
 			inventory.Diagnostics = []Diagnostic{{Code: "inventory.activation.missing", Module: "alpha", Message: "not activated"}}
 		}

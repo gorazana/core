@@ -56,7 +56,7 @@ func TestManagedUpgradeCapturesMissingOldFactsBeforeAcquisition(t *testing.T) {
 	got := after.Modules["inventory"].Observed
 	left := after.Retired["inventory"]
 	if calls != 2 || got == nil || !slices.Equal(got.Names, []string{"new.actual", "shared.kept"}) || !slices.Equal(got.Migrations.Tenant, []string{"child", "new"}) ||
-		!left.Leftover || !slices.Equal(left.Names, []string{"old.actual"}) || !slices.Equal(left.Migrations.Tenant, []string{"parent"}) || len(left.Tables.Landlord) != 0 {
+		!left.Leftover || !slices.Equal(left.Names, []string{"old.actual"}) || !slices.Equal(left.Migrations.Tenant, []string{"parent"}) || len(left.Tables.Installation) != 0 {
 		t.Fatalf("calls=%d observed=%#v leftover=%#v", calls, got, left)
 	}
 }

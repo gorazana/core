@@ -181,7 +181,7 @@ func TestUpgradeBackfillsVerifiedLinkedModuleAndRollsBackOnCaptureFailure(t *tes
 				if scenario == "capture failure" {
 					return nil, errors.New("capture failed")
 				}
-				return map[string]catalogue.Registrations{"orders": {ObservedModule: catalogue.ObservedModule{Names: []string{"orders.run"}, Migrations: catalogue.ScopedNames{Landlord: []string{}, Tenant: []string{}}}}}, nil
+				return map[string]catalogue.Registrations{"orders": {ObservedModule: catalogue.ObservedModule{Names: []string{"orders.run"}, Migrations: catalogue.ScopedNames{Installation: []string{}, Tenant: []string{}}}}}, nil
 			}
 			err := f.invoke(t, f.target.version, false)
 			if scenario == "success" {

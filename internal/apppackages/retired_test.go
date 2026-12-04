@@ -31,15 +31,15 @@ func retirementManifest() manifest.Manifest {
 func retirementObservation() *catalogue.ObservedModule {
 	return &catalogue.ObservedModule{
 		Names:      []string{"inventory", "inventory.items.view", "inventory.page_size", "inventory.refresh", "old.inventory_digest"},
-		Migrations: catalogue.ScopedNames{Landlord: []string{}, Tenant: []string{"create_inventory_items"}},
+		Migrations: catalogue.ScopedNames{Installation: []string{}, Tenant: []string{"create_inventory_items"}},
 	}
 }
 func TestRetireKeepsDataAndEarlierLeftoversWithoutMutatingCaller(t *testing.T) {
 	lock := retirementLock()
 	lock.Retired["inventory"] = catalogue.RetiredModule{
 		RemovedAt: "2026-11-28", Leftover: true,
-		Tables:     catalogue.ScopedNames{Landlord: []string{}, Tenant: []string{"inventory_old"}},
-		Migrations: catalogue.ScopedNames{Landlord: []string{}, Tenant: []string{"create_inventory_old"}},
+		Tables:     catalogue.ScopedNames{Installation: []string{}, Tenant: []string{"inventory_old"}},
+		Migrations: catalogue.ScopedNames{Installation: []string{}, Tenant: []string{"create_inventory_old"}},
 		Names:      []string{"inventory.legacy"},
 	}
 	before, _ := json.Marshal(lock)
@@ -104,8 +104,8 @@ func TestReactivateKeepsOnlyDataTheNewVersionDoesNotOwn(t *testing.T) {
 	lock := retirementLock()
 	lock.Retired["inventory"] = catalogue.RetiredModule{
 		RemovedAt:  "2026-11-28",
-		Tables:     catalogue.ScopedNames{Landlord: []string{}, Tenant: []string{"inventory_items", "inventory_old"}},
-		Migrations: catalogue.ScopedNames{Landlord: []string{}, Tenant: []string{"create_inventory_items", "create_inventory_old"}},
+		Tables:     catalogue.ScopedNames{Installation: []string{}, Tenant: []string{"inventory_items", "inventory_old"}},
+		Migrations: catalogue.ScopedNames{Installation: []string{}, Tenant: []string{"create_inventory_items", "create_inventory_old"}},
 		Names:      []string{"inventory", "inventory.items.view", "inventory.legacy", "old.inventory_digest"},
 	}
 	before, _ := json.Marshal(lock)
@@ -174,7 +174,7 @@ func TestRetireRequiresObservedOwnership(t *testing.T) {
 		observed *catalogue.ObservedModule
 	}{
 		{"uncaptured legacy lock", nil},
-		{"invalid captured name", &catalogue.ObservedModule{Names: []string{" padded"}, Migrations: catalogue.ScopedNames{Landlord: []string{}, Tenant: []string{}}}},
+		{"invalid captured name", &catalogue.ObservedModule{Names: []string{" padded"}, Migrations: catalogue.ScopedNames{Installation: []string{}, Tenant: []string{}}}},
 	} {
 		t.Run(run.name, func(t *testing.T) {
 			lock := retirementLock()
@@ -208,7 +208,7 @@ func TestRetireRequiresObservedOwnership(t *testing.T) {
 	t.Run("declaration is not an observation", func(t *testing.T) {
 		lock := retirementLock()
 		entry := lock.Modules["inventory"]
-		entry.Observed = &catalogue.ObservedModule{Names: []string{}, Migrations: catalogue.ScopedNames{Landlord: []string{}, Tenant: []string{}}}
+		entry.Observed = &catalogue.ObservedModule{Names: []string{}, Migrations: catalogue.ScopedNames{Installation: []string{}, Tenant: []string{}}}
 		lock.Modules["inventory"] = entry
 		declaration := retirementManifest()
 		declaration.Sync.Events = []string{"inventory.unobserved"}
@@ -217,7 +217,7 @@ func TestRetireRequiresObservedOwnership(t *testing.T) {
 			t.Fatal(err)
 		}
 		record := got.Retired["inventory"]
-		if len(record.Names)+len(record.Migrations.Landlord)+len(record.Migrations.Tenant) != 0 || !slices.Equal(record.Tables.Tenant, declaration.Storage.Scoped) {
+		if len(record.Names)+len(record.Migrations.Installation)+len(record.Migrations.Tenant) != 0 || !slices.Equal(record.Tables.Tenant, declaration.Storage.Scoped) {
 			t.Fatalf("declaration and observation authorities were mixed: %#v", record)
 		}
 	})
@@ -226,8 +226,8 @@ func TestRetireRequiresObservedOwnership(t *testing.T) {
 func TestReactivateProtectsOnlyActuallyObservedNames(t *testing.T) {
 	lock := retirementLock()
 	lock.Retired["inventory"] = catalogue.RetiredModule{
-		RemovedAt: "2026-11-28", Tables: catalogue.ScopedNames{Landlord: []string{}, Tenant: []string{}},
-		Migrations: catalogue.ScopedNames{Landlord: []string{}, Tenant: []string{}},
+		RemovedAt: "2026-11-28", Tables: catalogue.ScopedNames{Installation: []string{}, Tenant: []string{}},
+		Migrations: catalogue.ScopedNames{Installation: []string{}, Tenant: []string{}},
 		Names:      []string{"legacy.help", "inventory.unused"},
 	}
 	entry := lock.Modules["inventory"]

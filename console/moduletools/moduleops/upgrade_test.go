@@ -432,8 +432,8 @@ func TestModulesDocIsDeterministicAndCheckable(t *testing.T) {
 		t.Fatal(err)
 	}
 	lock := readLock(t, product)
-	lock.Retired = map[string]catalogue.RetiredModule{"journal_old": {RemovedAt: "2026-11-01", Tables: catalogue.ScopedNames{Landlord: []string{}, Tenant: []string{"journal_old_pages"}},
-		Migrations: catalogue.ScopedNames{Landlord: []string{}, Tenant: []string{}}}}
+	lock.Retired = map[string]catalogue.RetiredModule{"journal_old": {RemovedAt: "2026-11-01", Tables: catalogue.ScopedNames{Installation: []string{}, Tenant: []string{"journal_old_pages"}},
+		Migrations: catalogue.ScopedNames{Installation: []string{}, Tenant: []string{}}}}
 	writeLock(t, product, lock)
 	if _, err := Docs(product, DocsOptions{Check: true}); err == nil {
 		t.Fatal("a stale page passed --check")

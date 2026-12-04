@@ -66,7 +66,7 @@ func reportObservedDrift(ctx context.Context, root string, out io.Writer, observ
 			before, after []string
 		}{
 			{"names", sortedObservationNames(captured.Names), sortedObservationNames(current.Names)},
-			{"installation migrations", captured.Migrations.Landlord, current.Migrations.Landlord},
+			{"installation migrations", captured.Migrations.Installation, current.Migrations.Installation},
 			{"scoped migrations", captured.Migrations.Tenant, current.Migrations.Tenant},
 		} {
 			if !slices.Equal(change.before, change.after) {

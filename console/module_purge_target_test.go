@@ -67,15 +67,15 @@ func TestPurgeTargetUsesLiveObservationsAndDeclaredStorage(t *testing.T) {
 		t.Fatalf("target: %+v, %v, %v", target, found, err)
 	}
 	if !slices.Equal(target.Names, []string{"notes.current", "shared.outside"}) ||
-		!slices.Equal(target.LandlordTables, m.Storage.Installation) || !slices.Equal(target.TenantTables, m.Storage.Scoped) ||
-		!slices.Equal(target.LandlordMigrations, []string{"create_parent", "create_child"}) || !slices.Equal(target.TenantMigrations, []string{"create_rows"}) {
+		!slices.Equal(target.InstallationTables, m.Storage.Installation) || !slices.Equal(target.TenantTables, m.Storage.Scoped) ||
+		!slices.Equal(target.InstallationMigrations, []string{"create_parent", "create_child"}) || !slices.Equal(target.TenantMigrations, []string{"create_rows"}) {
 		t.Fatalf("declarations and observations were confused: %+v", target)
 	}
 }
 
 func TestPurgeTargetUsesRetiredNamesAndPreservesLeftoverAuthority(t *testing.T) {
-	retired := catalogue.RetiredModule{Tables: catalogue.ScopedNames{Landlord: []string{"old_parent", "old_child"}, Tenant: []string{"old_rows"}},
-		Migrations: catalogue.ScopedNames{Landlord: []string{"old_install"}, Tenant: []string{"old_scoped"}}, Names: []string{"outside.old"}}
+	retired := catalogue.RetiredModule{Tables: catalogue.ScopedNames{Installation: []string{"old_parent", "old_child"}, Tenant: []string{"old_rows"}},
+		Migrations: catalogue.ScopedNames{Installation: []string{"old_install"}, Tenant: []string{"old_scoped"}}, Names: []string{"outside.old"}}
 	lock := catalogue.Lock{Retired: map[string]catalogue.RetiredModule{"notes": retired}}
 	r := purgeRegistry(t, lock)
 	if err := r.Finalize(); err != nil {
@@ -100,11 +100,11 @@ func TestPurgeTargetUsesRetiredNamesAndPreservesLeftoverAuthority(t *testing.T) 
 		t.Fatal(err)
 	}
 	left, found, err := purgeTarget(r, lock, nil, "notes", true)
-	if err != nil || !found || !left.Leftover || !left.Protected || left.Installed || !slices.Equal(left.LandlordTables, retired.Tables.Landlord) {
+	if err != nil || !found || !left.Leftover || !left.Protected || left.Installed || !slices.Equal(left.InstallationTables, retired.Tables.Installation) {
 		t.Fatalf("leftover: %+v, %v", left, err)
 	}
 	all, found, err := purgeTarget(r, lock, nil, "notes", false)
-	if err != nil || !found || !slices.Equal(all.LandlordTables, []string{"notes_live", "old_parent", "old_child"}) || !slices.Equal(all.Names, []string{"outside.old"}) {
+	if err != nil || !found || !slices.Equal(all.InstallationTables, []string{"notes_live", "old_parent", "old_child"}) || !slices.Equal(all.Names, []string{"outside.old"}) {
 		t.Fatalf("full installed purge: %+v, %v", all, err)
 	}
 }

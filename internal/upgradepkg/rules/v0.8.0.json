@@ -5082,6 +5082,36 @@
       "step": 5
     },
     {
+      "id": "v0.8.0-step5-api-console-moduletools-catalogue-scopednames-landlord",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/console/moduletools/catalogue",
+      "symbol": "ScopedNames.Landlord",
+      "change": "./console/moduletools/catalogue.ScopedNames.Landlord: removed",
+      "replacement": "Use catalogue.ScopedNames.Installation in Go declarations, keyed literals and field reads. Preserve the serialized landlord and tenant keys, LockSchemaVersion, list order and existing retained/purged records. This is a Go field rename only; do not rewrite lock JSON, stored names or historical v0.7.2 source comparison bytes.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#retained-storage",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-api-console-moduletools-purge-target-landlordtables",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/console/moduletools/purge",
+      "symbol": "Target.LandlordTables",
+      "change": "./console/moduletools/purge.Target.LandlordTables: removed",
+      "replacement": "Use purge.Target.InstallationTables in Go declarations, keyed literals and field reads. Preserve every physical table name and parent-before-child order; TenantTables and the purge store ports are unchanged. This does not rename any table or persisted lock field.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#retained-storage",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-api-console-moduletools-purge-target-landlordmigrations",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/console/moduletools/purge",
+      "symbol": "Target.LandlordMigrations",
+      "change": "./console/moduletools/purge.Target.LandlordMigrations: removed",
+      "replacement": "Use purge.Target.InstallationMigrations in Go declarations, keyed literals and field reads. Preserve the exact migration signatures, their order and TenantMigrations. This does not rewrite migration histories or the landlord key in retained lock JSON.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#retained-storage",
+      "step": 5
+    },
+    {
       "id": "v0.8.0-step5-defender-account-personal-data",
       "kind": "manual",
       "package": "github.com/gorazana/defender/providers",

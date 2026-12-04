@@ -104,7 +104,7 @@ field RetiredModule.Migrations github.com/gorazana/core/console/moduletools/cata
 field RetiredModule.Names []string `json:"names,omitempty"`
 field RetiredModule.RemovedAt string `json:"removedAt"`
 field RetiredModule.Tables github.com/gorazana/core/console/moduletools/catalogue.ScopedNames `json:"tables"`
-field ScopedNames.Landlord []string `json:"landlord"`
+field ScopedNames.Installation []string `json:"landlord"`
 field ScopedNames.Tenant []string `json:"tenant"`
 field Suggestion.Key string `json:"key"`
 field Suggestion.Mark string `json:"mark"`
@@ -131,7 +131,7 @@ field-order ProfileVariant: Key, Title, TenantLabel
 field-order PurgedModule: PurgedAt, Tables
 field-order Registrations: ObservedModule, Seeders
 field-order RetiredModule: RemovedAt, Tables, Migrations, Names, Leftover
-field-order ScopedNames: Landlord, Tenant
+field-order ScopedNames: Installation, Tenant
 field-order Suggestion: Key, Mark, Reason
 field-order TenantLabel: One, Other
 func BaseHashes(string, github.com/gorazana/core/console/moduletools/catalogue.Lock) (map[string]map[string]string, error)

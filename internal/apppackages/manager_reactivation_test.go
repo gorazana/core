@@ -72,8 +72,8 @@ func TestAddReactivatesMultipleRetiredPackagesAndKeepsLeftovers(t *testing.T) {
 	// An older inventory version left data which the re-added version does
 	// not claim. Keep that history while reactivating both current packages.
 	prior := lock.Retired["inventory"]
-	prior.Tables.Landlord = append(prior.Tables.Landlord, "inventory_legacy")
-	prior.Migrations.Landlord = append(prior.Migrations.Landlord, "inventory_legacy_migration")
+	prior.Tables.Installation = append(prior.Tables.Installation, "inventory_legacy")
+	prior.Migrations.Installation = append(prior.Migrations.Installation, "inventory_legacy_migration")
 	prior.Names = append(prior.Names, "inventory.legacy")
 	lock.Retired["inventory"] = prior
 	if err := writeJSON(f.app, "modules.lock.json", lock); err != nil {
@@ -98,8 +98,8 @@ func TestAddReactivatesMultipleRetiredPackagesAndKeepsLeftovers(t *testing.T) {
 	}
 	leftover, exists := after.Retired["inventory"]
 	if !exists || !leftover.Leftover ||
-		!reflect.DeepEqual(leftover.Tables, catalogue.ScopedNames{Landlord: []string{"inventory_legacy"}, Tenant: []string{}}) ||
-		!reflect.DeepEqual(leftover.Migrations, catalogue.ScopedNames{Landlord: []string{"inventory_legacy_migration"}, Tenant: []string{}}) ||
+		!reflect.DeepEqual(leftover.Tables, catalogue.ScopedNames{Installation: []string{"inventory_legacy"}, Tenant: []string{}}) ||
+		!reflect.DeepEqual(leftover.Migrations, catalogue.ScopedNames{Installation: []string{"inventory_legacy_migration"}, Tenant: []string{}}) ||
 		!reflect.DeepEqual(leftover.Names, []string{"inventory.legacy"}) {
 		t.Fatalf("reactivation lost or over-retained history: %#v", leftover)
 	}

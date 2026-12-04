@@ -188,7 +188,7 @@ func TestMajorGuardAndInstalledPackageBlockBeforeMutation(t *testing.T) {
 	}
 	put(t, f.root, "modules/sales/orders/module.json", installedManifest("orders", "^1.0.0"))
 	f.observe = func(context.Context, string) (map[string]catalogue.Registrations, error) {
-		return map[string]catalogue.Registrations{"orders": {ObservedModule: catalogue.ObservedModule{Names: []string{}, Migrations: catalogue.ScopedNames{Landlord: []string{}, Tenant: []string{}}}}}, nil
+		return map[string]catalogue.Registrations{"orders": {ObservedModule: catalogue.ObservedModule{Names: []string{}, Migrations: catalogue.ScopedNames{Installation: []string{}, Tenant: []string{}}}}}, nil
 	}
 	if err := f.invoke(t, "v1.0.0", false); err != nil {
 		t.Fatal(err)
@@ -314,7 +314,7 @@ func TestUpgradeBackfillsEveryInstalledObservationBeforeCommit(t *testing.T) {
 				}
 				facts := map[string]catalogue.Registrations{}
 				for _, key := range []string{"alpha", "beta"} {
-					facts[key] = catalogue.Registrations{ObservedModule: catalogue.ObservedModule{Names: []string{key + ".actual"}, Migrations: catalogue.ScopedNames{Landlord: []string{}, Tenant: []string{}}}}
+					facts[key] = catalogue.Registrations{ObservedModule: catalogue.ObservedModule{Names: []string{key + ".actual"}, Migrations: catalogue.ScopedNames{Installation: []string{}, Tenant: []string{}}}}
 				}
 				if missing {
 					delete(facts, "beta")

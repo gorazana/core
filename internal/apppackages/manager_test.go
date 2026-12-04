@@ -210,7 +210,7 @@ func TestRemoveRefusesDependentsAndRetainsData(t *testing.T) {
 		t.Fatal("removed module still installed in lock")
 	}
 	retired := lock.Retired["orders"]
-	if !slices.Contains(retired.Tables.Landlord, "orders_items") || !slices.Contains(retired.Migrations.Landlord, "orders_create_items") {
+	if !slices.Contains(retired.Tables.Installation, "orders_items") || !slices.Contains(retired.Migrations.Installation, "orders_create_items") {
 		t.Fatalf("retained metadata lost: %#v", retired)
 	}
 	retiredSource, _ := os.ReadFile(filepath.Join(f.app, "bootstrap/retired.go"))

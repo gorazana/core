@@ -31,8 +31,8 @@ func TestObservedFactsKeepMigrationOrderAndMergeOnlyRegisteredNames(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := ObservedModule{Names: []string{"alpha.a", "alpha.z", "shared.name"}, Migrations: ScopedNames{Landlord: []string{"second", "first"}, Tenant: []string{"parent", "child"}}}
-	if !reflect.DeepEqual(got["alpha"].ObservedModule, want) || !reflect.DeepEqual(got["core"].ObservedModule, ObservedModule{Names: []string{}, Migrations: ScopedNames{Landlord: []string{}, Tenant: []string{}}}) {
+	want := ObservedModule{Names: []string{"alpha.a", "alpha.z", "shared.name"}, Migrations: ScopedNames{Installation: []string{"second", "first"}, Tenant: []string{"parent", "child"}}}
+	if !reflect.DeepEqual(got["alpha"].ObservedModule, want) || !reflect.DeepEqual(got["core"].ObservedModule, ObservedModule{Names: []string{}, Migrations: ScopedNames{Installation: []string{}, Tenant: []string{}}}) {
 		t.Fatalf("observations = %#v", got)
 	}
 }

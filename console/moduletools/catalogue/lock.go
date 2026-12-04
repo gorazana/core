@@ -126,8 +126,8 @@ type ObservedModule struct {
 // ScopedNames is the retained lock-file wire shape. It is not a package manifest
 // declaration; observed retirement records remain separate from schema 2.
 type ScopedNames struct {
-	Landlord []string `json:"landlord"`
-	Tenant   []string `json:"tenant"`
+	Installation []string `json:"landlord"`
+	Tenant       []string `json:"tenant"`
 }
 
 type namedList struct {
@@ -274,10 +274,10 @@ func (lock Lock) validateValues() error {
 			}
 		}
 		if item.Observed != nil {
-			if err := validateNamedLists(location+".observed",
-				namedList{"names", item.Observed.Names},
-				namedList{"migrations.landlord", item.Observed.Migrations.Landlord},
-				namedList{"migrations.tenant", item.Observed.Migrations.Tenant}); err != nil {
+			if err := validateNamedLists(location+".observed", namedList{"names", item.Observed.Names}); err != nil {
+				return err
+			}
+			if err := validateScopedNames(location+".observed.migrations", item.Observed.Migrations); err != nil {
 				return err
 			}
 		}
@@ -298,15 +298,17 @@ func (lock Lock) validateValues() error {
 		if !validLockDate(item.RemovedAt) {
 			return fmt.Errorf("%s.removedAt must be a calendar date in YYYY-MM-DD form", location)
 		}
-		if err := validateNamedLists(location,
-			namedList{"tables.landlord", item.Tables.Landlord}, namedList{"tables.tenant", item.Tables.Tenant},
-			namedList{"migrations.landlord", item.Migrations.Landlord}, namedList{"migrations.tenant", item.Migrations.Tenant},
-			namedList{"names", item.Names},
-		); err != nil {
+		if err := validateScopedNames(location+".tables", item.Tables); err != nil {
+			return err
+		}
+		if err := validateScopedNames(location+".migrations", item.Migrations); err != nil {
+			return err
+		}
+		if err := validateNamedLists(location, namedList{"names", item.Names}); err != nil {
 			return err
 		}
 		// A table is retained in exactly one realm, by exactly one module.
-		for _, table := range append(slices.Clone(item.Tables.Landlord), item.Tables.Tenant...) {
+		for _, table := range append(slices.Clone(item.Tables.Installation), item.Tables.Tenant...) {
 			if !retiredTablePattern.MatchString(table) {
 				return fmt.Errorf("%s.tables names invalid table %q", location, table)
 			}
@@ -352,6 +354,11 @@ func (lock Lock) validateValues() error {
 		}
 	}
 	return nil
+}
+
+func validateScopedNames(location string, names ScopedNames) error {
+	return validateNamedLists(location,
+		namedList{"landlord", names.Installation}, namedList{"tenant", names.Tenant})
 }
 
 func validateNamedLists(location string, lists ...namedList) error {

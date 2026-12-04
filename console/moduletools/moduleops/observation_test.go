@@ -34,7 +34,7 @@ func TestModuleUpdateMissingCaptureAndVerificationAreTransactional(t *testing.T)
 				if len(versions) == 2 {
 					name = "foreign.new"
 				}
-				return map[string]catalogue.Registrations{"ledger": {ObservedModule: catalogue.ObservedModule{Names: []string{name}, Migrations: catalogue.ScopedNames{Landlord: []string{}, Tenant: []string{}}}, Seeders: []string{"LedgerDatabaseSeeder"}}}, nil
+				return map[string]catalogue.Registrations{"ledger": {ObservedModule: catalogue.ObservedModule{Names: []string{name}, Migrations: catalogue.ScopedNames{Installation: []string{}, Tenant: []string{}}}, Seeders: []string{"LedgerDatabaseSeeder"}}}, nil
 			}}
 			report, err := Update(t.Context(), UpdateDeps{Root: product, Tools: tools}, UpdateOptions{Keys: []string{"ledger"}, To: "v1.1.0", Apply: true, Today: "2026-12-01"})
 			if failAt != 0 {
@@ -61,7 +61,7 @@ func TestModuleRemoveUsesLockedFactsAndStopsBeforePurgeOnMissingCapture(t *testi
 		lock := readLock(t, root)
 		if captured {
 			entry := lock.Modules["journal"]
-			entry.Observed = &catalogue.ObservedModule{Names: []string{"previous.actual"}, Migrations: catalogue.ScopedNames{Landlord: []string{}, Tenant: []string{}}}
+			entry.Observed = &catalogue.ObservedModule{Names: []string{"previous.actual"}, Migrations: catalogue.ScopedNames{Installation: []string{}, Tenant: []string{}}}
 			lock.Modules["journal"] = entry
 			writeLock(t, root, lock)
 		}

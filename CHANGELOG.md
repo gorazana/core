@@ -13,6 +13,12 @@ coordinated step 5 release.
 
 ### Breaking
 
+#### Retained storage field names
+
+- `./console/moduletools/catalogue.ScopedNames.Landlord: removed`. [Retained storage](docs/guide/upgrade-v0.8.0.md#retained-storage).
+- `./console/moduletools/purge.Target.LandlordTables: removed`. [Retained storage](docs/guide/upgrade-v0.8.0.md#retained-storage).
+- `./console/moduletools/purge.Target.LandlordMigrations: removed`. [Retained storage](docs/guide/upgrade-v0.8.0.md#retained-storage).
+
 #### Defender application ownership
 
 These coordinated companion changes are relative to Defender, whose published

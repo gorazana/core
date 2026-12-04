@@ -37,7 +37,7 @@ func TestDecodeLockPreservesSourceAndModuleProvenance(t *testing.T) {
 			"local_notes": {Origin: "local"},
 		},
 		Retired: map[string]RetiredModule{
-			"retired_notes": {RemovedAt: "2026-10-31", Tables: ScopedNames{Landlord: []string{}, Tenant: []string{"retired_notes_items"}}, Migrations: ScopedNames{Landlord: []string{}, Tenant: []string{"20260101000000_create_retired_notes_items"}}},
+			"retired_notes": {RemovedAt: "2026-10-31", Tables: ScopedNames{Installation: []string{}, Tenant: []string{"retired_notes_items"}}, Migrations: ScopedNames{Installation: []string{}, Tenant: []string{"20260101000000_create_retired_notes_items"}}},
 		},
 	}
 	if !reflect.DeepEqual(lock, want) {
@@ -205,7 +205,7 @@ func TestLockRejectsInvalidMetadata(t *testing.T) {
 		}},
 		{"table retained by two modules", func(l *Lock) {
 			other := l.Retired["retired_notes"]
-			other.Tables = ScopedNames{Landlord: []string{"retired_notes_items"}, Tenant: []string{}}
+			other.Tables = ScopedNames{Installation: []string{"retired_notes_items"}, Tenant: []string{}}
 			l.Retired["retired_other"] = other
 		}},
 		{"duplicate retired migration", func(l *Lock) {
@@ -301,8 +301,8 @@ func TestLockValidationReportsInvalidMapEntriesDeterministically(t *testing.T) {
 		}, `lock.modules["alpha"]`},
 		{"retired", func(lock *Lock) {
 			lock.Retired = map[string]RetiredModule{
-				"aaa": {RemovedAt: "invalid", Tables: ScopedNames{Landlord: []string{}, Tenant: []string{}}, Migrations: ScopedNames{Landlord: []string{}, Tenant: []string{}}},
-				"zzz": {RemovedAt: "invalid", Tables: ScopedNames{Landlord: []string{}, Tenant: []string{}}, Migrations: ScopedNames{Landlord: []string{}, Tenant: []string{}}},
+				"aaa": {RemovedAt: "invalid", Tables: ScopedNames{Installation: []string{}, Tenant: []string{}}, Migrations: ScopedNames{Installation: []string{}, Tenant: []string{}}},
+				"zzz": {RemovedAt: "invalid", Tables: ScopedNames{Installation: []string{}, Tenant: []string{}}, Migrations: ScopedNames{Installation: []string{}, Tenant: []string{}}},
 			}
 		}, `lock.retired["aaa"]`},
 		{"files", func(lock *Lock) {

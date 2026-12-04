@@ -49,8 +49,8 @@ func previousRetainedV072(current, prior release, baseline corepublication.Basel
 		for _, key := range slices.Sorted(maps.Keys(lock.Retired)) {
 			item := lock.Retired[key]
 			fmt.Fprintf(&b, "{\nKey: %q,\n", key)
-			fmt.Fprintf(&b, "Tables: module.RetiredNames{Landlord: %s, Tenant: %s},\n", historicalStringSlice(item.Tables.Landlord), historicalStringSlice(item.Tables.Tenant))
-			fmt.Fprintf(&b, "Migrations: module.RetiredNames{Landlord: %s, Tenant: %s},\n", historicalStringSlice(item.Migrations.Landlord), historicalStringSlice(item.Migrations.Tenant))
+			fmt.Fprintf(&b, "Tables: module.RetiredNames{Landlord: %s, Tenant: %s},\n", historicalStringSlice(item.Tables.Installation), historicalStringSlice(item.Tables.Tenant))
+			fmt.Fprintf(&b, "Migrations: module.RetiredNames{Landlord: %s, Tenant: %s},\n", historicalStringSlice(item.Migrations.Installation), historicalStringSlice(item.Migrations.Tenant))
 			if len(item.Names) > 0 {
 				fmt.Fprintf(&b, "Names: %s,\n", historicalStringSlice(item.Names))
 			}

@@ -360,7 +360,7 @@ func (r *StatusReport) Write(out io.Writer, asJSON bool) error {
 			if item.Leftover {
 				kind = "left behind by an earlier version"
 			}
-			fmt.Fprintf(&b, "  %s\t%s %s\t%d table(s)\n", item.Key, kind, item.RemovedAt, len(item.Tables.Landlord)+len(item.Tables.Tenant))
+			fmt.Fprintf(&b, "  %s\t%s %s\t%d table(s)\n", item.Key, kind, item.RemovedAt, len(item.Tables.Installation)+len(item.Tables.Tenant))
 		}
 	}
 	if len(r.Purged) > 0 {

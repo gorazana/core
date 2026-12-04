@@ -24,13 +24,13 @@ func (lock Lock) UpdateLeftovers(m manifest.Manifest, observed *ObservedModule) 
 		prior.Tables = subtractScoped(prior.Tables, declaredStorage(m))
 		if observed == nil {
 			prior.Names = nil
-			prior.Migrations = ScopedNames{Landlord: []string{}, Tenant: []string{}}
+			prior.Migrations = ScopedNames{Installation: []string{}, Tenant: []string{}}
 		} else {
 			prior.Migrations = subtractScoped(prior.Migrations, observed.Migrations)
 			prior.Names = subtractNames(prior.Names, observed.Names)
 		}
 		prior.Leftover = true
-		if len(prior.Tables.Landlord)+len(prior.Tables.Tenant)+len(prior.Migrations.Landlord)+len(prior.Migrations.Tenant)+len(prior.Names) == 0 {
+		if len(prior.Tables.Installation)+len(prior.Tables.Tenant)+len(prior.Migrations.Installation)+len(prior.Migrations.Tenant)+len(prior.Names) == 0 {
 			delete(lock.Retired, m.Key)
 		} else {
 			lock.Retired[m.Key] = prior
@@ -47,7 +47,7 @@ func (lock Lock) UpdateLeftovers(m manifest.Manifest, observed *ObservedModule) 
 }
 
 func declaredStorage(m manifest.Manifest) ScopedNames {
-	return ScopedNames{Landlord: append([]string{}, m.Storage.Installation...), Tenant: append([]string{}, m.Storage.Scoped...)}
+	return ScopedNames{Installation: append([]string{}, m.Storage.Installation...), Tenant: append([]string{}, m.Storage.Scoped...)}
 }
 
 func mergeNames(current, previous []string) []string {
@@ -60,7 +60,7 @@ func mergeNames(current, previous []string) []string {
 	return out
 }
 func mergeScoped(current, previous ScopedNames) ScopedNames {
-	return ScopedNames{Landlord: mergeNames(current.Landlord, previous.Landlord), Tenant: mergeNames(current.Tenant, previous.Tenant)}
+	return ScopedNames{Installation: mergeNames(current.Installation, previous.Installation), Tenant: mergeNames(current.Tenant, previous.Tenant)}
 }
 func subtractNames(previous, current []string) []string {
 	out := []string{}
@@ -72,5 +72,5 @@ func subtractNames(previous, current []string) []string {
 	return out
 }
 func subtractScoped(previous, current ScopedNames) ScopedNames {
-	return ScopedNames{Landlord: subtractNames(previous.Landlord, current.Landlord), Tenant: subtractNames(previous.Tenant, current.Tenant)}
+	return ScopedNames{Installation: subtractNames(previous.Installation, current.Installation), Tenant: subtractNames(previous.Tenant, current.Tenant)}
 }

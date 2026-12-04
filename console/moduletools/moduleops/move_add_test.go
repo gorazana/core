@@ -93,8 +93,8 @@ func TestAddFromAnotherCheckout(t *testing.T) {
 	root := newProduct(t, productPath, fixtureModules[0], fixtureModules[3])
 	lock := readLock(t, root)
 	lock.Retired["journal"] = catalogue.RetiredModule{RemovedAt: "2027-01-01",
-		Tables:     catalogue.ScopedNames{Landlord: []string{}, Tenant: []string{"journal_pages"}},
-		Migrations: catalogue.ScopedNames{Landlord: []string{}, Tenant: []string{"20270102000000_create_journal_pages"}}, Names: []string{"journal.pages.view"}}
+		Tables:     catalogue.ScopedNames{Installation: []string{}, Tenant: []string{"journal_pages"}},
+		Migrations: catalogue.ScopedNames{Installation: []string{}, Tenant: []string{"20270102000000_create_journal_pages"}}, Names: []string{"journal.pages.view"}}
 	lock.Purged = map[string]catalogue.PurgedModule{"ledger": {PurgedAt: "2027-01-15", Tables: []string{"ledger_accounts"}}}
 	writeLock(t, root, lock)
 	writeFile(t, root, ".env.example", []byte("APP_NAME=Product\n"))
@@ -224,8 +224,8 @@ func TestAddKeepsWhatTheNewVersionNoLongerRegisters(t *testing.T) {
 	root := newProduct(t, productPath, fixtureModules[0], fixtureModules[1], fixtureModules[3])
 	lock := readLock(t, root)
 	lock.Retired["journal"] = catalogue.RetiredModule{RemovedAt: "2027-01-01",
-		Tables:     catalogue.ScopedNames{Landlord: []string{}, Tenant: []string{"journal_pages", "journal_drafts"}},
-		Migrations: catalogue.ScopedNames{Landlord: []string{}, Tenant: []string{"20270102000000_create_journal_pages", "20270103000000_create_journal_drafts"}},
+		Tables:     catalogue.ScopedNames{Installation: []string{}, Tenant: []string{"journal_pages", "journal_drafts"}},
+		Migrations: catalogue.ScopedNames{Installation: []string{}, Tenant: []string{"20270102000000_create_journal_pages", "20270103000000_create_journal_drafts"}},
 		Names:      []string{"journal.pages.view", "notify.journal_digest"}}
 	lock.Purged = map[string]catalogue.PurgedModule{"journal": {PurgedAt: "2027-01-02", Tables: []string{"journal_archive"}}}
 	writeLock(t, root, lock)

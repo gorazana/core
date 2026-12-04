@@ -65,14 +65,14 @@ func ObservedFacts(observations []module.Observation) (map[string]Registrations,
 		if _, ok := result[key]; ok {
 			return nil, fmt.Errorf("duplicate observation for module %q", key)
 		}
-		facts := Registrations{ObservedModule: ObservedModule{Names: []string{}, Migrations: ScopedNames{Landlord: []string{}, Tenant: []string{}}}, Seeders: slices.Clone(observation.Points["core.seeders"])}
+		facts := Registrations{ObservedModule: ObservedModule{Names: []string{}, Migrations: ScopedNames{Installation: []string{}, Tenant: []string{}}}, Seeders: slices.Clone(observation.Points["core.seeders"])}
 		for point, keys := range observation.Points {
 			if err := validateNamedLists(key, namedList{point, keys}, namedList{"point", []string{point}}); err != nil {
 				return nil, err
 			}
 			switch point {
 			case "core.migrations":
-				facts.Migrations.Landlord = append(facts.Migrations.Landlord, keys...)
+				facts.Migrations.Installation = append(facts.Migrations.Installation, keys...)
 			case "core.migrations.scoped":
 				facts.Migrations.Tenant = append(facts.Migrations.Tenant, keys...)
 			default:

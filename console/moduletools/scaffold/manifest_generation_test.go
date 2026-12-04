@@ -41,8 +41,8 @@ func TestGenerateWritesLiveManifestAndLocalProvenance(t *testing.T) {
 				Files: map[string]string{"module.go": "sha256:" + strings.Repeat("a", 64)},
 			}
 			previous.Retired["removed"] = catalogue.RetiredModule{
-				RemovedAt: "2026-11-17", Tables: catalogue.ScopedNames{Landlord: []string{}, Tenant: []string{"removed_items"}},
-				Migrations: catalogue.ScopedNames{Landlord: []string{}, Tenant: []string{"20261117000000_create_removed_items"}},
+				RemovedAt: "2026-11-17", Tables: catalogue.ScopedNames{Installation: []string{}, Tenant: []string{"removed_items"}},
+				Migrations: catalogue.ScopedNames{Installation: []string{}, Tenant: []string{"20261117000000_create_removed_items"}},
 			}
 			lockBytes, err := json.MarshalIndent(previous, "", "  ")
 			if err != nil {

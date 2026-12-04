@@ -115,7 +115,7 @@ func RenderModulesDoc(lock Lock, manifests map[string]manifest.Manifest, present
 			if item.Leftover {
 				note = "left behind by an earlier version of the installed module; `module:purge " + key + "` deletes it"
 			}
-			fmt.Fprintf(&b, "| %s | %s | %s | %s | %s |\n", cell(key), orDash(item.RemovedAt), names(item.Tables.Landlord), names(item.Tables.Tenant), note)
+			fmt.Fprintf(&b, "| %s | %s | %s | %s | %s |\n", cell(key), orDash(item.RemovedAt), names(item.Tables.Installation), names(item.Tables.Tenant), note)
 		}
 		b.WriteString("\n")
 	}

@@ -744,6 +744,7 @@ uses `modules/<key>` until the operator assigns a group. Use
 explicit group. Read the selected `providers/module.json` when validating a
 different product’s Core version.
 
+<a id="retained-storage"></a>
 ## Retained storage
 
 Declare installation and scoped tables in the manifest’s `storage` section,
@@ -753,6 +754,27 @@ tooling captures the names and migration signatures in the installed module’s
 lock record before retiring it. Read `retired` and `purged` from the product
 lock and pass generated `bootstrap.Retained()` records into Core’s module.
 Runtime readers obtain the contributions through `database.RetainedData`.
+
+Three public Go fields now use installation terminology. Update keyed literals,
+selectors and your own source declarations using the exact field owner:
+
+| Previous Go field | Current Go field |
+|---|---|
+| `catalogue.ScopedNames.Landlord` | `catalogue.ScopedNames.Installation` |
+| `purge.Target.LandlordTables` | `purge.Target.InstallationTables` |
+| `purge.Target.LandlordMigrations` | `purge.Target.InstallationMigrations` |
+
+The tenant fields keep their names. Preserve every table name, migration
+signature and list order when updating these references. The upgrade command
+reports each removed field for manual source migration; it does not choose new
+stored names or rewrite your application code automatically.
+
+`ScopedNames.Installation` still serializes as `"landlord"`; `Tenant` still
+serializes as `"tenant"`. Existing observed, retired and purged lock records keep
+their JSON keys and `LockSchemaVersion`. Do not edit lock JSON or historical
+migration histories to match the new Go names. The guarded v0.7.2 upgrader also
+continues to compare the original generated source bytes, including its old
+field spellings, before replacing that source with `database.Retained` values.
 
 A module that owns records about another module implements `module.Purger` on
 its module value. Carry the supplied `module.PurgeRequest` through table

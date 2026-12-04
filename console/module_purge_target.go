@@ -84,8 +84,8 @@ func purgeSelection(value any) (map[string]string, error) {
 func RetiredPurgeTarget(key string, item catalogue.RetiredModule) purge.Target {
 	return purge.Target{
 		Key: key, Leftover: item.Leftover,
-		LandlordTables: slices.Clone(item.Tables.Landlord), TenantTables: slices.Clone(item.Tables.Tenant),
-		LandlordMigrations: slices.Clone(item.Migrations.Landlord), TenantMigrations: slices.Clone(item.Migrations.Tenant),
+		InstallationTables: slices.Clone(item.Tables.Installation), TenantTables: slices.Clone(item.Tables.Tenant),
+		InstallationMigrations: slices.Clone(item.Migrations.Installation), TenantMigrations: slices.Clone(item.Migrations.Tenant),
 		Names: slices.Clone(item.Names),
 	}
 }
@@ -134,14 +134,14 @@ func purgeTarget(registry *module.Registry, lock catalogue.Lock, selection map[s
 	}
 	target := purge.Target{
 		Key: key, Installed: true, Protected: declaration.Protected,
-		LandlordTables: slices.Clone(declaration.Storage.Installation), TenantTables: slices.Clone(declaration.Storage.Scoped),
-		LandlordMigrations: slices.Clone(observed.Migrations.Landlord), TenantMigrations: slices.Clone(observed.Migrations.Tenant),
+		InstallationTables: slices.Clone(declaration.Storage.Installation), TenantTables: slices.Clone(declaration.Storage.Scoped),
+		InstallationMigrations: slices.Clone(observed.Migrations.Installation), TenantMigrations: slices.Clone(observed.Migrations.Tenant),
 		Names: slices.Clone(observed.Names),
 	}
 	if retained {
-		target.LandlordTables = append(target.LandlordTables, retired.Tables.Landlord...)
+		target.InstallationTables = append(target.InstallationTables, retired.Tables.Installation...)
 		target.TenantTables = append(target.TenantTables, retired.Tables.Tenant...)
-		target.LandlordMigrations = append(target.LandlordMigrations, retired.Migrations.Landlord...)
+		target.InstallationMigrations = append(target.InstallationMigrations, retired.Migrations.Installation...)
 		target.TenantMigrations = append(target.TenantMigrations, retired.Migrations.Tenant...)
 		target.Names = append(target.Names, retired.Names...)
 	}

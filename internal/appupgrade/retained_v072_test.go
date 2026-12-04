@@ -39,7 +39,7 @@ func historicalRetainedFixture(t *testing.T, prior, variant string) *fixture {
 	put(t, f.root, "modules/editor/module.json", installedManifest("editor", "^0.8"))
 	f.observe = func(context.Context, string) (map[string]catalogue.Registrations, error) {
 		return map[string]catalogue.Registrations{"editor": {ObservedModule: catalogue.ObservedModule{
-			Names: []string{"editor.ready"}, Migrations: catalogue.ScopedNames{Landlord: []string{}, Tenant: []string{}},
+			Names: []string{"editor.ready"}, Migrations: catalogue.ScopedNames{Installation: []string{}, Tenant: []string{}},
 		}}}, nil
 	}
 	return f

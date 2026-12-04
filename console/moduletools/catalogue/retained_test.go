@@ -13,8 +13,8 @@ import (
 func retainedFixture() Lock {
 	return Lock{Schema: 1, Source: LockSource{URL: "https://example.test/core.git", Ref: "v0.8.0"}, ModulePath: "example.test/app",
 		Modules: map[string]LockedModule{}, Retired: map[string]RetiredModule{
-			"notes": {RemovedAt: "2026-12-03", Tables: ScopedNames{Landlord: []string{"notes_meta"}, Tenant: []string{"notes_parent", "notes_child"}},
-				Migrations: ScopedNames{Landlord: []string{"installation_history"}, Tenant: []string{"parent_history", "child_history"}}, Names: []string{"notes.run"}},
+			"notes": {RemovedAt: "2026-12-03", Tables: ScopedNames{Installation: []string{"notes_meta"}, Tenant: []string{"notes_parent", "notes_child"}},
+				Migrations: ScopedNames{Installation: []string{"installation_history"}, Tenant: []string{"parent_history", "child_history"}}, Names: []string{"notes.run"}},
 		}, Purged: map[string]PurgedModule{"notes": {PurgedAt: "2026-11-01", Tables: []string{"notes_previous"}}}}
 }
 
