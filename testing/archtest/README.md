@@ -199,14 +199,16 @@ envelope and one complete record per semantic API change:
 change must appear under a real `Breaking` heading in `CHANGELOG.md`. ADR-22 R26
 measures freshness against the latest published tag reachable from that base:
 the rule and line may have been prepared by an earlier PR of the same unreleased
-cohort. The declared release must have no tag. Neither a rule ID nor an otherwise
+cohort. The declared release must have no tag on a commit other than the candidate
+(`HEAD`). Neither a rule ID nor an otherwise
 identical rule from a published table can be reused as new evidence. History
 includes all reachable published
 releases, even if an intermediate tree accidentally lost an older table. A different release in the envelope, a
 patch/v1 target, missing history, duplicate IDs, or incomplete records fails.
 On a tag-triggered run, the published tag must equal the declared breaking release.
-That check does not override R26's separate no-tag condition: an actual tag for
-the candidate release makes its records ineligible as fresh evidence.
+A matching tag on `HEAD` verifies that candidate against the earlier published
+base and may use fresh cohort evidence. A tag on an ancestor or any other commit
+makes that release's records ineligible; later work must select the next minor.
 Published tables must remain present with the same records in the same order,
 even on a PR with no API changes. JSON formatting may change. Unreleased tables
 remain editable while their release cohort is assembled.

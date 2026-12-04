@@ -75,10 +75,12 @@ func TestMigrationPublishedDeclarationsStillNeedUpgradeRules(t *testing.T) {
 	}
 }
 
-func TestMigrationUpgradeRecordRequiresUnpublishedRelease(t *testing.T) {
+func TestMigrationUpgradeRecordRejectsTagOnAncestor(t *testing.T) {
 	a, _ := migrationPolicyFixture(t)
 	policyReviewCommit(t, a.root, "tagged release")
 	gitFixture(t, a.root, "tag", "v0.7.0")
+	policyReviewWrite(t, a.root, "README.md", "Later commit\n")
+	policyReviewCommit(t, a.root, "commit after published release")
 	if a.hasUpgradeRecord(surfacePolicy{Release: "v0.7.0", UpgradeRules: "internal/upgradepkg/rules/v0.7.0.json"}, "Kept: removed") {
 		t.Fatal("a published release supplied new migration evidence")
 	}
@@ -111,18 +113,35 @@ func TestMigrationChangeDetectionKeepsPullRequestBase(t *testing.T) {
 	assertSurfaceFinding(t, a, "G-2")
 }
 
-func TestMigrationActualCandidateTagCannotSupplyFreshEvidence(t *testing.T) {
+func TestMigrationActualCandidateTagSuppliesFreshEvidence(t *testing.T) {
+	for _, annotated := range []bool{false, true} {
+		name := "lightweight"
+		if annotated {
+			name = "annotated"
+		}
+		t.Run(name, func(t *testing.T) {
+			a, _ := migrationPolicyFixture(t)
+			policyReviewCommit(t, a.root, "candidate breaking release")
+			if annotated {
+				gitFixture(t, a.root, "-c", "user.name=Architecture Test", "-c", "user.email=archtest@example.test", "tag", "-a", "v0.7.0", "-m", "Candidate release")
+			} else {
+				gitFixture(t, a.root, "tag", "v0.7.0")
+			}
+			t.Setenv("GITHUB_REF", "refs/tags/v0.7.0")
+			assertNoSurfaceFindings(t, a)
+		})
+	}
+}
+
+func TestMigrationCandidateTagOnAncestorRejectsFreshEvidence(t *testing.T) {
 	a, _ := migrationPolicyFixture(t)
 	policyReviewCommit(t, a.root, "candidate breaking release")
 	gitFixture(t, a.root, "tag", "v0.7.0")
+	policyReviewWrite(t, a.root, "README.md", "Later commit\n")
+	policyReviewCommit(t, a.root, "commit after published release")
 	t.Setenv("GITHUB_REF", "refs/tags/v0.7.0")
 	if err := a.checkSurface(); err != nil {
 		t.Fatal(err)
 	}
 	assertSurfaceFinding(t, a, "G-2")
-	for _, finding := range a.findings {
-		if finding.Rule == "G-2" {
-			t.Logf("ADR-22 R26 rejects matching actual candidate tag: %s", finding.Detail)
-		}
-	}
 }
