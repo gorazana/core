@@ -81,41 +81,38 @@ and external module caches under the existing Go environment; read-only module
 files do not imply offline or cache-free operation. The standalone command
 remains independent of bootstrap and installed-package execution.
 
-ADR-21 duplicate capability reports name every declaring module and every
-exact `config/core.go` entry the application can choose. Tooling does not pick
-a winner, omit providers, compute integration fixpoints or invent dependency
-ordering. Boot `Registry.Providers` remains authoritative.
+### Shared static manifest checks
 
-### Range evaluation remains pending
+`module.CheckManifests` is the declaration authority for both catalogue checks
+and `module.NewRegistry`. It validates manifests, duplicate keys, Core ranges,
+capability ranges and conflicts, dependency cycles, and table ownership. The
+selected Core manifest supplies its release version and capability interface
+versions. Capability requirements are checked against declared
+`manifest.APIVersion` values through `module.ParseRange` and `Range.AllowsAPI`;
+the catalogue does not maintain a second range evaluator.
 
-Valid range syntax is enforced by `manifest.Validate`. For every present
-required, optional or self-provided capability, `manifest.range_unchecked`
-identifies the requirement index, desired range and each declared provider's
-actual `manifest.APIVersion`. Neither a compatible-looking nor an incompatible
-version is reported as checked while the shared predicate is inaccessible.
+Tooling passes no runtime capability selection. When several modules provide
+one capability, `core.capability.ambiguous` names every declaring module and
+the exact `config/core.go` entry the application can choose. This code alone is
+advice; every other diagnostic is a failure. Local catalogue provider hints
+do not add packages or satisfy requirements. `Registry.Providers` performs the
+runtime selection, binding checks and integration omission.
 
-The registry's private `apiVersionInRange` / `versionInRange` at published
-registry source `6b5a275f1c4080325b3dd8e70a1ef420073e9b87` is the authority for
-capability matching. `internal/corecompat` uses the pinned `x/mod/semver`
-primitive for package-release compatibility, with different zero-major,
-shorthand and prerelease behavior. The catalogue does not duplicate either
-range grammar or add a runtime-to-tooling import edge. Shared predicate access
-needs an approved home or owner API before range acceptance can pass.
+Table ownership follows the physical names in each installed manifest's
+`storage.installation` and `storage.scoped`. A table declared by distinct
+modules fails with `core.storage.duplicate_table`, kind `Invalid`, with `table`
+and sorted `modules` fields. Host preflight keeps existing names and applies
+no table prefix rule. ADR-22 R29.2 assigns the `<key>_` prefix to package rule
+P-3 and its package baseline; retained data remains covered by
+`core.storage.retained_conflict`. Host checks also retain repeated storage
+declarations within one module, environment-name collisions and npm-scope
+collisions.
 
-## Integration status
-
-The strict declaration/source/target readers and pure checks have independent
-file-scoped acceptance. Whole catalogue/application compilation remains
-pending conversion of the existing static package-selection/index consumers,
-first-install group choice, removed vocabulary/observed-registration consumers,
-retirement evidence, and the agreed helper placement. The selected-Core source
-resolver does not close those integration gaps. Runtime Core-provider source
-and publication maps remain part of application composition. No empty observed
-facts or compatibility carrier fills those gaps.
-
-The existing lock, transaction and rollback documentation below describes the
-retained operations; it does not establish a new schema-2 acquisition, placement
-or retirement policy. Their existing tests are retained pending integration.
+Schema-2 package selection, catalogue indexing, first-install placement and
+retirement capture use these declarations. Observed names and migrations come
+from the running registry through `ObserveLive` and `Lock.Capture`; a static
+check does not fabricate observed facts. The lock, transaction and rollback
+contracts below describe those operations.
 
 ## Installed source lock
 

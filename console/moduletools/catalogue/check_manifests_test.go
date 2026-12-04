@@ -18,8 +18,10 @@ func TestCheckManifestsPreservesCoreCapabilityAndHostOwnershipEvidence(t *testin
 	declaredCheckDiagnostic(t, CheckManifests([]manifest.Manifest{core, consumer}, ManifestCheckOptions{}), "core.capability.missing", "consumer", "workspace.registry")
 	consumer.Storage.Installation = []string{"jobs"}
 	got := CheckManifests([]manifest.Manifest{core, consumer}, ManifestCheckOptions{})
-	declaredCheckDiagnostic(t, got, "manifest.namespace", "consumer", "jobs")
-	declaredCheckDiagnostic(t, got, "manifest.collision", "core", "jobs", "consumer")
+	declaredCheckDiagnostic(t, got, "core.storage.duplicate_table", "", "jobs", "consumer,core")
+	if len(got) != 2 || diagnosticError(got) == nil {
+		t.Fatalf("table ownership must fail beside the missing capability: %#v", got)
+	}
 }
 
 func TestCheckManifestsDoesNotReadDeploymentValues(t *testing.T) {
