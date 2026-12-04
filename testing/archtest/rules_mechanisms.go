@@ -66,7 +66,7 @@ func (a *audit) checkMechanisms() {
 					if name == "os.Exit" && !strings.HasPrefix(f.path, "cmd/") {
 						a.add("D-5", f, call, "os.Exit is allowed only in cmd")
 					}
-					if name == "panic" && (!strings.HasPrefix(strings.ToLower(x.Name.Name), "must") || runtime[f.pkg.PkgPath+"."+x.Name.Name]) {
+					if name == "panic" && (!strings.HasPrefix(strings.ToLower(x.Name.Name), "must") || runtime[mechanismFunctionKey(f, x)]) {
 						a.add("D-5", f, call, "panic is outside a boot-only must helper")
 					}
 					return true
@@ -389,55 +389,6 @@ func mechanismEventSQL(sql string) bool {
 }
 
 func mechanismIsNil(expr ast.Expr) bool { id, ok := expr.(*ast.Ident); return ok && id.Name == "nil" }
-
-func (a *audit) mechanismRuntimeCalls() map[string]bool {
-	graph := map[string][]string{}
-	reached := map[string]bool{}
-	for _, f := range a.files {
-		if !f.production || a.layer(f.pkg.PkgPath) == -3 {
-			continue
-		}
-		for _, decl := range f.ast.Decls {
-			fn, ok := decl.(*ast.FuncDecl)
-			if !ok || fn.Body == nil {
-				continue
-			}
-			key := f.pkg.PkgPath + "." + fn.Name.Name
-			name := strings.ToLower(fn.Name.Name)
-			for _, prefix := range []string{"boot", "handle", "run", "serve", "start", "dispatch", "process", "deliver"} {
-				if strings.HasPrefix(name, prefix) {
-					reached[key] = true
-				}
-			}
-			ast.Inspect(fn.Body, func(n ast.Node) bool {
-				if call, ok := n.(*ast.CallExpr); ok {
-					callee := callName(f, call)
-					if !strings.Contains(callee, ".") {
-						callee = f.pkg.PkgPath + "." + callee
-					}
-					graph[key] = append(graph[key], callee)
-				}
-				return true
-			})
-		}
-	}
-	changed := true
-	for changed {
-		changed = false
-		for from, targets := range graph {
-			if !reached[from] {
-				continue
-			}
-			for _, to := range targets {
-				if !reached[to] {
-					reached[to] = true
-					changed = true
-				}
-			}
-		}
-	}
-	return reached
-}
 
 func mechanismExceptionPath(pattern, filename string) bool {
 	match, _ := path.Match(pattern, filename)
