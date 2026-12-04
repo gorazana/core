@@ -13,31 +13,21 @@ const ProductLabelsPath untyped string = "config/labels.json"
 const ProfileSchemaVersion untyped int = 1
 const ProfilesDirectory untyped string = "catalogue/profiles"
 const RetiredSourcePath untyped string = "bootstrap/retired.go"
-const SchemaVersion untyped int = 1
 const StateUnavailable untyped string = "unavailable"
 field Activation.Alias string `json:"alias"`
 field Activation.Key string `json:"key"`
 field Activation.Path string `json:"path"`
-field Data.Retainable bool `json:"retainable"`
-field Dependencies.Bindings []string `json:"bindings"`
-field Dependencies.Modules []string `json:"modules"`
 field Diagnostic.Code string `json:"code"`
 field Diagnostic.Message string `json:"message"`
 field Diagnostic.Module string `json:"module,omitempty"`
 field Diagnostic.Path string `json:"path,omitempty"`
-field EnvVar.Default encoding/json.RawMessage `json:"default,omitempty"`
-field EnvVar.Name string `json:"name"`
-field EnvVar.Required bool `json:"required"`
-field EnvVar.Secret bool `json:"secret"`
 field Index.Modules []github.com/gorazana/core/console/moduletools/catalogue.IndexEntry `json:"modules"`
 field Index.Schema int `json:"schema"`
 field Index.Version string `json:"version"`
-field IndexEntry.Area string `json:"area"`
-field IndexEntry.Enhances []string `json:"enhances"`
 field IndexEntry.Group string `json:"group"`
 field IndexEntry.Key string `json:"key"`
+field IndexEntry.Kind string `json:"kind"`
 field IndexEntry.Path string `json:"path"`
-field IndexEntry.Requires []string `json:"requires"`
 field IndexEntry.Summary string `json:"summary"`
 field IndexEntry.Title string `json:"title"`
 field IndexEntry.Version string `json:"version"`
@@ -52,7 +42,7 @@ field InventoryEntry.Baseline bool `json:"baseline"`
 field InventoryEntry.ChangedFiles []string `json:"changedFiles"`
 field InventoryEntry.Group string `json:"group"`
 field InventoryEntry.Key string `json:"key"`
-field InventoryEntry.Manifest *github.com/gorazana/core/console/moduletools/catalogue.Manifest `json:"manifest"`
+field InventoryEntry.Manifest *github.com/gorazana/core/module/manifest.Manifest `json:"manifest"`
 field InventoryEntry.MissingFiles []string `json:"missingFiles"`
 field InventoryEntry.Path string `json:"path"`
 field LabelValue.En string `json:"en"`
@@ -76,49 +66,14 @@ field LockedModule.Files map[string]string `json:"files,omitzero"`
 field LockedModule.From string `json:"from,omitempty"`
 field LockedModule.Group string `json:"group,omitempty" allowempty:"true"`
 field LockedModule.InstalledAt string `json:"installedAt,omitempty"`
+field LockedModule.Observed *github.com/gorazana/core/console/moduletools/catalogue.ObservedModule `json:"observed,omitempty"`
 field LockedModule.Origin string `json:"origin"`
 field LockedModule.Source github.com/gorazana/core/console/moduletools/catalogue.LockSource `json:"source,omitzero"`
 field LockedModule.Version string `json:"version,omitempty"`
-field Manifest.Area string `json:"area"`
-field Manifest.AutoWith []string `json:"autoWith,omitempty"`
-field Manifest.Catalogue string `json:"catalogue"`
-field Manifest.ConfigRoot string `json:"configRoot"`
-field Manifest.Conflicts []string `json:"conflicts"`
-field Manifest.Core string `json:"core,omitempty"`
-field Manifest.Data github.com/gorazana/core/console/moduletools/catalogue.Data `json:"data"`
-field Manifest.DefaultGroup string `json:"defaultGroup"`
-field Manifest.Enhances github.com/gorazana/core/console/moduletools/catalogue.Dependencies `json:"enhances,omitzero"`
-field Manifest.Env []github.com/gorazana/core/console/moduletools/catalogue.EnvVar `json:"env"`
-field Manifest.Facades map[string]string `json:"facades,omitempty"`
-field Manifest.Icons []string `json:"icons"`
-field Manifest.Key string `json:"key"`
-field Manifest.Kind string `json:"kind,omitempty"`
-field Manifest.Launcher []string `json:"launcher"`
-field Manifest.LegacyNames []string `json:"legacyNames"`
-field Manifest.Licences []string `json:"licences"`
-field Manifest.Migrations github.com/gorazana/core/console/moduletools/catalogue.ScopedNames `json:"migrations"`
-field Manifest.Permissions []string `json:"permissions"`
-field Manifest.Provides github.com/gorazana/core/console/moduletools/catalogue.Provides `json:"provides"`
-field Manifest.Registries github.com/gorazana/core/console/moduletools/catalogue.Registries `json:"registries"`
-field Manifest.Requires github.com/gorazana/core/console/moduletools/catalogue.Dependencies `json:"requires"`
-field Manifest.Routes github.com/gorazana/core/console/moduletools/catalogue.Routes `json:"routes"`
-field Manifest.RuntimeRequires []string `json:"runtimeRequires"`
-field Manifest.Schema int `json:"schema"`
-field Manifest.Seeders github.com/gorazana/core/console/moduletools/catalogue.Seeders `json:"seeders"`
-field Manifest.Settings []string `json:"settings"`
-field Manifest.Starter string `json:"starter"`
-field Manifest.Summary string `json:"summary"`
-field Manifest.Sync github.com/gorazana/core/console/moduletools/catalogue.Sync `json:"sync,omitzero"`
-field Manifest.Tables github.com/gorazana/core/console/moduletools/catalogue.ScopedNames `json:"tables"`
-field Manifest.Target github.com/gorazana/core/console/moduletools/catalogue.Target `json:"target,omitzero"`
-field Manifest.Title string `json:"title"`
-field Manifest.UI map[string][]string `json:"ui,omitzero"`
-field Manifest.Version string `json:"version"`
-field Manifest.Vocabulary string `json:"vocabulary"`
-field ManifestCheckOptions.CoreBindings map[string]bool
-field ManifestCheckOptions.EnvironmentKeys map[string]bool
+field ManifestCheckOptions.Available []github.com/gorazana/core/module/manifest.Manifest
 field ManifestCheckOptions.NPMPackages []string
-field ManifestCheckOptions.StarterVersion string
+field ObservedModule.Migrations github.com/gorazana/core/console/moduletools/catalogue.ScopedNames `json:"migrations"`
+field ObservedModule.Names []string `json:"names"`
 field Profile.DefaultVariant string `json:"defaultVariant"`
 field Profile.Document string `json:"document,omitempty"`
 field Profile.Key string `json:"key"`
@@ -130,7 +85,6 @@ field Profile.Schema int `json:"schema"`
 field Profile.Summary string `json:"summary"`
 field Profile.Title string `json:"title"`
 field Profile.Variants []github.com/gorazana/core/console/moduletools/catalogue.ProfileVariant `json:"variants"`
-field ProfileModule.Area string `json:"area,omitempty"`
 field ProfileModule.Key string `json:"key"`
 field ProfileModule.Mark string `json:"mark"`
 field ProfileModule.Reason string `json:"reason"`
@@ -141,80 +95,61 @@ field ProfilePack.UsedBy []string `json:"usedBy"`
 field ProfileVariant.Key string `json:"key"`
 field ProfileVariant.TenantLabel github.com/gorazana/core/console/moduletools/catalogue.TenantLabel `json:"tenantLabel"`
 field ProfileVariant.Title string `json:"title"`
-field Provides.Bindings []string `json:"bindings"`
-field Provides.CorePorts []string `json:"corePorts"`
 field PurgedModule.PurgedAt string `json:"purgedAt"`
 field PurgedModule.Tables []string `json:"tables"`
-field Registries.AuditTypes []string `json:"auditTypes"`
-field Registries.Features []string `json:"features"`
-field Registries.JobTypes []string `json:"jobTypes"`
-field Registries.ScheduledTasks []string `json:"scheduledTasks"`
-field Registries.Sequences []string `json:"sequences"`
+field Registrations.ObservedModule github.com/gorazana/core/console/moduletools/catalogue.ObservedModule embedded
+field Registrations.Seeders []string
 field RetiredModule.Leftover bool `json:"leftover,omitempty"`
 field RetiredModule.Migrations github.com/gorazana/core/console/moduletools/catalogue.ScopedNames `json:"migrations"`
 field RetiredModule.Names []string `json:"names,omitempty"`
 field RetiredModule.RemovedAt string `json:"removedAt"`
 field RetiredModule.Tables github.com/gorazana/core/console/moduletools/catalogue.ScopedNames `json:"tables"`
-field Routes.API []string `json:"api"`
-field Routes.Admin []string `json:"admin"`
-field Routes.Web []string `json:"web"`
 field ScopedNames.Landlord []string `json:"landlord"`
 field ScopedNames.Tenant []string `json:"tenant"`
-field Seeders.Demo []string `json:"demo"`
-field Seeders.Required []string `json:"required"`
-field Suggestion.Area string `json:"area,omitempty"`
 field Suggestion.Key string `json:"key"`
 field Suggestion.Mark string `json:"mark"`
 field Suggestion.Reason string `json:"reason"`
 field TenantLabel.One string `json:"one"`
 field TenantLabel.Other string `json:"other"`
 field-order Activation: Key, Path, Alias
-field-order Data: Retainable
-field-order Dependencies: Modules, Bindings
 field-order Diagnostic: Code, Module, Path, Message
-field-order EnvVar: Name, Default, Required, Secret
 field-order Index: Schema, Version, Modules
-field-order IndexEntry: Key, Group, Path, Area, Version, Title, Summary, Requires, Enhances
+field-order IndexEntry: Key, Group, Path, Kind, Version, Title, Summary
 field-order Inventory: Root, ModulePath, Lock, Installed, Available, Activation, Diagnostics
 field-order InventoryEntry: Key, Group, Path, Manifest, Baseline, ChangedFiles, MissingFiles
 field-order LabelValue: En, Fr
 field-order Lock: Publication, Schema, Source, ModulePath, Modules, Retired, Purged, Profile
 field-order LockProfile: Key, Variant, Labels, Packs
 field-order LockSource: URL, Ref, Commit
-field-order LockedModule: Origin, Version, Group, From, InstalledAt, Files, Source
-field-order Manifest: Schema, Key, Area, Version, Title, Summary, DefaultGroup, Facades, Core, Starter, Requires, Enhances, Conflicts, Provides, RuntimeRequires, ConfigRoot, Env, Settings, Permissions, Tables, Migrations, Seeders, Routes, Launcher, Icons, Catalogue, Registries, Licences, LegacyNames, Vocabulary, Data, Kind, AutoWith, UI, Target, Sync
-field-order ManifestCheckOptions: StarterVersion, EnvironmentKeys, NPMPackages, CoreBindings
+field-order LockedModule: Origin, Version, Group, From, InstalledAt, Files, Source, Observed
+field-order ManifestCheckOptions: NPMPackages, Available
+field-order ObservedModule: Names, Migrations
 field-order Profile: Schema, Key, Title, Summary, Document, DefaultVariant, Variants, Modules, Labels, RolePresets, Packs
-field-order ProfileModule: Key, Mark, Reason, Area, Variants
+field-order ProfileModule: Key, Mark, Reason, Variants
 field-order ProfilePack: Key, UsedBy, Demo
 field-order ProfileVariant: Key, Title, TenantLabel
-field-order Provides: Bindings, CorePorts
 field-order PurgedModule: PurgedAt, Tables
-field-order Registries: JobTypes, AuditTypes, Features, ScheduledTasks, Sequences
+field-order Registrations: ObservedModule, Seeders
 field-order RetiredModule: RemovedAt, Tables, Migrations, Names, Leftover
-field-order Routes: Web, API, Admin
 field-order ScopedNames: Landlord, Tenant
-field-order Seeders: Required, Demo
-field-order Suggestion: Key, Mark, Reason, Area
+field-order Suggestion: Key, Mark, Reason
 field-order TenantLabel: One, Other
 func BaseHashes(string, github.com/gorazana/core/console/moduletools/catalogue.Lock) (map[string]map[string]string, error)
 func BaseSourceFiles(string, string) ([]string, error)
 func BuildIndex(string) (github.com/gorazana/core/console/moduletools/catalogue.Index, error)
-func BuildManifests([]github.com/gorazana/core/module.ModuleSnapshot, []github.com/gorazana/core/contracts.WorkspaceApp) ([]github.com/gorazana/core/console/moduletools/catalogue.Manifest, error)
 func CheckIndex(string) error
-func CheckManifests([]github.com/gorazana/core/console/moduletools/catalogue.Manifest, github.com/gorazana/core/console/moduletools/catalogue.ManifestCheckOptions) []github.com/gorazana/core/console/moduletools/catalogue.Diagnostic
+func CheckManifests([]github.com/gorazana/core/module/manifest.Manifest, github.com/gorazana/core/console/moduletools/catalogue.ManifestCheckOptions) []github.com/gorazana/core/console/moduletools/catalogue.Diagnostic
 func CheckRetiredSource(string, github.com/gorazana/core/console/moduletools/catalogue.Lock) error
 func CheckSourceFiles(string, []github.com/gorazana/core/console/moduletools/catalogue.InventoryEntry) ([]github.com/gorazana/core/console/moduletools/catalogue.Diagnostic, []string)
 func CheckUIFiles(string, map[string][]string, string) ([]string, error)
 func CheckVocabulary(string, []github.com/gorazana/core/console/moduletools/catalogue.InventoryEntry) ([]github.com/gorazana/core/console/moduletools/catalogue.Diagnostic, []string)
 func DatabaseDoctorRequested([]string) bool
-func DecodeDescriptions(io.Reader) ([]github.com/gorazana/core/console/moduletools/catalogue.Manifest, error)
+func DecodeDescriptions(io.Reader) ([]github.com/gorazana/core/module/manifest.Manifest, error)
 func DecodeIndex(io.Reader) (github.com/gorazana/core/console/moduletools/catalogue.Index, error)
 func DecodeLock(io.Reader) (github.com/gorazana/core/console/moduletools/catalogue.Lock, error)
-func DecodeManifest(io.Reader) (github.com/gorazana/core/console/moduletools/catalogue.Manifest, error)
 func DecodeManifestUI(io.Reader) (map[string][]string, error)
 func DecodeProfile(io.Reader) (github.com/gorazana/core/console/moduletools/catalogue.Profile, error)
-func DescribeLive(context.Context, string) ([]github.com/gorazana/core/console/moduletools/catalogue.Manifest, error)
+func DescribeLive(context.Context, string) ([]github.com/gorazana/core/module/manifest.Manifest, error)
 func EncodeIndex(github.com/gorazana/core/console/moduletools/catalogue.Index) ([]byte, error)
 func HashFiles(string, []string) (map[string]string, error)
 func LabelSetting(string) bool
@@ -222,46 +157,42 @@ func LockUnavailable(error) error
 func ModulePath(string, github.com/gorazana/core/console/moduletools/catalogue.LockedModule) string
 func ModulesDoc(string) ([]byte, error)
 func ModulesDocCurrent(string) (bool, error)
+func ObserveLive(context.Context, string, func(*os/exec.Cmd) error) (map[string]github.com/gorazana/core/console/moduletools/catalogue.Registrations, error)
+func ObservedFacts([]github.com/gorazana/core/module.Observation) (map[string]github.com/gorazana/core/console/moduletools/catalogue.Registrations, error)
 func PendingJournals(string) ([]string, error)
 func ProfileKeys(string) ([]string, error)
-func PurgedTables(github.com/gorazana/core/console/moduletools/catalogue.Lock) []string
-func ReadCoreBindings(string) (map[string]bool, error)
+func ReadCoreManifest(string) (github.com/gorazana/core/module/manifest.Manifest, error)
 func ReadDatabaseDoctorRequest(io.Reader) (github.com/gorazana/core/module.TableRequest, error)
 func ReadIndex(string) (github.com/gorazana/core/console/moduletools/catalogue.Index, error)
 func ReadInventory(string) (github.com/gorazana/core/console/moduletools/catalogue.Inventory, error)
 func ReadOnlyArguments([]string) []string
 func ReadProfile(string, string) (github.com/gorazana/core/console/moduletools/catalogue.Profile, error)
 func ReadProfiles(string) ([]github.com/gorazana/core/console/moduletools/catalogue.Profile, error)
-func ReadStarterVersion(string) (string, error)
 func RefreshBaseHashes(string) ([]string, error)
 func RefreshModulesDoc(string) error
 func RemoveRetired(string, string, string) (bool, error)
-func RenderModulesDoc(github.com/gorazana/core/console/moduletools/catalogue.Lock, map[string]github.com/gorazana/core/console/moduletools/catalogue.Manifest, map[string]bool) []byte
+func RenderModulesDoc(github.com/gorazana/core/console/moduletools/catalogue.Lock, map[string]github.com/gorazana/core/module/manifest.Manifest, map[string]bool) []byte
 func RenderRetired(github.com/gorazana/core/console/moduletools/catalogue.Lock) ([]byte, error)
-func RetiredModules(github.com/gorazana/core/console/moduletools/catalogue.Lock) []github.com/gorazana/core/module.RetiredModule
+func Retained(github.com/gorazana/core/console/moduletools/catalogue.Lock) []github.com/gorazana/core/database.Retained
 func Run(context.Context, string, []string, io.Writer) error
-func SelectedDependencies(github.com/gorazana/core/console/moduletools/catalogue.Manifest, map[string]github.com/gorazana/core/console/moduletools/catalogue.Manifest) []string
+func SelectedDependencies(github.com/gorazana/core/module/manifest.Manifest, map[string]github.com/gorazana/core/module/manifest.Manifest) []string
 func SingleStoreInspector(string) github.com/gorazana/core/module.StoreInspector
-func SourceCheckOptions(string) (github.com/gorazana/core/console/moduletools/catalogue.ManifestCheckOptions, []github.com/gorazana/core/console/moduletools/catalogue.Diagnostic)
+func SourceCheckOptions(context.Context, string, *github.com/gorazana/core/module/manifest.Manifest) (github.com/gorazana/core/console/moduletools/catalogue.ManifestCheckOptions, []github.com/gorazana/core/console/moduletools/catalogue.Diagnostic)
 func StaleBaseModules(string) ([]string, error)
-func ValidateTarget(string, github.com/gorazana/core/console/moduletools/catalogue.Target) error
-func ValidateTargetDestination(string) error
 func WriteDatabaseDoctorResponse(io.Writer, []github.com/gorazana/core/module.TableObservation, error) error
-method Index.Closure([]string, func(string) bool, bool) ([]string, error)
 method Index.Entry(string) (github.com/gorazana/core/console/moduletools/catalogue.IndexEntry, bool)
+method Lock.Capture([]string, map[string]github.com/gorazana/core/console/moduletools/catalogue.Registrations) (github.com/gorazana/core/console/moduletools/catalogue.Lock, error)
+method Lock.UpdateLeftovers(github.com/gorazana/core/module/manifest.Manifest, *github.com/gorazana/core/console/moduletools/catalogue.ObservedModule)
 method Lock.Validate() error
 method LockProfile.Words(map[string]bool) map[string]map[string]string
-method Manifest.Validate() error
 method Profile.LabelsFor(string) map[string]github.com/gorazana/core/console/moduletools/catalogue.LabelValue
 method Profile.PackKeys(bool) []string
 method Profile.ResolveVariant(string) (github.com/gorazana/core/console/moduletools/catalogue.ProfileVariant, error)
 method Profile.Suggestions(string) []github.com/gorazana/core/console/moduletools/catalogue.Suggestion
 method Profile.Validate() error
+method RetiredModule.WithRemoved(github.com/gorazana/core/module/manifest.Manifest, github.com/gorazana/core/console/moduletools/catalogue.ObservedModule, string) github.com/gorazana/core/console/moduletools/catalogue.RetiredModule
 type Activation struct
-type Data struct
-type Dependencies struct
 type Diagnostic struct
-type EnvVar struct
 type Index struct
 type IndexEntry struct
 type Inventory struct
@@ -272,22 +203,15 @@ type LockProfile struct
 type LockPublication = github.com/gorazana/core/internal/corepublication.Baseline
 type LockSource struct
 type LockedModule struct
-type Manifest struct
 type ManifestCheckOptions struct
+type ObservedModule struct
 type Profile struct
 type ProfileModule struct
 type ProfilePack struct
 type ProfileVariant struct
-type Provides struct
 type PurgedModule struct
-type Registries struct
+type Registrations struct
 type RetiredModule struct
-type Routes struct
 type ScopedNames struct
-type Seeders struct
 type Suggestion struct
-type Sync = github.com/gorazana/core/module.SyncMetadata
-type SyncEntity = github.com/gorazana/core/module.SyncEntityMetadata
-type Target = github.com/gorazana/core/module.TargetMetadata
-type TargetFile = github.com/gorazana/core/module.TargetFileMetadata
 type TenantLabel struct

@@ -20,7 +20,8 @@ field-order BodyLimit: Route, Bytes
 field-order Path: Pattern, Kind
 field-order RouteRule: Method, Path, Public, Permission, AnyActor
 field-order Stage: When, Handler, Order
-func Install(github.com/goravel/framework/contracts/foundation/configuration.Middleware, github.com/gorazana/core/module.Contributions)
+func Install(github.com/goravel/framework/contracts/foundation.Application, github.com/goravel/framework/contracts/foundation/configuration.Middleware) error
+func Validate(github.com/goravel/framework/contracts/foundation.Application) error
 type BodyLimit struct
 type Path struct
 type PathKind uint8

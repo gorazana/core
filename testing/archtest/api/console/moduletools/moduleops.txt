@@ -18,7 +18,6 @@ field AddOptions.Migrate bool
 field AddOptions.Profile bool
 field AddOptions.ProfileLabels github.com/gorazana/core/console/moduletools/catalogue.LockProfile
 field AddOptions.Today string
-field AddOptions.WithEnhancements bool
 field DiffOptions.Base string
 field DiffOptions.From string
 field DiffOptions.Key string
@@ -32,11 +31,6 @@ field Exec.Progress io.Writer
 field Exec.Stderr io.Writer
 field Exec.Stdin io.Reader
 field Exec.Stdout io.Writer
-field LiveModule.Key string
-field LiveModule.Migrations github.com/gorazana/core/console/moduletools/catalogue.ScopedNames
-field LiveModule.Names []string
-field LiveModule.Requires []string
-field LiveModule.Tables github.com/gorazana/core/console/moduletools/catalogue.ScopedNames
 field ModuleStatus.Added []string `json:"added"`
 field ModuleStatus.Available string `json:"available,omitempty"`
 field ModuleStatus.Baseline bool `json:"baseline"`
@@ -75,7 +69,6 @@ field PurgedStatus.Key string `json:"key"`
 field PurgedStatus.PurgedAt string `json:"purgedAt"`
 field PurgedStatus.Tables []string `json:"tables"`
 field RemoveDeps.Ask func(question string) (string, error)
-field RemoveDeps.Live func() (map[string]github.com/gorazana/core/console/moduletools/moduleops.LiveModule, error)
 field RemoveDeps.Root string
 field RemoveDeps.Tools github.com/gorazana/core/console/moduletools/moduleops.Toolchain
 field RemoveOptions.Apply bool
@@ -118,11 +111,10 @@ field UpdateOptions.Migrate bool
 field UpdateOptions.To string
 field UpdateOptions.Today string
 field-order AddDeps: Root, Tools
-field-order AddOptions: Key, From, Keys, Group, Groups, Profile, ProfileLabels, Apply, WithEnhancements, Migrate, Today
+field-order AddOptions: Key, From, Keys, Group, Groups, Profile, ProfileLabels, Apply, Migrate, Today
 field-order DiffOptions: Key, Base, Upstream, From, To, Stat
 field-order DocsOptions: Apply, Check
 field-order Exec: Level, Progress, Stdin, Stdout, Stderr
-field-order LiveModule: Key, Requires, Tables, Migrations, Names
 field-order ModuleStatus: Key, Group, Path, Origin, Version, InstalledAt, Source, Baseline, Modified, Missing, Added, Update, Available, Reason, PendingUpdate, Pending
 field-order MoveDeps: Root, Tools
 field-order MoveOptions: Key, Group, Apply
@@ -130,7 +122,7 @@ field-order ProfileChoice: Profile, Variant, Ticked, Optional, Installed, Unavai
 field-order PruneDeps: Root, Regenerate, Verify
 field-order PruneOptions: Remove, Moves, Profile, Apply
 field-order PurgedStatus: Key, PurgedAt, Tables
-field-order RemoveDeps: Root, Live, Ask, Tools
+field-order RemoveDeps: Root, Ask, Tools
 field-order RemoveOptions: Key, Apply, Cascade, Data, PurgeArgs, Confirm, Today
 field-order Report: Command, Applied, Modules, Steps, Warnings, Next
 field-order RetiredStatus: Key, RemovedAt, Leftover, Tables
@@ -154,6 +146,7 @@ func Update(context.Context, github.com/gorazana/core/console/moduletools/module
 method *Report.Write(io.Writer, bool) error
 method *StatusReport.Write(io.Writer, bool) error
 method Exec.Artisan(context.Context, string, ...string) error
+method Exec.Observe(context.Context, string) (map[string]github.com/gorazana/core/console/moduletools/catalogue.Registrations, error)
 method Exec.Types(context.Context, string) error
 method Exec.Verify(context.Context, string, []string) error
 method ProfileChoice.TickedKeys() []string
@@ -162,7 +155,6 @@ type AddOptions struct
 type DiffOptions struct
 type DocsOptions struct
 type Exec struct
-type LiveModule struct
 type ModuleStatus struct
 type MoveDeps struct
 type MoveOptions struct
@@ -176,7 +168,7 @@ type Report struct
 type RetiredStatus struct
 type StatusOptions struct
 type StatusReport struct
-type Toolchain interface{Artisan(ctx context.Context, root string, args ...string) error; Types(ctx context.Context, root string) error; Verify(ctx context.Context, root string, packages []string) error}
+type Toolchain interface{Artisan(ctx context.Context, root string, args ...string) error; Observe(ctx context.Context, root string) (map[string]github.com/gorazana/core/console/moduletools/catalogue.Registrations, error); Types(ctx context.Context, root string) error; Verify(ctx context.Context, root string, packages []string) error}
 type UpdateDeps struct
 type UpdateOptions struct
 type textMerger func(ctx context.Context, base []byte, local []byte, upstream []byte, labels [3]string) (merged []byte, conflicts bool, err error)

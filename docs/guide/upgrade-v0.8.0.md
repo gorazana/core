@@ -683,6 +683,77 @@ landlord seeding. Update implementations of the permission catalogue and
 installer ports to use `[]security.Permission`. Verify each grant location
 with an allowed and a denied case.
 
+<a id="testbench-stand-ins"></a>
+## Testbench stand-ins
+
+The disposable bench now writes its stand-in inputs directly into
+`bootstrap/modules.go`. `standins.Module` takes a `standins.Config` value;
+`ConfigName` and `.gorazana-testbench-standins.json` are removed. No constructor
+reads that file or infers inputs from the current directory.
+
+Recreate an existing marked disposable bench with the v0.8 CLI, then add the
+complete selection of real package checkouts. `testbench reset` removes the
+marked application and keeps the package checkouts:
+
+```sh
+gorazana testbench reset
+gorazana testbench init --version v0.8.0
+gorazana testbench add ../invoices ../notes
+```
+
+Use the same `--dir` on each command when the bench is outside the default
+`.testbench/app`. To adapt a maintained composition manually, replace the old
+argumentless call with the three explicit, sorted string-slice literals and
+remove the obsolete JSON file and code that reads or writes it. For example,
+when the two real packages need identity, and only `invoices` needs the tenant
+database, the generated entry can be:
+
+```go
+standins.Module(standins.Config{
+    Capabilities: []string{
+        "security.current_identity",
+        "security.permission_checker",
+        "tenancy.database",
+    },
+    Packages:       []string{"invoices", "notes"},
+    TenantPackages: []string{"invoices"},
+}),
+```
+
+Compute these inputs from the complete real selection's schema-2 manifests:
+
+| New field | Source and behavior |
+| --- | --- |
+| `Capabilities` | Every nonoptional `requires` capability that no real package `provides` and `standins.Supports` accepts. The stand-in provides each at interface version `1.0`. This replaces `Bindings`. |
+| `Packages` | The keys of all real packages under test, excluding `core` and the stand-in. This replaces the copied `Permissions` list with the owners whose actual declarations will be read at runtime. |
+| `TenantPackages` | The subset of `Packages` whose `requires` name `tenancy.database` or `tenancy.operations` supplied by the stand-in. This replaces `TenantRoutes` prefixes with actual registration owners. |
+
+A real provider removes its capability from `Capabilities`. When that list is
+empty, omit the stand-in descriptor. Keep all three fields as explicit literals;
+the composition editor does not accept computed factories or configuration
+variables for this entry.
+
+After the application's registry has finalized successfully, the single test
+user's grants are read once from `security.Declarations.ByOwner(registry, key)`
+for `Packages`. Core, the stand-in, and modules outside that list receive no
+automatic grants. Permission installation and seeding still add no grants,
+and pruning remains effective after later permission checks. Keep the permission
+availability settings described above; catalogue filtering is unchanged.
+
+Tenant scope uses `registry.RouteOwner` with the request method and matched route
+pattern. A route receives the fixed scope only when its registered owner is in
+`TenantPackages`; a shared path prefix does not establish ownership. An unknown
+owner remains unscoped, Core's fail-closed route checks remain in place, and an
+existing nonzero tenant scope is preserved. Do not derive package keys from
+permission-name prefixes or route paths when replacing the old fields.
+
+`Module(Config)` only constructs values. `Provider.Configure` validates the
+supported, unrepeated capabilities, package keys, tenant-package subset, marker,
+`GORAZANA_TESTBENCH=1`, and `app.env` (`local` or `testing`) before registration.
+Handle configuration failure through the normal registry boot path rather than
+expecting constructor I/O or a constructor panic. Production refusal and the
+fixed-store migration ownership check remain in effect.
+
 ## Application HTTP
 
 Pass the owning application into HTTP middleware, workspace controllers, and

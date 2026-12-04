@@ -9,6 +9,8 @@ audit.writer
 backup.statistics
 backup.tenant_backups
 binding.paths.v1
+core.http.host_tenant_pages
+core.target
 data.registry
 directory.account_links
 directory.people
@@ -19,9 +21,6 @@ files.restores
 files.scanner
 files.snapshots
 files.store
-help.reader
-help.registry
-help.tenant_owner_status
 jobs.dispatcher
 jobs.outbox
 jobs.runner
@@ -37,7 +36,6 @@ notify.inbox
 notify.mailer
 notify.notifier
 numbering.service
-people.workforce
 privacy.consents
 privacy.registry
 public.pages

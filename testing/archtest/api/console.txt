@@ -4,6 +4,7 @@ const DevStepsTotal untyped int = 5
 const RoutesFile untyped string = "routes.generated.ts"
 const WorkerCommand untyped string = "jobs:work"
 field DemoSeed.App github.com/goravel/framework/contracts/foundation.Application
+field Dev.App github.com/goravel/framework/contracts/foundation.Application
 field DevOptions.Executable string
 field DevOptions.Port string
 field DevOptions.Root string
@@ -19,6 +20,7 @@ field DevReadiness.ViteURL func() string
 field DevReadiness.Waiting func(message string)
 field DevSteps.Colour bool
 field DevSteps.Out io.Writer
+field MakeModule.PublicationDirectories map[string]string
 field ModuleAdd.interruptible github.com/gorazana/core/console.interruptible embedded
 field ModuleMove.interruptible github.com/gorazana/core/console.interruptible embedded
 field ModuleRemove.interruptible github.com/gorazana/core/console.interruptible embedded
@@ -26,17 +28,19 @@ field ModuleUpdate.interruptible github.com/gorazana/core/console.interruptible 
 field Prompter.Ctx github.com/goravel/framework/contracts/console.Context
 field Prompter.Run func(*github.com/charmbracelet/huh.Form) error
 field Prompter.Width int
+field RoutesGenerate.App github.com/goravel/framework/contracts/foundation.Application
+field RoutesGenerate.PublicationDirectories map[string]string
 field StarterInit.Env func() string
 field StarterInit.Host github.com/gorazana/core/console/moduletools/setup.Host
 field StarterInit.Interactive func() bool
 field StarterInit.Root string
 field-order DemoSeed: App
-field-order Dev:
+field-order Dev: App
 field-order DevOptions: Executable, Root, Port, Vite, Worker
 field-order DevReadiness: Address, Dial, ViteURL, Every, SlowAfter, Now, Sleep, Waiting
 field-order DevSteps: Out, Colour
 field-order Drain:
-field-order MakeModule:
+field-order MakeModule: PublicationDirectories
 field-order ModuleAdd: interruptible
 field-order ModuleDescribe:
 field-order ModuleDiff:
@@ -48,7 +52,7 @@ field-order ModuleRemove: interruptible
 field-order ModuleStatus:
 field-order ModuleUpdate: interruptible
 field-order Prompter: Ctx, Width, Run
-field-order RoutesGenerate:
+field-order RoutesGenerate: App, PublicationDirectories
 field-order StarterInit: Interactive, Host, Root, Env
 field-order interruptible:
 func Allowed([]string, string) bool
@@ -67,11 +71,11 @@ func NewDevSteps(io.Writer, bool, bool) *github.com/gorazana/core/console.DevSte
 func PurgeDependencies(string) (github.com/gorazana/core/console/moduletools/purge.Dependencies, error)
 func PurgeTarget(string) (github.com/gorazana/core/console/moduletools/purge.Target, bool, error)
 func RenderRoutes(string, []github.com/gorazana/core/module.NamedRoute) (string, error)
-func RetiredPurgeTarget(github.com/gorazana/core/module.RetiredModule) github.com/gorazana/core/console/moduletools/purge.Target
+func RetiredPurgeTarget(string, github.com/gorazana/core/console/moduletools/catalogue.RetiredModule) github.com/gorazana/core/console/moduletools/purge.Target
 func SleepContext(context.Context, time.Duration) bool
 func TCPDial(context.Context, string) error
 func WatchDevSignals(<-chan os.Signal, <-chan struct{}, func(), func())
-func WriteRoutes(string, []github.com/gorazana/core/module.NamedRoute, bool) ([]string, error)
+func WriteRoutes(string, map[string]string, []github.com/gorazana/core/module.NamedRoute, bool) ([]string, error)
 method *DemoSeed.Description() string
 method *DemoSeed.Extend() github.com/goravel/framework/contracts/console/command.Extend
 method *DemoSeed.Handle(github.com/goravel/framework/contracts/console.Context) error

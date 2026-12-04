@@ -308,6 +308,14 @@ application’s Gate for that request. [Article contract and migration](docs/gui
 - `./testbench/standins.(*Identity).Install: changed from func(context.Context, []github.com/gorazana/core/contracts.PermissionDefinition, bool) (int, error) to func(context.Context, []github.com/gorazana/core/contracts/security.Permission, bool) (int, error)`. [Permission availability](docs/guide/upgrade-v0.8.0.md#permission-availability).
 - `./testbench/standins.(*Identity).SeedLandlordPermissions: changed from func(context.Context, []github.com/gorazana/core/contracts.PermissionDefinition) error to func(context.Context, string, []github.com/gorazana/core/contracts/security.Permission) error`. [Permission availability](docs/guide/upgrade-v0.8.0.md#permission-availability).
 
+#### Explicit testbench stand-ins
+
+- `./testbench/standins.Config.Bindings: removed`. [Testbench stand-ins](docs/guide/upgrade-v0.8.0.md#testbench-stand-ins).
+- `./testbench/standins.Config.Permissions: removed`. [Testbench stand-ins](docs/guide/upgrade-v0.8.0.md#testbench-stand-ins).
+- `./testbench/standins.Config.TenantRoutes: removed`. [Testbench stand-ins](docs/guide/upgrade-v0.8.0.md#testbench-stand-ins).
+- `./testbench/standins.ConfigName: removed`. [Testbench stand-ins](docs/guide/upgrade-v0.8.0.md#testbench-stand-ins).
+- `./testbench/standins.Module: changed from func() github.com/gorazana/core/module.Module to func(Config) github.com/gorazana/core/module.Module`. [Testbench stand-ins](docs/guide/upgrade-v0.8.0.md#testbench-stand-ins).
+
 #### Pipelines
 
 - `./module.(*Registry).ConversionTargetReader: removed`. [Pipelines](docs/guide/upgrade-v0.8.0.md#pipelines).

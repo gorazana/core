@@ -4752,6 +4752,56 @@
       "step": 5
     },
     {
+      "id": "v0.8.0-step5-api-testbench-standins-config-bindings",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/testbench/standins",
+      "symbol": "Config.Bindings",
+      "change": "./testbench/standins.Config.Bindings: removed",
+      "replacement": "Replace Bindings with Config.Capabilities: the sorted, non-optional schema-2 requirements that no real bench package provides and standins.Supports accepts. The stand-in provides each capability at version 1.0. Pass the complete Config explicitly to standins.Module.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#testbench-stand-ins",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-api-testbench-standins-config-permissions",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/testbench/standins",
+      "symbol": "Config.Permissions",
+      "change": "./testbench/standins.Config.Permissions: removed",
+      "replacement": "Replace the copied permission list with Config.Packages containing every real package key under test, sorted, excluding core and the stand-in. Grants come once from security.Declarations.ByOwner for those keys after Finalize; installing or seeding definitions adds no grants. Do not rename permission names into package keys.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#testbench-stand-ins",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-api-testbench-standins-config-tenantroutes",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/testbench/standins",
+      "symbol": "Config.TenantRoutes",
+      "change": "./testbench/standins.Config.TenantRoutes: removed",
+      "replacement": "Replace route prefixes with Config.TenantPackages: the sorted subset of real Packages whose requires name a tenant-store capability supplied by the stand-in. Runtime scope uses registry.RouteOwner(method, matchedPattern), never path-prefix matching. Do not infer package ownership from a route path.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#testbench-stand-ins",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-api-testbench-standins-configname",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/testbench/standins",
+      "symbol": "ConfigName",
+      "change": "./testbench/standins.ConfigName: removed",
+      "replacement": "Remove reads and writes of .gorazana-testbench-standins.json and regenerate the disposable bench with explicit Config literals in bootstrap/modules.go. Keep the marked-bench and environment conditions; the JSON file is no longer a runtime input.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#testbench-stand-ins",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-api-testbench-standins-module",
+      "kind": "manual",
+      "package": "github.com/gorazana/core/testbench/standins",
+      "symbol": "Module",
+      "change": "./testbench/standins.Module: changed from func() github.com/gorazana/core/module.Module to func(Config) github.com/gorazana/core/module.Module",
+      "replacement": "Call standins.Module(standins.Config{Capabilities: []string{...}, Packages: []string{...}, TenantPackages: []string{...}}) with the three sorted literal lists computed from the complete real bench selection. Module constructs values without file or environment reads; Configure validates inputs and returns marker, process and production-refusal errors before registration.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#testbench-stand-ins",
+      "step": 5
+    },
+    {
       "id": "v0.8.0-step5-api-uihttp-adapter-compile",
       "kind": "manual",
       "package": "github.com/gorazana/core/uihttp",

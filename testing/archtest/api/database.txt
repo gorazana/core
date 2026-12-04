@@ -82,15 +82,15 @@ func NewQueryCounter() *github.com/gorazana/core/database.QueryCounter
 func NewRequestFailures() *github.com/gorazana/core/database.RequestFailures
 func NewTenantDB(uint, string, github.com/goravel/framework/contracts/database/orm.Query, func(fn func(github.com/goravel/framework/contracts/database/orm.Query) error) error) github.com/gorazana/core/database.TenantDB
 func NormalizeColumnType(string) string
-func OwnedApp(string, github.com/gorazana/core/contracts.ModulePurge) (string, []any)
-func OwnedBy(string, github.com/gorazana/core/contracts.ModulePurge) (string, []any)
+func OwnedApp(string, github.com/gorazana/core/module.PurgeRequest) (string, []any)
+func OwnedBy(string, github.com/gorazana/core/module.PurgeRequest) (string, []any)
 func PageTotal(int, int, int, func() (int64, error)) (int, error)
 func PoolSetting(any, int, int) int
 func Postgres(string) (github.com/goravel/framework/contracts/database/driver.Driver, error)
 func PostgresPlaceholders(string) string
 func PrepareSQLite(string, string, bool) (bool, error)
-func PurgeLandlordTable(func() github.com/goravel/framework/contracts/database/orm.Query, string, any, github.com/gorazana/core/contracts.ModulePurge, bool) (int64, error)
-func PurgeTenantTable(github.com/gorazana/core/database.TenantDB, string, github.com/gorazana/core/database.TenantOwned, github.com/gorazana/core/contracts.ModulePurge, bool) (int64, error)
+func PurgeLandlordTable(func() github.com/goravel/framework/contracts/database/orm.Query, string, any, github.com/gorazana/core/module.PurgeRequest) (int64, error)
+func PurgeTenantTable(github.com/gorazana/core/database.TenantDB, string, github.com/gorazana/core/database.TenantOwned, github.com/gorazana/core/module.PurgeRequest) (int64, error)
 func QueryAuditEnabled() bool
 func QueryCounterFrom(context.Context) (*github.com/gorazana/core/database.QueryCounter, bool)
 func QueryCounterKey() any
