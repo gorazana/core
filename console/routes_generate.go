@@ -17,6 +17,7 @@ import (
 	"github.com/goravel/framework/contracts/foundation"
 	"github.com/goravel/framework/support/path"
 
+	"github.com/gorazana/core/kernel/errs"
 	"github.com/gorazana/core/module"
 )
 
@@ -76,7 +77,7 @@ func (c *RoutesGenerate) Handle(ctx console.Context) error {
 func WriteRoutes(root string, publicationDirectories map[string]string, routes []module.NamedRoute, check bool) ([]string, error) {
 	root, err := filepath.Abs(root)
 	if err != nil {
-		return nil, err
+		return nil, errs.Wrap(err, errs.Internal, "core.routes.output_failed")
 	}
 	owners := make([]string, 0, len(publicationDirectories))
 	for owner := range publicationDirectories {
@@ -88,14 +89,14 @@ func WriteRoutes(root string, publicationDirectories map[string]string, routes [
 	for _, owner := range owners {
 		directory := filepath.FromSlash(publicationDirectories[owner])
 		if !publicationOwner.MatchString(owner) || strings.TrimSpace(directory) == "" || strings.ContainsRune(directory, 0) || filepath.Clean(directory) != directory {
-			return nil, fmt.Errorf("invalid route publication for %q: owner and directory must be nonempty and clean", owner)
+			return nil, errs.New(errs.Invalid, "core.routes.publication_invalid", fmt.Sprintf("invalid route publication for %q: owner and directory must be nonempty and clean", owner))
 		}
 		if !filepath.IsAbs(directory) {
 			directory = filepath.Join(root, directory)
 		}
 		relative, err := filepath.Rel(root, directory)
 		if err != nil || relative == "." || relative == ".." || strings.HasPrefix(relative, ".."+string(filepath.Separator)) || filepath.IsAbs(relative) {
-			return nil, fmt.Errorf("route publication for %q must be beneath the application root", owner)
+			return nil, errs.New(errs.Invalid, "core.routes.publication_invalid", fmt.Sprintf("route publication for %q must be beneath the application root", owner))
 		}
 		destination := directory
 		var missing []string
@@ -105,21 +106,21 @@ func WriteRoutes(root string, publicationDirectories map[string]string, routes [
 			if _, err := os.Lstat(destination); err == nil {
 				break
 			} else if !os.IsNotExist(err) || filepath.Dir(destination) == destination {
-				return nil, err
+				return nil, errs.Wrap(err, errs.Internal, "core.routes.output_failed")
 			}
 			missing = append(missing, filepath.Base(destination))
 			destination = filepath.Dir(destination)
 		}
 		info, err := os.Stat(destination)
 		if err != nil {
-			return nil, err
+			return nil, errs.Wrap(err, errs.Internal, "core.routes.output_failed")
 		}
 		if !info.IsDir() {
-			return nil, fmt.Errorf("route publication for %q is not a directory", owner)
+			return nil, errs.New(errs.Invalid, "core.routes.publication_invalid", fmt.Sprintf("route publication for %q is not a directory", owner))
 		}
 		destination, err = filepath.EvalSymlinks(destination)
 		if err != nil {
-			return nil, err
+			return nil, errs.Wrap(err, errs.Internal, "core.routes.output_failed")
 		}
 		for i := len(missing) - 1; i >= 0; i-- {
 			destination = filepath.Join(destination, missing[i])
@@ -128,7 +129,7 @@ func WriteRoutes(root string, publicationDirectories map[string]string, routes [
 			destination = strings.ToLower(destination)
 		}
 		if previous, duplicate := destinations[destination]; duplicate {
-			return nil, fmt.Errorf("route publications for %q and %q share a directory", previous, owner)
+			return nil, errs.New(errs.Invalid, "core.routes.publication_invalid", fmt.Sprintf("route publications for %q and %q share a directory", previous, owner))
 		}
 		destinations[destination] = owner
 		dirs[owner] = directory
@@ -141,7 +142,7 @@ func WriteRoutes(root string, publicationDirectories map[string]string, routes [
 	for owner, list := range byOwner {
 		dir, ok := dirs[owner]
 		if !ok {
-			return nil, fmt.Errorf("routes named by %q, but no writable publication directory is configured; a linked checkout requires a matching origin linked record in modules.lock.json", owner)
+			return nil, errs.New(errs.Invalid, "core.routes.publication_invalid", fmt.Sprintf("routes named by %q, but no writable publication directory is configured; a linked checkout requires a matching origin linked record in modules.lock.json", owner))
 		}
 		content, err := RenderRoutes(owner, list)
 		if err != nil {
@@ -174,7 +175,7 @@ func WriteRoutes(root string, publicationDirectories map[string]string, routes [
 			changed = append(changed, rel(root, file))
 			if !check {
 				if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
-					return nil, err
+					return nil, errs.Wrap(err, errs.Internal, "core.routes.output_failed")
 				}
 				if err := replaceRouteOutput(file, []byte(content), existing); err != nil {
 					return nil, err
@@ -184,7 +185,7 @@ func WriteRoutes(root string, publicationDirectories map[string]string, routes [
 			changed = append(changed, rel(root, file))
 			if !check {
 				if err := os.Remove(file); err != nil {
-					return nil, err
+					return nil, errs.Wrap(err, errs.Internal, "core.routes.output_failed")
 				}
 			}
 		}
@@ -205,10 +206,10 @@ func checkRouteResourceDirectories(publication string) error {
 			continue
 		}
 		if err != nil {
-			return err
+			return errs.Wrap(err, errs.Internal, "core.routes.output_failed")
 		}
 		if info.Mode().Type() != os.ModeDir {
-			return fmt.Errorf("route output directory %s must be a real directory without a symbolic link", directory)
+			return errs.New(errs.Invalid, "core.routes.publication_invalid", fmt.Sprintf("route output directory %s must be a real directory without a symbolic link", directory))
 		}
 	}
 	return nil
@@ -226,13 +227,16 @@ func readRouteOutput(filename string) (routeOutput, error) {
 		return routeOutput{mode: 0o644}, nil
 	}
 	if err != nil {
-		return routeOutput{}, err
+		return routeOutput{}, errs.Wrap(err, errs.Internal, "core.routes.output_failed")
 	}
 	if !info.Mode().IsRegular() {
-		return routeOutput{}, fmt.Errorf("route output %s must be a regular file without a symbolic link", filename)
+		return routeOutput{}, errs.New(errs.Invalid, "core.routes.publication_invalid", fmt.Sprintf("route output %s must be a regular file without a symbolic link", filename))
 	}
 	data, err := os.ReadFile(filename)
-	return routeOutput{data: data, mode: info.Mode().Perm(), exists: true}, err
+	if err != nil {
+		return routeOutput{}, errs.Wrap(err, errs.Internal, "core.routes.output_failed")
+	}
+	return routeOutput{data: data, mode: info.Mode().Perm(), exists: true}, nil
 }
 
 // replaceRouteOutput writes a complete private file before replacing only the
@@ -240,35 +244,38 @@ func readRouteOutput(filename string) (routeOutput, error) {
 func replaceRouteOutput(filename string, data []byte, previous routeOutput) error {
 	directory, err := os.OpenRoot(filepath.Dir(filename))
 	if err != nil {
-		return err
+		return errs.Wrap(err, errs.Internal, "core.routes.output_failed")
 	}
 	defer directory.Close()
 	temporary := ".routes-write-" + rand.Text()
 	file, err := directory.OpenFile(temporary, os.O_WRONLY|os.O_CREATE|os.O_EXCL, previous.mode)
 	if err != nil {
-		return err
+		return errs.Wrap(err, errs.Internal, "core.routes.output_failed")
 	}
 	defer directory.Remove(temporary)
 	// Preserve an existing mode exactly. For a new output, creation retains
 	// the caller's umask just as os.WriteFile did.
 	if previous.exists {
 		if err := file.Chmod(previous.mode); err != nil {
-			return errors.Join(err, file.Close())
+			return errs.Wrap(errors.Join(err, file.Close()), errs.Internal, "core.routes.output_failed")
 		}
 	}
 	if _, err := file.Write(data); err != nil {
-		return errors.Join(err, file.Close())
+		return errs.Wrap(errors.Join(err, file.Close()), errs.Internal, "core.routes.output_failed")
 	}
 	if err := file.Close(); err != nil {
-		return err
+		return errs.Wrap(err, errs.Internal, "core.routes.output_failed")
 	}
 	name := filepath.Base(filename)
 	if info, err := directory.Lstat(name); err != nil && !os.IsNotExist(err) {
-		return err
+		return errs.Wrap(err, errs.Internal, "core.routes.output_failed")
 	} else if err == nil && !info.Mode().IsRegular() {
-		return fmt.Errorf("route output %s must remain a regular file without a symbolic link", filename)
+		return errs.New(errs.Invalid, "core.routes.publication_invalid", fmt.Sprintf("route output %s must remain a regular file without a symbolic link", filename))
 	}
-	return directory.Rename(temporary, name)
+	if err := directory.Rename(temporary, name); err != nil {
+		return errs.Wrap(err, errs.Internal, "core.routes.output_failed")
+	}
+	return nil
 }
 
 func rel(root, file string) string {
@@ -292,13 +299,13 @@ func RenderRoutes(owner string, routes []module.NamedRoute) (string, error) {
 	for i := range routes {
 		r := routes[i]
 		if r.Owner != owner {
-			return "", fmt.Errorf("route %q does not belong to %q", r.Name, owner)
+			return "", errs.New(errs.Invalid, "core.routes.render_invalid", fmt.Sprintf("route %q does not belong to %q", r.Name, owner))
 		}
 		node := tree
 		parts := strings.Split(strings.TrimPrefix(r.Name, owner+"."), ".")
 		for j, part := range parts {
 			if node.leaf != nil {
-				return "", fmt.Errorf("route name %q extends route %q", r.Name, node.leaf.Name)
+				return "", errs.New(errs.Invalid, "core.routes.render_invalid", fmt.Sprintf("route name %q extends route %q", r.Name, node.leaf.Name))
 			}
 			child, ok := node.children[part]
 			if !ok {
@@ -308,7 +315,7 @@ func RenderRoutes(owner string, routes []module.NamedRoute) (string, error) {
 			node = child
 			if j == len(parts)-1 {
 				if node.leaf != nil || len(node.children) > 0 {
-					return "", fmt.Errorf("route name %q collides with another route", r.Name)
+					return "", errs.New(errs.Invalid, "core.routes.render_invalid", fmt.Sprintf("route name %q collides with another route", r.Name))
 				}
 				node.leaf = &r
 			}

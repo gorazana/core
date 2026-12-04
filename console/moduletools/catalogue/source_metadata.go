@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gorazana/core/kernel/errs"
 	"github.com/gorazana/core/module/manifest"
 	"golang.org/x/mod/modfile"
 	"golang.org/x/mod/module"
@@ -53,7 +54,7 @@ type boundedSourceOutput struct {
 
 func (b *boundedSourceOutput) Write(p []byte) (int, error) {
 	if len(p) > b.limit-b.data.Len() {
-		return 0, fmt.Errorf("module source output exceeds %d bytes", b.limit)
+		return 0, errs.New(errs.Invalid, "core.module.source_output_limit", fmt.Sprintf("module source output exceeds %d bytes", b.limit))
 	}
 	return b.data.Write(p)
 }
@@ -141,30 +142,30 @@ func lookupSourceModule(ctx context.Context, root, identity string) (selectedSou
 // binding list or compiled version substitutes for the selected source.
 func ReadCoreManifest(sourceDirectory string) (manifest.Manifest, error) {
 	if sourceDirectory == "" {
-		return manifest.Manifest{}, fmt.Errorf("selected Core source directory is missing")
+		return manifest.Manifest{}, errs.New(errs.Invalid, "core.module.source_invalid", "selected Core source directory is missing")
 	}
 	goMod, err := readInventoryFile(sourceDirectory, "go.mod")
 	if err != nil {
-		return manifest.Manifest{}, fmt.Errorf("selected Core go.mod: %w", err)
+		return manifest.Manifest{}, catalogueFailure(errs.Wrap(err, errs.Unavailable, "core.module.source_unavailable"), "read selected Core go.mod")
 	}
 	moduleFile, err := modfile.Parse("go.mod", goMod, nil)
 	if err != nil {
-		return manifest.Manifest{}, fmt.Errorf("selected Core go.mod: %w", err)
+		return manifest.Manifest{}, catalogueFailure(errs.Wrap(err, errs.Invalid, "core.module.source_invalid"), "parse selected Core go.mod")
 	}
 	const identity = "github.com/gorazana/core"
 	if moduleFile.Module == nil || moduleFile.Module.Mod.Path != identity {
-		return manifest.Manifest{}, fmt.Errorf("selected Core go.mod must declare %q", identity)
+		return manifest.Manifest{}, errs.New(errs.Invalid, "core.module.source_invalid", fmt.Sprintf("selected Core go.mod must declare %q", identity))
 	}
 	raw, err := readInventoryFile(sourceDirectory, "providers/module.json")
 	if err != nil {
-		return manifest.Manifest{}, fmt.Errorf("selected Core providers/module.json: %w", err)
+		return manifest.Manifest{}, catalogueFailure(errs.Wrap(err, errs.Unavailable, "core.module.source_unavailable"), "read selected Core providers/module.json")
 	}
 	declaration, err := manifest.Decode(bytes.NewReader(raw))
 	if err != nil {
-		return manifest.Manifest{}, fmt.Errorf("selected Core providers/module.json: %w", err)
+		return manifest.Manifest{}, catalogueFailure(errs.Wrap(err, errs.Invalid, "core.module.source_invalid"), "decode selected Core providers/module.json")
 	}
 	if declaration.Key != "core" || declaration.Package != identity {
-		return manifest.Manifest{}, fmt.Errorf("selected Core providers/module.json must declare key core and package %q", identity)
+		return manifest.Manifest{}, errs.New(errs.Invalid, "core.module.source_invalid", fmt.Sprintf("selected Core providers/module.json must declare key core and package %q", identity))
 	}
 	return declaration, nil
 }

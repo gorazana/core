@@ -12,6 +12,7 @@ import (
 	"slices"
 	"unicode/utf8"
 
+	"github.com/gorazana/core/kernel/errs"
 	"github.com/gorazana/core/module"
 	"github.com/gorazana/core/module/manifest"
 )
@@ -59,16 +60,16 @@ func ObservedFacts(observations []module.Observation) (map[string]Registrations,
 		key := observation.Module
 		if key != "core" {
 			if err := manifest.CheckKey(key); err != nil {
-				return nil, err
+				return nil, catalogueFailure(errs.Wrap(err, errs.Invalid, "core.module.observations_invalid"), "invalid observation module key")
 			}
 		}
 		if _, ok := result[key]; ok {
-			return nil, fmt.Errorf("duplicate observation for module %q", key)
+			return nil, errs.New(errs.Invalid, "core.module.observations_invalid", fmt.Sprintf("duplicate observation for module %q", key))
 		}
 		facts := Registrations{ObservedModule: ObservedModule{Names: []string{}, Migrations: ScopedNames{Installation: []string{}, Tenant: []string{}}}, Seeders: slices.Clone(observation.Points["core.seeders"])}
 		for point, keys := range observation.Points {
 			if err := validateNamedLists(key, namedList{point, keys}, namedList{"point", []string{point}}); err != nil {
-				return nil, err
+				return nil, catalogueFailure(errs.Wrap(err, errs.Invalid, "core.module.observations_invalid"), fmt.Sprintf("invalid contribution names observed for module %q", key))
 			}
 			switch point {
 			case "core.migrations":
@@ -94,11 +95,11 @@ func (lock Lock) Capture(keys []string, observations map[string]Registrations) (
 	for _, key := range keys {
 		entry, installed := next.Modules[key]
 		if !installed {
-			return lock, fmt.Errorf("module %q has no installed lock entry", key)
+			return lock, errs.New(errs.Invalid, "core.module.observation_missing", fmt.Sprintf("module %q has no installed lock entry", key))
 		}
 		observed, ok := observations[key]
 		if !ok {
-			return lock, fmt.Errorf("module %q is missing from the application observation", key)
+			return lock, errs.New(errs.Invalid, "core.module.observation_missing", fmt.Sprintf("module %q is missing from the application observation", key))
 		}
 		entry.Observed = &observed.ObservedModule
 		next.Modules[key] = entry

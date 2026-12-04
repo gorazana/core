@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -11,6 +12,7 @@ import (
 	"path/filepath"
 	"unicode/utf8"
 
+	"github.com/gorazana/core/kernel/errs"
 	"github.com/gorazana/core/module/manifest"
 )
 
@@ -25,7 +27,7 @@ func describeLive[T any](ctx context.Context, root, description string, decode f
 	var zero T
 	temporary, err := os.MkdirTemp("", "starter-module-describe-")
 	if err != nil {
-		return zero, err
+		return zero, catalogueFailure(errs.Wrap(err, errs.Unavailable, "core.module.describe_failed"), "prepare fresh module:describe storage")
 	}
 	defer os.RemoveAll(temporary)
 	args := append([]string{"run", ".", "artisan", "module:describe", "--json"}, flags...)
@@ -53,15 +55,13 @@ func describeLive[T any](ctx context.Context, root, description string, decode f
 	if err != nil {
 		stopExitedCatalogueChild(cmd)
 		if ctx.Err() != nil {
-			return zero, ctx.Err()
+			err = errors.Join(err, ctx.Err())
 		}
-		return zero, fmt.Errorf("fresh module:describe failed: %w; build or bootstrap diagnostics are omitted because they may contain configuration values", err)
+		return zero, catalogueFailure(errs.Wrap(err, errs.Unavailable, "core.module.describe_failed"), "fresh module:describe failed; build or bootstrap diagnostics are omitted because they may contain configuration values")
 	}
 	descriptions, err := decode(&output)
 	if err != nil {
-		// Strict decoding remains detailed for direct source readers, but its
-		// errors can quote child-provided field names or invalid values.
-		return zero, fmt.Errorf("fresh module:describe returned invalid %s; child output is omitted because it may contain configuration values", description)
+		return zero, catalogueFailure(errs.Wrap(err, errs.Invalid, "core.module.describe_invalid"), fmt.Sprintf("fresh module:describe returned invalid %s; child output is omitted because it may contain configuration values", description))
 	}
 	return descriptions, nil
 }
@@ -70,35 +70,38 @@ func describeLive[T any](ctx context.Context, root, description string, decode f
 // keyed manifests. Successful parsing is separate from live/file parity.
 func DecodeDescriptions(reader io.Reader) ([]manifest.Manifest, error) {
 	if reader == nil {
-		return nil, fmt.Errorf("live module descriptions reader is nil")
+		return nil, errs.New(errs.Invalid, "core.module.descriptions_invalid", "live module descriptions reader is nil")
 	}
 	input, err := io.ReadAll(reader)
 	if err != nil {
-		return nil, fmt.Errorf("read live module descriptions: %w", err)
+		return nil, catalogueFailure(errs.Wrap(err, errs.Unavailable, "core.module.descriptions_read"), "read live module descriptions")
 	}
 	if !utf8.Valid(input) {
-		return nil, fmt.Errorf("live module descriptions must be valid UTF-8")
+		return nil, errs.New(errs.Invalid, "core.module.descriptions_invalid", "live module descriptions must be valid UTF-8")
 	}
 	decoder := json.NewDecoder(bytes.NewReader(input))
 	var raw []json.RawMessage
 	if err := decoder.Decode(&raw); err != nil {
-		return nil, fmt.Errorf("decode live module descriptions: %w", err)
+		return nil, catalogueFailure(errs.Wrap(err, errs.Invalid, "core.module.descriptions_invalid"), "decode live module descriptions")
 	}
 	if raw == nil {
-		return nil, fmt.Errorf("live module descriptions must be an array, not null")
+		return nil, errs.New(errs.Invalid, "core.module.descriptions_invalid", "live module descriptions must be an array, not null")
 	}
 	var trailing json.RawMessage
 	if err := decoder.Decode(&trailing); err != io.EOF {
-		return nil, fmt.Errorf("live module descriptions must contain one JSON document")
+		if err != nil {
+			return nil, catalogueFailure(errs.Wrap(err, errs.Invalid, "core.module.descriptions_invalid"), "live module descriptions must contain one JSON document")
+		}
+		return nil, errs.New(errs.Invalid, "core.module.descriptions_invalid", "live module descriptions must contain one JSON document")
 	}
 	result, keys := []manifest.Manifest{}, map[string]bool{}
 	for _, item := range raw {
 		declaration, err := manifest.Decode(bytes.NewReader(item))
 		if err != nil {
-			return nil, err
+			return nil, catalogueFailure(errs.Wrap(err, errs.Invalid, "core.module.descriptions_invalid"), "invalid manifest in live module descriptions")
 		}
 		if keys[declaration.Key] {
-			return nil, fmt.Errorf("live export repeats module %q", declaration.Key)
+			return nil, errs.New(errs.Invalid, "core.module.descriptions_invalid", fmt.Sprintf("live export repeats module %q", declaration.Key))
 		}
 		keys[declaration.Key] = true
 		result = append(result, declaration)

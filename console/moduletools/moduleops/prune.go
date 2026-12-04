@@ -14,6 +14,7 @@ import (
 
 	"github.com/gorazana/core/console/moduletools/catalogue"
 	"github.com/gorazana/core/console/moduletools/scaffold"
+	"github.com/gorazana/core/kernel/errs"
 	"github.com/gorazana/core/module/manifest"
 )
 
@@ -53,20 +54,20 @@ type PruneDeps struct {
 func Prune(ctx context.Context, deps PruneDeps, options PruneOptions) (*Report, error) {
 	report := newReport("starter:init modules")
 	if deps.Regenerate == nil {
-		return report, errors.New("the module step needs a regenerate step")
+		return report, errs.New(errs.Invalid, "core.module.prune_invalid", "the module step needs a regenerate step")
 	}
 	if err := recoverFirst(deps.Root, options.Apply, report); err != nil {
-		return report, err
+		return report, pruneFailure(errs.Wrap(err, errs.Internal, "core.module.prune_failed"), "recover the interrupted module step before pruning")
 	}
 	inventory, err := catalogue.ReadInventory(deps.Root)
 	if err != nil {
-		return report, err
+		return report, pruneFailure(errs.Wrap(err, errs.Internal, "core.module.prune_failed"), "read the module inventory before pruning")
 	}
 	if inventory.Lock == nil || inventory.ModulePath == "" {
-		return report, errors.New("modules.lock.json or go.mod is missing or invalid; run module:doctor")
+		return report, errs.New(errs.Invalid, "core.module.prune_invalid", "modules.lock.json or go.mod is missing or invalid; run module:doctor")
 	}
 	if len(inventory.Lock.Retired) > 0 || len(inventory.Lock.Purged) > 0 {
-		return report, errors.New("this product has removed modules before (modules.lock.json records retired or purged data); use module:remove and module:move, which handle data")
+		return report, errs.New(errs.Invalid, "core.module.prune_invalid", "this product has removed modules before (modules.lock.json records retired or purged data); use module:remove and module:move, which handle data")
 	}
 	installed := map[string]catalogue.InventoryEntry{}
 	for _, entry := range inventory.Installed {
@@ -77,13 +78,13 @@ func Prune(ctx context.Context, deps PruneDeps, options PruneOptions) (*Report, 
 		entry, ok := installed[key]
 		switch {
 		case !ok:
-			return report, fmt.Errorf("module %q is not installed", key)
+			return report, errs.New(errs.Invalid, "core.module.prune_invalid", fmt.Sprintf("module %q is not installed", key))
 		case entry.Manifest != nil && entry.Manifest.Protected:
-			return report, fmt.Errorf("%s is a protected module and must stay installed", key)
+			return report, errs.New(errs.Invalid, "core.module.prune_invalid", fmt.Sprintf("%s is a protected module and must stay installed", key))
 		case removing[key]:
-			return report, fmt.Errorf("%s is listed twice", key)
+			return report, errs.New(errs.Invalid, "core.module.prune_invalid", fmt.Sprintf("%s is listed twice", key))
 		case entry.Manifest == nil:
-			return report, fmt.Errorf("%s has no valid module.json; run module:check", key)
+			return report, errs.New(errs.Invalid, "core.module.prune_invalid", fmt.Sprintf("%s has no valid module.json; run module:check", key))
 		}
 		removing[key] = true
 	}
@@ -95,7 +96,7 @@ func Prune(ctx context.Context, deps PruneDeps, options PruneOptions) (*Report, 
 		}
 		entry := installed[key]
 		if entry.Manifest == nil {
-			return report, fmt.Errorf("%s has no valid module.json; run module:check", key)
+			return report, errs.New(errs.Invalid, "core.module.prune_invalid", fmt.Sprintf("%s has no valid module.json; run module:check", key))
 		}
 		kept = append(kept, *entry.Manifest)
 	}
@@ -109,7 +110,7 @@ func Prune(ctx context.Context, deps PruneDeps, options PruneOptions) (*Report, 
 		blocking = append(blocking, fmt.Sprintf("%s %s: %s", problem.Code, problem.Module, problem.Message))
 	}
 	if len(blocking) > 0 {
-		return report, fmt.Errorf("cannot keep this selection:\n  %s", strings.Join(blocking, "\n  "))
+		return report, errs.New(errs.Invalid, "core.module.prune_invalid", fmt.Sprintf("cannot keep this selection:\n  %s", strings.Join(blocking, "\n  ")))
 	}
 	groups := map[string]bool{}
 	for key, entry := range installed {
@@ -122,24 +123,24 @@ func Prune(ctx context.Context, deps PruneDeps, options PruneOptions) (*Report, 
 		entry, ok := installed[key]
 		switch {
 		case !ok || removing[key]:
-			return report, fmt.Errorf("cannot move %s: it is not kept", key)
+			return report, errs.New(errs.Invalid, "core.module.prune_invalid", fmt.Sprintf("cannot move %s: it is not kept", key))
 		case entry.Manifest != nil && entry.Manifest.Protected:
-			return report, fmt.Errorf("%s is protected: protected modules keep their group", key)
+			return report, errs.New(errs.Invalid, "core.module.prune_invalid", fmt.Sprintf("%s is protected: protected modules keep their group", key))
 		}
 		if err := manifest.CheckGroup(group); err != nil {
-			return report, fmt.Errorf("%s: %w", key, err)
+			return report, pruneFailure(errs.Wrap(err, errs.Invalid, "core.module.prune_invalid"), fmt.Sprintf("%s: invalid module group", key))
 		}
 		switch {
 		case group == entry.Group:
-			return report, fmt.Errorf("%s is already in group %s", key, group)
+			return report, errs.New(errs.Invalid, "core.module.prune_invalid", fmt.Sprintf("%s is already in group %s", key, group))
 		case group == key:
-			return report, fmt.Errorf("%s: group and module key must differ", key)
+			return report, errs.New(errs.Invalid, "core.module.prune_invalid", fmt.Sprintf("%s: group and module key must differ", key))
 		}
 		if other, ok := installed[group]; ok && !removing[other.Key] {
-			return report, fmt.Errorf("%s: group %q is a module key", key, group)
+			return report, errs.New(errs.Invalid, "core.module.prune_invalid", fmt.Sprintf("%s: group %q is a module key", key, group))
 		}
 		if groups[key] {
-			return report, fmt.Errorf("module key %q is a group folder", key)
+			return report, errs.New(errs.Invalid, "core.module.prune_invalid", fmt.Sprintf("module key %q is a group folder", key))
 		}
 		groups[group] = true
 	}
@@ -153,7 +154,7 @@ func Prune(ctx context.Context, deps PruneDeps, options PruneOptions) (*Report, 
 	}
 	references, err := moduleReferences(deps.Root, folders)
 	if err != nil {
-		return report, err
+		return report, pruneFailure(errs.Wrap(err, errs.Internal, "core.module.prune_failed"), "inspect references before pruning modules")
 	}
 	// A moved module keeps its alias; only its folder path matters.
 	references = slices.DeleteFunc(references, func(line string) bool {
@@ -165,7 +166,7 @@ func Prune(ctx context.Context, deps PruneDeps, options PruneOptions) (*Report, 
 		return false
 	})
 	if len(references) > 0 {
-		return report, fmt.Errorf("files outside the modules still name them; change these first:\n  %s", strings.Join(references, "\n  "))
+		return report, errs.New(errs.Invalid, "core.module.prune_invalid", fmt.Sprintf("files outside the modules still name them; change these first:\n  %s", strings.Join(references, "\n  ")))
 	}
 
 	// Removal order: dependents first (the reverse of composition order).
@@ -176,7 +177,7 @@ func Prune(ctx context.Context, deps PruneDeps, options PruneOptions) (*Report, 
 		}
 	}
 	if len(order) != len(removing) {
-		return report, errors.New("bootstrap/modules.go does not activate every module to remove; run module:doctor")
+		return report, errs.New(errs.Invalid, "core.module.prune_invalid", "bootstrap/modules.go does not activate every module to remove; run module:doctor")
 	}
 	envExample := []byte{}
 	if raw, err := os.ReadFile(filepath.Join(deps.Root, ".env.example")); err == nil {
@@ -206,15 +207,31 @@ func Prune(ctx context.Context, deps PruneDeps, options PruneOptions) (*Report, 
 	beforeLock()
 	s, err := begin(deps.Root)
 	if err != nil {
-		return report, err
+		return report, pruneFailure(errs.Wrap(err, errs.Internal, "core.module.prune_failed"), "start the module pruning session")
+	}
+	fail := func(cause error) (*Report, error) {
+		// Use the same undo/close sequence as session.rollback, but keep
+		// recovery failures separate until the public outcome is known.
+		undoErr := s.undo(nil)
+		for _, note := range s.kept {
+			report.warn("%s", note)
+		}
+		closeErr := s.close()
+		message := "module step failed; changes were rolled back"
+		if undoErr != nil || closeErr != nil {
+			message = "module step failed; rollback could not complete; run module:doctor before continuing"
+		}
+		if len(s.kept) != 0 {
+			message += "\n" + strings.Join(s.kept, "\n")
+		}
+		return report, pruneFailure(errs.Wrap(errors.Join(cause, undoErr, closeErr), errs.Internal, "core.module.prune_failed"), message)
 	}
 	if err := s.unchanged(*inventory.Lock); err != nil {
-		return report, s.rollback(err)
+		return fail(pruneFailure(errs.Wrap(err, errs.Conflict, "core.module.prune_failed"), "module state changed or became invalid before pruning; run module:doctor"))
 	}
 	for _, note := range s.recovered {
 		report.warn("%s", note)
 	}
-	fail := func(cause error) (*Report, error) { return report, s.rollback(cause) }
 	lock := *inventory.Lock
 	modules := cloneModules(lock.Modules)
 	composition := s.read("bootstrap/modules.go")
@@ -271,7 +288,7 @@ func Prune(ctx context.Context, deps PruneDeps, options PruneOptions) (*Report, 
 		lock.Profile = options.Profile
 	}
 	if err := lock.Validate(); err != nil {
-		return fail(fmt.Errorf("modules.lock.json after the module step: %w", err))
+		return fail(pruneFailure(errs.Wrap(err, errs.Invalid, "core.module.prune_invalid"), "invalid modules.lock.json after the module step"))
 	}
 	encoded, err := json.MarshalIndent(lock, "", "  ")
 	if err != nil {
@@ -309,7 +326,7 @@ func Prune(ctx context.Context, deps PruneDeps, options PruneOptions) (*Report, 
 	}
 	if deps.Verify != nil {
 		if err := guarded(ctx, func() error { return deps.Verify(ctx, deps.Root) }); err != nil {
-			return fail(fmt.Errorf("verification failed; the module step was rolled back: %w", err))
+			return fail(pruneFailure(errs.Wrap(err, errs.Internal, "core.module.prune_verification"), "verification failed"))
 		}
 	}
 	if err := s.close(); err != nil {
@@ -317,6 +334,28 @@ func Prune(ctx context.Context, deps PruneDeps, options PruneOptions) (*Report, 
 	}
 	report.Applied = true
 	return report, nil
+}
+
+// Preserve the original cause and existing structured classification across
+// callbacks and recovery joins, without exposing private callback text.
+func pruneFailure(failure *errs.Error, message string) error {
+	if failure == nil {
+		return nil
+	}
+	failure.Message = message
+	cause := failure.Unwrap()
+	var existing *errs.Error
+	if errors.As(cause, &existing) && existing != nil {
+		failure.Kind, failure.Code = existing.Kind, existing.Code
+		failure.Params, failure.Fields = maps.Clone(existing.Params), slices.Clone(existing.Fields)
+		failure.After = existing.After
+		if existing.Message != "" {
+			failure.Message += ": " + existing.Message
+		}
+	} else if errors.Is(cause, context.Canceled) || errors.Is(cause, context.DeadlineExceeded) {
+		failure.Kind = errs.Timeout
+	}
+	return failure
 }
 
 // movedBaseline advances recorded hashes through a deterministic move

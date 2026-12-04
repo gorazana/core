@@ -13,6 +13,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/gorazana/core/kernel/errs"
 	"github.com/gorazana/core/module/manifest"
 )
 
@@ -50,14 +51,14 @@ type commandOptions struct {
 func Run(ctx context.Context, root string, args []string, out io.Writer) error {
 	err := runCommand(ctx, root, args, out, DescribeLive)
 	if ctx.Err() != nil {
-		return errors.Join(err, ctx.Err())
+		err = errors.Join(err, ctx.Err())
 	}
-	return err
+	return catalogueFailure(errs.Wrap(err, errs.Internal, "core.module.command_failed"), "catalogue command failed")
 }
 
 func runCommand(ctx context.Context, root string, args []string, out io.Writer, live func(context.Context, string) ([]manifest.Manifest, error)) error {
 	if out == nil {
-		return errors.New("catalogue output writer is required")
+		return errs.New(errs.Invalid, "core.module.command_invalid", "catalogue output writer is required")
 	}
 	options, err := parseCommand(root, args)
 	if err != nil {
@@ -122,7 +123,7 @@ func runCommand(ctx context.Context, root string, args []string, out io.Writer, 
 			return err
 		}
 		if !result.OK {
-			return errors.New("module check did not pass; see the reported evidence")
+			return errs.New(errs.Invalid, "core.module.check_failed", "module check did not pass; see the reported evidence")
 		}
 		return nil
 	case "module:doctor":
@@ -130,13 +131,13 @@ func runCommand(ctx context.Context, root string, args []string, out io.Writer, 
 		sortDiagnostics(inventory.Diagnostics)
 		return runDoctor(ctx, inventory, options, out)
 	}
-	return errors.New("unsupported catalogue command")
+	return errs.New(errs.Invalid, "core.module.command_invalid", "unsupported catalogue command")
 }
 
 func parseCommand(root string, args []string) (commandOptions, error) {
 	var result commandOptions
 	if len(args) == 0 {
-		return result, errors.New("usage: module:list|module:show|module:check|module:doctor [options]")
+		return result, errs.New(errs.Invalid, "core.module.command_invalid", "usage: module:list|module:show|module:check|module:doctor [options]")
 	}
 	result.command = args[0]
 	flags := flag.NewFlagSet(result.command, flag.ContinueOnError)
@@ -165,7 +166,7 @@ func parseCommand(root string, args []string) (commandOptions, error) {
 		flags.IntVar(&result.stage, "stage", 2, "1: files only; 2: files and fresh live export")
 	case "module:doctor":
 	default:
-		return result, fmt.Errorf("unsupported read-only command %q", result.command)
+		return result, errs.New(errs.Invalid, "core.module.command_invalid", fmt.Sprintf("unsupported read-only command %q", result.command))
 	}
 	// Standard flag parsing stops at a positional argument; these commands
 	// also accept the documented `module:show key --json` form.
@@ -184,19 +185,19 @@ func parseCommand(root string, args []string) (commandOptions, error) {
 		name, _, hasValue := strings.Cut(strings.TrimLeft(arg, "-"), "=")
 		declared := flags.Lookup(name)
 		if declared == nil {
-			return result, fmt.Errorf("unknown option %q for %s", arg, result.command)
+			return result, errs.New(errs.Invalid, "core.module.command_invalid", fmt.Sprintf("unknown option %q for %s", name, result.command))
 		}
 		boolean, isBoolean := declared.Value.(interface{ IsBoolFlag() bool })
 		if !hasValue && (!isBoolean || !boolean.IsBoolFlag()) {
 			index++
 			if index >= len(args) {
-				return result, fmt.Errorf("option --%s requires a value", name)
+				return result, errs.New(errs.Invalid, "core.module.command_invalid", fmt.Sprintf("option --%s requires a value", name))
 			}
 			ordered = append(ordered, args[index])
 		}
 	}
 	if err := flags.Parse(ordered); err != nil {
-		return result, err
+		return result, catalogueFailure(errs.Wrap(err, errs.Invalid, "core.module.command_invalid"), "invalid catalogue option value")
 	}
 	if help {
 		var output strings.Builder
@@ -208,36 +209,36 @@ func parseCommand(root string, args []string) (commandOptions, error) {
 		return result, nil
 	}
 	if len(positionals) > 1 || len(positionals) > 0 && result.command != "module:show" && result.command != "module:check" {
-		return result, fmt.Errorf("unexpected arguments for %s", result.command)
+		return result, errs.New(errs.Invalid, "core.module.command_invalid", fmt.Sprintf("unexpected arguments for %s", result.command))
 	}
 	if len(positionals) == 1 {
 		result.key = positionals[0]
 		if err := manifest.CheckKey(result.key); err != nil {
-			return result, err
+			return result, catalogueFailure(errs.Wrap(err, errs.Invalid, "core.module.command_invalid"), "invalid module key")
 		}
 	}
 	if result.command == "module:show" && result.key == "" {
-		return result, errors.New("module:show requires a module key")
+		return result, errs.New(errs.Invalid, "core.module.command_invalid", "module:show requires a module key")
 	}
 	if result.command == "module:check" && (result.stage < 1 || result.stage > 2 || result.all && result.key != "" || result.group != "" && result.key == "") {
-		return result, errors.New("usage: module:check [--all | key [--group group]] [--stage=1|2]")
+		return result, errs.New(errs.Invalid, "core.module.command_invalid", "usage: module:check [--all | key [--group group]] [--stage=1|2]")
 	}
 	if result.group != "" {
 		if err := manifest.CheckGroup(result.group); err != nil {
-			return result, err
+			return result, catalogueFailure(errs.Wrap(err, errs.Invalid, "core.module.command_invalid"), "invalid module group")
 		}
 	}
 	if result.profile != "" {
 		if err := manifest.CheckGroup(result.profile); err != nil {
-			return result, fmt.Errorf("profile: %w", err)
+			return result, catalogueFailure(errs.Wrap(err, errs.Invalid, "core.module.command_invalid"), "invalid profile key")
 		}
 	}
 	if result.variant != "" {
 		if result.profile == "" {
-			return result, errors.New("--variant needs --profile")
+			return result, errs.New(errs.Invalid, "core.module.command_invalid", "--variant needs --profile")
 		}
 		if err := manifest.CheckKey(result.variant); err != nil {
-			return result, fmt.Errorf("variant: %w", err)
+			return result, catalogueFailure(errs.Wrap(err, errs.Invalid, "core.module.command_invalid"), "invalid profile variant")
 		}
 	}
 	if result.root == "" {
@@ -415,7 +416,7 @@ func showInventory(inventory Inventory, key string) (showResult, error) {
 	}
 	manifest, exists := byKey[key]
 	if !exists {
-		return showResult{}, fmt.Errorf("module %q has no valid installed or available manifest", key)
+		return showResult{}, errs.New(errs.NotFound, "core.module.manifest_missing", fmt.Sprintf("module %q has no valid installed or available manifest", key))
 	}
 	result := showResult{Manifest: manifest, Requires: []string{}, Dependents: []string{}, Diagnostics: []Diagnostic{}}
 	visited, visiting := map[string]bool{}, map[string]bool{}
@@ -613,7 +614,7 @@ func diagnosticError(problems []Diagnostic) error {
 	if fatal == 0 {
 		return nil
 	}
-	return fmt.Errorf("catalogue inspection reported %d problem(s)", fatal)
+	return errs.New(errs.Invalid, "core.module.check_failed", fmt.Sprintf("catalogue inspection reported %d problem(s)", fatal))
 }
 
 func encodeJSON(out io.Writer, value any) error {

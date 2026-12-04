@@ -15,6 +15,7 @@ import (
 	"text/template"
 
 	corecontracts "github.com/gorazana/core/contracts"
+	"github.com/gorazana/core/kernel/errs"
 	"github.com/gorazana/core/module"
 	"github.com/gorazana/core/module/manifest"
 	gomodule "golang.org/x/mod/module"
@@ -131,26 +132,30 @@ func RenderPackage(name, importPath string) (map[string][]byte, error) {
 // RenderPackageStorage selects the standalone package storage contract.
 func RenderPackageStorage(name, importPath, storage string) (map[string][]byte, error) {
 	if storage != "plain" && storage != "tenant" {
-		return nil, fmt.Errorf("unknown storage mode %q: use plain or tenant", storage)
+		return nil, errs.New(errs.Invalid, "core.module.scaffold_invalid", fmt.Sprintf("unknown storage mode %q: use plain or tenant", storage))
 	}
-	return render(name, "", importPath, importPath, storage == "plain", true)
+	files, err := render(name, "", importPath, importPath, storage == "plain", true)
+	if err != nil {
+		return nil, scaffoldFailure(errs.Wrap(err, errs.Internal, "core.module.scaffold_failed"), "render standalone package")
+	}
+	return files, nil
 }
 
 func render(name, group, modulePath, pkg string, plain, standalone bool) (map[string][]byte, error) {
 	if err := validate(name); err != nil {
-		return nil, err
+		return nil, scaffoldFailure(errs.Wrap(err, errs.Invalid, "core.module.scaffold_invalid"), "invalid module key")
 	}
 	if err := validateGroup(group); err != nil {
-		return nil, err
+		return nil, scaffoldFailure(errs.Wrap(err, errs.Invalid, "core.module.scaffold_invalid"), "invalid module group")
 	}
 	if group == name {
-		return nil, errors.New("group and module name must differ")
+		return nil, errs.New(errs.Invalid, "core.module.scaffold_invalid", "group and module name must differ")
 	}
 	if modulePath == "" {
-		return nil, errors.New("missing Go module path")
+		return nil, errs.New(errs.Invalid, "core.module.scaffold_invalid", "missing Go module path")
 	}
 	if err := gomodule.CheckPath(modulePath); err != nil {
-		return nil, fmt.Errorf("invalid Go module path: %w", err)
+		return nil, scaffoldFailure(errs.Wrap(err, errs.Invalid, "core.module.scaffold_invalid"), "invalid Go module path")
 	}
 	title := ""
 	for _, part := range strings.Split(name, "_") {

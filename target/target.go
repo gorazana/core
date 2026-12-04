@@ -1,13 +1,17 @@
 package target
 
 import (
+	"context"
+	"errors"
 	"fmt"
+	"maps"
 	"path/filepath"
 	"slices"
 
 	"github.com/goravel/framework/contracts/config"
 	"github.com/goravel/framework/contracts/foundation"
 
+	"github.com/gorazana/core/kernel/errs"
 	"github.com/gorazana/core/module"
 	"github.com/gorazana/core/module/manifest"
 )
@@ -70,7 +74,7 @@ func (o Options) IsWeb() bool {
 // Failed validation discards an earlier accepted registry.
 func (o *Options) Validate(registry *module.Registry) error {
 	if o == nil {
-		return fmt.Errorf("target selection requires options")
+		return errs.New(errs.Invalid, "core.target.selection_invalid", "target selection requires options")
 	}
 	o.registry = nil
 	if _, _, err := o.selectMode(registry); err != nil {
@@ -82,7 +86,7 @@ func (o *Options) Validate(registry *module.Registry) error {
 
 func (o Options) selectMode(registry *module.Registry) (Definition, Mode, error) {
 	if registry == nil {
-		return Definition{}, Mode{}, fmt.Errorf("target selection requires a module registry")
+		return Definition{}, Mode{}, errs.New(errs.Invalid, "core.target.selection_invalid", "target selection requires a module registry")
 	}
 	if o.IsWeb() {
 		mode := Mode{Name: "server", Capabilities: []Capability{Embedded, Background}}
@@ -90,17 +94,17 @@ func (o Options) selectMode(registry *module.Registry) (Definition, Mode, error)
 	}
 	m, exists := registry.Module(o.Name)
 	if !exists {
-		return Definition{}, Mode{}, fmt.Errorf("target %q is not installed", o.Name)
+		return Definition{}, Mode{}, errs.New(errs.Invalid, "core.target.selection_invalid", fmt.Sprintf("target %q is not installed", o.Name))
 	}
 	metadata, err := readTargetManifest(m)
 	if err != nil {
-		return Definition{}, Mode{}, fmt.Errorf("read target %q: %w", o.Name, err)
+		return Definition{}, Mode{}, fmt.Errorf("read target %q: %w", o.Name, selectionFailure(err))
 	}
 	if err := manifest.Validate(metadata); err != nil {
-		return Definition{}, Mode{}, fmt.Errorf("invalid target %q: %w", o.Name, err)
+		return Definition{}, Mode{}, fmt.Errorf("invalid target %q: %w", o.Name, selectionFailure(err))
 	}
 	if metadata.Key != o.Name || metadata.Kind != "target" || metadata.Target == nil || o.Name == "web" {
-		return Definition{}, Mode{}, fmt.Errorf("module %q does not declare an available target", o.Name)
+		return Definition{}, Mode{}, errs.New(errs.Invalid, "core.target.selection_invalid", fmt.Sprintf("module %q does not declare an available target", o.Name))
 	}
 	definition := Definition{Name: metadata.Key, Modes: make([]Mode, len(metadata.Target.Modes))}
 	var selected Mode
@@ -115,13 +119,13 @@ func (o Options) selectMode(registry *module.Registry) (Definition, Mode, error)
 		}
 	}
 	if selected.Name == "" {
-		return Definition{}, Mode{}, fmt.Errorf("target %s does not support mode %q", o.Name, o.Mode)
+		return Definition{}, Mode{}, errs.New(errs.Invalid, "core.target.selection_invalid", fmt.Sprintf("target %s does not support mode %q", o.Name, o.Mode))
 	}
 	for _, location := range []struct{ name, value string }{
 		{"storage", o.Paths.Storage}, {"public", o.Paths.Public}, {"resources", o.Paths.Resources},
 	} {
 		if location.value != "" && !filepath.IsAbs(location.value) {
-			return Definition{}, Mode{}, fmt.Errorf("target %s %s path must be absolute", o.Name, location.name)
+			return Definition{}, Mode{}, errs.New(errs.Invalid, "core.target.selection_invalid", fmt.Sprintf("target %s %s path must be absolute", o.Name, location.name))
 		}
 	}
 	return definition, selected, nil
@@ -129,11 +133,33 @@ func (o Options) selectMode(registry *module.Registry) (Definition, Mode, error)
 
 func readTargetManifest(m module.Module) (metadata manifest.Manifest, err error) {
 	defer func() {
-		if recover() != nil {
-			metadata, err = manifest.Manifest{}, fmt.Errorf("manifest could not be read")
+		if recovered := recover(); recovered != nil {
+			metadata = manifest.Manifest{}
+			var ok bool
+			if err, ok = recovered.(error); !ok {
+				err = errors.New("manifest could not be read")
+			}
 		}
 	}()
 	return m.Manifest(), nil
+}
+
+// Preserve structured provider failures and their complete private cause,
+// including wrappers. Public diagnostics never copy a recovered error's text.
+func selectionFailure(cause error) error {
+	if cause == nil {
+		return nil
+	}
+	failure := errs.Wrap(cause, errs.Invalid, "core.target.selection_invalid")
+	var existing *errs.Error
+	if errors.As(cause, &existing) && existing != nil {
+		failure.Kind, failure.Code, failure.Message = existing.Kind, existing.Code, existing.Message
+		failure.Params, failure.Fields = maps.Clone(existing.Params), slices.Clone(existing.Fields)
+		failure.After = existing.After
+	} else if errors.Is(cause, context.Canceled) || errors.Is(cause, context.DeadlineExceeded) {
+		failure.Kind = errs.Timeout
+	}
+	return failure
 }
 
 const selectionBinding = "core.target"

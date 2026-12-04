@@ -16,6 +16,7 @@ import (
 
 	modulecatalogue "github.com/gorazana/core/console/moduletools/catalogue"
 	"github.com/gorazana/core/console/moduletools/moduleops"
+	"github.com/gorazana/core/kernel/errs"
 	"github.com/gorazana/core/module/manifest"
 )
 
@@ -192,7 +193,7 @@ func (s System) CheckModules(plan ModulePlan) (problems, advice []string) {
 type planOnly struct{}
 
 func (planOnly) Observe(context.Context, string) (map[string]modulecatalogue.Registrations, error) {
-	return nil, errors.New("planning cannot capture uninstalled modules")
+	return nil, errs.New(errs.Unsupported, "core.module.observation_unavailable", "planning cannot capture uninstalled modules")
 }
 
 func (planOnly) Types(context.Context, string) error              { return nil }
