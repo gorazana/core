@@ -8,6 +8,9 @@ import (
 )
 
 func TestInventoryActivationResolvesManagedPackageImportsByVerifiedSource(t *testing.T) {
+	// All candidates are local fixtures. In particular, a missing replacement
+	// must fail selection without consulting a proxy or a synthetic host.
+	coreResolutionEnvironment(t)
 	for _, failure := range []string{"", "wrong source module", "wrong replacement", "missing replacement", "subpackage import", "duplicate package"} {
 		t.Run(failure, func(t *testing.T) {
 			root, lock := inventoryFixture(t)
