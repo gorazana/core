@@ -27,6 +27,7 @@ packages:
   http/featuretest: -3               # test support (ADR-22 R31.3)
   ui/transport: 4
   console: 4
+  console/moduletools/catalogue: 2   # module-kernel tooling; moves in step 23 (ADR-22 R31.4)
   providers: 5
   facades: 5
   cmd: -2
@@ -60,6 +61,7 @@ peers:
   kernel/subject: [kernel/errs, kernel/scope, kernel/extension]
   blocks/fields: [blocks/rules]
   module: [module/manifest]
+  console/moduletools/catalogue: [module, module/manifest]
   database/inspection: [database]   # shared synchronised profile reader; never the reverse (ADR-22 R31.4)
   console: [console/moduletools/purge, http/pipeline]
   uihttp: [http/pipeline]

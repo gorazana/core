@@ -55,6 +55,9 @@ func check(t *testing.T, opts Options, core bool) {
 	warnings := map[string]int{}
 	for _, item := range active {
 		counts[item.Rule]++
+		if item.Rule == "A-5" {
+			t.Logf("architecture active A-5 pair: %s", item.Detail)
+		}
 		if item.Warning {
 			warnings[item.Rule]++
 		}

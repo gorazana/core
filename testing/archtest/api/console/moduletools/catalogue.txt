@@ -173,10 +173,8 @@ func RefreshModulesDoc(string) error
 func RemoveRetired(string, string, string) (bool, error)
 func RenderModulesDoc(github.com/gorazana/core/console/moduletools/catalogue.Lock, map[string]github.com/gorazana/core/module/manifest.Manifest, map[string]bool) []byte
 func RenderRetired(github.com/gorazana/core/console/moduletools/catalogue.Lock) ([]byte, error)
-func Retained(github.com/gorazana/core/console/moduletools/catalogue.Lock) []github.com/gorazana/core/database.Retained
 func Run(context.Context, string, []string, io.Writer) error
 func SelectedDependencies(github.com/gorazana/core/module/manifest.Manifest, map[string]github.com/gorazana/core/module/manifest.Manifest) []string
-func SingleStoreInspector(string) github.com/gorazana/core/module.StoreInspector
 func SourceCheckOptions(context.Context, string, *github.com/gorazana/core/module/manifest.Manifest) (github.com/gorazana/core/console/moduletools/catalogue.ManifestCheckOptions, []github.com/gorazana/core/console/moduletools/catalogue.Diagnostic)
 func StaleBaseModules(string) ([]string, error)
 func WriteDatabaseDoctorResponse(io.Writer, []github.com/gorazana/core/module.TableObservation, error) error

@@ -7,14 +7,16 @@ import (
 
 	"github.com/goravel/framework/contracts/console"
 	"github.com/goravel/framework/contracts/console/command"
-	"github.com/gorazana/core/facades"
+	"github.com/goravel/framework/contracts/foundation"
 	"github.com/gorazana/core/module"
 	"github.com/gorazana/core/module/manifest"
 )
 
 // ModuleDescribe reads declared manifests from the application's explicit
 // registry or emits its finalized registrations with --observed.
-type ModuleDescribe struct{}
+type ModuleDescribe struct {
+	App foundation.Application
+}
 
 func (*ModuleDescribe) Signature() string { return "module:describe" }
 func (*ModuleDescribe) Description() string {
@@ -26,11 +28,11 @@ func (*ModuleDescribe) Extend() command.Extend {
 		&command.BoolFlag{Name: "observed", Usage: "Print the finalized registry observations as JSON"},
 	}}
 }
-func (*ModuleDescribe) Handle(ctx console.Context) error {
+func (d *ModuleDescribe) Handle(ctx console.Context) error {
 	if len(ctx.Arguments()) > 1 {
 		return fmt.Errorf("usage: module:describe [key] [--json] [--observed]")
 	}
-	registry, err := module.Of(facades.App())
+	registry, err := module.Of(d.App)
 	if err != nil {
 		return err
 	}

@@ -52,6 +52,8 @@ func NewRegistry(...github.com/gorazana/core/module.Module) *github.com/gorazana
 func Of(github.com/goravel/framework/contracts/foundation.Application) (*github.com/gorazana/core/module.Registry, error)
 func ParseRange(string) (github.com/gorazana/core/module.Range, error)
 func ParseVersion(string) (github.com/gorazana/core/module.Version, error)
+func ValidInspectionConnectionName(string) bool
+func ValidInspectionNames([]string) bool
 method *Registry.Contributions(string) []github.com/gorazana/core/kernel/extension.Contribution
 method *Registry.Enabled(context.Context, string) bool
 method *Registry.Err() error

@@ -817,7 +817,7 @@ connection openers. Unlike metadata description, this stage must inspect the
 configured stores. Explicit `diagnostic_driver` metadata selects the supported
 SQLite or PostgreSQL adapter; it does not execute arbitrary `via` callbacks.
 
-Without an inspection owner, `SingleStoreInspector(root)` retains only the
+Without an inspection owner, `inspection.Default()` retains only the
 application root. Inside `InspectTables`, it reads the already initialized
 `facades.Config()`: `database.default` selects the existing connection profile,
 `diagnostic_driver` identifies its adapter, and its prefix maps physical table

@@ -52,7 +52,7 @@ func purgeRegistry(t *testing.T, lock catalogue.Lock, declarations ...manifest.M
 		modules = append(modules, purgeModule(t, m))
 	}
 	r := module.NewRegistry(modules...)
-	database.RetainedData.Add(r.Registrar("core"), catalogue.Retained(lock)...)
+	database.RetainedData.Add(r.Registrar("core"), retainedFromLock(lock)...)
 	return r
 }
 

@@ -177,7 +177,7 @@ func checkPurgeRetained(registry *module.Registry, lock catalogue.Lock, key stri
 		})
 		return out
 	}
-	expected, live := forKey(catalogue.Retained(lock)), forKey(database.RetainedData.All(registry))
+	expected, live := forKey(retainedFromLock(lock)), forKey(database.RetainedData.All(registry))
 	if !slices.EqualFunc(expected, live, func(a, b database.Retained) bool {
 		return a.Module == b.Module && a.Purged == b.Purged && slices.Equal(a.Installation, b.Installation) &&
 			slices.Equal(a.Scoped, b.Scoped) && slices.Equal(a.ScopedMigrations, b.ScopedMigrations)

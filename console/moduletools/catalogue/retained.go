@@ -7,45 +7,11 @@ import (
 	"maps"
 	"slices"
 	"strconv"
-
-	"github.com/gorazana/core/database"
 )
 
 // RetiredSourcePath is the generated composition file that supplies the lock's
 // retained and purged storage to Core through providers.Inputs.
 const RetiredSourcePath = "bootstrap/retired.go"
-
-// Retained converts the lock's retained and purged storage to runtime inputs in
-// module-key order. Table and migration order is preserved, and returned slices
-// are independent of the lock. Names remain in the lock for purge tooling.
-func Retained(lock Lock) []database.Retained {
-	names := func(in []string) []string {
-		if len(in) == 0 {
-			return nil
-		}
-		return slices.Clone(in)
-	}
-	keys := map[string]bool{}
-	for key := range lock.Retired {
-		keys[key] = true
-	}
-	for key := range lock.Purged {
-		keys[key] = true
-	}
-	var out []database.Retained
-	for _, key := range slices.Sorted(maps.Keys(keys)) {
-		if item, ok := lock.Retired[key]; ok {
-			out = append(out, database.Retained{
-				Module: key, Installation: names(item.Tables.Installation), Scoped: names(item.Tables.Tenant),
-				ScopedMigrations: names(item.Migrations.Tenant),
-			})
-		}
-		if item, ok := lock.Purged[key]; ok {
-			out = append(out, database.Retained{Module: key, Scoped: names(item.Tables), Purged: true})
-		}
-	}
-	return out
-}
 
 // RenderRetired returns the exact gofmt-formatted bootstrap/retired.go for a
 // lock. The file is deterministic, so tooling and tests compare bytes. It can
@@ -60,19 +26,33 @@ func RenderRetired(lock Lock) ([]byte, error) {
 	b.WriteString("import \"github.com/gorazana/core/database\"\n\n")
 	b.WriteString("// Retained describes data kept from removed modules and older installed versions.\n")
 	b.WriteString("// Core contributes these records; construction opens no connection or table.\n")
-	retained := Retained(lock)
-	if len(retained) == 0 {
+	if len(lock.Retired)+len(lock.Purged) == 0 {
 		b.WriteString("func Retained() []database.Retained { return nil }\n")
 	} else {
 		b.WriteString("func Retained() []database.Retained {\nreturn []database.Retained{\n")
-		for _, item := range retained {
-			fmt.Fprintf(&b, "{\nModule: %s,\n", strconv.Quote(item.Module))
-			fmt.Fprintf(&b, "Installation: %s,\nScoped: %s,\n", retainedNamesLiteral(item.Installation), retainedNamesLiteral(item.Scoped))
-			fmt.Fprintf(&b, "ScopedMigrations: %s,\n", retainedNamesLiteral(item.ScopedMigrations))
-			if item.Purged {
+		keys := map[string]bool{}
+		for key := range lock.Retired {
+			keys[key] = true
+		}
+		for key := range lock.Purged {
+			keys[key] = true
+		}
+		write := func(key string, installation, scoped, migrations []string, purged bool) {
+			fmt.Fprintf(&b, "{\nModule: %s,\n", strconv.Quote(key))
+			fmt.Fprintf(&b, "Installation: %s,\nScoped: %s,\n", retainedNamesLiteral(installation), retainedNamesLiteral(scoped))
+			fmt.Fprintf(&b, "ScopedMigrations: %s,\n", retainedNamesLiteral(migrations))
+			if purged {
 				b.WriteString("Purged: true,\n")
 			}
 			b.WriteString("},\n")
+		}
+		for _, key := range slices.Sorted(maps.Keys(keys)) {
+			if item, ok := lock.Retired[key]; ok {
+				write(key, item.Tables.Installation, item.Tables.Tenant, item.Migrations.Tenant, false)
+			}
+			if item, ok := lock.Purged[key]; ok {
+				write(key, nil, item.Tables, nil, true)
+			}
 		}
 		b.WriteString("}\n}\n")
 	}

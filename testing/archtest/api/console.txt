@@ -22,6 +22,7 @@ field DevSteps.Colour bool
 field DevSteps.Out io.Writer
 field MakeModule.PublicationDirectories map[string]string
 field ModuleAdd.interruptible github.com/gorazana/core/console.interruptible embedded
+field ModuleDescribe.App github.com/goravel/framework/contracts/foundation.Application
 field ModuleMove.interruptible github.com/gorazana/core/console.interruptible embedded
 field ModuleRemove.interruptible github.com/gorazana/core/console.interruptible embedded
 field ModuleUpdate.interruptible github.com/gorazana/core/console.interruptible embedded
@@ -42,7 +43,7 @@ field-order DevSteps: Out, Colour
 field-order Drain:
 field-order MakeModule: PublicationDirectories
 field-order ModuleAdd: interruptible
-field-order ModuleDescribe:
+field-order ModuleDescribe: App
 field-order ModuleDiff:
 field-order ModuleDocs:
 field-order ModuleMove: interruptible

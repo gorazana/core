@@ -3,11 +3,8 @@ package catalogue
 import (
 	"bytes"
 	"os"
-	"reflect"
 	"strings"
 	"testing"
-
-	"github.com/gorazana/core/database"
 )
 
 func retainedFixture() Lock {
@@ -18,15 +15,8 @@ func retainedFixture() Lock {
 		}, Purged: map[string]PurgedModule{"notes": {PurgedAt: "2026-11-01", Tables: []string{"notes_previous"}}}}
 }
 
-func TestRetainedUsesActualRuntimeStorageShape(t *testing.T) {
+func TestRenderRetiredUsesActualRuntimeStorageShape(t *testing.T) {
 	lock := retainedFixture()
-	want := []database.Retained{
-		{Module: "notes", Installation: []string{"notes_meta"}, Scoped: []string{"notes_parent", "notes_child"}, ScopedMigrations: []string{"parent_history", "child_history"}},
-		{Module: "notes", Scoped: []string{"notes_previous"}, Purged: true},
-	}
-	if got := Retained(lock); !reflect.DeepEqual(got, want) {
-		t.Fatalf("runtime retained records = %#v; want %#v", got, want)
-	}
 	source, err := RenderRetired(lock)
 	if err != nil {
 		t.Fatal(err)
@@ -40,11 +30,6 @@ func TestRetainedUsesActualRuntimeStorageShape(t *testing.T) {
 		if bytes.Contains(source, []byte(obsolete)) {
 			t.Errorf("runtime source copied %q outside the retained storage contract", obsolete)
 		}
-	}
-	got := Retained(lock)
-	got[1].Scoped[0] = "changed"
-	if lock.Purged["notes"].Tables[0] != "notes_previous" {
-		t.Fatal("purged runtime data aliases the persisted record")
 	}
 	if !strings.Contains(string(source), "Module:") {
 		t.Fatal("retained owners were lost")
