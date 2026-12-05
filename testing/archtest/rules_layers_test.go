@@ -52,7 +52,7 @@ func TestLayerRuleCyclesIncludeExternalTests(t *testing.T) {
 	a.checkLayers()
 	assertABFRule(t, a, "A-5", true)
 	b := parseFixture(t, map[string]string{
-		"database/query.go": "package database\n",
+		"database/query.go":   "package database\n",
 		"http/client.go":    "package http\nimport _ \"github.com/gorazana/core/database\"\n",
 	}, true)
 	b.checkLayers()
@@ -118,4 +118,63 @@ func TestLayerRulesRecognizeNestedForbiddenTestingImports(t *testing.T) {
 		a.checkLayers()
 		assertABFRule(t, a, "A-7", true)
 	}
+}
+
+func TestR31CycleAttribution(t *testing.T) {
+	t.Run("same-layer test needs an exact peer", func(t *testing.T) {
+		a := parseFixture(t, map[string]string{
+			"console/routes_test.go": "package console_test\nimport _ \"github.com/gorazana/core/http/pipeline\"\n",
+			"http/pipeline/route.go": "package pipeline\nimport _ \"github.com/gorazana/core/console\"\n",
+		}, true)
+		a.checkLayers()
+		assertABFRule(t, a, "A-5", true)
+		assertABFRule(t, a, "A-1", true)
+		a.findings = nil
+		a.layers.Peers["console"] = []string{"http/pipeline"}
+		a.checkLayers()
+		assertABFRule(t, a, "A-5", false)
+		assertABFRule(t, a, "A-1", true)
+	})
+	t.Run("unclassified package remains visible", func(t *testing.T) {
+		a := parseFixture(t, map[string]string{
+			"unclassified/value.go": "package unclassified\nimport _ \"github.com/gorazana/core/database\"\n",
+			"database/value.go":     "package database\nimport _ \"github.com/gorazana/core/unclassified\"\n",
+		}, true)
+		a.checkLayers()
+		assertABFRule(t, a, "A-5", true)
+	})
+	t.Run("downward occurrence is not blamed for production upward edge", func(t *testing.T) {
+		a := parseFixture(t, map[string]string{
+			"database/query.go":   "package database\nimport _ \"github.com/gorazana/core/http\"\n",
+			"http/client.go":      "package http\nimport _ \"github.com/gorazana/core/database\"\n",
+			"http/client_test.go": "package http_test\nimport _ \"github.com/gorazana/core/database\"\n",
+		}, true)
+		a.checkLayers()
+		assertABFRule(t, a, "A-1", true)
+		assertABFRule(t, a, "A-5", false)
+	})
+	t.Run("test-support directions do not hide production imports", func(t *testing.T) {
+		a := parseFixture(t, map[string]string{
+			"http/client_test.go":     "package http_test\nimport _ \"github.com/gorazana/core/testing/bench\"\n",
+			"testing/bench/client.go": "package bench\nimport _ \"github.com/gorazana/core/http\"\n",
+		}, true)
+		a.checkLayers()
+		assertABFRule(t, a, "A-5", false)
+		assertABFRule(t, a, "A-7", false)
+		b := parseFixture(t, map[string]string{
+			"http/client.go":          "package http\nimport _ \"github.com/gorazana/core/testing/bench\"\n",
+			"testing/bench/client.go": "package bench\nimport _ \"github.com/gorazana/core/http\"\n",
+		}, true)
+		b.checkLayers()
+		assertABFRule(t, b, "A-7", true)
+	})
+	t.Run("tooling direction and runtime boundary", func(t *testing.T) {
+		a := parseFixture(t, map[string]string{
+			"internal/build/build.go": "package build\nimport _ \"github.com/gorazana/core/module\"\n",
+			"module/value.go":        "package module\nimport _ \"github.com/gorazana/core/internal/build\"\n",
+		}, true)
+		a.checkLayers()
+		assertABFRule(t, a, "A-6", true)
+		assertABFRule(t, a, "A-5", false)
+	})
 }
