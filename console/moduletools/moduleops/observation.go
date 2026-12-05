@@ -52,17 +52,16 @@ func completeCapture(ctx context.Context, tools Toolchain, s *session, lock cata
 	if newlyInstalled {
 		apply = append(apply, "--installed="+strings.Join(keys, ","))
 	}
-	next := [][]string{{"migrate"}, apply, {"tenant:migrate", "--all"}}
+	next := [][]string{{"migrate"}, apply}
+	if newlyInstalled {
+		next = append(next, []string{"db:seed"})
+	}
+	next = append(next, []string{"tenant:migrate", "--all"})
 	for _, m := range declarations {
 		if old, ok := history[m.Key]; ok {
 			lock.Retired[m.Key] = old
 		}
 		lock.UpdateLeftovers(m, lock.Modules[m.Key].Observed)
-		for _, seeder := range facts[m.Key].Seeders {
-			if newlyInstalled && strings.HasSuffix(seeder, "DatabaseSeeder") {
-				next = append(next, []string{"db:seed", "--seeder=" + seeder})
-			}
-		}
 	}
 	if err := writeLifecycle(s, lock); err != nil {
 		return nil, err

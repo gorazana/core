@@ -119,9 +119,19 @@ func TestAddPublishesOnlyExplicitPackagesAsWritableSources(t *testing.T) {
 	if first := indexCall(f.calls, "go run . artisan modules:apply --installed="); first < 0 || first <= indexCall(f.calls, "go run . artisan migrate") {
 		t.Fatalf("first install lifecycle missing or out of order: %v", f.calls)
 	}
+	firstApply := indexCall(f.calls, "go run . artisan modules:apply --installed=")
+	firstSeed := indexCall(f.calls, "go run . artisan db:seed")
+	if firstApply < 0 || firstSeed != firstApply+1 {
+		t.Fatalf("fresh apply/seed order: %v", f.calls)
+	}
+	f.calls = nil
 	if err := Add(f.options(), []string{"tenancy"}); err != nil {
 		t.Fatalf("repeated add: %v", err)
 	}
+	if indexCall(f.calls, "go run . artisan db:seed") >= 0 {
+		t.Fatalf("ordinary update reseeded roles: %v", f.calls)
+	}
+
 	source, _ = os.ReadFile(filepath.Join(f.app, "bootstrap/modules.go"))
 	activated, _ = ReadComposition(source)
 	if len(activated) != 2 {

@@ -242,6 +242,13 @@ func Add(options Options, inputs []string) error {
 		if err := m.command("Applying module lifecycle", apply[0], apply[1:]...); err != nil {
 			return true, fmt.Errorf("packages installed; module lifecycle failed: %w; resume with %s", err, strings.Join(apply, " "))
 		}
+		// Fresh installation is the explicit role/account seed boundary.
+		// Replacing an already installed package never regrants permissions.
+		if len(newlyInstalled) > 0 {
+			if err := m.command("Seeding installation roles and accounts", "go", "run", ".", "artisan", "db:seed"); err != nil {
+				return true, fmt.Errorf("packages installed; seeding failed: %w; resume with go run . artisan db:seed", err)
+			}
+		}
 		fmt.Fprintln(m.output, "Packages installed.")
 		return true, nil
 	})

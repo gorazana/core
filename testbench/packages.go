@@ -281,6 +281,11 @@ func addPackages(app string, dirs []string, execute executor) (err error) {
 	if err := run(execute, app, apply[0], apply[1:]...); err != nil {
 		return err
 	}
+	if len(newlyInstalled) > 0 {
+		if err := run(execute, app, "go", "run", ".", "artisan", "db:seed"); err != nil {
+			return err
+		}
+	}
 	if tenantFixture {
 		return run(execute, app, "go", "run", ".", "artisan", "testbench:migrate")
 	}
