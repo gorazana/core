@@ -183,6 +183,9 @@ func RequireInstalledIdentity(root string, key string, item catalogue.LockedModu
 	if record.ModulePath == "" || record.Group != item.Group || item.Version == "" {
 		return fmt.Errorf("%s has no matching installed source identity", key)
 	}
+	if item.Files != nil && !maps.Equal(item.Files, sourceHashes(record.Files)) {
+		return fmt.Errorf("%s recorded source hashes disagree with package ownership", key)
+	}
 	if item.Origin == "local" && item.Source.URL != "" && item.Source.URL != "https://"+record.ModulePath {
 		return fmt.Errorf("%s recorded source path differs from %s", key, record.ModulePath)
 	}

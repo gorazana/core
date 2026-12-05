@@ -19,8 +19,11 @@ func (e goEnvironment) selection(ctx context.Context, root, app string) (map[str
 	if err := gomodule.CheckImportPath(app); err != nil {
 		return nil, err
 	}
-	ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
-	defer cancel()
+	// Compiling the application's real configuration may require an entire
+	// cold Go dependency graph. Like the other build stages, compilation is
+	// cancellable through the operation context, not an arbitrary short wall
+	// clock deadline. Only the already-built configuration evaluator has a
+	// separate execution bound.
 	work, err := os.MkdirTemp("", "gorazana-upgrade-selection-")
 	if err != nil {
 		return nil, err
@@ -69,12 +72,20 @@ func main(){
 	e.child(cmd)
 	cmd.Env = append(cmd.Env, "GOTOOLCHAIN=local")
 	if err := cmd.Run(); err != nil {
+		if ctx.Err() != nil {
+			return nil, fmt.Errorf("configuration-only build cancelled: %w", ctx.Err())
+		}
 		return nil, fmt.Errorf("read application capability selection (configuration-only build): %w", err)
 	}
-	cmd = clioutput.CommandContext(ctx, executable)
+	evaluate, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	cmd = clioutput.CommandContext(evaluate, executable)
 	cmd.Dir = work
 	output, err := cmd.Output()
 	if err != nil {
+		if evaluate.Err() != nil {
+			return nil, fmt.Errorf("configuration evaluation: %w", evaluate.Err())
+		}
 		return nil, fmt.Errorf("read application capability selection (configuration only): %w", err)
 	}
 	var result map[string]string

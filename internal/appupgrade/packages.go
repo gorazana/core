@@ -22,8 +22,8 @@ import (
 )
 
 type plannedPackage struct {
-	key, modulePath, name string
-	manifest              manifest.Manifest
+	key, modulePath, name, goVersion string
+	manifest                         manifest.Manifest
 }
 
 type packageUpgradePlan struct {
@@ -140,8 +140,9 @@ func planPackageUpgrade(ctx context.Context, root string, lock catalogue.Lock, c
 			declaration = candidate.Manifest
 			plan.replacements = append(plan.replacements, candidate)
 			record.Name = candidate.Name
+			record.Version = candidate.Version
 		}
-		plan.installed = append(plan.installed, plannedPackage{key: key, modulePath: packagePath, name: record.Name, manifest: declaration})
+		plan.installed = append(plan.installed, plannedPackage{key: key, modulePath: packagePath, name: record.Name, goVersion: record.Version, manifest: declaration})
 		manifests = append(manifests, declaration)
 	}
 	if len(blockers) != 0 {
@@ -214,15 +215,20 @@ func (p packageUpgradePlan) goRequirements() []string {
 // Module versions are independent from transport versions; exact chosen Go
 // requirements must survive MVS rather than silently selecting other sources.
 func (p packageUpgradePlan) verifyRequirements(root string) error {
-	if len(p.replacements) == 0 {
+	if len(p.installed) == 0 {
 		return nil
 	}
 	raw, err := read(root, "go.mod")
 	if err != nil {
 		return err
 	}
-	for _, pkg := range p.replacements {
-		if err := verifyPackageRequirement(raw.data, pkg.ModulePath, pkg.Version); err != nil {
+	for _, pkg := range p.installed {
+		// Linked checkouts are verified by the inventory; an unowned local
+		// descriptor has no independently recorded Go release.
+		if pkg.goVersion == "" {
+			continue
+		}
+		if err := verifyPackageRequirement(raw.data, pkg.modulePath, pkg.goVersion); err != nil {
 			return err
 		}
 	}
