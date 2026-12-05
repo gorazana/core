@@ -3,1614 +3,234 @@
     "rule": "A-5",
     "path": "authz/failures_test.go",
     "symbol": "imports",
-    "detail": "top-level import participates in cycle: authz -\u003e contracts"
+    "detail": "top-level import participates in cycle: authz -> database"
   },
   {
     "rule": "A-5",
     "path": "authz/failures_test.go",
     "symbol": "imports",
-    "detail": "top-level import participates in cycle: authz -\u003e database"
-  },
-  {
-    "rule": "A-5",
-    "path": "authz/failures_test.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: authz -\u003e http"
-  },
-  {
-    "rule": "A-5",
-    "path": "authz/permission_registration_test.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: authz -\u003e contracts"
+    "detail": "top-level import participates in cycle: authz -> http"
   },
   {
     "rule": "A-5",
     "path": "authz/permissions.go",
     "symbol": "imports",
-    "detail": "top-level import participates in cycle: authz -\u003e contracts"
+    "detail": "top-level import participates in cycle: authz -> database"
   },
   {
     "rule": "A-5",
     "path": "authz/permissions.go",
     "symbol": "imports",
-    "detail": "top-level import participates in cycle: authz -\u003e database"
-  },
-  {
-    "rule": "A-5",
-    "path": "authz/permissions.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: authz -\u003e facades"
-  },
-  {
-    "rule": "A-5",
-    "path": "authz/permissions.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: authz -\u003e http"
-  },
-  {
-    "rule": "A-5",
-    "path": "authz/permissions.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: authz -\u003e module"
-  },
-  {
-    "rule": "A-5",
-    "path": "authz/permissions_test.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: authz -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "authz/permissionset/actor_test.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: authz -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "authz/permissionset/peek_test.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: authz -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "authz/permissionset/permissionset.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: authz -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "authz/permissionset/permissionset_test.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: authz -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "authz/provider_catalogue_test.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: authz -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "authz/prune_permissions.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: authz -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "authz/prune_permissions.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: authz -\u003e facades"
-  },
-  {
-    "rule": "A-5",
-    "path": "authz/seed_permissions.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: authz -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "authz/seed_permissions.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: authz -\u003e facades"
-  },
-  {
-    "rule": "A-5",
-    "path": "authz/seed_permissions_test.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: authz -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "brand/setting.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: brand -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "brand/tokens_test.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: brand -\u003e contracts"
+    "detail": "top-level import participates in cycle: authz -> http"
   },
   {
     "rule": "A-5",
     "path": "console/moduletools/catalogue/lock.go",
     "symbol": "imports",
-    "detail": "top-level import participates in cycle: console -\u003e internal"
+    "detail": "top-level import participates in cycle: console -> internal"
   },
   {
     "rule": "A-5",
     "path": "console/moduletools/catalogue/manifest.go",
     "symbol": "imports",
-    "detail": "top-level import participates in cycle: console -\u003e internal"
+    "detail": "top-level import participates in cycle: console -> internal"
   },
   {
     "rule": "A-5",
     "path": "console/moduletools/moduleops/merge.go",
     "symbol": "imports",
-    "detail": "top-level import participates in cycle: console -\u003e internal"
-  },
-  {
-    "rule": "A-5",
-    "path": "contracts/workspace.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: contracts -\u003e workspace"
-  },
-  {
-    "rule": "A-5",
-    "path": "database/acquire.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: database -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "database/acquire_test.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: database -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "database/availability.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: database -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "database/availability_test.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: database -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "database/migrations/20261107020000_create_sessions_table.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: database -\u003e facades"
-  },
-  {
-    "rule": "A-5",
-    "path": "database/migrations/20261116000100_enable_sqlite_wal.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: database -\u003e facades"
-  },
-  {
-    "rule": "A-5",
-    "path": "database/orm.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: database -\u003e requestcontext"
-  },
-  {
-    "rule": "A-5",
-    "path": "database/orm_test.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: database -\u003e requestcontext"
-  },
-  {
-    "rule": "A-5",
-    "path": "database/owned.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: database -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "database/owned_test.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: database -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "database/tenant.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: database -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "facades/orm.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: facades -\u003e database"
-  },
-  {
-    "rule": "A-5",
-    "path": "facades/tenant.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: facades -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "facades/tenant.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: facades -\u003e database"
-  },
-  {
-    "rule": "A-5",
-    "path": "facades/tenant.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: facades -\u003e requestcontext"
-  },
-  {
-    "rule": "A-5",
-    "path": "facades/tenant.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: facades -\u003e requestmemo"
-  },
-  {
-    "rule": "A-5",
-    "path": "facades/tenant_test.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: facades -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "facades/tenant_test.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: facades -\u003e requestmemo"
-  },
-  {
-    "rule": "A-5",
-    "path": "http/api_error_test.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e contracts"
+    "detail": "top-level import participates in cycle: console -> internal"
   },
   {
     "rule": "A-5",
     "path": "http/app.go",
     "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e brand"
-  },
-  {
-    "rule": "A-5",
-    "path": "http/app.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "http/app.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e facades"
-  },
-  {
-    "rule": "A-5",
-    "path": "http/app.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e settings"
-  },
-  {
-    "rule": "A-5",
-    "path": "http/app_label_test.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "http/app_test.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e brand"
-  },
-  {
-    "rule": "A-5",
-    "path": "http/app_test.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e contracts"
+    "detail": "top-level import participates in cycle: http -> facades"
   },
   {
     "rule": "A-5",
     "path": "http/audit.go",
     "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e authz"
-  },
-  {
-    "rule": "A-5",
-    "path": "http/audit.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "http/audit.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e database"
-  },
-  {
-    "rule": "A-5",
-    "path": "http/audit.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e facades"
-  },
-  {
-    "rule": "A-5",
-    "path": "http/audit.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e requestmemo"
-  },
-  {
-    "rule": "A-5",
-    "path": "http/availability.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "http/availability.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e database"
-  },
-  {
-    "rule": "A-5",
-    "path": "http/availability_test.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "http/availability_test.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e database"
+    "detail": "top-level import participates in cycle: http -> facades"
   },
   {
     "rule": "A-5",
     "path": "http/bearer.go",
     "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "http/bearer.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e facades"
-  },
-  {
-    "rule": "A-5",
-    "path": "http/bearer.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e module"
-  },
-  {
-    "rule": "A-5",
-    "path": "http/bearer_middleware_test.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "http/bearer_middleware_test.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e module"
-  },
-  {
-    "rule": "A-5",
-    "path": "http/brand_icons.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e module"
+    "detail": "top-level import participates in cycle: http -> facades"
   },
   {
     "rule": "A-5",
     "path": "http/calendar_setup.go",
     "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "http/calendar_setup.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e facades"
-  },
-  {
-    "rule": "A-5",
-    "path": "http/client_routes.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e module"
-  },
-  {
-    "rule": "A-5",
-    "path": "http/client_routes_test.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e module"
-  },
-  {
-    "rule": "A-5",
-    "path": "http/crumbs_test.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "http/crumbs_test.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e workspace"
-  },
-  {
-    "rule": "A-5",
-    "path": "http/entitlements.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e module"
+    "detail": "top-level import participates in cycle: http -> facades"
   },
   {
     "rule": "A-5",
     "path": "http/featuretest/browser.go",
     "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "http/featuretest/browser.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e database"
-  },
-  {
-    "rule": "A-5",
-    "path": "http/featuretest/browser.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e facades"
-  },
-  {
-    "rule": "A-5",
-    "path": "http/featuretest/browser.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e module"
-  },
-  {
-    "rule": "A-5",
-    "path": "http/featuretest/client.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e database"
+    "detail": "top-level import participates in cycle: http -> facades"
   },
   {
     "rule": "A-5",
     "path": "http/featuretest/vite.go",
     "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e facades"
+    "detail": "top-level import participates in cycle: http -> facades"
   },
   {
     "rule": "A-5",
     "path": "http/frontend.go",
     "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e facades"
+    "detail": "top-level import participates in cycle: http -> facades"
   },
   {
     "rule": "A-5",
     "path": "http/i18n.go",
     "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "http/i18n.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e facades"
-  },
-  {
-    "rule": "A-5",
-    "path": "http/i18n.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e workspace"
+    "detail": "top-level import participates in cycle: http -> facades"
   },
   {
     "rule": "A-5",
     "path": "http/i18n_catalogues.go",
     "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "http/i18n_catalogues.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e facades"
-  },
-  {
-    "rule": "A-5",
-    "path": "http/i18n_catalogues.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e module"
-  },
-  {
-    "rule": "A-5",
-    "path": "http/i18n_catalogues_test.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "http/i18n_catalogues_test.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e module"
+    "detail": "top-level import participates in cycle: http -> facades"
   },
   {
     "rule": "A-5",
     "path": "http/identity.go",
     "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "http/identity.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e database"
-  },
-  {
-    "rule": "A-5",
-    "path": "http/identity.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e facades"
-  },
-  {
-    "rule": "A-5",
-    "path": "http/inertia.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "http/inertia.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e workspace"
-  },
-  {
-    "rule": "A-5",
-    "path": "http/inertia.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e workspace"
-  },
-  {
-    "rule": "A-5",
-    "path": "http/inertia.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e workspace"
-  },
-  {
-    "rule": "A-5",
-    "path": "http/inertia_test.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "http/inertia_test.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e workspace"
-  },
-  {
-    "rule": "A-5",
-    "path": "http/inertia_test.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e workspace"
-  },
-  {
-    "rule": "A-5",
-    "path": "http/inertia_test.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e workspace"
+    "detail": "top-level import participates in cycle: http -> facades"
   },
   {
     "rule": "A-5",
     "path": "http/labels.go",
     "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "http/labels.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e facades"
+    "detail": "top-level import participates in cycle: http -> facades"
   },
   {
     "rule": "A-5",
     "path": "http/log.go",
     "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "http/log.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e facades"
-  },
-  {
-    "rule": "A-5",
-    "path": "http/log_test.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e contracts"
+    "detail": "top-level import participates in cycle: http -> facades"
   },
   {
     "rule": "A-5",
     "path": "http/navigation.go",
     "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "http/navigation.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e facades"
-  },
-  {
-    "rule": "A-5",
-    "path": "http/permission_cache_test.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e authz"
-  },
-  {
-    "rule": "A-5",
-    "path": "http/pipeline/pipeline.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e module"
-  },
-  {
-    "rule": "A-5",
-    "path": "http/pipeline/pipeline_test.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e module"
+    "detail": "top-level import participates in cycle: http -> facades"
   },
   {
     "rule": "A-5",
     "path": "http/public.go",
     "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e facades"
+    "detail": "top-level import participates in cycle: http -> facades"
   },
   {
     "rule": "A-5",
     "path": "http/public_form.go",
     "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "http/public_form.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e facades"
-  },
-  {
-    "rule": "A-5",
-    "path": "http/public_form_test.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "http/public_test.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e contracts"
+    "detail": "top-level import participates in cycle: http -> facades"
   },
   {
     "rule": "A-5",
     "path": "http/queryaudit.go",
     "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e database"
-  },
-  {
-    "rule": "A-5",
-    "path": "http/queryaudit.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e facades"
+    "detail": "top-level import participates in cycle: http -> facades"
   },
   {
     "rule": "A-5",
     "path": "http/register.go",
     "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "http/register.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e facades"
-  },
-  {
-    "rule": "A-5",
-    "path": "http/request_memo_test.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e requestmemo"
-  },
-  {
-    "rule": "A-5",
-    "path": "http/response.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e contracts"
+    "detail": "top-level import participates in cycle: http -> facades"
   },
   {
     "rule": "A-5",
     "path": "http/security.go",
     "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e facades"
+    "detail": "top-level import participates in cycle: http -> facades"
   },
   {
     "rule": "A-5",
     "path": "http/security_test.go",
     "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e facades"
-  },
-  {
-    "rule": "A-5",
-    "path": "http/server/failure.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "http/server/failure_test.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e contracts"
+    "detail": "top-level import participates in cycle: http -> facades"
   },
   {
     "rule": "A-5",
     "path": "http/static.go",
     "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e facades"
+    "detail": "top-level import participates in cycle: http -> facades"
   },
   {
     "rule": "A-5",
     "path": "http/support.go",
     "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "http/support.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e facades"
+    "detail": "top-level import participates in cycle: http -> facades"
   },
   {
     "rule": "A-5",
     "path": "http/workspace.go",
     "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "http/workspace.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e database"
-  },
-  {
-    "rule": "A-5",
-    "path": "http/workspace.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e facades"
-  },
-  {
-    "rule": "A-5",
-    "path": "http/workspace.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e module"
-  },
-  {
-    "rule": "A-5",
-    "path": "http/workspace.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e workspace"
-  },
-  {
-    "rule": "A-5",
-    "path": "http/workspace.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e workspace"
-  },
-  {
-    "rule": "A-5",
-    "path": "http/workspace.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e workspace"
-  },
-  {
-    "rule": "A-5",
-    "path": "http/workspace_counter.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "http/workspace_counter.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e workspace"
-  },
-  {
-    "rule": "A-5",
-    "path": "http/workspace_counter_test.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "http/workspace_counter_test.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e workspace"
-  },
-  {
-    "rule": "A-5",
-    "path": "http/workspace_counter_test.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e workspace"
-  },
-  {
-    "rule": "A-5",
-    "path": "http/workspace_tenants_test.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: http -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "installer/installer.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: installer -\u003e console"
-  },
-  {
-    "rule": "A-5",
-    "path": "installer/installer.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: installer -\u003e internal"
-  },
-  {
-    "rule": "A-5",
-    "path": "installer/installer.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: installer -\u003e internal"
-  },
-  {
-    "rule": "A-5",
-    "path": "installer/publication_test.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: installer -\u003e console"
-  },
-  {
-    "rule": "A-5",
-    "path": "installer/publication_test.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: installer -\u003e internal"
-  },
-  {
-    "rule": "A-5",
-    "path": "internal/appinit/assets.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: internal -\u003e installer"
-  },
-  {
-    "rule": "A-5",
-    "path": "internal/appinit/storage.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: internal -\u003e console"
-  },
-  {
-    "rule": "A-5",
-    "path": "internal/apppackages/manager.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: internal -\u003e console"
-  },
-  {
-    "rule": "A-5",
-    "path": "internal/apppackages/manager_reactivation_test.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: internal -\u003e console"
-  },
-  {
-    "rule": "A-5",
-    "path": "internal/apppackages/manager_test.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: internal -\u003e console"
-  },
-  {
-    "rule": "A-5",
-    "path": "internal/apppackages/package.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: internal -\u003e console"
-  },
-  {
-    "rule": "A-5",
-    "path": "internal/apppackages/package_manifest.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: internal -\u003e console"
-  },
-  {
-    "rule": "A-5",
-    "path": "internal/apppackages/package_manifest_test.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: internal -\u003e console"
-  },
-  {
-    "rule": "A-5",
-    "path": "internal/apppackages/profile_test.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: internal -\u003e profiles"
-  },
-  {
-    "rule": "A-5",
-    "path": "internal/apppackages/retired.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: internal -\u003e console"
-  },
-  {
-    "rule": "A-5",
-    "path": "internal/apppackages/retired_test.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: internal -\u003e console"
-  },
-  {
-    "rule": "A-5",
-    "path": "internal/apppackages/security_order_test.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: internal -\u003e console"
-  },
-  {
-    "rule": "A-5",
-    "path": "internal/apppackages/selected_dependencies_test.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: internal -\u003e console"
-  },
-  {
-    "rule": "A-5",
-    "path": "internal/apppackages/spec.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: internal -\u003e console"
-  },
-  {
-    "rule": "A-5",
-    "path": "internal/apppackages/state.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: internal -\u003e console"
-  },
-  {
-    "rule": "A-5",
-    "path": "internal/apppackages/target_files.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: internal -\u003e console"
-  },
-  {
-    "rule": "A-5",
-    "path": "internal/apppackages/target_files_test.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: internal -\u003e console"
-  },
-  {
-    "rule": "A-5",
-    "path": "internal/apppackages/target_references.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: internal -\u003e console"
-  },
-  {
-    "rule": "A-5",
-    "path": "internal/appui/install.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: internal -\u003e console"
-  },
-  {
-    "rule": "A-5",
-    "path": "internal/appui/install_test.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: internal -\u003e console"
-  },
-  {
-    "rule": "A-5",
-    "path": "internal/appupgrade/upgrade.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: internal -\u003e console"
-  },
-  {
-    "rule": "A-5",
-    "path": "internal/appupgrade/upgrade_test.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: internal -\u003e console"
-  },
-  {
-    "rule": "A-5",
-    "path": "module/accounts.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: module -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "module/accounts.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: module -\u003e facades"
-  },
-  {
-    "rule": "A-5",
-    "path": "module/accounts_test.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: module -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "module/api_operations.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: module -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "module/area_registries.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: module -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "module/area_registries.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: module -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "module/area_registries.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: module -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "module/area_registries.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: module -\u003e facades"
-  },
-  {
-    "rule": "A-5",
-    "path": "module/area_registries_test.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: module -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "module/area_registries_test.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: module -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "module/area_registries_test.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: module -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "module/catalogue.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: module -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "module/catalogue_test.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: module -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "module/core_metadata.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: module -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "module/core_metadata.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: module -\u003e workspace"
-  },
-  {
-    "rule": "A-5",
-    "path": "module/definition.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: module -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "module/dependencies_test.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: module -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "module/entitlements.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: module -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "module/entitlements.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: module -\u003e facades"
-  },
-  {
-    "rule": "A-5",
-    "path": "module/entitlements_test.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: module -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "module/help.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: module -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "module/help_test.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: module -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "module/module.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: module -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "module/module.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: module -\u003e facades"
-  },
-  {
-    "rule": "A-5",
-    "path": "module/ownership.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: module -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "module/ownership_policy_test.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: module -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "module/ownership_test.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: module -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "module/permission_lookup.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: module -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "module/permission_lookup_test.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: module -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "module/purge.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: module -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "module/purge_test.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: module -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "module/registered_names_test.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: module -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "module/registry.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: module -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "module/registry.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: module -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "module/registry.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: module -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "module/registry_test.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: module -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "module/retired_test.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: module -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "module/role_presets.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: module -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "module/role_presets_test.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: module -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "module/rules_fields.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: module -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "module/rules_fields_test.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: module -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "module/runtime_test.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: module -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "module/ui_descriptions.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: module -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "module/ui_descriptions_test.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: module -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "profiles/profiles_test.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: profiles -\u003e internal"
-  },
-  {
-    "rule": "A-5",
-    "path": "requestcontext/memo_test.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: requestcontext -\u003e requestmemo"
-  },
-  {
-    "rule": "A-5",
-    "path": "requestcontext/requestcontext_test.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: requestcontext -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "requestmemo/requestmemo.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: requestmemo -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "requestmemo/requestmemo_test.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: requestmemo -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "settings/settings.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: settings -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "settings/settings.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: settings -\u003e facades"
-  },
-  {
-    "rule": "A-5",
-    "path": "workspace/catalogue.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: workspace -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "workspace/compare.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: workspace -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "workspace/compare_test.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: workspace -\u003e contracts"
+    "detail": "top-level import participates in cycle: http -> facades"
   },
   {
     "rule": "A-5",
     "path": "workspace/database/entities/workspace.go",
     "symbol": "imports",
-    "detail": "top-level import participates in cycle: workspace -\u003e database"
+    "detail": "top-level import participates in cycle: workspace -> database"
   },
   {
     "rule": "A-5",
     "path": "workspace/database/mappers/workspace.go",
     "symbol": "imports",
-    "detail": "top-level import participates in cycle: workspace -\u003e database"
-  },
-  {
-    "rule": "A-5",
-    "path": "workspace/database/migrations/20261108010000_create_workspace_preferences_tables.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: workspace -\u003e facades"
-  },
-  {
-    "rule": "A-5",
-    "path": "workspace/database/migrations/20261112000000_create_workspace_settings_table.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: workspace -\u003e facades"
+    "detail": "top-level import participates in cycle: workspace -> database"
   },
   {
     "rule": "A-5",
     "path": "workspace/database/migrations/20261130000100_detach_workspace_accounts.go",
     "symbol": "imports",
-    "detail": "top-level import participates in cycle: workspace -\u003e database"
-  },
-  {
-    "rule": "A-5",
-    "path": "workspace/database/migrations/20261130000100_detach_workspace_accounts.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: workspace -\u003e facades"
+    "detail": "top-level import participates in cycle: workspace -> database"
   },
   {
     "rule": "A-5",
     "path": "workspace/database/migrations/tenant/detach_accounts.go",
     "symbol": "imports",
-    "detail": "top-level import participates in cycle: workspace -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "workspace/database/migrations/tenant/detach_accounts.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: workspace -\u003e database"
-  },
-  {
-    "rule": "A-5",
-    "path": "workspace/database/migrations/tenant/workspace.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: workspace -\u003e contracts"
+    "detail": "top-level import participates in cycle: workspace -> database"
   },
   {
     "rule": "A-5",
     "path": "workspace/database/repositories/member_workspace_preferences.go",
     "symbol": "imports",
-    "detail": "top-level import participates in cycle: workspace -\u003e database"
-  },
-  {
-    "rule": "A-5",
-    "path": "workspace/database/repositories/member_workspace_preferences.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: workspace -\u003e facades"
+    "detail": "top-level import participates in cycle: workspace -> database"
   },
   {
     "rule": "A-5",
     "path": "workspace/database/repositories/pin_preferences.go",
     "symbol": "imports",
-    "detail": "top-level import participates in cycle: workspace -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "workspace/database/repositories/pin_preferences.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: workspace -\u003e database"
-  },
-  {
-    "rule": "A-5",
-    "path": "workspace/database/repositories/pin_preferences.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: workspace -\u003e facades"
-  },
-  {
-    "rule": "A-5",
-    "path": "workspace/database/repositories/pin_preferences.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: workspace -\u003e requestmemo"
-  },
-  {
-    "rule": "A-5",
-    "path": "workspace/database/repositories/pin_preferences_test.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: workspace -\u003e contracts"
+    "detail": "top-level import participates in cycle: workspace -> database"
   },
   {
     "rule": "A-5",
     "path": "workspace/database/repositories/purge.go",
     "symbol": "imports",
-    "detail": "top-level import participates in cycle: workspace -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "workspace/database/repositories/purge.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: workspace -\u003e database"
-  },
-  {
-    "rule": "A-5",
-    "path": "workspace/database/repositories/purge.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: workspace -\u003e facades"
+    "detail": "top-level import participates in cycle: workspace -> database"
   },
   {
     "rule": "A-5",
     "path": "workspace/database/repositories/settings_each_test.go",
     "symbol": "imports",
-    "detail": "top-level import participates in cycle: workspace -\u003e database"
+    "detail": "top-level import participates in cycle: workspace -> database"
   },
   {
     "rule": "A-5",
     "path": "workspace/database/repositories/upsert_test.go",
     "symbol": "imports",
-    "detail": "top-level import participates in cycle: workspace -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "workspace/database/repositories/upsert_test.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: workspace -\u003e database"
+    "detail": "top-level import participates in cycle: workspace -> database"
   },
   {
     "rule": "A-5",
     "path": "workspace/database/repositories/workspace_preferences.go",
     "symbol": "imports",
-    "detail": "top-level import participates in cycle: workspace -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "workspace/database/repositories/workspace_preferences.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: workspace -\u003e database"
-  },
-  {
-    "rule": "A-5",
-    "path": "workspace/database/repositories/workspace_preferences.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: workspace -\u003e facades"
-  },
-  {
-    "rule": "A-5",
-    "path": "workspace/database/repositories/workspace_preferences.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: workspace -\u003e requestmemo"
-  },
-  {
-    "rule": "A-5",
-    "path": "workspace/http/controllers/workspace_controller.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: workspace -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "workspace/http/controllers/workspace_controller.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: workspace -\u003e facades"
-  },
-  {
-    "rule": "A-5",
-    "path": "workspace/http/controllers/workspace_controller.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: workspace -\u003e http"
-  },
-  {
-    "rule": "A-5",
-    "path": "workspace/providers/help.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: workspace -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "workspace/providers/help.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: workspace -\u003e module"
-  },
-  {
-    "rule": "A-5",
-    "path": "workspace/providers/help_checks.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: workspace -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "workspace/providers/help_checks.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: workspace -\u003e facades"
-  },
-  {
-    "rule": "A-5",
-    "path": "workspace/providers/help_test.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: workspace -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "workspace/providers/provider.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: workspace -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "workspace/providers/provider.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: workspace -\u003e module"
-  },
-  {
-    "rule": "A-5",
-    "path": "workspace/providers/routes.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: workspace -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "workspace/providers/routes.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: workspace -\u003e facades"
-  },
-  {
-    "rule": "A-5",
-    "path": "workspace/providers/routes.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: workspace -\u003e http"
-  },
-  {
-    "rule": "A-5",
-    "path": "workspace/registry.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: workspace -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "workspace/registry_guard_test.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: workspace -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "workspace/registry_test.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: workspace -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "workspace/usecases/default_pins_test.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: workspace -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "workspace/usecases/setup_tiles_test.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: workspace -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "workspace/usecases/workspace.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: workspace -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "workspace/usecases/workspace_test.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: workspace -\u003e contracts"
-  },
-  {
-    "rule": "A-5",
-    "path": "workspace/workspacetest/apps.go",
-    "symbol": "imports",
-    "detail": "top-level import participates in cycle: workspace -\u003e contracts"
+    "detail": "top-level import participates in cycle: workspace -> database"
   }
 ]
