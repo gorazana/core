@@ -24,6 +24,7 @@ Implementing lanes: **B4** registry, runtime and the defender, tenancy and nativ
 | R25 | Generated output of a linked package | C3 |
 | R26 | G-2 inside one unreleased cohort | C3 |
 | R27 | Remaining ledger items | see each item |
+| R33 | Core's own permissions: catalogue rows, Gate abilities, existing Home grants | C5 (core), B5 (defender) |
 | R32 | Follow-up rulings: application-bound permission pruning, tenancy's workspace app key | C5 (core), B5 (defender, tenancy) |
 | R31 | The 53 layer findings of the step-5 candidate: peers, relocations, test-support layers, A-5 attribution | C4 |
 | R30 | Module order: only required capabilities create ordering edges | B5 (planner), C4 (paired acceptance) |
@@ -689,6 +690,75 @@ A package's own contract that other packages may require must be in `provides`; 
 Ledger 1 (ADR-21); 2 (R15); 11 (R14); 12 (R18); 13 (R16); 14 (R13); 15 (R22, R23); 18 (R19); 19 (R20); 20 (R26); 6 (R24).
 
 ---
+
+## R33 — Core's own permissions (PR #54 comments 7442992799, 7443374085) — C5 (core), B5 (defender)
+
+**Finding.** On the composed cohort, sign-in works and `/dashboard` is 403 because `core.home.view` is declared by core but has no catalogue row, no grant and no Gate ability. Until step 14 every module that declares permissions does two things itself: it seeds its own catalogue rows (`authz.SeedPermissions(owner, …)`, owner-checked) and registers its own Gate abilities (`authz.RegisterPermissions`). Core declares a permission now (`core.home.view` replaced defender's `access.dashboard.view` as the Home check) and does neither. That is the whole defect.
+
+**Decision.** Core does for its own declarations exactly what every other module does for its own. No central reader for all owners, no change to defender's or tenancy's registrations, no change to Gate policy. (A single core reader for every owner is the step-14 shape, with `security.Catalogue`; it is not introduced now.)
+
+### R33.1 Catalogue rows — a core seeder
+
+```go
+package providers // core's provider
+
+// CorePermissionSeeder persists core's installation permissions
+// (Declarations.ByOwner(registry, "core"), Available != TenantOnly) through
+// authz.SeedPermissions("core", …). Idempotent; owner-checked; grants nothing.
+type CorePermissionSeeder struct{ app foundation.Application }
+
+func (*CorePermissionSeeder) Signature() string { return "CorePermissionSeeder" }
+func (s *CorePermissionSeeder) Run() error
+```
+
+- `CoreProvider.Register` contributes it to `database.Seeders`. Core is always first in module order (R30), so its seeder runs before every other module's seeders, and defender's administrator `RoleSeeder`, which grants the administrator every **persisted** permission row, picks it up. That is defender's existing, explicit role-seed policy; core grants nothing itself.
+- `SeedPermissions` keeps its owner check; core passes only its own declarations.
+- A module that needs a core permission row before its own seeding relies only on module order, which R30 already guarantees for core.
+- Tenant catalogues are not part of this hold: they are installed per tenant by the existing tenant permission installer from the declarations with the R24 tenant filter. If the trace shows `core.home.view` missing from a tenant catalogue, that is a separate question.
+
+### R33.2 Gate abilities — core's provider `Boot`
+
+`CoreProvider.Boot` registers core's declarations:
+
+```go
+func (p *CoreProvider) Boot(app foundation.Application) error {
+	// existing retained-data and disk checks …
+	checker, err := app.Make(contracts.PermissionCheckerBinding)
+	if isBindingNotFound(err, contracts.PermissionCheckerBinding) {
+		return nil // no identity provider installed: no ability is registered, as for every module today
+	}
+	if err != nil {
+		return err
+	}
+	registry, err := module.Of(app)
+	if err != nil {
+		return err
+	}
+	return authz.RegisterPermissions(app, app.MakeGate(), "core",
+		security.Declarations.ByOwner(registry, "core"),
+		corehttp.UserID, checker.(contracts.PermissionChecker), app.MakeLog())
+}
+```
+
+- Goravel runs every provider's `Register` before any `Boot`, so the checker the selected identity module binds is available; core does not gain a `Relationship` dependency on it (it must still boot without one).
+- `corehttp.UserID` is the identity reader core already uses for request identity; the registered callback keeps the existing checks of `RegisterPermissions` (cancelled context, unavailable registry, module enablement, authentication required, checker error → deny). Gate `Before` hooks run as for every ability.
+- Without an installed identity provider no core ability is registered and Home is denied, as it is today without defender. Open mode is step 14.
+
+### R33.3 Existing Home grants — defender's upgrade
+
+`core.home.view` is the same right under its new owner: before step 5 the Home page checked `access.dashboard.view`. Who could see Home must not change on upgrade, and the grant tables are defender's, so **defender** carries the grants over, once:
+
+- Defender's module implements `module.Upgrader`. When `from` is below defender's step-5 version, `Upgrade` copies every role grant and every direct user grant of `access.dashboard.view` to `core.home.view`, in one transaction, only if a `core.home.view` row exists with module `core`; if it does not, `Upgrade` fails with `errs.Unavailable` and the upgrade is not recorded (it can run again). Existing grants of `core.home.view` are kept; no duplicate is written.
+- The v0.8.0 application upgrade (C5) runs in this order: migrations, `db:seed --class CorePermissionSeeder` (idempotent), then the module `Upgrader` hooks in module order. A fresh install needs no copy: R33.1 already gives the administrator the row.
+- Whether defender keeps declaring `access.dashboard.view` is defender's decision by its own use. If it removes it, its prune runs after the copy, in the same upgrade.
+
+This is not an implicit grant: no account gains a right it did not have.
+
+### Tests
+
+- C5 (core, real registry and a bound fake checker): after `db:seed` the store has one `core.home.view` row with module `core` and no grant from core; with defender's `RoleSeeder` the administrator holds it; `Gate.Inspect("core.home.view")` exists after boot; an authenticated administrator gets 200 on `/dashboard`, an authenticated account without the grant gets 403, and an unauthenticated request is redirected as before; with no checker bound, boot succeeds and the ability does not exist; a checker error denies; `SeedPermissions("core", …)` with a non-core name is still refused.
+- C5 (composed proof, before HTTP): report counts of the `core.home.view` row, its administrator role grant and the seeded user's effective grant; then the two HTTP checks above.
+- B5 (defender): an upgrade fixture with a role and a direct user holding `access.dashboard.view` → both hold `core.home.view` afterwards; a second run writes nothing; a user without the old grant gains nothing; missing core row → `errs.Unavailable`, nothing written; defender's existing seeder, role and Gate tests unchanged.
 
 ## R32 — Follow-up rulings (questions from C5, PR #54)
 
