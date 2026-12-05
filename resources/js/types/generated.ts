@@ -131,50 +131,19 @@ export interface FrontendAssets {
 // source: help.go
 
 /**
- * Help views are core-owned transport shapes: the shell never imports a module.
+ * Help views are content only; authorization is done on every server request.
  */
-export interface HelpProgressView {
-  kind: string;
-  key: string;
-  state: string;
-  step: string;
-  feedback?: boolean;
-  updatedAt: string;
-}
-export interface HelpTaskView {
+export interface HelpItemView {
   key: string;
   title: string;
-  body: string;
-  href: string;
-  guide: string;
-  order: number /* int */;
-  done: boolean;
-  error: string;
+  route: string;
 }
-export interface HelpStepView {
-  key: string;
-  path: string;
-  title: string;
-  body: string;
-  placement: string;
-  advance: string;
-}
-export interface HelpGuideView {
-  key: string;
-  title: string;
-  steps: HelpStepView[];
-}
-export interface HelpChecklistView {
-  articles?: string[];
-  audience: string;
-  tasks: HelpTaskView[];
-  guides: HelpGuideView[];
-  progress: HelpProgressView[];
+export interface WorkspaceHelpProps {
+  items: HelpItemView[];
 }
 export interface HelpSearchResult {
   key: string;
   title: string;
-  summary: string;
   href: string;
 }
 export interface HelpSearchView {
@@ -186,13 +155,10 @@ export interface HelpHeadingView {
   level: number /* int */;
 }
 export interface HelpArticleView {
-  feedback: boolean | null;
   key: string;
   title: string;
-  summary: string;
   html: string;
   toc: HelpHeadingView[];
-  guides: HelpGuideView[];
 }
 
 //////////

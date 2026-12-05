@@ -78,3 +78,7 @@ Source: `15a08f8cbd4a24dce795f45ae18b31e5da51ca85`.
 | `fixture/module.go` | `fixtures/described-module/module.go` | `6d289956f757da7e45cc32cbac51d85e00cb71b4` |
 | `fixture/module.json` | `fixtures/described-module/module.json` | `11ac2f0a12b3f1017690ed8d0346cdd07eb357e5` |
 | `fixture/resources/lang/en.json` | `fixtures/described-module/resources/lang/en.json` | `0506961aecc52ffc716ad46bf7ce1c6fd0680410` |
+
+## Content-only Help frontend handoff
+
+UI [#3](https://github.com/gorazana/ui-react/pull/3), source `943e6e5178059bced6b6870bae39e73c20c62be6`, replaces checklist/guide/progress clients with a content-only article reader. `resources/js/components/Help` and Core's Help/Home/Status pages now consume `HelpItemView`, `WorkspaceHelpProps`, and the authorized `HelpArticleView{key,title,html,toc}` contract from `http/help.go`. The copied Help implementation keeps abort-on-navigation/scope-change, server-driven authorization for contextual links, and the existing restricted HTML renderer. The complete UI source and standalone checks remain distinguished from the pending C5 composed-target TypeScript and generated-application acceptance. This frontend change does not alter the Go fixture snapshots above.
