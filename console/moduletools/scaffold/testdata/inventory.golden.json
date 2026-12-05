@@ -19,7 +19,7 @@
   "resources/lang/en.json": "ede8dcd068c2f0ee6608e7a67efb738ee5f79079f66511c1a06bf0c70eb91c77",
   "resources/lang/fr.json": "f604aa4d34c558408a97df164b802277e2f8ec62dfc8f689d4f0b981e59aacac",
   "routes/web.go": "6fb6cf00058f9fe9a9b6df43450f06d2af1db4a4a928401953c17f469dde6cfa",
-  "tests/feature/items_test.go": "67baa77624dff8763eba1ade6f815b6bb9496ccef49b6d98cbca0a14a3289371",
+  "tests/feature/items_test.go": "ac045dd9dcba85fb3e18c225bd71742c076d3c554e72797989751063ad3e9b5a",
   "usecases/items.go": "d562559997e7539a3cd93df89d46a8de2f37ae10643e1f83c59473f74fc3fbf6",
   "usecases/items_test.go": "871206dee07eff2be9254db10dcb213a7c5906e83cf4c58feba3a1d46dff22ef"
 }

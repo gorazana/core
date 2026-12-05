@@ -6,7 +6,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 	"testing"
 
 	"github.com/gorazana/core/console/moduletools/catalogue"
@@ -48,7 +47,7 @@ func TestModuleUpdateMissingCaptureAndVerificationAreTransactional(t *testing.T)
 				t.Fatalf("captures used wrong sources: %v %v", versions, err)
 			}
 			got := readLock(t, product)
-			if !slices.Equal(got.Modules["ledger"].Observed.Names, []string{"foreign.new"}) || !slices.Equal(got.Retired["ledger"].Names, []string{"foreign.old"}) || !strings.Contains(strings.Join(report.Next, " "), "--seeder=LedgerDatabaseSeeder") {
+			if !slices.Equal(got.Modules["ledger"].Observed.Names, []string{"foreign.new"}) || !slices.Equal(got.Retired["ledger"].Names, []string{"foreign.old"}) || !slices.Equal(report.Next, []string{"go run . artisan migrate", "go run . artisan modules:apply", "go run . artisan tenant:migrate --all"}) {
 				t.Fatalf("captured/remaining facts wrong: %+v %+v", got, report)
 			}
 		})
