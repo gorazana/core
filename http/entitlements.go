@@ -22,21 +22,38 @@ func ModuleRoutes(app foundation.Application) contractshttp.Middleware {
 func (*moduleRoutes) Signature() string { return "core.module_routes" }
 
 func (m *moduleRoutes) Handle(ctx contractshttp.Context) {
-	r, err := module.Of(m.app)
+	enabled, err := moduleRouteEnabled(m.app, ctx, ctx.Request().Method(), ctx.Request().OriginPath())
 	if err != nil {
 		abort(ctx, UnavailableResponse(ctx), contractshttp.StatusServiceUnavailable)
 		return
 	}
-	owner, err := r.RouteOwner(ctx.Request().Method(), ctx.Request().OriginPath())
-	if err != nil {
-		abort(ctx, UnavailableResponse(ctx), contractshttp.StatusServiceUnavailable)
-		return
-	}
-	if !r.Enabled(ctx, owner) {
+	if !enabled {
 		abort(ctx, NotFoundResponse(ctx), contractshttp.StatusNotFound)
 		return
 	}
 	ctx.Request().Next()
+}
+
+// The router's empty OriginPath denotes an unmatched request (see
+// IsAnonymousFallbackRead), not a registered route with unknown ownership.
+// Still require a healthy finalized registry before allowing the native
+// fallback; a nonempty pattern always requires actual captured ownership.
+func moduleRouteEnabled(app foundation.Application, ctx context.Context, method, pattern string) (bool, error) {
+	r, err := module.Of(app)
+	if err != nil {
+		return false, err
+	}
+	if pattern == "" {
+		if _, err := r.NamedRoutes(); err != nil {
+			return false, err
+		}
+		return true, nil
+	}
+	owner, err := r.RouteOwner(method, pattern)
+	if err != nil {
+		return false, err
+	}
+	return r.Enabled(ctx, owner), nil
 }
 
 type requireFeature struct {

@@ -119,3 +119,30 @@ func TestFeatureDefaultsRequireFinalizedApplicationRegistry(t *testing.T) {
 		t.Fatalf("unfinalized registry error = %v", err)
 	}
 }
+
+func TestModuleRoutesOnlyAllowUnmatchedFallbackWithReadyRegistry(t *testing.T) {
+	app := fakes.App(t)
+	r := module.NewRegistry()
+	module.Bind(app, r)
+	r.Providers(app.MakeConfig())
+
+	// An unmatched request cannot bypass a missing or unfinalized registry.
+	for _, candidate := range []foundation.Application{nil, app} {
+		if allowed, err := moduleRouteEnabled(candidate, t.Context(), "GET", ""); allowed || errs.KindOf(err) != errs.Unavailable {
+			t.Fatalf("unready fallback = %v, %v", allowed, err)
+		}
+	}
+	if err := r.Finalize(); err != nil {
+		t.Fatal(err)
+	}
+	for _, method := range []string{"GET", "HEAD", "POST"} {
+		if allowed, err := moduleRouteEnabled(app, t.Context(), method, ""); !allowed || err != nil {
+			t.Fatalf("router's unmatched %s fallback = %v, %v", method, allowed, err)
+		}
+		// Nonempty route patterns still require proven ownership; do not
+		// interpret an unknown registered route as a public fallback.
+		if allowed, err := moduleRouteEnabled(app, t.Context(), method, "/unowned"); allowed || !errs.Is(err, "core.routes.unknown_owner") {
+			t.Fatalf("unowned %s route = %v, %v", method, allowed, err)
+		}
+	}
+}
