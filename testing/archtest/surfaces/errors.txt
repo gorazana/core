@@ -1,13 +1,26 @@
 
 core.database.connection_wait
+core.database.migration_required
 core.database.unavailable
+core.http.invalid_body_limit
+core.http.invalid_path
+core.http.invalid_route_rule
+core.http.invalid_stage
+core.http.route_required
+core.i18n.invalid_catalogue
+core.jobs.invalid_handler
+core.module.invalid_version
+core.observe.invalid_context_key
 core.scope.tenant_required
 core.service.unavailable
 core.session.unavailable
+core.settings.invalid_type
+core.settings.type_mismatch
 core.subject.invalid
 core.ui.forbidden
 core.ui.identity_unavailable
 core.ui.invalid_correlation
+core.ui.invalid_owner
 core.ui.invalid_request
 core.ui.invalid_version
 core.ui.policy_unavailable

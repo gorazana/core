@@ -278,6 +278,12 @@ type upgradeRecord struct {
 }
 
 func (r upgradeRecord) valid() bool {
+	// A package-removal diff requires an executable rule for that exact import.
+	if r.Symbol == "*" || strings.HasPrefix(r.Change, "package ") && strings.HasSuffix(r.Change, ": removed") {
+		if r.Kind != "remove" || r.Symbol != "*" || r.Change != "package "+r.Package+": removed" || module.CheckImportPath(r.Package) != nil || strings.Contains(r.Package, "...") {
+			return false
+		}
+	}
 	if r.Step < 1 || r.Step > 24 {
 		return false
 	}

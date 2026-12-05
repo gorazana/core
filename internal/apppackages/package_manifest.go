@@ -9,7 +9,6 @@ import (
 	"path/filepath"
 
 	"github.com/gorazana/core/console/moduletools/catalogue"
-	"github.com/gorazana/core/internal/corecompat"
 )
 
 // decodePackageManifest accepts the optional Go package identity carried by
@@ -122,42 +121,4 @@ func canonicalizePublishedManifest(root, modulePath string) error {
 		return nil
 	}
 	return os.WriteFile(path, canonical, 0644)
-}
-
-// SetCoreRange edits only the range's JSON value, preserving the author's
-// formatting, field order and optional package identity envelope.
-func SetCoreRange(raw []byte, modulePath, expr string) ([]byte, error) {
-	if _, _, err := decodePackageManifest(raw, modulePath); err != nil {
-		return nil, err
-	}
-	if expr == "" {
-		return nil, fmt.Errorf("core range is required")
-	}
-	if err := corecompat.Validate(expr); err != nil {
-		return nil, err
-	}
-	encoded, err := json.Marshal(expr)
-	if err != nil {
-		return nil, err
-	}
-	d := json.NewDecoder(bytes.NewReader(raw))
-	if _, err := d.Token(); err != nil {
-		return nil, err
-	}
-	opening := d.InputOffset()
-	for d.More() {
-		key, err := d.Token()
-		if err != nil {
-			return nil, err
-		}
-		var value json.RawMessage
-		if err := d.Decode(&value); err != nil {
-			return nil, err
-		}
-		if key == "core" {
-			end := int(d.InputOffset())
-			return bytes.Join([][]byte{raw[:end-len(value)], encoded, raw[end:]}, nil), nil
-		}
-	}
-	return bytes.Join([][]byte{raw[:opening], []byte("\n  \"core\": "), encoded, []byte(","), raw[opening:]}, nil), nil
 }

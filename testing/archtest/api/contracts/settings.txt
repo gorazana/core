@@ -1,0 +1,32 @@
+package github.com/gorazana/core/contracts/settings
+const TypeBool github.com/gorazana/core/contracts/settings.Type = 3
+const TypeDuration github.com/gorazana/core/contracts/settings.Type = 4
+const TypeEnum github.com/gorazana/core/contracts/settings.Type = 5
+const TypeInt github.com/gorazana/core/contracts/settings.Type = 2
+const TypeJSON github.com/gorazana/core/contracts/settings.Type = 6
+const TypeString github.com/gorazana/core/contracts/settings.Type = 1
+field Definition.Default any
+field Definition.Edit string
+field Definition.Key string
+field Definition.Levels []string
+field Definition.Options []string
+field Definition.Personal bool
+field Definition.Secret bool
+field Definition.Type github.com/gorazana/core/contracts/settings.Type
+field Definition.Validate func(value any) error
+field Level.Current func(ctx context.Context) (id string, ok bool)
+field Level.Name string
+field Level.Rank int
+field Value.JSON encoding/json.RawMessage
+field Value.Level string
+field Value.Secret bool
+field-order Definition: Key, Type, Default, Options, Levels, Personal, Secret, Edit, Validate
+field-order Level: Name, Rank, Current
+field-order Value: JSON, Level, Secret
+method Value.Decode(any) error
+type Definition struct
+type Level struct
+type Type uint8
+type Value struct
+var Definitions *github.com/gorazana/core/kernel/extension.Point[github.com/gorazana/core/contracts/settings.Definition]
+var Levels *github.com/gorazana/core/kernel/extension.Point[github.com/gorazana/core/contracts/settings.Level]

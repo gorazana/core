@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "key": "inventory",
+  "package": "github.com/gorazana/inventory",
+  "area": "work",
+  "version": "0.1.0",
+  "title": "Inventory",
+  "summary": "Historical release-stage fixture.",
+  "defaultGroup": "records",
+  "core": "^0.6.0",
+  "starter": ">=1.0.0",
+  "requires": {
+    "modules": [],
+    "bindings": []
+  },
+  "enhances": {
+    "modules": [],
+    "bindings": []
+  },
+  "conflicts": [],
+  "provides": {
+    "bindings": [
+      "inventory.controller"
+    ],
+    "corePorts": []
+  },
+  "runtimeRequires": [],
+  "configRoot": "inventory",
+  "env": [],
+  "settings": [],
+  "permissions": [],
+  "tables": {
+    "landlord": [],
+    "tenant": [
+      "inventory_items"
+    ]
+  },
+  "migrations": {
+    "landlord": [],
+    "tenant": [
+      "00000000000000_create_inventory_items"
+    ]
+  },
+  "seeders": {
+    "required": [],
+    "demo": []
+  },
+  "routes": {
+    "web": [],
+    "api": [],
+    "admin": []
+  },
+  "launcher": [],
+  "icons": [],
+  "catalogue": "inventory",
+  "registries": {
+    "jobTypes": [],
+    "auditTypes": [],
+    "features": [],
+    "scheduledTasks": [],
+    "sequences": []
+  },
+  "licences": [],
+  "legacyNames": [],
+  "vocabulary": "neutral",
+  "data": {
+    "retainable": true
+  },
+  "ui": {}
+}

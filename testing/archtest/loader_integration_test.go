@@ -14,7 +14,7 @@ func TestLoadAuditRejectsIllTypedCompanion(t *testing.T) {
 	loaderOfflineEnvironment(t)
 	dir := writeLoaderModule(t, t.TempDir(), map[string]string{
 		"go.mod":      "module example.test/broken\n\ngo 1.26.11\n",
-		"module.json": `{"schema":2,"key":"broken","provides":[],"requires":[]}`,
+		"module.json": `{"schema":2,"key":"broken","package":"example.test/broken","version":"0.1.0","core":"^0.8.0","title":"Broken","summary":"Ill-typed source control."}`,
 		"broken.go":   "package broken\nvar Value string = 42\n",
 	})
 	a, err := loadAudit(Options{Dir: dir, Key: "broken"}, false)
@@ -66,7 +66,7 @@ func TestPackageEntrypointAcceptsMinimalCompanion(t *testing.T) {
 	loaderOfflineEnvironment(t)
 	dir := writeLoaderModule(t, t.TempDir(), map[string]string{
 		"go.mod":      "module example.test/sample\n\ngo 1.26.11\n",
-		"module.json": `{"schema":2,"key":"sample","provides":[],"requires":[]}`,
+		"module.json": `{"schema":2,"key":"sample","package":"example.test/sample","version":"0.1.0","core":"^0.8.0","title":"Sample","summary":"Minimal companion."}`,
 		"sample.go":   "package sample\nfunc Value() int { return 42 }\n",
 	})
 	Package(t, Options{Key: "sample", Dir: dir})
@@ -100,6 +100,35 @@ func TestPackageEntrypointRejectsTestOnlyViolation(t *testing.T) {
 	}
 }
 
+func TestPackageEntrypointRejectsSchema1(t *testing.T) {
+	const fixtureEnvironment = "GORAZANA_ARCHTEST_SCHEMA1_FAILURE_DIR"
+	if dir := os.Getenv(fixtureEnvironment); dir != "" {
+		Package(t, Options{Key: "sample", Dir: dir})
+		return
+	}
+	loaderOfflineEnvironment(t)
+	dir := writeLoaderModule(t, t.TempDir(), map[string]string{
+		"go.mod":      "module example.com/sample\n\ngo 1.26.11\n",
+		"module.json": strings.Replace(packageSchema2(""), `"schema":2`, `"schema":1`, 1),
+		"sample.go":   "package sample\nfunc Value() int { return 42 }\n",
+	})
+	executable, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
+	defer cancel()
+	command := exec.CommandContext(ctx, executable, "-test.run=^TestPackageEntrypointRejectsSchema1$", "-test.v")
+	command.Env = append(os.Environ(), fixtureEnvironment+"="+dir)
+	output, err := command.CombinedOutput()
+	if ctx.Err() != nil {
+		t.Fatalf("bounded entrypoint subprocess did not finish: %v\n%s", ctx.Err(), output)
+	}
+	if err == nil || !strings.Contains(string(output), "P-4 module.json") || !strings.Contains(string(output), "invalid schema-2 manifest") {
+		t.Fatalf("Package did not reject schema 1 through the strict parser: %v\n%s", err, output)
+	}
+}
+
 func loaderOfflineEnvironment(t *testing.T) {
 	t.Helper()
 	t.Setenv("GOWORK", "off")
@@ -113,12 +142,12 @@ func loaderTestOnlyDependency(t *testing.T) (string, string) {
 	root := t.TempDir()
 	dependency := writeLoaderModule(t, filepath.Join(root, "foreign"), map[string]string{
 		"go.mod":            "module example.test/foreign\n\ngo 1.26.11\n",
-		"module.json":       `{"schema":2,"key":"foreign","provides":[],"requires":[]}`,
+		"module.json":       `{"schema":2,"key":"foreign","package":"example.test/foreign","version":"0.1.0","core":"^0.8.0","title":"Foreign","summary":"External dependency control."}`,
 		"usecases/value.go": "package usecases\nfunc Value() int { return 42 }\n",
 	})
 	dir := writeLoaderModule(t, filepath.Join(root, "sample"), map[string]string{
 		"go.mod":      "module example.test/sample\n\ngo 1.26.11\n\nrequire example.test/foreign v0.0.0\nreplace example.test/foreign => ../foreign\n",
-		"module.json": `{"schema":2,"key":"sample","provides":[],"requires":[]}`,
+		"module.json": `{"schema":2,"key":"sample","package":"example.test/sample","version":"0.1.0","core":"^0.8.0","title":"Sample","summary":"External test control."}`,
 		"sample.go":   "package sample\nfunc Value() int { return 42 }\n",
 		"sample_test.go": `package sample_test
 import (

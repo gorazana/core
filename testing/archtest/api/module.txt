@@ -7,7 +7,9 @@ const ExamplesGroup untyped string = "examples"
 const FeatureMigrations github.com/gorazana/core/module.MigrationPhase = 40
 const IdentityMigrations github.com/gorazana/core/module.MigrationPhase = 20
 const InfrastructureMigrations github.com/gorazana/core/module.MigrationPhase = 10
+const InstallationStore github.com/gorazana/core/module.StoreScope = 1
 const NamePattern untyped string = "^[a-z][a-z0-9_]{0,31}$"
+const ScopedStore github.com/gorazana/core/module.StoreScope = 2
 const StarterVersion untyped string = "1.0.0"
 const WorkspaceMigrations github.com/gorazana/core/module.MigrationPhase = 30
 field APIError.Description string
@@ -134,6 +136,16 @@ field ProviderSnapshot.Optional bool
 field ProviderSnapshot.OptionalBindings []string
 field PurgeHandler.ModulePurger github.com/gorazana/core/contracts.ModulePurger embedded
 field PurgeHandler.Owner string
+field PurgeReport.Files int64
+field PurgeReport.Key string
+field PurgeReport.Label string
+field PurgeReport.Rows int64
+field PurgeRequest.Apply bool
+field PurgeRequest.ExactNames bool
+field PurgeRequest.Files bool
+field PurgeRequest.Module string
+field PurgeRequest.Names []string
+field PurgeRequest.Tenant github.com/gorazana/core/kernel/scope.TenantID
 field RetiredModule.Key string
 field RetiredModule.Leftover bool
 field RetiredModule.Migrations github.com/gorazana/core/module.RetiredNames
@@ -154,6 +166,18 @@ field SyncEntityMetadata.IDField string `json:"idField"`
 field SyncEntityMetadata.Key string `json:"key"`
 field SyncEntityMetadata.RevisionField string `json:"revisionField"`
 field SyncMetadata.Entities []github.com/gorazana/core/module.SyncEntityMetadata `json:"entities"`
+field TableObservation.Connection string
+field TableObservation.Err *github.com/gorazana/core/kernel/errs.Error
+field TableObservation.Missing []string
+field TableObservation.Placement string
+field TableObservation.Present []string
+field TableObservation.Recorded []string
+field TableObservation.Scope github.com/gorazana/core/module.StoreScope
+field TableObservation.Tenant github.com/gorazana/core/kernel/scope.TenantID
+field TableObservation.TenantStatus string
+field TableRequest.Installation []string
+field TableRequest.Scoped []string
+field TableRequest.ScopedMigrations []string
 field TargetFileMetadata.Destination string `json:"destination"`
 field TargetFileMetadata.Executable bool `json:"executable,omitempty"`
 field TargetFileMetadata.Source string `json:"source"`
@@ -168,6 +192,10 @@ field UIInputs.Routes []github.com/gorazana/core/ui.RouteDefinition
 field UIRoute.Key string
 field UIRoute.Name string
 field UIRoute.Optional bool
+field Version.Major int
+field Version.Minor int
+field Version.Patch int
+field Version.Pre string
 field-order APIError: Status, Description, Response
 field-order APIOperation: Method, Path, OperationID, Summary, Request, Response, Ability, AnyPrincipal, Errors, Status, Parameters, Public, Responses
 field-order APIParameter: Name, In, Description, Type, Required, Identifier
@@ -187,6 +215,8 @@ field-order NamedRoute: Name, Owner, Method, Path, Params
 field-order NamingRules: Pattern, Reserved, KeyOnlyReserved
 field-order ProviderSnapshot: Bindings, Dependencies, OptionalBindings, Optional
 field-order PurgeHandler: Owner, ModulePurger
+field-order PurgeReport: Key, Label, Rows, Files
+field-order PurgeRequest: Module, Names, ExactNames, Tenant, Apply, Files
 field-order Registry:
 field-order RetiredModule: Key, Tables, Migrations, Names, Leftover
 field-order RetiredNames: Landlord, Tenant
@@ -196,11 +226,14 @@ field-order RuleFactSource: Facts, Provider, ChangeEvents
 field-order SeederSnapshot: Signature, Phase
 field-order SyncEntityMetadata: Key, IDField, RevisionField, ConflictPolicy
 field-order SyncMetadata: Entities
+field-order TableObservation: Scope, Connection, Tenant, TenantStatus, Placement, Present, Missing, Recorded, Err
+field-order TableRequest: Installation, Scoped, ScopedMigrations
 field-order TargetFileMetadata: Source, Destination, Template, Executable
 field-order TargetMetadata: Files
 field-order TenantMigrationSnapshot: Signature, Phase, Tables
 field-order UIInputs: Modules, Routes, Permissions
 field-order UIRoute: Key, Name, Optional
+field-order Version: Major, Minor, Patch, Pre
 func APIOperationFor(string, string) (github.com/gorazana/core/module.APIOperation, bool)
 func APIOperations(string, ...github.com/gorazana/core/module.APIOperation)
 func Allows(context.Context, string) bool
@@ -242,6 +275,7 @@ func New(...string) *github.com/gorazana/core/module.Registry
 func NotificationResolvers(string, ...github.com/gorazana/core/contracts.NotificationResolver)
 func NotificationTypes(string, ...github.com/gorazana/core/contracts.NotificationType)
 func OwnerOf(string) string
+func ParseVersion(string) (github.com/gorazana/core/module.Version, error)
 func PayrollPacks(string, ...github.com/gorazana/core/contracts/hr.PayrollRules)
 func PayrollRulesFor(context.Context) (github.com/gorazana/core/contracts/hr.PayrollRules, error)
 func PurgeHandlers(string, ...github.com/gorazana/core/contracts.ModulePurger)
@@ -377,11 +411,14 @@ method RuleFactReader.Evaluate(context.Context, github.com/gorazana/core/blocks/
 method RuleFactReader.Facts(string) []github.com/gorazana/core/blocks/rules.Fact
 method RuleFactReader.Lookup(string) (github.com/gorazana/core/blocks/rules.Fact, bool)
 method RuleFactReader.Read(context.Context, github.com/gorazana/core/blocks/rules.Subject, []string) (github.com/gorazana/core/blocks/rules.Facts, error)
+method Version.Compare(github.com/gorazana/core/module.Version) int
+method Version.String() string
 type APIError struct
 type APIOperation struct
 type APIParameter struct
 type APIResponse struct
 type APIRoute struct
+type Activator interface{Disable(ctx context.Context, tenant github.com/gorazana/core/kernel/scope.TenantID, unit string) error; Enable(ctx context.Context, tenant github.com/gorazana/core/kernel/scope.TenantID, unit string) error}
 type BodyLimitProvider interface{RequestBodyLimits() map[string]int64}
 type Catalogue struct
 type CatalogueMetadata struct
@@ -392,6 +429,7 @@ type Definition struct
 type DemoSeeder interface{SeedDemo(context.Context, int) error}
 type DemoTask struct
 type EnvironmentVariable struct
+type Installer interface{Install(ctx context.Context) error}
 type LogContextProvider interface{LogContextKeys() []any}
 type MetadataProvider interface{Metadata() github.com/gorazana/core/module.CatalogueMetadata}
 type MiddlewareProvider interface{Middleware() []github.com/goravel/framework/contracts/http.Middleware}
@@ -408,7 +446,11 @@ type Params map[string]string
 type ProbeProvider interface{ProbePaths() []string}
 type ProviderSnapshot struct
 type PurgeHandler struct
+type PurgeReport struct
+type PurgeRequest struct
+type Purger interface{Purge(ctx context.Context, req github.com/gorazana/core/module.PurgeRequest) ([]github.com/gorazana/core/module.PurgeReport, error)}
 type Registry struct
+type Remover interface{Remove(ctx context.Context) error}
 type RetainedTableProvider interface{RetainedTables() (github.com/gorazana/core/contracts.RetainedTableInspector, error)}
 type RetiredModule struct
 type RetiredNames struct
@@ -420,13 +462,20 @@ type SeederSnapshot struct
 type SessionMiddlewareProvider interface{SessionMiddleware() []github.com/goravel/framework/contracts/http.Middleware}
 type SignedEndpointProvider interface{SignedEndpointPrefixes() []string}
 type StaticAssetProvider interface{StaticAssetPrefixes() []string}
+type StoreInspection interface{StoreInspector() (github.com/gorazana/core/module.StoreInspector, error)}
+type StoreInspector interface{InspectTables(ctx context.Context, req github.com/gorazana/core/module.TableRequest) ([]github.com/gorazana/core/module.TableObservation, error)}
+type StoreScope uint8
 type SyncEntityMetadata struct
 type SyncMetadata struct
+type TableObservation struct
+type TableRequest struct
 type TargetFileMetadata struct
 type TargetMetadata struct
 type TenantMigrationSnapshot struct
 type UIDescriptionProvider interface{UIDescriptions() github.com/gorazana/core/ui.Module}
 type UIInputs struct
 type UIRoute struct
+type Upgrader interface{Upgrade(ctx context.Context, from github.com/gorazana/core/module.Version, to github.com/gorazana/core/module.Version) error}
+type Version struct
 var ErrNoPayrollRules error
 var ReservedNames map[string]bool
