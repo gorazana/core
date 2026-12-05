@@ -1,12 +1,15 @@
 package providers
 
 import (
+	"errors"
 	"maps"
 	"slices"
 
 	"github.com/goravel/framework/contracts/binding"
 	"github.com/goravel/framework/contracts/foundation"
 	"github.com/goravel/framework/contracts/route"
+	frameworkfoundation "github.com/goravel/framework/foundation"
+	"github.com/gorazana/core/authz"
 	"github.com/gorazana/core/brand"
 	"github.com/gorazana/core/console"
 	"github.com/gorazana/core/contracts"
@@ -19,6 +22,8 @@ import (
 	corehttp "github.com/gorazana/core/http"
 	"github.com/gorazana/core/http/pipeline"
 	"github.com/gorazana/core/i18n"
+	"github.com/gorazana/core/kernel/errs"
+	"github.com/gorazana/core/kernel/extension"
 	"github.com/gorazana/core/module"
 	"github.com/gorazana/core/readsource"
 	"github.com/gorazana/core/resources/lang"
@@ -67,7 +72,7 @@ func (p *CoreProvider) Register(app foundation.Application) {
 		audit.Type{Name: "core.workspace.settings_saved", Version: 1},
 		audit.Type{Name: "core.authorization.lookup_failed", Version: 1},
 	)
-	security.Declarations.Add(registrar, security.Permission{Name: "core.home.view", Label: "core.home", Available: security.Everywhere})
+	contributeCorePermissions(registrar, app)
 	console.Commands.Add(registrar, &console.MakeModule{PublicationDirectories: maps.Clone(p.PublicationDirectories)}, &console.StarterInit{},
 		&console.RoutesGenerate{App: app, PublicationDirectories: maps.Clone(p.PublicationDirectories)},
 		&console.ModuleDescribe{App: app}, &console.Dev{App: app}, &console.DemoSeed{App: app})
@@ -105,4 +110,71 @@ func mustCoreRoutes(app foundation.Application, router route.Router, sources map
 func (p *CoreProvider) Boot(app foundation.Application) {
 	mustRetainedData(app, p.retained)
 	corefilesystem.RequireDefault(app)
+	if err := registerCorePermissions(app); err != nil {
+		panic(err)
+	}
+}
+
+// contributeCorePermissions keeps the declaration and its seeder under the
+// same registrar. It performs no database or Gate operations during Register.
+func contributeCorePermissions(registrar extension.Registrar, app foundation.Application) {
+	security.Declarations.Add(registrar, security.Permission{Name: "core.home.view", Label: "core.home", Available: security.Everywhere})
+	coredatabase.Seeders.Add(registrar, &CorePermissionSeeder{app: app})
+}
+
+// CorePermissionSeeder persists only Core's installation declarations.
+// Identity providers own their grant policy; this seeder grants nothing.
+type CorePermissionSeeder struct{ app foundation.Application }
+
+func (*CorePermissionSeeder) Signature() string { return "CorePermissionSeeder" }
+
+func (s *CorePermissionSeeder) Run() error {
+	// A bare app has no identity catalogue. Only the exact missing binding
+	// is a no-op; selected-provider and other resolution failures propagate.
+	checker, err := corePermissionChecker(s.app)
+	if err != nil || checker == nil {
+		return err
+	}
+	registry, err := module.Of(s.app)
+	if err != nil {
+		return err
+	}
+	if err := registry.Err(); err != nil {
+		return err
+	}
+	definitions := security.Declarations.ByOwner(registry, "core")
+	definitions = slices.DeleteFunc(definitions, func(p security.Permission) bool {
+		return p.Available == security.TenantOnly
+	})
+	return authz.SeedPermissions("core", definitions)
+}
+
+func corePermissionChecker(app foundation.Application) (contracts.PermissionChecker, error) {
+	value, err := app.Make(contracts.PermissionCheckerBinding)
+	if err != nil {
+		var missing *frameworkfoundation.BindingNotFoundError
+		if errors.As(err, &missing) && missing.Key == contracts.PermissionCheckerBinding {
+			return nil, nil // No identity provider.
+		}
+		return nil, err
+	}
+	checker, ok := value.(contracts.PermissionChecker)
+	if !ok {
+		return nil, errs.New(errs.Invalid, "core.authz.invalid_permission_registration", "core.errors.invalid")
+	}
+	return checker, nil
+}
+
+func registerCorePermissions(app foundation.Application) error {
+	checker, err := corePermissionChecker(app)
+	if err != nil || checker == nil {
+		return err
+	}
+	registry, err := module.Of(app)
+	if err != nil {
+		return err
+	}
+	return authz.RegisterPermissions(app, app.MakeGate(), "core",
+		security.Declarations.ByOwner(registry, "core"),
+		corehttp.UserID, checker, app.MakeLog())
 }

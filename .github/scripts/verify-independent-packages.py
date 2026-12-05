@@ -165,6 +165,31 @@ def defender_signin(core, companions, work, cli, env):
         print("::add-mask::" + password, flush=True)
     run("go", "run", ".", "artisan", "db:seed", cwd=app,
         env={**env, "AUTH_SEED_EMAIL": email, "AUTH_SEED_PASSWORD": password})
+    # Read the real isolated generated database, rather than assuming a
+    # successful seed command installed or granted the permission.
+    ungranted_email = "ungranted@example.test"
+    with sqlite3.connect(app / "storage/database.sqlite") as db:
+        row = db.execute("SELECT id FROM permissions WHERE name = ? AND module = ?",
+                         ("core.home.view", "core")).fetchall()
+        check(len(row) == 1, "Core Home catalogue row missing or duplicated")
+        permission = row[0][0]
+        admin_grants = db.execute("""SELECT count(*) FROM permission_role pr
+            JOIN roles r ON r.id = pr.role_id
+            WHERE pr.permission_id = ? AND r.name = 'administrator'""", (permission,)).fetchone()[0]
+        seeded_grants = db.execute("""SELECT count(*) FROM permission_role pr
+            JOIN role_user ru ON ru.role_id = pr.role_id
+            JOIN users u ON u.id = ru.user_id
+            WHERE pr.permission_id = ? AND u.email = ?""", (permission, email)).fetchone()[0]
+        print(json.dumps({"homeCatalogueRows": len(row), "administratorRoleGrants": admin_grants,
+                          "seededUserRoleGrants": seeded_grants}), flush=True)
+        check(admin_grants == seeded_grants == 1, "seeded administrator lacks the explicit Home role grant")
+        # The probe lives only in this generated test application. Give the
+        # second account valid credentials but no roles or direct grants.
+        db.execute("""INSERT INTO users(name,email,password,status,created_at,updated_at)
+            SELECT 'Ungranted', ?, password, 'active', created_at, updated_at
+            FROM users WHERE email = ?""", (ungranted_email, email))
+        check(db.execute("SELECT count(*) FROM users WHERE email = ?", (ungranted_email,)).fetchone()[0] == 1,
+              "could not create the ungranted test account")
     if env.get("TESTBENCH_CHROMIUM_EXECUTABLE"):
         browser = Path(env["TESTBENCH_CHROMIUM_EXECUTABLE"])
         check(browser.is_absolute() and browser.is_file() and os.access(browser, os.X_OK),
@@ -192,7 +217,8 @@ def defender_signin(core, companions, work, cli, env):
             raise RuntimeError("Defender-only app did not serve /login")
         run("node", core / "testbench/login-smoke.mjs", cwd=app,
             env={**env, "TESTBENCH_APP": str(app), "TESTBENCH_URL": base,
-                 "TESTBENCH_EMAIL": email, "TESTBENCH_PASSWORD": password})
+                 "TESTBENCH_EMAIL": email, "TESTBENCH_PASSWORD": password,
+                 "TESTBENCH_HOME_UNGRANTED_EMAIL": ungranted_email})
     finally:
         server.terminate()
         try:
