@@ -24,6 +24,7 @@ Implementing lanes: **B4** registry, runtime and the defender, tenancy and nativ
 | R25 | Generated output of a linked package | C3 |
 | R26 | G-2 inside one unreleased cohort | C3 |
 | R27 | Remaining ledger items | see each item |
+| R36 | Upgrading an installed v0.7.2 application: companions replaced by their schema-2 releases in the same upgrade | C6 |
 | R35 | Installation catalogues before role seeding; compiler fixtures without `Finalize`; applied-version pruning | B5, A4, C6 |
 | R34 | Compiler-only fixtures boot like an application without `Boot`; applied module versions and the lifecycle runner | A4, C5, B5 |
 | R33 | Core's own permissions: catalogue rows, Gate abilities, existing Home grants | C5 (core), B5 (defender) |
@@ -692,6 +693,40 @@ A package's own contract that other packages may require must be in `provides`; 
 Ledger 1 (ADR-21); 2 (R15); 11 (R14); 12 (R18); 13 (R16); 14 (R13); 15 (R22, R23); 18 (R19); 19 (R20); 20 (R26); 6 (R24).
 
 ---
+
+## R36 — Upgrading an installed v0.7.2 application (PR #54 comment 7445994263) — C6
+
+**Finding.** `gorazana upgrade --to v0.8.0` on a real v0.7.2 application with defender v0.4.0 refuses at `read modules/identity/access/module.json: manifest.schema must be the integer 2`. The installed copy of defender is the v0.4.0 publication, which is schema 1 and cannot run on core v0.8.0 anyway. Its replacement is defender's own step-5 release, which ships a schema-2 manifest. The upgrade checks the installed copy as if it were already the target.
+
+**Decision.** An upgrade across a breaking core minor **replaces every installed package by a release compatible with the target core, in the same upgrade transaction**, and validates the planned set, not the installed copies. Nothing is generated: each new manifest is the package's own published file. The strict decoder is unchanged.
+
+Order inside `gorazana upgrade --to <target>` (dry run stops after step 3 and prints the plan):
+
+1. **Identify what is installed.** For each lock entry, read the installed `module.json`. Schema 2 → strict `manifest.Decode`. Schema 1 → `internal/upgradepkg`'s historical reader (ADR-20 R6; the only schema-1 reader), used **only** for the identity fields: key, Go module path, version. The key must equal the lock key, and the module path must equal the lock's recorded source module path; otherwise stop with a located error.
+2. **Choose a release for each package** whose installed manifest is schema 1 or whose `core` range does not allow the target (`module.Range.Allows`, R12):
+   - copied and catalogue packages: the highest **release** of the same Go module path and major whose published `module.json` (read from the module source by #97's read-only Go lookup) strict-decodes and whose `core` range allows the target;
+   - linked packages: the linked checkout itself, which must already be schema 2 and allow the target;
+   - none found → blocker naming the package, its current version and the target, and the two ways out: remove the package, or (for a package you own) run `gorazana upgrade-package` in its repository and release it. The upgrade writes nothing.
+   
+   Packages already compatible are left as they are.
+3. **Validate the planned set:** `module.CheckManifests` (R14) over the target core manifest and every planned package manifest, with the application's `core.capabilities` selection. Any problem → blocker, nothing written.
+4. **Write**, in the existing upgrade transaction with its existing rollback: replace each chosen package's publication exactly as `gorazana update` does (local-edit refusal, `packageownership` record and group kept, `TargetFiles` handled, lock entry version and `from` updated, `go.mod` require updated); then core's publication and pins, as today.
+5. **Finish**, resumable as today (`Publication.Pending`): build, `migrate`, `modules:apply` (R34.2, R35.1). `db:seed` is not run.
+
+Consequences:
+
+- **Grants and data are preserved.** The database is changed only by migrations and `modules:apply`. On the v0.7.2 application `core_module_versions` does not exist, so every module is applied from `0.0.0`. Defender's `Upgrade` then copies the existing `access.dashboard.view` grant to `core.home.view` (R33.3), after step 1 of `modules:apply` has written the `core.home.view` row (R35.1).
+- **Ownership is preserved.** Lock keys, groups, `from`, ownership records and local-edit protection are those of an ordinary package update; only the versions change.
+- Before the cohort is tagged there is no compatible defender **release**, so the published v0.7.2 application cannot be upgraded yet. That is correct: the upgrade proof runs against the cohort's companion candidates served as releases (a test module proxy with the candidate tags), and is repeated against the real tags.
+
+Tests (C6), on the retained v0.7.2 application (core v0.7.2, defender v0.4.0, migrated and seeded):
+
+1. `gorazana upgrade --to v0.8.0 --dry-run` lists `access 0.4.0 → <candidate> (schema 1 → 2)` and core, writes nothing, and reports no schema error.
+2. The real upgrade completes: the access publication is the candidate's files, the lock records the new version with the same key, group and `from`, the ownership record is updated by the update path, and a local edit in the access publication refuses the upgrade before writing.
+3. After the upgrade: `core.home.view` row 1 (owner `core`); the role that held `access.dashboard.view` now also holds `core.home.view`; no other grant changed; `core_module_versions` has core and access at their versions; signing in as the seeded user reaches `/dashboard` with 200.
+4. A second `gorazana upgrade --to v0.8.0` reports "Already current"; `modules:apply` alone writes nothing.
+5. Blockers, each writing nothing: a third-party schema-1 package with no compatible release; a linked schema-1 checkout; a lock entry whose installed manifest names a different key; a planned set with a capability problem.
+6. An interrupted upgrade after step 4 resumes from `Publication.Pending`.
 
 ## R35 — Follow-up rulings (questions from B5, A4 and C6, PR #54)
 
