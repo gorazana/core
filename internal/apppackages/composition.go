@@ -317,6 +317,13 @@ func RegisterStandins(source []byte, capabilities, packages, tenantPackages []st
 }
 
 func registerComposition(source []byte, importPath, key, pkgName string, arguments func(string) string) ([]byte, error) {
+	return registerCompositionVersion(source, importPath, key, pkgName, arguments, true)
+}
+
+// Historical application publications did not have ModuleKeys. This is only
+// used to verify the exact generated pre-Step-5 composition during upgrade.
+func registerCompositionVersion(source []byte, importPath, key, pkgName string, arguments func(string) string, withKeys bool) ([]byte, error) {
+
 	if err := module.CheckImportPath(importPath); err != nil {
 		return nil, err
 	}
@@ -327,9 +334,12 @@ func registerComposition(source []byte, importPath, key, pkgName string, argumen
 	if err != nil {
 		return nil, err
 	}
-	edits, err := registerCompositionKeys(source, parsed, importPath, key)
-	if err != nil {
-		return nil, err
+	var edits []compositionEdit
+	if withKeys {
+		edits, err = registerCompositionKeys(source, parsed, importPath, key)
+		if err != nil {
+			return nil, err
+		}
 	}
 	entry, imported := parsed.imports[importPath]
 	alias := entry.name

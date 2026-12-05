@@ -17,6 +17,7 @@ import (
 	"strings"
 
 	"github.com/gorazana/core/console/moduletools/catalogue"
+	"github.com/gorazana/core/internal/apppackages"
 	"github.com/gorazana/core/internal/corepublication"
 	"github.com/gorazana/core/internal/packagemanager"
 	"github.com/gorazana/core/module"
@@ -35,7 +36,7 @@ func Run(ctx context.Context, opts Options) error {
 	if err != nil {
 		return err
 	}
-	return upgrade(ctx, opts, services{observe, env.resolve, env.run, changelog})
+	return upgrade(ctx, opts, services{observe: observe, resolve: env.resolve, run: env.run, changelog: changelog, versions: env.versions, packageRelease: env.resolveModule, selection: env.selection})
 }
 func upgrade(ctx context.Context, o Options, s services) error {
 	root, err := filepath.Abs(o.Root)
@@ -104,19 +105,29 @@ func upgrade(ctx context.Context, o Options, s services) error {
 	if semver.Compare(target.version, current.version) < 0 {
 		return fmt.Errorf("target %s is older than installed core %s", target.version, current.version)
 	}
-	if err = checkInstalled(root, lock, target); err != nil {
-		return err
-	}
 	targetManifest, err := catalogue.ReadCoreManifest(target.dir)
 	if err != nil {
 		return err
 	}
 	lifecycle := semver.Compare("v"+targetManifest.Version, "v0.8.0") >= 0
+	var packagePlan packageUpgradePlan
+	if lifecycle {
+		packagePlan, err = planPackageUpgrade(ctx, root, lock, targetManifest, s, o.Out)
+		if err != nil {
+			return err
+		}
+	} else if err = checkInstalled(root, lock, target); err != nil {
+		return err
+	}
+
 	if target.version == current.version && lock.Publication.Pending == "" {
 		fmt.Fprintln(o.Out, "Already current.")
 		return nil
 	}
 	if lock.Publication.Pending != "" {
+		if len(packagePlan.replacements) != 0 {
+			return fmt.Errorf("pending upgrade's installed selection changed; restore its recorded packages before resuming")
+		}
 		if target.version != current.version {
 			return fmt.Errorf("finish the pending upgrade with gorazana upgrade --to %s", current.version)
 		}
@@ -188,6 +199,30 @@ func upgrade(ctx context.Context, o Options, s services) error {
 			incoming[retainedPath] = source
 		}
 	}
+	if startsObservations && len(packagePlan.installed) > 0 && bytes.Contains(next["bootstrap/modules.go"], []byte("providers.Module(")) {
+		composition, err := read(root, "bootstrap/modules.go")
+		if err != nil {
+			return err
+		}
+		activations := make([]apppackages.UpgradeActivation, 0, len(packagePlan.installed))
+		for _, pkg := range packagePlan.installed {
+			activations = append(activations, apppackages.UpgradeActivation{Key: pkg.key, ModulePath: pkg.modulePath, PackageName: pkg.name})
+		}
+		rebased, ok, err := apppackages.RebaseUpgradeComposition(old["bootstrap/modules.go"], composition.data, next["bootstrap/modules.go"], activations)
+		if err != nil {
+			return err
+		}
+		if ok {
+			incoming = maps.Clone(incoming)
+			incoming["bootstrap/modules.go"] = rebased
+			old = maps.Clone(old)
+			old["bootstrap/modules.go"] = composition.data
+			if base.Files != nil {
+				base.Files = maps.Clone(base.Files)
+				base.Files["bootstrap/modules.go"] = corepublication.Digest(composition.data)
+			}
+		}
+	}
 	p, err := prepare(ctx, root, base, old, incoming, conflicts.Files, retained)
 	if err != nil {
 		return err
@@ -233,15 +268,34 @@ func upgrade(ctx context.Context, o Options, s services) error {
 	if receipt.data != nil {
 		p.edits = append(p.edits, edit{conflictRecord, receipt, appFile{}})
 	}
-	undo, err := apply(root, p.edits)
+	nextLock, finishPackages, err := packagePlan.publications.Apply(lock)
 	if err != nil {
 		return err
 	}
-	rollback := func(cause error) error {
-		return errors.Join(cause, undo(), write(root, "go.mod", gm), write(root, "go.sum", sum))
+	lock = nextLock
+	undo, err := apply(root, p.edits)
+	if err != nil {
+		return errors.Join(err, finishPackages(false))
 	}
-	if err = s.run(ctx, root, o.Out, "go", "get", target.path+"@"+target.version, pins.frameworkPath+"@"+pins.frameworkVersion, "go@"+pins.goVersion); err != nil {
+	rollback := func(cause error) error {
+		return errors.Join(cause, undo(), write(root, "go.mod", gm), write(root, "go.sum", sum), write(root, "modules.lock.json", lockFile), finishPackages(false))
+	}
+	acquire := []string{"go", "get", target.path + "@" + target.version, pins.frameworkPath + "@" + pins.frameworkVersion, "go@" + pins.goVersion}
+	acquire = append(acquire, packagePlan.goRequirements()...)
+	if err = s.run(ctx, root, o.Out, acquire...); err != nil {
 		return rollback(err)
+	}
+	if len(packagePlan.replacements) > 0 {
+		if err := saveLock(root, &lock); err != nil {
+			return rollback(err)
+		}
+		manager, err := packagemanager.Name(root)
+		if err != nil {
+			return rollback(err)
+		}
+		if err := s.run(ctx, root, o.Out, manager, "run", "modules:sync"); err != nil {
+			return rollback(err)
+		}
 	}
 	if err = s.run(ctx, root, o.Out, "go", "mod", "tidy"); err != nil {
 		return rollback(err)
@@ -249,9 +303,12 @@ func upgrade(ctx context.Context, o Options, s services) error {
 	if err = verifyDependencies(root, target, pins); err != nil {
 		return rollback(err)
 	}
-	// The first release with registry observations backfills every installed
-	// entry from the upgraded app before committing the release or migrating.
-	if len(lock.Modules) > 0 && startsObservations {
+	if err = packagePlan.verifyRequirements(root); err != nil {
+		return rollback(err)
+	}
+
+	// Backfill observations using the newly selected package set before any migration.
+	if len(lock.Modules) > 0 && (startsObservations || len(packagePlan.replacements) > 0) {
 		observations, err := s.observe(ctx, root)
 		if err != nil {
 			return rollback(err)
@@ -265,6 +322,9 @@ func upgrade(ctx context.Context, o Options, s services) error {
 	lock.Publication.Pending = "types"
 	if err = saveLock(root, &lock); err != nil {
 		return rollback(err)
+	}
+	if err = finishPackages(true); err != nil {
+		return err
 	}
 	fmt.Fprintf(o.Out, "Updated %d, merged %d, conflicts 0\n", len(p.updated), len(p.merged))
 	return finish(ctx, root, o.Out, &lock, s, lifecycle)
@@ -379,8 +439,11 @@ func finish(ctx context.Context, root string, out io.Writer, lock *catalogue.Loc
 		{"types", []string{manager, "run", "types"}},
 		{"glyphs", []string{manager, "run", "glyphs"}},
 		{"build", []string{manager, "run", "build"}},
-		{"migrate", []string{"go", "run", ".", "artisan", "migrate"}},
 	}
+	if lifecycle {
+		actions = append(actions, action{"verify", []string{"go", "build", "-o", os.DevNull, "."}})
+	}
+	actions = append(actions, action{"migrate", []string{"go", "run", ".", "artisan", "migrate"}})
 	// The lifecycle runner was introduced in v0.8.0. An explicitly selected
 	// earlier published release does not contain this command.
 	if lifecycle {
@@ -400,6 +463,13 @@ func finish(ctx context.Context, root string, out io.Writer, lock *catalogue.Loc
 		}
 		if err := s.run(ctx, root, w, a.cmd...); err != nil {
 			return fmt.Errorf("%s failed; fix the error and resume with gorazana upgrade --to %s: %w", a.name, lock.Publication.Version, err)
+		}
+		if lifecycle && a.name == "build" {
+			updated, err := apppackages.RecordUpgradePublications(root, *lock)
+			if err != nil {
+				return err
+			}
+			*lock = updated
 		}
 		lock.Publication.Pending = ""
 		if i+1 < len(actions) {

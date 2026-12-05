@@ -136,42 +136,12 @@ func Add(options Options, inputs []string) error {
 			if installed {
 				group = old.Group
 			}
-			relative := publication(group, key)
-			target := filepath.Join(m.root, filepath.FromSlash(relative))
-			if pathsOverlap(pkg.Dir, target) {
-				return false, fmt.Errorf("%s source overlaps its app publication %s; use a separate package checkout", key, relative)
-			}
-			if err := tx.Watch(relative); err != nil {
-				return false, err
-			}
-			if installed {
-				hashes, err := hashTree(target)
-				if err != nil {
-					return false, err
-				}
-				if !maps.Equal(hashes, old.Files) {
-					return false, fmt.Errorf("%s has local edits; publication was preserved", key)
-				}
-				if err := os.RemoveAll(target); err != nil {
-					return false, err
-				}
-			} else if _, err := os.Lstat(target); err == nil {
-				return false, fmt.Errorf("%s already exists without package ownership; its files were preserved", relative)
-			} else if !os.IsNotExist(err) {
-				return false, err
-			}
-			if err := copyTree(pkg.Dir, target); err != nil {
-				return false, fmt.Errorf("publish %s: %w", key, err)
-			}
-			sourceFiles, err := hashTree(target)
+			record, err := publishPackage(m.root, tx, pkg, old, installed, group, targetPlans[key])
 			if err != nil {
 				return false, err
 			}
-			targetFiles, err := applyTargetFiles(m.root, tx, old.TargetFiles, targetPlans[key])
-			if err != nil {
-				return false, fmt.Errorf("publish %s target: %w", key, err)
-			}
-			w.state.Packages[key] = packageownership.Record{ModulePath: pkg.ModulePath, Version: pkg.Version, Name: pkg.Name, Group: group, Files: map[string]string{}, SourceFiles: sourceFiles, TargetFiles: targetFiles}
+			sourceFiles := record.SourceFiles
+			w.state.Packages[key] = record
 			if installed && old.Version == pkg.Version && maps.Equal(old.SourceFiles, sourceFiles) {
 				continue
 			}
