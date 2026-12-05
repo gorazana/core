@@ -2,9 +2,9 @@ import { Panel } from '@core/components/Panel'
 import { t } from '@core/lib/i18n'
 import routes from '@core/routes.generated'
 import { getServerRoute } from '@core/lib/server_routes'
-import { createElement, useEffect, useState, type ReactNode } from 'react'
+import { createElement, type ReactNode } from 'react'
 import { Head, usePage } from '@inertiajs/react'
-import { HELP_CENTRE_HREF, HelpLink, useHelp } from '@core/components/Help'
+import { HELP_CENTRE_HREF } from '@core/components/Help'
 import { Button } from '@core/components/Button'
 import { PageHeader } from '@core/components/PageHeader'
 import { iconUrl } from '@core/lib/format'
@@ -34,20 +34,6 @@ const known = [403, 405, 408, 419, 429, 500, 503, 504]
 
 /** The core status and error page (403, 404, 405, 419, 429, 500, 503). */
 export default function Status({ status, code, detail, back, retry, reference_id, shell }: PageProps<StatusPageProps>) {
-  const help = useHelp()
-  const refresh = help?.refresh
-  const watch = help?.watch
-  // Only a snapshot read for this status page may name an article: a cached
-  // snapshot from an earlier page can predate a permission or module change.
-  const [fresh, setFresh] = useState(false)
-  useEffect(() => {
-    let current = true
-    const release = shell ? watch?.() : undefined
-    setFresh(false)
-    if (shell) void refresh?.().then(value => { if (current) setFresh(!!value) })
-    return () => { current = false; release?.() }
-  }, [shell, refresh, watch])
-  const article = fresh && !help?.loading && !help?.unavailable ? help?.data?.articles?.find(key => ['access.profile', 'access.mfa', 'health.review'].includes(key)) : undefined
   const defaults = (): StatusContent => {
     if (code === 404) {
       return {
@@ -92,11 +78,8 @@ export default function Status({ status, code, detail, back, retry, reference_id
             <Button href={home} label={signedIn && !shell?.canViewHome ? t('core.go_to_your_account') : t('core.go_home')} emphasis={retry ? 'secondary' : 'solid'} />
           ) : null}
           {signedIn && shell?.search && <Button href={shell.search.url} label={t('core.search')} emphasis="secondary" glyph="search" />}
-          {signedIn ? (
-            article ? <HelpLink article={article} authorizedOnly>{t('core.get_help')}</HelpLink> : <Button href={HELP_CENTRE_HREF} label={t('core.get_help')} emphasis="ghost" />
-          ) : (
-            <><Button href={HELP_CENTRE_HREF} label={t('core.get_help')} emphasis="ghost" />{code !== 404 && login && <Button href={login.url({})} label={t('core.sign_in')} emphasis="ghost" />}</>
-          )}
+          <Button href={HELP_CENTRE_HREF} label={t('core.get_help')} emphasis="ghost" />
+          {!signedIn && code !== 404 && login && <Button href={login.url({})} label={t('core.sign_in')} emphasis="ghost" />}
         </nav>} />
         {reference_id && <p>{t('core.error_reference', { id: reference_id })}</p>}
       </Panel>
