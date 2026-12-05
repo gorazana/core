@@ -18,7 +18,7 @@ func TestEducationProfilePins(t *testing.T) {
 		return nil
 	}
 	add := func(o apppackages.Options, packages []string) error {
-		if !created || o.Dir != "school" || !reflect.DeepEqual(packages, []string{"github.com/gorazana/defender@v0.4.0", "github.com/gorazana/tenancy@v0.4.0"}) {
+		if !created || o.Dir != "school" || !reflect.DeepEqual(packages, []string{"github.com/gorazana/defender@v0.4.1-0.20261204124122-6adb7b3336f3", "github.com/gorazana/tenancy@v0.4.1-0.20261204125133-bc4a6f464e6c"}) {
 			t.Fatalf("profile installation: %v %v", o, packages)
 		}
 		return nil

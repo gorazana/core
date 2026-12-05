@@ -33,6 +33,21 @@ Historical schema-1 conversion drops `defaultGroup` and reports this placement
 change for manual review. It does not move an application directory or rewrite
 an existing installation's recorded group.
 
+## Step-5 catalogue and diagnostic relocation
+
+The catalogue consumer remains at `console/moduletools/catalogue` during Step 5,
+with the approved L2 peers. Generated diagnostics construct the default store
+inspector using `database/inspection.Default()`. Its connection profile reads
+continue through `database.ConnectionProfile`, under the shared runtime
+connection lock (R31.4, amendment #166); there is no second configuration reader.
+Retained database values are assembled by the console caller, not the catalogue.
+Catalogue wire representations and existing diagnostic checks are unchanged.
+The module-description command receives its application explicitly.
+
+The reviewed API snapshots describe the final cohort, not the temporary
+intermediate locations. Intermediate Step-5 exports removed before publication
+are not new published-v0.7.2 breaking changes.
+
 ## Applying the manual migrations
 
 Use the CLI from the coordinated release on a clean package branch:
