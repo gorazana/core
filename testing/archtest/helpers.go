@@ -222,6 +222,24 @@ func typeString(t types.Type) string {
 
 func (a *audit) exempt(item finding) bool {
 	for _, e := range a.allow {
+		if e.Rules != [2]string{} {
+			// R31 permits an exact, multi-rule import exception, not a whole
+			// file or signature exception. Keep the diagnostic text exact.
+			if item.Path != e.Path || item.Symbol != "imports" {
+				continue
+			}
+			switch item.Rule {
+			case "A-1":
+				if item.Detail == "layer direction forbids import "+e.Import {
+					return true
+				}
+			case "A-3":
+				if item.Detail == "port dependency is outside L0: "+e.Import {
+					return true
+				}
+			}
+			continue
+		}
 		if e.Rule != item.Rule {
 			continue
 		}
@@ -301,7 +319,15 @@ func validRule(rule string) bool {
 }
 
 func validateException(e exception) error {
-	if !validRule(e.Rule) || e.Path == "" || strings.TrimSpace(e.Reason) == "" || strings.TrimSpace(e.Owner) == "" || strings.TrimSpace(e.RemovalStep) == "" {
+	valid := validRule(e.Rule) && e.Rules == [2]string{} && e.Import == ""
+	if e.Rules != [2]string{} {
+		// A combined rule exception must be the exact R31 A-1/A-3 import
+		// shape; a wildcard path, other rule, or declaration is not allowed.
+		valid = e.Rule == "" && e.Rules == [2]string{"A-1", "A-3"} &&
+			e.Symbol == "imports" && strings.TrimSpace(e.Import) != "" &&
+			!strings.ContainsAny(e.Path, "*?[") && !strings.ContainsAny(e.Import, "*?[")
+	}
+	if !valid || e.Path == "" || strings.TrimSpace(e.Reason) == "" || strings.TrimSpace(e.Owner) == "" || strings.TrimSpace(e.RemovalStep) == "" {
 		return fmt.Errorf("exception %s %s requires a known rule, path, reason, owner and removal step", e.Rule, e.Path)
 	}
 	if filepath.IsAbs(e.Path) || strings.Contains(e.Path, "..") {

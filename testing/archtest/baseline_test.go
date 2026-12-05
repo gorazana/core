@@ -46,3 +46,45 @@ func TestAdvisoryBaselineCannotSuppressAnEnforcedViolation(t *testing.T) {
 		t.Fatal("a warning baseline cannot suppress an enforced error")
 	}
 }
+
+func TestExactPairedImportExceptionDoesNotHideOtherFindings(t *testing.T) {
+	const target = "github.com/gorazana/core/contracts/security"
+	e := exception{
+		Rules: [2]string{"A-1", "A-3"}, Path: "contracts/access.go",
+		Symbol: "imports", Import: target,
+		Reason: "R31.2", Owner: "C5", RemovalStep: "14",
+	}
+	if err := validateException(e); err != nil {
+		t.Fatal(err)
+	}
+	a := &audit{allow: []exception{e}}
+	for _, tc := range []struct {
+		rule, path, symbol, detail string
+		want                       bool
+	}{
+		{"A-1", e.Path, "imports", "layer direction forbids import " + target, true},
+		{"A-3", e.Path, "imports", "port dependency is outside L0: " + target, true},
+		{"A-1", "contracts/other.go", "imports", "layer direction forbids import " + target, false},
+		{"A-3", e.Path, "imports", "port dependency is outside L0: github.com/gorazana/core/contracts/audit", false},
+		{"A-3", e.Path, "Port", "exported port declaration exposes a Goravel type: Port", false},
+		{"A-5", e.Path, "imports", "top-level import participates in cycle: contracts -> security", false},
+	} {
+		item := finding{Rule: tc.rule, Path: tc.path, Symbol: tc.symbol, Detail: tc.detail}
+		if got := a.exempt(item); got != tc.want {
+			t.Fatalf("exempt(%+v) = %v, want %v", item, got, tc.want)
+		}
+	}
+	for _, change := range []func(*exception){
+		func(x *exception) { x.Path = "contracts/*.go" },
+		func(x *exception) { x.Import = "" },
+		func(x *exception) { x.Rules = [2]string{"A-1", "A-5"} },
+		func(x *exception) { x.Symbol = "" },
+		func(x *exception) { x.Rule = "A-1" },
+	} {
+		invalid := e
+		change(&invalid)
+		if err := validateException(invalid); err == nil {
+			t.Fatalf("accepted broad or invalid paired exception: %+v", invalid)
+		}
+	}
+}

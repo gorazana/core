@@ -118,8 +118,8 @@ type Options struct {
 
 type finding struct {
 	Rule    string `json:"rule"`
-	Path    string `json:"path"`
-	Symbol  string `json:"symbol,omitempty"`
+	Path    string    `json:"path"`
+	Symbol  string    `json:"symbol,omitempty"`
 	Detail  string `json:"detail"`
 	Line    int    `json:"line,omitempty"`
 	Warning bool   `json:"warning,omitempty"`
@@ -156,11 +156,13 @@ type layerPolicy struct {
 }
 
 type exception struct {
-	Rule        string `json:"rule" yaml:"rule"`
-	Path        string `json:"path" yaml:"path"`
-	Symbol      string `json:"symbol,omitempty" yaml:"symbol,omitempty"`
-	Reason      string `json:"reason" yaml:"reason"`
-	Owner       string `json:"owner" yaml:"owner"`
-	RemovalStep string `json:"removal_step" yaml:"removal_step"`
-	Upstream    string `json:"upstream,omitempty" yaml:"upstream,omitempty"`
+	Rule        string    `json:"rule,omitempty" yaml:"rule,omitempty"`
+	Rules       [2]string `json:"rules,omitempty" yaml:"rules,omitempty"`
+	Import      string    `json:"import,omitempty" yaml:"import,omitempty"`
+	Path        string    `json:"path" yaml:"path"`
+	Symbol      string    `json:"symbol,omitempty" yaml:"symbol,omitempty"`
+	Reason      string    `json:"reason" yaml:"reason"`
+	Owner       string    `json:"owner" yaml:"owner"`
+	RemovalStep string    `json:"removal_step" yaml:"removal_step"`
+	Upstream    string    `json:"upstream,omitempty" yaml:"upstream,omitempty"`
 }
