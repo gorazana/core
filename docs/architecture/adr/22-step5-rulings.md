@@ -24,6 +24,7 @@ Implementing lanes: **B4** registry, runtime and the defender, tenancy and nativ
 | R25 | Generated output of a linked package | C3 |
 | R26 | G-2 inside one unreleased cohort | C3 |
 | R27 | Remaining ledger items | see each item |
+| R32 | Follow-up rulings: application-bound permission pruning, tenancy's workspace app key | C5 (core), B5 (defender, tenancy) |
 | R31 | The 53 layer findings of the step-5 candidate: peers, relocations, test-support layers, A-5 attribution | C4 |
 | R30 | Module order: only required capabilities create ordering edges | B5 (planner), C4 (paired acceptance) |
 | R29 | Follow-up rulings: test-bench stand-in inputs, existing table names | C4 |
@@ -688,6 +689,49 @@ A package's own contract that other packages may require must be in `provides`; 
 Ledger 1 (ADR-21); 2 (R15); 11 (R14); 12 (R18); 13 (R16); 14 (R13); 15 (R22, R23); 18 (R19); 19 (R20); 20 (R26); 6 (R24).
 
 ---
+
+## R32 — Follow-up rulings (questions from C5, PR #54)
+
+### R32.1 Permission pruning takes the application (comment 7442415250) — C5 (core), B5 (defender test)
+
+**Decision.** The two functions change signature; there is no app-bound wrapper type and the old signatures are not kept. An entry point that reads `facades.App()` while `module:purge` works on an injected application would plan in one application and prune grants in another, so the global form cannot stay beside the new one.
+
+```go
+package authz
+
+// PrunablePermissions counts, in app, the installation permission rows module
+// owns and the grants that name them. It changes nothing.
+func PrunablePermissions(ctx context.Context, app foundation.Application, module string) (contracts.PermissionPrune, error)
+
+// PrunePermissions deletes them in app, in one transaction.
+func PrunePermissions(ctx context.Context, app foundation.Application, module string) (contracts.PermissionPrune, error)
+```
+
+- Both resolve the permission catalogue from **that** application (`app.Make(contracts.PermissionCheckerBinding)`; the private helper becomes `identityCatalogue(app)`), and otherwise query through `database.SafeOrm(app.MakeOrm())`. The safe ORM adaptation, the ownership rule (the row's module column) and the SQL are unchanged; nothing is duplicated.
+- A nil `app` returns `*errs.Error` `core.authz.invalid_permission_registration` (kind `Invalid`); the module-name check stays first.
+- `console.ModulePurge` wires them with its own application: `purge.Permissions{Prunable: func(ctx context.Context, m string) (…) { return authz.PrunablePermissions(ctx, app, m) }, Prune: …}`. `purge.Permissions` keeps its field types.
+- `SeedPermissions` and `LandlordPermissionNames`, the other two readers of the catalogue, are not part of this hold. They pass `facades.App()` to `identityCatalogue` inside `authz`, so behaviour is as today; they leave with the rest of the permission SQL in step 14.
+- Defender (B5): `_testbench/feature/prune/prune_test.go` passes the test bench's application as the second argument; its assertions do not change.
+- C5: manual upgrade rule and Breaking line for the two signatures (they exist at v0.7.2).
+
+Tests (C5, `authz` and `console`): two `testing/fakes.App` applications with separate stores, the same permission owner seeded in both → pruning in the first leaves the second's rows and grants; the same with an identity catalogue bound in only one of them (the call is delegated in that one, direct in the other); `ModulePurge` built with application A prunes A when the process facade points at B; nil application → the error above and no query; the existing prune counts, ownership refusal and race tests pass unchanged.
+
+### R32.2 Tenancy's profile app key (comment 7442732948, item 1) — B5 (tenancy), C5 (upgrade rule)
+
+**Decision.** The validator stays as it is: an app key is `<module>` or `<module>-…`. Tenancy renames its key, and tenancy's own migrations carry the stored references over. Core gains no rename API and no former-key field: the workspace package and its tables are deleted in step 20, and one rename does not justify new surface there.
+
+- `ProfileWorkspaceKey = "tenancy-profile"` (was `"tenant-profile"`). Nothing else changes: the route, the page component, the permission, the translation keys, the `tenant_profiles` table and the `tenant_profile` namespace keep their names.
+- Stored references to an app key are user preferences in four tables and one JSON document: `workspace_pins.app_key`, `workspace_visits.app_key` (installation), `member_workspace_pins.app_key`, `member_workspace_visits.app_key` (scoped), and the `order` and `hidden_apps` lists inside the `settings` text of `workspace_settings` and `member_workspace_settings`. These rows are about tenancy's app, by the same key ownership `module:purge` already uses, so tenancy may rewrite them.
+- Tenancy adds one installation migration (`database.Migrations`) and one scoped migration (`database.ScopedMigrations`). Each, for its tables, skipping a table that does not exist:
+  1. delete rows with `app_key = 'tenant-profile'` for which the same user (and tenant, where the table has the column) already has a row with `'tenancy-profile'`;
+  2. `UPDATE … SET app_key = 'tenancy-profile' WHERE app_key = 'tenant-profile'`;
+  3. `UPDATE … SET settings = REPLACE(settings, '"tenant-profile"', '"tenancy-profile"') WHERE settings LIKE '%"tenant-profile"%'` (the quoted token, so no other key is touched).
+  
+  Both are idempotent (R28.1) and change no schema. Position and visit time are preserved.
+- Tenancy's package version is raised with its step-5 release; no `module.Upgrader` is needed.
+- C5: upgrade rule (manual diagnostic plus Breaking line) for a `contracts.WorkspaceApp` key that does not start with the package's module key, giving these three statements as the recipe.
+
+Tests (B5): a store with pins, visits, an `order` and a `hidden_apps` entry under the old key → after the migrations all are under the new key with the same position and time; a second run changes nothing; a user holding both keys keeps the new row and loses the old; rows of other apps, and a key that only contains the old text (`tenant-profile-x`), are untouched; the composed `fakeauth-tenancy` application boots without `core.workspace.invalid_owner`; existing route, permission and persisted-profile tests keep their assertions. Core's validator test stays: `tenant-profile` registered by `tenancy` is still rejected.
 
 ## R31 — The 53 architecture findings of the step-5 candidate (PR #54 comment 7409487820) — C4
 
