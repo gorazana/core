@@ -134,6 +134,11 @@ jobs:
             sha: fd82cf536779a32277a5325751ddc566ff4e9c28
             version: v0.1.1-0.20261205170520-fd82cf536779
     env:
+      # All Step-5 companion repositories are public; use the standard Go
+      # module proxy for canonical revision resolution, with direct fallback.
+      # Keep private repository CI on its authenticated direct path.
+      GONOPROXY: ${{ github.event.repository.private && 'github.com/gorazana/*' || 'none' }}
+      GOPROXY: https://proxy.golang.org,direct
       GOPRIVATE: github.com/gorazana/*
       GH_TOKEN: ${{ github.event.repository.private && (secrets.GORAZANA_CI_TOKEN || secrets.GORAZANA_READ_TOKEN) || '' }}
       GIT_TERMINAL_PROMPT: '0'
@@ -154,6 +159,7 @@ jobs:
           cache: false
       - name: Resolve immutable Git revision and verify canonical Go version
         run: |
+          set -o pipefail
           cd "$RUNNER_TEMP"
           mkdir cohort-pin
           cd cohort-pin
@@ -326,6 +332,11 @@ jobs:
       matrix:
         proof: [lifecycle, generated, defender-signin, fakeauth-tenancy, profiles]
     env:
+      # All Step-5 companion repositories are public; use the standard Go
+      # module proxy for canonical revision resolution, with direct fallback.
+      # Keep private repository CI on its authenticated direct path.
+      GONOPROXY: ${{ github.event.repository.private && 'github.com/gorazana/*' || 'none' }}
+      GOPROXY: https://proxy.golang.org,direct
       GOPRIVATE: github.com/gorazana/*
       GH_TOKEN: ${{ github.event.repository.private && (secrets.GORAZANA_CI_TOKEN || secrets.GORAZANA_READ_TOKEN) || '' }}
       GIT_TERMINAL_PROMPT: '0'
