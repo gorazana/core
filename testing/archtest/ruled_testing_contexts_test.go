@@ -62,23 +62,38 @@ func TestRuledPortTestingContextsDoNotAdmitProductionImports(t *testing.T) {
 }
 
 func TestRuledPortTestingContextsRemainInCycleGraph(t *testing.T) {
-	a := parseFixture(t, map[string]string{
+	files := map[string]string{
 		"contracts/tenancy/fake/value.go": "package fake\nimport _ \"github.com/gorazana/core/module\"\n",
 		"module/value_test.go":            "package module_test\nimport _ \"github.com/gorazana/core/contracts/tenancy/fake\"\n",
-	}, true)
-	if err := a.readPolicy(); err != nil {
-		t.Fatal(err)
 	}
-	a.checkLayers()
-	pairs := map[string]bool{}
-	for _, item := range a.activeFindings() {
-		if item.Rule == "A-5" {
-			pairs[item.Detail] = true
+	check := func(t *testing.T, want string) {
+		t.Helper()
+		a := parseFixture(t, files, true)
+		if err := a.readPolicy(); err != nil {
+			t.Fatal(err)
+		}
+		a.checkLayers()
+		pairs := map[string]bool{}
+		for _, item := range a.activeFindings() {
+			if item.Rule == "A-5" {
+				pairs[item.Detail] = true
+			}
+		}
+		if want == "" {
+			if len(pairs) != 0 {
+				t.Fatalf("directional support edges must not be findings: %v", pairs)
+			}
+		} else if len(pairs) != 1 || !pairs[want] {
+			t.Fatalf("support or external-test ownership disappeared from the cycle graph: %v", pairs)
 		}
 	}
-	if len(pairs) != 2 || !pairs["top-level import participates in cycle: contracts -> module"] || !pairs["top-level import participates in cycle: module -> contracts"] {
-		t.Fatalf("test support or external-test ownership disappeared from cycles: %v", pairs)
-	}
+	t.Run("directional support edges", func(t *testing.T) {
+		check(t, "")
+	})
+	t.Run("support return edge still closes forbidden cycle", func(t *testing.T) {
+		files["contracts/tenancy/value_test.go"] = "package tenancy_test\nimport _ \"github.com/gorazana/core/module\"\n"
+		check(t, "top-level import participates in cycle: contracts -> module")
+	})
 }
 
 func TestRuledPortTestingContextsRequireAccurateLayerDocumentation(t *testing.T) {
