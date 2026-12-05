@@ -16,7 +16,7 @@ import (
 )
 
 func removeDeps(root string, tools *fakeTools) RemoveDeps {
-	return RemoveDeps{Root: root, Tools: tools}
+	return RemoveDeps{Root: root, Tools: tools, ForgetApplied: func(context.Context, []string) error { return nil }}
 }
 
 func TestRemovePlanChangesNothing(t *testing.T) {
@@ -413,5 +413,29 @@ func TestRemoveDropsTheRemovedModulesProfileWords(t *testing.T) {
 	}
 	if words["journal.labels.note"]["en"] != "My memo | My memos" || words["ledger.labels.entry"]["en"] != "Line | Lines" {
 		t.Fatalf("the developer's word or another module's word was dropped: %+v", words)
+	}
+}
+
+func TestRemoveForgetsAppliedVersionsOnlyAfterVerification(t *testing.T) {
+	for _, fail := range []bool{false, true} {
+		root := newProduct(t, productPath, fixtureModules...)
+		tools := &fakeTools{failVerify: fail}
+		deps := removeDeps(root, tools)
+		var forgotten []string
+		deps.ForgetApplied = func(_ context.Context, keys []string) error {
+			if len(tools.calls) == 0 || tools.calls[len(tools.calls)-1] != "verify " {
+				t.Fatalf("forgot before verification: %v", tools.calls)
+			}
+			forgotten = slices.Clone(keys)
+			return nil
+		}
+		report, err := Remove(context.Background(), deps, RemoveOptions{Key: "journal", Apply: true, Data: KeepData, Today: "2027-03-01"})
+		if fail {
+			if err == nil || len(forgotten) != 0 {
+				t.Fatalf("failed verification forgot rows: %v %v", err, forgotten)
+			}
+		} else if err != nil || !report.Applied || !slices.Equal(forgotten, []string{"journal"}) {
+			t.Fatalf("remove did not forget exact keys: %v %v", err, forgotten)
+		}
 	}
 }

@@ -247,7 +247,7 @@ func TestAddKeepsWhatTheNewVersionNoLongerRegisters(t *testing.T) {
 	}
 
 	// Removed again: the leftover joins the new retired record.
-	if _, err := Remove(context.Background(), RemoveDeps{Root: root, Tools: &fakeTools{}}, RemoveOptions{Key: "journal", Data: KeepData, Apply: true, Today: "2027-03-01"}); err != nil {
+	if _, err := Remove(context.Background(), removeDeps(root, &fakeTools{}), RemoveOptions{Key: "journal", Data: KeepData, Apply: true, Today: "2027-03-01"}); err != nil {
 		t.Fatal(err)
 	}
 	merged := readLock(t, root).Retired["journal"]

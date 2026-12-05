@@ -123,13 +123,16 @@ func Add(options Options, inputs []string) error {
 		if err != nil {
 			return false, err
 		}
-		var changed []string
+		var changed, newlyInstalled []string
 		history := maps.Clone(w.lock.Retired)
 		today := time.Now().UTC().Format(time.DateOnly)
 		for _, pkg := range ordered {
 			key := pkg.Manifest.Key
 			group := options.Group
 			old, installed := w.state.Packages[key]
+			if !installed {
+				newlyInstalled = append(newlyInstalled, key)
+			}
 			if installed {
 				group = old.Group
 			}
@@ -229,8 +232,15 @@ func Add(options Options, inputs []string) error {
 		}
 		// Everything below can affect operational storage. Source is committed
 		// first; rolling it back cannot roll back a partly applied migration.
+		apply := []string{"go", "run", ".", "artisan", "modules:apply"}
+		if len(newlyInstalled) > 0 {
+			apply = append(apply, "--installed="+strings.Join(newlyInstalled, ","))
+		}
 		if err := m.command("Running migrations", "go", "run", ".", "artisan", "migrate"); err != nil {
-			return true, fmt.Errorf("packages installed; migration failed: %w; resolve the migration error and rerun go run . artisan migrate", err)
+			return true, fmt.Errorf("packages installed; migration failed: %w; resolve the migration error, rerun go run . artisan migrate, then %s", err, strings.Join(apply, " "))
+		}
+		if err := m.command("Applying module lifecycle", apply[0], apply[1:]...); err != nil {
+			return true, fmt.Errorf("packages installed; module lifecycle failed: %w; resume with %s", err, strings.Join(apply, " "))
 		}
 		fmt.Fprintln(m.output, "Packages installed.")
 		return true, nil

@@ -535,7 +535,7 @@ func Add(ctx context.Context, deps AddDeps, options AddOptions) (*Report, error)
 	for _, item := range additions {
 		declarations = append(declarations, item.manifest)
 	}
-	nextCommands, err := completeCapture(ctx, deps.Tools, s, lock, declarations, inventory.Lock.Retired)
+	nextCommands, err := completeCapture(ctx, deps.Tools, s, lock, declarations, inventory.Lock.Retired, true)
 	if err != nil {
 		return fail(err)
 	}

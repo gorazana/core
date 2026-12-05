@@ -370,6 +370,11 @@ func finish(ctx context.Context, root string, out io.Writer, lock *catalogue.Loc
 		{"build", []string{manager, "run", "build"}},
 		{"migrate", []string{"go", "run", ".", "artisan", "migrate"}},
 	}
+	// The lifecycle runner was introduced in v0.8.0. An explicitly selected
+	// earlier published release does not contain this command.
+	if semver.Compare(lock.Publication.Version, "v0.8.0-0") >= 0 {
+		actions = append(actions, action{"modules:apply", []string{"go", "run", ".", "artisan", "modules:apply"}})
+	}
 	i := slices.IndexFunc(actions, func(a action) bool { return a.name == lock.Publication.Pending })
 	migration := &migrationOutput{display: out}
 	if i < 0 {

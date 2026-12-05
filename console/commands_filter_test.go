@@ -105,9 +105,9 @@ func TestProductionCatalogueCommandsAreExactAndCannotExpandFromModuleName(t *tes
 	readOnly := []string{"module:list", "module:show", "module:check", "module:doctor", "module:describe"}
 	// module:purge is admitted by its exact name (owner decision P1) and
 	// guards itself; the code-changing catalogue commands stay out.
-	readOnly = append(readOnly, "module:purge")
-	mutations := []string{"module:add", "module:remove", "module:move", "module:update", "module:retire", "module:purge-all"}
-	for _, modules := range [][]string{nil, {"module"}, {" module "}} {
+	readOnly = append(readOnly, "module:purge", "modules:apply")
+	mutations := []string{"module:add", "module:remove", "module:move", "module:update", "module:retire", "module:purge-all", "modules:other"}
+	for _, modules := range [][]string{nil, {"module"}, {" module "}, {"modules"}} {
 		filter := CommandsFilter("production", modules)
 		result := kept(filter, append(append([]string{}, readOnly...), mutations...))
 		for _, signature := range readOnly {

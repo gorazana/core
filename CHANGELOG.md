@@ -13,6 +13,10 @@ coordinated step 5 release.
 
 ### Breaking
 
+#### Applied module versions (R34.2)
+
+- `./console.ModuleOpsCommands: changed from func() []github.com/goravel/framework/contracts/console.Command to func(github.com/goravel/framework/contracts/foundation.Application) []github.com/goravel/framework/contracts/console.Command`. [Migration guide](docs/guide/upgrade-v0.8.0.md#applied-module-versions).
+
 #### Application-bound purge and workspace key ownership (R32)
 
 - `./authz.PrunablePermissions: changed from func(context.Context, string) (github.com/gorazana/core/contracts.PermissionPrune, error) to func(context.Context, github.com/goravel/framework/contracts/foundation.Application, string) (github.com/gorazana/core/contracts.PermissionPrune, error)`. [Migration guide](docs/guide/upgrade-v0.8.0.md#purge-application-ownership).

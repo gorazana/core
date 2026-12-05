@@ -41,6 +41,7 @@ core.module.describe_failed
 core.module.describe_invalid
 core.module.descriptions_invalid
 core.module.descriptions_read
+core.module.downgrade
 core.module.inspection_config
 core.module.inspection_request
 core.module.inspection_unavailable

@@ -35,7 +35,7 @@ func captureMissing(ctx context.Context, tools Toolchain, root string, lock cata
 // completeCapture runs before the transaction closes. Prior history is
 // retained in memory or in the conflict-resolution record, separately from
 // the table-only input compiled during verification.
-func completeCapture(ctx context.Context, tools Toolchain, s *session, lock catalogue.Lock, declarations []manifest.Manifest, history map[string]catalogue.RetiredModule) ([][]string, error) {
+func completeCapture(ctx context.Context, tools Toolchain, s *session, lock catalogue.Lock, declarations []manifest.Manifest, history map[string]catalogue.RetiredModule, newlyInstalled bool) ([][]string, error) {
 	facts, err := tools.Observe(ctx, s.root)
 	if err != nil {
 		return nil, err
@@ -48,7 +48,11 @@ func completeCapture(ctx context.Context, tools Toolchain, s *session, lock cata
 	if err != nil {
 		return nil, err
 	}
-	next := [][]string{{"migrate"}, {"tenant:migrate", "--all"}}
+	apply := []string{"modules:apply"}
+	if newlyInstalled {
+		apply = append(apply, "--installed="+strings.Join(keys, ","))
+	}
+	next := [][]string{{"migrate"}, {"tenant:migrate", "--all"}, apply}
 	for _, m := range declarations {
 		if old, ok := history[m.Key]; ok {
 			lock.Retired[m.Key] = old

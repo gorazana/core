@@ -16,7 +16,7 @@ func TestCoreManifestPreservesPublishedInfrastructureOwnership(t *testing.T) {
 	if m.Key != "core" || m.Package != "github.com/gorazana/core" || m.Version != "0.8.0" || !m.Protected {
 		t.Fatalf("core identity = %#v", m)
 	}
-	if !reflect.DeepEqual(m.Storage.Installation, []string{"sessions", "workspace_pins", "workspace_visits", "workspace_settings"}) {
+	if !reflect.DeepEqual(m.Storage.Installation, []string{"sessions", "core_module_versions", "workspace_pins", "workspace_visits", "workspace_settings"}) {
 		t.Fatalf("installation inventory = %#v", m.Storage.Installation)
 	}
 	if !reflect.DeepEqual(m.Storage.Scoped, []string{"member_workspace_pins", "member_workspace_visits", "member_workspace_settings"}) {

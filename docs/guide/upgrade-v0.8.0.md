@@ -1193,3 +1193,14 @@ This cutover does not change `contracts.SettingsReader`, `SettingsBatchReader`,
 `SettingValue`, their source strings or scope constants, `SecretProvider` or
 organisation-profile ports. Their implementation and behavior remain until the
 scheduled settings-reader step 17.
+
+## Applied module versions
+
+R34.2 introduces the Core-owned installation table `core_module_versions` and the
+booted Artisan command `modules:apply`. Use `ModuleOpsCommands(app)` when registering
+the existing source commands. When calling `moduleops.Remove` directly, supply
+`ForgetApplied` to delete the removed keys' completed lifecycle rows only after
+verification. Application upgrades run the lifecycle command after migrations;
+newly installed modules are identified by `--installed`. On failure retry the
+same lifecycle command with the same installed keys; the database, not the source
+lock, is the applied-version authority.

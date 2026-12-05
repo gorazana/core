@@ -69,6 +69,7 @@ field PurgedStatus.Key string `json:"key"`
 field PurgedStatus.PurgedAt string `json:"purgedAt"`
 field PurgedStatus.Tables []string `json:"tables"`
 field RemoveDeps.Ask func(question string) (string, error)
+field RemoveDeps.ForgetApplied func(context.Context, []string) error
 field RemoveDeps.Root string
 field RemoveDeps.Tools github.com/gorazana/core/console/moduletools/moduleops.Toolchain
 field RemoveOptions.Apply bool
@@ -122,7 +123,7 @@ field-order ProfileChoice: Profile, Variant, Ticked, Optional, Installed, Unavai
 field-order PruneDeps: Root, Regenerate, Verify
 field-order PruneOptions: Remove, Moves, Profile, Apply
 field-order PurgedStatus: Key, PurgedAt, Tables
-field-order RemoveDeps: Root, Ask, Tools
+field-order RemoveDeps: Root, Ask, Tools, ForgetApplied
 field-order RemoveOptions: Key, Apply, Cascade, Data, PurgeArgs, Confirm, Today
 field-order Report: Command, Applied, Modules, Steps, Warnings, Next
 field-order RetiredStatus: Key, RemovedAt, Leftover, Tables

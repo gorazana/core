@@ -5220,6 +5220,16 @@
       "replacement": "Review keys against the owning package manifest. Rename an invalid key to the module key or module-key + hyphen + suffix. For existing preferences, add installation and scoped migrations: delete old-key rows only if the same user (and tenant for member tables) already has the new-key row; UPDATE app_key to the new key for exact old-key rows; REPLACE the exact quoted old-key token in settings JSON with the new quoted key. Skip absent tables, preserve position and visit time, run idempotently. Do not rename routes, components, permissions, translation keys or unrelated prefixes. See the migration recipe.",
       "guide": "docs/guide/upgrade-v0.8.0.md#workspace-key-ownership",
       "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-module-ops-app",
+      "kind": "manual",
+      "package": "github.com/gorazana/core/console",
+      "symbol": "ModuleOpsCommands",
+      "change": "./console.ModuleOpsCommands: changed from func() []github.com/goravel/framework/contracts/console.Command to func(github.com/goravel/framework/contracts/foundation.Application) []github.com/goravel/framework/contracts/console.Command",
+      "replacement": "Pass the owning application to ModuleOpsCommands(app); module removal clears completed module version records in that installation.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#applied-module-versions",
+      "step": 5
     }
   ]
 }

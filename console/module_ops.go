@@ -14,10 +14,15 @@ import (
 
 	"github.com/goravel/framework/contracts/console"
 	"github.com/goravel/framework/contracts/console/command"
+	"github.com/goravel/framework/contracts/database/orm"
+	"github.com/goravel/framework/contracts/foundation"
 	"github.com/goravel/framework/support/path"
 
 	"github.com/gorazana/core/console/moduletools/catalogue"
 	"github.com/gorazana/core/console/moduletools/moduleops"
+	"github.com/gorazana/core/database"
+	"github.com/gorazana/core/kernel/errs"
+	"github.com/gorazana/core/module"
 )
 
 // ModuleOpsCommands are module:add, module:remove, module:move,
@@ -25,8 +30,8 @@ import (
 // print a plan unless --apply is given, module:recover, and the source
 // inspections module:status and module:diff. None is on the production
 // command allowlist (commands_filter.go): a deployed binary has no source.
-func ModuleOpsCommands() []console.Command {
-	return []console.Command{&ModuleAdd{}, &ModuleRemove{}, &ModuleMove{}, &ModuleRecover{},
+func ModuleOpsCommands(app foundation.Application) []console.Command {
+	return []console.Command{&ModuleAdd{}, &ModuleRemove{App: app}, &ModuleMove{}, &ModuleRecover{},
 		&ModuleStatus{}, &ModuleDiff{}, &ModuleUpdate{}, &ModuleDocs{}}
 }
 
@@ -123,7 +128,10 @@ func writeOpsReport(ctx console.Context, report *moduleops.Report, err error) er
 }
 
 // ModuleRemove is module:remove.
-type ModuleRemove struct{ interruptible }
+type ModuleRemove struct {
+	interruptible
+	App foundation.Application
+}
 
 func (*ModuleRemove) Signature() string { return "module:remove" }
 func (*ModuleRemove) Description() string {
@@ -171,7 +179,7 @@ func (c *ModuleRemove) Handle(ctx console.Context) error {
 	if ctx.Instance().IsSet("accept-uninspected-stores") {
 		purgeArgs = append(purgeArgs, "--accept-uninspected-stores="+ctx.Option("accept-uninspected-stores"))
 	}
-	deps := moduleops.RemoveDeps{Root: path.Base(), Tools: tools}
+	deps := moduleops.RemoveDeps{Root: path.Base(), Tools: tools, ForgetApplied: c.forgetApplied}
 	if ctx.OptionBool("no-interaction") {
 		purgeArgs = append(purgeArgs, "--no-interaction")
 	} else if terminal() {
@@ -335,5 +343,108 @@ func (*ModuleRecover) Handle(ctx console.Context) error {
 	if err == nil && len(notes) == 0 {
 		ctx.Info("No interrupted module command was found.")
 	}
+	return err
+}
+
+// ModulesApply applies installed modules' lifecycle hooks after migrations.
+type ModulesApply struct{ App foundation.Application }
+
+func (*ModulesApply) Signature() string   { return "modules:apply" }
+func (*ModulesApply) Description() string { return "Apply installed module lifecycle hooks" }
+func (*ModulesApply) Extend() command.Extend {
+	return command.Extend{Category: "starter", Flags: []command.Flag{
+		&command.StringFlag{Name: "installed", Usage: "Comma-separated keys of newly installed modules"},
+	}}
+}
+
+func (c *ModulesApply) Handle(ctx console.Context) error {
+	registry, err := module.Of(c.App)
+	if err != nil {
+		return err
+	}
+	if err := registry.Err(); err != nil {
+		return err
+	}
+	selected := map[string]bool{}
+	if keys := ctx.Option("installed"); keys != "" {
+		for _, key := range strings.Split(keys, ",") {
+			if _, ok := registry.Module(key); !ok {
+				return fmt.Errorf("module %q is not installed", key)
+			}
+			selected[key] = true
+		}
+	}
+	for _, seeder := range database.Seeders.ByOwner(registry, "core") {
+		if seeder.Signature() == "CorePermissionSeeder" {
+			if err := seeder.Run(); err != nil {
+				return err
+			}
+			return applyModuleVersions(ctx, registry.Modules(), selected, database.SafeOrm(c.App.MakeOrm()))
+		}
+	}
+	return fmt.Errorf("CorePermissionSeeder is not registered")
+}
+
+type appliedModuleVersion struct {
+	Version string
+}
+
+func applyModuleVersions(ctx context.Context, modules []module.Module, selected map[string]bool, store orm.Orm) error {
+	for _, installed := range modules {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		metadata := installed.Manifest()
+		target, err := module.ParseVersion(metadata.Version)
+		if err != nil {
+			return err
+		}
+		var rows []appliedModuleVersion
+		if err := store.WithContext(ctx).Query().Table("core_module_versions").Where("module = ?", metadata.Key).Get(&rows); err != nil {
+			return err
+		}
+		from := module.Version{}
+		if len(rows) != 0 {
+			from, err = module.ParseVersion(rows[0].Version)
+			if err != nil {
+				return err
+			}
+			switch from.Compare(target) {
+			case 1:
+				failure := errs.New(errs.Invalid, "core.module.downgrade", "")
+				failure.Params = map[string]string{"module": metadata.Key, "from": from.String(), "to": target.String()}
+				return failure
+			case 0:
+				// An earlier attempt already completed this module.
+				continue
+			}
+		}
+		if selected[metadata.Key] {
+			if hook, ok := installed.(module.Installer); ok {
+				if err := hook.Install(ctx); err != nil {
+					return err
+				}
+			}
+		} else if hook, ok := installed.(module.Upgrader); ok {
+			if err := hook.Upgrade(ctx, from, target); err != nil {
+				return err
+			}
+		}
+		// SQLite and PostgreSQL share this atomic, single-statement upsert.
+		if _, err := store.WithContext(ctx).Query().Exec("INSERT INTO core_module_versions (module, version, applied_at) VALUES (?, ?, ?) ON CONFLICT (module) DO UPDATE SET version = excluded.version, applied_at = excluded.applied_at", metadata.Key, target.String(), time.Now().UTC()); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// forgetApplied removes the applied-version rows only after source verification.
+// A never-migrated installation has no table and therefore no rows to forget.
+func (c *ModuleRemove) forgetApplied(ctx context.Context, keys []string) error {
+	if !c.App.MakeSchema().HasTable("core_module_versions") {
+		return nil
+	}
+	query := database.SafeOrm(c.App.MakeOrm()).WithContext(ctx).Query()
+	_, err := query.Exec("DELETE FROM core_module_versions WHERE module IN ?", keys)
 	return err
 }

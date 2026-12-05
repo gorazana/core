@@ -116,6 +116,9 @@ func TestAddPublishesOnlyExplicitPackagesAsWritableSources(t *testing.T) {
 		indexCall(f.calls, "go build -o") > indexCall(f.calls, "go run . artisan migrate") {
 		t.Fatalf("verification did not precede migration: %v", f.calls)
 	}
+	if first := indexCall(f.calls, "go run . artisan modules:apply --installed="); first < 0 || first <= indexCall(f.calls, "go run . artisan migrate") {
+		t.Fatalf("first install lifecycle missing or out of order: %v", f.calls)
+	}
 	if err := Add(f.options(), []string{"tenancy"}); err != nil {
 		t.Fatalf("repeated add: %v", err)
 	}

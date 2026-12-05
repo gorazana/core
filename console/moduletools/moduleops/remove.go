@@ -47,6 +47,8 @@ type RemoveDeps struct {
 	Root  string
 	Ask   func(question string) (string, error) // nil without a terminal
 	Tools Toolchain
+	// ForgetApplied deletes the completed lifecycle records after source verification.
+	ForgetApplied func(context.Context, []string) error
 }
 
 type removal struct {
@@ -254,6 +256,9 @@ func Remove(ctx context.Context, deps RemoveDeps, options RemoveOptions) (*Repor
 		return report, nil
 	}
 
+	if deps.ForgetApplied == nil {
+		return report, errors.New("module:remove needs the applied-version store")
+	}
 	beforeLock()
 	s, err := begin(deps.Root)
 	if err != nil {
@@ -396,6 +401,9 @@ func Remove(ctx context.Context, deps RemoveDeps, options RemoveOptions) (*Repor
 	}
 	if err := guarded(ctx, func() error { return deps.Tools.Verify(ctx, deps.Root, nil) }); err != nil {
 		return fail(fmt.Errorf("verification failed; the removal was rolled back: %w", err))
+	}
+	if err := deps.ForgetApplied(ctx, report.Modules); err != nil {
+		return fail(fmt.Errorf("forget applied module versions: %w", err))
 	}
 	if err := s.close(); err != nil {
 		report.warn("cleanup: %v", err)

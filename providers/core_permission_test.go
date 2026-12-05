@@ -2,6 +2,7 @@ package providers
 
 import (
 	"context"
+	"errors"
 	"path/filepath"
 	"testing"
 
@@ -154,5 +155,16 @@ func TestCoreBootWithoutPermissionChecker(t *testing.T) {
 	}
 	if r := app.MakeGate().Inspect("core.home.view", nil); r.Allowed() || r.Message() != "ability doesn't exist: core.home.view" {
 		t.Fatalf("no-checker gate: %v", r)
+	}
+}
+
+func TestCorePermissionSeederPropagatesNonIdentityBindingError(t *testing.T) {
+	app, registry := corePermissionApp(t, nil)
+	failure := foundation.NewBindingNotFoundError("other.store")
+	app.Bind(contracts.PermissionCheckerBinding, func(contractsfoundation.Application) (any, error) {
+		return nil, failure
+	})
+	if err := database.Seeders.ByOwner(registry, "core")[0].Run(); !errors.Is(err, failure) {
+		t.Fatalf("different binding failure was hidden: %v", err)
 	}
 }

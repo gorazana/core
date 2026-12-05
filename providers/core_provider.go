@@ -61,7 +61,7 @@ func (p *CoreProvider) Register(app foundation.Application) {
 	coredatabase.SetFailureLog(corehttp.StatementFailureLog())
 	registrar := module.For(app, "core")
 	contributeRetained(registrar, p.retained)
-	coredatabase.Migrations.Add(registrar, &coremigrations.CreateSessionsTable{}, &coremigrations.EnableSQLiteWAL{})
+	coredatabase.Migrations.Add(registrar, &coremigrations.CreateSessionsTable{}, &coremigrations.EnableSQLiteWAL{}, &coremigrations.CreateCoreModuleVersionsTable{})
 	sources := maps.Clone(p.SourceDirectories)
 	pipeline.Routes.Add(registrar, func(router route.Router) { mustCoreRoutes(app, router, sources) })
 	for _, prefix := range slices.Sorted(maps.Keys(corehttp.CoreStaticAssets)) {
@@ -77,8 +77,8 @@ func (p *CoreProvider) Register(app foundation.Application) {
 		&console.RoutesGenerate{App: app, PublicationDirectories: maps.Clone(p.PublicationDirectories)},
 		&console.ModuleDescribe{App: app}, &console.Dev{App: app}, &console.DemoSeed{App: app})
 	console.Commands.Add(registrar, console.ModuleCatalogueCommands()...)
-	console.Commands.Add(registrar, &console.ModulePurge{App: app})
-	console.Commands.Add(registrar, console.ModuleOpsCommands()...)
+	console.Commands.Add(registrar, &console.ModulePurge{App: app}, &console.ModulesApply{App: app})
+	console.Commands.Add(registrar, console.ModuleOpsCommands(app)...)
 	// Read through core/settings with configuration fallbacks; the Settings
 	// module lets operators and tenants change them.
 	settings.Definitions.Add(registrar,

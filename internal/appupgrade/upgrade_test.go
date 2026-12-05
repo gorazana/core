@@ -404,3 +404,28 @@ func TestUpgradeProjectsRetainedLockDataIntoTheNewBootstrap(t *testing.T) {
 		})
 	}
 }
+
+func TestR34LifecycleStageResumesAfterMigration(t *testing.T) {
+	f := setup(t)
+	f.target.version = "v0.8.0"
+	putCoreManifest(t, f.target)
+	f.fail = "go run . artisan modules:apply"
+	if err := f.invoke(t, "", false); err == nil || !strings.Contains(err.Error(), "modules:apply") {
+		t.Fatalf("expected lifecycle failure: %v", err)
+	}
+	if len(f.commands) < 2 || !slices.Equal(f.commands[len(f.commands)-2:], []string{"go run . artisan migrate", "go run . artisan modules:apply"}) {
+		t.Fatalf("upgrade order: %v", f.commands)
+	}
+	lock, err := catalogue.DecodeLock(strings.NewReader(get(t, f.root, "modules.lock.json")))
+	if err != nil || lock.Publication.Pending != "modules:apply" {
+		t.Fatalf("pending lifecycle: %v %v", lock.Publication, err)
+	}
+	f.fail = ""
+	f.commands = nil
+	if err := f.invoke(t, "", false); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(f.commands, []string{"go run . artisan modules:apply"}) {
+		t.Fatalf("resumed stages: %v", f.commands)
+	}
+}

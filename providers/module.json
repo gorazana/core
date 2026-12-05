@@ -19,7 +19,7 @@
     { "capability": "workspace.registry", "range": "^1" }
   ],
   "storage": {
-    "installation": ["sessions", "workspace_pins", "workspace_visits", "workspace_settings"],
+    "installation": ["sessions", "core_module_versions", "workspace_pins", "workspace_visits", "workspace_settings"],
     "scoped": ["member_workspace_pins", "member_workspace_visits", "member_workspace_settings"]
   }
 }

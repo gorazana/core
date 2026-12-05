@@ -25,8 +25,10 @@ field ModuleAdd.interruptible github.com/gorazana/core/console.interruptible emb
 field ModuleDescribe.App github.com/goravel/framework/contracts/foundation.Application
 field ModuleMove.interruptible github.com/gorazana/core/console.interruptible embedded
 field ModulePurge.App github.com/goravel/framework/contracts/foundation.Application
+field ModuleRemove.App github.com/goravel/framework/contracts/foundation.Application
 field ModuleRemove.interruptible github.com/gorazana/core/console.interruptible embedded
 field ModuleUpdate.interruptible github.com/gorazana/core/console.interruptible embedded
+field ModulesApply.App github.com/goravel/framework/contracts/foundation.Application
 field Prompter.Ctx github.com/goravel/framework/contracts/console.Context
 field Prompter.Run func(*github.com/charmbracelet/huh.Form) error
 field Prompter.Width int
@@ -50,9 +52,10 @@ field-order ModuleDocs:
 field-order ModuleMove: interruptible
 field-order ModulePurge: App
 field-order ModuleRecover:
-field-order ModuleRemove: interruptible
+field-order ModuleRemove: interruptible, App
 field-order ModuleStatus:
 field-order ModuleUpdate: interruptible
+field-order ModulesApply: App
 field-order Prompter: Ctx, Width, Run
 field-order RoutesGenerate: App, PublicationDirectories
 field-order StarterInit: Interactive, Host, Root, Env
@@ -68,7 +71,7 @@ func GuardArtisan([]string, []string) error
 func LeftoverTarget(github.com/goravel/framework/contracts/foundation.Application, string) (github.com/gorazana/core/console/moduletools/purge.Target, bool, error)
 func MigrationSummary(string) string
 func ModuleCatalogueCommands() []github.com/goravel/framework/contracts/console.Command
-func ModuleOpsCommands() []github.com/goravel/framework/contracts/console.Command
+func ModuleOpsCommands(github.com/goravel/framework/contracts/foundation.Application) []github.com/goravel/framework/contracts/console.Command
 func NewDevSteps(io.Writer, bool, bool) *github.com/gorazana/core/console.DevSteps
 func PurgeDependencies(github.com/goravel/framework/contracts/foundation.Application, string) (github.com/gorazana/core/console/moduletools/purge.Dependencies, error)
 func PurgeTarget(github.com/goravel/framework/contracts/foundation.Application, string) (github.com/gorazana/core/console/moduletools/purge.Target, bool, error)
@@ -135,6 +138,10 @@ method *ModuleUpdate.Description() string
 method *ModuleUpdate.Extend() github.com/goravel/framework/contracts/console/command.Extend
 method *ModuleUpdate.Handle(github.com/goravel/framework/contracts/console.Context) error
 method *ModuleUpdate.Signature() string
+method *ModulesApply.Description() string
+method *ModulesApply.Extend() github.com/goravel/framework/contracts/console/command.Extend
+method *ModulesApply.Handle(github.com/goravel/framework/contracts/console.Context) error
+method *ModulesApply.Signature() string
 method *RoutesGenerate.Description() string
 method *RoutesGenerate.Extend() github.com/goravel/framework/contracts/console/command.Extend
 method *RoutesGenerate.Handle(github.com/goravel/framework/contracts/console.Context) error
@@ -175,6 +182,7 @@ type ModuleRecover struct
 type ModuleRemove struct
 type ModuleStatus struct
 type ModuleUpdate struct
+type ModulesApply struct
 type Prompter struct
 type RoutesGenerate struct
 type StarterInit struct

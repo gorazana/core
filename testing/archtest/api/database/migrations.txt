@@ -1,6 +1,10 @@
 package github.com/gorazana/core/database/migrations
+field-order CreateCoreModuleVersionsTable:
 field-order CreateSessionsTable:
 field-order EnableSQLiteWAL:
+method *CreateCoreModuleVersionsTable.Down() error
+method *CreateCoreModuleVersionsTable.Signature() string
+method *CreateCoreModuleVersionsTable.Up() error
 method *CreateSessionsTable.Connection() string
 method *CreateSessionsTable.Down() error
 method *CreateSessionsTable.Signature() string
@@ -8,5 +12,6 @@ method *CreateSessionsTable.Up() error
 method *EnableSQLiteWAL.Down() error
 method *EnableSQLiteWAL.Signature() string
 method *EnableSQLiteWAL.Up() error
+type CreateCoreModuleVersionsTable struct
 type CreateSessionsTable struct
 type EnableSQLiteWAL struct

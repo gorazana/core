@@ -934,7 +934,7 @@ func Update(ctx context.Context, deps UpdateDeps, options UpdateOptions) (*Repor
 	if err := guarded(ctx, func() error { return deps.Tools.Verify(ctx, deps.Root, vet) }); err != nil {
 		return fail(fmt.Errorf("verification failed; the update was rolled back: %w", err))
 	}
-	nextCommands, err := completeCapture(ctx, deps.Tools, s, lock, declarations, history)
+	nextCommands, err := completeCapture(ctx, deps.Tools, s, lock, declarations, history, false)
 	if err != nil {
 		return fail(err)
 	}
@@ -1042,7 +1042,7 @@ func continueUpdate(ctx context.Context, deps UpdateDeps, options UpdateOptions,
 	for _, r := range records {
 		lock.Modules[r.Key] = *r.Next
 	}
-	nextCommands, err := completeCapture(ctx, deps.Tools, s, lock, declarations, history)
+	nextCommands, err := completeCapture(ctx, deps.Tools, s, lock, declarations, history, false)
 	if err != nil {
 		return fail(err)
 	}
