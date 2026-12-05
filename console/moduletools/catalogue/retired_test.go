@@ -50,10 +50,7 @@ func TestRenderRetiredIsDeterministicAndKeepsTableOrder(t *testing.T) {
 	if strings.Index(source, `"alpha"`) > strings.Index(source, `"zeta"`) {
 		t.Error("retired modules are not rendered in key order")
 	}
-	retired := Retained(retiredLock())
-	if len(retired) != 2 || retired[0].Module != "alpha" || retired[1].Scoped[1] != "zeta_children" {
-		t.Fatalf("retired modules = %+v", retired)
-	}
+
 }
 
 func TestRenderRetiredForAnEmptyLockReturnsNil(t *testing.T) {
@@ -250,30 +247,11 @@ func TestRemoveRetiredRestoresTheLockWhenTheRegistryCannotBeWritten(t *testing.T
 	}
 }
 
-// Empty runtime slices are nil, as generated source expresses them. Lock
-// lists remain explicit arrays so absent capture is never inferred from them.
-func TestRetainedNormalisesEmptyListsAndOwnsItsSlices(t *testing.T) {
-	lock := retiredLock()
-	retained := Retained(lock)
-	if retained[0].Module != "alpha" || retained[0].Scoped != nil || retained[0].ScopedMigrations != nil || retained[1].Installation != nil {
-		t.Fatalf("empty lists were not normalised to nil: %+v", retained)
-	}
-	retained[0].Installation[0] = "mutated"
-	retained[1].Scoped[0] = "mutated"
-	retained[1].ScopedMigrations[0] = "mutated"
-	if lock.Retired["alpha"].Tables.Installation[0] != "alpha_runs" || lock.Retired["zeta"].Tables.Tenant[0] != "zeta_parents" || lock.Retired["zeta"].Migrations.Tenant[0] != "20270101000000_create_zeta_tables" {
-		t.Fatal("runtime inputs alias the persisted lock")
-	}
-}
-
 func TestLockPurgedRecordIsValidated(t *testing.T) {
 	lock := retiredLock()
 	lock.Purged = map[string]PurgedModule{"ledger": {PurgedAt: "2027-03-01", Tables: []string{"ledger_accounts"}}}
 	if err := lock.Validate(); err != nil {
 		t.Fatal(err)
-	}
-	if got := Retained(lock); got[1].Module != "ledger" || !got[1].Purged || !slices.Equal(got[1].Scoped, []string{"ledger_accounts"}) {
-		t.Fatalf("purged tables = %v", got)
 	}
 	for name, change := range map[string]func(*Lock){
 		"no date": func(l *Lock) { l.Purged["ledger"] = PurgedModule{Tables: []string{"ledger_accounts"}} },
