@@ -96,7 +96,7 @@ func (a *audit) abfPeerAllowed(from, to string) bool {
 
 func abfTestImport(name string) bool {
 	for _, part := range strings.Split(name, "/") {
-		if part == "testing" || part == "fake" || part == "contracttest" {
+		if part == "testing" || part == "fake" || part == "contracttest" || part == "featuretest" {
 			return true
 		}
 	}

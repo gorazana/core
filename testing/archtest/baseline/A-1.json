@@ -111,12 +111,6 @@
     "rule": "A-1",
     "path": "console/module_purge.go",
     "symbol": "imports",
-    "detail": "layer direction forbids import github.com/gorazana/core/console/moduletools/purge"
-  },
-  {
-    "rule": "A-1",
-    "path": "console/module_purge.go",
-    "symbol": "imports",
     "detail": "layer direction forbids import github.com/gorazana/core/facades"
   },
   {
@@ -388,30 +382,6 @@
     "path": "http/calendar_setup.go",
     "symbol": "imports",
     "detail": "layer direction forbids import github.com/gorazana/core/facades"
-  },
-  {
-    "rule": "A-1",
-    "path": "http/featuretest/browser.go",
-    "symbol": "imports",
-    "detail": "layer direction forbids import github.com/gorazana/core/facades"
-  },
-  {
-    "rule": "A-1",
-    "path": "http/featuretest/client.go",
-    "symbol": "imports",
-    "detail": "layer direction forbids import github.com/gorazana/core/http/inertiatest"
-  },
-  {
-    "rule": "A-1",
-    "path": "http/featuretest/vite.go",
-    "symbol": "imports",
-    "detail": "layer direction forbids import github.com/gorazana/core/facades"
-  },
-  {
-    "rule": "A-1",
-    "path": "http/featuretest/vite.go",
-    "symbol": "imports",
-    "detail": "layer direction forbids import github.com/gorazana/core/http"
   },
   {
     "rule": "A-1",
@@ -769,12 +739,6 @@
   },
   {
     "rule": "A-1",
-    "path": "workspace/database/migrations/tenant/detach_accounts.go",
-    "symbol": "imports",
-    "detail": "layer direction forbids import github.com/gorazana/core/database"
-  },
-  {
-    "rule": "A-1",
     "path": "workspace/database/repositories/member_workspace_preferences.go",
     "symbol": "imports",
     "detail": "layer direction forbids import github.com/gorazana/core/database"
@@ -904,12 +868,6 @@
     "path": "workspace/http/controllers/workspace_controller.go",
     "symbol": "imports",
     "detail": "layer direction forbids import github.com/gorazana/core/facades"
-  },
-  {
-    "rule": "A-1",
-    "path": "workspace/http/controllers/workspace_controller.go",
-    "symbol": "imports",
-    "detail": "layer direction forbids import github.com/gorazana/core/http"
   },
   {
     "rule": "A-1",

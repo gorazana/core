@@ -113,7 +113,7 @@ func TestLayerRulesPermitTestContexts(t *testing.T) {
 }
 
 func TestLayerRulesRecognizeNestedForbiddenTestingImports(t *testing.T) {
-	for _, imp := range []string{"github.com/gorazana/core/testing/bench", "example.com/ports/fake", "example.com/ports/contracttest"} {
+	for _, imp := range []string{"github.com/gorazana/core/testing/bench", "example.com/ports/fake", "example.com/ports/contracttest", "github.com/gorazana/core/http/featuretest"} {
 		a := parseFixture(t, map[string]string{"http/client.go": "package http\nimport _ \"" + imp + "\"\n"}, true)
 		a.checkLayers()
 		assertABFRule(t, a, "A-7", true)

@@ -23,6 +23,7 @@ packages:
   requestcontext: 3
   requestmemo: 3
   http: 4
+  http/featuretest: -3               # test support (ADR-22 R31.3)
   ui/transport: 4
   console: 4
   providers: 5
@@ -37,6 +38,7 @@ packages:
   fieldstore: 3
   filesystem: 3
   installer: -2
+  profiles: -2                       # installer data; leaves with step 23
   outbox: 3
   readsource: 3
   routes: 4
@@ -56,6 +58,13 @@ peers:
   kernel/extension: []
   kernel/subject: [kernel/errs, kernel/scope, kernel/extension]
   blocks/fields: [blocks/rules]
+  module: [module/manifest]
+  console: [console/moduletools/purge, http/pipeline]
+  uihttp: [http/pipeline]
+  # until step 20 (workspace is deleted):
+  providers: [workspace/providers]
+  workspace/database/migrations/tenant: [database]
+  workspace/http/controllers: [http, http/pipeline]
 top_level:
   - .github
   - kernel

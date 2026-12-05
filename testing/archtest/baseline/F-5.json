@@ -223,12 +223,6 @@
   },
   {
     "rule": "F-5",
-    "path": "http/featuretest/doc.go",
-    "symbol": "package",
-    "detail": "package requires doc.go with its package sentence and layer"
-  },
-  {
-    "rule": "F-5",
     "path": "http/inertiatest/doc.go",
     "symbol": "package",
     "detail": "package requires doc.go with its package sentence and layer"
@@ -332,12 +326,6 @@
   {
     "rule": "F-5",
     "path": "outbox/doc.go",
-    "symbol": "package",
-    "detail": "package requires doc.go with its package sentence and layer"
-  },
-  {
-    "rule": "F-5",
-    "path": "profiles/doc.go",
     "symbol": "package",
     "detail": "package requires doc.go with its package sentence and layer"
   },
