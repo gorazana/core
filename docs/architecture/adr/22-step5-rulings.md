@@ -718,7 +718,7 @@ A-3 itself is unchanged: no other L1 package may import another L1 package.
 | `console/moduletools/moduleops/observation.go`, `toolchain.go` → `console/moduletools/catalogue` | same |
 | `console/module_purge_target.go` → `console/moduletools/purge` | approved peer `console: [console/moduletools/purge]` (a package composing its own sub-package) |
 | `http/featuretest/browser.go` → `console` | `http/featuretest` is test support, not delivery code: `layers.yaml` `http/featuretest: -3`. A-7 gains the path element `featuretest`, so production code can never import it. The `jobs:work` check stays as written |
-| `http/pipeline/validation.go` → `http` | **code change.** `pipeline.Validate` stops calling `http.ClientRoutes`; the boot code that calls `pipeline.Validate` calls `http.ClientRoutes(app)` right after it and fails the same way. If that caller is not in L5, the pair of calls moves to core's provider `Boot`. A child package does not import its parent |
+| `http/pipeline/validation.go` → `http` | **code change.** `pipeline.Validate` stops calling `http.ClientRoutes`; the boot code that calls `pipeline.Validate` calls `http.ClientRoutes(app)` right after it and fails the same way. If that caller is not in L5, the pair of calls moves to core's provider `Boot`. The import existed only for this one call, so no peer is approved for it |
 | `uihttp/startup.go` → `http/pipeline` | approved peer `uihttp: [http/pipeline]`: the UI transport registers its routes through the HTTP pipeline's points. The entry is renamed with the package in step 18. `http/pipeline` must never import `uihttp` |
 | `providers/module.go` → `workspace/providers` | approved peer `providers: [workspace/providers]`, **until step 20** (the workspace package is deleted) |
 | `workspace/database/migrations/tenant/workspace.go` → `database` | approved peer, **until step 20** |
@@ -734,6 +734,9 @@ The three "until step 20" peers are written in `layers.yaml` under a comment nam
 - **Code changes that make the assignment true** (the package imports `database`, L3, in two places):
   1. Core's default store inspector (`doctor_default.go`, `doctor_default_config.go`, `doctor_default_store.go` and their tests) moves to a new L3 package `database/inspection`, exporting `func Default() module.StoreInspector`. The generated `bootstrap/diagnostics.go` calls it. Its engine-catalogue queries stay covered by R22.
   2. `catalogue.Retained(lock) []database.Retained` moves to its L4 caller in `console`; the catalogue keeps the lock records and the text rendering of `bootstrap.Retained()`.
+  **Amendment (PR #54 comment 7441954971): the inspector keeps `database.ConnectionProfile`.** The moved `doctor_default_config.go` goes on calling `database.ConnectionProfile` (and `ConnectionNames` where it uses it). Approved exact peer: `database/inspection: [database]`. The helper is not copied and not replaced by a direct configuration read: there is one reader of connection profiles, and it takes the connection-configuration lock that runtime readers and writers share. An unsynchronised second reader would be correct only as long as the inspector is never used in a running application, which nothing enforces. The reverse edge is never approved: `database` must not import `database/inspection`; only the generated `bootstrap/diagnostics.go` and tests call `inspection.Default()`.
+
+  Tests (C5): the moved inspector tests pass unchanged, including the copy and type-check cases of the profile (a missing profile and a non-map value are "not inspectable"; mutating the returned map does not change configuration); the existing race test of the connection lock is extended with one goroutine running `InspectTables` while another holds and releases `database.LockConnections()` and writes a profile, under `-race`; an `archtest` control shows `database → database/inspection` fails A-1.
 - Its existing import of `internal/corepublication` stays the A-6 record it already is, until step 23.
 - Unchanged: lock wire names, stage-1 validation, live drift checks, every command.
 
@@ -777,6 +780,7 @@ packages:
 peers:
   module: [module/manifest]
   console/moduletools/catalogue: [module, module/manifest]
+  database/inspection: [database]   # one synchronised reader of connection profiles; never the reverse
   console: [console/moduletools/purge, http/pipeline]
   uihttp: [http/pipeline]
   # until step 20 (workspace is deleted):
