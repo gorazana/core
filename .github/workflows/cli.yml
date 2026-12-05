@@ -147,7 +147,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & $cli ui use react --dir $newApp -n
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $fixture = 'github.com/gorazana/ui-react/fixtures/described-module@b216d7202cede706406aff8d38e17519a9f546e6'
+          $fixture = 'github.com/gorazana/ui-react/fixtures/described-module@fd82cf536779a32277a5325751ddc566ff4e9c28'
           & $cli add $fixture --dir $newApp -n
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & $cli ui use react --dir $newApp -n
@@ -163,7 +163,7 @@ jobs:
           foreach ($root in @($app, $newApp)) {
             $identity = Get-Content -Raw -LiteralPath (Join-Path $root 'gorazana.ui.lock.json') | ConvertFrom-Json
             if ($identity.packageManager -ne $env:GORAZANA_TEST_PM) { throw 'UI install changed the selected package manager.' }
-            if ($identity.npm.commit -ne 'b216d7202cede706406aff8d38e17519a9f546e6' -or $identity.go.commit -ne $identity.npm.commit) { throw 'UI npm and Go identities diverged.' }
+            if ($identity.npm.commit -ne 'fd82cf536779a32277a5325751ddc566ff4e9c28' -or $identity.go.commit -ne $identity.npm.commit) { throw 'UI npm and Go identities diverged.' }
             if (-not (Test-Path -LiteralPath (Join-Path $root 'public/build/.vite/manifest.json'))) { throw 'UI frontend build manifest is missing.' }
           }
       - name: Reuse the published pnpm dependency tree
@@ -242,7 +242,7 @@ jobs:
           go build -o "$RUNNER_TEMP/gorazana" ./cmd/gorazana
           "$RUNNER_TEMP/gorazana" new "$RUNNER_TEMP/cli-native" --core "$GITHUB_WORKSPACE" -n
           cd "$RUNNER_TEMP/cli-native"
-          "$RUNNER_TEMP/gorazana" add github.com/gorazana/native@v0.3.0 -n
+          "$RUNNER_TEMP/gorazana" add github.com/gorazana/native@v0.3.1-0.20261203195210-5277c34dc144 -n
           "$RUNNER_TEMP/gorazana" build native --os linux --mode local -n
           test -s dist/native/linux/local/SHA256SUMS
           cd dist/native/linux/local

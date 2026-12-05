@@ -26,7 +26,7 @@ C3's consumer follow-up uses the
 application-bound module and UI registries, finalized named routes and selected
 `ui.RouteKeys` contributions; it no longer reads `module.UIInputs`. The copied
 installer inputs and immutable UI selection use published checkpoint
-`e2122ccec4b2510a9660dc8097f05ba18ce1b2d3` (see the parent fixture README).
+`fd82cf536779a32277a5325751ddc566ff4e9c28` (see the parent fixture README).
 The application bootstrap, coherent Core dependency pins and the exact
 published-Core compile leg still need the composed target. The existing
 `current` and `v0.7.0` host test cases remain visible and failing pending that
@@ -86,4 +86,4 @@ Source: `15a08f8cbd4a24dce795f45ae18b31e5da51ca85`.
 
 ## Content-only Help frontend handoff
 
-UI [#3](https://github.com/gorazana/ui-react/pull/3), source `943e6e5178059bced6b6870bae39e73c20c62be6`, replaces checklist/guide/progress clients with a content-only article reader. `resources/js/components/Help` and Core's Help/Home/Status pages now consume `HelpItemView`, `WorkspaceHelpProps`, and the authorized `HelpArticleView{key,title,html,toc}` contract from `http/help.go`. The copied Help implementation keeps abort-on-navigation/scope-change, server-driven authorization for contextual links, and the existing restricted HTML renderer. The complete UI source and standalone checks remain distinguished from the pending C5 composed-target TypeScript and generated-application acceptance. This frontend change does not alter the Go fixture snapshots above.
+UI [#3](https://github.com/gorazana/ui-react/pull/3), source `fd82cf536779a32277a5325751ddc566ff4e9c28`, replaces checklist/guide/progress clients with a content-only article reader. `resources/js/components/Help` and Core's Help/Home/Status pages now consume `HelpItemView`, `WorkspaceHelpProps`, and the authorized `HelpArticleView{key,title,html,toc}` contract from `http/help.go`. The copied Help implementation keeps abort-on-navigation/scope-change, server-driven authorization for contextual links, and the existing restricted HTML renderer. The complete UI source and standalone checks remain distinguished from the pending C5 composed-target TypeScript and generated-application acceptance. This frontend change does not alter the Go fixture snapshots above.

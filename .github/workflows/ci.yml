@@ -205,21 +205,21 @@ jobs:
           node-version: '22'
       - name: Install type generator
         run: go install github.com/gzuidhof/tygo@v0.2.21
-      - name: Check out Defender v0.4.0
+      - name: Check out exact Step-5 Defender
         if: matrix.proof == 'generated' || matrix.proof == 'defender-signin'
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: gorazana/defender
-          ref: ee7fd4801c8220f0bc3a3950e38c9cf1e29f0e8b
+          ref: 6adb7b3336f36184e8f3a6460b23ce0e9dd07e2c
           token: ${{ env.GH_TOKEN || github.token }}
           path: .proof-sources/defender
           persist-credentials: false
-      - name: Check out Tenancy v0.4.0
+      - name: Check out exact Step-5 Tenancy
         if: matrix.proof == 'generated' || matrix.proof == 'fakeauth-tenancy'
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: gorazana/tenancy
-          ref: 80d81317f5c257f2a6ebcd0ffc72369efeb0ed32
+          ref: bc4a6f464e6caee10530688cc5c5f5d9a86347a1
           token: ${{ env.GH_TOKEN || github.token }}
           path: .proof-sources/tenancy
           persist-credentials: false

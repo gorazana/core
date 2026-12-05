@@ -17,7 +17,7 @@ import (
 )
 
 const (
-	ReactCommit       = "e2122ccec4b2510a9660dc8097f05ba18ce1b2d3"
+	ReactCommit       = "fd82cf536779a32277a5325751ddc566ff4e9c28"
 	ReactPackage      = "@gorazana/ui-react"
 	ReactModule       = "github.com/gorazana/ui-react"
 	ReactRepository   = "https://github.com/gorazana/ui-react.git"

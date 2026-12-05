@@ -1,6 +1,6 @@
 # React installer contract fixture
 
-Source: gorazana/ui-react at `e2122ccec4b2510a9660dc8097f05ba18ce1b2d3`.
+Source: gorazana/ui-react at `fd82cf536779a32277a5325751ddc566ff4e9c28`. The installer, Go catalogue, renderer-contract inputs and templates are unchanged from the preceding `e2122ccec4b2510a9660dc8097f05ba18ce1b2d3` fixture; the reviewed Help-only changes select the new exact source. Hosted actual Git installation must verify the prepared digest, not merely this fixture.
 
 This candidate supports Core `^0.8.0`. Its protocol build `0.2.0` and client
 contract digest are unchanged from the previous candidate.
@@ -9,7 +9,7 @@ The base manifest, validation and Vite modules, client manifest, package metadat
 and all three templates were compared byte for byte with that exact published
 candidate. The two message source files below were also verified unchanged at
 that source. The selected full Go origin resolves publicly to
-`v0.1.1-0.20261203112914-e2122ccec4b2` with Go 1.26.11. `dist/install.json`
+`v0.1.1-0.20261205170520-fd82cf536779` with Go 1.26.11. `dist/install.json`
 is materialized from its base and shipped client manifest using the same published
 installer schema-1 rule, executed with the published `materializeInstallManifest`
 helper and validation under Node 22.23.5: add the client contract digest to the
@@ -18,7 +18,7 @@ the schema-2 package manifests read by its copied Vite discovery module.
 This fixture tests the real manifest and binding validation contract; it is not a
 prepared production renderer package or evidence of a remote Git installation.
 
-Contract: https://github.com/gorazana/ui-react/blob/e2122ccec4b2510a9660dc8097f05ba18ce1b2d3/docs/phase4/C1-HANDOFF.md
+Contract: https://github.com/gorazana/ui-react/blob/fd82cf536779a32277a5325751ddc566ff4e9c28/docs/phase4/C1-HANDOFF.md
 
 ## Generated host message-store regression
 
@@ -45,7 +45,7 @@ behavior regression, not a replacement for real npm/pnpm browser acceptance.
 `react/application-lock.json` models the complete application lock shape for
 the pinned candidate. Its 92 file hashes are deterministic placeholders
 (`sha256("fixture content for " + path + "\n")`) for transaction tests, and
-its Go pseudo-version `v0.1.1-0.20261203112914-e2122ccec4b2` matches the candidate's
+its Go pseudo-version `v0.1.1-0.20261205170520-fd82cf536779` matches the candidate's
 public Go origin. This synthetic lock is not an installation proof or a lock
 to copy into an application. Tests replace the hashes for files whose
 before/after bytes they exercise.

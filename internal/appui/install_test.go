@@ -20,7 +20,7 @@ import (
 	"golang.org/x/mod/modfile"
 )
 
-const fixtureGoVersion = "v0.1.1-0.20261203112914-e2122ccec4b2"
+const fixtureGoVersion = "v0.1.1-0.20261205170520-fd82cf536779"
 
 func installFixture(t *testing.T, manager string) string {
 	t.Helper()

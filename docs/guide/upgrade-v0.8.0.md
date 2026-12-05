@@ -6,6 +6,11 @@ preserved as documentation in the 13 owner folders linked below. The
 [release rule table](../../internal/upgradepkg/rules/v0.8.0.json) and
 [Breaking changelog](../../CHANGELOG.md) list every exact removal.
 
+The comparison reference for this unreleased cohort is the immutable Core
+`v0.7.2` tag (`c3fd50a3`), not an intermediate Step-5 draft. The API snapshot
+and release rule table must agree with that reference. Changes to APIs first
+introduced within Step 5 do not create a published v0.7.2 removal.
+
 This guide covers the staging removals, historical manifest conversion and
 typed capability-version change, and provider integrations. The runtime, bootstrap and companion changes
 belong to the same coordinated step 5 release and must be completed before
