@@ -13,7 +13,11 @@ func (*CreateCoreModuleVersionsTable) Signature() string {
 }
 
 func (m *CreateCoreModuleVersionsTable) Up() error {
-	return m.App.MakeSchema().Create("core_module_versions", func(table schema.Blueprint) {
+	store := m.App.MakeSchema()
+	if store.HasTable("core_module_versions") {
+		return nil
+	}
+	return store.Create("core_module_versions", func(table schema.Blueprint) {
 		table.String("module", 32)
 		table.Primary("module")
 		table.String("version", 64)
