@@ -1,7 +1,26 @@
 package console
 
 import (
+	"path/filepath"
 	"slices"
+	"strings"
+
+	"github.com/goravel/framework/contracts/binding"
+	contractsdatabase "github.com/goravel/framework/contracts/database"
+	contractsorm "github.com/goravel/framework/contracts/database/orm"
+	contractsfoundation "github.com/goravel/framework/contracts/foundation"
+	goravelgorm "github.com/goravel/framework/database/gorm"
+	goravelorm "github.com/goravel/framework/database/orm"
+	"github.com/goravel/framework/foundation"
+	mockschema "github.com/goravel/framework/mocks/database/schema"
+	"github.com/goravel/sqlite"
+	"github.com/gorazana/core/console/moduletools/catalogue"
+	"github.com/gorazana/core/module"
+	"github.com/gorazana/core/testing/fakes"
+	_ "github.com/ncruces/go-sqlite3/embed"
+	"github.com/urfave/cli/v3"
+	gormio "gorm.io/gorm"
+	"gorm.io/gorm/logger"
 	"testing"
 )
 
@@ -19,4 +38,102 @@ func TestAcceptedStoresParsesTheOperatorsList(t *testing.T) {
 			t.Errorf("acceptedStores(%q) = %v, want %v", value, got, want)
 		}
 	}
+}
+
+func purgeCommandApp(t *testing.T, environment string) (contractsfoundation.Application, *gormio.DB) {
+	t.Helper()
+	app := fakes.App(t)
+	app.MakeConfig().Add("app.env", environment)
+	notes := purgeManifest("notes")
+	notes.Storage.Installation = []string{"notes_rows"}
+	registry := purgeRegistry(t, catalogue.Lock{}, notes)
+	module.Bind(app, registry)
+	if err := registry.Finalize(); err != nil {
+		t.Fatal(err)
+	}
+	db, err := gormio.Open(sqlite.Open(filepath.ToSlash(filepath.Join(t.TempDir(), "command.sqlite"))), &gormio.Config{Logger: logger.Discard})
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := db.DB()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = raw.Close() })
+	raw.SetMaxOpenConns(1)
+	for _, sql := range []string{
+		"CREATE TABLE notes_rows (id INTEGER PRIMARY KEY)",
+		"INSERT INTO notes_rows VALUES (1)",
+		"CREATE TABLE permissions (id INTEGER PRIMARY KEY, name TEXT, module TEXT, description TEXT, created_at DATETIME, updated_at DATETIME)",
+		"CREATE TABLE permission_role (permission_id INTEGER, role_id INTEGER)",
+		"CREATE TABLE permission_user (permission_id INTEGER, user_id INTEGER)",
+		"INSERT INTO permissions (id, name, module) VALUES (1, 'notes.rows.view', 'notes'), (2, 'other.rows.view', 'other')",
+		"INSERT INTO permission_role VALUES (1, 2), (2, 2)",
+		"INSERT INTO permission_user VALUES (1, 3), (2, 3)",
+	} {
+		if err := db.Exec(sql).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	cfg := contractsdatabase.Config{Driver: "sqlite", Connection: "sqlite"}
+	query := goravelgorm.NewQuery(t.Context(), app.MakeConfig(), cfg, db, sqlite.NewGrammar(nil, ""), nil, nil, nil, nil)
+	app.Instance(binding.Orm, goravelorm.NewOrm(t.Context(), app.MakeConfig(), "sqlite", cfg, query, map[string]contractsorm.Query{"sqlite": query}, nil, nil, app.Fresh, nil))
+	return app, db
+}
+
+func TestModulePurgeUsesItsApplicationWhenFacadePointsElsewhere(t *testing.T) {
+	t.Chdir(t.TempDir())
+	first, firstDB := purgeCommandApp(t, "testing")
+	second, secondDB := purgeCommandApp(t, "production")
+	previous := foundation.App
+	foundation.App = second
+	t.Cleanup(func() { foundation.App = previous })
+	// Schema operations are bound to the first application's actual SQLite
+	// store. The second app deliberately has no Schema binding.
+	schema := mockschema.NewSchema(t)
+	schema.EXPECT().HasTable("notes_rows").RunAndReturn(func(table string) bool { return purgeTestTableExists(t, firstDB, table) })
+	schema.EXPECT().HasTable("migrations").Return(false)
+	schema.EXPECT().DropIfExists("notes_rows").RunAndReturn(func(table string) error { return firstDB.Exec("DROP TABLE notes_rows").Error }).Once()
+	first.Instance(binding.Schema, schema)
+
+	cmd := &ModulePurge{App: first}
+	var out strings.Builder
+	for _, apply := range []bool{false, true} {
+		out.Reset()
+		ctx := optionsContext(t, map[string]string{"confirm": "purge notes"}, map[string]bool{"apply": apply, "no-snapshot": true, "no-interaction": true}, &out)
+		ctx.EXPECT().Argument(0).Return("notes")
+		ctx.EXPECT().Argument(1).Return("")
+		ctx.EXPECT().OptionInt("actor").Return(0)
+		ctx.EXPECT().Instance().Return(&cli.Command{Writer: &out})
+		if err := cmd.Handle(ctx); err != nil {
+			t.Fatalf("apply=%t: %v\n%s", apply, err, out.String())
+		}
+		if purgeTestTableExists(t, firstDB, "notes_rows") == apply || !purgeTestTableExists(t, secondDB, "notes_rows") {
+			t.Fatalf("apply=%t changed the wrong application's tables", apply)
+		}
+		wantFirst := int64(2)
+		if apply {
+			wantFirst = 1
+		}
+		for _, table := range []string{"permissions", "permission_role", "permission_user"} {
+			for _, check := range []struct {
+				db   *gormio.DB
+				want int64
+			}{{firstDB, wantFirst}, {secondDB, 2}} {
+				var count int64
+				if err := check.db.Table(table).Count(&count).Error; err != nil || count != check.want {
+					t.Fatalf("apply=%t %s = %d, want %d: %v", apply, table, count, check.want, err)
+				}
+			}
+		}
+	}
+}
+
+func purgeTestTableExists(t *testing.T, db *gormio.DB, table string) bool {
+	t.Helper()
+	var count int64
+	if err := db.Raw("SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = ?", table).Scan(&count).Error; err != nil {
+		t.Fatal(err)
+	}
+	return count == 1
 }

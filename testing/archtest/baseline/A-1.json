@@ -19,12 +19,6 @@
   },
   {
     "rule": "A-1",
-    "path": "authz/prune_permissions.go",
-    "symbol": "imports",
-    "detail": "layer direction forbids import github.com/gorazana/core/facades"
-  },
-  {
-    "rule": "A-1",
     "path": "authz/seed_permissions.go",
     "symbol": "imports",
     "detail": "layer direction forbids import github.com/gorazana/core/facades"
@@ -76,12 +70,6 @@
     "path": "console/module_ops.go",
     "symbol": "imports",
     "detail": "layer direction forbids import github.com/gorazana/core/console/moduletools/moduleops"
-  },
-  {
-    "rule": "A-1",
-    "path": "console/module_purge.go",
-    "symbol": "imports",
-    "detail": "layer direction forbids import github.com/gorazana/core/facades"
   },
   {
     "rule": "A-1",

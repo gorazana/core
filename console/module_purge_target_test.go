@@ -9,7 +9,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/goravel/framework/foundation"
 	"github.com/gorazana/core/console/moduletools/catalogue"
 	"github.com/gorazana/core/database"
 	"github.com/gorazana/core/kernel/errs"
@@ -19,10 +18,7 @@ import (
 )
 
 func TestReadPurgeInputsRejectsMissingApplication(t *testing.T) {
-	previous := foundation.App
-	foundation.App = nil
-	t.Cleanup(func() { foundation.App = previous })
-	registry, _, selection, err := readPurgeInputs(t.TempDir())
+	registry, _, selection, err := readPurgeInputs(nil, t.TempDir())
 	if registry != nil || selection != nil || !errs.Is(err, "core.modules.unavailable") || errs.KindOf(err) != errs.Unavailable {
 		t.Fatalf("purge without an application = %v, %v, %v", registry, selection, err)
 	}

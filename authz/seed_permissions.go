@@ -8,10 +8,12 @@ import (
 	"strings"
 
 	contractsorm "github.com/goravel/framework/contracts/database/orm"
+	contractsfoundation "github.com/goravel/framework/contracts/foundation"
 	"github.com/goravel/framework/foundation"
 	corecontracts "github.com/gorazana/core/contracts"
 	"github.com/gorazana/core/contracts/security"
 	"github.com/gorazana/core/facades"
+	"github.com/gorazana/core/kernel/errs"
 	"time"
 )
 
@@ -21,14 +23,15 @@ func SeedPermissions(owner string, definitions []security.Permission) error {
 	if err := validatePermissions(owner, definitions); err != nil {
 		return err
 	}
-	catalogue, err := identityCatalogue()
+	app := facades.App()
+	catalogue, err := identityCatalogue(app)
 	if err != nil {
 		return err
 	}
 	if catalogue != nil {
 		return catalogue.SeedLandlordPermissions(context.Background(), owner, definitions)
 	}
-	return facades.Orm().Transaction(func(tx contractsorm.Query) error {
+	return permissionORM(app).Transaction(func(tx contractsorm.Query) error {
 		for _, definition := range definitions {
 			var existing []permissionRecord
 			if err := tx.Where("name = ?", definition.Name).Limit(1).Get(&existing); err != nil {
@@ -79,7 +82,8 @@ func validatePermissions(owner string, definitions []security.Permission) error 
 // (platform) catalogue, so the platform shell can tell tenant-only apps from
 // apps that also open on the landlord host.
 func LandlordPermissionNames(ctx context.Context) (map[string]bool, error) {
-	catalogue, err := identityCatalogue()
+	app := facades.App()
+	catalogue, err := identityCatalogue(app)
 	if err != nil {
 		return nil, err
 	}
@@ -87,7 +91,7 @@ func LandlordPermissionNames(ctx context.Context) (map[string]bool, error) {
 		return catalogue.LandlordPermissionNames(ctx)
 	}
 	var names []string
-	if err := facades.Orm().WithContext(ctx).Query().Model(&permissionRecord{}).Pluck("name", &names); err != nil {
+	if err := permissionORM(app).WithContext(ctx).Query().Model(&permissionRecord{}).Pluck("name", &names); err != nil {
 		return nil, err
 	}
 	out := make(map[string]bool, len(names))
@@ -99,8 +103,11 @@ func LandlordPermissionNames(ctx context.Context) (map[string]bool, error) {
 
 // Older identity providers use the established SQL catalogue. Providers with
 // independent storage supply the optional catalogue on their checker instead.
-func identityCatalogue() (corecontracts.LandlordPermissionCatalogue, error) {
-	value, err := facades.App().Make(corecontracts.PermissionCheckerBinding)
+func identityCatalogue(app contractsfoundation.Application) (corecontracts.LandlordPermissionCatalogue, error) {
+	if missingPermissionDependency(app) {
+		return nil, errs.New(errs.Invalid, "core.authz.invalid_permission_registration", "core.errors.invalid")
+	}
+	value, err := app.Make(corecontracts.PermissionCheckerBinding)
 	if err != nil {
 		var missing *foundation.BindingNotFoundError
 		if errors.As(err, &missing) && missing.Key == corecontracts.PermissionCheckerBinding {

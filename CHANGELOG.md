@@ -13,6 +13,17 @@ coordinated step 5 release.
 
 ### Breaking
 
+#### Application-bound purge and workspace key ownership (R32)
+
+- `./authz.PrunablePermissions: changed from func(context.Context, string) (github.com/gorazana/core/contracts.PermissionPrune, error) to func(context.Context, github.com/goravel/framework/contracts/foundation.Application, string) (github.com/gorazana/core/contracts.PermissionPrune, error)`. [Migration guide](docs/guide/upgrade-v0.8.0.md#purge-application-ownership).
+- `./authz.PrunePermissions: changed from func(context.Context, string) (github.com/gorazana/core/contracts.PermissionPrune, error) to func(context.Context, github.com/goravel/framework/contracts/foundation.Application, string) (github.com/gorazana/core/contracts.PermissionPrune, error)`. [Migration guide](docs/guide/upgrade-v0.8.0.md#purge-application-ownership).
+- `./console.PurgeDependencies: changed from func(string) (github.com/gorazana/core/console/moduletools/purge.Dependencies, error) to func(github.com/goravel/framework/contracts/foundation.Application, string) (github.com/gorazana/core/console/moduletools/purge.Dependencies, error)`. [Migration guide](docs/guide/upgrade-v0.8.0.md#purge-application-ownership).
+- `./console.PurgeTarget: changed from func(string) (github.com/gorazana/core/console/moduletools/purge.Target, bool, error) to func(github.com/goravel/framework/contracts/foundation.Application, string) (github.com/gorazana/core/console/moduletools/purge.Target, bool, error)`. [Migration guide](docs/guide/upgrade-v0.8.0.md#purge-application-ownership).
+- `./console.LeftoverTarget: changed from func(string) (github.com/gorazana/core/console/moduletools/purge.Target, bool, error) to func(github.com/goravel/framework/contracts/foundation.Application, string) (github.com/gorazana/core/console/moduletools/purge.Target, bool, error)`. [Migration guide](docs/guide/upgrade-v0.8.0.md#purge-application-ownership).
+- `./console.ModulePurge: now requires its owning application in App`. [Migration guide](docs/guide/upgrade-v0.8.0.md#purge-application-ownership).
+- `./contracts.WorkspaceApp.Key: requires the installed module key or its hyphen-prefixed child`. [Migration guide](docs/guide/upgrade-v0.8.0.md#workspace-key-ownership).
+
+
 #### Retained storage field names
 
 - `./console/moduletools/catalogue.ScopedNames.Landlord: removed`. [Retained storage](docs/guide/upgrade-v0.8.0.md#retained-storage).

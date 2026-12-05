@@ -24,6 +24,7 @@ field MakeModule.PublicationDirectories map[string]string
 field ModuleAdd.interruptible github.com/gorazana/core/console.interruptible embedded
 field ModuleDescribe.App github.com/goravel/framework/contracts/foundation.Application
 field ModuleMove.interruptible github.com/gorazana/core/console.interruptible embedded
+field ModulePurge.App github.com/goravel/framework/contracts/foundation.Application
 field ModuleRemove.interruptible github.com/gorazana/core/console.interruptible embedded
 field ModuleUpdate.interruptible github.com/gorazana/core/console.interruptible embedded
 field Prompter.Ctx github.com/goravel/framework/contracts/console.Context
@@ -47,7 +48,7 @@ field-order ModuleDescribe: App
 field-order ModuleDiff:
 field-order ModuleDocs:
 field-order ModuleMove: interruptible
-field-order ModulePurge:
+field-order ModulePurge: App
 field-order ModuleRecover:
 field-order ModuleRemove: interruptible
 field-order ModuleStatus:
@@ -64,13 +65,13 @@ func DevProcesses(github.com/gorazana/core/console.DevOptions) []github.com/gora
 func DevReadyMessage(string, string, bool) string
 func FreshCheckoutFilter([]string, bool) []string
 func GuardArtisan([]string, []string) error
-func LeftoverTarget(string) (github.com/gorazana/core/console/moduletools/purge.Target, bool, error)
+func LeftoverTarget(github.com/goravel/framework/contracts/foundation.Application, string) (github.com/gorazana/core/console/moduletools/purge.Target, bool, error)
 func MigrationSummary(string) string
 func ModuleCatalogueCommands() []github.com/goravel/framework/contracts/console.Command
 func ModuleOpsCommands() []github.com/goravel/framework/contracts/console.Command
 func NewDevSteps(io.Writer, bool, bool) *github.com/gorazana/core/console.DevSteps
-func PurgeDependencies(string) (github.com/gorazana/core/console/moduletools/purge.Dependencies, error)
-func PurgeTarget(string) (github.com/gorazana/core/console/moduletools/purge.Target, bool, error)
+func PurgeDependencies(github.com/goravel/framework/contracts/foundation.Application, string) (github.com/gorazana/core/console/moduletools/purge.Dependencies, error)
+func PurgeTarget(github.com/goravel/framework/contracts/foundation.Application, string) (github.com/gorazana/core/console/moduletools/purge.Target, bool, error)
 func RenderRoutes(string, []github.com/gorazana/core/module.NamedRoute) (string, error)
 func RetiredPurgeTarget(string, github.com/gorazana/core/console/moduletools/catalogue.RetiredModule) github.com/gorazana/core/console/moduletools/purge.Target
 func SleepContext(context.Context, time.Duration) bool

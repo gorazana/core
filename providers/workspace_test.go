@@ -44,6 +44,22 @@ func TestWorkspaceRegistrationsUseTheOwningApplication(t *testing.T) {
 	}
 }
 
+func TestTenancyWorkspaceKeyRequiresTheInstalledOwner(t *testing.T) {
+	app := fakes.App(t)
+	tenancy := module.New([]byte(`{"schema":2,"key":"tenancy","package":"github.com/gorazana/tenancy","version":"0.4.0","core":"^0.8.0","title":"Tenancy","summary":"Workspace fixture"}`))
+	module.Bind(app, module.NewRegistry(Module(Inputs{}), tenancy))
+	registry, err := newWorkspaceRegistry(app)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := registry.Register(workspaceApp("tenant-profile")); !errs.Is(err, "core.workspace.invalid_owner") {
+		t.Fatalf("foreign workspace key accepted: %v", err)
+	}
+	if err := registry.Register(workspaceApp("tenancy-profile")); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestWorkspaceRegistrationsFailClosedAndPreserveWholeBatchValidation(t *testing.T) {
 	if _, err := newWorkspaceRegistry(nil); err == nil {
 		t.Fatal("missing application accepted")

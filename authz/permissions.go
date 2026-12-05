@@ -9,6 +9,7 @@ import (
 	corehttp "github.com/gorazana/core/http"
 	kernelscope "github.com/gorazana/core/kernel/scope"
 
+	contractsorm "github.com/goravel/framework/contracts/database/orm"
 	"github.com/goravel/framework/contracts/foundation"
 	corecontracts "github.com/gorazana/core/contracts"
 	"github.com/gorazana/core/contracts/security"
@@ -90,6 +91,12 @@ func RegisterPermissions(app foundation.Application, gate contractsaccess.Gate, 
 		})
 	}
 	return nil
+}
+
+// permissionORM uses the same synchronized, detached-context adapter for all
+// retained permission SQL, regardless of the application owning the store.
+func permissionORM(app foundation.Application) contractsorm.Orm {
+	return coredatabase.SafeOrm(app.MakeOrm())
 }
 
 func missingPermissionDependency(value any) bool {

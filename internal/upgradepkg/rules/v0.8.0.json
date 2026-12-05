@@ -5150,6 +5150,76 @@
       "replacement": "Use providers.UsersSearchName where the value identifies the account search provider. It remains access.users, but it is not a subject kind. Account subjects use providers.TenantAccountKind or providers.InstallationAccountKind according to their actual realm and ID space. Migrate search results to subject-backed search.Hit values using the ruled Label, Detail and Score mapping; URLs come from subject summaries and facets are removed. Review each use manually; do not rename stored identifiers or blindly substitute provider names for subject kinds.",
       "guide": "docs/guide/upgrade-v0.8.0.md#defender-search",
       "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-r32-prunable-permissions",
+      "kind": "manual",
+      "package": "github.com/gorazana/core/authz",
+      "symbol": "PrunablePermissions",
+      "change": "./authz.PrunablePermissions: changed from func(context.Context, string) (github.com/gorazana/core/contracts.PermissionPrune, error) to func(context.Context, github.com/goravel/framework/contracts/foundation.Application, string) (github.com/gorazana/core/contracts.PermissionPrune, error)",
+      "replacement": "Call authz.PrunablePermissions(ctx, app, module) with the owning application as the second argument. For a callback, close over that same app; keep context, error handling and owner checks. Do not use a process-global facade to infer the application.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#purge-application-ownership",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-r32-prune-permissions",
+      "kind": "manual",
+      "package": "github.com/gorazana/core/authz",
+      "symbol": "PrunePermissions",
+      "change": "./authz.PrunePermissions: changed from func(context.Context, string) (github.com/gorazana/core/contracts.PermissionPrune, error) to func(context.Context, github.com/goravel/framework/contracts/foundation.Application, string) (github.com/gorazana/core/contracts.PermissionPrune, error)",
+      "replacement": "Call authz.PrunePermissions(ctx, app, module) with the owning application as the second argument. For a callback, close over that same app; keep context, error handling and owner checks. Do not use a process-global facade to infer the application.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#purge-application-ownership",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-r32-purge-dependencies",
+      "kind": "manual",
+      "package": "github.com/gorazana/core/console",
+      "symbol": "PurgeDependencies",
+      "change": "./console.PurgeDependencies: changed from func(string) (github.com/gorazana/core/console/moduletools/purge.Dependencies, error) to func(github.com/goravel/framework/contracts/foundation.Application, string) (github.com/gorazana/core/console/moduletools/purge.Dependencies, error)",
+      "replacement": "Pass the application owning the finalized registry, store and capability bindings as the first argument to console.PurgeDependencies. Do not use a global facade.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#purge-application-ownership",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-r32-purge-target",
+      "kind": "manual",
+      "package": "github.com/gorazana/core/console",
+      "symbol": "PurgeTarget",
+      "change": "./console.PurgeTarget: changed from func(string) (github.com/gorazana/core/console/moduletools/purge.Target, bool, error) to func(github.com/goravel/framework/contracts/foundation.Application, string) (github.com/gorazana/core/console/moduletools/purge.Target, bool, error)",
+      "replacement": "Pass the application owning the finalized registry, store and capability bindings as the first argument to console.PurgeTarget. Do not use a global facade.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#purge-application-ownership",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-r32-leftover-target",
+      "kind": "manual",
+      "package": "github.com/gorazana/core/console",
+      "symbol": "LeftoverTarget",
+      "change": "./console.LeftoverTarget: changed from func(string) (github.com/gorazana/core/console/moduletools/purge.Target, bool, error) to func(github.com/goravel/framework/contracts/foundation.Application, string) (github.com/gorazana/core/console/moduletools/purge.Target, bool, error)",
+      "replacement": "Pass the application owning the finalized registry, store and capability bindings as the first argument to console.LeftoverTarget. Do not use a global facade.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#purge-application-ownership",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-r32-module-purge",
+      "kind": "manual",
+      "package": "github.com/gorazana/core/console",
+      "symbol": "ModulePurge",
+      "change": "./console.ModulePurge: now requires its owning application in App",
+      "replacement": "Construct &console.ModulePurge{App: app} with the same application used by the command registry, planning, schema, ORM and pruning.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#purge-application-ownership",
+      "step": 5
+    },
+    {
+      "id": "v0.8.0-step5-r32-workspace-app--key",
+      "kind": "manual",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "WorkspaceApp.Key",
+      "change": "./contracts.WorkspaceApp.Key: requires the installed module key or its hyphen-prefixed child",
+      "replacement": "Review keys against the owning package manifest. Rename an invalid key to the module key or module-key + hyphen + suffix. For existing preferences, add installation and scoped migrations: delete old-key rows only if the same user (and tenant for member tables) already has the new-key row; UPDATE app_key to the new key for exact old-key rows; REPLACE the exact quoted old-key token in settings JSON with the new quoted key. Skip absent tables, preserve position and visit time, run idempotently. Do not rename routes, components, permissions, translation keys or unrelated prefixes. See the migration recipe.",
+      "guide": "docs/guide/upgrade-v0.8.0.md#workspace-key-ownership",
+      "step": 5
     }
   ]
 }

@@ -48,6 +48,64 @@ The reviewed API snapshots describe the final cohort, not the temporary
 intermediate locations. Intermediate Step-5 exports removed before publication
 are not new published-v0.7.2 breaking changes.
 
+
+<a id="purge-application-ownership"></a>
+## Purge application ownership (R32.1)
+
+Pass the owning application to both permission-prune helpers:
+
+```go
+authz.PrunablePermissions(ctx, app, module)
+authz.PrunePermissions(ctx, app, module)
+```
+
+Construct the console command as `&console.ModulePurge{App: app}`. Its
+`PurgeDependencies`, `PurgeTarget` and `LeftoverTarget` helpers take app as their
+first argument. Close over that same application when supplying callbacks
+to `purge.Permissions`; its callback types are unchanged. Planning, capability
+resolution, ORM, schema and permission pruning must all use the same app.
+A nil app is refused; owner validation remains first. Never substitute the
+process-wide facade. Existing counts, transaction and grant ownership stay
+unchanged. SeedPermissions and LandlordPermissionNames retain their existing
+signatures until step 14.
+
+<a id="workspace-key-ownership"></a>
+## Workspace key ownership (R32.2)
+
+Review every `contracts.WorkspaceApp` registration against its package manifest.
+The app key must be exactly the installed module key or begin with that key
+followed by a hyphen. For example, tenancy's `tenant-profile` becomes
+`tenancy-profile`; the route, component, permission, translations, tenant_profiles
+table and tenant_profile namespace do not change. Do not rename a valid key.
+
+If a deployed module used an invalid key, add one installation migration and
+one scoped migration, with the actual selected store's prefix. Skip a missing
+table; propagate inspection failures. In each store, in a transaction, apply
+these operations to the four preference tables (workspace_pins and
+workspace_visits, member_workspace_pins and member_workspace_visits):
+
+1. Delete old-key rows only when the same user (and tenant for member tables)
+   already has a row with the new key. Keep the existing new-key row.
+2. UPDATE the remaining rows SET app_key = newKey WHERE app_key = oldKey,
+   using exact bound values and preserving position and visit time.
+3. For workspace_settings and member_workspace_settings, replace only the
+   exact quoted JSON token in settings, including order and hidden_apps lists.
+   For tenancy the statement is:
+
+```sql
+UPDATE workspace_settings
+SET settings = REPLACE(settings, '"tenant-profile"', '"tenancy-profile"')
+WHERE settings LIKE '%"tenant-profile"%';
+```
+
+Use the equivalent member_workspace_settings statement in the scoped store.
+These migrations must be idempotent, preserve existing new-key values and
+unrelated apps (including tenant-profile-x), and make no schema change.
+Do not introduce an alias, a former-key field or a Core rename API. Tenancy
+ships its own migrations; other packages must choose their actual keys and
+review their own stored preferences. The diagnostic is a manual advisory,
+not an automatic rewrite of Go literals or database values.
+
 ## Applying the manual migrations
 
 Use the CLI from the coordinated release on a clean package branch:

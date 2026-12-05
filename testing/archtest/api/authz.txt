@@ -1,7 +1,7 @@
 package github.com/gorazana/core/authz
 func LandlordPermissionNames(context.Context) (map[string]bool, error)
-func PrunablePermissions(context.Context, string) (github.com/gorazana/core/contracts.PermissionPrune, error)
-func PrunePermissions(context.Context, string) (github.com/gorazana/core/contracts.PermissionPrune, error)
+func PrunablePermissions(context.Context, github.com/goravel/framework/contracts/foundation.Application, string) (github.com/gorazana/core/contracts.PermissionPrune, error)
+func PrunePermissions(context.Context, github.com/goravel/framework/contracts/foundation.Application, string) (github.com/gorazana/core/contracts.PermissionPrune, error)
 func RegisterPermissions(github.com/goravel/framework/contracts/foundation.Application, github.com/goravel/framework/contracts/auth/access.Gate, string, []github.com/gorazana/core/contracts/security.Permission, func(context.Context) (uint, error), github.com/gorazana/core/contracts.PermissionChecker, github.com/goravel/framework/contracts/log.Log) error
 func SeedPermissions(string, []github.com/gorazana/core/contracts/security.Permission) error
 func ValidPermissionName(string, string) bool
