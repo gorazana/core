@@ -24,6 +24,7 @@ Implementing lanes: **B4** registry, runtime and the defender, tenancy and nativ
 | R25 | Generated output of a linked package | C3 |
 | R26 | G-2 inside one unreleased cohort | C3 |
 | R27 | Remaining ledger items | see each item |
+| R35 | Installation catalogues before role seeding; compiler fixtures without `Finalize`; applied-version pruning | B5, A4, C6 |
 | R34 | Compiler-only fixtures boot like an application without `Boot`; applied module versions and the lifecycle runner | A4, C5, B5 |
 | R33 | Core's own permissions: catalogue rows, Gate abilities, existing Home grants | C5 (core), B5 (defender) |
 | R32 | Follow-up rulings: application-bound permission pruning, tenancy's workspace app key | C5 (core), B5 (defender, tenancy) |
@@ -692,6 +693,73 @@ Ledger 1 (ADR-21); 2 (R15); 11 (R14); 12 (R18); 13 (R16); 14 (R13); 15 (R22, R23
 
 ---
 
+## R35 — Follow-up rulings (questions from B5, A4 and C6, PR #54)
+
+### R35.1 Every installation catalogue exists before role seeding (comments 7445200324, 7445342138) — C6 (core), B5 (defender, tenancy)
+
+**Finding (confirmed at runtime by B5).** `db:seed` runs seeders in module order: core, access, tenancy. Defender's `AccessRoleSeeder` grants the administrator every *persisted* permission row, but tenancy's rows are written later by `TenancyPermissionSeeder`, so the administrator gets none of them and `POST /api/admin/tenants` is 403. Running the existing role seeder after all catalogues fixes it (B5's control: 1/1/1 and 201). Before step 5 a catalogue seed phase guaranteed this; ADR-19 removed seed phases.
+
+**Decision.** Writing installation catalogue rows is not seeding. It moves into the lifecycle step that already runs per module, in module order, after `migrate` and before `db:seed`: `modules:apply` (R34.2). There, core writes each installed module's installation declarations under that module's own name:
+
+```go
+// modules:apply, step 1 (replaces "run CorePermissionSeeder")
+for _, m := range registry.Modules() { // module order (R30)
+	owner := m.Manifest().Key
+	defs := installationDeclarations(security.Declarations.ByOwner(registry, owner)) // Available != TenantOnly (R24)
+	if len(defs) == 0 {
+		continue
+	}
+	if err := authz.SeedPermissions(owner, defs); err != nil { // owner-checked, idempotent, grants nothing
+		return err // nothing recorded for this or later modules; rerun resumes (R34.2)
+	}
+}
+```
+
+- Each owner's rows come only from that owner's own declarations, through the existing owner-checked API; a row owned by another module is still refused. No grant is written. This is the R33.1 rule applied to every owner, so per-owner authority is unchanged.
+- The bare-application rule of R33.1 applies to the whole step: it is skipped only when `security.permission_checker` is missing with exactly that `BindingNotFoundError`.
+- **Deleted:** core's `CorePermissionSeeder` (R33.1), defender's `AccessPermissionSeeder`, tenancy's `TenancyPermissionSeeder`, and the `RoleSeeder` code that looks up and runs `AccessPermissionSeeder`. Tenant catalogues are unchanged.
+- **Order of a new installation** (`gorazana new`, `gorazana add`): `migrate` → `modules:apply [--installed=…]` → `db:seed`. When `db:seed` runs, every installation row exists, and the existing `AccessRoleSeeder` gives the administrator all of them, tenancy's included. Defender's role policy itself does not change.
+- **`db:seed` (all seeders) and `db:seed --class AccessRoleSeeder`:** both grant the administrator every row present. They are not run by `gorazana update` or `gorazana upgrade`, so an ordinary package upgrade writes new catalogue rows (through `modules:apply`) and grants nothing. Giving existing roles a permission added by an upgrade is an explicit operator action (running the role seeder, or the roles page), as before.
+- R33.3 (defender's grant copy in its `Upgrader`) is unchanged; it runs after step 1, so the `core.home.view` row exists.
+
+Tests: (C6) on a fresh education application, after `migrate`, `modules:apply` and `db:seed`, `tenancy.tenants.create` has one row owned by `tenancy`, one administrator grant, and `POST /api/admin/tenants` as the seeded administrator returns 201; an authenticated account without the grant gets 403; a second `modules:apply` writes nothing; `modules:apply` alone grants nothing; a declaration named under another owner is refused; a bare application skips the step. (B5) defender's and tenancy's suites pass with the deleted seeders removed and the role seeder no longer calling one; upgrading a package that adds a permission adds the row and no grant.
+
+### R35.2 A compiler-only fixture does not finalize (comment 7445483465) — A4
+
+**Decision.** R34.1 is amended: a fixture that only collects compiler inputs **stops before `Finalize`** and executes no route callback. `Finalize` is the end of an application's boot. It checks that every route contribution was registered on the application's real router (`core.routes.not_registered`, `core.routes.unavailable`), which needs Goravel's HTTP driver and its configuration. A UI kit's compiler test does not boot an HTTP application and must not stand one up, and `Finalize` must not learn an exception for it. Contributions are readable from the registry before `Finalize`.
+
+```go
+func registeredApplication(app foundation.Application, cfg config.Config, input ui.Application) (ui.Application, error) {
+	descriptor := module.New(moduleManifest, fixtureProvider{input: input})
+	registry := module.NewRegistry(providers.Module(providers.Inputs{}), descriptor)
+	module.Bind(app, registry)
+	for _, provider := range registry.Providers(cfg) {
+		provider.Register(app)
+	}
+	if err := registry.Err(); err != nil { // every check that does not need booted framework services
+		return ui.Application{}, err
+	}
+	// compiler inputs: ByOwner(registry, "fixture") as in R34.1
+	return input, nil
+}
+```
+
+- Remove the framework providers and the `pipeline.Routes` loop that were added for this fixture. Only module providers returned by `Providers(cfg)` are registered.
+- Unchanged: the owner-scoped compiler input, the 13/4/19 assertions, Core's own `core.home.view` present under owner `core`, the "only `fixture` or `core`" owner check, and the second-application isolation.
+- Negative controls: without the `Providers` call `Err()` reports the problem (if it does not, the test calls `Finalize` and expects `core.module.invalid_provider`); and calling `Finalize` on this registry returns `core.routes.unavailable`, documenting that the fixture is not a booted application.
+- A fixture that needs a finalized registry (HTTP, Gate, transport) uses the full generated bootstrap, framework providers included; that is the generated-application acceptance, not this test.
+
+### R35.3 Applied versions of removed modules (comment 7445515377) — C6
+
+**Decision.** `modules:apply` removes rows of modules that are not installed, and every removal path ends with it. No new command or flag.
+
+- `modules:apply`, new step 0: delete the `core_module_versions` rows whose module key is not in the registry's installed modules.
+- `gorazana remove`, for copied, catalogue and **linked** packages alike, runs `artisan modules:apply` as its last step, after the source is retired and the generated bootstrap no longer lists the module. If it fails, the command fails and says so; the source change stays, and running `modules:apply` again completes it.
+- `module:remove` keeps deleting its row directly (R34.2); step 0 makes that redundant but harmless.
+- A later re-add of the same version therefore finds no row and runs `Install`.
+
+Tests (C6): linked add, remove, re-add of the same version → `Install` called twice and one row at the end; a row for a module key that is not installed is deleted by any `modules:apply`; a failing `modules:apply` after `gorazana remove` reports the failure and a rerun deletes the row.
+
 ## R34 — Follow-up rulings (questions from C5 and A4, PR #54)
 
 ### R34.1 Bootstrap of a compiler-only fixture (comment 7443835424) — A4
@@ -741,7 +809,7 @@ core_module_versions
 modules:apply [--installed=<key>,<key>…]
 ```
 
-1. Run `CorePermissionSeeder` (R33.1).
+1. Materialise every installed module's installation catalogue, in module order (R35.1; this replaces the single `CorePermissionSeeder` step).
 2. For each installed module in module order (R30), with `target = module.ParseVersion(manifest.version)` and `row` from `core_module_versions`:
    - key listed in `--installed` (the tooling just added it): call `Installer.Install` if implemented, then record `target`;
    - no row: `from = 0.0.0` (see below), then as for an older row;
