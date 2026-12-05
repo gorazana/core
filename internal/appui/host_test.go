@@ -381,6 +381,7 @@ import (
  "path/filepath"
  "testing"
  "github.com/gorazana/core/module"
+ "github.com/gorazana/core/testing/fakes"
  "github.com/gorazana/core/ui"
  "github.com/gorazana/core/ui/examples"
  "github.com/gorazana/ui-react/contract"
@@ -417,9 +418,16 @@ func TestPublishedReactFixture(t *testing.T) {
  manifest, err := ui.BuildManifest(contract.KitID, contract.BuildID, contract.Types())
  if err != nil { t.Fatal(err) }
  if manifest.ContractDigest != "7158036c07242d04e5dd8c9da827e8166dbe2792e6b35d25d3ec99709ccdc741" { t.Fatal("pinned kit contract changed") }
- descriptions := fixture.Module().(module.UIDescriptionProvider).UIDescriptions()
+ descriptor := fixture.Module()
+ app := fakes.App(t)
+ modules := module.NewRegistry(descriptor)
+ module.Bind(app, modules)
+ for _, provider := range descriptor.Providers() { provider.Register(app) }
+ if err := modules.Err(); err != nil { t.Fatal(err) }
+ descriptions := ui.Pages.ByOwner(modules, fixture.Key)
+ if len(descriptions) != 1 { t.Fatalf("fixture registered %d UI modules, want one", len(descriptions)) }
  spec := ui.Application{KitID:contract.KitID, BuildID:contract.BuildID, Types:contract.Types(), ClientManifest:manifest,
-  Modules: []ui.Module{descriptions}, Permissions: []ui.PermissionID{fixture.ViewPermission},
+  Modules: descriptions, Permissions: []ui.PermissionID{fixture.ViewPermission},
   Routes: []ui.RouteDefinition{ {Name:ui.RouteName(fixture.ListPageID), Owner:ui.ModuleID(fixture.Key), Method:"GET", Exposed:true} },
  }
  registry, err := ui.Compile(spec)
