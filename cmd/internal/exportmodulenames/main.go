@@ -7,13 +7,15 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/gorazana/core/internal/modulelayout"
+	"github.com/gorazana/core/module/manifest"
 )
+
+//go:generate go run . -out ../../../stubs/scripts/module-names.json
 
 func main() {
 	out := flag.String("out", "", "destination for module naming rules")
 	flag.Parse()
-	data, err := json.MarshalIndent(modulelayout.NameRules(), "", "  ")
+	data, err := json.MarshalIndent(manifest.NameRules(), "", "  ")
 	if err == nil {
 		err = os.WriteFile(*out, append(data, '\n'), 0o644)
 	}

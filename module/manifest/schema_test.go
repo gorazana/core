@@ -32,7 +32,7 @@ func TestSchemaDescribesFinalWireContract(t *testing.T) {
 		names = append(names, name)
 	}
 	slices.Sort(names)
-	wantNames := []string{"conflicts", "core", "env", "key", "kind", "licences", "package", "protected", "provides", "requires", "schema", "storage", "summary", "sync", "title", "ui", "version"}
+	wantNames := []string{"conflicts", "core", "env", "key", "kind", "licences", "package", "protected", "provides", "requires", "schema", "storage", "summary", "sync", "target", "title", "ui", "version"}
 	if !reflect.DeepEqual(names, wantNames) {
 		t.Fatalf("wire fields = %v, want %v", names, wantNames)
 	}

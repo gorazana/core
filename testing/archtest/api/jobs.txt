@@ -1,6 +1,7 @@
 package github.com/gorazana/core/jobs
 const EachTenant github.com/gorazana/core/jobs.Per = 1
 const Installation github.com/gorazana/core/jobs.Per = 0
+field Definition.Backoff time.Duration
 field Definition.Handle any
 field Definition.MaxAttempts int
 field Definition.Name string
@@ -11,7 +12,7 @@ field Task.Cron string
 field Task.Job string
 field Task.Name string
 field Task.Per github.com/gorazana/core/jobs.Per
-field-order Definition: Name, Handle, Queue, MaxAttempts, Timeout, Unique
+field-order Definition: Name, Handle, Queue, MaxAttempts, Backoff, Timeout, Unique
 field-order Task: Name, Cron, Per, Job
 func Handler[P any](func(context.Context, P) error) any
 type Definition struct

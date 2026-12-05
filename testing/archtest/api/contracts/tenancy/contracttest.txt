@@ -1,0 +1,19 @@
+package github.com/gorazana/core/contracts/tenancy/contracttest
+field Fixture.ClearBlock func()
+field Fixture.Lock func(github.com/gorazana/core/kernel/scope.TenantID) (held bool, exclusive bool)
+field Fixture.Request github.com/gorazana/core/contracts/tenancy.StorePurge
+field Fixture.Service github.com/gorazana/core/contracts/tenancy.StorePurges
+field Fixture.Snapshot func() github.com/gorazana/core/contracts/tenancy/contracttest.State
+field Scenario.BlockedTenant github.com/gorazana/core/kernel/scope.TenantID
+field Scenario.EmptyShared bool
+field Scenario.StoreFailure error
+field Scenario.Uninspected []string
+field State.Rows map[string]map[string]map[github.com/gorazana/core/kernel/scope.TenantID]int64
+field State.Writes int
+field-order Fixture: Service, Request, Snapshot, Lock, ClearBlock
+field-order Scenario: BlockedTenant, EmptyShared, Uninspected, StoreFailure
+field-order State: Rows, Writes
+func StorePurges(*testing.T, func(*testing.T, github.com/gorazana/core/contracts/tenancy/contracttest.Scenario) github.com/gorazana/core/contracts/tenancy/contracttest.Fixture)
+type Fixture struct
+type Scenario struct
+type State struct

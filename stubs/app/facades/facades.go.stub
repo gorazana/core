@@ -33,6 +33,8 @@ import (
 	"github.com/goravel/framework/contracts/view"
 	"github.com/gorazana/core/database"
 	corefacades "github.com/gorazana/core/facades"
+	"github.com/gorazana/core/kernel/subject"
+	"github.com/gorazana/core/module"
 )
 
 func App() contractsfoundation.Application {
@@ -55,10 +57,6 @@ func Config() config.Config {
 	return corefacades.Config()
 }
 
-func ConfigFor(owner string) config.Config {
-	return corefacades.ConfigFor(owner)
-}
-
 func Crypt() crypt.Crypt {
 	return corefacades.Crypt()
 }
@@ -73,10 +71,6 @@ func Event() event.Instance {
 
 func Gate(ctx ...http.Context) access.Gate {
 	return corefacades.Gate(ctx...)
-}
-
-func GuardConfigWrites(policy func(owner, key string) (claim string, err error)) {
-	corefacades.GuardConfigWrites(policy)
 }
 
 func Hash() hash.Hash {
@@ -97,6 +91,10 @@ func Log() log.Log {
 
 func Mail() mail.Mail {
 	return corefacades.Mail()
+}
+
+func Modules() (*module.Registry, error) {
+	return corefacades.Modules()
 }
 
 func Orm() orm.Orm {
@@ -141,6 +139,10 @@ func Session() session.Manager {
 
 func Storage() filesystem.Storage {
 	return corefacades.Storage()
+}
+
+func Subjects() (subject.Registry, error) {
+	return corefacades.Subjects()
 }
 
 func TenantDB(ctx context.Context) (database.TenantDB, error) {

@@ -77,13 +77,3 @@ type LabelResolver interface {
 	// key's singular and plural forms.
 	Text(ctx context.Context, key, label string, params map[string]any) string
 }
-
-// LabelSetting declares the tenant setting of a label key. A module
-// registers one per noun with core/module.Settings; the default is empty, so
-// the product's words (config/labels.json) and then the catalogue forms
-// apply until the platform operator sets an organisation's own words. The
-// setting is Operator-only: organisation users change it only when the
-// product sets labels.organisation_editable.
-func LabelSetting(module, noun string) SettingDefinition {
-	return SettingDefinition{Key: labels.Key(module, noun), Type: SettingString, Max: 2000, Scopes: []string{SettingTenant}, Normalise: labels.Normalise, Operator: true}
-}

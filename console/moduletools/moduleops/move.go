@@ -13,7 +13,7 @@ import (
 
 	"github.com/gorazana/core/console/moduletools/catalogue"
 	"github.com/gorazana/core/console/moduletools/scaffold"
-	"github.com/gorazana/core/module"
+	"github.com/gorazana/core/module/manifest"
 )
 
 // MoveOptions are the operator's choices.
@@ -37,10 +37,10 @@ func Move(ctx context.Context, deps MoveDeps, options MoveOptions) (*Report, err
 	if deps.Tools == nil {
 		return report, errors.New("module:move needs the toolchain")
 	}
-	if err := module.ValidateKey(options.Key); err != nil {
+	if err := manifest.CheckKey(options.Key); err != nil {
 		return report, err
 	}
-	if err := module.ValidateGroup(options.Group); err != nil {
+	if err := manifest.CheckGroup(options.Group); err != nil {
 		return report, err
 	}
 	if err := recoverFirst(deps.Root, options.Apply, report); err != nil {
@@ -80,9 +80,6 @@ func Move(ctx context.Context, deps MoveDeps, options MoveOptions) (*Report, err
 		return report, fmt.Errorf("files outside the module name its folder; change these first:\n  %s", strings.Join(references, "\n  "))
 	}
 	report.Modules = []string{options.Key}
-	if manifest := entry.Manifest; manifest != nil && manifest.DefaultGroup != options.Group {
-		report.warn("%s is not the default group of %s (%s)", options.Group, options.Key, manifest.DefaultGroup)
-	}
 	report.step("move %s to %s, rewriting the module's own imports and paths", entry.Path, newPath)
 	report.step("rewrite its import in bootstrap/modules.go; its place in the list stays")
 	if group := path.Dir(entry.Path); group != "modules" {

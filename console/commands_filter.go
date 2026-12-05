@@ -33,7 +33,7 @@ var ProductionCatalogueCommands = []string{
 // still run in production because the data lives there. module:purge
 // refuses --apply there without --production, the typed confirmation and a
 // snapshot (owner decision P1); its dry run only reads.
-var ProductionDataCommands = []string{"module:purge"}
+var ProductionDataCommands = []string{"module:purge", "modules:apply"}
 
 // ProductionModuleCommands are module command namespaces kept in
 // production in addition to one "<module>:*" glob per installed module.
@@ -46,7 +46,7 @@ var reservedNamespaces = map[string]bool{
 	"make": true, "migrate": true, "db": true, "package": true, "vendor": true,
 	"key": true, "jwt": true, "env": true, "deploy": true, "build": true,
 	"starter": true, "demo": true, "lang": true, "cache": true, "queue": true, "schedule": true,
-	"route": true, "routes": true, "module": true,
+	"route": true, "routes": true, "module": true, "modules": true,
 }
 
 // CommandsFilter is the WithCommandsFilter allowlist (Goravel signatures,

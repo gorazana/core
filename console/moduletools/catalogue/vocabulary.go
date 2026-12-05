@@ -22,8 +22,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/gorazana/core/module/manifest"
 	"golang.org/x/text/unicode/norm"
-	"github.com/gorazana/core/module"
 )
 
 type vocabularyRule struct {
@@ -47,7 +47,11 @@ type vocabularyException struct {
 // Exact reviewed exceptions are bound to the source message hash, so edits
 // cannot silently inherit an old interpretation.
 func CheckVocabulary(root string, entries []InventoryEntry) ([]Diagnostic, []string) {
-	return checkVocabulary(root, entries, true)
+	entries, links := currentSourceEntries(root, entries)
+	diagnostics, coverage := checkVocabulary(root, entries, true)
+	diagnostics = append(diagnostics, links...)
+	sortDiagnostics(diagnostics)
+	return diagnostics, coverage
 }
 
 // checkVocabulary with deployment=false uses only the literal source label
@@ -97,12 +101,11 @@ func checkVocabulary(root string, entries []InventoryEntry, deployment bool) ([]
 		if owner.Key != "core" && owner.Manifest == nil {
 			continue
 		}
-		industry := owner.Manifest != nil && strings.HasPrefix(owner.Manifest.Vocabulary, "industry:")
 		articles, articleDiagnostics := helpArticleFiles(root, owner)
 		diagnostics = append(diagnostics, articleDiagnostics...)
 		for _, language := range []string{"en", "fr"} {
 			file := path.Join(owner.Path, "resources/lang", language+".json")
-			values, err := readSourceCatalogue(root, file)
+			values, err := readSourceCatalogue(root, owner, path.Join("resources/lang", language+".json"))
 			if err != nil {
 				diagnostics = append(diagnostics, inventoryIODiagnostic(root, "vocabulary.catalogue", owner.Key, file, err))
 				values = map[string]string{}
@@ -118,7 +121,7 @@ func checkVocabulary(root string, entries []InventoryEntry, deployment bool) ([]
 			// Help article Markdown is shown to people as written: it has no
 			// label interpolation, so it must use everyday wording itself.
 			for _, article := range articles[language] {
-				raw, err := readInventoryFile(root, article.file)
+				raw, err := owner.readFile(root, strings.TrimPrefix(article.file, owner.Path+"/"))
 				if err != nil {
 					diagnostics = append(diagnostics, inventoryIODiagnostic(root, "vocabulary.help_article", owner.Key, article.file, err))
 					continue
@@ -153,7 +156,7 @@ func checkVocabulary(root string, entries []InventoryEntry, deployment bool) ([]
 			for key, value := range sources {
 				text := normalizeVocabulary(sourcePlaceholder.ReplaceAllString(value.text, " "))
 				for _, rule := range rules {
-					if industry && rule.industry {
+					if rule.industry && owner.Key != "core" {
 						continue
 					}
 					matched := slices.ContainsFunc(rule.words[language], func(word string) bool { return containsVocabularyWord(text, normalizeVocabulary(word)) })
@@ -187,7 +190,7 @@ func checkVocabulary(root string, entries []InventoryEntry, deployment bool) ([]
 	coverage := []string{
 		fmt.Sprintf("Vocabulary checked %d English/French catalogue values and %d help article files; %d exact source-hash-bound exceptions applied.", inspected, articlesInspected, accepted),
 		"Vocabulary inputs: literal source defaults plus supplied APP_NAME, APP_TENANT_LABEL and APP_TENANT_LABEL_PLURAL inputs; values are not printed. Database settings and custom translation overrides are not inspected.",
-		"Lexical coverage: configured labels, developer tenant/locataire words, and the explicit school/student/guest/patient examples with listed English/French forms, in catalogue values and help article prose. Identifiers, placeholders, link targets, URLs and Markdown code are excluded; other languages, direct component literals and semantic neutrality still require review.",
+		"Lexical coverage: configured labels and developer tenant/locataire words in every owner's catalogue values and help article prose; the explicit school/student/guest/patient examples with listed English/French forms in Core's own text only. Identifiers, placeholders, link targets, URLs and Markdown code are excluded; other languages, direct component literals and semantic neutrality still require review.",
 	}
 	sortDiagnostics(diagnostics)
 	return slices.Compact(diagnostics), coverage
@@ -199,10 +202,10 @@ type helpArticleFile struct{ name, file string }
 // owner, the layout every provider embeds. Symbolic links are not followed.
 func helpArticleFiles(root string, owner InventoryEntry) (map[string][]helpArticleFile, []Diagnostic) {
 	files, diagnostics := map[string][]helpArticleFile{}, []Diagnostic{}
-	base := filepath.Join(root, filepath.FromSlash(owner.Path))
+	base := owner.sourceDirectory(root)
 	err := filepath.WalkDir(base, func(file string, item fs.DirEntry, walkErr error) error {
-		relative, _ := filepath.Rel(root, file)
-		relative = filepath.ToSlash(relative)
+		name, _ := filepath.Rel(base, file)
+		relative := path.Join(owner.Path, filepath.ToSlash(name))
 		if walkErr != nil {
 			diagnostics = append(diagnostics, inventoryIODiagnostic(root, "vocabulary.help_article", owner.Key, relative, walkErr))
 			return nil
@@ -357,7 +360,7 @@ func readVocabularyExceptions(root string, rules []vocabularyRule) ([]vocabulary
 	seen := map[string]bool{}
 	for _, exception := range data.Exceptions {
 		if exception.Module != "core" {
-			if err := module.ValidateKey(exception.Module); err != nil {
+			if err := manifest.CheckKey(exception.Module); err != nil {
 				return nil, fmt.Errorf("vocabulary exception owner: %w", err)
 			}
 		}

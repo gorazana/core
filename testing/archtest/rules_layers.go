@@ -96,7 +96,7 @@ func (a *audit) abfPeerAllowed(from, to string) bool {
 
 func abfTestImport(name string) bool {
 	for _, part := range strings.Split(name, "/") {
-		if part == "testing" || part == "fake" || part == "contracttest" {
+		if part == "testing" || part == "fake" || part == "contracttest" || part == "featuretest" {
 			return true
 		}
 	}
@@ -248,7 +248,12 @@ func (a *audit) abfTopLevelCycles() {
 				graph[from] = map[string]bool{}
 			}
 			graph[from][to] = true
-			edges = append(edges, edge{from, to, f, imp})
+			// Keep every edge in the reachability graph, but attribute a
+			// cycle only to the non-directional occurrences R31.5 assigns
+			// to A-5. A-1/A-6/A-7 retain their production findings.
+			if a.abfCycleOccurrence(owner, name, f.production) {
+				edges = append(edges, edge{from, to, f, imp})
+			}
 		}
 	}
 	// Reachability is small (the graph has one node per top-level directory).
@@ -283,6 +288,30 @@ func (a *audit) abfTopLevelCycles() {
 			a.add("A-5", item.file, item.node, "top-level import participates in cycle: "+item.from+" -> "+item.to)
 		}
 	}
+}
+
+// abfCycleOccurrence implements ADR-22 R31.5 for one import occurrence.
+// Layer -1 means the package has no layer. Test support and tooling are
+// separate contexts, not ordinary lower numeric layers.
+func (a *audit) abfCycleOccurrence(from, to string, production bool) bool {
+	source, target := a.layer(from), a.layer(to)
+	if source == -3 || !production && target == -3 {
+		return false
+	}
+	if source == -2 && (target == -2 || target >= 0 && target <= 2) {
+		return false
+	}
+	if source >= 0 && target >= 0 {
+		fromPath, _ := a.abfCoreRelative(from)
+		toPath, _ := a.abfCoreRelative(to)
+		if target < source || target == source && a.abfPeerAllowed(fromPath, toPath) {
+			return false
+		}
+	}
+	// Classified production dependencies are checked by A-1, A-6 and
+	// A-7. A-5 adds non-directional test imports and unclassified
+	// package dependencies when they participate in a cycle.
+	return !production || source == -1 || target == -1
 }
 
 var abfLayerComment = regexp.MustCompile(`(?m)^Layer:\s*(L[0-5]|testing|tooling)\b`)

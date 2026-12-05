@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/gorazana/core/internal/corecompat"
+	"github.com/gorazana/core/module"
 	"github.com/gorazana/core/module/manifest"
 )
 
@@ -35,7 +35,7 @@ func SetCoreRange(raw []byte, packagePath, expr string) ([]byte, error) {
 	if expr == "" {
 		return nil, fmt.Errorf("core range is required")
 	}
-	if err := corecompat.Validate(expr); err != nil {
+	if _, err := module.ParseRange(expr); err != nil {
 		return nil, err
 	}
 	encoded, err := json.Marshal(expr)
@@ -69,4 +69,26 @@ func decodeCurrentManifest(raw []byte, packagePath string) (manifest.Manifest, e
 		return manifest.Manifest{}, fmt.Errorf("manifest.package %q does not match selected Go module %q", m.Package, packagePath)
 	}
 	return m, nil
+}
+
+// HistoricalIdentity reads a schema-1 manifest for application upgrade planning.
+// The application installer must not use the historical declaration as a
+// runtime manifest or derive storage, permission or capability metadata from it.
+func HistoricalIdentity(raw []byte, packagePath string) (key, version string, err error) {
+	root, err := parseManifestJSON(raw)
+	if err != nil {
+		return "", "", err
+	}
+	schema, err := manifestSchema(root)
+	if err != nil {
+		return "", "", err
+	}
+	if schema != "1" {
+		return "", "", fmt.Errorf("historical manifest schema must be 1")
+	}
+	old, err := decodeHistorical(raw, root, packagePath)
+	if err != nil {
+		return "", "", err
+	}
+	return old.Key, old.Version, nil
 }

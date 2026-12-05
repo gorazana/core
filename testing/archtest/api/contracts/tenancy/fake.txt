@@ -1,0 +1,7 @@
+package github.com/gorazana/core/contracts/tenancy/fake
+field StorePurges.InspectFunc func(context.Context, github.com/gorazana/core/contracts/tenancy.StorePurge, func(context.Context, github.com/gorazana/core/kernel/scope.TenantID) error) (github.com/gorazana/core/contracts/tenancy.StorePurgeReport, error)
+field StorePurges.PurgeFunc func(context.Context, github.com/gorazana/core/contracts/tenancy.StorePurge, func(context.Context, github.com/gorazana/core/kernel/scope.TenantID) error) (github.com/gorazana/core/contracts/tenancy.StorePurgeReport, error)
+field-order StorePurges: InspectFunc, PurgeFunc
+method *StorePurges.Inspect(context.Context, github.com/gorazana/core/contracts/tenancy.StorePurge, func(context.Context, github.com/gorazana/core/kernel/scope.TenantID) error) (github.com/gorazana/core/contracts/tenancy.StorePurgeReport, error)
+method *StorePurges.Purge(context.Context, github.com/gorazana/core/contracts/tenancy.StorePurge, func(context.Context, github.com/gorazana/core/kernel/scope.TenantID) error) (github.com/gorazana/core/contracts/tenancy.StorePurgeReport, error)
+type StorePurges struct

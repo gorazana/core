@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gorazana/core/console/moduletools/catalogue"
 	"github.com/gorazana/core/internal/clioutput"
 	"github.com/spf13/cobra"
 	"golang.org/x/mod/module"
@@ -22,7 +23,7 @@ const cliPath = "github.com/gorazana/core/cmd/gorazana"
 
 func (c *console) utilities(root *cobra.Command) {
 	command(root, "self", "version", "Print the CLI, core and Goravel versions", "", []string{"version", "version --no-ansi"}, cobra.NoArgs, func(*cobra.Command, []string) error { fmt.Fprintln(c.out, c.title()); return nil })
-	doctor := command(root, "self", "doctor", "Check build tools and private module access", "", []string{"doctor", "doctor --no-ansi"}, cobra.NoArgs, func(cmd *cobra.Command, args []string) error {
+	doctor := command(root, "self", "doctor", "Check build tools, module declarations and registration drift", "", []string{"doctor", "doctor --no-ansi"}, cobra.NoArgs, func(cmd *cobra.Command, args []string) error {
 		dir, _ := cmd.Flags().GetString("dir")
 		return c.doctorFor(cmd.Context(), dir)
 	})
@@ -246,6 +247,21 @@ func pinnedWails(info string) bool {
 }
 
 func (c *console) doctorFor(ctx context.Context, dir string) error {
+	if err := c.doctorToolsFor(ctx, dir); err != nil {
+		return err
+	}
+	if _, err := os.Lstat(filepath.Join(dir, "modules.lock.json")); os.IsNotExist(err) {
+		return nil // Tool diagnosis also works outside an application.
+	} else if err != nil {
+		return err
+	}
+	if err := catalogue.Run(ctx, dir, []string{"module:check", "--all", "--stage=1"}, c.out); err != nil {
+		return err
+	}
+	return reportObservedDrift(ctx, dir, c.out, catalogue.ObserveLive)
+}
+
+func (c *console) doctorToolsFor(ctx context.Context, dir string) error {
 	dir, err := filepath.Abs(dir)
 	if err != nil {
 		return err
@@ -280,7 +296,7 @@ func (c *console) nativePreflight(ctx context.Context, dir string) error {
 	if err != nil {
 		return fmt.Errorf("read native taskfile: %w", err)
 	}
-	return c.doctorFor(ctx, dir)
+	return c.doctorToolsFor(ctx, dir)
 }
 
 func installedVersion(path string) (string, error) {

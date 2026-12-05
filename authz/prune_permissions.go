@@ -5,24 +5,24 @@ import (
 	"fmt"
 
 	contractsorm "github.com/goravel/framework/contracts/database/orm"
+	"github.com/goravel/framework/contracts/foundation"
 	corecontracts "github.com/gorazana/core/contracts"
-	"github.com/gorazana/core/facades"
 )
 
 // PrunablePermissions counts the landlord permission rows one module owns and
 // the role and user grants that name them. It changes nothing.
-func PrunablePermissions(ctx context.Context, module string) (corecontracts.PermissionPrune, error) {
+func PrunablePermissions(ctx context.Context, app foundation.Application, module string) (corecontracts.PermissionPrune, error) {
 	if !moduleName.MatchString(module) || len(module) > 100 {
 		return corecontracts.PermissionPrune{}, fmt.Errorf("invalid permission owner %q", module)
 	}
-	catalogue, err := identityCatalogue()
+	catalogue, err := identityCatalogue(app)
 	if err != nil {
 		return corecontracts.PermissionPrune{}, err
 	}
 	if catalogue != nil {
 		return catalogue.PrunableLandlordPermissions(ctx, module)
 	}
-	return prunePermissions(facades.Orm().WithContext(ctx).Query(), module, false)
+	return prunePermissions(permissionORM(app).WithContext(ctx).Query(), module, false)
 }
 
 // PrunePermissions deletes the landlord permission rows one module owns and
@@ -33,11 +33,11 @@ func PrunablePermissions(ctx context.Context, module string) (corecontracts.Perm
 //
 // It is the landlord half of module:purge. Organisations are pruned through
 // TenantPermissionInstaller.Prune under each organisation's operation lock.
-func PrunePermissions(ctx context.Context, module string) (corecontracts.PermissionPrune, error) {
+func PrunePermissions(ctx context.Context, app foundation.Application, module string) (corecontracts.PermissionPrune, error) {
 	if !moduleName.MatchString(module) || len(module) > 100 {
 		return corecontracts.PermissionPrune{}, fmt.Errorf("invalid permission owner %q", module)
 	}
-	catalogue, err := identityCatalogue()
+	catalogue, err := identityCatalogue(app)
 	if err != nil {
 		return corecontracts.PermissionPrune{}, err
 	}
@@ -45,7 +45,7 @@ func PrunePermissions(ctx context.Context, module string) (corecontracts.Permiss
 		return catalogue.PruneLandlordPermissions(ctx, module)
 	}
 	var pruned corecontracts.PermissionPrune
-	err = facades.Orm().WithContext(ctx).Transaction(func(tx contractsorm.Query) error {
+	err = permissionORM(app).WithContext(ctx).Transaction(func(tx contractsorm.Query) error {
 		var err error
 		pruned, err = prunePermissions(tx, module, true)
 		return err

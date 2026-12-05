@@ -2,6 +2,7 @@ package console
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -9,9 +10,13 @@ import (
 	"syscall"
 	"testing"
 
+	frameworkconsole "github.com/goravel/framework/contracts/console"
 	"github.com/goravel/framework/contracts/console/command"
+	"github.com/goravel/framework/contracts/foundation"
 
 	"github.com/gorazana/core/console/supervise"
+	"github.com/gorazana/core/module"
+	"github.com/gorazana/core/testing/fakes"
 )
 
 func TestDevProcessesRunServerViteAndASeparateWorker(t *testing.T) {
@@ -167,4 +172,105 @@ func TestDevSignalsStopThenForce(t *testing.T) {
 	quit := make(chan struct{})
 	close(quit)
 	WatchDevSignals(make(chan os.Signal), quit, func() { t.Fatal("stopped without a signal") }, func() { t.Fatal("forced without a signal") })
+}
+
+type devWorkerFixture struct{}
+
+func (*devWorkerFixture) Signature() string      { return "jobs:work" }
+func (*devWorkerFixture) Description() string    { return "Worker lookup fixture" }
+func (*devWorkerFixture) Extend() command.Extend { return command.Extend{} }
+func (*devWorkerFixture) Handle(frameworkconsole.Context) error {
+	return errors.New("worker lookup must not run the worker")
+}
+
+// Contributing fixtures need a new registry: fakes.App deliberately returns
+// a finalized empty one. The caller controls the finalization boundary.
+func unfinishedConsoleRegistry(t *testing.T, app foundation.Application, modules ...module.Module) *module.Registry {
+	t.Helper()
+	core := module.New([]byte(`{"schema":2,"key":"core","package":"github.com/gorazana/core","version":"0.8.0","core":"^0.8.0","title":"Isolated Core","summary":"Explicit Core for command fixtures"}`))
+	registry := module.NewRegistry(append([]module.Module{core}, modules...)...)
+	module.Bind(app, registry)
+	for _, provider := range registry.Providers(app.MakeConfig()) {
+		provider.Register(app)
+	}
+	if err := registry.Err(); err != nil {
+		t.Fatal(err)
+	}
+	return registry
+}
+
+func TestDevWorkerUsesOnlyTheOwningApplicationCommands(t *testing.T) {
+	withWorker, withoutWorker := fakes.App(t), fakes.App(t)
+	registry := unfinishedConsoleRegistry(t, withWorker)
+	Commands.Add(registry.Registrar("core"), &devWorkerFixture{})
+	if err := registry.Finalize(); err != nil {
+		t.Fatal(err)
+	}
+	other, err := module.Of(withoutWorker)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := other.Finalize(); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name string
+		app  foundation.Application
+		want bool
+	}{
+		{"registered", withWorker, true}, {"another application", withoutWorker, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			available, err := (&Dev{App: tc.app}).registeredWorker()
+			if err != nil || available != tc.want {
+				t.Fatalf("worker availability = %v, %v; want %v", available, err, tc.want)
+			}
+		})
+	}
+}
+
+func TestDevRejectsUnavailableRegistryBeforeProcessSetup(t *testing.T) {
+	wrong := fakes.App(t)
+	wrong.Instance("core.modules", "not a registry")
+	wrong.Fresh("core.modules")
+	invalid := fakes.App(t)
+	module.Bind(invalid, module.NewRegistry(module.New([]byte(`{"schema":1}`))))
+	for _, tc := range []struct {
+		name string
+		app  foundation.Application
+	}{
+		{"missing application", nil}, {"wrong binding", wrong}, {"invalid manifest", invalid},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dev := &Dev{App: tc.app}
+			if available, err := dev.registeredWorker(); err == nil || available {
+				t.Fatalf("unavailable registry enabled a worker: %v, %v", available, err)
+			}
+			if err := dev.Handle(nil); err == nil {
+				t.Fatal("command entered process setup without a valid registry")
+			}
+		})
+	}
+}
+
+func TestDevDoesNotStartFromUnfinishedCommandContributions(t *testing.T) {
+	app := fakes.App(t)
+	registry := unfinishedConsoleRegistry(t, app)
+	Commands.Add(registry.Registrar("core"), &devWorkerFixture{})
+	if registry.Err() != nil {
+		t.Fatal(registry.Err())
+	}
+	dev := &Dev{App: app}
+	if available, err := dev.registeredWorker(); err == nil || available {
+		t.Fatalf("unfinished command contribution became runnable: %v, %v", available, err)
+	}
+	if err := dev.Handle(nil); err == nil {
+		t.Fatal("unfinished registry entered process setup")
+	}
+	if err := registry.Finalize(); err != nil {
+		t.Fatal(err)
+	}
+	if available, err := dev.registeredWorker(); err != nil || !available {
+		t.Fatalf("valid finalized worker unavailable: %v, %v", available, err)
+	}
 }

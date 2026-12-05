@@ -1,0 +1,2 @@
+package github.com/gorazana/core/database/inspection
+func Default() github.com/gorazana/core/module.StoreInspector

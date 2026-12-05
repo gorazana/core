@@ -28,7 +28,7 @@ import (
 // ownedFiles are the product files the commands may rewrite. All of them are
 // restored together on failure.
 var ownedFiles = []string{
-	"bootstrap/modules.go", "bootstrap/retired.go", "tsconfig.json", "tygo.yaml",
+	"bootstrap/modules.go", "bootstrap/retired.go", "bootstrap/package_paths.generated.go", "tsconfig.json", "tygo.yaml",
 	".env.example", "modules.lock.json", loadtestImports, glyphStyles, coreRoutes, catalogue.ModulesDocPath,
 	catalogue.ProductLabelsPath,
 }
@@ -47,7 +47,7 @@ const glyphStyles = "core/resources/styles/glyphs.generated.css"
 
 // optionalFile reports owned files a product may lack.
 func optionalFile(name string) bool {
-	return name == ".env.example" || name == "bootstrap/retired.go" || name == loadtestImports || name == glyphStyles || name == coreRoutes ||
+	return name == ".env.example" || name == "bootstrap/retired.go" || name == "bootstrap/package_paths.generated.go" || name == loadtestImports || name == glyphStyles || name == coreRoutes ||
 		name == catalogue.ModulesDocPath || name == catalogue.ProductLabelsPath
 }
 
@@ -153,6 +153,8 @@ type session struct {
 	watched map[string]map[string]string
 	// kept says where such edits were kept.
 	kept []string
+	// keepStage protects the original folders and journal after a failed undo.
+	keepStage bool
 }
 
 // begin refuses symlinks on the paths the commands change, takes the
@@ -393,7 +395,13 @@ func ensureDir(dir string) string {
 }
 
 // undo restores folders and owned files without releasing the lock.
-func (s *session) undo(cause error) error {
+func (s *session) undo(original error) (cause error) {
+	defer func() {
+		// The operation's original failure does not make its rollback
+		// incomplete. Keep recovery state only if restoration itself fails.
+		s.keepStage = cause != nil
+		cause = errors.Join(original, cause)
+	}()
 	if err := s.keepEdits(); err != nil {
 		// Never swap a folder out when its edits cannot be kept.
 		return errors.Join(cause, fmt.Errorf("rollback stopped: could not keep the edits made to a module folder during the command: %w", err))
@@ -444,10 +452,13 @@ func (s *session) undo(cause error) error {
 	return cause
 }
 
-// close removes the stage (and what it holds: removed module folders) and
-// releases the lock.
+// close releases the lock, removing the stage only when its contents are no
+// longer needed to finish an incomplete rollback.
 func (s *session) close() error {
-	err := os.RemoveAll(s.stage)
+	var err error
+	if !s.keepStage {
+		err = os.RemoveAll(s.stage)
+	}
 	return errors.Join(err, os.Remove(filepath.Join(s.root, "modules", generatorLock)))
 }
 

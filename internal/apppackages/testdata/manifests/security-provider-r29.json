@@ -1,0 +1,206 @@
+{
+  "schema": 2,
+  "key": "access",
+  "package": "github.com/gorazana/defender",
+  "version": "0.5.0",
+  "core": "^0.8.0",
+  "title": "Access",
+  "summary": "Landlord and tenant sign-in, account security, roles and permissions.",
+  "protected": true,
+  "provides": [
+    {
+      "capability": "access.admin_controller",
+      "version": "1.0"
+    },
+    {
+      "capability": "access.api_permission_catalogue",
+      "version": "1.0"
+    },
+    {
+      "capability": "access.controller",
+      "version": "1.0"
+    },
+    {
+      "capability": "access.external_identities",
+      "version": "1.0"
+    },
+    {
+      "capability": "access.member_accounts",
+      "version": "1.0"
+    },
+    {
+      "capability": "access.password_hasher",
+      "version": "1.0"
+    },
+    {
+      "capability": "access.permission_directory",
+      "version": "1.0"
+    },
+    {
+      "capability": "access.permission_repository",
+      "version": "1.0"
+    },
+    {
+      "capability": "access.role_repository",
+      "version": "1.0"
+    },
+    {
+      "capability": "access.session",
+      "version": "1.0"
+    },
+    {
+      "capability": "access.user_directory",
+      "version": "1.0"
+    },
+    {
+      "capability": "access.user_repository",
+      "version": "1.0"
+    },
+    {
+      "capability": "security.current_identity",
+      "version": "1.0"
+    },
+    {
+      "capability": "security.landlord_accounts",
+      "version": "1.0"
+    },
+    {
+      "capability": "security.permission_checker",
+      "version": "1.0"
+    },
+    {
+      "capability": "security.tenant_accounts",
+      "version": "1.0"
+    },
+    {
+      "capability": "security.tenant_permissions",
+      "version": "1.0"
+    },
+    {
+      "capability": "workspace.actors",
+      "version": "1.0"
+    }
+  ],
+  "requires": [
+    {
+      "capability": "access.password_hasher",
+      "range": "^1"
+    },
+    {
+      "capability": "security.permission_checker",
+      "range": "^1"
+    },
+    {
+      "capability": "workspace.registry",
+      "range": "^1"
+    },
+    {
+      "capability": "access.sign_in_options",
+      "range": "^1",
+      "optional": true
+    },
+    {
+      "capability": "api.credentials",
+      "range": "^1",
+      "optional": true
+    },
+    {
+      "capability": "audit.writer",
+      "range": "^1",
+      "optional": true
+    },
+    {
+      "capability": "data.registry",
+      "range": "^1",
+      "optional": true
+    },
+    {
+      "capability": "notify.notifier",
+      "range": "^1",
+      "optional": true
+    },
+    {
+      "capability": "privacy.registry",
+      "range": "^1",
+      "optional": true
+    },
+    {
+      "capability": "read_sources.registry",
+      "range": "^1",
+      "optional": true
+    },
+    {
+      "capability": "settings.reader",
+      "range": "^1",
+      "optional": true
+    },
+    {
+      "capability": "support.sessions",
+      "range": "^1",
+      "optional": true
+    },
+    {
+      "capability": "tenancy.database",
+      "range": "^1",
+      "optional": true
+    },
+    {
+      "capability": "tenancy.operations",
+      "range": "^1",
+      "optional": true
+    },
+    {
+      "capability": "tenancy.urls",
+      "range": "^1",
+      "optional": true
+    }
+  ],
+  "storage": {
+    "installation": [
+      "users",
+      "roles",
+      "permissions",
+      "role_user",
+      "permission_role",
+      "permission_user",
+      "account_tokens",
+      "account_sessions",
+      "access_external_identities",
+      "account_avatars"
+    ],
+    "scoped": [
+      "member_users",
+      "member_roles",
+      "member_permissions",
+      "member_role_user",
+      "member_permission_role",
+      "member_permission_user",
+      "member_account_tokens",
+      "member_account_sessions",
+      "member_external_identities",
+      "member_sso_policy",
+      "member_account_avatars",
+      "access_person_accounts"
+    ]
+  },
+  "env": [
+    {
+      "name": "AUTH_REGISTRATION_ENABLED",
+      "default": false
+    },
+    {
+      "name": "AUTH_SEED_EMAIL"
+    },
+    {
+      "name": "AUTH_SEED_NAME",
+      "default": "Administrator"
+    },
+    {
+      "name": "AUTH_SEED_PASSWORD",
+      "secret": true
+    }
+  ],
+  "ui": {
+    "pages": true
+  }
+}

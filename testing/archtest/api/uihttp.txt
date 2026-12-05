@@ -28,12 +28,11 @@ field-order Configuration: KitID, BuildID, Types, ClientManifest, PublicPolicies
 field-order PublicEndpoint: Page, Route, Method
 field-order PublicPolicy: ID, Page, Route, Method, Authorize
 field-order Selection: Page, Variant, Version
-func Configure(github.com/gorazana/core/uihttp.Configuration) error
-func Current() *github.com/gorazana/core/uihttp.Adapter
-func Finalize() error
-func New(github.com/gorazana/core/uihttp.Configuration) (*github.com/gorazana/core/uihttp.Adapter, error)
-func Reset()
-method *Adapter.Compile(*github.com/gorazana/core/module.Registry) error
+func Configure(github.com/goravel/framework/contracts/foundation.Application, github.com/gorazana/core/uihttp.Configuration) error
+func Finalize(github.com/goravel/framework/contracts/foundation.Application) error
+func New(github.com/goravel/framework/contracts/foundation.Application, github.com/gorazana/core/uihttp.Configuration) (*github.com/gorazana/core/uihttp.Adapter, error)
+func Of(github.com/goravel/framework/contracts/foundation.Application) (*github.com/gorazana/core/uihttp.Adapter, error)
+method *Adapter.Compile() error
 method *Adapter.Data(github.com/goravel/framework/contracts/http.Context, github.com/gorazana/core/uihttp.Selection, any, github.com/gorazana/core/ui.Controls, []github.com/gorazana/core/ui.FieldError) github.com/goravel/framework/contracts/http.Response
 method *Adapter.Page(github.com/goravel/framework/contracts/http.Context, github.com/gorazana/core/uihttp.Selection, any, github.com/gorazana/core/ui.Controls, []github.com/gorazana/core/ui.FieldError, *github.com/gorazana/core/http.Frame, ...github.com/gorazana/core/http.PageOptions) github.com/goravel/framework/contracts/http.Response
 method *Adapter.Prepare(github.com/goravel/framework/contracts/http.Context, github.com/gorazana/core/uihttp.Selection, any, github.com/gorazana/core/ui.Controls, []github.com/gorazana/core/ui.FieldError) (encoding/json.RawMessage, error)

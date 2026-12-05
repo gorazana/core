@@ -4,209 +4,29 @@ package scaffold
 import (
 	"bytes"
 	"context"
-	"embed"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"go/format"
 	"io"
 	"io/fs"
 	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"sort"
-	"strings"
-	"text/template"
 
 	"github.com/gorazana/core/console/moduletools/catalogue"
-	"github.com/gorazana/core/module"
+	"github.com/gorazana/core/module/manifest"
+	"golang.org/x/mod/modfile"
+	gomodule "golang.org/x/mod/module"
 )
 
-//go:embed templates plain standalone
-var templates embed.FS
-
-// Data is the template input. Package is the generated module's Go import
-// path: ModulePath/modules/<Name>, or ModulePath/modules/<Group>/<Name> when
-// Group is set. DefaultGroup is catalogue metadata and does not move flat
-// modules into a directory.
-type Data struct {
-	Name, Title, ModulePath, CorePath, Group, Package, DefaultGroup string
-	Plain                                                           bool
-}
-
-// CorePath is the import path of the Gorazana core every module builds on.
-const CorePath = "github.com/gorazana/core"
-
-func validate(name string) error {
-	return module.ValidateKey(name)
-}
-
-// validateGroup checks a group directory name. An empty group means a flat
-// module (modules/<name>). The examples group is reserved for examples.
-func validateGroup(group string) error {
-	if group == "" {
-		return nil
-	}
-	return module.ValidateGroup(group)
-}
-
-// packagePath is the Go import path of a module in an optional group.
-func packagePath(modulePath, group, name string) string {
-	if group == "" {
-		return modulePath + "/modules/" + name
-	}
-	return modulePath + "/modules/" + group + "/" + name
-}
-
-// placement checks name and group against the modules that already exist
-// under root. A name may not repeat any module key or name a group directory;
-// a group may not be a module key. Once any module lives in a group, every new
-// module needs a group.
-func placement(root, name, group string) error {
-	dirs, err := module.Directories(root)
-	if err != nil {
-		return err
-	}
-	base := filepath.Join(root, "modules")
-	groups := map[string]bool{}
-	for _, dir := range dirs {
-		if parent := filepath.Dir(dir); parent != base {
-			groups[filepath.Base(parent)] = true
-		}
-	}
-	if _, exists := dirs[name]; exists {
-		return fmt.Errorf("module %q already exists at %s", name, dirs[name])
-	}
-	if groups[name] {
-		return fmt.Errorf("module name %q is already a group directory", name)
-	}
-	if group == "" {
-		if len(groups) > 0 {
-			return errors.New("--group is required: modules are organised in group directories")
-		}
-		return nil
-	}
-	if _, exists := dirs[group]; exists {
-		return fmt.Errorf("group %q is already a module key", group)
-	}
-	if group == name {
-		return errors.New("group and module name must differ")
-	}
-	return nil
-}
-
-func Render(name, group, modulePath string) (map[string][]byte, error) {
-	return render(name, group, modulePath, packagePath(modulePath, group, name), false, false)
-}
-
-// RenderPackage renders a module as a standalone package whose own import
-// path is importPath (for example github.com/gorazana/defender): the
-// package repository root is the module root.
-func RenderPackage(name, group, importPath string) (map[string][]byte, error) {
-	return RenderPackageStorage(name, group, importPath, "tenant")
-}
-
-// RenderPackageStorage selects the standalone package storage contract.
-func RenderPackageStorage(name, group, importPath, storage string) (map[string][]byte, error) {
-	if storage != "plain" && storage != "tenant" {
-		return nil, fmt.Errorf("unknown storage mode %q: use plain or tenant", storage)
-	}
-	return render(name, group, importPath, importPath, storage == "plain", true)
-}
-
-func render(name, group, modulePath, pkg string, plain, standalone bool) (map[string][]byte, error) {
-	if err := validate(name); err != nil {
-		return nil, err
-	}
-	if err := validateGroup(group); err != nil {
-		return nil, err
-	}
-	if group == name {
-		return nil, errors.New("group and module name must differ")
-	}
-	if modulePath == "" {
-		return nil, errors.New("missing Go module path")
-	}
-	title := ""
-	for _, part := range strings.Split(name, "_") {
-		if part != "" {
-			title += strings.ToUpper(part[:1]) + part[1:]
-		}
-	}
-	defaultGroup := group
-	if defaultGroup == "" {
-		defaultGroup = "custom"
-		if name == defaultGroup {
-			defaultGroup = "extensions"
-		}
-	}
-	data := Data{Name: name, Title: title, ModulePath: modulePath, CorePath: CorePath, Group: group, Package: pkg, DefaultGroup: defaultGroup, Plain: plain}
-	out := map[string][]byte{}
-	// Render shared/tenant templates first, then replace only the plain variants.
-	renderDir := func(root string) error {
-		return fs.WalkDir(templates, root, func(path string, entry fs.DirEntry, err error) error {
-			if err != nil {
-				return err
-			}
-			if entry.IsDir() {
-				return nil
-			}
-			if plain && (strings.HasPrefix(path, "templates/database/migrations/tenant/") || path == "templates/console/permissions.go.tmpl") {
-				return nil
-			}
-			if !plain && (path == "templates/database/migrations/items.go.tmpl" || path == "templates/database/seeders/permissions.go.tmpl") {
-				return nil
-			}
-			if plain && root == "templates" {
-				if _, err := templates.ReadFile("plain/" + strings.TrimPrefix(path, "templates/")); err == nil {
-					return nil
-				}
-			}
-			source, err := templates.ReadFile(path)
-			if err != nil {
-				return err
-			}
-			parsed, err := template.New(path).Option("missingkey=error").Parse(string(source))
-			if err != nil {
-				return err
-			}
-			var b bytes.Buffer
-			if err = parsed.Execute(&b, data); err != nil {
-				return err
-			}
-			name := strings.TrimSuffix(strings.TrimPrefix(path, root+"/"), ".tmpl")
-			name = strings.ReplaceAll(name, "modulename_", data.Name+"_")
-			content := b.Bytes()
-			if strings.HasSuffix(name, ".go") {
-				content, err = format.Source(content)
-				if err != nil {
-					return fmt.Errorf("format %s: %w", name, err)
-				}
-			}
-			out[name] = content
-			return nil
-		})
-	}
-	err := renderDir("templates")
-	if err == nil && plain {
-		err = renderDir("plain")
-	}
-	if err == nil && standalone {
-		err = renderDir("standalone")
-	}
-	if err == nil && standalone {
-		provider := "providers/" + name + "_provider.go"
-		out[provider] = bytes.ReplaceAll(out[provider], []byte("corecontracts.WorkspaceRegistryBinding}"), []byte("corecontracts.WorkspaceRegistryBinding, corecontracts.WorkspaceActorsBinding}"))
-		out[provider], err = format.Source(out[provider])
-	}
-	return out, err
-}
-
-// composition adds a generated module, which requires nothing, at the end.
+// composition adds the generated descriptor at the end of the explicit list.
+// The registry validates its declared capability requirements.
 func composition(source []byte, importPath, name string) ([]byte, error) {
-	return AddComposition(source, importPath, name, nil)
+	return AddComposition(source, importPath, name)
 }
 
 // Sync runs only the repository's approved configuration generation command.
@@ -221,14 +41,15 @@ func Sync(ctx context.Context, root string) error {
 }
 
 // Generate never overwrites a module. It writes modules/<name>, or
-// modules/<group>/<name> when group is set, then exports its live manifest and
-// records local provenance. Failure rolls back the files it owns, including a
-// group directory it created.
-func Generate(ctx context.Context, root, name, group string, sync func(context.Context, string) error) error {
-	return generate(ctx, root, name, group, sync, describeModule)
+// modules/<group>/<name> when group is set, including its declared manifest,
+// then verifies its live descriptor and records local provenance. Failure rolls
+// back the files it owns, including a group directory it created. The caller
+// supplies bootstrap.PublicationDirectories() as the existing module inventory.
+func Generate(ctx context.Context, root string, publicationDirectories map[string]string, name, group string, sync func(context.Context, string) error) error {
+	return generate(ctx, root, publicationDirectories, name, group, sync, describeModule)
 }
 
-func generate(ctx context.Context, root, name, group string, sync func(context.Context, string) error, describe func(context.Context, string, string) ([]byte, error)) error {
+func generate(ctx context.Context, root string, publicationDirectories map[string]string, name, group string, sync func(context.Context, string) error, describe func(context.Context, string, string) ([]byte, error)) error {
 	if err := validate(name); err != nil {
 		return err
 	}
@@ -283,7 +104,7 @@ func generate(ctx context.Context, root, name, group string, sync func(context.C
 	} else if !os.IsNotExist(err) {
 		return err
 	}
-	if err := placement(root, name, group); err != nil {
+	if err := placement(root, publicationDirectories, name, group); err != nil {
 		return err
 	}
 	if _, err := os.Lstat(filepath.Join(root, "modules", name)); err == nil {
@@ -308,13 +129,16 @@ func generate(ctx context.Context, root, name, group string, sync func(context.C
 	if err != nil {
 		return err
 	}
-	modulePath := ""
-	for _, line := range strings.Split(string(mod), "\n") {
-		fields := strings.Fields(line)
-		if len(fields) == 2 && fields[0] == "module" {
-			modulePath = strings.Trim(fields[1], "\"")
-			break
-		}
+	parsed, err := modfile.Parse("go.mod", mod, nil)
+	if err != nil {
+		return fmt.Errorf("read application go.mod: %w", err)
+	}
+	if parsed.Module == nil {
+		return errors.New("application go.mod has no module declaration")
+	}
+	modulePath := parsed.Module.Mod.Path
+	if err := gomodule.CheckPath(modulePath); err != nil {
+		return fmt.Errorf("application module path: %w", err)
 	}
 	files, err := Render(name, group, modulePath)
 	if err != nil {
@@ -327,6 +151,21 @@ func generate(ctx context.Context, root, name, group string, sync func(context.C
 			return err
 		}
 		backups[path] = backup
+	}
+	const packagePaths = "bootstrap/package_paths.generated.go"
+	backup, err := snapshotOptionalFile(filepath.Join(root, packagePaths))
+	if err != nil {
+		return err
+	}
+	backups[packagePaths] = backup
+	declaredBytes := files["module.json"]
+	declared, err := manifest.Decode(bytes.NewReader(declaredBytes))
+	if err != nil {
+		return fmt.Errorf("generated manifest: %w", err)
+	}
+	expectedPackage := packagePath(modulePath, group, name)
+	if declared.Key != name || declared.Package != expectedPackage {
+		return fmt.Errorf("generated manifest identity differs from its application destination")
 	}
 	provenance, err := catalogue.DecodeLock(bytes.NewReader(backups["modules.lock.json"].data))
 	if err != nil {
@@ -400,7 +239,16 @@ func generate(ctx context.Context, root, name, group string, sync func(context.C
 			cause = errors.Join(cause, err)
 		}
 		for path, backup := range backups {
-			if err := replaceFile(filepath.Join(root, path), backup.data, backup.mode); err != nil {
+			var err error
+			if backup.exists {
+				err = replaceFile(filepath.Join(root, path), backup.data, backup.mode)
+			} else {
+				err = os.Remove(filepath.Join(root, path))
+				if errors.Is(err, os.ErrNotExist) {
+					err = nil
+				}
+			}
+			if err != nil {
 				cause = errors.Join(cause, err)
 			}
 		}
@@ -412,32 +260,56 @@ func generate(ctx context.Context, root, name, group string, sync func(context.C
 	if err := sync(ctx, root); err != nil {
 		return rollback(err)
 	}
+	manifestPath := filepath.Join(destination, "module.json")
+	unchangedManifest := func() error {
+		snapshot, err := snapshotFile(manifestPath)
+		if err != nil {
+			return err
+		}
+		if !bytes.Equal(snapshot.data, declaredBytes) {
+			return errors.New("generated manifest changed after rendering")
+		}
+		return nil
+	}
+	if err := unchangedManifest(); err != nil {
+		return rollback(err)
+	}
+	// Sync output is compiled by the child. Reject a substituted owned path
+	// before starting that process, and check again after it returns.
+	checkOwnedFiles := func() error {
+		for path, backup := range backups {
+			_, err := snapshotFile(filepath.Join(root, path))
+			if !backup.exists && errors.Is(err, os.ErrNotExist) {
+				continue
+			}
+			if err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	if err := checkOwnedFiles(); err != nil {
+		return rollback(err)
+	}
 	output, err := describe(ctx, root, name)
 	if err != nil {
 		return rollback(fmt.Errorf("describe generated module: %w", err))
 	}
-	manifest, err := decodeDescription(output, name)
+	described, err := decodeDescription(output, name, expectedPackage)
 	if err != nil {
 		return rollback(err)
 	}
-	manifestPath := filepath.Join(destination, "module.json")
-	if _, err := os.Lstat(manifestPath); err == nil {
-		return rollback(fmt.Errorf("refusing existing generated manifest at %s", manifestPath))
-	} else if !os.IsNotExist(err) {
+	if !reflect.DeepEqual(described, declared) {
+		return rollback(errors.New("live descriptor differs from its declared manifest"))
+	}
+	if err := unchangedManifest(); err != nil {
 		return rollback(err)
 	}
-	// A sync or child process must not substitute a symlink for an owned file.
-	for path := range backups {
-		if _, err := snapshotFile(filepath.Join(root, path)); err != nil {
-			return rollback(err)
-		}
-	}
-	manifestJSON, err := json.MarshalIndent(manifest, "", "  ")
-	if err != nil {
-		return rollback(fmt.Errorf("encode generated manifest: %w", err))
+	if err := checkOwnedFiles(); err != nil {
+		return rollback(err)
 	}
 	local := provenance.Modules[name]
-	local.Version = manifest.Version
+	local.Version = described.Version
 	provenance.Modules[name] = local
 	if err := provenance.Validate(); err != nil {
 		return rollback(fmt.Errorf("generated module provenance: %w", err))
@@ -445,9 +317,6 @@ func generate(ctx context.Context, root, name, group string, sync func(context.C
 	lockJSON, err := json.MarshalIndent(provenance, "", "  ")
 	if err != nil {
 		return rollback(fmt.Errorf("encode generated module provenance: %w", err))
-	}
-	if err := replaceFile(manifestPath, append(manifestJSON, '\n'), 0644); err != nil {
-		return rollback(err)
 	}
 	if err := replaceFile(filepath.Join(root, "modules.lock.json"), append(lockJSON, '\n'), backups["modules.lock.json"].mode); err != nil {
 		return rollback(err)
@@ -474,35 +343,36 @@ func describeModule(ctx context.Context, root, name string) ([]byte, error) {
 	return output, nil
 }
 
-func decodeDescription(output []byte, name string) (catalogue.Manifest, error) {
+func decodeDescription(output []byte, name, packagePath string) (manifest.Manifest, error) {
 	decoder := json.NewDecoder(bytes.NewReader(output))
 	var entries []json.RawMessage
 	if err := decoder.Decode(&entries); err != nil {
-		return catalogue.Manifest{}, fmt.Errorf("decode module:describe output: %w", err)
+		return manifest.Manifest{}, fmt.Errorf("decode module:describe output: %w", err)
 	}
 	var trailing json.RawMessage
 	if err := decoder.Decode(&trailing); err != io.EOF {
 		if err != nil {
-			return catalogue.Manifest{}, fmt.Errorf("after module:describe output: %w", err)
+			return manifest.Manifest{}, fmt.Errorf("after module:describe output: %w", err)
 		}
-		return catalogue.Manifest{}, errors.New("module:describe must return one JSON document")
+		return manifest.Manifest{}, errors.New("module:describe must return one JSON document")
 	}
 	if len(entries) != 1 {
-		return catalogue.Manifest{}, fmt.Errorf("module:describe returned %d manifests, expected one for %q", len(entries), name)
+		return manifest.Manifest{}, fmt.Errorf("module:describe returned %d manifests, expected one for %q", len(entries), name)
 	}
-	manifest, err := catalogue.DecodeManifest(bytes.NewReader(entries[0]))
+	described, err := manifest.Decode(bytes.NewReader(entries[0]))
 	if err != nil {
-		return catalogue.Manifest{}, fmt.Errorf("module:describe manifest: %w", err)
+		return manifest.Manifest{}, fmt.Errorf("module:describe manifest: %w", err)
 	}
-	if manifest.Key != name {
-		return catalogue.Manifest{}, fmt.Errorf("module:describe returned key %q, expected %q", manifest.Key, name)
+	if described.Key != name || described.Package != packagePath {
+		return manifest.Manifest{}, fmt.Errorf("module:describe returned identity %q at %q, expected %q at %q", described.Key, described.Package, name, packagePath)
 	}
-	return manifest, nil
+	return described, nil
 }
 
 type fileSnapshot struct {
-	data []byte
-	mode fs.FileMode
+	data   []byte
+	mode   fs.FileMode
+	exists bool
 }
 
 func snapshotFile(filename string) (fileSnapshot, error) {
@@ -514,7 +384,15 @@ func snapshotFile(filename string) (fileSnapshot, error) {
 		return fileSnapshot{}, fmt.Errorf("refusing non-regular file at %s", filename)
 	}
 	data, err := os.ReadFile(filename)
-	return fileSnapshot{data: data, mode: info.Mode().Perm()}, err
+	return fileSnapshot{data: data, mode: info.Mode().Perm(), exists: true}, err
+}
+
+func snapshotOptionalFile(filename string) (fileSnapshot, error) {
+	value, err := snapshotFile(filename)
+	if errors.Is(err, os.ErrNotExist) {
+		return fileSnapshot{}, nil
+	}
+	return value, err
 }
 
 // replaceFile commits a complete file with its recorded permissions. Rename

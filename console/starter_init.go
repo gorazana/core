@@ -232,12 +232,6 @@ func (c *StarterInit) fromOptions(ctx console.Context) error {
 	current, _ := setup.CurrentModule(c.root())
 	renamed := current != "" && current != setup.OriginalModule
 	var intent *setup.ModulePlan
-	if !renamed && !ctx.OptionBool("dry-run") {
-		// A record left by an abandoned run never applies to a fresh tree.
-		if err := host.ClearIntent(); err != nil {
-			return err
-		}
-	}
 	if renamed {
 		if intent, err = host.LoadIntent(); err != nil {
 			return err
@@ -258,7 +252,11 @@ func (c *StarterInit) fromOptions(ctx console.Context) error {
 		}
 		return err
 	}
-	if problems := host.CheckModules(plan); len(problems) > 0 {
+	problems, advice := host.CheckModules(plan)
+	for _, note := range advice {
+		ctx.Line("  " + note)
+	}
+	if len(problems) > 0 {
 		return refuse(errors.New("module:check refuses this selection:\n  " + strings.Join(problems, "\n  ")))
 	}
 	if err := host.CheckModuleDatabase(context.Background(), plan); err != nil {
@@ -351,7 +349,7 @@ func (c *StarterInit) fromOptions(ctx console.Context) error {
 			ctx.Line("  - " + p)
 		}
 	}
-	if plan.DemoRequested || len(plan.Demo) > 0 {
+	if plan.DemoRequested {
 		ctx.Line("  Demo data, after creating an organisation: go run . artisan demo:seed --organisation=<domain> --size=small")
 	}
 	if !ctx.OptionBool("skip-sync") {
@@ -378,7 +376,7 @@ func (c *StarterInit) fromOptions(ctx console.Context) error {
 		if err := host.WriteEnv(ctx, single); err != nil {
 			return err
 		}
-		for _, args := range [][]string{{"migrate"}, {"db:seed"}, {"tenant:migrate", "--all"}, {"tenant:create", "--name=" + ctx.Option("organisation-name"), "--slug=" + setup.Slugify(ctx.Option("organisation-name")), "--domain=" + strings.ToLower(ctx.Option("organisation-domain")), "--owner-email=" + ctx.Option("organisation-owner-email")}} {
+		for _, args := range [][]string{{"migrate"}, {"modules:apply"}, {"db:seed"}, {"tenant:migrate", "--all"}, {"tenant:create", "--name=" + ctx.Option("organisation-name"), "--slug=" + setup.Slugify(ctx.Option("organisation-name")), "--domain=" + strings.ToLower(ctx.Option("organisation-domain")), "--owner-email=" + ctx.Option("organisation-owner-email")}} {
 			command := setup.Command{Artisan: true, Args: args, Rebuild: true}
 			if err := host.Run(ctx, command); err != nil {
 				return fmt.Errorf("%s: %w", command.String(), err)

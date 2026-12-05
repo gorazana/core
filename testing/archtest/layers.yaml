@@ -5,8 +5,13 @@ packages:
   kernel: 0
   blocks: 0
   contracts: 1
+  # C-4 and ADR-22 R27.3 require the scoped-store port's executable test support.
+  contracts/tenancy/contracttest: -3
+  contracts/tenancy/fake: -3
   module: 2
+  subjects: 3
   database: 3
+  database/inspection: 3
   events: 3
   jobs: 3
   data: 3
@@ -19,8 +24,10 @@ packages:
   requestcontext: 3
   requestmemo: 3
   http: 4
+  http/featuretest: -3               # test support (ADR-22 R31.3)
   ui/transport: 4
   console: 4
+  console/moduletools/catalogue: 2   # module-kernel tooling; moves in step 23 (ADR-22 R31.4)
   providers: 5
   facades: 5
   cmd: -2
@@ -33,6 +40,7 @@ packages:
   fieldstore: 3
   filesystem: 3
   installer: -2
+  profiles: -2                       # installer data; leaves with step 23
   outbox: 3
   readsource: 3
   routes: 4
@@ -52,12 +60,22 @@ peers:
   kernel/extension: []
   kernel/subject: [kernel/errs, kernel/scope, kernel/extension]
   blocks/fields: [blocks/rules]
+  module: [module/manifest]
+  console/moduletools/catalogue: [module, module/manifest]
+  database/inspection: [database]   # shared synchronised profile reader; never the reverse (ADR-22 R31.4)
+  console: [console/moduletools/purge, http/pipeline]
+  uihttp: [http/pipeline]
+  # until step 20 (workspace is deleted):
+  providers: [workspace/providers]
+  workspace/database/migrations/tenant: [database]
+  workspace/http/controllers: [http, http/pipeline]
 top_level:
   - .github
   - kernel
   - blocks
   - contracts
   - module
+  - subjects
   - database
   - events
   - jobs

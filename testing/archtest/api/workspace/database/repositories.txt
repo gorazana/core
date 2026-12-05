@@ -1,8 +1,8 @@
 package github.com/gorazana/core/workspace/database/repositories
 field-order WorkspacePreferences:
 func NewWorkspacePreferences() *github.com/gorazana/core/workspace/database/repositories.WorkspacePreferences
-func PurgeMemberApps(context.Context, github.com/gorazana/core/contracts.ModulePurge, bool) (int64, error)
-func PurgePlatformApps(context.Context, github.com/gorazana/core/contracts.ModulePurge, bool) (int64, error)
+func PurgeMemberApps(context.Context, github.com/gorazana/core/module.PurgeRequest) (int64, error)
+func PurgePlatformApps(context.Context, github.com/gorazana/core/module.PurgeRequest) (int64, error)
 method *WorkspacePreferences.Pin(context.Context, uint, string) error
 method *WorkspacePreferences.Pins(context.Context, uint) ([]string, error)
 method *WorkspacePreferences.RecentVisits(context.Context, uint, int) ([]github.com/gorazana/core/workspace/domain.WorkspaceVisit, error)

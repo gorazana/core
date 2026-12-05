@@ -63,6 +63,7 @@ function requireDeclaredFiles(directory, files, prefix = '') {
 function readPages(root, watch) {
   const metadata = parseUniqueJSON(readSource(root, 'module.json', watch), 'module.json')
   requireObject(metadata, 'module.json')
+  requireMatch(metadata.schema, 2, 'module.json.schema')
   for (const key of Object.keys(metadata)) {
     if (key.toLowerCase() === 'ui' && key !== 'ui') throw new Error('module.json UI field must be spelled ui')
   }
@@ -70,14 +71,27 @@ function readPages(root, watch) {
 
   const ui = metadata.ui
   requireObject(ui, 'module.json.ui')
-  if (!Array.isArray(ui.react)) throw new Error('module.json.ui.react must declare the selected kit as an array')
-  for (const page of ui.react) {
-    if (typeof page !== 'string' || !logicalPagePattern.test(page)) throw new Error('Expected a slash-separated logical page name in module.json.ui.react')
+  for (const key of Object.keys(ui)) {
+    if (key !== 'pages' && key !== 'special') throw new Error('module.json.ui.' + key + ' is unknown')
   }
-  if (new Set(ui.react.map(page => page.toLowerCase())).size !== ui.react.length) {
-    throw new Error('module.json.ui.react repeats a logical page name, ignoring case')
+  if (Object.hasOwn(ui, 'pages') && typeof ui.pages !== 'boolean') {
+    throw new Error('module.json.ui.pages must be a boolean')
   }
-  return [...ui.react].sort()
+  if (!Object.hasOwn(ui, 'special')) return []
+  requireObject(ui.special, 'module.json.ui.special')
+  for (const kit of Object.keys(ui.special)) {
+    if (!/^[a-z][a-z0-9_-]*$/.test(kit)) throw new Error('module.json.ui.special has an invalid kit name')
+  }
+  if (!Object.hasOwn(ui.special, 'react')) return []
+  const pages = ui.special.react
+  if (!Array.isArray(pages)) throw new Error('module.json.ui.special.react must be an array')
+  for (const page of pages) {
+    if (typeof page !== 'string' || !logicalPagePattern.test(page)) throw new Error('Expected a slash-separated logical page name in module.json.ui.special.react')
+  }
+  if (new Set(pages.map(page => page.toLowerCase())).size !== pages.length) {
+    throw new Error('module.json.ui.special.react repeats a logical page name, ignoring case')
+  }
+  return [...pages].sort()
 }
 
 function readBinding(root, page, value, plugins, watch) {

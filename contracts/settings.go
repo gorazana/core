@@ -6,8 +6,7 @@
 // SecretProvider  SecretProviderBinding    Settings        adapters that need credentials
 // OrganisationProfiles OrganisationProfileBinding Settings country, currency, languages and time zone of the organisation in scope (finance, hr, services, Documentation, Localisation)
 // OrganisationProfileWriter OrganisationProfileBinding Settings optional; trusted regional writes (Localisation's regional page and migration)
-// Definitions are declared with core/module.Settings by the module that
-// reads them.
+// Modules declare definitions through core/contracts/settings.Definitions.
 package contracts
 
 import (
@@ -57,67 +56,6 @@ const (
 	SettingTenant   = "tenant"
 	SettingPlatform = "platform"
 )
-
-// Setting types.
-const (
-	SettingString   = "string"
-	SettingInt      = "int"
-	SettingBool     = "bool"
-	SettingEnum     = "enum"
-	SettingDuration = "duration"
-	SettingColour   = "colour"
-	SettingLocale   = "locale"
-	SettingTimeZone = "time_zone"
-	SettingFile     = "file"   // a file reference ("file:<id>")
-	SettingSecret   = "secret" // a SecretRef ("env:NAME"); never the secret
-)
-
-// SettingDefinition declares one setting. Values are stored as canonical
-// text and validated by type. The effective value is the first set value in
-// user, tenant and platform order (only scopes the definition allows), then
-// the default.
-type SettingDefinition struct {
-	Key     string // "<module>.<section>.<name>"
-	Type    string
-	Default string
-	Options []string // enum values
-	Min     int      // int value, string length or duration seconds; 0 is unbounded
-	Max     int
-	Scopes  []string
-	// Sensitive values are masked in pages, JSON and exports.
-	Sensitive bool
-	// Restart marks a setting read at start-up: it applies after a restart.
-	Restart bool
-	// Update is an extra ability required to change it (beyond the
-	// realm's settings permission), e.g. "settings.branding.update".
-	Update string
-	// Operator marks a tenant setting that only the platform operator sets
-	// for an organisation (the settings:labels command or a platform page),
-	// unless the product lets organisations edit it (labels.organisation_
-	// editable for label settings). Tenant pages and the tenant API do not
-	// offer it to organisation users; a stored value still applies.
-	Operator bool
-	// Normalise validates a structured value and returns canonical text.
-	// The owner bounds its payload before decoding it.
-	Normalise func(string) (string, error) `json:"-"`
-	// OptionsFunc supplies the values offered at run time, for the tenant
-	// in ctx (for example its Reference lists or calendars by name). The
-	// settings page shows them as a picker of their labels. Without
-	// NormaliseContext a non-empty value must be one of them.
-	OptionsFunc func(ctx context.Context) ([]SettingOption, error) `json:"-"`
-	// NormaliseContext validates a value with the request's context (the
-	// tenant in scope) and returns canonical text. It replaces Normalise
-	// when both are set.
-	NormaliseContext func(ctx context.Context, value string) (string, error) `json:"-"`
-}
-
-// SettingOption is one value an OptionsFunc offers, with its name per
-// locale ("en", "fr"); without a name for the reader's locale the English
-// name, then the value, is shown.
-type SettingOption struct {
-	Value  string
-	Labels map[string]string
-}
 
 // SettingValue is an effective value and where it came from.
 type SettingValue struct {

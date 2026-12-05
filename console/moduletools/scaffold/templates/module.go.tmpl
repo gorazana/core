@@ -1,26 +1,29 @@
 package {{.Name}}module
+
 import (
  "embed"
  "io/fs"
+
+ "github.com/goravel/framework/contracts/foundation"
+ "github.com/goravel/framework/contracts/route"
  "{{.CorePath}}/module"
  "{{.Package}}/providers"
  "{{.Package}}/routes"
- "github.com/goravel/framework/contracts/foundation"
 )
+
+//go:embed module.json
+var moduleManifest []byte
+
 // The module's catalogue: "{{.Name}}.app_name" names it in the launcher,
 // Licensing and Search; translate it in fr.json.
 //go:embed resources/lang/*.json
 var lang embed.FS
+
 func Module() module.Module {
- catalogue,err:=fs.Sub(lang,"resources/lang")
- if err!=nil{panic(err)}
- return module.Definition{
-  Key:"{{.Name}}",
-  Catalogue:module.CatalogueMetadata{
-   Area:"work",Version:"0.1.0",Starter:">=1.0.0",DefaultGroup:"{{.DefaultGroup}}",
-   Summary:"Tenant-owned items.",Vocabulary:"neutral",Retainable:true,Launcher:[]string{"{{.Name}}"},
-   UI:map[string][]string{"react":{}},
-  },
-  Services:[]foundation.ServiceProvider{&providers.{{.Title}}Provider{Permissions:Permissions(),Catalogue:catalogue,Routes:[]func(){routes.Web}}},
- }
+ catalogue, err := fs.Sub(lang, "resources/lang")
+ if err != nil { panic(err) }
+ return module.New(moduleManifest, &providers.{{.Title}}Provider{
+  Permissions: Permissions(), Catalogue: catalogue,
+  Routes: []func(foundation.Application, route.Router) error{routes.Web},
+ })
 }

@@ -39,16 +39,12 @@ func (a *accountsFake) GrantableRoles(context.Context, uint) ([]contracts.Member
 	return a.grantable, nil
 }
 
-func TestAutoAccountKeysAndSettings(t *testing.T) {
+func TestAutoAccountKeysAndRoleNames(t *testing.T) {
 	if a, r := contracts.AutoAccountKeys("people", ""); a != "people.accounts.auto" || r != "people.accounts.roles" {
 		t.Fatalf("single kind: %s %s", a, r)
 	}
 	if a, r := contracts.AutoAccountKeys("participants", "contact"); a != "participants.accounts.auto_contact" || r != "participants.accounts.roles_contact" {
 		t.Fatalf("kind: %s %s", a, r)
-	}
-	defs := contracts.AutoAccountSettings("people", "")
-	if len(defs) != 2 || defs[0].Default != "false" || defs[0].Type != contracts.SettingBool || defs[1].Normalise == nil || defs[0].Update != contracts.MemberAccountsPermission {
-		t.Fatalf("definitions: %+v", defs)
 	}
 	if v, err := contracts.NormaliseRoleKeys(" Member, viewer,member ,"); err != nil || v != "member,viewer" {
 		t.Fatalf("normalise: %q %v", v, err)

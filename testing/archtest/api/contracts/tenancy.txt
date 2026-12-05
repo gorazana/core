@@ -1,0 +1,33 @@
+package github.com/gorazana/core/contracts/tenancy
+const StorePurgesBinding untyped string = "tenancy.purges"
+field PurgedStore.Connection string
+field PurgedStore.Copies []string
+field PurgedStore.Dropped []string
+field PurgedStore.Failed *github.com/gorazana/core/kernel/errs.Error
+field PurgedStore.Rows map[string]int64
+field PurgedStore.Shared bool
+field PurgedTenant.Blocked string
+field PurgedTenant.Connection string
+field PurgedTenant.Failed *github.com/gorazana/core/kernel/errs.Error
+field PurgedTenant.Name string
+field PurgedTenant.Rows map[string]int64
+field PurgedTenant.Shared bool
+field PurgedTenant.Status string
+field PurgedTenant.Tenant github.com/gorazana/core/kernel/scope.TenantID
+field StorePurge.AcceptUninspected []string
+field StorePurge.Migrations []string
+field StorePurge.Module string
+field StorePurge.Tables []string
+field StorePurgeReport.Complete bool
+field StorePurgeReport.Stores []github.com/gorazana/core/contracts/tenancy.PurgedStore
+field StorePurgeReport.Tenants []github.com/gorazana/core/contracts/tenancy.PurgedTenant
+field StorePurgeReport.Uninspected []string
+field-order PurgedStore: Connection, Shared, Rows, Copies, Dropped, Failed
+field-order PurgedTenant: Tenant, Name, Status, Connection, Shared, Rows, Blocked, Failed
+field-order StorePurge: Module, Tables, Migrations, AcceptUninspected
+field-order StorePurgeReport: Tenants, Stores, Uninspected, Complete
+type PurgedStore struct
+type PurgedTenant struct
+type StorePurge struct
+type StorePurgeReport struct
+type StorePurges interface{Inspect(ctx context.Context, p github.com/gorazana/core/contracts/tenancy.StorePurge, each func(scoped context.Context, tenant github.com/gorazana/core/kernel/scope.TenantID) error) (github.com/gorazana/core/contracts/tenancy.StorePurgeReport, error); Purge(ctx context.Context, p github.com/gorazana/core/contracts/tenancy.StorePurge, each func(scoped context.Context, tenant github.com/gorazana/core/kernel/scope.TenantID) error) (github.com/gorazana/core/contracts/tenancy.StorePurgeReport, error)}

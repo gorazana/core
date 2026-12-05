@@ -4,24 +4,26 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/goravel/framework/contracts/database/schema"
-	"github.com/goravel/framework/contracts/database/seeder"
+	"github.com/goravel/framework/contracts/binding"
 	"github.com/goravel/framework/contracts/foundation"
 	contractshttp "github.com/goravel/framework/contracts/http"
 	"github.com/goravel/framework/contracts/route"
 	"github.com/goravel/framework/contracts/session"
-	corecontracts "github.com/gorazana/core/contracts"
+	"github.com/gorazana/core/contracts/security"
 	coredatabase "github.com/gorazana/core/database"
 	corehttp "github.com/gorazana/core/http"
+	"github.com/gorazana/core/http/pipeline"
 	"github.com/gorazana/core/kernel/errs"
 	kernelscope "github.com/gorazana/core/kernel/scope"
 	"github.com/gorazana/core/module"
+	"github.com/gorazana/core/testing/fakes"
 	"github.com/gorazana/core/ui"
 )
 
@@ -46,24 +48,34 @@ type testRoute struct {
 
 func (r *testRoute) GetRoutes() []contractshttp.Info { return r.infos }
 
-type schemaSink struct{ schema.Schema }
-
-func (schemaSink) Register([]schema.Migration) {}
-
-type seederSink struct{ seeder.Facade }
-
-func (seederSink) Register([]seeder.Seeder) {}
-
-type testApp struct {
-	foundation.Application
-	routes *testRoute
+func (r *testRoute) Get(path string, _ contractshttp.HandlerFunc) route.Action {
+	r.infos = append(r.infos, contractshttp.Info{Method: "GET|HEAD", Path: path})
+	return testAction{router: r, index: len(r.infos) - 1}
 }
 
-func (a testApp) MakeRoute() route.Route  { return a.routes }
-func (testApp) MakeSchema() schema.Schema { return schemaSink{} }
-func (testApp) MakeSeeder() seeder.Facade { return seederSink{} }
+func (r *testRoute) Delete(path string, _ contractshttp.HandlerFunc) route.Action {
+	r.infos = append(r.infos, contractshttp.Info{Method: "DELETE", Path: path})
+	return testAction{router: r, index: len(r.infos) - 1}
+}
 
-func fixture(t *testing.T, policy ui.Policy, withAction ...bool) (Configuration, *module.Registry) {
+type testAction struct {
+	route.Action
+	router *testRoute
+	index  int
+}
+
+func (a testAction) Name(name string) route.Action {
+	a.router.infos[a.index].Name = name
+	return a
+}
+
+func fixture(t *testing.T, policy ui.Policy, withAction ...bool) (Configuration, foundation.Application) {
+	t.Helper()
+	app := fakes.App(t)
+	return fixtureInto(t, app, policy, withAction...), app
+}
+
+func fixtureInto(t *testing.T, app foundation.Application, policy ui.Policy, withAction ...bool) Configuration {
 	t.Helper()
 	column := ui.DefineType(ui.TypeSpec[textOptions]{Ref: ui.TypeRef{ID: "kit.column.text", Version: 1}, Family: ui.ColumnFamily, Accepts: []ui.ValueKind{ui.StringValue}})
 	command := ui.DefineType(ui.TypeSpec[commandOptions]{Ref: ui.TypeRef{ID: "kit.action.command", Version: 1}, Family: ui.ActionFamily})
@@ -74,37 +86,51 @@ func fixture(t *testing.T, policy ui.Policy, withAction ...bool) (Configuration,
 	}
 	key := ui.Binding{Model: "access.members.record", Property: "member_key"}
 	page := ui.Page{ID: "access.members.index", Resource: "access.members", Kind: ui.ListKind, Title: ui.Message{Key: "access.members.title"}, Layout: ui.WorkspaceLayout, RecordKey: &key, List: &ui.ListPage{Rows: "access.members.record", Paging: ui.CursorPaging, PageSize: 50, Columns: []ui.Column{ui.NewColumn(column, ui.ColumnSpec{ID: "name", Label: ui.Message{Key: "access.members.name"}, Value: ui.Binding{Model: "access.members.record", Property: "name"}}, textOptions{Purpose: "plain"})}}}
-	r := module.New("core", "access")
+	core := module.New([]byte(`{"schema":2,"key":"core","package":"github.com/gorazana/core","version":"` + module.CoreVersion + `","core":"^` + module.CoreVersion + `","title":"Core","summary":"Core fixture"}`))
+	r := module.NewRegistry(core, module.New([]byte(`{"schema":2,"key":"access","package":"example.test/access","version":"0.1.0","core":"^0.8","title":"access.title","summary":"access.summary"}`)))
+	module.Bind(app, r)
+	r.Providers(app.MakeConfig())
+	if err := r.Err(); err != nil {
+		t.Fatal(err)
+	}
+	router := &testRoute{}
+	app.Instance(binding.Route, router)
+	app.Fresh(binding.Route)
 	resource := ui.Resource{ID: "access.members", Owner: "access", Key: &key, Models: []ui.Model{ui.DefineReadModel[member]("access.members.record", ui.Property{ID: "member_key", Kind: ui.StringValue}, ui.Property{ID: "name", Kind: ui.StringValue})}, Pages: []ui.PageDeclaration{ui.DefinePage[memberData](ui.PageSpec{Page: page, Route: "access.members.index", Policy: policy}, ui.ModelSlot{Model: "access.members.record", Slot: "rows", Cardinality: ui.ManyObjects})}}
 	if len(withAction) > 0 && withAction[0] {
 		resource.Actions = []ui.Action{ui.NewAction(command, ui.ActionSpec{ID: "access.members.index.delete", Page: page.ID, Label: ui.Message{Key: "access.members.delete"}, Scope: ui.RecordScope, Policy: ui.Policy{Permission: "access.members.delete"}, Route: "access.members.delete", Parameters: []ui.ParameterSource{{Name: "member", Binding: key}}, Placement: ui.RowMenu}, commandOptions{Dangerous: true})}
 	}
-	r.UIDescriptions("access", ui.Module{ID: "access", Version: "0.1.0", Resources: []ui.Resource{resource}})
-	r.UIRoutes("access", module.UIRoute{Key: "access.members.index"})
-	r.ObservePermissions([]corecontracts.PermissionDefinition{{Name: "access.members.read", Module: "access"}})
-	app := testApp{routes: &testRoute{infos: []contractshttp.Info{{Name: "access.members.index", Method: "GET|HEAD", Path: "/access/members"}}}}
+	reg := module.For(app, "access")
+	ui.Pages.Add(reg, ui.Module{ID: "access", Version: "0.1.0", Resources: []ui.Resource{resource}})
+	ui.RouteKeys.Add(reg, ui.RouteKey{Key: "access.members.index", Route: "access.members.index"})
+	security.Declarations.Add(reg, security.Permission{Name: "access.members.read"})
 	if len(resource.Actions) > 0 {
-		r.UIRoutes("access", module.UIRoute{Key: "access.members.delete"})
-		r.ObservePermissions([]corecontracts.PermissionDefinition{{Name: "access.members.delete", Module: "access"}})
-		app.routes.infos = append(app.routes.infos, contractshttp.Info{Name: "access.members.delete", Method: "DELETE", Path: "/access/members/{member}"})
+		ui.RouteKeys.Add(reg, ui.RouteKey{Key: "access.members.delete", Route: "access.members.delete"})
+		security.Declarations.Add(reg, security.Permission{Name: "access.members.delete"})
 	}
-	if err := r.RegisterRoutes(app); err != nil {
+	pipeline.Routes.Add(reg, func(routes route.Router) {
+		routes.Get("/access/members", func(contractshttp.Context) contractshttp.Response { return nil }).Name("access.members.index")
+		if len(resource.Actions) > 0 {
+			routes.Delete("/access/members/{member}", func(contractshttp.Context) contractshttp.Response { return nil }).Name("access.members.delete")
+		}
+	})
+	for _, register := range pipeline.Routes.All(r) {
+		register(router)
+	}
+	if err := r.Finalize(); err != nil {
 		t.Fatal(err)
 	}
-	if err := r.Finalize(app); err != nil {
-		t.Fatal(err)
-	}
-	return Configuration{KitID: "fixture.kit", BuildID: "1.0.0", Types: types, ClientManifest: manifest}, r
+	return Configuration{KitID: "fixture.kit", BuildID: "1.0.0", Types: types, ClientManifest: manifest}
 }
 
 func fixtureAdapter(t *testing.T) *Adapter {
 	t.Helper()
-	cfg, registry := fixture(t, ui.Policy{Permission: "access.members.read"})
-	a, err := New(cfg)
+	cfg, app := fixture(t, ui.Policy{Permission: "access.members.read"})
+	a, err := New(app, cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := a.Compile(registry); err != nil {
+	if err := a.Compile(); err != nil {
 		t.Fatal(err)
 	}
 	a.access.enabled = func(context.Context, string) bool { return true }
@@ -153,6 +179,7 @@ func (r *testRequest) Header(key string, defaults ...string) string {
 	return ""
 }
 func (r *testRequest) Method() string { return r.origin.Method }
+func (r *testRequest) Path() string   { return r.origin.URL.Path }
 func (r *testRequest) Name() string {
 	if r.name != "" {
 		return r.name
@@ -196,6 +223,20 @@ func (r *testResponse) Header(k, v string) contractshttp.ContextResponse {
 	return r
 }
 func (r *testResponse) Writer() http.ResponseWriter { return r.recorder }
+func (r *testResponse) Status(status int) contractshttp.ResponseStatus {
+	return testResponseStatus{response: r, status: status}
+}
+
+type testResponseStatus struct {
+	contractshttp.ResponseStatus
+	response *testResponse
+	status   int
+}
+
+func (s testResponseStatus) String(format string, values ...any) contractshttp.AbortableResponse {
+	return s.response.Data(s.status, "text/plain; charset=utf-8", []byte(fmt.Sprintf(format, values...)))
+}
+
 func (r *testResponse) Data(status int, contentType string, body []byte) contractshttp.AbortableResponse {
 	return &testBody{r.recorder, status, contentType, body}
 }
@@ -348,12 +389,12 @@ func TestRawDataUsesExactRegisteredDTOAndNeverRevalidates(t *testing.T) {
 }
 
 func TestDeniedRecordActionsAreRemovedAndCannotSmuggleAnotherRecord(t *testing.T) {
-	cfg, registry := fixture(t, ui.Policy{Permission: "access.members.read"}, true)
-	a, err := New(cfg)
+	cfg, app := fixture(t, ui.Policy{Permission: "access.members.read"}, true)
+	a, err := New(app, cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := a.Compile(registry); err != nil {
+	if err := a.Compile(); err != nil {
 		t.Fatal(err)
 	}
 	a.access.enabled = func(context.Context, string) bool { return true }
@@ -401,8 +442,8 @@ func TestDeniedRecordActionsAreRemovedAndCannotSmuggleAnotherRecord(t *testing.T
 func TestCompilePublishesOnlySuccessfulCompleteRegistry(t *testing.T) {
 	a := fixtureAdapter(t)
 	before := a.Registry()
-	_, bad := fixture(t, ui.Policy{Permission: "access.permission_missing"})
-	if err := a.Compile(bad); err == nil {
+	fixtureInto(t, a.app, ui.Policy{Permission: "access.permission_missing"})
+	if err := a.Compile(); err == nil {
 		t.Fatal("unknown registered permission accepted")
 	}
 	if a.Registry() != before {
@@ -417,7 +458,7 @@ func TestCompilePublishesOnlySuccessfulCompleteRegistry(t *testing.T) {
 
 func TestPublicPolicyIsBoundToExactRegisteredEndpoint(t *testing.T) {
 	for _, method := range []string{"POST", "GET"} {
-		cfg, registry := fixture(t, ui.Policy{PublicPolicy: "access.members.public"})
+		cfg, app := fixture(t, ui.Policy{PublicPolicy: "access.members.public"})
 		calls := 0
 		cfg.PublicPolicies = []PublicPolicy{{ID: "access.members.public", Page: "access.members.index", Route: "access.members.index", Method: method, Authorize: func(_ contractshttp.Context, endpoint PublicEndpoint) (bool, error) {
 			calls++
@@ -426,11 +467,11 @@ func TestPublicPolicyIsBoundToExactRegisteredEndpoint(t *testing.T) {
 			}
 			return true, nil
 		}}}
-		a, err := New(cfg)
+		a, err := New(app, cfg)
 		if err != nil {
 			t.Fatal(err)
 		}
-		err = a.Compile(registry)
+		err = a.Compile()
 		if method == "POST" {
 			if err == nil {
 				t.Fatal("public policy accepted a different HTTP method")

@@ -1,0 +1,201 @@
+package independent_test
+
+import (
+	"encoding/json"
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"os"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"testing"
+
+	"github.com/goravel/framework/database/driver"
+	"github.com/gorazana/core/contracts"
+	"github.com/gorazana/core/contracts/security"
+	"github.com/gorazana/core/facades"
+	"github.com/gorazana/core/module"
+	"github.com/gorazana/core/testbench/standins"
+	"independent-probe/bootstrap"
+)
+
+// This probe belongs to the disposable generated application. Its expected
+// package keys come from actual schema-2 manifests, never permission or URL prefixes.
+func TestIndependentBenchComposition(t *testing.T) {
+	var expected struct {
+		Root   string
+		Config standins.Config
+	}
+	if err := json.Unmarshal([]byte(os.Getenv("GORAZANA_INDEPENDENT_EXPECTATIONS")), &expected); err != nil {
+		t.Fatal(err)
+	}
+	if expected.Root == "" || len(expected.Config.Packages) == 0 {
+		t.Fatal("missing independent composition expectation")
+	}
+	actual := independentInputs(t, filepath.Join(expected.Root, "bootstrap", "modules.go"))
+	if err := actual.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(actual.Capabilities, expected.Config.Capabilities) ||
+		!slices.Equal(actual.Packages, expected.Config.Packages) ||
+		!slices.Equal(actual.TenantPackages, expected.Config.TenantPackages) {
+		t.Fatalf("explicit stand-in inputs = %+v; want %+v", actual, expected.Config)
+	}
+	cfg := facades.Config()
+	cfg.Add("database.default", "sqlite")
+	cfg.Add("database.connections.sqlite.database", filepath.Join(t.TempDir(), "app.sqlite"))
+	t.Cleanup(driver.CloseConnections)
+	app := bootstrap.Boot()
+	registry, err := module.Of(app)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := registry.Observe(); err != nil {
+		t.Fatal(err)
+	}
+	value, err := app.Make(contracts.PermissionCheckerBinding)
+	if err != nil {
+		t.Fatal(err)
+	}
+	checker, ok := value.(*standins.Identity)
+	if !ok {
+		t.Fatalf("standalone permission provider = %T", value)
+	}
+	// Runtime declarations are the grant authority. A package key is not a
+	// permission, and unrelated registered owners must not acquire fixture grants.
+	for _, permission := range security.Declarations.All(registry) {
+		want := false
+		for _, owner := range actual.Packages {
+			for _, owned := range security.Declarations.ByOwner(registry, owner) {
+				want = want || owned.Name == permission.Name
+			}
+		}
+		allowed, err := checker.Allows(t.Context(), standins.UserID, permission.Name)
+		if err != nil || allowed != want {
+			t.Fatalf("grant for %s = %t, %v; want %t", permission.Name, allowed, err, want)
+		}
+		if allowed, err := checker.Allows(t.Context(), standins.UserID+1, permission.Name); err != nil || allowed {
+			t.Fatalf("grant escaped the one fixture user: %s, %v", permission.Name, err)
+		}
+	}
+	for _, key := range actual.Packages {
+		if len(security.Declarations.ByOwner(registry, key)) == 0 {
+			t.Fatalf("generated package %s registered no permissions", key)
+		}
+		owner, err := registry.RouteOwner("GET", "/"+key)
+		if err != nil || owner != key {
+			t.Fatalf("generated page owner = %q, %v; want %s", owner, err, key)
+		}
+		if allowed, err := checker.Allows(t.Context(), standins.UserID, key+".items.undeclared"); err != nil || allowed {
+			t.Fatalf("undeclared permission was granted: %s, %v", key, err)
+		}
+	}
+}
+
+// Parse the actual generated call rather than recreating the deleted JSON file
+// or inferring inputs from route/permission naming conventions.
+func independentInputs(t *testing.T, filename string) standins.Config {
+	t.Helper()
+	file, err := parser.ParseFile(token.NewFileSet(), filename, nil, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	alias := ""
+	for _, spec := range file.Imports {
+		name, err := strconv.Unquote(spec.Path.Value)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if name == standins.ImportPath {
+			alias = "standins"
+			if spec.Name != nil {
+				alias = spec.Name.Name
+			}
+		}
+	}
+	if alias == "" || alias == "." || alias == "_" {
+		t.Fatal("missing explicitly named stand-in import")
+	}
+	fields := map[string][]string{}
+	calls := 0
+	for _, declaration := range file.Decls {
+		fn, ok := declaration.(*ast.FuncDecl)
+		if !ok || fn.Name.Name != "Modules" || fn.Recv != nil {
+			continue
+		}
+		ast.Inspect(fn.Body, func(node ast.Node) bool {
+			call, ok := node.(*ast.CallExpr)
+			if !ok {
+				return true
+			}
+			selector, ok := call.Fun.(*ast.SelectorExpr)
+			if !ok || selector.Sel.Name != "Module" {
+				return true
+			}
+			qualifier, ok := selector.X.(*ast.Ident)
+			if !ok || qualifier.Name != alias {
+				return true
+			}
+			calls++
+			if len(call.Args) != 1 || call.Ellipsis.IsValid() {
+				t.Fatal("stand-in call must have one static Config")
+			}
+			literal, ok := call.Args[0].(*ast.CompositeLit)
+			if !ok {
+				t.Fatal("stand-in Config must be a literal")
+			}
+			typ, ok := literal.Type.(*ast.SelectorExpr)
+			if !ok || typ.Sel.Name != "Config" {
+				t.Fatal("stand-in input has the wrong type")
+			}
+			owner, ok := typ.X.(*ast.Ident)
+			if !ok || owner.Name != alias {
+				t.Fatal("stand-in Config has the wrong import identity")
+			}
+			for _, item := range literal.Elts {
+				field, ok := item.(*ast.KeyValueExpr)
+				if !ok {
+					t.Fatal("stand-in Config fields must be named")
+				}
+				key, ok := field.Key.(*ast.Ident)
+				if !ok || !slices.Contains([]string{"Capabilities", "Packages", "TenantPackages"}, key.Name) {
+					t.Fatal("unexpected stand-in Config field")
+				}
+				if _, duplicate := fields[key.Name]; duplicate {
+					t.Fatal("repeated stand-in Config field")
+				}
+				list, ok := field.Value.(*ast.CompositeLit)
+				if !ok {
+					t.Fatal("stand-in Config lists must be static")
+				}
+				array, ok := list.Type.(*ast.ArrayType)
+				if !ok || array.Len != nil {
+					t.Fatal("stand-in Config lists must be slices")
+				}
+				element, ok := array.Elt.(*ast.Ident)
+				if !ok || element.Name != "string" {
+					t.Fatal("stand-in Config lists must contain strings")
+				}
+				values := []string{}
+				for _, entry := range list.Elts {
+					text, ok := entry.(*ast.BasicLit)
+					if !ok || text.Kind != token.STRING {
+						t.Fatal("stand-in Config values must be string literals")
+					}
+					value, err := strconv.Unquote(text.Value)
+					if err != nil {
+						t.Fatal(err)
+					}
+					values = append(values, value)
+				}
+				fields[key.Name] = values
+			}
+			return false
+		})
+	}
+	if calls != 1 || len(fields) != 3 {
+		t.Fatal("expected one stand-in Module with all three explicit inputs")
+	}
+	return standins.Config{Capabilities: fields["Capabilities"], Packages: fields["Packages"], TenantPackages: fields["TenantPackages"]}
+}

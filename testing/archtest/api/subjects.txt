@@ -1,0 +1,4 @@
+package github.com/gorazana/core/subjects
+func Bind(github.com/goravel/framework/contracts/foundation.Application) error
+func New(github.com/gorazana/core/kernel/extension.Source) github.com/gorazana/core/kernel/subject.Registry
+func Of(github.com/goravel/framework/contracts/foundation.Application) (github.com/gorazana/core/kernel/subject.Registry, error)

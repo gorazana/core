@@ -1,11 +1,14 @@
 """Release safety tests; the GitHub API is kept entirely in memory."""
 
 import copy
+from contextlib import redirect_stderr, redirect_stdout
 import importlib.util
 import io
 import json
 from pathlib import Path
+import tempfile
 import unittest
+from unittest.mock import patch
 import urllib.error
 
 
@@ -181,11 +184,17 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual(api.create_attempts, 0)
 
     def test_declaration_must_be_a_single_minor_literal(self):
-        declaration = 'const DevelopmentVersion = "v0.6.0"'
-        self.assertEqual(release.declared_release(declaration), "v0.6.0")
-        for source in ("", declaration.replace("0.6.0", "0.6.1"), declaration + "\n" + declaration):
-            with self.assertRaises(release.ReleaseError):
-                release.declared_release(source)
+        declaration = 'const CoreVersion = "0.8.0"'
+        manifest = {"schema": 2, "key": "core", "package": "github.com/gorazana/core", "version": "0.8.0"}
+        self.assertEqual(release.declared_release(declaration, manifest), "v0.8.0")
+        invalid = ("", declaration + "\n" + declaration,
+                   'const DevelopmentVersion = "v0.8.0"', 'var CoreVersion = "0.8.0"',
+                   'const CoreVersion = "0.8.0" + ""')
+        invalid += tuple(declaration.replace("0.8.0", value) for value in
+                         ("v0.8.0", "1.0.0", "0.8.1", "0.8", "0.08.0", "0.8.0-rc.1", "0.8.0+build"))
+        for source in invalid:
+            with self.subTest(source=source), self.assertRaises(release.ReleaseError):
+                release.declared_release(source, manifest)
 
     def test_unrelated_422_is_not_treated_as_a_race(self):
         api = MemoryAPI()
@@ -416,6 +425,86 @@ class ManualReleaseTests(unittest.TestCase):
         with self.assertRaisesRegex(release.ReleaseError, "already released"):
             self.run_release(api, tag="v0.4.0")
         self.assertEqual(api.create_attempts, 0)
+
+
+class ReleaseSourceTests(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+        (self.root / "module").mkdir()
+        (self.root / "providers").mkdir()
+        (self.root / "module/core_version.go").write_text(
+            'package module\n\nconst CoreVersion = "0.8.0"\n', encoding="utf-8")
+        (self.root / "providers/module.json").write_text(json.dumps({
+            "schema": 2, "key": "core", "package": "github.com/gorazana/core", "version": "0.8.0",
+        }), encoding="utf-8")
+        self.event = self.root / "event.json"
+        self.event.write_text(json.dumps(MANUAL_EVENT), encoding="utf-8")
+        self.api = MemoryAPI([ref("refs/tags/v0.7.2", OLDER)])
+
+    def run_main(self):
+        output, errors = io.StringIO(), io.StringIO()
+        with patch.object(release, "__file__", str(self.root / ".github/scripts/tag-core-release.py")), \
+                patch.dict(release.os.environ, {**MANUAL_ENV, "GITHUB_EVENT_PATH": str(self.event),
+                                               "GH_TOKEN": "test-token"}, clear=True), \
+                patch.object(release, "GitHubAPI", return_value=self.api) as factory, \
+                redirect_stdout(output), redirect_stderr(errors):
+            result = release.main()
+        return result, output.getvalue(), errors.getvalue(), factory
+
+    def test_main_reads_final_core_source_without_retired_cli_file(self):
+        self.assertFalse((self.root / "internal/corecompat/range.go").exists())
+        result, output, errors, _ = self.run_main()
+        self.assertEqual(result, 0, errors)
+        self.assertEqual(errors, "")
+        self.assertIn("Created v0.8.0 at verified commit " + VERIFIED, output)
+        self.assertEqual(self.api.tags["refs/tags/v0.8.0"]["object"]["sha"], VERIFIED)
+        self.assertEqual(self.api.create_attempts, 1)
+
+    def test_current_repository_declares_the_manifest_version(self):
+        root = Path(__file__).resolve().parents[2]
+        source = (root / "module/core_version.go").read_text(encoding="utf-8")
+        manifest = json.loads((root / "providers/module.json").read_text(encoding="utf-8"))
+        self.assertEqual(release.declared_release(source, manifest), "v" + manifest["version"])
+
+    def test_missing_core_source_never_falls_back_to_retired_cli_version(self):
+        (self.root / "module/core_version.go").unlink()
+        legacy = self.root / "internal/corecompat/range.go"
+        legacy.parent.mkdir(parents=True)
+        legacy.write_text('const DevelopmentVersion = "v0.8.0"\n', encoding="utf-8")
+        result, output, errors, factory = self.run_main()
+        self.assertEqual(result, 1)
+        self.assertEqual(output, "")
+        self.assertIn("module/core_version.go", errors)
+        factory.assert_not_called()
+        self.assertEqual(self.api.create_attempts, 0)
+
+    def test_invalid_descriptor_never_reaches_github(self):
+        path = self.root / "providers/module.json"
+        valid = json.loads(path.read_text(encoding="utf-8"))
+        invalid = [None, [], {}, {**valid, "version": "0.9.0"}, {**valid, "version": "v0.8.0"},
+                   {**valid, "version": 8}, {**valid, "schema": 1}, {**valid, "schema": "2"},
+                   {**valid, "key": "other"}, {**valid, "package": "github.com/example/core"}]
+        contents = [json.dumps(value) for value in invalid] + ["{malformed", ""]
+        for content in contents:
+            with self.subTest(content=content):
+                path.write_text(content, encoding="utf-8")
+                result, output, errors, factory = self.run_main()
+                self.assertEqual(result, 1)
+                self.assertEqual(output, "")
+                self.assertIn("Release gate failed:", errors)
+                factory.assert_not_called()
+                self.assertEqual(self.api.create_attempts, 0)
+
+    def test_missing_descriptor_never_reaches_github(self):
+        (self.root / "providers/module.json").unlink()
+        result, output, errors, factory = self.run_main()
+        self.assertEqual(result, 1)
+        self.assertEqual(output, "")
+        self.assertIn("providers/module.json", errors)
+        factory.assert_not_called()
+        self.assertEqual(self.api.create_attempts, 0)
 
 
 class Response(io.BytesIO):

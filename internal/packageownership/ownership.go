@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/gorazana/core/internal/modulelayout"
+	"github.com/gorazana/core/module/manifest"
 	gomodule "golang.org/x/mod/module"
 )
 
@@ -55,14 +56,16 @@ func Read(root string) (State, error) {
 	paths := map[string]bool{}
 	targetOwners := map[string]string{}
 	for key, record := range state.Packages {
-		if err := modulelayout.ValidateKey(key); err != nil {
+		if err := manifest.CheckKey(key); err != nil {
 			return state, err
 		}
-		if err := modulelayout.ValidateGroup(record.Group); err != nil {
-			return state, err
-		}
-		if record.Group == key {
-			return state, fmt.Errorf("%s group equals its key", key)
+		if record.Group != "" {
+			if err := manifest.CheckGroup(record.Group); err != nil {
+				return state, err
+			}
+			if _, installed := state.Packages[record.Group]; installed {
+				return state, fmt.Errorf("%s group %s conflicts with an installed module key", key, record.Group)
+			}
 		}
 		if err := gomodule.CheckPath(record.ModulePath); err != nil {
 			return state, err
@@ -82,7 +85,7 @@ func Read(root string) (State, error) {
 			}
 		}
 		for name, hash := range record.TargetFiles {
-			if err := modulelayout.ValidateTargetDestination(name); err != nil {
+			if err := manifest.CheckTargetDestination(name); err != nil {
 				return state, err
 			}
 			if !ValidHash(hash) {

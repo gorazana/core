@@ -13,7 +13,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/gorazana/core/cmd/gorazana/internal/cliterm"
 	"github.com/gorazana/core/internal/clioutput"
-	"github.com/gorazana/core/internal/corecompat"
+	"github.com/gorazana/core/module"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 	"golang.org/x/term"
@@ -33,7 +33,7 @@ func version() string {
 	if v := buildVersion(info); v != "" {
 		return v
 	}
-	return corecompat.DevelopmentVersion
+	return "v" + module.CoreVersion
 }
 
 func main() {

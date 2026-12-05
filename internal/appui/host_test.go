@@ -17,6 +17,7 @@ import (
 
 	core "github.com/gorazana/core"
 	"github.com/gorazana/core/internal/corepublication"
+	"github.com/gorazana/core/module/manifest"
 )
 
 func hostFixture(t *testing.T) string {
@@ -73,8 +74,13 @@ func TestRenderHostPreservesBootstrapAndProducesCodegen(t *testing.T) {
 		t.Error("relocated bootstrap kept broken relative imports")
 	}
 	bootstrap := string(files["bootstrap/app.go"])
-	if strings.Count(bootstrap, "configureUI()") != 1 || strings.Index(bootstrap, "configureUI()") < strings.Index(bootstrap, "uihttp.Reset()") {
-		t.Fatal("kit configuration must run once after registry reset")
+	if strings.Count(bootstrap, "configureUI(app)") != 1 || !strings.Contains(bootstrap, "if err := configureUI(app); err != nil") {
+		t.Fatal("kit configuration must run once in the application hook and return its error")
+	}
+	bind := strings.Index(bootstrap, "module.Bind(app, registry)")
+	configure := strings.Index(bootstrap, "configureUI(app)")
+	if bind < 0 || configure < bind {
+		t.Fatal("application configuration must run after the owning registry is bound")
 	}
 	for _, path := range []string{"bootstrap/app.go", "tools/gorazana-ui/main.go"} {
 		if _, err := parser.ParseFile(token.NewFileSet(), path, files[path], parser.AllErrors); err != nil {
@@ -82,7 +88,7 @@ func TestRenderHostPreservesBootstrapAndProducesCodegen(t *testing.T) {
 		}
 	}
 	tool := string(files["tools/gorazana-ui/main.go"])
-	for _, contract := range []string{"uihttp.Current().Registry()", "codegen.Generate(", "module.Current().UIInputs()", "../../core/resources/js/lib/ui/contract", "ui/generated/wire.ts", "ui/generated/registry.ts", "internal/uiassets/wire/wire_gen.go"} {
+	for _, contract := range []string{"uihttp.Of(app)", "codegen.Generate(", "module.Of(app)", "ui.RouteKeys.All(modules)", "modules.NamedRoutes()", "../../core/resources/js/lib/ui/contract", "ui/generated/wire.ts", "ui/generated/registry.ts", "internal/uiassets/wire/wire_gen.go"} {
 		if !strings.Contains(tool, contract) {
 			t.Errorf("missing real codegen contract %q", contract)
 		}
@@ -107,7 +113,8 @@ func TestRenderHostRefusesUnknownBootstrapWithoutMutation(t *testing.T) {
 	}
 }
 
-func TestGeneratedHostRunsRealBootstrapWithoutStorage(t *testing.T) {
+func generatedApplicationForBootstrap(t *testing.T) (string, string) {
+	t.Helper()
 	if testing.Short() {
 		t.Skip("real application bootstrap subprocess verification")
 	}
@@ -159,14 +166,18 @@ func TestGeneratedHostRunsRealBootstrapWithoutStorage(t *testing.T) {
 		t.Fatal(err)
 	}
 	modules := bytes.Replace(published["bootstrap/modules.go"], []byte(`"github.com/gorazana/core/module"`), []byte("\"github.com/gorazana/core/module\"\nfixture \"github.com/gorazana/ui-react/fixtures/described-module\""), 1)
-	modules = bytes.Replace(modules, []byte("return []module.Module{}"), []byte("return []module.Module{fixture.Module()}"), 1)
+	const coreDescriptor = "providers.Module(providers.Inputs{Sources: PackageSources(), Publications: PublicationDirectories(), Retained: Retained()}),"
+	if !bytes.Contains(modules, []byte(coreDescriptor)) {
+		t.Fatal("generated composition lacks the explicit Core descriptor")
+	}
+	modules = bytes.Replace(modules, []byte(coreDescriptor), []byte(coreDescriptor+"\nfixture.Module(),"), 1)
 	writeHostTestFile(t, root, "bootstrap/modules.go", modules)
 	mod, err := os.ReadFile(filepath.Join(coreRoot, "go.mod"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	mod = bytes.Replace(mod, []byte("module github.com/gorazana/core"), []byte("module "+applicationModule), 1)
-	mod = append(mod, []byte("\nrequire github.com/gorazana/core v0.7.0\nreplace github.com/gorazana/core => "+strconv.Quote(coreRoot)+"\n")...)
+	mod = append(mod, []byte("\nrequire github.com/gorazana/core v0.0.0\nreplace github.com/gorazana/core => "+strconv.Quote(coreRoot)+"\n")...)
 	mod = append(mod, []byte("require github.com/gorazana/ui-react v0.0.0\nreplace github.com/gorazana/ui-react => "+strconv.Quote(filepath.Join(fixtureRoot, "kit"))+"\n")...)
 	mod = append(mod, []byte("require github.com/gorazana/ui-react/fixtures/described-module v0.0.0\nreplace github.com/gorazana/ui-react/fixtures/described-module => ./modules/proofs/described_fixture\n")...)
 	writeHostTestFile(t, root, "go.mod", mod)
@@ -195,6 +206,11 @@ func TestGeneratedHostRunsRealBootstrapWithoutStorage(t *testing.T) {
 	if err != nil {
 		t.Fatalf("prepare real bootstrap dependencies: %v\n%s", err, output)
 	}
+	return root, goTool
+}
+
+func TestGeneratedHostRunsRealBootstrapWithoutStorage(t *testing.T) {
+	root, goTool := generatedApplicationForBootstrap(t)
 	for _, args := range [][]string{{"run", "-mod=mod", "./tools/gorazana-ui"}, {"build", "-mod=mod", "./..."}} {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 		cmd := exec.CommandContext(ctx, goTool, args...)
@@ -224,27 +240,41 @@ func TestGeneratedHostRunsRealBootstrapWithoutStorage(t *testing.T) {
 	}
 }
 
+func TestGeneratedHostFixtureMatchesKitCoreCompatibility(t *testing.T) {
+	var kit Manifest
+	if err := json.Unmarshal(expectedBase, &kit); err != nil {
+		t.Fatal(err)
+	}
+	file, err := os.Open("testdata/react-go/fixture/module.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	fixture, err := manifest.Decode(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, version := range []string{"0.7.0", "0.7.2", "0.8.0", "0.8.1", "0.9.0"} {
+		want := strings.HasPrefix(version, "0.8.")
+		for name, constraint := range map[string]string{"kit": kit.Core, "described fixture": fixture.Core} {
+			if err := checkUIRange(name, constraint, version); (err == nil) != want {
+				t.Fatalf("%s declares %s for %s: %v", name, constraint, version, err)
+			}
+		}
+	}
+}
+
 func TestGeneratedHostContractsCompileAndDecodeRealApplication(t *testing.T) {
 	if testing.Short() {
 		t.Skip("generated application subprocess verification")
 	}
-	for _, version := range []string{"current", "v0.7.0"} {
-		t.Run(version, func(t *testing.T) {
-			testGeneratedHostContracts(t, version)
-		})
-	}
-}
-
-func testGeneratedHostContracts(t *testing.T, coreVersion string) {
-	t.Helper()
 	root := hostFixture(t)
 	files, err := renderHost(root, "example.test/uiapp")
 	if err != nil {
 		t.Fatal(err)
 	}
 	writeHostTestFile(t, root, "tools/gorazana-ui/main.go", files["tools/gorazana-ui/main.go"])
-	variantTest := strings.ReplaceAll(generatedHostVariantContractTest, "__EXPECT_NAMED_VARIANTS__", strconv.FormatBool(coreVersion == "current" || coreVersion == "v0.7.0"))
-	writeHostTestFile(t, root, "tools/gorazana-ui/main_test.go", []byte(generatedHostContractTest+variantTest))
+	writeHostTestFile(t, root, "tools/gorazana-ui/main_test.go", []byte(generatedHostContractTest+generatedHostVariantContractTest))
 	writeHostTestFile(t, root, "bootstrap/app.go", []byte("package bootstrap\nimport foundation \"github.com/goravel/framework/contracts/foundation\"\nfunc Setup() foundation.ApplicationBuilder { return nil }\n"))
 	core, err := filepath.Abs(filepath.Join("..", ".."))
 	if err != nil {
@@ -255,11 +285,12 @@ func testGeneratedHostContracts(t *testing.T, coreVersion string) {
 		t.Fatal(err)
 	}
 	mod = bytes.Replace(mod, []byte("module github.com/gorazana/core"), []byte("module example.test/uiapp"), 1)
-	if coreVersion == "current" {
-		mod = append(mod, []byte("\nrequire github.com/gorazana/core v0.0.0\nreplace github.com/gorazana/core => "+strconv.Quote(core)+"\n")...)
-	} else {
-		mod = append(mod, []byte("\nrequire github.com/gorazana/core "+coreVersion+"\n")...)
+	mod = append(mod, []byte("\nrequire github.com/gorazana/core v0.0.0\nreplace github.com/gorazana/core => "+strconv.Quote(core)+"\n")...)
+	descriptor, err := os.ReadFile(filepath.Join(core, "providers", "module.json"))
+	if err != nil {
+		t.Fatal(err)
 	}
+	writeHostTestFile(t, root, "tools/gorazana-ui/testdata/selected-core.json", descriptor)
 	fixtureRoot := filepath.Join(core, "internal", "appui", "testdata", "react-go")
 	mod = append(mod, []byte("require github.com/gorazana/ui-react v0.0.0\nreplace github.com/gorazana/ui-react => "+strconv.Quote(filepath.Join(fixtureRoot, "kit"))+"\n")...)
 	mod = append(mod, []byte("require github.com/gorazana/ui-react/fixtures/described-module v0.0.0\nreplace github.com/gorazana/ui-react/fixtures/described-module => "+strconv.Quote(filepath.Join(fixtureRoot, "fixture"))+"\n")...)
@@ -281,31 +312,10 @@ func testGeneratedHostContracts(t *testing.T, coreVersion string) {
 			t.Fatalf("generated Go %s: %v\n%s", pkg, err, output)
 		}
 	}
-	if coreVersion != "current" {
-		cmd := exec.Command(goTool, "list", "-mod=mod", "-m", "-json", "github.com/gorazana/core")
-		cmd.Dir, cmd.Env = root, append(os.Environ(), "GOWORK=off", "GOTOOLCHAIN=local")
-		var diagnostics bytes.Buffer
-		cmd.Stderr = &diagnostics
-		output, err := cmd.Output()
-		if err != nil {
-			t.Fatalf("resolve released Core compatibility fixture: %v\n%s", err, diagnostics.Bytes())
-		}
-		var selected struct {
-			Path    string
-			Version string
-			Replace any
-		}
-		if err := json.Unmarshal(output, &selected); err != nil {
-			t.Fatal(err)
-		}
-		if selected.Path != "github.com/gorazana/core" || selected.Version != coreVersion || selected.Replace != nil {
-			t.Fatalf("compatibility fixture selected a different Core: %+v", selected)
-		}
-	}
 	// Keep the original generated imports when exporting a fixture for an actual
 	// packed-kit TypeScript/Vite check; the Node decoder proof below changes them
 	// only so Node can execute TypeScript without a bundler.
-	if destination := os.Getenv("GORAZANA_UI_HOST_EXPORT"); destination != "" && coreVersion == "current" {
+	if destination := os.Getenv("GORAZANA_UI_HOST_EXPORT"); destination != "" {
 		if !filepath.IsAbs(destination) {
 			t.Fatal("GORAZANA_UI_HOST_EXPORT must be an absolute, new directory")
 		}
@@ -381,6 +391,7 @@ import (
  "path/filepath"
  "testing"
  "github.com/gorazana/core/module"
+ "github.com/gorazana/core/testing/fakes"
  "github.com/gorazana/core/ui"
  "github.com/gorazana/core/ui/examples"
  "github.com/gorazana/ui-react/contract"
@@ -390,7 +401,7 @@ func TestCompiledApplicationOutput(t *testing.T) {
  registry, err := examples.Candidate()
  if err != nil { t.Fatal(err) }
  specification := examples.Application(registry.Manifest())
- inputs := module.UIInputs{Routes: specification.Routes}
+ inputs := specification.Routes
  var routes []module.NamedRoute
  for _, declared := range specification.Routes {
   routes = append(routes, module.NamedRoute{Name:string(declared.Name), Owner:string(declared.Owner), Method:declared.Method, Path:"/fixture/"+string(declared.Name), Params:declared.Parameters})
@@ -417,14 +428,23 @@ func TestPublishedReactFixture(t *testing.T) {
  manifest, err := ui.BuildManifest(contract.KitID, contract.BuildID, contract.Types())
  if err != nil { t.Fatal(err) }
  if manifest.ContractDigest != "7158036c07242d04e5dd8c9da827e8166dbe2792e6b35d25d3ec99709ccdc741" { t.Fatal("pinned kit contract changed") }
- descriptions := fixture.Module().(module.UIDescriptionProvider).UIDescriptions()
+ descriptor := fixture.Module()
+ app := fakes.App(t)
+ coreDescriptor, err := os.ReadFile("testdata/selected-core.json")
+ if err != nil { t.Fatal(err) }
+ modules := module.NewRegistry(module.New(coreDescriptor), descriptor)
+ module.Bind(app, modules)
+ for _, provider := range descriptor.Providers() { provider.Register(app) }
+ if err := modules.Err(); err != nil { t.Fatal(err) }
+ descriptions := ui.Pages.ByOwner(modules, fixture.Key)
+ if len(descriptions) != 1 { t.Fatalf("fixture registered %d UI modules, want one", len(descriptions)) }
  spec := ui.Application{KitID:contract.KitID, BuildID:contract.BuildID, Types:contract.Types(), ClientManifest:manifest,
-  Modules: []ui.Module{descriptions}, Permissions: []ui.PermissionID{fixture.ViewPermission},
+  Modules: descriptions, Permissions: []ui.PermissionID{fixture.ViewPermission},
   Routes: []ui.RouteDefinition{ {Name:ui.RouteName(fixture.ListPageID), Owner:ui.ModuleID(fixture.Key), Method:"GET", Exposed:true} },
  }
  registry, err := ui.Compile(spec)
  if err != nil { t.Fatal(err) }
- inputs := module.UIInputs{Modules:spec.Modules, Routes:spec.Routes, Permissions:spec.Permissions}
+ inputs := spec.Routes
  named := []module.NamedRoute{ {Name:string(fixture.ListPageID), Owner:fixture.Key, Method:"GET", Path:fixture.ListPath} }
  files, err := buildContracts(registry, inputs, named)
  if err != nil { t.Fatal(err) }
@@ -506,7 +526,7 @@ console.log('Generated schema lookup and concrete decoders verified against real
 // the second fixture also keeps a v1-capable named default beside a v2-only base.
 const generatedHostVariantContractTest = `
 func TestNamedVariantContracts(t *testing.T) {
- const expectNamedVariants = __EXPECT_NAMED_VARIANTS__
+ const expectNamedVariants = true
  for _, modernDefault := range []bool{false, true} {
   name := "legacy-default"
   if modernDefault { name = "modern-default" }
@@ -542,7 +562,7 @@ func TestNamedVariantContracts(t *testing.T) {
    if err != nil { t.Fatal(err) }
    page, err := registry.Page(original.ID())
    if err != nil { t.Fatal(err) }
-   inputs := module.UIInputs{Routes:specification.Routes}
+   inputs := specification.Routes
    var routes []module.NamedRoute
    for _, declared := range specification.Routes {
     routes = append(routes, module.NamedRoute{Name:string(declared.Name), Owner:string(declared.Owner), Method:declared.Method, Path:"/fixture/"+string(declared.Name), Params:declared.Parameters})

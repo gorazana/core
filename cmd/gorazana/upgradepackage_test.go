@@ -29,7 +29,7 @@ func TestGeneratedPackageMigratesToSimulatedMajor(t *testing.T) {
 		t.Fatal(err)
 	}
 	dir := filepath.Join(t.TempDir(), "inventory")
-	if err := newPackage([]string{"inventory", "--group", "records", "--dir", dir}); err != nil {
+	if err := newPackage([]string{"inventory", "--dir", dir}); err != nil {
 		t.Fatal(err)
 	}
 	// Both core APIs resolve locally. The v2 fixture forwards its API to the
@@ -39,7 +39,7 @@ func TestGeneratedPackageMigratesToSimulatedMajor(t *testing.T) {
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("prepare fixture: %v: %s", err, out)
 	}
-	if err := migratePackage(dir, "v2"); err != nil {
+	if err := migratePackage(dir, "v2", ""); err != nil {
 		t.Fatal(err)
 	}
 	for path, want := range map[string]string{"module.json": `"core": "^2.0.0"`, "go.mod": "github.com/gorazana/core/v2 v2.0.0", "_testbench/feature/items_test.go": "github.com/gorazana/core/v2/facades"} {
@@ -64,7 +64,7 @@ func TestUpgradePackageVerificationOutput(t *testing.T) {
 				var out, diagnostics bytes.Buffer
 				clioutput.Configure(&clioutput.Settings{Out: &out, Err: &diagnostics, NoColor: true, Verbosity: verbose})
 				defer clioutput.Configure(nil)
-				err := migratePackage(dir, "v2")
+				err := migratePackage(dir, "v2", "")
 				if (err != nil) != fail {
 					t.Fatalf("verification result: %v", err)
 				}
@@ -104,7 +104,7 @@ func TestUpgradePackageCancellationStopsRemainingVerification(t *testing.T) {
 	clioutput.Configure(&clioutput.Settings{Context: ctx, Out: &out, Err: &diagnostics, NoColor: true})
 	defer clioutput.Configure(nil)
 	done := make(chan error, 1)
-	go func() { done <- migratePackage(dir, "v2") }()
+	go func() { done <- migratePackage(dir, "v2", "") }()
 	// Let an unmanaged fixture exit on failure too, so a red regression does
 	// not leave a child running or race the test's temporary-directory cleanup.
 	finished := false

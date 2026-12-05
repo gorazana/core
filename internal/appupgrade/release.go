@@ -12,11 +12,13 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gorazana/core/console/moduletools/catalogue"
 	"github.com/gorazana/core/internal/clioutput"
 	"github.com/gorazana/core/internal/corepublication"
 	"github.com/gorazana/core/internal/goenv"
 	"github.com/gorazana/core/internal/packagemanager"
 	"golang.org/x/mod/modfile"
+	gomodule "golang.org/x/mod/module"
 	"golang.org/x/mod/semver"
 )
 
@@ -25,9 +27,13 @@ const framework = "github.com/goravel/framework"
 
 type release struct{ path, version, dir string }
 type services struct {
-	resolve   func(context.Context, string, string) (release, error)
-	run       func(context.Context, string, io.Writer, ...string) error
-	changelog func(context.Context, release, release, io.Writer)
+	observe        func(context.Context, string) (map[string]catalogue.Registrations, error)
+	resolve        func(context.Context, string, string) (release, error)
+	run            func(context.Context, string, io.Writer, ...string) error
+	changelog      func(context.Context, release, release, io.Writer)
+	versions       func(context.Context, string) ([]string, error)
+	packageRelease func(context.Context, string, string) (release, error)
+	selection      func(context.Context, string, string) (map[string]string, error)
 }
 
 func modulePath(version string) string {
@@ -85,7 +91,26 @@ func (e goEnvironment) child(cmd *exec.Cmd) {
 	cmd.Env = append(cmd.Environ(), "GOWORK=off", "GOFLAGS="+e.flags)
 }
 
+func observe(ctx context.Context, dir string) (map[string]catalogue.Registrations, error) {
+	return catalogue.ObserveLive(ctx, dir, nil)
+}
+
 func (e goEnvironment) resolve(ctx context.Context, path, version string) (release, error) {
+	r, err := e.resolveModule(ctx, path, version)
+	if err != nil {
+		return release{}, err
+	}
+	if !isCore(r.path, r.version) {
+		return release{}, fmt.Errorf("resolved source is not a Core release")
+	}
+	return r, nil
+}
+
+func (e goEnvironment) resolveModule(ctx context.Context, path, version string) (release, error) {
+	if err := gomodule.CheckPath(path); err != nil {
+		return release{}, err
+	}
+
 	// Outside the app: even a dry run cannot alter its go.mod or go.sum.
 	temp, err := os.MkdirTemp("", "gorazana-release-")
 	if err != nil {
@@ -102,7 +127,7 @@ func (e goEnvironment) resolve(ctx context.Context, path, version string) (relea
 	runErr := cmd.Run()
 	var info struct{ Path, Version, Dir, Error string }
 	err = json.Unmarshal(out.Bytes(), &info)
-	if runErr != nil || err != nil || info.Error != "" || info.Dir == "" || info.Path != path || !isCore(path, info.Version) {
+	if runErr != nil || err != nil || info.Error != "" || info.Dir == "" || info.Path != path || gomodule.Check(path, info.Version) != nil || (version != "latest" && info.Version != version) {
 		return release{}, fmt.Errorf("resolve %s@%s: %s %s (%v)", path, version, info.Error, strings.TrimSpace(diag.String()), runErr)
 	}
 	return release{info.Path, info.Version, info.Dir}, nil

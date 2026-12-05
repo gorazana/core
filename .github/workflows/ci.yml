@@ -108,6 +108,155 @@ jobs:
       - name: Run architecture
         run: |
           go test -count=1 -v ./testing/archtest/...
+      - name: Verify Step-5 API migration against immutable v0.7.2
+        run: |
+          test "$(git rev-parse 'refs/tags/v0.7.2^{commit}')" = c3fd50a3f501c1532a0b109e79135748fc35e06b
+          GORAZANA_ARCHTEST_BASE=c3fd50a3f501c1532a0b109e79135748fc35e06b go test -count=1 -v ./testing/archtest -run '^TestCore$'
+
+  cohort_pins:
+    name: Resolve Step-5 Go cohort (${{ matrix.package }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - package: defender
+            sha: 4f0530a0459f38876a5f23a9d51b6930ab82112f
+            version: v0.4.1-0.20261205213328-4f0530a0459f
+          - package: tenancy
+            sha: 223fde0a03202a5fa52ed46edf603182a67e0007
+            version: v0.4.1-0.20261205213338-223fde0a0320
+          - package: native
+            sha: 5277c34dc14454d932bd14ea229ec07d829bf0f3
+            version: v0.3.1-0.20261203195210-5277c34dc144
+          - package: ui-react
+            sha: aa7bc52f5d3d0de323050cd37b2fba4c0257da8c
+            version: v0.1.1-0.20261205233850-aa7bc52f5d3d
+    env:
+      # All Step-5 companion repositories are public; use the standard Go
+      # module proxy for canonical revision resolution, with direct fallback.
+      # Keep private repository CI on its authenticated direct path.
+      GONOPROXY: ${{ github.event.repository.private && 'github.com/gorazana/*' || 'none' }}
+      GOPROXY: https://proxy.golang.org,direct
+      GOPRIVATE: github.com/gorazana/*
+      GH_TOKEN: ${{ github.event.repository.private && (secrets.GORAZANA_CI_TOKEN || secrets.GORAZANA_READ_TOKEN) || '' }}
+      GIT_TERMINAL_PROMPT: '0'
+      GOWORK: 'off'
+      GOTOOLCHAIN: local
+      GOMAXPROCS: '2'
+      GOFLAGS: '-p=2'
+      PACKAGE: ${{ matrix.package }}
+      REVISION: ${{ matrix.sha }}
+      VERSION: ${{ matrix.version }}
+    steps:
+      - name: Configure private Go module access
+        if: env.GH_TOKEN != ''
+        run: gh auth setup-git --hostname github.com
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
+        with:
+          go-version: '1.26.11'
+          cache: false
+      - name: Resolve immutable Git revision and verify canonical Go version
+        run: |
+          set -o pipefail
+          cd "$RUNNER_TEMP"
+          mkdir cohort-pin
+          cd cohort-pin
+          go mod init example.test/cohort-pin
+          go list -m -json "github.com/gorazana/$PACKAGE@$REVISION" | tee revision.json
+          python3 - <<'PY'
+          import json, os
+          with open("revision.json") as f:
+              actual = json.load(f)
+          assert actual["Path"] == "github.com/gorazana/" + os.environ["PACKAGE"], actual
+          assert actual.get("Origin", {}).get("Hash") == os.environ["REVISION"], actual
+          assert actual["Version"] == os.environ["VERSION"], actual
+          PY
+          go mod download -json "github.com/gorazana/$PACKAGE@$VERSION"
+
+  postgres:
+    name: Real PostgreSQL and shared-lock race
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: gorazana-disposable-ci
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      GOPRIVATE: github.com/gorazana/*
+      GH_TOKEN: ${{ github.event.repository.private && (secrets.GORAZANA_CI_TOKEN || secrets.GORAZANA_READ_TOKEN) || '' }}
+      GIT_TERMINAL_PROMPT: '0'
+      GOWORK: 'off'
+      GOTOOLCHAIN: local
+      GOMAXPROCS: '2'
+      GOFLAGS: '-p=2'
+      STARTER_INIT_TEST_PG_ADMIN: postgres://postgres:gorazana-disposable-ci@127.0.0.1:5432/postgres?sslmode=disable
+      GORAZANA_TEST_POSTGRES_DSN: postgres://postgres:gorazana-disposable-ci@127.0.0.1:5432/postgres?sslmode=disable
+      TENANCY_TEST_POSTGRES_DSN: postgres://postgres:gorazana-disposable-ci@127.0.0.1:5432/postgres?sslmode=disable
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Configure private Go module access
+        if: env.GH_TOKEN != ''
+        run: gh auth setup-git --hostname github.com
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
+        with:
+          go-version: '1.26.11'
+      - name: Core inspector and connection lock race
+        run: |
+          set -o pipefail
+          go test -race -count=1 -v ./database/inspection -run '^(TestSingleStorePostgresAcceptance|TestConnectionProfileWritesAreSerialisedWithInspection)$' | tee "$RUNNER_TEMP/inspection.log"
+          grep -q '^--- PASS: TestSingleStorePostgresAcceptance ' "$RUNNER_TEMP/inspection.log"
+          grep -q '^--- PASS: TestConnectionProfileWritesAreSerialisedWithInspection ' "$RUNNER_TEMP/inspection.log"
+      - name: Core real PostgreSQL account foreign keys
+        if: always() && !cancelled()
+        run: |
+          set -o pipefail
+          go test -race -count=1 -v ./database -run '^TestDetachAccountForeignKeysPostgresSchemaIsolation$' | tee "$RUNNER_TEMP/postgres-core.log"
+          grep -q '^--- PASS: TestDetachAccountForeignKeysPostgresSchemaIsolation ' "$RUNNER_TEMP/postgres-core.log"
+      - name: Check out exact Tenancy
+        if: always() && !cancelled()
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: gorazana/tenancy
+          ref: 223fde0a03202a5fa52ed46edf603182a67e0007
+          token: ${{ env.GH_TOKEN || github.token }}
+          path: .proof-sources/tenancy
+          persist-credentials: false
+      - name: Tenancy storage against the exact Core candidate and PostgreSQL
+        if: always() && !cancelled()
+        working-directory: .proof-sources/tenancy
+        run: |
+          set -o pipefail
+          test "$(git rev-parse HEAD)" = 223fde0a03202a5fa52ed46edf603182a67e0007
+          cp go.mod "$RUNNER_TEMP/tenancy-cohort.mod"
+          cp go.sum "$RUNNER_TEMP/tenancy-cohort.sum"
+          go mod edit -modfile="$RUNNER_TEMP/tenancy-cohort.mod" -replace="github.com/gorazana/core=$GITHUB_WORKSPACE"
+          go test -mod=mod -modfile="$RUNNER_TEMP/tenancy-cohort.mod" -race -count=1 -v ./database/storage -run '^TestPostgreSQL' | tee "$RUNNER_TEMP/postgres-tenancy.log"
+          grep -q '^--- PASS: TestPostgreSQLTenantStorage ' "$RUNNER_TEMP/postgres-tenancy.log"
+          if grep -q '^--- SKIP: TestPostgreSQL' "$RUNNER_TEMP/postgres-tenancy.log"; then exit 1; fi
+      - name: Preserve PostgreSQL and race proof
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: step-5-postgres-and-race
+          path: |
+            ${{ runner.temp }}/inspection.log
+            ${{ runner.temp }}/postgres-core.log
+            ${{ runner.temp }}/postgres-tenancy.log
+          retention-days: 7
 
   staticcheck:
     runs-on: ubuntu-24.04
@@ -183,6 +332,11 @@ jobs:
       matrix:
         proof: [lifecycle, generated, defender-signin, fakeauth-tenancy, profiles]
     env:
+      # All Step-5 companion repositories are public; use the standard Go
+      # module proxy for canonical revision resolution, with direct fallback.
+      # Keep private repository CI on its authenticated direct path.
+      GONOPROXY: ${{ github.event.repository.private && 'github.com/gorazana/*' || 'none' }}
+      GOPROXY: https://proxy.golang.org,direct
       GOPRIVATE: github.com/gorazana/*
       GH_TOKEN: ${{ github.event.repository.private && (secrets.GORAZANA_CI_TOKEN || secrets.GORAZANA_READ_TOKEN) || '' }}
       GIT_TERMINAL_PROMPT: '0'
@@ -205,21 +359,21 @@ jobs:
           node-version: '22'
       - name: Install type generator
         run: go install github.com/gzuidhof/tygo@v0.2.21
-      - name: Check out Defender v0.4.0
+      - name: Check out exact Step-5 Defender
         if: matrix.proof == 'generated' || matrix.proof == 'defender-signin'
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: gorazana/defender
-          ref: ee7fd4801c8220f0bc3a3950e38c9cf1e29f0e8b
+          ref: 4f0530a0459f38876a5f23a9d51b6930ab82112f
           token: ${{ env.GH_TOKEN || github.token }}
           path: .proof-sources/defender
           persist-credentials: false
-      - name: Check out Tenancy v0.4.0
+      - name: Check out exact Step-5 Tenancy
         if: matrix.proof == 'generated' || matrix.proof == 'fakeauth-tenancy'
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: gorazana/tenancy
-          ref: 80d81317f5c257f2a6ebcd0ffc72369efeb0ed32
+          ref: 223fde0a03202a5fa52ed46edf603182a67e0007
           token: ${{ env.GH_TOKEN || github.token }}
           path: .proof-sources/tenancy
           persist-credentials: false
@@ -328,13 +482,14 @@ jobs:
   # Minor releases require manual opt-in and an actual [release:next-minor] main commit.
   # Every verification job, including the Windows CLI acceptance, must pass.
   tag_minor_release:
-    needs: [go, architecture, staticcheck, govulncheck, packages, windows, ui_contract, cli_acceptance]
+    needs: [go, architecture, cohort_pins, postgres, staticcheck, govulncheck, packages, windows, ui_contract, cli_acceptance]
     if: >-
       always() && !cancelled() &&
       github.event_name == 'workflow_dispatch' && inputs.release_minor &&
       github.repository == 'gorazana/core' &&
       github.ref == 'refs/heads/main' &&
       needs.go.result == 'success' && needs.architecture.result == 'success' &&
+      needs.cohort_pins.result == 'success' && needs.postgres.result == 'success' &&
       needs.staticcheck.result == 'success' && needs.govulncheck.result == 'success' &&
       needs.packages.result == 'success' &&
       needs.windows.result == 'success' &&

@@ -21,8 +21,9 @@ func PrepareModuleDescription(args []string) error {
 	if directory == "" {
 		return nil
 	}
-	if len(args) != 4 || !slices.Equal(args[1:], []string{"artisan", "module:describe", "--json"}) {
-		return fmt.Errorf("private metadata storage is only valid for artisan module:describe --json")
+	declared := []string{"artisan", "module:describe", "--json"}
+	if len(args) == 0 || (!slices.Equal(args[1:], declared) && !slices.Equal(args[1:], append(declared, "--observed"))) {
+		return fmt.Errorf("private metadata storage is only valid for artisan module:describe --json [--observed]")
 	}
 	if !filepath.IsAbs(directory) {
 		return fmt.Errorf("metadata storage must be an absolute private directory")

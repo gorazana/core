@@ -64,7 +64,7 @@ func TestCatalogCoversSourceModesScalesAndDensities(t *testing.T) {
 		if len(raw) < 2000 {
 			t.Fatal("fixture does not exercise structured-setting size")
 		}
-		canonical, err := Normalise(raw)
+		canonical, err := normalise(raw)
 		if err != nil {
 			t.Fatalf("%s: %v", palette, err)
 		}
@@ -82,7 +82,7 @@ func TestAppearanceChangesEveryTokenAspect(t *testing.T) {
 		"scales.duration-control": "180ms", "scales.ease-standard": "cubic-bezier(.2,0,.3,1)", "scales.layout-sidebar-width": "16rem",
 		"density.compact.control-height": "2.5rem", "density.comfortable.field-height": "3rem",
 	}}
-	canonical, err := Normalise(encode(document))
+	canonical, err := normalise(encode(document))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -116,7 +116,7 @@ func TestResponsiveTokenArithmeticPreservesSourceExpressions(t *testing.T) {
 	document.Tokens["scales.site-body"] = "clamp(12px, 24px - .25vw, 32px)"
 	document.Tokens["scales.site-card-min"] = "clamp(1rem, 4096px + 256vw, 256rem)"
 
-	canonical, err := Normalise(encode(document))
+	canonical, err := normalise(encode(document))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -169,7 +169,7 @@ func TestResponsiveTokenArithmeticRejectsUnboundedOrUnsafeExpressions(t *testing
 		"clamp(1rem, 2rem, 4rem + 2vw)",
 	} {
 		t.Run(value, func(t *testing.T) {
-			_, err := Normalise(encode(Document{Palette: Default(), Tokens: map[string]string{"scales.site-hero-heading": value}}))
+			_, err := normalise(encode(Document{Palette: Default(), Tokens: map[string]string{"scales.site-hero-heading": value}}))
 			if err == nil {
 				t.Fatal("accepted unsupported responsive expression")
 			}
@@ -216,7 +216,7 @@ func TestWorkspaceGeometryTokensNormaliseNonDefaultValues(t *testing.T) {
 			if value == token.Default {
 				t.Fatal("fixture must exercise the grammar beyond the default shortcut")
 			}
-			canonical, err := Normalise(encode(Document{Palette: Default(), Tokens: map[string]string{key: value}}))
+			canonical, err := normalise(encode(Document{Palette: Default(), Tokens: map[string]string{key: value}}))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -252,7 +252,7 @@ func TestDataMarkShadowLengthsRejectCompoundShadowsAndInvalidValues(t *testing.T
 			"1px; color:red",
 		} {
 			t.Run(name+"/"+value, func(t *testing.T) {
-				_, err := Normalise(encode(Document{Palette: Default(), Tokens: map[string]string{key: value}}))
+				_, err := normalise(encode(Document{Palette: Default(), Tokens: map[string]string{key: value}}))
 				var valueError *ValueError
 				if !errors.As(err, &valueError) || valueError.Key != key {
 					t.Fatalf("expected value rejection for %s = %q, got %v", key, value, err)
@@ -270,12 +270,12 @@ func TestAppearanceRejectsUnknownKeysInjectionAndInvalidTypes(t *testing.T) {
 		"scales.site-card-ratio": "NaN / 1", "modes.light.chrome-hover": "rgb(999 0 0 / 1)", "modes.light.shadow-card": "0 0 url(//example.test)",
 		"scales.shadow-panel": "0 0 2px rgb(0 0 0 / .1)}body{color:red}", "scales.z-menu": "1.5",
 	} {
-		if _, err := Normalise(encode(Document{Palette: Default(), Tokens: map[string]string{key: value}})); err == nil {
+		if _, err := normalise(encode(Document{Palette: Default(), Tokens: map[string]string{key: value}})); err == nil {
 			t.Errorf("accepted %s = %s", key, value)
 		}
 	}
 	for _, raw := range []string{`null`, `{"palette":"missing"}`, `{"unknown":1}`, `{"tokens":{"scales.space-4":4}}`, `{} {}`, strings.Repeat(" ", MaxDocument+1) + "{}"} {
-		if _, err := Normalise(raw); err == nil {
+		if _, err := normalise(raw); err == nil {
 			t.Errorf("accepted malformed document %.80s", raw)
 		}
 	}
@@ -311,7 +311,7 @@ func TestAppearanceEnforcesEveryDocumentedContrastPair(t *testing.T) {
 			if name == "tile-teal-ink" {
 				background = "tile-teal-bg"
 			}
-			if _, err := Normalise(encode(Document{Palette: Default(), Tokens: map[string]string{"modes." + mode + "." + name: modes[mode][background]}})); err == nil {
+			if _, err := normalise(encode(Document{Palette: Default(), Tokens: map[string]string{"modes." + mode + "." + name: modes[mode][background]}})); err == nil {
 				t.Errorf("accepted failing %s %s", mode, name)
 			}
 		}
@@ -327,7 +327,7 @@ func TestAppearanceRejectsUnreadableDockOverrides(t *testing.T) {
 				if name == "dock-line" {
 					value = modes[mode]["dock-bg"]
 				}
-				_, err := Normalise(encode(Document{Palette: Default(), Tokens: map[string]string{"modes." + mode + "." + name: value}}))
+				_, err := normalise(encode(Document{Palette: Default(), Tokens: map[string]string{"modes." + mode + "." + name: value}}))
 				if err == nil {
 					t.Fatal("accepted an unreadable dock override")
 				}

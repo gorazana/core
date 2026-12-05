@@ -13,12 +13,13 @@ core.notifications
 core.paths
 core.permissions
 core.references
+core.retained
 core.route_rules
 core.routes
 core.schedule
 core.search
 core.seeders
-core.sensitive_keys
+core.seeders.demo
 core.settings
 core.subjects
 core.ui.help

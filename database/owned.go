@@ -5,7 +5,7 @@ import (
 
 	contractsorm "github.com/goravel/framework/contracts/database/orm"
 
-	"github.com/gorazana/core/contracts"
+	"github.com/gorazana/core/module"
 )
 
 // OwnedBy returns a WHERE condition and its arguments matching the rows whose
@@ -15,7 +15,10 @@ import (
 //
 // "_" is a LIKE wildcard and module keys may contain it, so the prefix is
 // escaped: purging "pay_roll" must not match "payXroll.runs".
-func OwnedBy(column string, purge contracts.ModulePurge) (string, []any) {
+func OwnedBy(column string, purge module.PurgeRequest) (string, []any) {
+	if purge.Module == "" {
+		return "1 = 0", nil
+	}
 	if purge.ExactNames {
 		return exactNames(column, purge)
 	}
@@ -37,23 +40,23 @@ func CountOrDelete(query contractsorm.Query, model any, apply bool) (int64, erro
 // PurgeTenantTable is CountOrDelete for one of the handler owner's tenant
 // tables matched by OwnedBy(column), counting nothing when the owner's own
 // tables are gone (it was purged itself and is still installed).
-func PurgeTenantTable(t TenantDB, column string, model TenantOwned, purge contracts.ModulePurge, apply bool) (int64, error) {
+func PurgeTenantTable(t TenantDB, column string, model TenantOwned, purge module.PurgeRequest) (int64, error) {
 	present, err := t.HasTable(tableOf(model))
 	if err != nil || !present {
 		return 0, err
 	}
 	condition, args := OwnedBy(column, purge)
-	return countOrDelete(t.Model(model).Where(condition, args...), model, apply)
+	return countOrDelete(t.Model(model).Where(condition, args...), model, purge.Apply)
 }
 
 // PurgeLandlordTable is PurgeTenantTable for a central table.
-func PurgeLandlordTable(query func() contractsorm.Query, column string, model any, purge contracts.ModulePurge, apply bool) (int64, error) {
+func PurgeLandlordTable(query func() contractsorm.Query, column string, model any, purge module.PurgeRequest) (int64, error) {
 	present, err := HasLandlordTable(query(), tableOf(model))
 	if err != nil || !present {
 		return 0, err
 	}
 	condition, args := OwnedBy(column, purge)
-	return countOrDelete(query().Model(model).Where(condition, args...), model, apply)
+	return countOrDelete(query().Model(model).Where(condition, args...), model, purge.Apply)
 }
 
 func countOrDelete(query contractsorm.Query, model any, apply bool) (int64, error) {
@@ -93,7 +96,10 @@ func tableOn(query contractsorm.Query, physical string) (bool, error) {
 
 // OwnedApp is OwnedBy for launcher app keys, which are "<module>" or
 // "<module>-…" (core/module ownership rules), plus the exact recorded names.
-func OwnedApp(column string, purge contracts.ModulePurge) (string, []any) {
+func OwnedApp(column string, purge module.PurgeRequest) (string, []any) {
+	if purge.Module == "" {
+		return "1 = 0", nil
+	}
 	if purge.ExactNames {
 		return exactNames(column, purge)
 	}
@@ -107,7 +113,7 @@ func OwnedApp(column string, purge contracts.ModulePurge) (string, []any) {
 }
 
 // exactNames matches only the recorded names (none: nothing).
-func exactNames(column string, purge contracts.ModulePurge) (string, []any) {
+func exactNames(column string, purge module.PurgeRequest) (string, []any) {
 	if len(purge.Names) == 0 {
 		return "1 = 0", nil
 	}

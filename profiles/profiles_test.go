@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gorazana/core/internal/corecompat"
+	"github.com/gorazana/core/module"
 )
 
 func TestProfilesPinCurrentCore(t *testing.T) {
@@ -20,8 +20,8 @@ func TestProfilesPinCurrentCore(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if profile.Core != corecompat.DevelopmentVersion {
-				t.Errorf("profile core pin %s, candidate core %s; update the tested set for this release", profile.Core, corecompat.DevelopmentVersion)
+			if profile.Core != "v"+module.CoreVersion {
+				t.Errorf("profile core pin %s, candidate core v%s; update the tested set for this release", profile.Core, module.CoreVersion)
 			}
 		})
 	}

@@ -27,7 +27,7 @@ func TestUpgradePackageManifestConvertsOnlyAtV080(t *testing.T) {
 	packageReleaseTool(t)
 	dir := upgradePackageVerificationFixture(t)
 	writeReleaseTestFile(t, filepath.Join(dir, "go.sum"), "original sums\n")
-	if err := migratePackageRelease(dir, "v0.8.2", packageReleaseRules()); err != nil {
+	if err := migratePackageRelease(dir, "v0.8.2", "", packageReleaseRules()); err != nil {
 		t.Fatal(err)
 	}
 	raw := []byte(readReleaseTestFile(t, dir, "module.json"))
@@ -35,7 +35,7 @@ func TestUpgradePackageManifestConvertsOnlyAtV080(t *testing.T) {
 	if err != nil || m.Package != "github.com/gorazana/inventory" || m.Core != "^0.8.2" {
 		t.Fatalf("final manifest: %+v, %v", m, err)
 	}
-	if len(m.Provides) != 1 || m.Provides[0].Capability != "inventory.controller" || m.Provides[0].Version != "1.0" {
+	if len(m.Provides) != 1 || m.Provides[0].Capability != "inventory.controller" || m.Provides[0].Version != (manifest.APIVersion{Major: 1}) {
 		t.Fatalf("own contract conversion: %+v", m.Provides)
 	}
 	var want strings.Builder
@@ -64,7 +64,7 @@ func TestUpgradePackageManifestUnknownVersionPreservesCompletedStage(t *testing.
 	var out bytes.Buffer
 	clioutput.Configure(&clioutput.Settings{Out: &out, NoColor: true})
 	defer clioutput.Configure(nil)
-	err := migratePackageRelease(dir, "v0.8.0", packageReleaseRules())
+	err := migratePackageRelease(dir, "v0.8.0", "", packageReleaseRules())
 	if err == nil || !strings.Contains(err.Error(), "module.json:") || !strings.Contains(err.Error(), "external.lookup") || !strings.Contains(err.Error(), "guide:") {
 		t.Fatalf("missing located manual diagnostic: %v", err)
 	}
@@ -99,7 +99,7 @@ func TestUpgradePackageManifestUnknownVersionPreservesCompletedStage(t *testing.
 	}
 	writeReleaseTestFile(t, list, string(data))
 	t.Setenv("GORAZANA_UPGRADE_PROVIDER_LIST", list)
-	if err := migratePackageRelease(dir, "v0.8.0", packageReleaseRules()); err != nil {
+	if err := migratePackageRelease(dir, "v0.8.0", "", packageReleaseRules()); err != nil {
 		t.Fatal(err)
 	}
 	m, err := manifest.Decode(strings.NewReader(readReleaseTestFile(t, dir, "module.json")))
@@ -130,7 +130,7 @@ func TestUpgradePackageManifestPlanningFailureLeavesEveryInput(t *testing.T) {
 			for _, name := range []string{"module.json", "go.mod", "go.sum", "migration.go"} {
 				before[name] = readReleaseTestFile(t, dir, name)
 			}
-			if err := migratePackageRelease(dir, "v0.8.0", packageReleaseRules()); err == nil {
+			if err := migratePackageRelease(dir, "v0.8.0", "", packageReleaseRules()); err == nil {
 				t.Fatal("invalid conversion succeeded")
 			}
 			for name, want := range before {

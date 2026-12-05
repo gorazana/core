@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"os/exec"
-	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -15,12 +14,12 @@ func TestAddUIRefusalPrecedesPlanAndApply(t *testing.T) {
 			t.Run(scenario+map[bool]string{false: "/plan", true: "/apply"}[apply], func(t *testing.T) {
 				source := newProduct(t, "example.test/source", fixtureModules...)
 				root := newProduct(t, productPath, fixtureModules[0])
-				// Journal pulls ledger as a dependency; its UI must be checked too.
-				manifest := manifestFor(fixtureModules[1])
-				manifest.UI = map[string][]string{"react": {"Designer"}}
+				// Both explicitly selected packages must pass UI validation.
+				manifest := manifestFor(t, fixtureModules[1])
+				manifest.UI.Special = map[string][]string{"react": {"Designer"}}
 				want := "Designer"
 				if scenario == "unsupported" {
-					manifest.UI, want = map[string][]string{"vue": {}}, "react"
+					manifest.UI.Special, want = map[string][]string{"vue": {}}, "react"
 				}
 				raw, err := json.Marshal(manifest)
 				if err != nil {
@@ -38,7 +37,7 @@ func TestAddUIRefusalPrecedesPlanAndApply(t *testing.T) {
 				}
 				before := snapshotTree(t, root)
 				tools := &fakeTools{}
-				_, err = Add(context.Background(), AddDeps{Root: root, Tools: tools}, AddOptions{From: filepath.Join(source, "modules/records/journal"), Apply: apply})
+				_, err = Add(context.Background(), AddDeps{Root: root, Tools: tools}, AddOptions{From: source, Keys: []string{"ledger", "journal"}, Apply: apply})
 				if err == nil || !strings.Contains(err.Error(), want) {
 					t.Fatalf("UI refusal = %v, want %q", err, want)
 				}

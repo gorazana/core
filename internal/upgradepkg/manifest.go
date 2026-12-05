@@ -7,7 +7,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/gorazana/core/internal/corecompat"
 	"github.com/gorazana/core/module/manifest"
 	"golang.org/x/mod/semver"
 )
@@ -27,6 +26,10 @@ type ManifestOptions struct {
 	Package   string
 	CoreTable Source
 	Providers []ManifestProvider
+	// TableBaseline selects the package's P-3.json and its existing contents.
+	// An empty File uses testing/archtest/baseline beside the source manifest;
+	// nil Data means the file does not exist. Only schema 1 conversion uses it.
+	TableBaseline Source
 }
 
 // ManifestPlan contains either verified edits or blocking manual diagnostics.
@@ -62,7 +65,7 @@ func PlanManifest(source Source, opts ManifestOptions) (ManifestPlan, error) {
 		return plan, nil
 	}
 	if schema == "2" || semver.Compare(opts.Release, "v0.8.0") < 0 {
-		after, err := SetCoreRange(source.Data, opts.Package, corecompat.GeneratedRange(opts.Release))
+		after, err := SetCoreRange(source.Data, opts.Package, "^"+strings.TrimPrefix(opts.Release, "v"))
 		if err != nil {
 			return plan, err
 		}
@@ -93,6 +96,9 @@ func PlanManifest(source Source, opts ManifestOptions) (ManifestPlan, error) {
 			plan.Notes = append(plan.Notes, "Removed derived metadata "+name+"; capabilities declare dependencies.")
 		}
 	}
+	if root.at("defaultGroup") != nil {
+		plan.Notes = append(plan.Notes, "Removed placement metadata defaultGroup. First installs are flat; choose a group explicitly with gorazana add --group. Move an already installed module with module:move --group.")
+	}
 	if len(plan.Diagnostics) != 0 {
 		return plan, nil
 	}
@@ -103,7 +109,15 @@ func PlanManifest(source Source, opts ManifestOptions) (ManifestPlan, error) {
 	if _, err := decodeCurrentManifest(after, opts.Package); err != nil {
 		return ManifestPlan{}, fmt.Errorf("converted manifest: %w", err)
 	}
-	return manifestEdit(source, after, plan), nil
+	baseline, err := planTableBaseline(source, opts.TableBaseline, old)
+	if err != nil {
+		return ManifestPlan{}, err
+	}
+	plan = manifestEdit(source, after, plan)
+	if baseline != nil {
+		plan.Edits = append(plan.Edits, *baseline)
+	}
+	return plan, nil
 }
 
 func manifestEdit(source Source, after []byte, plan ManifestPlan) ManifestPlan {
@@ -139,7 +153,7 @@ func convertHistoricalManifest(raw []byte, root *jsonValue, old historicalManife
 	}
 	fields["schema"] = json.RawMessage("2")
 	fields["package"], _ = json.Marshal(opts.Package)
-	fields["core"], _ = json.Marshal(corecompat.GeneratedRange(opts.Release))
+	fields["core"], _ = json.Marshal("^" + strings.TrimPrefix(opts.Release, "v"))
 	if len(provided) != 0 {
 		fields["provides"], _ = json.Marshal(provided)
 	}

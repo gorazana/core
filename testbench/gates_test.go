@@ -15,24 +15,10 @@ import (
 
 func gateFixture(t *testing.T) (string, localPackage) {
 	t.Helper()
-	app, source := t.TempDir(), t.TempDir()
-	put(t, source, "go.mod", "module example.com/access\n")
-	put(t, source, "module.go", "package access\n")
-	put(t, source, "module.json", `{"key":"access","defaultGroup":"identity","package":"example.com/access","requires":{"modules":[]}}`)
+	app := benchApplicationFixture(t, "example.com/bench")
+	source := benchSourceFixture(t, "access", nil, nil)
 	put(t, source, "_testbench/feature/check_test.go", "package feature\nimport _ \"app/bootstrap\"\n")
-	p, err := readPackage(source)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := linkPackage(app, p); err != nil {
-		t.Fatal(err)
-	}
-	composition, err := register([]byte(bare), p.mod, p.Key, p.name)
-	if err != nil {
-		t.Fatal(err)
-	}
-	put(t, app, "bootstrap/modules.go", string(composition))
-	put(t, app, "go.mod", "module example.com/bench\nrequire "+p.mod+" v0.0.0\nreplace "+p.mod+" => "+fmt.Sprintf("%q", p.dir)+"\n")
+	p := benchInstallFixture(t, app, source, "identity")
 	put(t, app, "tests/packages/access/keep.txt", "previous copied tests")
 	return app, p
 }
@@ -148,7 +134,7 @@ func TestTestPackageRejectsDivergentGoSelectionBeforePreparation(t *testing.T) {
 			case "missing descriptor":
 				put(t, app, "bootstrap/modules.go", bare)
 			case "another linked checkout":
-				link := filepath.Join(app, "modules", p.Group, p.Key)
+				link := filepath.Join(app, "modules", p.localGroup, p.Key)
 				if err := os.Remove(link); err != nil {
 					t.Fatal(err)
 				}

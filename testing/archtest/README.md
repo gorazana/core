@@ -1,6 +1,6 @@
 # Architecture guardrails
 
-`archtest` implements the 55 core rules (A–H) and nine companion rules (P) in
+`archtest` implements the 55 core rules (A–H) and ten companion rules (P) in
 [`architecture-tests.md`](../../docs/architecture/architecture-tests.md).
 [`owner-decisions.md`](../../docs/architecture/owner-decisions.md) overrides the
 older release language: each step builds its final shape, removes the replaced
@@ -53,6 +53,31 @@ literal collections; computed registrations require an observed contract test.
 The protocol snapshot records actual schema creation in migration code and typed
 scoped callbacks, rather than removed table metadata declarations.
 
+P-3 checks the `<key>_` prefix of tables in the package manifest. Under ADR-22
+R29.2, a table published before v0.8.0 keeps its physical name and has one record
+in the package's `P-3.json` baseline, regardless of which migration creates it:
+
+```json
+[
+  {
+    "rule": "P-3",
+    "path": "module.json",
+    "symbol": "storage.installation",
+    "detail": "registered name must start with invoices_: orders"
+  }
+]
+```
+
+Use `storage.scoped` for a scoped table. These records must match the current
+manifest declaration exactly: removing or renaming a table, changing its storage
+scope, or repeating the record fails as a stale table baseline. Other fixed
+architecture findings retain their existing baseline behavior. A new unprefixed
+table and an undeclared migration table still fail. The schema-1 upgrade writes
+these records from `tables`; `new-package` starts with an empty P-3 baseline.
+For a custom `Options.BaselineDir`, pass the same directory to
+`gorazana upgrade-package --baseline-dir` (relative to the package root or
+absolute). The upgrade preserves unrelated baseline records.
+
 P-4 counts provider instances in statically declared `Module.Providers()` slices
 and direct `module.New` arguments. Unused receiver declarations are not providers;
 two instances of one type remain two claims. Computed, written or escaped source
@@ -60,9 +85,22 @@ inventories need an observed provider/manifest contract test. ADR-21 also requir
 an own cross-provider capability dependency in `requires`, except when the same
 provider binds it, and each `Integrates()` name in optional `requires`. Two-way
 parity compares all requirements with dependencies and integration gates. The
-checker does not infer an installed application's external capability universe
-or filter unknown framework/private bindings; that classification remains a
-separate static-checker decision.
+checker classifies relationship names under ADR-22 R27.10 without an installed
+application's capability universe: `goravel.*` is framework; an own-key binding
+absent from `provides` is private; other bindings require `provides`. Dependencies
+require `requires` unless they are framework bindings or bound by that same
+provider. A sibling provider's private binding does not satisfy that exemption.
+The resolved receiver and exact Goravel `binding.Relationship` return type still
+determine whether a method supplies a claim; similarly named types do not count.
+
+P-10 resolves Goravel's actual `contracts/config.Config.Add` method. A write
+must be a direct call on the parameter of a `Configure(config.Config) error`
+method, including a direct method expression using that same parameter. The
+parameter name and import alias do not matter; Go object and type identities do.
+Aliases of the contract type retain that identity. Shadowed variables, local
+copies, globals, fields, replaced parameters, method-value escapes and nested
+function bodies do not establish a write through the Configurer's parameter.
+Unrelated methods named `Add` and test-only configuration setup are outside P-10.
 
 D-9 checks production source in the mechanism rules' existing scope: deprecation
 markers, aliases of another core package's type, and exported package-level
@@ -112,6 +150,22 @@ the nongeneric, non-alias `Definition` struct; the method belongs to the local
 signatures, pointer receivers and similarly named packages gain no exemption.
 Other untyped fields and recursive uses of these types still fail. The existing
 `Definition.Default` exception and port-interface checks are unchanged.
+
+ADR-22 R27.8 also permits the exact free function
+`contracts/settings.Length(min, max int) func(value any) error`. It must be
+nongeneric and nonvariadic, with two built-in `int` inputs and one unnamed
+`func(any) error` result. Methods, named callback types, other packages and changed
+signatures receive no exemption; `interface{}` remains identical to `any`.
+
+C-6 exempts an engine catalogue reference only in the single `SELECT` statement
+specified by ADR-22 R22: `sqlite_schema`, or a table qualified with `pg_catalog`
+or `information_schema`, and no `INSERT`, `UPDATE`, `DELETE`, `CREATE`, `ALTER`,
+`DROP` or `TRUNCATE` keyword. A final semicolon is allowed. Quoted text and
+comments do not introduce keywords or statement boundaries; quoted identifiers
+retain their component boundaries. Other tables in the same query still fail.
+Unqualified `pg_class`, `sqlite_master`, catalogue writes, model/table names
+outside SQL and dynamically concatenated SQL remain checked. No baseline or
+allow-list entry authorizes these reads.
 
 ## API and protocol history
 
@@ -166,18 +220,33 @@ envelope and one complete record per semantic API change:
 }
 ```
 
-`change` must exactly match the actual `apidiff` diagnostic, and the same change
-must appear on a new line under a real `Breaking` heading in `CHANGELOG.md`.
-Neither a rule ID nor an otherwise identical rule from any accepted release
-table can be reused as new evidence. History includes all reachable published
+`change` must exactly match the actual PR-base `apidiff` diagnostic, and the same
+change must appear under a real `Breaking` heading in `CHANGELOG.md`. ADR-22 R26
+measures freshness against the latest published tag reachable from that base:
+the rule and line may have been prepared by an earlier PR of the same unreleased
+cohort. The declared release must have no tag on a commit other than the candidate
+(`HEAD`). Neither a rule ID nor an otherwise
+identical rule from a published table can be reused as new evidence. History
+includes all reachable published
 releases, even if an intermediate tree accidentally lost an older table. A different release in the envelope, a
 patch/v1 target, missing history, duplicate IDs, or incomplete records fails.
 On a tag-triggered run, the published tag must equal the declared breaking release.
+A matching tag on `HEAD` verifies that candidate against the earlier published
+base and may use fresh cohort evidence. A tag on an ancestor or any other commit
+makes that release's records ineligible; later work must select the next minor.
 Published tables must remain present with the same records in the same order,
 even on a PR with no API changes. JSON formatting may change. Unreleased tables
 remain editable while their release cohort is assembled.
 The CLI consumes these per-release sets in order; its concrete transformations
 and companion PRs belong to each breaking step.
+
+A declaration introduced earlier in the cohort and absent from the last published
+API needs no upgrade rule when it changes. This includes fields and methods,
+new packages and reachable private types. Existing published declarations keep
+their gate; adding a method to a published interface still changes that interface.
+Existence uses the release's actual public types, including promoted members and
+generic receivers, so pre-snapshot releases retain their protection. API-change
+detection and the authoritative release-PR comparison continue to use the PR base.
 
 The `frozen` policy requires a full release tag and its immutable recorded commit.
 It cannot return to `migration`, retarget its accepted freeze, or increase its
@@ -205,7 +274,7 @@ The `embed.FS` exemption applies to both explicit and inferred declarations.
 | F-1–F-8 | Package layout, size, names, grouping, documentation, deprecations, tracked artifacts and fixture placement |
 | G-1–G-5 | API snapshots, release-bound migration evidence, frozen compatibility, protocol snapshots and surface budgets |
 | H-1–H-6 | Bounded reads, transactions, raw writes, detached scope, secret fields and injected clocks |
-| P-1–P-9 | Companion boundaries, entrypoints, ownership prefixes, contract suites, scoped models, event catalogues, implementation/test import boundaries, layout and manifest drift |
+| P-1–P-10 | Companion boundaries, entrypoints, ownership prefixes, contract suites, scoped models, event catalogues, implementation/test import boundaries, layout, manifest drift and owner-bound configuration writes |
 
 AST checks intentionally prove the specified source patterns, not arbitrary
 whole-program data flow. Where a rule requires runtime behavior, named contract

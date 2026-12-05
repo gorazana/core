@@ -127,7 +127,7 @@ func (authority capabilityAuthority) resolve(name string) (manifest.Requirement,
 		return manifest.Requirement{}, false, ""
 	}
 	if provider, ok := authority.providers[name]; ok {
-		return capabilityRequirement(provider.Capability, provider.Version), true, ""
+		return manifest.Requirement{Capability: provider.Capability, Range: fmt.Sprintf("^%d", provider.Version.Major)}, true, ""
 	}
 	// An installed owner can establish a supported replacement for an old
 	// non-reserved contract. Otherwise the exact historical removal supplies
@@ -176,7 +176,7 @@ func convertManifestCapabilities(source Source, root *jsonValue, old historicalM
 		for _, node := range list.node.items {
 			name := node.value.(string)
 			if list.provided && own[name] {
-				provided = append(provided, manifest.Capability{Capability: name, Version: "1.0"})
+				provided = append(provided, manifest.Capability{Capability: name, Version: manifest.APIVersion{Major: 1}})
 				continue
 			}
 			if own[name] {

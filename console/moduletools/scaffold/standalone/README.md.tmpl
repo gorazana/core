@@ -1,6 +1,6 @@
 # {{.Title}}
 
-A standalone Gorazana package in the **{{.DefaultGroup}}** group, with **{{if .Plain}}plain{{else}}tenant{{end}} storage**. It uses Go 1.26.11 and the core version in `go.mod`; core uses Goravel v1.18.0.
+A standalone Gorazana package with **{{if .Plain}}plain{{else}}tenant{{end}} storage**. It uses Go 1.26.11 and the core version in `go.mod`; core uses Goravel v1.18.0.
 
 ## Test this package alone
 
@@ -13,7 +13,7 @@ gorazana testbench test .
 gorazana testbench serve
 ```
 
-The bench supplies missing neutral identity contracts automatically. Its one signed-in developer receives only the permissions declared in `module.json`. {{if .Plain}}Records use ordinary ORM tables on the app's connection; no tenancy contract or package is required.{{else}}A tenant stand-in supplies one fixed organisation and runs this package's registered tenant migrations. No Defender or Tenancy package is required.{{end}} Each automatic stand-in is listed in command output. Adding a real provider replaces the stand-in for its contracts.
+The bench supplies missing neutral identity contracts automatically. Its one signed-in developer receives only the permissions contributed by the package through `security.Declarations`. {{if .Plain}}Records use ordinary ORM tables on the app's connection; no tenancy contract or package is required.{{else}}A tenant stand-in supplies one fixed organisation and runs this package's registered tenant migrations. No Defender or Tenancy package is required.{{end}} Each automatic stand-in is listed in command output. Adding a real provider replaces the stand-in for its contracts.
 
 The fixtures activate only in a marked test-bench app. To use real authentication and tenancy in the bench, add their checkouts explicitly. Tests that exercise the synthetic fixed user/organisation belong in the standalone bench; write provider-specific integration tests separately.
 
@@ -29,13 +29,13 @@ On Windows, Developer Mode enables directory symlinks without elevation. The CLI
 | `database/entities/` | ORM persistence records |
 | `database/mappers/` | Domain ↔ persistence conversion |
 | `database/repositories/` | Implements persistence ports {{if .Plain}}through the ordinary ORM{{else}}through core TenantDB with a trusted scope{{end}} |
-| `database/migrations/{{if not .Plain}}tenant/{{end}}` | {{if .Plain}}Application table migrations{{else}}Tenant table declarations and idempotent migrations{{end}} |
+| `database/migrations/{{if not .Plain}}tenant/{{end}}` | {{if .Plain}}Application table migrations{{else}}Scoped table migrations with explicit columns and primary keys{{end}} |
 | `http/controllers/`, `http/props/` | HTTP boundary and concrete page DTOs |
-| `providers/`, `module.go` | Container bindings and explicit module composition |
+| `providers/`, `module.go` | Container bindings, typed extension contributions and a passive embedded descriptor |
 | `routes/` | Package-owned routes |
 | `resources/` | Translation catalogue and package page; follow the approved UI kit APIs |
 | `_testbench/` | Integration tests copied into the bench app, where `app/bootstrap` is available |
-| `module.json` | Version/core range, group, provided and required bindings, permissions, storage and UI declarations |
+| `module.json` | Schema-2 package identity, version/Core range, versioned capabilities, storage ownership and UI declarations |
 | `.github/workflows/ci.yml` | Linux/Windows package-alone bench verification |
 
 {{if .Plain}}Plain storage has no `tenant_id` and never resolves a tenancy service.{{else}}Tenant records include `tenant_id` and use core tenancy contracts, without importing a concrete provider. Never build a trusted scope from request input; obtain one through the neutral operations contract.{{end}}
@@ -57,5 +57,9 @@ git push origin v0.1.0
 # From a Gorazana app:
 gorazana add {{.Package}}@v0.1.0
 ```
+
+The first installation is published at `modules/{{.Name}}`. Use `gorazana add {{.Package}}@v0.1.0 --group records` to choose a group on first install; move an installed package with `module:move`.
+
+`module.go` embeds the exact `module.json` bytes through `module.New`; placement and runtime observations are not manifest fields.
 
 Keep `module.json`'s `core` range aligned with the APIs you test. `gorazana add` and `testbench add` refuse incompatible versions. For a future new core major, run `gorazana upgrade-package --to v2`, then fix any reported API/build/vet/test failures before publishing.

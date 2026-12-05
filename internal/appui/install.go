@@ -16,10 +16,11 @@ import (
 
 	"github.com/gorazana/core/console/moduletools/catalogue"
 	"github.com/gorazana/core/internal/clioutput"
-	"github.com/gorazana/core/internal/corecompat"
 	"github.com/gorazana/core/internal/corepublication"
 	"github.com/gorazana/core/internal/goenv"
 	"github.com/gorazana/core/internal/packagemanager"
+	coremodule "github.com/gorazana/core/module"
+	modulemanifest "github.com/gorazana/core/module/manifest"
 	"golang.org/x/mod/modfile"
 	"golang.org/x/mod/semver"
 )
@@ -145,7 +146,7 @@ func Use(ctx context.Context, options Options) (Result, error) {
 	if err != nil {
 		return result, err
 	}
-	if module.Module == nil || module.Module.Mod.Path == corecompat.ModulePath {
+	if module.Module == nil || module.Module.Mod.Path == modulemanifest.CorePackage {
 		return result, fmt.Errorf("run gorazana ui use in a generated application, not the Core source repository")
 	}
 	if err = checkPins(module); err != nil {
@@ -153,17 +154,6 @@ func Use(ctx context.Context, options Options) (Result, error) {
 	}
 	var base Manifest
 	if err = json.Unmarshal(expectedBase, &base); err != nil {
-		return result, err
-	}
-	appVersion, err := corecompat.AppVersion(stage)
-	if err != nil {
-		return result, err
-	}
-	if err = corecompat.Check(ReactPackage, base.Core, appVersion); err != nil {
-		return result, err
-	}
-	coreVersion, err := installationCoreVersion(module, appVersion)
-	if err != nil {
 		return result, err
 	}
 	coreRaw, _, err := readSource(stage, "modules.lock.json")
@@ -188,6 +178,24 @@ func Use(ctx context.Context, options Options) (Result, error) {
 		return result, fmt.Errorf("UI lock records %s but the application selects %s; migrate the package-manager locks before using the kit", old.PackageManager, manager)
 	}
 	if err = preflightDestinations(stage, base, coreLock, old); err != nil {
+		return result, err
+	}
+	// Resolve the original application's copied module selection before staged
+	// relative replacements are relocated. Compatibility comes from the source
+	// descriptor, including a local replacement, never a tag or lock guess.
+	selectedCore, err := goenv.LookupModule(ctx, root, modulemanifest.CorePackage, options.Run)
+	if err != nil {
+		return result, err
+	}
+	coreDeclaration, err := catalogue.ReadCoreManifest(selectedCore.Dir)
+	if err != nil {
+		return result, err
+	}
+	if err = checkUIRange(ReactPackage, base.Core, coreDeclaration.Version); err != nil {
+		return result, err
+	}
+	coreVersion, err := installationCoreVersion(module, "v"+strings.TrimPrefix(coreDeclaration.Version, "v"))
+	if err != nil {
 		return result, err
 	}
 	if old != nil {
@@ -307,6 +315,13 @@ func Use(ctx context.Context, options Options) (Result, error) {
 		}
 		managed[item.Destination] = true
 	}
+	uiSource, _, err := readSource(stage, "bootstrap/ui.go")
+	if err != nil {
+		return result, err
+	}
+	if err := validateKitConfiguration(uiSource); err != nil {
+		return result, err
+	}
 	for _, asset := range manifest.Assets {
 		data, _, err := readSource(packageRoot, asset.Source)
 		if err != nil {
@@ -326,7 +341,7 @@ func Use(ctx context.Context, options Options) (Result, error) {
 	managed[manifest.ClientManifestDestination] = true
 	// Explicit roots retain the user's Core and Goravel pins while resolving the
 	// kit's Go module to the same immutable commit used by the package manager.
-	getArgs := []string{"get", ReactModule + "@" + selection.Commit, "github.com/goravel/framework@v1.18.0", corecompat.ModulePath + "@" + coreVersion}
+	getArgs := []string{"get", ReactModule + "@" + selection.Commit, "github.com/goravel/framework@v1.18.0", modulemanifest.CorePackage + "@" + coreVersion}
 	if wails := requiredVersion(module, "github.com/wailsapp/wails/v3"); wails != "" {
 		getArgs = append(getArgs, "github.com/wailsapp/wails/v3@"+wails)
 	}
@@ -362,7 +377,7 @@ func Use(ctx context.Context, options Options) (Result, error) {
 		//lint:ignore ST1005 React is the kit name; preserve the established diagnostic.
 		return result, fmt.Errorf("React preparation changed the application's module path or replacement configuration")
 	}
-	if requiredVersion(finalModule, corecompat.ModulePath) != coreVersion {
+	if requiredVersion(finalModule, modulemanifest.CorePackage) != coreVersion {
 		//lint:ignore ST1005 React is the kit name; preserve the established diagnostic.
 		return result, fmt.Errorf("React preparation changed the application's pinned Core version")
 	}
@@ -441,14 +456,14 @@ func replacementIdentity(f *modfile.File) map[string]string {
 	return result
 }
 
-func installationCoreVersion(f *modfile.File, publicationVersion string) (string, error) {
-	version := requiredVersion(f, corecompat.ModulePath)
+func installationCoreVersion(f *modfile.File, sourceVersion string) (string, error) {
+	version := requiredVersion(f, modulemanifest.CorePackage)
 	if version != "v0.0.0" {
 		return version, nil
 	}
 	var local *modfile.Replace
 	for _, r := range f.Replace {
-		if r.Old.Path != corecompat.ModulePath {
+		if r.Old.Path != modulemanifest.CorePackage {
 			continue
 		}
 		if r.Old.Version == version {
@@ -461,15 +476,14 @@ func installationCoreVersion(f *modfile.File, publicationVersion string) (string
 	}
 	if local == nil || local.New.Version != "" {
 		//lint:ignore ST1005 Core is the product name; preserve the established diagnostic.
-		return "", fmt.Errorf("Core v0.0.0 is only supported with a recorded local publication and local replacement")
+		return "", fmt.Errorf("Core v0.0.0 is only supported with a validated local source and local replacement")
 	}
 	if local.Old.Version != "" {
 		return "", fmt.Errorf("local Core placeholder replacement is scoped to v0.0.0; use an unversioned local Core replacement before installing the UI kit so its selected source remains unchanged")
 	}
-	// The installer intentionally records local checkouts at v0.0.0. A2's Go
-	// module has a real minimum Core version, so normalize that placeholder to
-	// the already recorded publication while retaining the same local source.
-	return publicationVersion, nil
+	// The kit has a real minimum Core version. Normalize a local placeholder
+	// to the selected source descriptor while retaining the same replacement.
+	return sourceVersion, nil
 }
 func checkPins(f *modfile.File) error {
 	if f.Go == nil || f.Go.Version != "1.26.11" {
@@ -629,7 +643,7 @@ func verifyPeers(root string, manifest Manifest) error {
 		if err = json.Unmarshal(raw, &pkg); err != nil {
 			return err
 		}
-		if err = corecompat.Check(name, requirement, pkg.Version); err != nil {
+		if err = checkUIRange(name, requirement, pkg.Version); err != nil {
 			//lint:ignore ST1005 React is the kit name; preserve the established diagnostic.
 			return fmt.Errorf("React peer %s requires %s, installed %s; update its application dependency range before retrying", name, requirement, pkg.Version)
 		}
@@ -816,4 +830,19 @@ func publicationChanges(stage string, before map[string]string, managed map[stri
 		files = append(files, name)
 	}
 	return files, nil
+}
+
+func checkUIRange(name, expression, version string) error {
+	requirement, err := coremodule.ParseRange(expression)
+	if err != nil {
+		return err
+	}
+	selected, err := coremodule.ParseVersion(version)
+	if err != nil {
+		return err
+	}
+	if !requirement.Allows(selected) {
+		return fmt.Errorf("%s requires %s; selected version is %s", name, expression, version)
+	}
+	return nil
 }

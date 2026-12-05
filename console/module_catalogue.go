@@ -37,7 +37,7 @@ func (c *moduleCatalogueCommand) Description() string {
 	case "module:show":
 		return "Show a module manifest, requirements and contributions"
 	case "module:check":
-		return "Check module source metadata and fresh live registrations"
+		return "Check module source metadata and fresh declared manifests"
 	case "module:doctor":
 		return "Check module source consistency and retained database tables"
 	}

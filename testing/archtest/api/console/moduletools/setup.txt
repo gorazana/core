@@ -17,7 +17,6 @@ const OriginalModule untyped string = "starter"
 const Plain github.com/gorazana/core/console/moduletools/setup.Tone = 0
 const StarterOnlyBegin untyped string = "<!-- starter-only -->"
 const StarterOnlyEnd untyped string = "<!-- /starter-only -->"
-const StarterVersion untyped string = "v1.0.0"
 const Success github.com/gorazana/core/console/moduletools/setup.Tone = 2
 const Warning github.com/gorazana/core/console/moduletools/setup.Tone = 3
 field Action.Command github.com/gorazana/core/console/moduletools/setup.Command
@@ -102,9 +101,6 @@ field Mail.User string
 field ModuleCatalogue.Base []string
 field ModuleCatalogue.Offers []github.com/gorazana/core/console/moduletools/setup.ModuleOffer
 field ModuleCatalogue.Profiles []github.com/gorazana/core/console/moduletools/catalogue.Profile
-field ModuleOffer.Area string
-field ModuleOffer.DefaultGroup string
-field ModuleOffer.Demo []string
 field ModuleOffer.Group string
 field ModuleOffer.Installed bool
 field ModuleOffer.Key string
@@ -113,7 +109,6 @@ field ModuleOffer.Summary string
 field ModuleOffer.Title string
 field ModulePlan.Add []string `json:",omitempty"`
 field ModulePlan.DBValues map[string]string `json:",omitempty"`
-field ModulePlan.Demo []string
 field ModulePlan.DemoRequested bool `json:",omitempty"`
 field ModulePlan.Keep []string
 field ModulePlan.Moves map[string]string
@@ -176,8 +171,8 @@ field-order EnvValue: Key, Value, Secret
 field-order Facts: GoVersion, GoRequired, NodeVersion, NpmVersion, Tygo, Git, GitClean, EnvExists, KeySet, Module, Owner, Values, AdminExists, TenantKnown, StarterFiles
 field-order Mail: Driver, Host, Port, User, Password, From, FromName
 field-order ModuleCatalogue: Base, Offers, Profiles
-field-order ModuleOffer: Key, Title, Summary, Area, Installed, Group, DefaultGroup, Requires, Demo
-field-order ModulePlan: Keep, Add, Remove, Moves, Profile, Demo, DemoRequested, DBValues
+field-order ModuleOffer: Key, Title, Summary, Installed, Group, Requires
+field-order ModulePlan: Keep, Add, Remove, Moves, Profile, DemoRequested, DBValues
 field-order ModulePreset: Profile, Variant, Modules, Groups, Demo
 field-order Option: Label, Value
 field-order Options: Name, Module, Slug, TenantLabel, TenantLabelPlural
@@ -189,9 +184,7 @@ field-order StarterPath: Path, Reason
 field-order System: Root, Artisan, Timeout, Sync, Secrets
 field-order Wizard: Console, Host, DryRun, KeepStarterFiles, Preset, OrganisationMode
 func ApplyModulePlan(context.Context, string, github.com/gorazana/core/console/moduletools/setup.ModulePlan, bool, github.com/gorazana/core/console/moduletools/moduleops.Toolchain, func(context.Context, string) error, func(context.Context, string) error) ([]*github.com/gorazana/core/console/moduletools/moduleops.Report, error)
-func BaseKeys([]string) []string
 func BuildPlan(github.com/gorazana/core/console/moduletools/setup.Answers, github.com/gorazana/core/console/moduletools/setup.Facts) []github.com/gorazana/core/console/moduletools/setup.Action
-func CheckModuleSelection(string, github.com/gorazana/core/console/moduletools/setup.ModulePlan) []string
 func Cleanup(string) (github.com/gorazana/core/console/moduletools/setup.CleanupReport, error)
 func ClearIntent(string) error
 func CurrentModule(string) (string, error)
@@ -244,7 +237,6 @@ method *ApplyError.Error() string
 method *ApplyError.Unwrap() error
 method *Selection.ApplyGroupFlags([]string) error
 method *Selection.ApplyModulesFlag(string) ([]string, error)
-method *Selection.Dependents(string) []string
 method *Selection.Group(string) string
 method *Selection.Keys() []string
 method *Selection.Locked(string) string
@@ -270,7 +262,7 @@ method ModulePlan.Changes() bool
 method Options.Validate() error
 method System.ApplyModules(context.Context, github.com/gorazana/core/console/moduletools/setup.ModulePlan) error
 method System.CheckModuleDatabase(context.Context, github.com/gorazana/core/console/moduletools/setup.ModulePlan) error
-method System.CheckModules(github.com/gorazana/core/console/moduletools/setup.ModulePlan) []string
+method System.CheckModules(github.com/gorazana/core/console/moduletools/setup.ModulePlan) ([]string, []string)
 method System.Cleanup(context.Context) (github.com/gorazana/core/console/moduletools/setup.CleanupReport, error)
 method System.ClearIntent() error
 method System.CreateDatabase(context.Context, github.com/gorazana/core/console/moduletools/setup.Database) error
@@ -307,7 +299,7 @@ type EnvChange struct
 type EnvFile struct
 type EnvValue struct
 type Facts struct
-type Host interface{ApplyModules(ctx context.Context, plan github.com/gorazana/core/console/moduletools/setup.ModulePlan) error; CheckModuleDatabase(ctx context.Context, plan github.com/gorazana/core/console/moduletools/setup.ModulePlan) error; CheckModules(plan github.com/gorazana/core/console/moduletools/setup.ModulePlan) []string; Cleanup(ctx context.Context) (github.com/gorazana/core/console/moduletools/setup.CleanupReport, error); ClearIntent() error; CreateDatabase(ctx context.Context, db github.com/gorazana/core/console/moduletools/setup.Database) error; EnsureEnv(ctx context.Context) (bool, error); InspectDatabase(ctx context.Context, db github.com/gorazana/core/console/moduletools/setup.Database) (github.com/gorazana/core/console/moduletools/setup.DatabaseState, error); LoadIntent() (*github.com/gorazana/core/console/moduletools/setup.ModulePlan, error); LogFile() string; ModuleCatalogue() (github.com/gorazana/core/console/moduletools/setup.ModuleCatalogue, error); PlanCleanup() (github.com/gorazana/core/console/moduletools/setup.CleanupReport, error); PlanEnv(values []github.com/gorazana/core/console/moduletools/setup.EnvValue) ([]github.com/gorazana/core/console/moduletools/setup.EnvChange, error); PlanModules(plan github.com/gorazana/core/console/moduletools/setup.ModulePlan) ([]string, error); PlanRename(o github.com/gorazana/core/console/moduletools/setup.Options) (github.com/gorazana/core/console/moduletools/setup.Report, error); Probe(ctx context.Context) github.com/gorazana/core/console/moduletools/setup.Facts; RememberDatabase(db github.com/gorazana/core/console/moduletools/setup.Database) error; Rename(ctx context.Context, o github.com/gorazana/core/console/moduletools/setup.Options) (github.com/gorazana/core/console/moduletools/setup.Report, error); RestoreTree(ctx context.Context) error; Run(ctx context.Context, c github.com/gorazana/core/console/moduletools/setup.Command) error; SaveRun(oldModule string, newModule string, plan *github.com/gorazana/core/console/moduletools/setup.ModulePlan) error; TestDatabase(ctx context.Context, db github.com/gorazana/core/console/moduletools/setup.Database) error; TestMail(ctx context.Context, host string, port string) error; TestRedis(ctx context.Context, host string, port string) error; WriteEnv(ctx context.Context, values []github.com/gorazana/core/console/moduletools/setup.EnvValue) error}
+type Host interface{ApplyModules(ctx context.Context, plan github.com/gorazana/core/console/moduletools/setup.ModulePlan) error; CheckModuleDatabase(ctx context.Context, plan github.com/gorazana/core/console/moduletools/setup.ModulePlan) error; CheckModules(plan github.com/gorazana/core/console/moduletools/setup.ModulePlan) (problems []string, advice []string); Cleanup(ctx context.Context) (github.com/gorazana/core/console/moduletools/setup.CleanupReport, error); ClearIntent() error; CreateDatabase(ctx context.Context, db github.com/gorazana/core/console/moduletools/setup.Database) error; EnsureEnv(ctx context.Context) (bool, error); InspectDatabase(ctx context.Context, db github.com/gorazana/core/console/moduletools/setup.Database) (github.com/gorazana/core/console/moduletools/setup.DatabaseState, error); LoadIntent() (*github.com/gorazana/core/console/moduletools/setup.ModulePlan, error); LogFile() string; ModuleCatalogue() (github.com/gorazana/core/console/moduletools/setup.ModuleCatalogue, error); PlanCleanup() (github.com/gorazana/core/console/moduletools/setup.CleanupReport, error); PlanEnv(values []github.com/gorazana/core/console/moduletools/setup.EnvValue) ([]github.com/gorazana/core/console/moduletools/setup.EnvChange, error); PlanModules(plan github.com/gorazana/core/console/moduletools/setup.ModulePlan) ([]string, error); PlanRename(o github.com/gorazana/core/console/moduletools/setup.Options) (github.com/gorazana/core/console/moduletools/setup.Report, error); Probe(ctx context.Context) github.com/gorazana/core/console/moduletools/setup.Facts; RememberDatabase(db github.com/gorazana/core/console/moduletools/setup.Database) error; Rename(ctx context.Context, o github.com/gorazana/core/console/moduletools/setup.Options) (github.com/gorazana/core/console/moduletools/setup.Report, error); RestoreTree(ctx context.Context) error; Run(ctx context.Context, c github.com/gorazana/core/console/moduletools/setup.Command) error; SaveRun(oldModule string, newModule string, plan *github.com/gorazana/core/console/moduletools/setup.ModulePlan) error; TestDatabase(ctx context.Context, db github.com/gorazana/core/console/moduletools/setup.Database) error; TestMail(ctx context.Context, host string, port string) error; TestRedis(ctx context.Context, host string, port string) error; WriteEnv(ctx context.Context, values []github.com/gorazana/core/console/moduletools/setup.EnvValue) error}
 type Mail struct
 type ModuleCatalogue struct
 type ModuleOffer struct

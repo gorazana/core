@@ -220,8 +220,8 @@ func (v Value) String() string {
 	return strings.Join(parts, "; ")
 }
 
-// Normalise validates a label setting and returns its canonical text. It is
-// the SettingDefinition.Normalise of every "<module>.labels.<noun>" setting.
+// Normalise validates the text of a "<module>.labels.<noun>" setting
+// and returns its canonical form.
 func Normalise(text string) (string, error) {
 	value, err := Parse(text)
 	if err != nil {

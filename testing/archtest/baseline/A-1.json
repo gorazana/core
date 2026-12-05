@@ -19,12 +19,6 @@
   },
   {
     "rule": "A-1",
-    "path": "authz/prune_permissions.go",
-    "symbol": "imports",
-    "detail": "layer direction forbids import github.com/gorazana/core/facades"
-  },
-  {
-    "rule": "A-1",
     "path": "authz/seed_permissions.go",
     "symbol": "imports",
     "detail": "layer direction forbids import github.com/gorazana/core/facades"
@@ -73,51 +67,9 @@
   },
   {
     "rule": "A-1",
-    "path": "console/module_catalogue.go",
-    "symbol": "imports",
-    "detail": "layer direction forbids import github.com/gorazana/core/console/moduletools/catalogue"
-  },
-  {
-    "rule": "A-1",
-    "path": "console/module_describe.go",
-    "symbol": "imports",
-    "detail": "layer direction forbids import github.com/gorazana/core/console/moduletools/catalogue"
-  },
-  {
-    "rule": "A-1",
-    "path": "console/module_describe.go",
-    "symbol": "imports",
-    "detail": "layer direction forbids import github.com/gorazana/core/facades"
-  },
-  {
-    "rule": "A-1",
-    "path": "console/module_ops.go",
-    "symbol": "imports",
-    "detail": "layer direction forbids import github.com/gorazana/core/console/moduletools/catalogue"
-  },
-  {
-    "rule": "A-1",
     "path": "console/module_ops.go",
     "symbol": "imports",
     "detail": "layer direction forbids import github.com/gorazana/core/console/moduletools/moduleops"
-  },
-  {
-    "rule": "A-1",
-    "path": "console/module_purge.go",
-    "symbol": "imports",
-    "detail": "layer direction forbids import github.com/gorazana/core/console/moduletools/catalogue"
-  },
-  {
-    "rule": "A-1",
-    "path": "console/module_purge.go",
-    "symbol": "imports",
-    "detail": "layer direction forbids import github.com/gorazana/core/console/moduletools/purge"
-  },
-  {
-    "rule": "A-1",
-    "path": "console/module_purge.go",
-    "symbol": "imports",
-    "detail": "layer direction forbids import github.com/gorazana/core/facades"
   },
   {
     "rule": "A-1",
@@ -129,55 +81,13 @@
     "rule": "A-1",
     "path": "console/moduletools/moduleops/add.go",
     "symbol": "imports",
-    "detail": "layer direction forbids import github.com/gorazana/core/console/moduletools/catalogue"
-  },
-  {
-    "rule": "A-1",
-    "path": "console/moduletools/moduleops/add.go",
-    "symbol": "imports",
     "detail": "layer direction forbids import github.com/gorazana/core/console/moduletools/scaffold"
-  },
-  {
-    "rule": "A-1",
-    "path": "console/moduletools/moduleops/baseline.go",
-    "symbol": "imports",
-    "detail": "layer direction forbids import github.com/gorazana/core/console/moduletools/catalogue"
-  },
-  {
-    "rule": "A-1",
-    "path": "console/moduletools/moduleops/fetch.go",
-    "symbol": "imports",
-    "detail": "layer direction forbids import github.com/gorazana/core/console/moduletools/catalogue"
-  },
-  {
-    "rule": "A-1",
-    "path": "console/moduletools/moduleops/journal.go",
-    "symbol": "imports",
-    "detail": "layer direction forbids import github.com/gorazana/core/console/moduletools/catalogue"
-  },
-  {
-    "rule": "A-1",
-    "path": "console/moduletools/moduleops/move.go",
-    "symbol": "imports",
-    "detail": "layer direction forbids import github.com/gorazana/core/console/moduletools/catalogue"
   },
   {
     "rule": "A-1",
     "path": "console/moduletools/moduleops/move.go",
     "symbol": "imports",
     "detail": "layer direction forbids import github.com/gorazana/core/console/moduletools/scaffold"
-  },
-  {
-    "rule": "A-1",
-    "path": "console/moduletools/moduleops/profile.go",
-    "symbol": "imports",
-    "detail": "layer direction forbids import github.com/gorazana/core/console/moduletools/catalogue"
-  },
-  {
-    "rule": "A-1",
-    "path": "console/moduletools/moduleops/prune.go",
-    "symbol": "imports",
-    "detail": "layer direction forbids import github.com/gorazana/core/console/moduletools/catalogue"
   },
   {
     "rule": "A-1",
@@ -189,55 +99,7 @@
     "rule": "A-1",
     "path": "console/moduletools/moduleops/remove.go",
     "symbol": "imports",
-    "detail": "layer direction forbids import github.com/gorazana/core/console/moduletools/catalogue"
-  },
-  {
-    "rule": "A-1",
-    "path": "console/moduletools/moduleops/remove.go",
-    "symbol": "imports",
     "detail": "layer direction forbids import github.com/gorazana/core/console/moduletools/scaffold"
-  },
-  {
-    "rule": "A-1",
-    "path": "console/moduletools/moduleops/session.go",
-    "symbol": "imports",
-    "detail": "layer direction forbids import github.com/gorazana/core/console/moduletools/catalogue"
-  },
-  {
-    "rule": "A-1",
-    "path": "console/moduletools/moduleops/upgrade.go",
-    "symbol": "imports",
-    "detail": "layer direction forbids import github.com/gorazana/core/console/moduletools/catalogue"
-  },
-  {
-    "rule": "A-1",
-    "path": "console/moduletools/scaffold/generator.go",
-    "symbol": "imports",
-    "detail": "layer direction forbids import github.com/gorazana/core/console/moduletools/catalogue"
-  },
-  {
-    "rule": "A-1",
-    "path": "console/moduletools/setup/cleanup.go",
-    "symbol": "imports",
-    "detail": "layer direction forbids import github.com/gorazana/core/console/moduletools/catalogue"
-  },
-  {
-    "rule": "A-1",
-    "path": "console/moduletools/setup/init_lock.go",
-    "symbol": "imports",
-    "detail": "layer direction forbids import github.com/gorazana/core/console/moduletools/catalogue"
-  },
-  {
-    "rule": "A-1",
-    "path": "console/moduletools/setup/modules.go",
-    "symbol": "imports",
-    "detail": "layer direction forbids import github.com/gorazana/core/console/moduletools/catalogue"
-  },
-  {
-    "rule": "A-1",
-    "path": "console/moduletools/setup/system_modules.go",
-    "symbol": "imports",
-    "detail": "layer direction forbids import github.com/gorazana/core/console/moduletools/catalogue"
   },
   {
     "rule": "A-1",
@@ -388,30 +250,6 @@
     "path": "http/calendar_setup.go",
     "symbol": "imports",
     "detail": "layer direction forbids import github.com/gorazana/core/facades"
-  },
-  {
-    "rule": "A-1",
-    "path": "http/featuretest/browser.go",
-    "symbol": "imports",
-    "detail": "layer direction forbids import github.com/gorazana/core/facades"
-  },
-  {
-    "rule": "A-1",
-    "path": "http/featuretest/client.go",
-    "symbol": "imports",
-    "detail": "layer direction forbids import github.com/gorazana/core/http/inertiatest"
-  },
-  {
-    "rule": "A-1",
-    "path": "http/featuretest/vite.go",
-    "symbol": "imports",
-    "detail": "layer direction forbids import github.com/gorazana/core/facades"
-  },
-  {
-    "rule": "A-1",
-    "path": "http/featuretest/vite.go",
-    "symbol": "imports",
-    "detail": "layer direction forbids import github.com/gorazana/core/http"
   },
   {
     "rule": "A-1",
@@ -769,12 +607,6 @@
   },
   {
     "rule": "A-1",
-    "path": "workspace/database/migrations/tenant/detach_accounts.go",
-    "symbol": "imports",
-    "detail": "layer direction forbids import github.com/gorazana/core/database"
-  },
-  {
-    "rule": "A-1",
     "path": "workspace/database/repositories/member_workspace_preferences.go",
     "symbol": "imports",
     "detail": "layer direction forbids import github.com/gorazana/core/database"
@@ -904,12 +736,6 @@
     "path": "workspace/http/controllers/workspace_controller.go",
     "symbol": "imports",
     "detail": "layer direction forbids import github.com/gorazana/core/facades"
-  },
-  {
-    "rule": "A-1",
-    "path": "workspace/http/controllers/workspace_controller.go",
-    "symbol": "imports",
-    "detail": "layer direction forbids import github.com/gorazana/core/http"
   },
   {
     "rule": "A-1",

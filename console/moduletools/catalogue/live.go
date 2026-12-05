@@ -4,27 +4,37 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
-	"strings"
+	"unicode/utf8"
+
+	"github.com/gorazana/core/kernel/errs"
+	"github.com/gorazana/core/module/manifest"
 )
 
 // DescribeLive compiles the target source in a fresh process. Metadata boot
 // uses isolated synthetic local storage, not the product's operational stores.
-// This verifies registrations; it does not certify deployment credentials or
-// external services. The Go build may populate its ordinary external cache.
-func DescribeLive(ctx context.Context, root string) ([]Manifest, error) {
+// The Go build may populate its ordinary external cache.
+func DescribeLive(ctx context.Context, root string) ([]manifest.Manifest, error) {
+	return describeLive(ctx, root, "declared metadata", DecodeDescriptions, nil)
+}
+
+func describeLive[T any](ctx context.Context, root, description string, decode func(io.Reader) (T, error), run func(*exec.Cmd) error, flags ...string) (T, error) {
+	var zero T
 	temporary, err := os.MkdirTemp("", "starter-module-describe-")
 	if err != nil {
-		return nil, err
+		return zero, catalogueFailure(errs.Wrap(err, errs.Unavailable, "core.module.describe_failed"), "prepare fresh module:describe storage")
 	}
 	defer os.RemoveAll(temporary)
-	cmd := newCatalogueChild(ctx, "run", ".", "artisan", "module:describe", "--json")
+	args := append([]string{"run", ".", "artisan", "module:describe", "--json"}, flags...)
+	cmd := newCatalogueChild(ctx, args...)
 	cmd.Dir = root
 	cmd.Env = append(os.Environ(),
-		"GOFLAGS="+strings.TrimSpace(os.Getenv("GOFLAGS")+" -mod=readonly"),
+		"GOWORK=off", "GOTOOLCHAIN=local", "GOFLAGS=-mod=readonly", "GIT_TERMINAL_PROMPT=0",
 		"STARTER_MODULE_METADATA_DIRECTORY="+temporary,
 		"APP_ENV=testing", "APP_KEY=0123456789abcdef0123456789abcdef",
 		"DB_CONNECTION=sqlite", "DB_DATABASE="+filepath.Join(temporary, "metadata.sqlite"),
@@ -38,48 +48,63 @@ func DescribeLive(ctx context.Context, root string) ([]Manifest, error) {
 	cmd.Stderr = io.Discard
 	var output bytes.Buffer
 	cmd.Stdout = &output
-	err = runCatalogueChild(cmd)
-	if err != nil {
-		if ctx.Err() != nil {
-			return nil, ctx.Err()
-		}
-		return nil, fmt.Errorf("fresh module:describe failed: %w; build or bootstrap diagnostics are omitted because they may contain configuration values", err)
+	if run == nil {
+		run = (*exec.Cmd).Run
 	}
-	descriptions, err := DecodeDescriptions(&output)
+	err = run(cmd)
 	if err != nil {
-		// Strict decoding remains detailed for direct source readers, but its
-		// errors can quote child-provided field names or invalid values.
-		return nil, fmt.Errorf("fresh module:describe returned invalid registration metadata; child output is omitted because it may contain configuration values")
+		stopExitedCatalogueChild(cmd)
+		if ctx.Err() != nil {
+			err = errors.Join(err, ctx.Err())
+		}
+		return zero, catalogueFailure(errs.Wrap(err, errs.Unavailable, "core.module.describe_failed"), "fresh module:describe failed; build or bootstrap diagnostics are omitted because they may contain configuration values")
+	}
+	descriptions, err := decode(&output)
+	if err != nil {
+		return zero, catalogueFailure(errs.Wrap(err, errs.Invalid, "core.module.describe_invalid"), fmt.Sprintf("fresh module:describe returned invalid %s; child output is omitted because it may contain configuration values", description))
 	}
 	return descriptions, nil
 }
 
 // DecodeDescriptions requires one JSON array with strictly valid, uniquely
 // keyed manifests. Successful parsing is separate from live/file parity.
-func DecodeDescriptions(reader io.Reader) ([]Manifest, error) {
-	decoder := json.NewDecoder(reader)
+func DecodeDescriptions(reader io.Reader) ([]manifest.Manifest, error) {
+	if reader == nil {
+		return nil, errs.New(errs.Invalid, "core.module.descriptions_invalid", "live module descriptions reader is nil")
+	}
+	input, err := io.ReadAll(reader)
+	if err != nil {
+		return nil, catalogueFailure(errs.Wrap(err, errs.Unavailable, "core.module.descriptions_read"), "read live module descriptions")
+	}
+	if !utf8.Valid(input) {
+		return nil, errs.New(errs.Invalid, "core.module.descriptions_invalid", "live module descriptions must be valid UTF-8")
+	}
+	decoder := json.NewDecoder(bytes.NewReader(input))
 	var raw []json.RawMessage
 	if err := decoder.Decode(&raw); err != nil {
-		return nil, fmt.Errorf("decode live module descriptions: %w", err)
+		return nil, catalogueFailure(errs.Wrap(err, errs.Invalid, "core.module.descriptions_invalid"), "decode live module descriptions")
 	}
 	if raw == nil {
-		return nil, fmt.Errorf("live module descriptions must be an array, not null")
+		return nil, errs.New(errs.Invalid, "core.module.descriptions_invalid", "live module descriptions must be an array, not null")
 	}
 	var trailing json.RawMessage
 	if err := decoder.Decode(&trailing); err != io.EOF {
-		return nil, fmt.Errorf("live module descriptions must contain one JSON document")
-	}
-	result, keys := []Manifest{}, map[string]bool{}
-	for _, item := range raw {
-		manifest, err := DecodeManifest(bytes.NewReader(item))
 		if err != nil {
-			return nil, err
+			return nil, catalogueFailure(errs.Wrap(err, errs.Invalid, "core.module.descriptions_invalid"), "live module descriptions must contain one JSON document")
 		}
-		if keys[manifest.Key] {
-			return nil, fmt.Errorf("live export repeats module %q", manifest.Key)
+		return nil, errs.New(errs.Invalid, "core.module.descriptions_invalid", "live module descriptions must contain one JSON document")
+	}
+	result, keys := []manifest.Manifest{}, map[string]bool{}
+	for _, item := range raw {
+		declaration, err := manifest.Decode(bytes.NewReader(item))
+		if err != nil {
+			return nil, catalogueFailure(errs.Wrap(err, errs.Invalid, "core.module.descriptions_invalid"), "invalid manifest in live module descriptions")
 		}
-		keys[manifest.Key] = true
-		result = append(result, manifest)
+		if keys[declaration.Key] {
+			return nil, errs.New(errs.Invalid, "core.module.descriptions_invalid", fmt.Sprintf("live export repeats module %q", declaration.Key))
+		}
+		keys[declaration.Key] = true
+		result = append(result, declaration)
 	}
 	return result, nil
 }

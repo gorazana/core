@@ -126,6 +126,11 @@ func BuildPlan(a Answers, f Facts) []Action {
 		command(text("app.npm.build"), false, "npm", "run", "build")
 	}
 	command(text("app.migrate"), true, "migrate")
+	apply := []string{"modules:apply"}
+	if len(a.Modules.Add) > 0 {
+		apply = append(apply, "--installed="+strings.Join(a.Modules.Add, ","))
+	}
+	command(text("app.apply"), true, apply...)
 	command(text("app.seed"), true, "db:seed")
 	if a.OrganisationMode != "single" {
 		plan = append(plan, Action{Kind: ActionForgetSeed, Title: text("app.forget"), Env: forgetSeed, Rerun: wizard})
@@ -139,7 +144,7 @@ func BuildPlan(a Answers, f Facts) []Action {
 		plan = append(plan, Action{Kind: ActionForgetSeed, Title: text("app.forget"), Env: forgetSeed, Rerun: wizard})
 	}
 	// Demo data is synthetic, never part of db:seed, and only with --demo.
-	if a.Tenant && (a.Modules.DemoRequested || len(a.Modules.Demo) > 0) {
+	if a.Tenant && a.Modules.DemoRequested {
 		command(text("app.demo", a.TenantDomain), true, "demo:seed", "--organisation="+strings.ToLower(a.TenantDomain), "--size=small")
 	}
 	return plan

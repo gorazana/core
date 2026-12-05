@@ -14,30 +14,22 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/gorazana/core/module/manifest"
 	"golang.org/x/mod/modfile"
-	"github.com/gorazana/core/module"
 )
-
-// Diagnostic describes a problem without exposing deployment values or source
-// file contents. Path is relative to the inspected repository.
-type Diagnostic struct {
-	Code    string `json:"code"`
-	Module  string `json:"module,omitempty"`
-	Path    string `json:"path,omitempty"`
-	Message string `json:"message"`
-}
 
 // InventoryEntry is one discovered directory, even when its manifest is bad.
 // Baseline means hashes were recorded; it is not an assertion that code is clean.
 // ChangedFiles and MissingFiles are relative to this module's directory.
 type InventoryEntry struct {
-	Key          string    `json:"key"`
-	Group        string    `json:"group"`
-	Path         string    `json:"path"`
-	Manifest     *Manifest `json:"manifest"`
-	Baseline     bool      `json:"baseline"`
-	ChangedFiles []string  `json:"changedFiles"`
-	MissingFiles []string  `json:"missingFiles"`
+	linkedRoot   string             // verified checkout, only for read-only source inspection
+	Key          string             `json:"key"`
+	Group        string             `json:"group"`
+	Path         string             `json:"path"`
+	Manifest     *manifest.Manifest `json:"manifest"`
+	Baseline     bool               `json:"baseline"`
+	ChangedFiles []string           `json:"changedFiles"`
+	MissingFiles []string           `json:"missingFiles"`
 }
 
 // Activation records one explicit constructor call in composition order.
@@ -91,7 +83,7 @@ func ReadInventory(root string) (Inventory, error) {
 	}
 	inventory.Installed = inventory.discover("modules", true)
 	inventory.Available = inventory.discover("catalogue", false)
-	active, diagnostics, complete := readInventoryActivation(absolute, inventory.ModulePath)
+	active, diagnostics, complete := readInventoryActivation(absolute, inventory.ModulePath, inventory.Installed)
 	inventory.Activation = active
 	inventory.Diagnostics = append(inventory.Diagnostics, diagnostics...)
 	inventory.compareInstalled(complete)
@@ -117,17 +109,20 @@ func inventoryIODiagnostic(root, code, key, relative string, err error) Diagnost
 	return Diagnostic{Code: code, Module: key, Path: relative, Message: message}
 }
 
-func compareInventoryDiagnostics(a, b Diagnostic) int {
-	for _, pair := range [][2]string{{a.Module, b.Module}, {a.Path, b.Path}, {a.Code, b.Code}, {a.Message, b.Message}} {
-		if order := cmp.Compare(pair[0], pair[1]); order != 0 {
-			return order
-		}
-	}
-	return 0
-}
-
 func (inventory *Inventory) discover(base string, flat bool) []InventoryEntry {
 	found := []InventoryEntry{}
+	inspectLink := func(directory, key, group string) {
+		if base == "modules" {
+			entry, err := inventory.linkedEntry(directory, key, group)
+			if err == nil {
+				found = append(found, entry)
+				return
+			}
+			inventory.ioDiagnostic("inventory.linked", key, directory, err)
+			return
+		}
+		inventory.ioDiagnostic("inventory.io", key, directory, &inventorySymlinkError{directory})
+	}
 	entries, err := readInventoryDirectory(inventory.Root, base)
 	if errors.Is(err, fs.ErrNotExist) {
 		return found
@@ -143,7 +138,7 @@ func (inventory *Inventory) discover(base string, flat bool) []InventoryEntry {
 		}
 		directory := path.Join(base, name)
 		if entry.Type()&os.ModeSymlink != 0 {
-			inventory.ioDiagnostic("inventory.io", "", directory, &inventorySymlinkError{directory})
+			inspectLink(directory, name, "")
 			continue
 		}
 		if !entry.IsDir() {
@@ -153,9 +148,9 @@ func (inventory *Inventory) discover(base string, flat bool) []InventoryEntry {
 			found = append(found, inventory.inspectEntry(directory, name, ""))
 			continue
 		}
-		// Match module.Directories: only installed example children are opt-in.
+		// Only installed example children are opt-in.
 		// A flat module named examples still violates the reserved-key rule.
-		if base == "modules" && name == module.ExamplesGroup {
+		if base == "modules" && name == "examples" {
 			continue
 		}
 		children, err := readInventoryDirectory(inventory.Root, directory)
@@ -169,7 +164,7 @@ func (inventory *Inventory) discover(base string, flat bool) []InventoryEntry {
 			}
 			childPath := path.Join(directory, child.Name())
 			if child.Type()&os.ModeSymlink != 0 {
-				inventory.ioDiagnostic("inventory.io", child.Name(), childPath, &inventorySymlinkError{childPath})
+				inspectLink(childPath, child.Name(), name)
 				continue
 			}
 			if child.IsDir() && inventory.moduleMarker(childPath, child.Name()) {
@@ -226,11 +221,11 @@ func (inventory *Inventory) moduleMarker(directory, key string) bool {
 
 func (inventory *Inventory) inspectEntry(directory, key, group string) InventoryEntry {
 	entry := InventoryEntry{Key: key, Group: group, Path: directory, ChangedFiles: []string{}, MissingFiles: []string{}}
-	if err := module.ValidateKey(key); err != nil {
+	if err := manifest.CheckKey(key); err != nil {
 		inventory.add("inventory.name", key, directory, err.Error())
 	}
 	if group != "" {
-		if err := module.ValidateGroup(group); err != nil {
+		if err := manifest.CheckGroup(group); err != nil {
 			inventory.add("inventory.name", key, directory, err.Error())
 		}
 	}
@@ -240,7 +235,7 @@ func (inventory *Inventory) inspectEntry(directory, key, group string) Inventory
 		inventory.ioDiagnostic("inventory.manifest", key, filename, err)
 		return entry
 	}
-	manifest, err := DecodeManifest(bytes.NewReader(raw))
+	manifest, err := manifest.Decode(bytes.NewReader(raw))
 	if err != nil {
 		inventory.add("inventory.manifest", key, filename, err.Error())
 		return entry
@@ -272,6 +267,9 @@ func (inventory *Inventory) compareInstalled(activationComplete bool) {
 				continue // A duplicate directory cannot acquire a unique baseline.
 			}
 			entry := &inventory.Installed[indexes[0]]
+			if locked.Origin == "linked" && entry.linkedRoot == "" {
+				inventory.add("inventory.linked", key, entry.Path, "linked ownership requires a matching symbolic link")
+			}
 			if locked.Group != entry.Group {
 				inventory.add("inventory.lock.group", key, "modules.lock.json", fmt.Sprintf("lock group %q differs from installed group %q", locked.Group, entry.Group))
 			}
@@ -308,7 +306,7 @@ func (inventory *Inventory) compareInstalled(activationComplete bool) {
 			if entry.Manifest == nil {
 				continue
 			}
-			for _, table := range slices.Concat(entry.Manifest.Tables.Tenant, entry.Manifest.Tables.Landlord) {
+			for _, table := range slices.Concat(entry.Manifest.Storage.Scoped, entry.Manifest.Storage.Installation) {
 				if owner, recorded := purged[table]; recorded {
 					inventory.add("inventory.lock.purged", entry.Key, "modules.lock.json", fmt.Sprintf("table %q is recorded as purged for %s, but this module declares it: the application will not boot. Remove the purged entry and regenerate bootstrap/retired.go", table, owner))
 				}
@@ -344,73 +342,6 @@ func (inventory *Inventory) compareInstalled(activationComplete bool) {
 			inventory.add("inventory.activation.missing", key, "bootstrap/modules.go", "discovered module is not explicitly activated")
 		}
 	}
-}
-
-type inventorySymlinkError struct{ relative string }
-
-func (err *inventorySymlinkError) Error() string {
-	return fmt.Sprintf("refusing symlink at %s", err.relative)
-}
-
-func inventoryRoot(root string) (string, error) {
-	if root == "" {
-		return "", fmt.Errorf("inventory root is empty")
-	}
-	absolute, err := filepath.Abs(root)
-	if err != nil {
-		return "", err
-	}
-	if err := plainDirectories(absolute); err != nil {
-		return "", err
-	}
-	return absolute, nil
-}
-
-// inventoryPathInfo checks each component before any read follows it. root has
-// already been checked by inventoryRoot; relative paths use portable slash form.
-func inventoryPathInfo(root, relative string) (fs.FileInfo, error) {
-	if !portableRelativePath(relative) {
-		return nil, fmt.Errorf("inventory path %q must be relative to the root", relative)
-	}
-	parts := strings.Split(relative, "/")
-	var info fs.FileInfo
-	for i := range parts {
-		prefix := strings.Join(parts[:i+1], "/")
-		var err error
-		info, err = os.Lstat(filepath.Join(root, filepath.FromSlash(prefix)))
-		if err != nil {
-			return nil, fmt.Errorf("inspect %s: %w", prefix, err)
-		}
-		if info.Mode()&os.ModeSymlink != 0 {
-			return nil, &inventorySymlinkError{prefix}
-		}
-		if i < len(parts)-1 && !info.IsDir() {
-			return nil, fmt.Errorf("inventory parent %s is not a directory", prefix)
-		}
-	}
-	return info, nil
-}
-
-// readInventoryFile is shared by filesystem-only catalogue checks. Its errors
-// contain paths and reasons, never file contents or environment values.
-func readInventoryFile(root, relative string) ([]byte, error) {
-	absolute, err := inventoryRoot(root)
-	if err != nil {
-		return nil, err
-	}
-	info, err := inventoryPathInfo(absolute, relative)
-	if err != nil {
-		return nil, err
-	}
-	if !info.Mode().IsRegular() {
-		return nil, fmt.Errorf("inventory file %s is not a regular file", relative)
-	}
-	directory, err := os.OpenRoot(absolute)
-	if err != nil {
-		return nil, err
-	}
-	defer directory.Close()
-	return directory.ReadFile(filepath.FromSlash(relative))
 }
 
 func readInventoryDirectory(root, relative string) ([]fs.DirEntry, error) {

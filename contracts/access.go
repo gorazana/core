@@ -1,7 +1,6 @@
 // access.go: ports implemented by Access.
 //
 // Contract                  Binding key                 Implemented by  Used by
-// PermissionDefinition      (value)                     module owners   core/authz, providers
 // PermissionChecker         PermissionCheckerBinding    Access          core/authz, adapters
 // PermissionBatch           (optional, on PermissionCheckerBinding) Access  Notifications, reminder jobs via AllowsEach
 // CurrentIdentity           CurrentIdentityBinding      Access          core workspace
@@ -21,6 +20,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/gorazana/core/contracts/security"
 )
 
 // Identity ranges preserve existing human IDs and keep synthetic identities
@@ -55,21 +56,6 @@ func IdentityKindOf(id uint) IdentityKind {
 func IsSupportIdentity(id uint) bool { return IdentityKindOf(id) == IdentitySupport }
 func IsServiceIdentity(id uint) bool { return IdentityKindOf(id) == IdentityService }
 
-// RolePresetDefinition is a startup-only suggestion, not an assigned role or grant.
-// Permissions are explicit catalogue names; the organisation owns every role
-// created from a preset and can change its title and grants independently.
-type RolePresetDefinition struct {
-	Key         string
-	Permissions []string
-}
-
-// PermissionDefinition is declared by each owning module and aggregated at boot.
-type PermissionDefinition struct {
-	Name        string
-	Module      string
-	Description string
-}
-
 const PermissionCheckerBinding = "security.permission_checker"
 
 // PermissionChecker is the persistence boundary used by Goravel Gate callbacks.
@@ -85,7 +71,7 @@ type PermissionChecker interface {
 // method addresses the landlord realm even if ctx contains a tenant scope.
 // Core validates definition ownership and owner names before calling it.
 type LandlordPermissionCatalogue interface {
-	SeedLandlordPermissions(context.Context, []PermissionDefinition) error
+	SeedLandlordPermissions(context.Context, string, []security.Permission) error
 	LandlordPermissionNames(context.Context) (map[string]bool, error)
 	PrunableLandlordPermissions(context.Context, string) (PermissionPrune, error)
 	PruneLandlordPermissions(context.Context, string) (PermissionPrune, error)
@@ -223,9 +209,9 @@ var ErrPermissionOutsideCatalogue = errors.New("permission is outside the tenant
 // administrator receives registered permissions on the landlord; every other
 // role still needs an explicit grant. Callers hold the tenant operation lock.
 type TenantPermissionInstaller interface {
-	Install(ctx context.Context, definitions []PermissionDefinition, grantOwner bool) (added int, err error)
-	// InstallRegistered installs every tenant catalogue registered with
-	// core/module TenantPermissions, under the same rules as Install. Tenancy
+	Install(ctx context.Context, definitions []security.Permission, grantOwner bool) (added int, err error)
+	// InstallRegistered installs the tenant catalogue declared through
+	// security.Declarations, under the same rules as Install. Tenancy
 	// calls it when a tenant is created or its owner provisioned, and from
 	// tenant:permissions.
 	InstallRegistered(ctx context.Context, grantOwner bool) (added int, err error)
@@ -255,7 +241,7 @@ const PermissionDirectoryBinding = "access.permission_directory"
 // (directly or through a role), for choosing grants and notice recipients.
 // Callers hold the tenant operation lock.
 type PermissionDirectory interface {
-	Installed(ctx context.Context) ([]PermissionDefinition, error)
+	Installed(ctx context.Context) ([]security.Permission, error)
 	Holders(ctx context.Context, permission string) ([]uint, error)
 }
 
@@ -553,15 +539,14 @@ type AccountPersonLinks interface {
 // A module that creates people (workers, participants, contacts) may offer
 // to give each new person with an email a sign-in account. The offer is
 // opt-in per organisation and per kind of person, through two tenant
-// settings the module declares with AutoAccountSettings (core/module
-// AutoAccounts registers them):
+// settings declared by the module:
 //
 //	<module>.accounts.auto[_<kind>]   bool, default false
 //	<module>.accounts.roles[_<kind>]  role machine names, comma separated
 //
-// After writing the person, the module calls InviteAutomatically (or
-// core/module.InviteAutomatically, which resolves the ports). The module
-// never imports Access, and an email already used by an account is reported
+// After writing the person, the module calls InviteAutomatically with
+// its settings and member-account ports. The module never imports Access,
+// and an email already used by an account is reported
 // (ErrMemberEmailTaken), never linked: linking stays an explicit choice.
 
 // AutoAccountKeys returns the two setting keys of one kind ("" for a module
@@ -602,16 +587,6 @@ func ParseRoleKeys(value string) []string {
 	}
 	slices.Sort(out)
 	return out
-}
-
-// AutoAccountSettings declares the two tenant settings of one kind of person
-// (see AutoAccountKeys). Both default to off and no roles.
-func AutoAccountSettings(module, kind string) []SettingDefinition {
-	auto, roles := AutoAccountKeys(module, kind)
-	return []SettingDefinition{
-		{Key: auto, Type: SettingBool, Default: "false", Scopes: []string{SettingTenant}, Update: MemberAccountsPermission},
-		{Key: roles, Type: SettingString, Default: "", Max: 500, Scopes: []string{SettingTenant}, Update: MemberAccountsPermission, Normalise: NormaliseRoleKeys},
-	}
 }
 
 // AutoAccount is one new person a module may give an account to.

@@ -114,7 +114,7 @@ func groupValues(document Document, prefix string, defaults map[string]string) m
 // TokenStylesheet emits validated declarations under the generated token
 // selectors, preserving system theme, density, reduced motion and forced colours.
 func TokenStylesheet(raw string) (string, error) {
-	canonical, err := Normalise(raw)
+	canonical, err := normalise(raw)
 	if err != nil {
 		return "", err
 	}

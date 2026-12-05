@@ -54,6 +54,100 @@ func TestMustHelperCalledAfterBootStillReportsPanic(t *testing.T) {
 	assertRuleFinding(t, a, "D-5", true)
 }
 
+func TestMechanismBootPanicReachability(t *testing.T) {
+	provider := `package providers
+import "github.com/goravel/framework/contracts/foundation"
+type CoreProvider struct{}
+func (*CoreProvider) Register(foundation.Application) {}
+`
+	cases := []struct {
+		name  string
+		files map[string]string
+		want  bool
+	}{
+		{"provider boot", map[string]string{"providers/provider.go": provider + `
+func (*CoreProvider) Boot(foundation.Application) { mustValue() }
+func mustValue() { panic("bad") }
+`}, false},
+		{"provider with value register", map[string]string{"providers/provider.go": `package providers
+import "github.com/goravel/framework/contracts/foundation"
+type CoreProvider struct{}
+func (CoreProvider) Register(foundation.Application) {}
+func (*CoreProvider) Boot(foundation.Application) { mustValue() }
+func mustValue() { panic("bad") }
+`}, false},
+		{"bootstrap boot", map[string]string{"bootstrap/app.go": `package bootstrap
+func Boot() { mustValue() }
+func mustValue() { panic("bad") }
+`}, false},
+		{"runtime calls provider boot", map[string]string{"providers/provider.go": provider + `
+func (p *CoreProvider) Handle() { p.Boot(nil) }
+func (*CoreProvider) Boot(foundation.Application) { mustValue() }
+func mustValue() { panic("bad") }
+`}, true},
+		{"runtime calls bootstrap boot", map[string]string{
+			"bootstrap/app.go": `package bootstrap
+func Boot() { mustValue() }
+func mustValue() { panic("bad") }
+`,
+			"http/handler.go": `package http
+import "github.com/gorazana/core/bootstrap"
+func Handle() { bootstrap.Boot() }
+`,
+		}, true},
+		{"indirect method chain", map[string]string{"providers/provider.go": provider + `
+func (p *CoreProvider) Handle() { p.prepare() }
+func (p *CoreProvider) prepare() { p.Boot(nil) }
+func (p *CoreProvider) Boot(foundation.Application) { p.validate() }
+func (p *CoreProvider) validate() { p.mustValue() }
+func (*CoreProvider) mustValue() { panic("bad") }
+`}, true},
+		{"boot method helper", map[string]string{"providers/provider.go": provider + `
+func (p *CoreProvider) Boot(foundation.Application) { p.mustValue() }
+func (*CoreProvider) mustValue() { panic("bad") }
+`}, false},
+		{"other receiver stays separate", map[string]string{"providers/provider.go": provider + `
+func (p *CoreProvider) Boot(foundation.Application) { p.mustValue() }
+func (*CoreProvider) mustValue() { panic("bad") }
+type Handler struct{}
+func (p *Handler) Handle() { p.mustValue() }
+func (*Handler) mustValue() {}
+`}, false},
+		{"ordinary boot function", map[string]string{"providers/provider.go": `package providers
+func Boot() { mustValue() }
+func mustValue() { panic("bad") }
+`}, true},
+		{"boot method without provider contract", map[string]string{"providers/provider.go": `package providers
+type Worker struct{}
+func (*Worker) Register() {}
+func (*Worker) Boot() { mustValue() }
+func mustValue() { panic("bad") }
+`}, true},
+		{"provider-shaped local application", map[string]string{"providers/provider.go": `package providers
+type Application interface{}
+type Worker struct{}
+func (*Worker) Register(Application) {}
+func (*Worker) Boot(Application) { mustValue() }
+func mustValue() { panic("bad") }
+`}, true},
+		{"other boot prefix", map[string]string{"providers/provider.go": provider + `
+func (*CoreProvider) Boot(foundation.Application) {}
+func (*CoreProvider) BootRequest() { mustValue() }
+func mustValue() { panic("bad") }
+`}, true},
+		{"provider panic requires must helper", map[string]string{"providers/provider.go": provider + `
+func (*CoreProvider) Boot(foundation.Application) { panic("bad") }
+`}, true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			a := parseFixture(t, tc.files, true)
+			a.checkMechanisms()
+			assertRuleFinding(t, a, "D-5", tc.want)
+		})
+	}
+}
+
 func TestEventWritesThroughORMAndNilTransactionsAreRejected(t *testing.T) {
 	a := parseFixture(t, map[string]string{"database/event.go": "package database\nimport \"github.com/goravel/framework/facades\"\nfunc Write() { facades.Orm().Query().Table(\"core_events\").Create(nil) }"}, true)
 	a.checkMechanisms()

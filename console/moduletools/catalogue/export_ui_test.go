@@ -1,51 +1,51 @@
 package catalogue
 
 import (
+	"bytes"
 	"encoding/json"
 	"reflect"
 	"strings"
 	"testing"
 
-	"github.com/gorazana/core/module"
+	"github.com/gorazana/core/module/manifest"
 )
 
-func TestUIExportPreservesLiveParityAndIsIndependentOfDescriptor(t *testing.T) {
+func TestUISavedAndLiveDeclarationsKeepIndependentSpecialPageLists(t *testing.T) {
 	for _, ui := range []map[string][]string{nil, {}, {"react": {}}, {"react": {"Designer", "admin/ReportBuilder"}, "vue": {}}} {
-		s := exportFixture("alpha")
-		s.Metadata.UI = ui
-		manifests, err := BuildManifests([]module.ModuleSnapshot{s}, nil)
+		descriptor, err := manifest.Decode(strings.NewReader(payrollManifest))
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !reflect.DeepEqual(manifests[0].UI, ui) {
-			t.Fatalf("UI export = %#v, want %#v", manifests[0].UI, ui)
-		}
-		raw, err := json.Marshal(manifests[0])
+		descriptor.UI.Special = ui
+		wire, err := json.Marshal(descriptor)
 		if err != nil {
 			t.Fatal(err)
 		}
-		saved, err := DecodeManifest(strings.NewReader(string(raw)))
+		saved, err := manifest.Decode(bytes.NewReader(wire))
 		if err != nil {
 			t.Fatal(err)
 		}
-		live, err := DecodeDescriptions(strings.NewReader("[" + string(raw) + "]"))
-		if err != nil {
-			t.Fatal(err)
+		live, err := DecodeDescriptions(strings.NewReader("[" + string(wire) + "]"))
+		if err != nil || len(live) != 1 || !reflect.DeepEqual(live[0].UI.Special, ui) {
+			t.Fatalf("live pages = %#v, want %#v: %v", live, ui, err)
 		}
-		result := compareLive([]InventoryEntry{{Key: "alpha", Path: "modules/records/alpha", Manifest: &saved}}, live)
-		if result.State != "passed" {
-			t.Fatalf("saved UI drifted from live export: %#v", result)
+		entries := []InventoryEntry{{Key: saved.Key, Path: "modules/payroll", Manifest: &saved}}
+		if result := compareLive(entries, live); result.State != "passed" {
+			t.Fatalf("saved special pages drifted from live: %#v", result)
 		}
 		if ui != nil {
-			manifests[0].UI["another"] = []string{}
-			if _, present := ui["another"]; present {
-				t.Fatal("export shares UI map with descriptor")
+			live[0].UI.Special["another"] = []string{}
+			if _, present := saved.UI.Special["another"]; present {
+				t.Fatal("saved and live readers share a UI map")
+			}
+			if result := compareLive(entries, live); result.State != "failed" || len(result.Diagnostics) != 1 || result.Diagnostics[0].Code != "live.drift" {
+				t.Fatalf("changed live UI was not diagnosed: %+v", result)
 			}
 		}
 		if len(ui["react"]) > 0 {
-			manifests[0].UI["react"][0] = "Changed"
-			if ui["react"][0] != "Designer" {
-				t.Fatal("export shares special-page slice with descriptor")
+			live[0].UI.Special["react"][0] = "Changed"
+			if saved.UI.Special["react"][0] != "Designer" || ui["react"][0] != "Designer" {
+				t.Fatal("live reader shares the saved descriptor's special-page slice")
 			}
 		}
 	}

@@ -9,6 +9,7 @@ func TestSettingsBoundaryAllowsApprovedPayloads(t *testing.T) {
 type Definition struct { Default any; Validate func(value ` + payload + `) error }
 type Value struct { JSON []byte; Level string; Secret bool }
 func (v Value) Decode(into ` + payload + `) error { return nil }
+func Length(min, max int) func(value ` + payload + `) error { return nil }
 `}, true)
 			a.checkPorts()
 			assertExtensionBoundaryFindings(t, a)
@@ -51,6 +52,21 @@ func TestSettingsBoundaryRejectsOtherUntypedShapes(t *testing.T) {
 		{"decode named error", `type Failure interface{ Error() string }; type Value struct{}; func (Value) Decode(any) Failure { return nil }`, "Value.Decode"},
 		{"decode shadowed any", `type any map[string]interface{}; type Value struct{}; func (Value) Decode(any) error { return nil }`, "Value.Decode"},
 		{"decode shadowed error", `type error interface{ Extra(any) }; type Value struct{}; func (Value) Decode(any) error { return nil }`, "Value.Decode"},
+		{"length method", `type Bounds struct{}; func (Bounds) Length(int, int) func(any) error { return nil }`, "Bounds.Length"},
+		{"length generic", `func Length[T any](int, int) func(any) error { return nil }`, "Length"},
+		{"length missing argument", `func Length(int) func(any) error { return nil }`, "Length"},
+		{"length extra argument", `func Length(int, int, int) func(any) error { return nil }`, "Length"},
+		{"length wrong argument", `func Length(int64, int) func(any) error { return nil }`, "Length"},
+		{"length named argument", `type Bound int; func Length(Bound, Bound) func(any) error { return nil }`, "Length"},
+		{"length variadic", `func Length(...int) func(any) error { return nil }`, "Length"},
+		{"length named callback", `type Validator func(any) error; func Length(int, int) Validator { return nil }`, "Length"},
+		{"length variadic callback", `func Length(int, int) func(...any) error { return nil }`, "Length"},
+		{"length callback collection", `func Length(int, int) func([]any) error { return nil }`, "Length"},
+		{"length extra result", `func Length(int, int) (func(any) error, error) { return nil, nil }`, "Length"},
+		{"length named error", `type Failure interface { Error() string }; func Length(int, int) func(any) Failure { return nil }`, "Length"},
+		{"length shadowed any", `type any map[string]interface{}; func Length(int, int) func(any) error { return nil }`, "Length"},
+		{"length shadowed error", `type error interface { Extra(any) }; func Length(int, int) func(any) error { return nil }`, "Length"},
+		{"length wrong name", `func Bounds(int, int) func(any) error { return nil }`, "Bounds"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -66,12 +82,13 @@ func TestSettingsBoundaryRequiresCanonicalPackage(t *testing.T) {
 type Definition struct { Validate func(any) error }
 type Value struct{}
 func (Value) Decode(any) error { return nil }
+func Length(int, int) func(any) error { return nil }
 `
 	for _, dir := range []string{"contracts/other", "contracts/settings/nested", "kernel/settings"} {
 		t.Run(dir, func(t *testing.T) {
 			a := parseFixture(t, map[string]string{dir + "/value.go": declarations}, true)
 			a.checkPorts()
-			assertExtensionBoundaryFindings(t, a, "Definition", "Value.Decode")
+			assertExtensionBoundaryFindings(t, a, "Definition", "Value.Decode", "Length")
 		})
 	}
 }

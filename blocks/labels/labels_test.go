@@ -21,6 +21,9 @@ func TestKeys(t *testing.T) {
 }
 
 func TestParseAndCanonicalText(t *testing.T) {
+	if got, err := Normalise("fr: Payeur | Payeurs; en: Fee payer | Fee payers"); err != nil || got != "en: Fee payer | Fee payers; fr: Payeur | Payeurs" {
+		t.Fatalf("Normalise = %q %v", got, err)
+	}
 	value, err := Parse(" fr: Élève | Élèves ;\n en:  Pupil|Pupils ")
 	if err != nil {
 		t.Fatal(err)

@@ -21,7 +21,7 @@ type benchLinks struct {
 
 func (j *benchLinks) install(app string, p localPackage) error {
 	modules := filepath.Join(app, "modules")
-	group := filepath.Join(modules, p.Group)
+	group := filepath.Join(modules, p.localGroup)
 	for _, dir := range []string{modules, group} {
 		info, err := os.Lstat(dir)
 		if os.IsNotExist(err) {

@@ -237,7 +237,7 @@ describe('Accessibility audit (S1-10)', () => {
   })
 
   it('Help page has zero serious or critical a11y violations', async () => {
-    const { container } = render(<Help />)
+    const { container } = render(<Help items={[]} />)
     await checkA11y(container)
   })
 
