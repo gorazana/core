@@ -6,6 +6,7 @@ import (
 	"reflect"
 
 	"github.com/gorazana/core/console/moduletools/catalogue"
+	"github.com/gorazana/core/database/inspection"
 	"github.com/gorazana/core/kernel/errs"
 	"github.com/gorazana/core/module"
 )
@@ -57,7 +58,7 @@ func storeInspectorFor(modules []module.Module) (inspector module.StoreInspector
 		selected = factory
 	}
 	if selected == nil {
-		return catalogue.SingleStoreInspector("."), nil
+		return inspection.Default(), nil
 	}
 	inspector, err = selected.StoreInspector()
 	if err != nil {

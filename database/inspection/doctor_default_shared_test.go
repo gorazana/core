@@ -1,4 +1,4 @@
-package catalogue
+package inspection
 
 import (
 	"context"
@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gorazana/core/facades"
+	"github.com/goravel/framework/facades"
 	"github.com/gorazana/core/kernel/errs"
 	"github.com/gorazana/core/module"
 )
@@ -45,7 +45,7 @@ INSERT INTO app_migrations VALUES ('wrong_default');
 		},
 	}
 	before := singleStoreAcceptanceSnapshot(t, root)
-	got, err := singleStoreAcceptanceInspect(t, SingleStoreInspector(root), t.Context(), request)
+	got, err := singleStoreAcceptanceInspect(t, newSingleStoreInspector(root), t.Context(), request)
 	if err != nil {
 		t.Fatalf("shared inspection failed: %v", err)
 	}
@@ -83,7 +83,7 @@ func TestSingleStoreSharedScopedOnlyRequests(t *testing.T) {
 				t.Fatal(err)
 			}
 			singleStoreTestSQLiteConfiguration(t, "database.sqlite")
-			got, err := singleStoreAcceptanceInspect(t, SingleStoreInspector(root), t.Context(), test.request)
+			got, err := singleStoreAcceptanceInspect(t, newSingleStoreInspector(root), t.Context(), test.request)
 			if err != nil || len(got) != 1 {
 				t.Fatalf("scoped-only request must produce only its shared observation: %#v, %v", got, err)
 			}
@@ -113,7 +113,7 @@ func TestSingleStoreSharedAbsentHistoryMeansNoRecordedMigrations(t *testing.T) {
 	singleStoreTestDatabase(t, filepath.Join(root, "database.sqlite"))
 	singleStoreTestSQLiteConfiguration(t, "database.sqlite")
 	before := singleStoreAcceptanceSnapshot(t, root)
-	got, err := SingleStoreInspector(root).InspectTables(t.Context(), module.TableRequest{
+	got, err := newSingleStoreInspector(root).InspectTables(t.Context(), module.TableRequest{
 		Installation: []string{"sample_items"}, Scoped: []string{"sample_items", "missing_rows"}, ScopedMigrations: []string{"never_recorded"},
 	})
 	if err != nil {
@@ -137,7 +137,7 @@ func TestSingleStoreSharedHistoryFailureInvalidatesBothObservations(t *testing.T
 	}
 	singleStoreTestSQLiteConfiguration(t, "database.sqlite")
 	before := singleStoreAcceptanceSnapshot(t, root)
-	got, err := SingleStoreInspector(root).InspectTables(t.Context(), module.TableRequest{
+	got, err := newSingleStoreInspector(root).InspectTables(t.Context(), module.TableRequest{
 		Installation: []string{"sample_items"}, Scoped: []string{"sample_items", "missing_rows"}, ScopedMigrations: []string{"recorded"},
 	})
 	if err != nil {
@@ -150,7 +150,7 @@ func TestSingleStoreSharedHistoryFailureInvalidatesBothObservations(t *testing.T
 	}
 	singleStoreAcceptanceUnchanged(t, root, before)
 	// Table-only inspection does not depend on a history it was not asked to read.
-	got, err = SingleStoreInspector(root).InspectTables(t.Context(), module.TableRequest{Scoped: []string{"sample_items"}})
+	got, err = newSingleStoreInspector(root).InspectTables(t.Context(), module.TableRequest{Scoped: []string{"sample_items"}})
 	if err != nil || len(got) != 1 || got[0].Err != nil || !slices.Equal(got[0].Present, []string{"sample_items"}) {
 		t.Fatalf("unrequested malformed history blocked table observation: %#v, %v", got, err)
 	}
@@ -170,7 +170,7 @@ func TestSingleStoreSharedUnreadableDatabaseHasNoAbsenceClaims(t *testing.T) {
 			}
 			singleStoreTestSQLiteConfiguration(t, file)
 			before := singleStoreAcceptanceSnapshot(t, root)
-			got, err := SingleStoreInspector(root).InspectTables(t.Context(), module.TableRequest{
+			got, err := newSingleStoreInspector(root).InspectTables(t.Context(), module.TableRequest{
 				Installation: []string{"installation_rows"}, Scoped: []string{"scoped_rows"}, ScopedMigrations: []string{"recorded"},
 			})
 			if err != nil {
@@ -199,7 +199,7 @@ func TestSingleStoreSharedCancellationInvalidatesBothObservations(t *testing.T) 
 	defer cancel()
 	timer := time.AfterFunc(50*time.Millisecond, cancel)
 	defer timer.Stop()
-	got, err := SingleStoreInspector(root).InspectTables(ctx, module.TableRequest{
+	got, err := newSingleStoreInspector(root).InspectTables(ctx, module.TableRequest{
 		Installation: []string{"sample_items"}, Scoped: []string{"sample_items"}, ScopedMigrations: []string{"recorded"},
 	})
 	if !errors.Is(err, context.Canceled) {
@@ -238,7 +238,7 @@ func TestSingleStoreSharedRejectsUnsupportedHistoryConfiguration(t *testing.T) {
 			})
 			facades.Config().Add("database.migrations", map[string]any{"table": test.table})
 			before := singleStoreAcceptanceSnapshot(t, root)
-			got, err := SingleStoreInspector(root).InspectTables(t.Context(), module.TableRequest{
+			got, err := newSingleStoreInspector(root).InspectTables(t.Context(), module.TableRequest{
 				Installation: []string{"sample_items"}, Scoped: []string{"sample_items"}, ScopedMigrations: []string{"recorded"},
 			})
 			if err != nil {

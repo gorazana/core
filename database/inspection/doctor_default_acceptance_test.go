@@ -1,4 +1,4 @@
-package catalogue
+package inspection
 
 import (
 	"context"
@@ -27,7 +27,7 @@ func TestSingleStoreAcceptanceConstructionDefersConfiguration(t *testing.T) {
 	t.Setenv("DB_CONNECTION", "invalid-before-construction")
 	t.Setenv("DB_DATABASE", "must-not-be-created.sqlite")
 	before := singleStoreAcceptanceSnapshot(t, parent)
-	inspector := SingleStoreInspector(root)
+	inspector := newSingleStoreInspector(root)
 	if inspector == nil {
 		t.Fatal("construction did not return an inspector")
 	}
@@ -68,7 +68,7 @@ func TestSingleStoreAcceptanceMissingDatabaseAndParentRemainAbsent(t *testing.T)
 	database := filepath.Join(root, "uncreated", "nested", "private-database.sqlite")
 	singleStoreTestSQLiteConfiguration(t, database)
 	before := singleStoreAcceptanceSnapshot(t, root)
-	observations, err := singleStoreAcceptanceInspect(t, SingleStoreInspector(root), t.Context(), module.TableRequest{Installation: []string{"expected_rows"}})
+	observations, err := singleStoreAcceptanceInspect(t, newSingleStoreInspector(root), t.Context(), module.TableRequest{Installation: []string{"expected_rows"}})
 	if err != nil {
 		t.Fatalf("one absent store should be a per-store observation: %v", err)
 	}
@@ -111,7 +111,7 @@ PRAGMA user_version=17;
 	const statementName = "present_rows'; DROP TABLE present_rows; --"
 	const predicateName = "present_rows' OR 1=1 --"
 	req := module.TableRequest{Installation: []string{"semi;colon", "absent_rows", statementName, "present_rows", "Present_rows", "present", `odd"name`, predicateName}}
-	observations, err := singleStoreAcceptanceInspect(t, SingleStoreInspector(root), t.Context(), req)
+	observations, err := singleStoreAcceptanceInspect(t, newSingleStoreInspector(root), t.Context(), req)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -162,7 +162,7 @@ func TestSingleStoreAcceptanceInvalidRequestDoesNotInspectAStore(t *testing.T) {
 			// request validation must still win before store discovery begins.
 			singleStoreTestConfiguration(t, "unavailable", nil)
 			before := singleStoreAcceptanceSnapshot(t, root)
-			observations, err := singleStoreAcceptanceInspect(t, SingleStoreInspector(root), t.Context(), module.TableRequest{Installation: tc.tables})
+			observations, err := singleStoreAcceptanceInspect(t, newSingleStoreInspector(root), t.Context(), module.TableRequest{Installation: tc.tables})
 			var typed *errs.Error
 			if !errors.As(err, &typed) || typed.Kind != errs.Invalid || len(observations) != 0 {
 				t.Fatalf("invalid request = %#v, %v; want a typed Invalid method error without observations", observations, err)
@@ -191,7 +191,7 @@ func TestSingleStoreAcceptanceCancellationPreservesErrorIdentity(t *testing.T) {
 			}
 			cancel()
 			before := singleStoreAcceptanceSnapshot(t, root)
-			observations, err := singleStoreAcceptanceInspect(t, SingleStoreInspector(root), ctx, module.TableRequest{Installation: []string{"rows"}})
+			observations, err := singleStoreAcceptanceInspect(t, newSingleStoreInspector(root), ctx, module.TableRequest{Installation: []string{"rows"}})
 			if !errors.Is(err, want) || len(observations) != 0 {
 				t.Fatalf("cancellation = %#v, %v; want errors.Is(..., %v) and no observations", observations, err, want)
 			}
@@ -216,7 +216,7 @@ func TestSingleStoreAcceptanceRedactsUninspectableStores(t *testing.T) {
 			}
 			singleStoreTestConfiguration(t, tc.connection, map[string]any{"diagnostic_driver": tc.connection, "database": database, "prefix": ""})
 			before := singleStoreAcceptanceSnapshot(t, root)
-			observations, err := singleStoreAcceptanceInspect(t, SingleStoreInspector(root), t.Context(), module.TableRequest{Installation: []string{"requested_rows"}})
+			observations, err := singleStoreAcceptanceInspect(t, newSingleStoreInspector(root), t.Context(), module.TableRequest{Installation: []string{"requested_rows"}})
 			if err != nil {
 				t.Fatalf("store failure escaped the per-store observation: %v", err)
 			}

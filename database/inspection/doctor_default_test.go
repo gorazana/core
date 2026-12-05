@@ -1,4 +1,4 @@
-package catalogue
+package inspection
 
 import (
 	"bytes"
@@ -59,7 +59,7 @@ func TestSingleStoreDefaultReadsConfiguredProfileWithoutChangingInputs(t *testin
 	}
 	request := module.TableRequest{Installation: []string{"sample_view", "missing_items", "sample_items"}}
 	input := append([]string(nil), request.Installation...)
-	result, err := SingleStoreInspector(root).InspectTables(t.Context(), request)
+	result, err := newSingleStoreInspector(root).InspectTables(t.Context(), request)
 	if err != nil || len(result) != 1 || result[0].Err != nil || result[0].Connection != "sqlite" || result[0].Scope != module.InstallationStore || result[0].Placement != "installation" || result[0].Tenant != 0 {
 		t.Fatalf("inspection = %#v, %v", result, err)
 	}
@@ -84,7 +84,7 @@ func TestSingleStoreDefaultKeepsConfiguredProfileDespiteEnvironment(t *testing.T
 	root := t.TempDir()
 	singleStoreTestDatabase(t, filepath.Join(root, "storage", "database.sqlite"))
 	singleStoreTestSQLiteConfiguration(t, "storage/database.sqlite")
-	inspector := SingleStoreInspector(root)
+	inspector := newSingleStoreInspector(root)
 	request := module.TableRequest{Installation: []string{"sample_items"}}
 	result, err := inspector.InspectTables(t.Context(), request)
 	if err != nil || len(result) != 1 || result[0].Err != nil || !reflect.DeepEqual(result[0].Present, request.Installation) {
@@ -114,7 +114,7 @@ func TestSingleStoreDefaultCancelledSQLiteWaitIsIncomplete(t *testing.T) {
 	defer cancel()
 	timer := time.AfterFunc(50*time.Millisecond, cancel)
 	defer timer.Stop()
-	result, err := SingleStoreInspector(root).InspectTables(ctx, module.TableRequest{Installation: []string{"sample_items"}})
+	result, err := newSingleStoreInspector(root).InspectTables(ctx, module.TableRequest{Installation: []string{"sample_items"}})
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("cancellation identity lost: %#v, %v", result, err)
 	}
@@ -134,7 +134,7 @@ func TestSingleStoreDefaultMalformedConfigurationIsSanitized(t *testing.T) {
 			}
 			profile[field] = "synthetic-password\x00invalid"
 			singleStoreTestConfiguration(t, "postgres", profile)
-			result, err := SingleStoreInspector(t.TempDir()).InspectTables(t.Context(), module.TableRequest{Installation: []string{"sample_items"}})
+			result, err := newSingleStoreInspector(t.TempDir()).InspectTables(t.Context(), module.TableRequest{Installation: []string{"sample_items"}})
 			if err != nil || len(result) != 1 || result[0].Err == nil || result[0].Err.Kind != errs.Invalid || errors.Unwrap(result[0].Err) != nil || strings.Contains(result[0].Err.Error(), "synthetic") {
 				t.Fatalf("unsafe configuration error: %#v, %v", result, err)
 			}

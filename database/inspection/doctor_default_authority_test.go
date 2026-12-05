@@ -1,11 +1,11 @@
-package catalogue
+package inspection
 
 import (
 	"path/filepath"
 	"reflect"
 	"testing"
 
-	"github.com/gorazana/core/facades"
+	"github.com/goravel/framework/facades"
 	"github.com/gorazana/core/module"
 )
 
@@ -14,7 +14,7 @@ func TestSingleStoreUsesActualDefaultConnection(t *testing.T) {
 	root := t.TempDir()
 	singleStoreAcceptanceSQLite(t, filepath.Join(root, "storage", "database.sqlite"), `CREATE TABLE unrelated_rows (id INTEGER);`)
 	singleStoreAcceptanceSQLite(t, filepath.Join(root, "configured.sqlite"), `CREATE TABLE app_expected_rows (id INTEGER);`)
-	inspector := SingleStoreInspector(root)
+	inspector := newSingleStoreInspector(root)
 	cfg := facades.Config()
 	previous := cfg.Get("database")
 	t.Cleanup(func() { cfg.Add("database", previous) })
@@ -49,7 +49,7 @@ func TestSingleStoreUnavailableProfileDoesNotInspectEnvironmentFallback(t *testi
 			previous := cfg.Get("database")
 			t.Cleanup(func() { cfg.Add("database", previous) })
 			cfg.Add("database", map[string]any{"default": "primary", "connections": map[string]any{"primary": profile}})
-			got, err := SingleStoreInspector(root).InspectTables(t.Context(), module.TableRequest{Installation: []string{"expected_rows"}})
+			got, err := newSingleStoreInspector(root).InspectTables(t.Context(), module.TableRequest{Installation: []string{"expected_rows"}})
 			if err != nil || len(got) != 1 || got[0].Connection != "primary" || got[0].Err == nil || len(got[0].Present)+len(got[0].Missing)+len(got[0].Recorded) != 0 {
 				t.Fatalf("unavailable configured store acquired fallback presence/absence evidence: %#v, %v", got, err)
 			}

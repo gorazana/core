@@ -8,9 +8,7 @@ import (
 	"fmt"
 	"io"
 	"reflect"
-	"regexp"
 	"strings"
-	"unicode"
 
 	"github.com/gorazana/core/kernel/errs"
 	"github.com/gorazana/core/kernel/scope"
@@ -55,7 +53,7 @@ func ReadDatabaseDoctorRequest(reader io.Reader) (module.TableRequest, error) {
 	if err := decodeDatabaseDoctorDocument(reader, &request); err != nil {
 		return module.TableRequest{}, err
 	}
-	if !validDoctorNames(request.Installation) || !validDoctorNames(request.Scoped) || !validDoctorNames(request.ScopedMigrations) {
+	if !module.ValidInspectionNames(request.Installation) || !module.ValidInspectionNames(request.Scoped) || !module.ValidInspectionNames(request.ScopedMigrations) {
 		return module.TableRequest{}, errors.New("database diagnostic request has invalid table or migration names")
 	}
 	return module.TableRequest{Installation: request.Installation, Scoped: request.Scoped, ScopedMigrations: request.ScopedMigrations}, nil
@@ -157,13 +155,11 @@ func doctorObservations(results []module.TableObservation) ([]databaseDoctorObse
 	return observations, nil
 }
 
-var doctorConnectionName = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_-]*$`)
-
 func validateDoctorObservations(observations []databaseDoctorObservation) error {
 	invalid := errors.New("database diagnostic observations violate the inspection contract")
 	seen := map[string]bool{}
 	for _, observation := range observations {
-		if !doctorConnectionName.MatchString(observation.Connection) && !(observation.Error != "" && observation.Connection == "<invalid>") {
+		if !module.ValidInspectionConnectionName(observation.Connection) && !(observation.Error != "" && observation.Connection == "<invalid>") {
 			return invalid
 		}
 		switch observation.Scope {
@@ -187,7 +183,7 @@ func validateDoctorObservations(observations []databaseDoctorObservation) error 
 		default:
 			return invalid
 		}
-		if !validDoctorNames(observation.Present) || !validDoctorNames(observation.Missing) || !validDoctorNames(observation.Recorded) ||
+		if !module.ValidInspectionNames(observation.Present) || !module.ValidInspectionNames(observation.Missing) || !module.ValidInspectionNames(observation.Recorded) ||
 			observation.Error != "" && len(observation.Present)+len(observation.Missing)+len(observation.Recorded) != 0 ||
 			observation.Scope == "installation" && len(observation.Recorded) != 0 {
 			return invalid
@@ -208,17 +204,6 @@ func validateDoctorObservations(observations []databaseDoctorObservation) error 
 		seen[identity] = true
 	}
 	return nil
-}
-
-func validDoctorNames(names []string) bool {
-	seen := map[string]bool{}
-	for _, name := range names {
-		if name == "" || strings.TrimSpace(name) != name || strings.IndexFunc(name, unicode.IsControl) >= 0 || seen[name] {
-			return false
-		}
-		seen[name] = true
-	}
-	return true
 }
 
 func doctorErrorMessage(err error) string {

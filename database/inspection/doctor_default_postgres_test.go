@@ -1,4 +1,4 @@
-package catalogue
+package inspection
 
 import (
 	"context"
@@ -40,7 +40,7 @@ func TestSingleStorePostgresAcceptance(t *testing.T) {
 	// Keep this fixture away from the operator's ambient credential file.
 	t.Setenv("PGPASSFILE", filepath.Join(t.TempDir(), "unused.pgpass"))
 	fixture := singleStorePostgresAcceptanceDatabase(t, endpoint)
-	inspector := SingleStoreInspector(t.TempDir())
+	inspector := newSingleStoreInspector(t.TempDir())
 	before := singleStorePostgresAcceptanceSnapshot(t, fixture.conn, fixture.schemas)
 	const literal = `literal"; DROP TABLE kept_rows; --`
 	const absent = `absent' OR true; --`

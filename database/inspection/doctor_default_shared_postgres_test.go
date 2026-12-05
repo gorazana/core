@@ -1,4 +1,4 @@
-package catalogue
+package inspection
 
 import (
 	"encoding/json"
@@ -16,7 +16,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gorazana/core/facades"
+	"github.com/goravel/framework/facades"
 	"github.com/gorazana/core/kernel/errs"
 	"github.com/gorazana/core/module"
 	"github.com/jackc/pgx/v5"
@@ -61,7 +61,7 @@ func TestSingleStoreSharedPostgres(t *testing.T) {
 				Scoped:           []string{"scoped_rows", "common_rows", "missing_scoped"},
 				ScopedMigrations: []string{singleStoreSharedPostgresSignature, "recorded_migration", "MixedCase", "absent_migration"},
 			}
-			observations, err := singleStoreAcceptanceInspect(t, SingleStoreInspector(t.TempDir()), t.Context(), request)
+			observations, err := singleStoreAcceptanceInspect(t, newSingleStoreInspector(t.TempDir()), t.Context(), request)
 			probe.stop()
 			if err != nil {
 				t.Fatalf("single physical PostgreSQL store rejected the mixed request: %v", err)

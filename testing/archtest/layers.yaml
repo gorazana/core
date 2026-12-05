@@ -11,6 +11,7 @@ packages:
   module: 2
   subjects: 3
   database: 3
+  database/inspection: 3
   events: 3
   jobs: 3
   data: 3
@@ -59,6 +60,7 @@ peers:
   kernel/subject: [kernel/errs, kernel/scope, kernel/extension]
   blocks/fields: [blocks/rules]
   module: [module/manifest]
+  database/inspection: [database]   # shared synchronised profile reader; never the reverse (ADR-22 R31.4)
   console: [console/moduletools/purge, http/pipeline]
   uihttp: [http/pipeline]
   # until step 20 (workspace is deleted):

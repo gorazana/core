@@ -1,4 +1,4 @@
-package catalogue
+package inspection
 
 import (
 	"context"
@@ -9,10 +9,14 @@ import (
 	"github.com/gorazana/core/module"
 )
 
-// SingleStoreInspector constructs the default inspector for an application with
-// no store owner. Construction only retains root; configuration and read-only
-// database access happen when InspectTables is called, without application boot.
-func SingleStoreInspector(root string) module.StoreInspector {
+// Default constructs the inspector for an application with no store owner.
+// Construction is passive; configuration and read-only database access happen
+// only when InspectTables is called.
+func Default() module.StoreInspector {
+	return newSingleStoreInspector(".")
+}
+
+func newSingleStoreInspector(root string) module.StoreInspector {
 	return singleStoreInspector{root: root}
 }
 
@@ -22,7 +26,7 @@ func (s singleStoreInspector) InspectTables(ctx context.Context, request module.
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	if !validDoctorNames(request.Installation) || !validDoctorNames(request.Scoped) || !validDoctorNames(request.ScopedMigrations) {
+	if !module.ValidInspectionNames(request.Installation) || !module.ValidInspectionNames(request.Scoped) || !module.ValidInspectionNames(request.ScopedMigrations) {
 		return nil, errs.New(errs.Invalid, "core.module.inspection_request", "")
 	}
 	if len(request.Installation)+len(request.Scoped)+len(request.ScopedMigrations) == 0 {
@@ -41,7 +45,7 @@ func (s singleStoreInspector) InspectTables(ctx context.Context, request module.
 	}
 	for index := range observations {
 		observations[index].Connection = "<invalid>"
-		if doctorConnectionName.MatchString(settings.connection) {
+		if module.ValidInspectionConnectionName(settings.connection) {
 			observations[index].Connection = settings.connection
 		}
 		observations[index].Err = configErr

@@ -1,4 +1,4 @@
-package catalogue
+package inspection
 
 import (
 	"context"
@@ -11,9 +11,9 @@ import (
 
 	"github.com/goravel/framework/contracts/config"
 	"github.com/goravel/framework/contracts/foundation"
+	"github.com/goravel/framework/facades"
 	frameworkfoundation "github.com/goravel/framework/foundation"
 	sqliteconfig "github.com/goravel/sqlite/contracts"
-	"github.com/gorazana/core/facades"
 	"github.com/gorazana/core/kernel/errs"
 	"github.com/gorazana/core/module"
 	"github.com/jackc/pgx/v5"
@@ -52,7 +52,7 @@ func TestSingleStoreConstructionAndEarlyReturnsDoNotReadConfiguration(t *testing
 	parent := t.TempDir()
 	root := filepath.Join(parent, "absent-app")
 	before := singleStoreAcceptanceSnapshot(t, parent)
-	inspector := SingleStoreInspector(root)
+	inspector := newSingleStoreInspector(root)
 	if inspector == nil {
 		t.Fatal("constructor returned no inspector")
 	}
@@ -228,7 +228,7 @@ func TestSingleStoreRejectsAmbiguousOrMalformedConfiguredProfiles(t *testing.T) 
 			t.Setenv("DB_DATABASE", filepath.Join(root, "fallback.sqlite"))
 			singleStoreTestConfiguration(t, "primary", test.profile)
 			before := singleStoreAcceptanceSnapshot(t, root)
-			got, err := SingleStoreInspector(root).InspectTables(t.Context(), module.TableRequest{Installation: []string{"requested_rows"}})
+			got, err := newSingleStoreInspector(root).InspectTables(t.Context(), module.TableRequest{Installation: []string{"requested_rows"}})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -253,7 +253,7 @@ func TestSingleStoreRejectsMissingOrUnsafeConfiguredConnectionNames(t *testing.T
 			t.Setenv("DB_DATABASE", filepath.Join(root, "fallback.sqlite"))
 			singleStoreTestConfiguration(t, name, map[string]any{"diagnostic_driver": "sqlite", "database": "fallback.sqlite"})
 			before := singleStoreAcceptanceSnapshot(t, root)
-			got, err := SingleStoreInspector(root).InspectTables(t.Context(), module.TableRequest{Installation: []string{"requested_rows"}})
+			got, err := newSingleStoreInspector(root).InspectTables(t.Context(), module.TableRequest{Installation: []string{"requested_rows"}})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -273,7 +273,7 @@ func TestSingleStorePrefixIsLiteralAndObservationsStayLogical(t *testing.T) {
 	singleStoreTestConfiguration(t, "read_only-1", map[string]any{"diagnostic_driver": "sqlite", "database": "configured.sqlite", "prefix": prefix})
 	request := module.TableRequest{Installation: []string{"kept", "absent", `kept'; DROP TABLE kept; --`}}
 	before := singleStoreAcceptanceSnapshot(t, root)
-	got, err := singleStoreAcceptanceInspect(t, SingleStoreInspector(root), t.Context(), request)
+	got, err := singleStoreAcceptanceInspect(t, newSingleStoreInspector(root), t.Context(), request)
 	if err != nil {
 		t.Fatal(err)
 	}

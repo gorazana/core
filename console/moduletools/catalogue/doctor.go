@@ -76,7 +76,7 @@ func runDoctorWithInspector(ctx context.Context, inventory Inventory, options co
 		result.Database.Sources, result.Database.MigrationSources = sources, migrations
 		if len(request.Installation)+len(request.Scoped)+len(request.ScopedMigrations) != 0 {
 			var observations []module.TableObservation
-			if !validDoctorNames(request.Installation) || !validDoctorNames(request.Scoped) || !validDoctorNames(request.ScopedMigrations) {
+			if !module.ValidInspectionNames(request.Installation) || !module.ValidInspectionNames(request.Scoped) || !module.ValidInspectionNames(request.ScopedMigrations) {
 				inspectionErr = errors.New("retired table records contain invalid table names")
 			} else if inspect == nil {
 				inspectionErr = errors.New("the dedicated database inspector is unavailable")

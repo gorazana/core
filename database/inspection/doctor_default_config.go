@@ -1,4 +1,4 @@
-package catalogue
+package inspection
 
 import (
 	"fmt"
@@ -49,7 +49,7 @@ func singleStoreConfiguration(root string) (singleStoreSettings, *errs.Error) {
 	settings := singleStoreSettings{}
 	cfg := facades.Config()
 	name, ok := cfg.Get("database.default").(string)
-	if !ok || !doctorConnectionName.MatchString(name) {
+	if !ok || !module.ValidInspectionConnectionName(name) {
 		return settings, invalid
 	}
 	settings.connection = name
