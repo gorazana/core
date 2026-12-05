@@ -459,6 +459,13 @@ func (m *manager) captureMissing(w *workspace, keys []string) error {
 	return err
 }
 
+// generatedPackagePaths is the optional generated-output inventory shared by
+// package publication and coordinated Core upgrades. The load-test output
+// may be absent in a cleaned product; Watch records that absence as well.
+func generatedPackagePaths() []string {
+	return []string{"bootstrap/package_paths.generated.go", "tsconfig.json", "tygo.yaml", "tools/loadtest/catalogue/modules.generated.go"}
+}
+
 func (m *manager) change(action func(*workspace, *transaction) (bool, error)) (err error) {
 	lockPath := filepath.Join(m.root, ".gorazana-packages.lock")
 	handle, err := os.OpenFile(lockPath, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
@@ -489,9 +496,8 @@ func (m *manager) change(action func(*workspace, *transaction) (bool, error)) (e
 			err = fmt.Errorf("%w; source changes restored", err)
 		}
 	}()
-	for _, relative := range []string{"go.mod", "go.sum", "bootstrap/modules.go", "bootstrap/retired.go", "bootstrap/package_paths.generated.go", "modules.lock.json",
-		packageownership.Path, "tsconfig.json", "tygo.yaml", "core/resources", "public/build", "tools/loadtest/catalogue/modules.generated.go",
-		"gorazana.ui.lock.json", "ui/generated", "internal/uiassets/wire"} {
+	for _, relative := range append([]string{"go.mod", "go.sum", "bootstrap/modules.go", "bootstrap/retired.go", "modules.lock.json",
+		packageownership.Path, "core/resources", "public/build", "gorazana.ui.lock.json", "ui/generated", "internal/uiassets/wire"}, generatedPackagePaths()...) {
 		if err := tx.Watch(relative); err != nil {
 			return err
 		}

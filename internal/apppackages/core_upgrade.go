@@ -91,7 +91,7 @@ func (p *UpgradePublications) Apply(lock catalogue.Lock) (next catalogue.Lock, f
 			err = errors.Join(err, tx.Rollback(), tx.Close())
 		}
 	}()
-	for _, name := range []string{packageownership.Path, "bootstrap/package_paths.generated.go", "tsconfig.json", "tygo.yaml", "tools/loadtest/catalogue/modules.generated.go"} {
+	for _, name := range append([]string{packageownership.Path}, generatedPackagePaths()...) {
 		if err = tx.Watch(name); err != nil {
 			return lock, nil, err
 		}

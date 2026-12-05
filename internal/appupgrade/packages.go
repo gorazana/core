@@ -244,5 +244,5 @@ func verifyPackageRequirement(raw []byte, modulePath, version string) error {
 			return nil
 		}
 	}
-	return fmt.Errorf("Go did not retain chosen %s@%s", modulePath, version)
+	return fmt.Errorf("chosen Go requirement %s@%s was not retained", modulePath, version)
 }
