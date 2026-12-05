@@ -122,8 +122,8 @@ jobs:
       matrix:
         include:
           - package: defender
-            sha: 3c6878b3f2c91dbe96cadf746e0780f2f1bdbc5b
-            version: v0.4.1-0.20261205183235-3c6878b3f2c9
+            sha: e2ec378b4afec8db518c8003d65fc779594a9e03
+            version: v0.4.1-0.20261205191501-e2ec378b4afe
           - package: tenancy
             sha: 68492f4b4e113a1b86e2992b4517c3ba672faed8
             version: v0.4.1-0.20261205183443-68492f4b4e11
@@ -364,7 +364,7 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: gorazana/defender
-          ref: 3c6878b3f2c91dbe96cadf746e0780f2f1bdbc5b
+          ref: e2ec378b4afec8db518c8003d65fc779594a9e03
           token: ${{ env.GH_TOKEN || github.token }}
           path: .proof-sources/defender
           persist-credentials: false
