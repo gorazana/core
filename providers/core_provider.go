@@ -110,6 +110,12 @@ func mustCoreRoutes(app foundation.Application, router route.Router, sources map
 func (p *CoreProvider) Boot(app foundation.Application) {
 	mustRetainedData(app, p.retained)
 	corefilesystem.RequireDefault(app)
+	mustRegisterCorePermissions(app)
+}
+
+// mustRegisterCorePermissions reports a boot-only registration failure before
+// any application requests can use an incomplete Gate.
+func mustRegisterCorePermissions(app foundation.Application) {
 	if err := registerCorePermissions(app); err != nil {
 		panic(err)
 	}
