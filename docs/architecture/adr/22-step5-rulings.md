@@ -24,6 +24,7 @@ Implementing lanes: **B4** registry, runtime and the defender, tenancy and nativ
 | R25 | Generated output of a linked package | C3 |
 | R26 | G-2 inside one unreleased cohort | C3 |
 | R27 | Remaining ledger items | see each item |
+| R34 | Compiler-only fixtures boot like an application without `Boot`; applied module versions and the lifecycle runner | A4, C5, B5 |
 | R33 | Core's own permissions: catalogue rows, Gate abilities, existing Home grants | C5 (core), B5 (defender) |
 | R32 | Follow-up rulings: application-bound permission pruning, tenancy's workspace app key | C5 (core), B5 (defender, tenancy) |
 | R31 | The 53 layer findings of the step-5 candidate: peers, relocations, test-support layers, A-5 attribution | C4 |
@@ -691,6 +692,72 @@ Ledger 1 (ADR-21); 2 (R15); 11 (R14); 12 (R18); 13 (R16); 14 (R13); 15 (R22, R23
 
 ---
 
+## R34 — Follow-up rulings (questions from C5 and A4, PR #54)
+
+### R34.1 Bootstrap of a compiler-only fixture (comment 7443835424) — A4
+
+**Decision.** A fixture that needs a finalized registry uses the generated bootstrap's sequence and stops before `Boot`. Nothing else is supported; `Finalize` keeps requiring provider selection. Calling a descriptor's providers directly, as `rendererfixture.registeredApplication` does now, skips selection and is what fails.
+
+```go
+// rendererfixture (ui-react), non-test code
+func registeredApplication(app foundation.Application, cfg config.Config, input ui.Application) (ui.Application, error) {
+	descriptor := module.New(moduleManifest, fixtureProvider{input: input})
+	registry := module.NewRegistry(providers.Module(providers.Inputs{}), descriptor)
+	module.Bind(app, registry)
+	for _, provider := range registry.Providers(cfg) { // selection, Configure, log exclusions (ADR-21, R19, R20)
+		provider.Register(app) // Register only: no Boot, no router, no Gate
+	}
+	if err := registry.Finalize(); err != nil {
+		return ui.Application{}, err
+	}
+	// compiler inputs: the fixture's own contributions
+	input.Modules = ui.Pages.ByOwner(registry, "fixture")
+	// … Declarations.ByOwner(registry, "fixture"), RouteKeys.ByOwner(registry, "fixture")
+	return input, nil
+}
+```
+
+- The configuration is a parameter. Tests pass `testing/fakes.App(t)` and its configuration (ADR-19 decision 5); the fixture's production code does not import `core/testing` (P-7).
+- Core's providers are registered because Core is installed; they contribute Core's own items (for example `core.home.view`). The fixture's compiler input is its **own** contributions (`ByOwner`), not everything in the registry.
+- The isolation test keeps its meaning with exact assertions: the fixture's pages, permissions and route keys by owner `fixture` are exactly the expected ones; every contribution's owner is `fixture` or `core` (no third owner); the second application's registry stays empty; and the fixture registry's contributions are not visible from the second application.
+- Tests: the fixture finalizes without `core.module.invalid_provider`; removing the `Providers` call reproduces that error (negative control); the existing 13 pages, 4 permissions and 19 route keys are asserted by owner.
+
+### R34.2 Applied module versions and the lifecycle runner (comment 7443863224) — C5 (core), B5 (defender hook)
+
+**Decision.** The database records which module version has been applied, because the lock records sources and can run ahead of the database. One core table, one core command, run by the tooling after `migrate`.
+
+**Store.** Core installation migration creating:
+
+```text
+core_module_versions
+  module      string(32)  primary key   -- module key
+  version     string(64)                -- last version whose hooks completed
+  applied_at  timestamp
+```
+
+**Runner.** Artisan command `modules:apply`, in core's `console.Commands`, run in the booted application (hooks need the application's services):
+
+```text
+modules:apply [--installed=<key>,<key>…]
+```
+
+1. Run `CorePermissionSeeder` (R33.1).
+2. For each installed module in module order (R30), with `target = module.ParseVersion(manifest.version)` and `row` from `core_module_versions`:
+   - key listed in `--installed` (the tooling just added it): call `Installer.Install` if implemented, then record `target`;
+   - no row: `from = 0.0.0` (see below), then as for an older row;
+   - `row < target`: call `Upgrader.Upgrade(ctx, row, target)` if implemented, then record `target`;
+   - `row == target`: nothing;
+   - `row > target`: stop with `core.module.downgrade` (ADR-20 R3); nothing is called for this or later modules.
+3. Each module is recorded in its own statement, immediately after its hook succeeds. A hook that returns an error stops the command: that module's row is unchanged, earlier modules stay recorded, the command exits non-zero and prints the error. Running it again resumes at the failed module. `errs.Unavailable` (R33.3) is not special: the module is simply not recorded.
+
+**Unknown previous version (`from = 0.0.0`).** It occurs once per existing module: on the v0.7.2 → v0.8.0 upgrade, when the table is new, and for a linked package that was never applied. No version is inferred from the lock or from Core's version. This is safe because every lifecycle hook is already required to be idempotent (target §5.1), and a hook that acts only below a version (R33.3: "below defender's step-5 version") acts once on `0.0.0` and is then recorded.
+
+**Callers.** `internal/appupgrade` runs `artisan modules:apply` after `artisan migrate`; `gorazana add` and `update` run it after their migration step, passing `--installed` with the keys they newly installed. `module:remove` deletes the module's row after removal, so a later re-add is a fresh install. Copied, catalogue and linked packages are treated alike: the version is the installed manifest's.
+
+**R33.1 confirmed.** `CorePermissionSeeder` is skipped only when resolving `security.permission_checker` fails with `BindingNotFoundError` for exactly that key (a bare application has no permission store); any other error is returned. A selected identity provider is never skipped.
+
+Tests (C5): fresh database → all modules recorded at their versions, `Install` called only for `--installed` keys; a second run calls nothing; a version bump calls `Upgrade(old, new)` once; a failing hook leaves its row and later rows unchanged and a rerun completes; a recorded version above the manifest's → `core.module.downgrade`; an existing database without the table (v0.7.2 fixture) → `Upgrade(0.0.0, target)` once per module; a linked package behaves like a copied one; bare application without an identity provider → seeder skipped, command succeeds; a different resolution error → returned. (B5) defender's `Upgrade` from `0.0.0` performs the R33.3 copy once and a second run writes nothing.
+
 ## R33 — Core's own permissions (PR #54 comments 7442992799, 7443374085) — C5 (core), B5 (defender)
 
 **Finding.** On the composed cohort, sign-in works and `/dashboard` is 403 because `core.home.view` is declared by core but has no catalogue row, no grant and no Gate ability. Until step 14 every module that declares permissions does two things itself: it seeds its own catalogue rows (`authz.SeedPermissions(owner, …)`, owner-checked) and registers its own Gate abilities (`authz.RegisterPermissions`). Core declares a permission now (`core.home.view` replaced defender's `access.dashboard.view` as the Home check) and does neither. That is the whole defect.
@@ -749,7 +816,7 @@ func (p *CoreProvider) Boot(app foundation.Application) error {
 `core.home.view` is the same right under its new owner: before step 5 the Home page checked `access.dashboard.view`. Who could see Home must not change on upgrade, and the grant tables are defender's, so **defender** carries the grants over, once:
 
 - Defender's module implements `module.Upgrader`. When `from` is below defender's step-5 version, `Upgrade` copies every role grant and every direct user grant of `access.dashboard.view` to `core.home.view`, in one transaction, only if a `core.home.view` row exists with module `core`; if it does not, `Upgrade` fails with `errs.Unavailable` and the upgrade is not recorded (it can run again). Existing grants of `core.home.view` are kept; no duplicate is written.
-- The v0.8.0 application upgrade (C5) runs in this order: migrations, `db:seed --class CorePermissionSeeder` (idempotent), then the module `Upgrader` hooks in module order. A fresh install needs no copy: R33.1 already gives the administrator the row.
+- The v0.8.0 application upgrade (C5) runs in this order: migrations, then `modules:apply` (R34.2), which runs `CorePermissionSeeder` (idempotent) and then the module `Upgrader` hooks in module order. A fresh install needs no copy: R33.1 already gives the administrator the row.
 - Whether defender keeps declaring `access.dashboard.view` is defender's decision by its own use. If it removes it, its prune runs after the copy, in the same upgrade.
 
 This is not an implicit grant: no account gains a right it did not have.
