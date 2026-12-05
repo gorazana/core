@@ -8,6 +8,7 @@ import (
 	"github.com/goravel/framework/contracts/foundation"
 	contracthttp "github.com/goravel/framework/contracts/http"
 	"github.com/goravel/framework/contracts/route"
+	corehttp "github.com/gorazana/core/http"
 	"github.com/gorazana/core/http/pipeline"
 	"github.com/gorazana/core/kernel/errs"
 	"github.com/gorazana/core/module"
@@ -81,7 +82,7 @@ func TestPipelineValidateRejectsCrossOwnerEndpointCoverage(t *testing.T) {
 	}
 }
 
-func TestPipelineValidateChecksUIKeysAndRequiresFinalizedRegistry(t *testing.T) {
+func TestPipelineAndClientRoutesValidateSeparatelyAtBoot(t *testing.T) {
 	app, r, _ := validationApplication(t)
 	if err := pipeline.Validate(app); errs.KindOf(err) != errs.Unavailable {
 		t.Fatalf("unfinalized validation = %v", err)
@@ -90,7 +91,10 @@ func TestPipelineValidateChecksUIKeysAndRequiresFinalizedRegistry(t *testing.T) 
 	if err := r.Finalize(); err != nil {
 		t.Fatal(err)
 	}
-	if err := pipeline.Validate(app); errs.KindOf(err) != errs.Invalid {
+	if err := pipeline.Validate(app); err != nil {
+		t.Fatalf("endpoint validation depended on a client key: %v", err)
+	}
+	if _, err := corehttp.ClientRoutes(app); errs.KindOf(err) != errs.Invalid {
 		t.Fatalf("missing UI route accepted at startup: %v", err)
 	}
 	if err := pipeline.Validate(nil); errs.KindOf(err) != errs.Unavailable {

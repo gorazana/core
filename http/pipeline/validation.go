@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	"github.com/goravel/framework/contracts/foundation"
-	corehttp "github.com/gorazana/core/http"
 	"github.com/gorazana/core/kernel/errs"
 	"github.com/gorazana/core/module"
 )
@@ -18,7 +17,8 @@ type endpointClaim struct {
 
 // Validate checks HTTP metadata after the module registry has finalized and
 // before serving. Prefix treatments cannot cover another owner's route or an
-// incompatible declared treatment. UI keys expose only their owner's routes.
+// incompatible declared treatment. The boot composition separately validates
+// client route keys.
 func Validate(app foundation.Application) (err error) {
 	defer func() {
 		if recover() != nil {
@@ -29,7 +29,7 @@ func Validate(app foundation.Application) (err error) {
 	if err != nil {
 		return err
 	}
-	if _, err := corehttp.ClientRoutes(app); err != nil {
+	if _, err := r.NamedRoutes(); err != nil {
 		return err
 	}
 	var endpoints []endpointClaim
