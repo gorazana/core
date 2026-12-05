@@ -122,11 +122,11 @@ jobs:
       matrix:
         include:
           - package: defender
-            sha: 6adb7b3336f36184e8f3a6460b23ce0e9dd07e2c
-            version: v0.4.1-0.20261204124122-6adb7b3336f3
+            sha: 3c6878b3f2c91dbe96cadf746e0780f2f1bdbc5b
+            version: v0.4.1-0.20261205183235-3c6878b3f2c9
           - package: tenancy
-            sha: bc4a6f464e6caee10530688cc5c5f5d9a86347a1
-            version: v0.4.1-0.20261204125133-bc4a6f464e6c
+            sha: 68492f4b4e113a1b86e2992b4517c3ba672faed8
+            version: v0.4.1-0.20261205183443-68492f4b4e11
           - package: native
             sha: 5277c34dc14454d932bd14ea229ec07d829bf0f3
             version: v0.3.1-0.20261203195210-5277c34dc144
@@ -231,7 +231,7 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: gorazana/tenancy
-          ref: bc4a6f464e6caee10530688cc5c5f5d9a86347a1
+          ref: 68492f4b4e113a1b86e2992b4517c3ba672faed8
           token: ${{ env.GH_TOKEN || github.token }}
           path: .proof-sources/tenancy
           persist-credentials: false
@@ -240,7 +240,7 @@ jobs:
         working-directory: .proof-sources/tenancy
         run: |
           set -o pipefail
-          test "$(git rev-parse HEAD)" = bc4a6f464e6caee10530688cc5c5f5d9a86347a1
+          test "$(git rev-parse HEAD)" = 68492f4b4e113a1b86e2992b4517c3ba672faed8
           cp go.mod "$RUNNER_TEMP/tenancy-cohort.mod"
           cp go.sum "$RUNNER_TEMP/tenancy-cohort.sum"
           go mod edit -modfile="$RUNNER_TEMP/tenancy-cohort.mod" -replace="github.com/gorazana/core=$GITHUB_WORKSPACE"
@@ -364,7 +364,7 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: gorazana/defender
-          ref: 6adb7b3336f36184e8f3a6460b23ce0e9dd07e2c
+          ref: 3c6878b3f2c91dbe96cadf746e0780f2f1bdbc5b
           token: ${{ env.GH_TOKEN || github.token }}
           path: .proof-sources/defender
           persist-credentials: false
@@ -373,7 +373,7 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: gorazana/tenancy
-          ref: bc4a6f464e6caee10530688cc5c5f5d9a86347a1
+          ref: 68492f4b4e113a1b86e2992b4517c3ba672faed8
           token: ${{ env.GH_TOKEN || github.token }}
           path: .proof-sources/tenancy
           persist-credentials: false
