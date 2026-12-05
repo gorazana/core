@@ -15,6 +15,7 @@ import (
 	"github.com/goravel/framework/facades"
 	"github.com/gorazana/core/database"
 	"github.com/gorazana/core/kernel/errs"
+	"github.com/gorazana/core/module"
 	"github.com/jackc/pgx/v5"
 )
 

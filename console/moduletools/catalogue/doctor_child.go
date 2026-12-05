@@ -37,7 +37,7 @@ func databaseDoctorCommand(ctx context.Context, root string, request module.Tabl
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	if !validDoctorNames(request.Installation) || !validDoctorNames(request.Scoped) || !validDoctorNames(request.ScopedMigrations) {
+	if !module.ValidInspectionNames(request.Installation) || !module.ValidInspectionNames(request.Scoped) || !module.ValidInspectionNames(request.ScopedMigrations) {
 		return nil, errors.New("database diagnostic request has invalid table or migration names")
 	}
 	input, err := json.Marshal(databaseDoctorRequest{Installation: append([]string{}, request.Installation...), Scoped: append([]string{}, request.Scoped...),
