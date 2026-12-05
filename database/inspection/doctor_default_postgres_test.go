@@ -212,6 +212,13 @@ func singleStorePostgresAcceptanceCancel(t *testing.T, fixture singleStorePostgr
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
+	// Resolve the database-local relation identity before holding its lock.
+	// Never resolve a relation OID through the observer's other database.
+	var databaseOID, relationOID uint32
+	if err := fixture.conn.QueryRow(ctx, `SELECT oid, 'pg_catalog.pg_class'::regclass::oid
+		FROM pg_catalog.pg_database WHERE datname = current_database()`).Scan(&databaseOID, &relationOID); err != nil {
+		t.Fatal("could not resolve the isolated PostgreSQL metadata lock identity")
+	}
 	locker, err := fixture.conn.Begin(ctx)
 	if err != nil {
 		t.Fatal("could not begin isolated PostgreSQL metadata lock")
@@ -238,14 +245,35 @@ func singleStorePostgresAcceptanceCancel(t *testing.T, fixture singleStorePostgr
 	ticker := time.NewTicker(10 * time.Millisecond)
 	defer ticker.Stop()
 	for {
-		var blocked bool
-		if err := fixture.admin.QueryRow(ctx, `SELECT EXISTS (
-			SELECT 1 FROM pg_catalog.pg_stat_activity
-			WHERE datname = $1 AND pid <> $2 AND wait_event_type = 'Lock'
-		)`, fixture.database, fixture.conn.PgConn().PID()).Scan(&blocked); err != nil {
+		// PostgreSQL 16's InitPostgres initializes local catalog caches
+		// before pgstat_bestart publishes the backend in pg_stat_activity.
+		// Locking pg_class can therefore block startup itself. Observe the
+		// actual heavyweight-lock dependency, not the activity status row.
+		// The private database OID, relation OID and specific locker PID
+		// exclude unrelated waits (including waits in other databases).
+		var blocked, activityVisible bool
+		if err := fixture.admin.QueryRow(ctx, `WITH metadata_waiters AS (
+			SELECT waiting.pid
+			FROM pg_catalog.pg_locks waiting
+			JOIN pg_catalog.pg_locks held
+			  ON held.locktype = waiting.locktype
+			 AND held.database = waiting.database
+			 AND held.relation = waiting.relation
+			WHERE held.pid = $1 AND held.database = $2 AND held.relation = $3
+			  AND held.locktype = 'relation' AND held.granted
+			  AND held.mode = 'AccessExclusiveLock'
+			  AND NOT waiting.granted AND waiting.pid <> held.pid
+			  AND held.pid = ANY(pg_catalog.pg_blocking_pids(waiting.pid))
+		)
+		SELECT EXISTS (SELECT 1 FROM metadata_waiters), EXISTS (
+			SELECT 1 FROM metadata_waiters w
+			JOIN pg_catalog.pg_stat_activity a ON a.pid = w.pid
+			WHERE a.datname = $4 AND a.wait_event_type = 'Lock'
+		)`, fixture.conn.PgConn().PID(), databaseOID, relationOID, fixture.database).Scan(&blocked, &activityVisible); err != nil {
 			t.Fatal("could not observe the isolated PostgreSQL metadata wait")
 		}
 		if blocked {
+			t.Logf("exact metadata lock dependency observed (pg_stat_activity sees waiter: %t)", activityVisible)
 			break
 		}
 		select {
