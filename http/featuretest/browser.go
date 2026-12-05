@@ -81,6 +81,9 @@ func BrowserFixture(t *testing.T, setup func() foundation.ApplicationBuilder, co
 	if err := app.MakeArtisan().Call("migrate"); err != nil {
 		t.Fatal(err)
 	}
+	if err := app.MakeArtisan().Call("modules:apply"); err != nil {
+		t.Fatal(err)
+	}
 	if err := app.MakeArtisan().Call("db:seed"); err != nil {
 		t.Fatal(err)
 	}

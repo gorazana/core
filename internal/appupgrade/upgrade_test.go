@@ -429,3 +429,15 @@ func TestR34LifecycleStageResumesAfterMigration(t *testing.T) {
 		t.Fatalf("resumed stages: %v", f.commands)
 	}
 }
+
+func TestR35PseudoVersionUsesCoreManifestLifecycle(t *testing.T) {
+	f := setup(t)
+	f.target.version = "v0.7.3-0.20261205211613-cda52b5aa482"
+	put(t, f.target.dir, "providers/module.json", `{"schema":2,"key":"core","package":"github.com/gorazana/core","version":"0.8.0","core":"^0.8.0","title":"Core","summary":"Candidate fixture"}`)
+	if err := f.invoke(t, "", false); err != nil {
+		t.Fatal(err)
+	}
+	if len(f.commands) < 2 || !slices.Equal(f.commands[len(f.commands)-2:], []string{"go run . artisan migrate", "go run . artisan modules:apply"}) {
+		t.Fatalf("candidate upgrade: %v", f.commands)
+	}
+}

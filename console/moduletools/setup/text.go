@@ -192,6 +192,7 @@ var catalogue = map[string]string{
 	"app.npm.types":    "Regenerate the page types and routes of the installed modules",
 	"app.npm.build":    "Build the frontend",
 	"app.migrate":      "Run landlord migrations",
+	"app.apply":        "Apply module lifecycle and installation catalogue",
 	"app.seed":         "Seed permissions, roles and the administrator",
 	"app.forget":       "Remove the administrator password from .env",
 	"app.tmigrate":     "Migrate tenant stores",

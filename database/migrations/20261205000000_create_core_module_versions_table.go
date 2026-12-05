@@ -2,18 +2,18 @@ package migrations
 
 import (
 	"github.com/goravel/framework/contracts/database/schema"
-	"github.com/gorazana/core/facades"
+	"github.com/goravel/framework/contracts/foundation"
 )
 
 // CreateCoreModuleVersionsTable records completed module lifecycle hooks, not source versions.
-type CreateCoreModuleVersionsTable struct{}
+type CreateCoreModuleVersionsTable struct{ App foundation.Application }
 
 func (*CreateCoreModuleVersionsTable) Signature() string {
 	return "20261205000000_create_core_module_versions_table"
 }
 
-func (*CreateCoreModuleVersionsTable) Up() error {
-	return facades.Schema().Create("core_module_versions", func(table schema.Blueprint) {
+func (m *CreateCoreModuleVersionsTable) Up() error {
+	return m.App.MakeSchema().Create("core_module_versions", func(table schema.Blueprint) {
 		table.String("module", 32)
 		table.Primary("module")
 		table.String("version", 64)
@@ -21,6 +21,6 @@ func (*CreateCoreModuleVersionsTable) Up() error {
 	})
 }
 
-func (*CreateCoreModuleVersionsTable) Down() error {
-	return facades.Schema().DropIfExists("core_module_versions")
+func (m *CreateCoreModuleVersionsTable) Down() error {
+	return m.App.MakeSchema().DropIfExists("core_module_versions")
 }

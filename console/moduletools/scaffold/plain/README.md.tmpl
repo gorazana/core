@@ -13,7 +13,7 @@ gorazana testbench test .
 ```
 
 The package requires the neutral identity/permission contracts, not tenancy.
-Its own migration creates the `{{.Name}}_items` table; `db:seed` installs
+Its own migration creates the `{{.Name}}_items` table; `modules:apply` installs
 its permission catalogue. Assign the view and edit permissions through the
 chosen identity provider. The package does not silently grant production access.
 

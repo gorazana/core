@@ -37,8 +37,13 @@ func SeedPermissions(owner string, definitions []security.Permission) error {
 			if err := tx.Where("name = ?", definition.Name).Limit(1).Get(&existing); err != nil {
 				return err
 			}
-			if len(existing) > 0 && existing[0].Module != owner {
-				return fmt.Errorf("permission %q is already owned by module %q", definition.Name, existing[0].Module)
+			if len(existing) > 0 {
+				if existing[0].Module != owner {
+					return fmt.Errorf("permission %q is already owned by module %q", definition.Name, existing[0].Module)
+				}
+				if existing[0].Description == definition.Label {
+					continue
+				}
 			}
 			var permission permissionRecord
 			if err := tx.UpdateOrCreate(&permission, map[string]any{"name": definition.Name}, map[string]any{"module": owner, "description": definition.Label}); err != nil {

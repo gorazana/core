@@ -61,7 +61,7 @@ func (p *CoreProvider) Register(app foundation.Application) {
 	coredatabase.SetFailureLog(corehttp.StatementFailureLog())
 	registrar := module.For(app, "core")
 	contributeRetained(registrar, p.retained)
-	coredatabase.Migrations.Add(registrar, &coremigrations.CreateSessionsTable{}, &coremigrations.EnableSQLiteWAL{}, &coremigrations.CreateCoreModuleVersionsTable{})
+	coredatabase.Migrations.Add(registrar, &coremigrations.CreateSessionsTable{}, &coremigrations.EnableSQLiteWAL{}, &coremigrations.CreateCoreModuleVersionsTable{App: app})
 	sources := maps.Clone(p.SourceDirectories)
 	pipeline.Routes.Add(registrar, func(router route.Router) { mustCoreRoutes(app, router, sources) })
 	for _, prefix := range slices.Sorted(maps.Keys(corehttp.CoreStaticAssets)) {
@@ -72,7 +72,7 @@ func (p *CoreProvider) Register(app foundation.Application) {
 		audit.Type{Name: "core.workspace.settings_saved", Version: 1},
 		audit.Type{Name: "core.authorization.lookup_failed", Version: 1},
 	)
-	contributeCorePermissions(registrar, app)
+	contributeCorePermissions(registrar)
 	console.Commands.Add(registrar, &console.MakeModule{PublicationDirectories: maps.Clone(p.PublicationDirectories)}, &console.StarterInit{},
 		&console.RoutesGenerate{App: app, PublicationDirectories: maps.Clone(p.PublicationDirectories)},
 		&console.ModuleDescribe{App: app}, &console.Dev{App: app}, &console.DemoSeed{App: app})
@@ -121,38 +121,8 @@ func mustRegisterCorePermissions(app foundation.Application) {
 	}
 }
 
-// contributeCorePermissions keeps the declaration and its seeder under the
-// same registrar. It performs no database or Gate operations during Register.
-func contributeCorePermissions(registrar extension.Registrar, app foundation.Application) {
+func contributeCorePermissions(registrar extension.Registrar) {
 	security.Declarations.Add(registrar, security.Permission{Name: "core.home.view", Label: "core.home", Available: security.Everywhere})
-	coredatabase.Seeders.Add(registrar, &CorePermissionSeeder{app: app})
-}
-
-// CorePermissionSeeder persists only Core's installation declarations.
-// Identity providers own their grant policy; this seeder grants nothing.
-type CorePermissionSeeder struct{ app foundation.Application }
-
-func (*CorePermissionSeeder) Signature() string { return "CorePermissionSeeder" }
-
-func (s *CorePermissionSeeder) Run() error {
-	// A bare app has no identity catalogue. Only the exact missing binding
-	// is a no-op; selected-provider and other resolution failures propagate.
-	checker, err := corePermissionChecker(s.app)
-	if err != nil || checker == nil {
-		return err
-	}
-	registry, err := module.Of(s.app)
-	if err != nil {
-		return err
-	}
-	if err := registry.Err(); err != nil {
-		return err
-	}
-	definitions := security.Declarations.ByOwner(registry, "core")
-	definitions = slices.DeleteFunc(definitions, func(p security.Permission) bool {
-		return p.Available == security.TenantOnly
-	})
-	return authz.SeedPermissions("core", definitions)
 }
 
 func corePermissionChecker(app foundation.Application) (contracts.PermissionChecker, error) {

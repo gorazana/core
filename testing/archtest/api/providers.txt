@@ -4,15 +4,11 @@ field CoreProvider.SourceDirectories map[string]string
 field Inputs.Publications map[string]string
 field Inputs.Retained []github.com/gorazana/core/database.Retained
 field Inputs.Sources map[string]string
-field-order CorePermissionSeeder:
 field-order CoreProvider: SourceDirectories, PublicationDirectories
 field-order Inputs: Sources, Publications, Retained
 func Module(github.com/gorazana/core/providers.Inputs) github.com/gorazana/core/module.Module
-method *CorePermissionSeeder.Run() error
-method *CorePermissionSeeder.Signature() string
 method *CoreProvider.Boot(github.com/goravel/framework/contracts/foundation.Application)
 method *CoreProvider.Register(github.com/goravel/framework/contracts/foundation.Application)
 method *CoreProvider.Relationship() github.com/goravel/framework/contracts/binding.Relationship
-type CorePermissionSeeder struct
 type CoreProvider struct
 type Inputs struct

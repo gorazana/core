@@ -177,7 +177,7 @@ func render(name, group, modulePath, pkg string, plain, standalone bool) (map[st
 			if plain && (strings.HasPrefix(path, "templates/database/migrations/tenant/") || path == "templates/console/permissions.go.tmpl") {
 				return nil
 			}
-			if !plain && (path == "templates/database/migrations/items.go.tmpl" || path == "templates/database/seeders/permissions.go.tmpl") {
+			if !plain && path == "templates/database/migrations/items.go.tmpl" {
 				return nil
 			}
 			if plain && root == "templates" {

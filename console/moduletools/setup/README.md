@@ -56,6 +56,7 @@ and `AUTH_SEED_*` in `.env`, then run:
 ```bash
 npm ci && npm run types && npm run build
 go run . artisan migrate
+go run . artisan modules:apply
 go run . artisan db:seed
 go run . artisan tenant:migrate --all
 ```
@@ -186,6 +187,7 @@ review.
    | Write `.env` | the keys below, mode 0600 |
    | Install and build the frontend | `npm ci`, `npm run types` (regenerates page types and routes for the selected modules; needs `tygo`, reported in preflight), `npm run build` (if chosen) |
    | Landlord migrations | `go run . artisan migrate` |
+   | Apply module lifecycle and installation catalogue | `go run . artisan modules:apply` |
    | Seed permissions, roles and the administrator | `go run . artisan db:seed` |
    | Remove the seed credentials | clears `AUTH_SEED_EMAIL` and `AUTH_SEED_PASSWORD` in `.env` |
    | Migrate tenant stores | `go run . artisan tenant:migrate --all` |
@@ -490,7 +492,7 @@ A failed step stops the run:
       exit status 1
       … connect: connection refused
   Full output: storage/logs/starter-init.log
-  Not run yet: Seed permissions, roles and the administrator; Remove the
+  Not run yet: Apply module lifecycle and installation catalogue; Seed permissions, roles and the administrator; Remove the
   administrator password from .env; Migrate tenant stores.
 
   Fix the cause, then run the wizard again; it skips what is done:

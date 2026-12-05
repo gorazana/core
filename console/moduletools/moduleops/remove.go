@@ -15,6 +15,7 @@ import (
 
 	"github.com/gorazana/core/console/moduletools/catalogue"
 	"github.com/gorazana/core/console/moduletools/scaffold"
+	"github.com/gorazana/core/kernel/errs"
 	"github.com/gorazana/core/module/manifest"
 )
 
@@ -257,7 +258,7 @@ func Remove(ctx context.Context, deps RemoveDeps, options RemoveOptions) (*Repor
 	}
 
 	if deps.ForgetApplied == nil {
-		return report, errors.New("module:remove needs the applied-version store")
+		return report, errs.New(errs.Invalid, "core.module.invalid_module", "module:remove needs the applied-version store")
 	}
 	beforeLock()
 	s, err := begin(deps.Root)

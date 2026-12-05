@@ -673,7 +673,7 @@ func (r *runner) apply(ctx context.Context) error {
 	}
 
 	if r.target.Installed {
-		r.printf("\nThe data of %s is purged. The module is still installed: remove it, or run migrate, tenant:migrate --all and db:seed to recreate its empty tables and permissions.\n", r.target.Key)
+		r.printf("\nThe data of %s is purged. The module is still installed: remove it, or run migrate, modules:apply, tenant:migrate --all and db:seed to recreate its empty tables and permissions.\n", r.target.Key)
 		return nil
 	}
 	r.printf("\nThe data of %s is purged.\n", r.target.Key)

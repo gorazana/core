@@ -126,6 +126,11 @@ func BuildPlan(a Answers, f Facts) []Action {
 		command(text("app.npm.build"), false, "npm", "run", "build")
 	}
 	command(text("app.migrate"), true, "migrate")
+	apply := []string{"modules:apply"}
+	if len(a.Modules.Add) > 0 {
+		apply = append(apply, "--installed="+strings.Join(a.Modules.Add, ","))
+	}
+	command(text("app.apply"), true, apply...)
 	command(text("app.seed"), true, "db:seed")
 	if a.OrganisationMode != "single" {
 		plan = append(plan, Action{Kind: ActionForgetSeed, Title: text("app.forget"), Env: forgetSeed, Rerun: wizard})

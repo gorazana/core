@@ -107,6 +107,11 @@ func upgrade(ctx context.Context, o Options, s services) error {
 	if err = checkInstalled(root, lock, target); err != nil {
 		return err
 	}
+	targetManifest, err := catalogue.ReadCoreManifest(target.dir)
+	if err != nil {
+		return err
+	}
+	lifecycle := semver.Compare("v"+targetManifest.Version, "v0.8.0") >= 0
 	if target.version == current.version && lock.Publication.Pending == "" {
 		fmt.Fprintln(o.Out, "Already current.")
 		return nil
@@ -119,7 +124,7 @@ func upgrade(ctx context.Context, o Options, s services) error {
 			fmt.Fprintf(o.Out, "Would resume at %s.\n", lock.Publication.Pending)
 			return nil
 		}
-		return finish(ctx, root, o.Out, &lock, s)
+		return finish(ctx, root, o.Out, &lock, s, lifecycle)
 	}
 	pins, err := target.pins()
 	if err != nil {
@@ -155,7 +160,13 @@ func upgrade(ctx context.Context, o Options, s services) error {
 	if err != nil {
 		return err
 	}
-	startsObservations := semver.Compare(current.version, "v0.8.0") < 0 && semver.Compare(target.version, "v0.8.0") >= 0
+	currentStep5 := semver.Compare(current.version, "v0.8.0") >= 0
+	if !currentStep5 && prior.dir != "" && previousVersion == current.version {
+		if declaration, err := catalogue.ReadCoreManifest(prior.dir); err == nil {
+			currentStep5 = semver.Compare("v"+declaration.Version, "v0.8.0") >= 0
+		}
+	}
+	startsObservations := !currentStep5 && lifecycle
 	incoming := next
 	var retained retainedComparison
 	const retainedPath = catalogue.RetiredSourcePath
@@ -256,7 +267,7 @@ func upgrade(ctx context.Context, o Options, s services) error {
 		return rollback(err)
 	}
 	fmt.Fprintf(o.Out, "Updated %d, merged %d, conflicts 0\n", len(p.updated), len(p.merged))
-	return finish(ctx, root, o.Out, &lock, s)
+	return finish(ctx, root, o.Out, &lock, s, lifecycle)
 }
 func checkInstalled(root string, lock catalogue.Lock, target release) error {
 	core, err := catalogue.ReadCoreManifest(target.dir)
@@ -355,7 +366,7 @@ func saveLock(root string, lock *catalogue.Lock) error {
 	}
 	return write(root, "modules.lock.json", appFile{append(raw, '\n'), 0644})
 }
-func finish(ctx context.Context, root string, out io.Writer, lock *catalogue.Lock, s services) error {
+func finish(ctx context.Context, root string, out io.Writer, lock *catalogue.Lock, s services, lifecycle bool) error {
 	manager, err := packagemanager.Name(root)
 	if err != nil {
 		return err
@@ -372,7 +383,7 @@ func finish(ctx context.Context, root string, out io.Writer, lock *catalogue.Loc
 	}
 	// The lifecycle runner was introduced in v0.8.0. An explicitly selected
 	// earlier published release does not contain this command.
-	if semver.Compare(lock.Publication.Version, "v0.8.0-0") >= 0 {
+	if lifecycle {
 		actions = append(actions, action{"modules:apply", []string{"go", "run", ".", "artisan", "modules:apply"}})
 	}
 	i := slices.IndexFunc(actions, func(a action) bool { return a.name == lock.Publication.Pending })

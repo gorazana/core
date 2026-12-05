@@ -16,10 +16,14 @@ import (
 	"github.com/goravel/framework/contracts/console/command"
 	"github.com/goravel/framework/contracts/database/orm"
 	"github.com/goravel/framework/contracts/foundation"
+	frameworkfoundation "github.com/goravel/framework/foundation"
 	"github.com/goravel/framework/support/path"
 
+	"github.com/gorazana/core/authz"
 	"github.com/gorazana/core/console/moduletools/catalogue"
 	"github.com/gorazana/core/console/moduletools/moduleops"
+	"github.com/gorazana/core/contracts"
+	"github.com/gorazana/core/contracts/security"
 	"github.com/gorazana/core/database"
 	"github.com/gorazana/core/kernel/errs"
 	"github.com/gorazana/core/module"
@@ -352,7 +356,7 @@ type ModulesApply struct{ App foundation.Application }
 func (*ModulesApply) Signature() string   { return "modules:apply" }
 func (*ModulesApply) Description() string { return "Apply installed module lifecycle hooks" }
 func (*ModulesApply) Extend() command.Extend {
-	return command.Extend{Category: "starter", Flags: []command.Flag{
+	return command.Extend{Category: "modules", Flags: []command.Flag{
 		&command.StringFlag{Name: "installed", Usage: "Comma-separated keys of newly installed modules"},
 	}}
 }
@@ -369,25 +373,60 @@ func (c *ModulesApply) Handle(ctx console.Context) error {
 	if keys := ctx.Option("installed"); keys != "" {
 		for _, key := range strings.Split(keys, ",") {
 			if _, ok := registry.Module(key); !ok {
-				return fmt.Errorf("module %q is not installed", key)
+				return errs.New(errs.Invalid, "core.module.invalid_module", "module is not installed")
 			}
 			selected[key] = true
 		}
 	}
-	for _, seeder := range database.Seeders.ByOwner(registry, "core") {
-		if seeder.Signature() == "CorePermissionSeeder" {
-			if err := seeder.Run(); err != nil {
-				return err
-			}
-			return applyModuleVersions(ctx, registry.Modules(), selected, database.SafeOrm(c.App.MakeOrm()))
-		}
+	modules := registry.Modules()
+	store := database.SafeOrm(c.App.MakeOrm())
+	if err := pruneAppliedModuleVersions(ctx, modules, store); err != nil {
+		return err
 	}
-	return fmt.Errorf("CorePermissionSeeder is not registered")
+	if err := materializeInstallationCatalogue(c.App, registry, modules); err != nil {
+		return err
+	}
+	return applyModuleVersions(ctx, modules, selected, store)
 }
 
-type appliedModuleVersion struct {
-	Version string
+func pruneAppliedModuleVersions(ctx context.Context, modules []module.Module, store orm.Orm) error {
+	keys := make([]string, 0, len(modules))
+	for _, installed := range modules {
+		keys = append(keys, installed.Manifest().Key)
+	}
+	if len(keys) == 0 {
+		return errs.New(errs.Invalid, "core.module.invalid_module", "no installed modules")
+	}
+	_, err := store.WithContext(ctx).Query().Exec("DELETE FROM core_module_versions WHERE module NOT IN ?", keys)
+	return err
 }
+
+func materializeInstallationCatalogue(app foundation.Application, registry *module.Registry, modules []module.Module) error {
+	value, err := app.Make(contracts.PermissionCheckerBinding)
+	if err != nil {
+		var missing *frameworkfoundation.BindingNotFoundError
+		if errors.As(err, &missing) && missing.Key == contracts.PermissionCheckerBinding {
+			return nil
+		}
+		return err
+	}
+	if _, ok := value.(contracts.PermissionChecker); !ok {
+		return errs.New(errs.Invalid, "core.authz.invalid_permission_registration", "core.errors.invalid")
+	}
+	for _, installed := range modules {
+		owner := installed.Manifest().Key
+		definitions := slices.DeleteFunc(security.Declarations.ByOwner(registry, owner), func(p security.Permission) bool { return p.Available == security.TenantOnly })
+		if len(definitions) == 0 {
+			continue
+		}
+		if err := authz.SeedPermissions(owner, definitions); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+type appliedModuleVersion struct{ Version string }
 
 func applyModuleVersions(ctx context.Context, modules []module.Module, selected map[string]bool, store orm.Orm) error {
 	for _, installed := range modules {
@@ -400,7 +439,7 @@ func applyModuleVersions(ctx context.Context, modules []module.Module, selected 
 			return err
 		}
 		var rows []appliedModuleVersion
-		if err := store.WithContext(ctx).Query().Table("core_module_versions").Where("module = ?", metadata.Key).Get(&rows); err != nil {
+		if err := store.WithContext(ctx).Query().Table("core_module_versions").Where("module = ?", metadata.Key).Limit(1).Get(&rows); err != nil {
 			return err
 		}
 		from := module.Version{}
@@ -430,9 +469,17 @@ func applyModuleVersions(ctx context.Context, modules []module.Module, selected 
 				return err
 			}
 		}
-		// SQLite and PostgreSQL share this atomic, single-statement upsert.
-		if _, err := store.WithContext(ctx).Query().Exec("INSERT INTO core_module_versions (module, version, applied_at) VALUES (?, ?, ?) ON CONFLICT (module) DO UPDATE SET version = excluded.version, applied_at = excluded.applied_at", metadata.Key, target.String(), time.Now().UTC()); err != nil {
-			return err
+		// Each successful hook is followed by one statement. A retry reads only completed records.
+		query := store.WithContext(ctx).Query()
+		applied := time.Now().UTC()
+		if len(rows) == 0 {
+			if _, err := query.Exec("INSERT INTO core_module_versions (module, version, applied_at) VALUES (?, ?, ?)", metadata.Key, target.String(), applied); err != nil {
+				return err
+			}
+		} else {
+			if _, err := query.Exec("UPDATE core_module_versions SET version = ?, applied_at = ? WHERE module = ?", target.String(), applied, metadata.Key); err != nil {
+				return err
+			}
 		}
 	}
 	return nil

@@ -1204,3 +1204,21 @@ verification. Application upgrades run the lifecycle command after migrations;
 newly installed modules are identified by `--installed`. On failure retry the
 same lifecycle command with the same installed keys; the database, not the source
 lock, is the applied-version authority.
+
+### Installation catalogues and removal (R35)
+
+The booted `modules:apply` command now removes records of uninstalled modules
+and materializes the installation-only and everywhere permission declarations
+of every installed owner before running lifecycle hooks. A bare application
+without the exact permission checker binding skips the catalogue stage.
+It writes no role or account grants. Existing per-owner permission seeders
+must be deleted; their declarations remain under the original owners.
+New-install workflows run `migrate`, then `modules:apply`, then
+`db:seed` where the operator initializes roles/accounts. Ordinary updates
+and upgrades do not run `db:seed`. If a package removal completes source
+retirement but its final lifecycle command fails, rerun
+`go run . artisan modules:apply` without reinstalling the removed package.
+
+The source manifest version determines whether an unreleased Core candidate
+supports the lifecycle stage; the Go module pseudo-version can precede the
+planned v0.8.0 tag.

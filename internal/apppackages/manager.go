@@ -379,6 +379,9 @@ func Remove(options Options, inputs []string) error {
 		if err := w.recordPublication(); err != nil {
 			return false, err
 		}
+		if err := m.command("Pruning applied module versions", "go", "run", ".", "artisan", "modules:apply"); err != nil {
+			return true, fmt.Errorf("packages removed; lifecycle failed: %w; resume with go run . artisan modules:apply", err)
+		}
 		fmt.Fprintln(m.output, "Packages removed; their data is retained.")
 		return true, nil
 	})

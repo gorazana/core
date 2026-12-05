@@ -376,7 +376,7 @@ func (c *StarterInit) fromOptions(ctx console.Context) error {
 		if err := host.WriteEnv(ctx, single); err != nil {
 			return err
 		}
-		for _, args := range [][]string{{"migrate"}, {"db:seed"}, {"tenant:migrate", "--all"}, {"tenant:create", "--name=" + ctx.Option("organisation-name"), "--slug=" + setup.Slugify(ctx.Option("organisation-name")), "--domain=" + strings.ToLower(ctx.Option("organisation-domain")), "--owner-email=" + ctx.Option("organisation-owner-email")}} {
+		for _, args := range [][]string{{"migrate"}, {"modules:apply"}, {"db:seed"}, {"tenant:migrate", "--all"}, {"tenant:create", "--name=" + ctx.Option("organisation-name"), "--slug=" + setup.Slugify(ctx.Option("organisation-name")), "--domain=" + strings.ToLower(ctx.Option("organisation-domain")), "--owner-email=" + ctx.Option("organisation-owner-email")}} {
 			command := setup.Command{Artisan: true, Args: args, Rebuild: true}
 			if err := host.Run(ctx, command); err != nil {
 				return fmt.Errorf("%s: %w", command.String(), err)

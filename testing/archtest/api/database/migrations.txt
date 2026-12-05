@@ -1,5 +1,6 @@
 package github.com/gorazana/core/database/migrations
-field-order CreateCoreModuleVersionsTable:
+field CreateCoreModuleVersionsTable.App github.com/goravel/framework/contracts/foundation.Application
+field-order CreateCoreModuleVersionsTable: App
 field-order CreateSessionsTable:
 field-order EnableSQLiteWAL:
 method *CreateCoreModuleVersionsTable.Down() error

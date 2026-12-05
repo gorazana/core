@@ -2,7 +2,6 @@ package providers
 
 import (
 	"context"
-	"errors"
 	"path/filepath"
 	"testing"
 
@@ -58,7 +57,7 @@ func corePermissionApp(t *testing.T, identity *corePermissionIdentity) (contract
 	registry.Providers(app.MakeConfig())
 	// Isolate the exact permission contributions from the unrelated route
 	// and workspace providers; the production helper is called by Register.
-	contributeCorePermissions(module.For(app, "core"), app)
+	contributeCorePermissions(module.For(app, "core"))
 	security.Declarations.Add(module.For(app, "core"), security.Permission{Name: "core.tenant.view", Label: "core.tenant", Available: security.TenantOnly})
 	security.Declarations.Add(module.For(app, "notes"), security.Permission{Name: "notes.rows.view", Label: "notes.rows", Available: security.Everywhere})
 	app.Instance(binding.Storage, mockstorage.NewStorage(t))
@@ -76,7 +75,7 @@ func corePermissionApp(t *testing.T, identity *corePermissionIdentity) (contract
 	return app, registry
 }
 
-func TestCorePermissionSeederAndGate(t *testing.T) {
+func TestCorePermissionDeclarationAndGate(t *testing.T) {
 	identity := &corePermissionIdentity{id: 7}
 	app, registry := corePermissionApp(t, identity)
 	db, err := gormio.Open(sqlite.Open(filepath.ToSlash(filepath.Join(t.TempDir(), "permissions.sqlite"))), &gormio.Config{Logger: logger.Discard})
@@ -101,12 +100,11 @@ func TestCorePermissionSeederAndGate(t *testing.T) {
 	cfg := contractsdatabase.Config{Driver: "sqlite", Connection: "sqlite"}
 	query := goravelgorm.NewQuery(t.Context(), app.MakeConfig(), cfg, db, sqlite.NewGrammar(nil, ""), nil, nil, nil, nil)
 	app.Instance(binding.Orm, goravelorm.NewOrm(t.Context(), app.MakeConfig(), "sqlite", cfg, query, map[string]contractsorm.Query{"sqlite": query}, nil, nil, app.Fresh, nil))
-	seeders := database.Seeders.ByOwner(registry, "core")
-	if len(seeders) != 1 || seeders[0].Signature() != "CorePermissionSeeder" {
+	if seeders := database.Seeders.ByOwner(registry, "core"); len(seeders) != 0 {
 		t.Fatalf("unexpected Core seeders: %v", seeders)
 	}
 	for range 2 {
-		if err := seeders[0].Run(); err != nil {
+		if err := authz.SeedPermissions("core", []security.Permission{{Name: "core.home.view", Label: "core.home", Available: security.Everywhere}}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -149,22 +147,10 @@ func TestCorePermissionSeederAndGate(t *testing.T) {
 
 func TestCoreBootWithoutPermissionChecker(t *testing.T) {
 	app, registry := corePermissionApp(t, nil)
-	// Bare db:seed has no identity tables or ORM to query.
-	if err := database.Seeders.ByOwner(registry, "core")[0].Run(); err != nil {
-		t.Fatal(err)
+	if seeders := database.Seeders.ByOwner(registry, "core"); len(seeders) != 0 {
+		t.Fatalf("unexpected Core seeders: %v", seeders)
 	}
 	if r := app.MakeGate().Inspect("core.home.view", nil); r.Allowed() || r.Message() != "ability doesn't exist: core.home.view" {
 		t.Fatalf("no-checker gate: %v", r)
-	}
-}
-
-func TestCorePermissionSeederPropagatesNonIdentityBindingError(t *testing.T) {
-	app, registry := corePermissionApp(t, nil)
-	failure := foundation.NewBindingNotFoundError("other.store")
-	app.Bind(contracts.PermissionCheckerBinding, func(contractsfoundation.Application) (any, error) {
-		return nil, failure
-	})
-	if err := database.Seeders.ByOwner(registry, "core")[0].Run(); !errors.Is(err, failure) {
-		t.Fatalf("different binding failure was hidden: %v", err)
 	}
 }

@@ -230,6 +230,12 @@ func addPackages(app string, dirs []string, execute executor) (err error) {
 			err = errors.Join(err, links.restore())
 		}
 	}()
+	var newlyInstalled []string
+	for _, p := range selected {
+		if _, exists := linkedLock.lock.Modules[p.Key]; !exists && !p.fixture {
+			newlyInstalled = append(newlyInstalled, p.Key)
+		}
+	}
 	tenantFixture := reportFixtures(ordered)
 	for _, p := range selected {
 		if err = links.install(app, p); err != nil {
@@ -267,6 +273,13 @@ func addPackages(app string, dirs []string, execute executor) (err error) {
 		if err := run(execute, app, args[0], args[1:]...); err != nil {
 			return err
 		}
+	}
+	apply := []string{"go", "run", ".", "artisan", "modules:apply"}
+	if len(newlyInstalled) > 0 {
+		apply = append(apply, "--installed="+strings.Join(newlyInstalled, ","))
+	}
+	if err := run(execute, app, apply[0], apply[1:]...); err != nil {
+		return err
 	}
 	if tenantFixture {
 		return run(execute, app, "go", "run", ".", "artisan", "testbench:migrate")
