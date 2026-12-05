@@ -131,8 +131,8 @@ jobs:
             sha: 5277c34dc14454d932bd14ea229ec07d829bf0f3
             version: v0.3.1-0.20261203195210-5277c34dc144
           - package: ui-react
-            sha: fd82cf536779a32277a5325751ddc566ff4e9c28
-            version: v0.1.1-0.20261205170520-fd82cf536779
+            sha: aa7bc52f5d3d0de323050cd37b2fba4c0257da8c
+            version: v0.1.1-0.20261205233850-aa7bc52f5d3d
     env:
       # All Step-5 companion repositories are public; use the standard Go
       # module proxy for canonical revision resolution, with direct fallback.

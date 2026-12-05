@@ -76,7 +76,7 @@ func TestKitSelectorPinsPublishedCandidate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if selected.Commit != "fd82cf536779a32277a5325751ddc566ff4e9c28" || selected.Package != "@gorazana/ui-react" || selected.GoModule != "github.com/gorazana/ui-react" {
+	if selected.Commit != "aa7bc52f5d3d0de323050cd37b2fba4c0257da8c" || selected.Package != "@gorazana/ui-react" || selected.GoModule != "github.com/gorazana/ui-react" {
 		t.Fatalf("unpublished selection: %+v", selected)
 	}
 	for _, kit := range []string{"", "vue", "react@main", "../react", "react;echo unsafe"} {

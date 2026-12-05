@@ -26,7 +26,7 @@ C3's consumer follow-up uses the
 application-bound module and UI registries, finalized named routes and selected
 `ui.RouteKeys` contributions; it no longer reads `module.UIInputs`. The copied
 installer inputs and immutable UI selection use published checkpoint
-`fd82cf536779a32277a5325751ddc566ff4e9c28` (see the parent fixture README).
+`aa7bc52f5d3d0de323050cd37b2fba4c0257da8c` (see the parent fixture README).
 The application bootstrap, coherent Core dependency pins and the exact
 published-Core compile leg still need the composed target. The existing
 `current` and `v0.7.0` host test cases remain visible and failing pending that
