@@ -24,6 +24,7 @@ Implementing lanes: **B4** registry, runtime and the defender, tenancy and nativ
 | R25 | Generated output of a linked package | C3 |
 | R26 | G-2 inside one unreleased cohort | C3 |
 | R27 | Remaining ledger items | see each item |
+| R31 | The 53 layer findings of the step-5 candidate: peers, relocations, test-support layers, A-5 attribution | C4 |
 | R30 | Module order: only required capabilities create ordering edges | B5 (planner), C4 (paired acceptance) |
 | R29 | Follow-up rulings: test-bench stand-in inputs, existing table names | C4 |
 | R28 | Follow-up rulings: adoption replay, job permission re-check, passive tenancy configuration, authentication entries | B5 (tenancy, defender) |
@@ -687,6 +688,104 @@ A package's own contract that other packages may require must be in `provides`; 
 Ledger 1 (ADR-21); 2 (R15); 11 (R14); 12 (R18); 13 (R16); 14 (R13); 15 (R22, R23); 18 (R19); 19 (R20); 20 (R26); 6 (R24).
 
 ---
+
+## R31 — The 53 architecture findings of the step-5 candidate (PR #54 comment 7409487820) — C4
+
+Candidate: PR #109 at `354fd52f`. Findings: A-1 21, A-3 2, A-5 26, A-6 4. Every finding below gets a code change, an approved exact peer, a corrected layer assignment, or a rule correction with its reason. **No baseline record is added.** Records that stop being reported are deleted from the baselines in the same PR (baselines only shrink).
+
+I reproduced the 26 cycle pairs from the candidate's import graph and re-ran the graph with the changes below: no new A-5 pair remains. The A-1, A-3 and A-6 outcomes were derived from the same graph, not from a run of `archtest.Core`; C4's run is the proof.
+
+### R31.1 `module` imports `module/manifest` (5 × A-1) — approved peer
+
+`layers.yaml`: `module: [module/manifest]`. The manifest is the standard-library half of the module kernel, split out only so tooling can read it without Goravel (A-4). The reverse edge stays forbidden by A-4.
+
+### R31.2 Retained ports use `security.Permission` (2 × A-1, 2 × A-3) — exact, expiring exception
+
+The migration plan requires this edge ("ports that remain until their own step … take the new item type"), and moving those ports into `contracts/security` would put names into a final package that step 14 deletes. So neither a relocation nor a general peer is right. Two entries in `allow.yaml`, each covering A-1 and A-3 for one import:
+
+| Path | Import | Reason | Removal |
+|---|---|---|---|
+| `contracts/access.go` | `contracts/security` | retained permission ports take `security.Permission` until the security ports replace them | step 14 |
+| `contracts/api.go` | `contracts/security` | retained API permission catalogue takes `security.Permission` | step 21 |
+
+A-3 itself is unchanged: no other L1 package may import another L1 package.
+
+### R31.3 Other same-layer edges (14 × A-1)
+
+| Edge | Ruling |
+|---|---|
+| `console/module_purge_target.go` → `console/moduletools/catalogue` | resolved by R31.4: the catalogue is L2, so this is a downward import |
+| `console/moduletools/moduleops/observation.go`, `toolchain.go` → `console/moduletools/catalogue` | same |
+| `console/module_purge_target.go` → `console/moduletools/purge` | approved peer `console: [console/moduletools/purge]` (a package composing its own sub-package) |
+| `http/featuretest/browser.go` → `console` | `http/featuretest` is test support, not delivery code: `layers.yaml` `http/featuretest: -3`. A-7 gains the path element `featuretest`, so production code can never import it. The `jobs:work` check stays as written |
+| `http/pipeline/validation.go` → `http` | **code change.** `pipeline.Validate` stops calling `http.ClientRoutes`; the boot code that calls `pipeline.Validate` calls `http.ClientRoutes(app)` right after it and fails the same way. If that caller is not in L5, the pair of calls moves to core's provider `Boot`. A child package does not import its parent |
+| `uihttp/startup.go` → `http/pipeline` | approved peer `uihttp: [http/pipeline]`: the UI transport registers its routes through the HTTP pipeline's points. The entry is renamed with the package in step 18. `http/pipeline` must never import `uihttp` |
+| `providers/module.go` → `workspace/providers` | approved peer `providers: [workspace/providers]`, **until step 20** (the workspace package is deleted) |
+| `workspace/database/migrations/tenant/workspace.go` → `database` | approved peer, **until step 20** |
+| `workspace/http/controllers/{help_article,help_markdown,help_reader,sign_in}.go` → `http`; `help_reader.go` → `http/pipeline` | approved peers `workspace/http/controllers: [http, http/pipeline]`, **until step 20** |
+
+The three "until step 20" peers are written in `layers.yaml` under a comment naming step 20, and step 20 deletes them with the package. No prefix-wide or top-level peer is approved.
+
+### R31.4 Tooling imports the catalogue (4 × A-6) — the catalogue is L2
+
+`console/moduletools/catalogue` holds what both the in-application commands and the CLI need: the lock's wire types and strict decoder, the stage-1 source checks, the observation mapping and the describe child. That is module-kernel logic, and R13 already says code shared by both sides lives in L0–L2. An application cannot import `core/internal`, so `internal` cannot be its home.
+
+- `layers.yaml`: `console/moduletools/catalogue: 2`, with peers `console/moduletools/catalogue: [module, module/manifest]`. From then on A-1 holds the package to L2 imports. The four A-6 findings, and the catalogue rows of R31.3, are then ordinary permitted imports. Its directory moves to `module/catalogue` with the tooling restructure of step 23; the layer is correct from now.
+- **Code changes that make the assignment true** (the package imports `database`, L3, in two places):
+  1. Core's default store inspector (`doctor_default.go`, `doctor_default_config.go`, `doctor_default_store.go` and their tests) moves to a new L3 package `database/inspection`, exporting `func Default() module.StoreInspector`. The generated `bootstrap/diagnostics.go` calls it. Its engine-catalogue queries stay covered by R22.
+  2. `catalogue.Retained(lock) []database.Retained` moves to its L4 caller in `console`; the catalogue keeps the lock records and the text rendering of `bootstrap.Retained()`.
+- Its existing import of `internal/corepublication` stays the A-6 record it already is, until step 23.
+- Unchanged: lock wire names, stage-1 validation, live drift checks, every command.
+
+### R31.5 Twenty-six cycle pairs (26 × A-5) — attribution corrected, four real changes
+
+**What was wrong with the rule.** A-5 collapses packages to top-level directories and then reported every edge that lies on a cycle. In a layered tree a cycle between top-level directories exists only if some import goes up or sideways. The edge that goes *down* is not the fault, yet it was the one reported: each new legal import (`facades → module`, `console → database`, …) became a "new cycle pair" because an old upward import, already recorded under A-1 and scheduled for removal, closes the loop. And `testing/*`, which every test imports and which imports everything, joined all of it into one component.
+
+**A-5, corrected.** The graph is built as today, test imports included, pair identity unchanged. A directed top-level pair on a cycle is a finding only when at least one of its import occurrences is **not directional**. An occurrence is directional when it is one of:
+
+1. an import to a strictly lower layer, or to an approved peer (the A-1 rule, applied to test files as well);
+2. an import from a tooling package (layer −2) to L0–L2 or to tooling (the A-6 rule);
+3. an import from a test-support package (layer −3) to anything;
+4. an import of a test-support package (layer −3) from a test file.
+
+Production imports that are not directional are A-1 or A-6 findings already and stay reported there. So A-5 now adds exactly what those rules do not see: imports in **test files** and imports of packages **without a layer**, when they go up or sideways and lie on a cycle. Reason: this reports the edge that causes a cycle, and it keeps tests inside the layer direction, which is what "including through test packages" was for.
+
+Required negative controls (C4): a test file importing a higher layer on a cycle fails; a test file importing a same-layer package without a peer on a cycle fails; a package with no layer on a cycle fails; a production file importing `testing/*` fails A-7; a new upward production import fails A-1 (and is not masked); a downward import added on an existing cycle is not a finding; the pair identity and the single report per pair are unchanged.
+
+**The 26 pairs.**
+
+| Group | Pairs | Outcome |
+|---|---|---|
+| Test support (rules 3, 4) | `authz → testing`, `console → testing`, `http → testing`, `module → testing`, `ui → testing`, `workspace → testing`, `testing → module`, `testing → subjects` | not findings. `testing/fakes.App` with a real registry is the ruled way to test (ADR-19 decision 5) |
+| Downward production imports (rule 1) | `console → authz`, `console → contracts`, `console → database`, `console → module`, `database → module`, `facades → module`, `facades → subjects`, `subjects → module` | not findings. The loops are closed by recorded upward imports (`contracts → workspace`, `authz → http`, `* → facades`, `console → internal`), which keep their A-1 and A-6 records and leave with their steps |
+| Tooling to L0–L2 (rule 2) | `installer → module`, `internal → module` | not findings |
+| Tooling to `ui` | `internal → ui` | a production import that A-6 has recorded since before this cohort (`internal/appui`); it stays there, owned by the UI restructure of step 18. Not an A-5 finding |
+| Downward test imports (rule 1) | `http → ui`, `ui → module`, `workspace → ui` | not findings |
+| `http → console` | `http/featuretest/browser.go` | resolved by R31.3: `http/featuretest` is layer −3 |
+| `console → http` | `console/routes_generate_test.go` → `http/pipeline` | approved peer `console: [http/pipeline]`: a console command may read the HTTP pipeline's points (routes for `routes:generate`). `http/pipeline` must never import `console` |
+| `console → facades` | catalogue tests import `core/facades` | **code change.** These tests move with the default inspector (R31.4) and take configuration from `testing/fakes.App` or Goravel's own facade. Rule for all tests below L5: they do not import `core/facades`. In the same PR `console/module_describe.go` and `console/module_purge.go` take the application as an explicit field, as `Dev` and `RoutesGenerate` already do, and drop their `facades` import |
+| `profiles → module` | `profiles/profiles_test.go` | `profiles` had no layer. It is installer data read only by `cmd` and `internal`: `layers.yaml` `profiles: -2` until it leaves with step 23 |
+
+### R31.6 Resulting `layers.yaml` changes, complete
+
+```yaml
+packages:
+  console/moduletools/catalogue: 2   # module-kernel tooling logic; directory moves in step 23 (ADR-22 R31.4)
+  database/inspection: 3
+  http/featuretest: -3               # test support (ADR-22 R31.3)
+  profiles: -2                       # installer data; leaves with step 23
+peers:
+  module: [module/manifest]
+  console/moduletools/catalogue: [module, module/manifest]
+  console: [console/moduletools/purge, http/pipeline]
+  uihttp: [http/pipeline]
+  # until step 20 (workspace is deleted):
+  providers: [workspace/providers]
+  workspace/database/migrations/tenant: [database]
+  workspace/http/controllers: [http, http/pipeline]
+```
+
+Plus the two `allow.yaml` entries of R31.2. Nothing else: no baseline growth, no test exclusion, no change of pair identity.
 
 ## R30 — Module order and optional requirements (PR #54 comment 7408154158) — B5 (planner), C4 (paired acceptance)
 
