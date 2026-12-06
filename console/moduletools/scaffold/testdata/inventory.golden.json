@@ -10,7 +10,7 @@
   "http/controllers/items.go": "37838afc3390989e36e371ef61ff1838654526fedea8c92d5f397efbcdfbda9f",
   "http/props/items.go": "dbaf7918e50f572fe92fb1cea8556fe39fa89375fbe5033106601c7461e69b47",
   "module.go": "a04b0471db34d0580da41b2a4215e1302b3f2bc025a615d4f37a6fb2ebbd8c0b",
-  "module.json": "eaf86cf0c57f6af643a85d305a564cd0b8d8b5b6e804c7e97ece9997d6a75ddd",
+  "module.json": "1db4f64c277694baa049e26af3f67bca6dd4caa4fc649a4d4966e0c73c1fea66",
   "permissions.go": "bf4a086b0609f23824ef2bc3abc89a9546c611149857396befe1f49faa605eb5",
   "providers/inventory_provider.go": "bbcbdf73e273197f548a9656f0edd9decfdbe61e896f7ff34aeb413e99ec1871",
   "resources/js/pages/Index.test.tsx": "eaa3d440b2608ff7259b69aeaffd24cb0f50092e650274706b0f1bfddb298602",

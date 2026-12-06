@@ -69,12 +69,12 @@ func TestRenderStagesDeclaredSchema2ManifestWithItsDescriptor(t *testing.T) {
 			if !reflect.DeepEqual(m.Provides, []manifest.Capability{{Capability: "inventory.controller", Version: manifest.APIVersion{Major: 1}}}) {
 				t.Fatalf("owned controller capability = %#v", m.Provides)
 			}
-			wantRequirements := []string{"security.current_identity", "security.permission_checker", "workspace.registry"}
+			wantRequirements := []string{"security.identity", "security.permissions", "workspace.registry"}
 			if test.standalone {
 				wantRequirements = append(wantRequirements, "workspace.actors")
 			}
 			if test.storage == "tenant" {
-				wantRequirements = append(wantRequirements, "security.tenant_permissions", "tenancy.database", "tenancy.operations")
+				wantRequirements = append(wantRequirements, "tenancy.database", "tenancy.operations")
 			}
 			slices.Sort(wantRequirements)
 			var gotRequirements []string
