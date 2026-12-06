@@ -3,6 +3,9 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, symlinkSync, linkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname, relative } from 'node:path'
+import childProcess from 'node:child_process'
+import { syncBuiltinESMExports } from 'node:module'
+import { fileURLToPath } from 'node:url'
 import { moduleDirectories, syncModules } from './module-discovery.mjs'
 import { windowsPublicationLink } from './package-paths.mjs'
 
@@ -44,6 +47,37 @@ for (const group of ['', 'records']) for (const absolute of [false,true]) {
   assert.doesNotMatch(readFileSync(join(root,'bootstrap/package_paths.generated.go'),'utf8'),new RegExp(checkout.replaceAll('\\','\\\\')))
  },group))
 }
+
+test('a Windows absolute forward-slash record matches its linked checkout',{skip:process.platform!=='win32'},()=>fixture(({root,checkout,directory,group})=>{
+ lock(root,{origin:'linked',group,from:checkout.replaceAll('\\','/')})
+ assert.deepEqual(inventory(root),{sources:{core:'core',notes:directory},publications:{core:'core',notes:directory}})
+}))
+
+test('a slow Windows native link check preserves recorded publication authority',{skip:process.platform!=='win32'},t=>fixture(({root,checkout,directory,group,parent})=>{
+ lock(root,{origin:'linked',group,from:checkout})
+ const original = fileURLToPath(new URL('./publication-link-type.ps1',import.meta.url))
+ const delayed = join(parent,'slow-link-type.ps1')
+ // Keep the real native inspection and child-process deadline. Delay the
+ // inspection to model a cold PowerShell independently of runner load.
+ writeFileSync(delayed,"param([Parameter(Mandatory = $true)][string]$LiteralPath)\n"+
+  "$ErrorActionPreference = 'Stop'\nStart-Sleep -Milliseconds 3500\n"+
+  `& '${original.replaceAll("'","''")}' -LiteralPath $LiteralPath\n`)
+ const execute = childProcess.execFileSync
+ t.mock.method(childProcess,'execFileSync',(executable,args,options)=>{
+  const delayedArgs = args.map(arg=>arg===original ? delayed : arg)
+  try { return execute(executable,delayedArgs,options) } catch (error) {
+   t.diagnostic(`native Windows link check failed: ${error.code ?? error.message}`)
+   throw error
+  }
+ })
+ syncBuiltinESMExports()
+ try {
+  assert.deepEqual(inventory(root),{sources:{core:'core',notes:directory},publications:{core:'core',notes:directory}})
+ } finally {
+  t.mock.restoreAll()
+  syncBuiltinESMExports()
+ }
+}))
 
 for (const scenario of ['missing lock','local origin','missing from','different checkout','different group','version','files','source','unknown field','case variant','duplicate origin','duplicate module','duplicate root','trailing document','symlink lock','hardlink lock','padded from','trailing separator','null installed date','invalid installed date','unknown root source field']) {
  test(`linked source remains read-only for ${scenario}`,()=>fixture(({root,checkout,directory,group,parent})=>{
@@ -179,7 +213,7 @@ test('Windows junction fallback does not authorize a linked publication',{skip:p
 
 test('Windows link discriminator refuses missing commands, failures and unexpected types',()=>{
  const path = 'C:\\checkout & literal\\notes'
- for (const inspect of [()=>{throw Object.assign(new Error('missing'),{code:'ENOENT'})},()=>{throw new Error('failed')},()=>'',()=>'Junction',()=>'SymbolicLink\nJunction']) {
+ for (const inspect of [()=>{throw Object.assign(new Error('missing'),{code:'ENOENT'})},()=>{throw Object.assign(new Error('timed out'),{code:'ETIMEDOUT'})},()=>{throw new Error('failed')},()=>'',()=>'Junction',()=>'SymbolicLink\nJunction']) {
   assert.equal(windowsPublicationLink(path,inspect),false)
  }
  assert.equal(windowsPublicationLink(path,actual=>{

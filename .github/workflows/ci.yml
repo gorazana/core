@@ -111,7 +111,15 @@ jobs:
       - name: Verify Step-5 API migration against immutable v0.7.2
         run: |
           test "$(git rev-parse 'refs/tags/v0.7.2^{commit}')" = c3fd50a3f501c1532a0b109e79135748fc35e06b
-          GORAZANA_ARCHTEST_BASE=c3fd50a3f501c1532a0b109e79135748fc35e06b go test -count=1 -v ./testing/archtest -run '^TestCore$'
+          test "$(git rev-parse 'refs/tags/v0.8.0^{commit}')" = 1732258b21761fb34f91f35c1bc6329e2555caa2
+          # Recheck the released migration at its immutable release commit.
+          # The preceding architecture step checks this candidate against its
+          # own selected base; old migration evidence cannot authorize new breaks.
+          migration_root="$RUNNER_TEMP/core-v080-migration"
+          git worktree add --detach "$migration_root" 1732258b21761fb34f91f35c1bc6329e2555caa2
+          trap 'git worktree remove "$migration_root"' EXIT
+          GITHUB_REF=refs/tags/v0.8.0 GORAZANA_ARCHTEST_BASE=c3fd50a3f501c1532a0b109e79135748fc35e06b \
+            go -C "$migration_root" test -count=1 -v ./testing/archtest -run '^TestCore$'
 
   cohort_pins:
     name: Resolve Step-5 Go cohort (${{ matrix.package }})
@@ -435,6 +443,8 @@ jobs:
           $key = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock'
           New-Item -Path $key -Force | Out-Null
           New-ItemProperty -Path $key -Name AllowDevelopmentWithoutDevLicense -Value 1 -PropertyType DWord -Force | Out-Null
+      - name: Verify linked publication provenance on Windows
+        run: node --test stubs/scripts/package-paths-linked.test.mjs
       - name: Test the complete Go suite
         run: python .github/scripts/verify-go.py
       - name: Preserve Windows Go results
