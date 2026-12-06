@@ -33,7 +33,7 @@ func TestPackageManifestSchema2(t *testing.T) {
 			if err != nil {
 				t.Fatalf("generated manifest is not valid schema 2: %v\n%s", err, raw)
 			}
-			if m.Schema != 2 || m.Key != "inventory" || m.Package != "github.com/example/inventory" || m.Version != "0.1.0" || m.Core != "^0.8.0" || m.Title != "Inventory" {
+			if m.Schema != 2 || m.Key != "inventory" || m.Package != "github.com/example/inventory" || m.Version != "0.1.0" || m.Core != "^0.8.1" || m.Title != "Inventory" {
 				t.Fatalf("generated identity and release metadata = %#v", m)
 			}
 			wantProvides := []manifest.Capability{{Capability: "inventory.controller", Version: manifest.APIVersion{Major: 1}}}
