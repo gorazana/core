@@ -243,12 +243,13 @@ button.ui-ws-icon-button { padding: 0; border: 0; background: transparent; font:
 .ui-ws-support form { margin: 0; }
 .ui-ws-main:has(.ui-ws-content-body > .ui-ws-home) > .ui-ws-support { margin: var(--ui-space-4) var(--ui-space-8) 0; }
 .ui-ws-main:has(.ui-ws-content-body > .ui-ws-home) .ui-ws-content-body > .ui-flash { margin: var(--ui-space-4) var(--ui-space-8) 0; }
-.ui-ws-home { display: grid; grid-template-columns: minmax(0, 1fr) var(--ws-rail); min-height: calc(100vh - var(--ws-topbar)); }
+/* The canvas: the home wash and the hills art, toned down by a mode token. It spans the
+   whole home (launcher and rail) so the art never stops at the rail's edge. */
+.ui-ws-home { display: grid; grid-template-columns: minmax(0, 1fr) var(--ws-rail); min-height: calc(100vh - var(--ws-topbar)); position: relative; isolation: isolate; background: radial-gradient(60rem 30rem at 85% 0%, var(--ui-home-wash-1), transparent 70%), radial-gradient(40rem 26rem at 0% 30%, var(--ui-home-wash-2), transparent 70%), var(--ui-home-bg); }
+.ui-ws-home::before { content: ""; position: absolute; inset: 0; z-index: -1; background: url("images/workspace-hills.svg") bottom / 100% 55% no-repeat; opacity: var(--ui-home-hills-opacity); pointer-events: none; }
 .ui-ws-home[data-rail="off"] { grid-template-columns: minmax(0, 1fr); }
 .ui-ws-launcher, .ui-ws-rail { min-width: 0; }
-/* The canvas: the home wash and the hills art, toned down by a mode token. */
-.ui-ws-launcher { position: relative; isolation: isolate; padding: var(--ui-space-8) var(--ui-space-8) calc(var(--ui-layout-dock-height) + var(--ui-space-12)); background: radial-gradient(60rem 30rem at 85% 0%, var(--ui-home-wash-1), transparent 70%), radial-gradient(40rem 26rem at 0% 30%, var(--ui-home-wash-2), transparent 70%), var(--ui-home-bg); }
-.ui-ws-launcher::before { content: ""; position: absolute; inset: 0; z-index: -1; background: url("images/workspace-hills.svg") bottom / 100% 55% no-repeat; opacity: var(--ui-home-hills-opacity); pointer-events: none; }
+.ui-ws-launcher { padding: var(--ui-space-8) var(--ui-space-8) calc(var(--ui-layout-dock-height) + var(--ui-space-12)); }
 .ui-ws-launcher > .ui-flash { max-inline-size: var(--ws-grid-max); }
 
 /* Header: the tenant (or product) mark, name, subtitle and actions. */
@@ -351,7 +352,7 @@ button.ui-ws-icon-button { padding: 0; border: 0; background: transparent; font:
 .ui-ws[data-motion="reduced"] .ui-ws-grid[data-arrange] .ui-tile-art { animation: none; }
 
 /* ---------- Summary rail: stacked cards ---------- */
-.ui-ws-rail { display: flex; flex-direction: column; gap: var(--ui-space-4); padding: var(--ui-space-5) var(--ui-space-4) calc(var(--ui-layout-dock-height) + var(--ui-space-8)); border-inline-start: 1px solid var(--ui-card-line); background: var(--ui-rail-bg); }
+.ui-ws-rail { display: flex; flex-direction: column; gap: var(--ui-space-4); padding: var(--ui-space-5) var(--ui-space-4) calc(var(--ui-layout-dock-height) + var(--ui-space-8)); border-inline-start: 1px solid var(--ui-card-line); background: transparent; }
 .ui-ws-card { min-width: 0; margin: 0; padding: var(--ui-panel-padding); border: 1px solid var(--ui-card-line); border-radius: var(--ui-radius-card); background: var(--ui-card); color: var(--ui-ink); box-shadow: var(--ui-shadow-card); }
 .ui-ws-card:focus { outline: none; }
 .ui-ws-card:focus-visible { outline: var(--ui-focus-width) solid var(--ui-focus); outline-offset: 2px; }
