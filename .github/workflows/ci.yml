@@ -33,6 +33,8 @@ jobs:
           fetch-depth: 0
       - name: Verify architecture base selection
         run: python3 .github/scripts/test_architecture_base.py
+      - name: Verify minor-release guard rejects patch sources
+        run: python3 -m unittest discover -s .github/scripts -p 'test_tag_core_release.py' -v
       - name: Select architecture comparison base
         run: python3 .github/scripts/architecture-base.py
       - name: Configure private Go module access

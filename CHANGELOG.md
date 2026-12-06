@@ -1,6 +1,23 @@
 # Changelog
 
-## v0.8.0 (unreleased)
+## v0.8.1 (unreleased)
+
+### Fixed
+
+- Windows linked-package publication allows up to 30 seconds for the native
+  PowerShell link inspection. A valid recorded symbolic link is no longer
+  rejected solely because inspection takes more than three seconds. Failed
+  inspection, junctions and missing or mismatched ownership records remain
+  read-only.
+- Release verification distinguishes an increasing `module.CoreVersion` patch
+  value from a breaking API change. All other API declarations retain their
+  existing compatibility and upgrade-evidence checks.
+
+The source descriptor, generated-package requirements and shipped profile now
+identify Core v0.8.1. Patch publication requires a new immutable tag after full
+hosted verification; `release_minor` remains restricted to minor releases.
+
+## v0.8.0 (2026-12-06)
 
 Step 5 moves unused business contracts and support code to their documented owners'
 staging folders. The [staging migration guide](docs/guide/upgrade-v0.8.0.md) covers

@@ -244,9 +244,10 @@ func incompatibleAPI(old, current []*packages.Package, oldPath, currentPath stri
 	for _, p := range publicPackages(current) {
 		after.Packages = append(after.Packages, p.Types)
 	}
+	patchVersion := corePatchVersionChange(old, current, oldPath, currentPath)
 	var result []string
 	for _, change := range apidiff.ModuleChanges(before, after).Changes {
-		if !change.Compatible {
+		if !change.Compatible && (patchVersion == "" || change.Message != patchVersion) {
 			result = append(result, change.Message)
 		}
 	}

@@ -6,6 +6,7 @@ import importlib.util
 import io
 import json
 from pathlib import Path
+import re
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -466,7 +467,28 @@ class ReleaseSourceTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[2]
         source = (root / "module/core_version.go").read_text(encoding="utf-8")
         manifest = json.loads((root / "providers/module.json").read_text(encoding="utf-8"))
-        self.assertEqual(release.declared_release(source, manifest), "v" + manifest["version"])
+        version = manifest["version"]
+        self.assertRegex(source, r'(?m)^const CoreVersion = "' + re.escape(version) + r'"$')
+        self.assertRegex(version, r'^0\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$')
+        if version.endswith(".0"):
+            self.assertEqual(release.declared_release(source, manifest), "v" + version)
+        else:
+            with self.assertRaises(release.ReleaseError):
+                release.declared_release(source, manifest)
+
+    def test_patch_source_never_creates_a_minor_tag(self):
+        source = self.root / "module/core_version.go"
+        source.write_text(source.read_text(encoding="utf-8").replace("0.8.0", "0.8.1"), encoding="utf-8")
+        descriptor = self.root / "providers/module.json"
+        metadata = json.loads(descriptor.read_text(encoding="utf-8"))
+        metadata["version"] = "0.8.1"
+        descriptor.write_text(json.dumps(metadata), encoding="utf-8")
+        result, output, errors, factory = self.run_main()
+        self.assertEqual(result, 1)
+        self.assertEqual(output, "")
+        self.assertIn("Expected one literal 0.N.0 CoreVersion", errors)
+        factory.assert_not_called()
+        self.assertEqual(self.api.create_attempts, 0)
 
     def test_missing_core_source_never_falls_back_to_retired_cli_version(self):
         (self.root / "module/core_version.go").unlink()
