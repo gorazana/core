@@ -9,6 +9,8 @@ import { Status } from '../Status'
 
 export interface DrawerProps {
   open?: boolean
+  /** The drawer element's id, for an opener's aria-controls. */
+  id?: string
   title: string
   subtitle?: string
   closeUrl: string
@@ -33,6 +35,7 @@ export interface DrawerProps {
 
 export function Drawer({
   open = true,
+  id,
   title,
   subtitle,
   closeUrl,
@@ -187,6 +190,7 @@ export function Drawer({
       </a>
       <section
         ref={dialogRef}
+        id={id}
         className="ui-drawer"
         role="dialog"
         aria-modal="true"

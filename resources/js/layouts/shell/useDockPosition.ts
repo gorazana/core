@@ -70,7 +70,8 @@ interface Bounds {
 /**
  * The right edge of the page canvas: the main region's right, or the rail's
  * left when a summary rail (aside.ui-ws-rail) sits beside the canvas (laptops
- * and wider; on tablets and phones it is not displayed). Falls back to the viewport's client width.
+ * and wider; on tablets and phones the rail opens in the Overview drawer
+ * instead). Falls back to the viewport's client width.
  */
 function canvasRight(viewport: number): number {
   const main = document.getElementById('workspace-main')

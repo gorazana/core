@@ -252,19 +252,27 @@ test('tenant: primary entries, unread badge, tenant home and real rail cards', a
   await expect(tenant.getByRole('heading', { level: 1, name: 'Welcome, Owner' })).toBeVisible()
   await expect(tenant.locator('.ui-ws-home-title time[datetime]')).toBeVisible()
   // Laptops and wider show the summary rail beside the launcher; tablets and
-  // phones do not display it (it is rendered, hidden from sight and assistive tech).
-  const rail = tenant.locator('aside.ui-ws-rail[aria-label="Workspace summary"]')
+  // phones open the same cards in a drawer from the header's Overview button.
+  let rail = tenant.getByRole('complementary', { name: 'Workspace summary' })
+  const overview = tenant.getByRole('button', { name: /^Overview/ })
   if (phone()) {
-    await expect(rail).toBeHidden()
-    await expect(tenant.getByRole('complementary', { name: 'Workspace summary' })).toHaveCount(0)
-    await expect(rail.locator('h2', { hasText: 'Recent visits' })).toBeAttached()
-    await expect(rail.locator('h2', { hasText: 'Updates' })).toBeAttached()
+    await expect(rail).toHaveCount(0)
+    await expect(overview).toHaveAccessibleName(/^Overview, \d+ unread updates?$/)
+    await overview.click()
+    rail = tenant.getByRole('dialog', { name: 'Workspace summary' })
+    await expect(overview).toHaveAttribute('aria-expanded', 'true')
   } else {
-    await expect(rail.getByRole('heading', { name: 'Recent visits' })).toBeVisible()
-    await expect(rail.getByRole('heading', { name: 'Updates' })).toBeVisible()
+    await expect(overview).toHaveCount(0)
   }
+  await expect(rail.getByRole('heading', { name: 'Recent visits' })).toBeVisible()
+  await expect(rail.getByRole('heading', { name: 'Updates' })).toBeVisible()
   await expect(rail.locator('#home-updates [data-unread]').first()).toBeAttached()
   await expect(rail.locator('[style]')).toHaveCount(0)
+  if (phone()) {
+    await tenant.keyboard.press('Escape')
+    await expect(rail).toHaveCount(0)
+    await expect(overview).toBeFocused()
+  }
 
   // Messages and Calendar are primary sidebar entries and stay launcher tiles.
   await openNav(tenant)

@@ -414,13 +414,16 @@ a.ui-ws-row:focus-visible { outline: var(--ui-focus-width) solid var(--ui-focus)
 /* Home summaries use a compact editorial rhythm without shrinking shared
    record cards or sidebar pins. Real comparisons keep their existing labels. */
 .ui-ws-rail { gap: var(--ui-space-3); padding: var(--ui-space-4) var(--ui-space-3) calc(var(--ui-layout-dock-height) + var(--ui-space-8)); }
-.ui-ws-rail .ui-ws-card { padding: var(--ui-space-3); box-shadow: var(--ui-shadow-control); }
-.ui-ws-rail .ui-ws-card-head { align-items: center; padding-block-end: var(--ui-space-2); margin-block-end: var(--ui-space-2); border-block-end: var(--ui-border-width) solid var(--ui-card-line); }
-.ui-ws-rail .ui-ws-card-head h2 { font-size: var(--ui-text-title); }
-.ui-ws-rail .ui-ws-row { gap: var(--ui-space-2); padding: var(--ui-space-1-5); }
-.ui-ws-rail .ui-ws-row-art { inline-size: var(--ui-layout-home-row-art); block-size: var(--ui-layout-home-row-art); }
-.ui-ws-rail .ui-ws-row-title { font-size: var(--ui-text-small); }
-.ui-ws-rail .ui-ws-metric-value { font-size: var(--ui-text-body); }
+/* Below 64rem the same cards open from the home header's Overview button in a drawer. */
+.ui-ws-rail-sheet { display: flex; flex-direction: column; gap: var(--ui-space-3); }
+.ui-ws-home-overview [data-overview-unread] { flex: none; }
+:is(.ui-ws-rail, .ui-ws-rail-sheet) .ui-ws-card { padding: var(--ui-space-3); box-shadow: var(--ui-shadow-control); }
+:is(.ui-ws-rail, .ui-ws-rail-sheet) .ui-ws-card-head { align-items: center; padding-block-end: var(--ui-space-2); margin-block-end: var(--ui-space-2); border-block-end: var(--ui-border-width) solid var(--ui-card-line); }
+:is(.ui-ws-rail, .ui-ws-rail-sheet) .ui-ws-card-head h2 { font-size: var(--ui-text-title); }
+:is(.ui-ws-rail, .ui-ws-rail-sheet) .ui-ws-row { gap: var(--ui-space-2); padding: var(--ui-space-1-5); }
+:is(.ui-ws-rail, .ui-ws-rail-sheet) .ui-ws-row-art { inline-size: var(--ui-layout-home-row-art); block-size: var(--ui-layout-home-row-art); }
+:is(.ui-ws-rail, .ui-ws-rail-sheet) .ui-ws-row-title { font-size: var(--ui-text-small); }
+:is(.ui-ws-rail, .ui-ws-rail-sheet) .ui-ws-metric-value { font-size: var(--ui-text-body); }
 
 /* ---------- Dock ---------- */
 /* Centred on the canvas by default; once moved (data-placed) it sits at
@@ -503,13 +506,16 @@ a.ui-ws-row:focus-visible { outline: var(--ui-focus-width) solid var(--ui-focus)
   .ui-ws-launcher { padding-block-start: var(--ui-space-6); padding-inline: var(--ui-space-5); }
 }
 /* Tablets and phones (below 64rem): the launcher takes the full width and the
-   summary rail is not shown, to sight or to assistive technology. Everything in
-   it stays reachable elsewhere: recent apps and overview links from the launcher,
-   search and All apps; updates from the inbox bell. The canvas art still spans the width. */
+   summary rail is not shown beside it; the header's Overview button opens the
+   same cards in a drawer instead. The canvas art still spans the width. */
 @media (max-width: 63.9375rem) {
   .ui-ws:has(.ui-ws-rail) { --ws-rail-offset: 0px; }
   .ui-ws-home { grid-template-columns: minmax(0, 1fr); }
   .ui-ws-rail { display: none; }
+}
+/* The Overview button exists only while the rail is not beside the launcher. */
+@media (min-width: 64rem) {
+  .ui-ws-home-overview { display: none; }
 }
 @media (max-width: 44rem) {
   .ui-ws-topbar-divider { display: none; }

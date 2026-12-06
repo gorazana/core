@@ -597,5 +597,7 @@
   "register_export_limit": "Affinez les filtres avant d’exporter autant de dossiers.",
   "search_load_more": "Charger plus de résultats",
   "register_export_columns": "Choisissez au moins une colonne disponible à exporter.",
-  "dismiss_highlight": "Fermer le message"
+  "dismiss_highlight": "Fermer le message",
+  "overview_unread.one": "Vue d’ensemble, {count} mise à jour non lue",
+  "overview_unread.other": "Vue d’ensemble, {count} mises à jour non lues"
 }
