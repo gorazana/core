@@ -22,7 +22,7 @@ func assertRuleFinding(t *testing.T, a *audit, rule string, want bool) {
 func TestPortRulesRejectViolationsAndAcceptTypedPorts(t *testing.T) {
 	cases := []struct{ rule, bad, good string }{
 		{"C-1", "type Port interface { A(); B(); C(); D(); E(); F() }", "type Port interface { A(); B(); C(); D(); E() }"},
-		{"C-2", "type Port interface { Put(value string) error }", "type Port interface { Put(ctx context.Context, value string) error; Name() string }"},
+		{"C-2", "type Port interface { Put(value string) error }", "type Port interface { Put(ctx context.Context, value string) error; Name() string; Header(name string) string }"},
 		{"C-3", "type Value struct { Data map[string]any }; type Port interface { Read(context.Context) (any, error) }", "type Value struct { Data map[string]string }; type Port interface { Read(context.Context) (Value, error) }"},
 		{"C-7", "func Read(tenantID uint64, userID uint) {}", "func Read(ctx context.Context, tenantID scope.TenantID, userID scope.ActorID) {}"},
 	}

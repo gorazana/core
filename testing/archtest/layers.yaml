@@ -8,6 +8,8 @@ packages:
   # C-4 and ADR-22 R27.3 require the scoped-store port's executable test support.
   contracts/tenancy/contracttest: -3
   contracts/tenancy/fake: -3
+  contracts/security/contracttest: -3
+  contracts/security/fake: -3
   module: 2
   subjects: 3
   database: 3

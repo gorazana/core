@@ -1,0 +1,136 @@
+package contracttest
+
+import (
+	"slices"
+	"testing"
+
+	"github.com/gorazana/core/contracts/security"
+	"github.com/gorazana/core/kernel/scope"
+	"github.com/gorazana/core/kernel/subject"
+)
+
+// Permission names the suites grant and declare. The fixture makes them
+// grantable in any realm (for example by syncing them to its catalogue).
+const (
+	View = "contracttest.records.view"
+	Edit = "contracttest.records.edit"
+)
+
+// Units is a fixture's unit tree: DeptA lies below OrgA, OrgB is separate, and
+// BelowA lists OrgA and every unit below it.
+type Units struct {
+	OrgA, DeptA, OrgB string
+	BelowA            []string
+}
+
+// PermissionsFixture adapts a Permissions provider to the suite.
+type PermissionsFixture interface {
+	Permissions() security.Permissions
+	// Account creates an account in tenant's realm and returns its actor.
+	Account(t *testing.T, tenant scope.TenantID) scope.Actor
+	// Grant gives actor permission on the whole tenant.
+	Grant(t *testing.T, tenant scope.TenantID, actor scope.Actor, permission string)
+	// Record returns a record of tenant (in unit when unit grants are reported).
+	Record(t *testing.T, tenant scope.TenantID, unit string) subject.Ref
+	// UnitGrants reports whether the provider grants on units. With false the
+	// unit cases are not part of the run and the unit methods are not called.
+	UnitGrants() bool
+	// GrantUnit gives actor permission in unit and every unit below it.
+	GrantUnit(t *testing.T, tenant scope.TenantID, actor scope.Actor, permission, unit string)
+	// Units returns the unit tree of the fixture.
+	Units(t *testing.T) Units
+}
+
+// Permissions runs the Permissions contract suite.
+func Permissions(t *testing.T, newFixture func(t *testing.T) PermissionsFixture) {
+	t.Helper()
+	t.Run("deny by default", func(t *testing.T) {
+		f := newFixture(t)
+		ctx := In(t.Context(), TenantA, f.Account(t, TenantA))
+		if ok, err := f.Permissions().Allows(ctx, View); ok || err != nil {
+			t.Fatalf("Allows without a grant = %v, %v", ok, err)
+		}
+		units, all, err := f.Permissions().Where(ctx, View)
+		if len(units) != 0 || all || err != nil {
+			t.Fatalf("Where without a grant = %v, %v, %v", units, all, err)
+		}
+	})
+	t.Run("a grant stays in its tenant", func(t *testing.T) {
+		f := newFixture(t)
+		actor := f.Account(t, TenantA)
+		f.Grant(t, TenantA, actor, View)
+		if ok, err := f.Permissions().Allows(In(t.Context(), TenantA, actor), View); !ok || err != nil {
+			t.Fatalf("granted Allows = %v, %v", ok, err)
+		}
+		if ok, err := f.Permissions().Allows(In(t.Context(), TenantB, actor), View); ok || err != nil {
+			t.Fatalf("tenant B saw tenant A's grant: %v, %v", ok, err)
+		}
+	})
+	t.Run("AllowsEach equals Allows", func(t *testing.T) {
+		f := newFixture(t)
+		actor := f.Account(t, TenantA)
+		f.Grant(t, TenantA, actor, View)
+		ctx := In(t.Context(), TenantA, actor)
+		names := []string{View, Edit, "contracttest.records.missing"}
+		each, err := f.Permissions().AllowsEach(ctx, names)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, name := range names {
+			one, err := f.Permissions().Allows(ctx, name)
+			if err != nil || one != each[name] {
+				t.Fatalf("%s: Allows = %v, %v; AllowsEach = %v", name, one, err, each[name])
+			}
+		}
+	})
+	t.Run("a record of another tenant is denied without an error", func(t *testing.T) {
+		f := newFixture(t)
+		actor := f.Account(t, TenantA)
+		f.Grant(t, TenantA, actor, View)
+		ctx := In(t.Context(), TenantA, actor)
+		if ok, err := f.Permissions().Allows(ctx, View, f.Record(t, TenantA, "")); !ok || err != nil {
+			t.Fatalf("own record = %v, %v", ok, err)
+		}
+		if ok, err := f.Permissions().Allows(ctx, View, f.Record(t, TenantB, "")); ok || err != nil {
+			t.Fatalf("foreign record = %v, %v", ok, err)
+		}
+	})
+	t.Run("an anonymous actor is denied without an error", func(t *testing.T) {
+		f := newFixture(t)
+		f.Grant(t, TenantA, f.Account(t, TenantA), View)
+		ctx := In(t.Context(), TenantA, scope.Actor{})
+		if ok, err := f.Permissions().Allows(ctx, View); ok || err != nil {
+			t.Fatalf("anonymous Allows = %v, %v", ok, err)
+		}
+	})
+	t.Run("a whole-tenant grant is everywhere", func(t *testing.T) {
+		f := newFixture(t)
+		actor := f.Account(t, TenantA)
+		f.Grant(t, TenantA, actor, View)
+		units, all, err := f.Permissions().Where(In(t.Context(), TenantA, actor), View)
+		if units != nil || !all || err != nil {
+			t.Fatalf("Where = %v, %v, %v; want nil, true", units, all, err)
+		}
+	})
+	if !newFixture(t).UnitGrants() {
+		return
+	}
+	t.Run("a unit grant covers the units below it", func(t *testing.T) {
+		f := newFixture(t)
+		tree := f.Units(t)
+		actor := f.Account(t, TenantA)
+		f.GrantUnit(t, TenantA, actor, View, tree.OrgA)
+		ctx := In(t.Context(), TenantA, actor)
+		if ok, err := f.Permissions().Allows(ctx, View, f.Record(t, TenantA, tree.DeptA)); !ok || err != nil {
+			t.Fatalf("record below the granted unit = %v, %v", ok, err)
+		}
+		if ok, err := f.Permissions().Allows(ctx, View, f.Record(t, TenantA, tree.OrgB)); ok || err != nil {
+			t.Fatalf("record outside the granted unit = %v, %v", ok, err)
+		}
+		units, all, err := f.Permissions().Where(ctx, View)
+		want := slices.Sorted(slices.Values(tree.BelowA))
+		if all || err != nil || !slices.Equal(slices.Sorted(slices.Values(units)), want) {
+			t.Fatalf("Where = %v, %v, %v; want %v", units, all, err, want)
+		}
+	})
+}

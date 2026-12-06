@@ -175,9 +175,18 @@ func portContextFirst(f *sourceFile, ft *ast.FuncType) bool {
 	return ft.Params != nil && len(ft.Params.List) > 0 && portTypeName(f, ft.Params.List[0].Type) == "context.Context"
 }
 
+// portValueAccessor reports a pure accessor returning a value type. It may
+// take string keys (a request view's Header(name string) string, ADR-23 R39).
 func portValueAccessor(f *sourceFile, ft *ast.FuncType) bool {
-	if ft.Params != nil && ft.Params.NumFields() > 0 || ft.Results == nil || ft.Results.NumFields() != 1 {
+	if ft.Results == nil || ft.Results.NumFields() != 1 {
 		return false
+	}
+	if ft.Params != nil {
+		for _, param := range ft.Params.List {
+			if key, ok := param.Type.(*ast.Ident); !ok || key.Name != "string" {
+				return false
+			}
+		}
 	}
 	expr := ft.Results.List[0].Type
 	if f.pkg.TypesInfo != nil {
