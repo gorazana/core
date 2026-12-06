@@ -1,6 +1,40 @@
 # Changelog
 
-## v0.8.1 (unreleased)
+## v0.8.2 (unreleased)
+
+### Changed
+
+- The `gorazana` CLI accepts Go 1.26.11 or newer (Go 1) and Node.js 22 or
+  newer on PATH in `doctor`, the run commands and React kit preparation. The
+  setup wizard's Node.js minimum rises from 20 to 22. Generated applications
+  still declare `go 1.26.11`, UI preparation still rejects any other `go`
+  directive or toolchain line, the React kit keeps its `>=22.12.0` engines
+  minimum, and Goravel remains exactly v1.18.0. CI and release gates keep
+  their exact tool pins.
+- `gorazana ui use react` and `gorazana new --ui react` select the released
+  ui-react v0.2.0 (`387161ca6267d1759d67487db1d89c58106ece22`) instead of the
+  pre-release checkpoint `aa7bc52f5d3d0de323050cd37b2fba4c0257da8c`. The
+  installer manifest, templates, client contract digest and kit protocol are
+  byte-identical (v0.2.0 changed only the kit's `go.mod` files), so
+  applications whose UI lock records `aa7bc52` keep verifying for `ui use`,
+  `add`, `remove` and `upgrade` against their own recorded commit. Any other
+  commit, or diverging npm and Go commits, remain unsupported.
+
+### Fixed
+
+- `gorazana new` replaces the cloned Goravel skeleton README with a Gorazana
+  application guide: what the app is, its folder layout, the `gorazana`
+  commands, the first-run sequence (`migrate`, `modules:apply`, `db:seed`), the
+  Defender `AUTH_SEED_EMAIL`/`AUTH_SEED_PASSWORD` administrator and the
+  Tenancy `tenant:migrate --all` and `tenant:permissions --all --grant-owner`
+  steps. The README is application-owned; installs and upgrades never rewrite it.
+- The Core README documents the v0.8 release line, Defender v0.5.0 and Tenancy
+  v0.5.0.
+
+The source descriptor, generated-package requirements and shipped profile now
+identify Core v0.8.2.
+
+## v0.8.1 (2026-12-06)
 
 ### Fixed
 

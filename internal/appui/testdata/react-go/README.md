@@ -25,8 +25,8 @@ A4's R24 follow-up changes the copied permission to its ruled availability.
 C3's consumer follow-up uses the
 application-bound module and UI registries, finalized named routes and selected
 `ui.RouteKeys` contributions; it no longer reads `module.UIInputs`. The copied
-installer inputs and immutable UI selection use published checkpoint
-`aa7bc52f5d3d0de323050cd37b2fba4c0257da8c` (see the parent fixture README).
+installer inputs and immutable UI selection use the ui-react `v0.2.0` release
+commit `387161ca6267d1759d67487db1d89c58106ece22` (see the parent fixture README).
 The application bootstrap, coherent Core dependency pins and the exact
 published-Core compile leg still need the composed target. The existing
 `current` and `v0.7.0` host test cases remain visible and failing pending that

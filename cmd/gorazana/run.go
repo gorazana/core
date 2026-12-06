@@ -16,6 +16,7 @@ import (
 
 	"github.com/gorazana/core/console/supervise"
 	"github.com/gorazana/core/internal/clioutput"
+	"github.com/gorazana/core/internal/goenv"
 	"github.com/gorazana/core/internal/packagemanager"
 	"github.com/spf13/cobra"
 	"github.com/subosito/gotenv"
@@ -161,9 +162,9 @@ func executableName(name string) string {
 
 func checkGo(ctx context.Context, dir string) error {
 	value, ok := systemProbeIn(ctx, dir)("go", "env", "GOVERSION")
-	if !ok || value != "go1.26.11" {
+	if !ok || !goenv.SupportedGo(value) {
 		//lint:ignore ST1005 Go is the language and toolchain name; preserve the established diagnostic.
-		return fmt.Errorf("Go 1.26.11 is required; found %q. Install Go 1.26.11 and place it first on PATH", value)
+		return fmt.Errorf("Go 1.26.11 or newer is required; found %q. Install Go 1.26.11 or newer and place it first on PATH", value)
 	}
 	return nil
 }

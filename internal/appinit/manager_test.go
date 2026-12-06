@@ -90,6 +90,7 @@ func TestCreateRecordsManagerAndFrozenCI(t *testing.T) {
 			if _, err := os.Stat(filepath.Join(app, lock)); err != nil {
 				t.Fatal(err)
 			}
+			assertGorazanaReadme(t, app, manager)
 		})
 	}
 }

@@ -156,7 +156,7 @@ func TestNativePackagingDoctorAndroidFailuresHaveRepairs(t *testing.T) {
 			v["go version -m /tools/wails3"] = strings.Replace(v["go version -m /tools/wails3"], "v3.0.0", "v3.0.1", 1)
 		}},
 		{"Wails Linux installation", "libgtk-4-dev", func(_ *testing.T, _ string, v map[string]string) { delete(v, "wails3") }},
-		{"pinned common Go", "Go 1.26.11", func(_ *testing.T, _ string, v map[string]string) { v["go env GOVERSION"] = "go1.26.12" }},
+		{"minimum common Go", "Go 1.26.11 or newer", func(_ *testing.T, _ string, v map[string]string) { v["go env GOVERSION"] = "go1.26.10" }},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			sdk := nativeDoctorSDKFixture(t)

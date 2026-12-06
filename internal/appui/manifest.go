@@ -17,13 +17,20 @@ import (
 )
 
 const (
-	ReactCommit       = "aa7bc52f5d3d0de323050cd37b2fba4c0257da8c"
+	ReactCommit       = "387161ca6267d1759d67487db1d89c58106ece22"
 	ReactPackage      = "@gorazana/ui-react"
 	ReactModule       = "github.com/gorazana/ui-react"
 	ReactRepository   = "https://github.com/gorazana/ui-react.git"
 	ReactClientDigest = "7158036c07242d04e5dd8c9da827e8166dbe2792e6b35d25d3ec99709ccdc741"
 	LockName          = "gorazana.ui.lock.json"
 )
+
+// reactRecordedCommits are the immutable kit commits an application lock may
+// record. ReactCommit is the one new selections install. The v0.8.1 selection
+// aa7bc52 ships the byte-identical installer, templates, client contract and
+// protocol build (ui-react v0.2.0 changed only its go.mod files), so a patch
+// release keeps verifying applications that recorded it.
+var reactRecordedCommits = []string{ReactCommit, "aa7bc52f5d3d0de323050cd37b2fba4c0257da8c"}
 
 // Selection is an immutable, reviewed integration candidate, not a moving tag.
 type Selection struct{ ID, Package, GoModule, Repository, Commit string }

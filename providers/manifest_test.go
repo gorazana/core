@@ -13,7 +13,7 @@ func TestCoreManifestPreservesPublishedInfrastructureOwnership(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if m.Key != "core" || m.Package != "github.com/gorazana/core" || m.Version != "0.8.1" || !m.Protected {
+	if m.Key != "core" || m.Package != "github.com/gorazana/core" || m.Version != "0.8.2" || !m.Protected {
 		t.Fatalf("core identity = %#v", m)
 	}
 	if !reflect.DeepEqual(m.Storage.Installation, []string{"sessions", "core_module_versions", "workspace_pins", "workspace_visits", "workspace_settings"}) {

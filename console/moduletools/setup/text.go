@@ -29,7 +29,7 @@ var catalogue = map[string]string{
 	"pre.go.fix":        "Install Go %s or newer from https://go.dev/dl/, or set GOTOOLCHAIN=auto.",
 	"pre.node":          "Node.js %s",
 	"pre.node.missing":  "Node.js not found",
-	"pre.node.fix":      "Install Node.js 20 or newer (https://nodejs.org/); the frontend build needs it.",
+	"pre.node.fix":      "Install Node.js 22 or newer (https://nodejs.org/); the frontend build needs it.",
 	"pre.npm":           "npm %s",
 	"pre.npm.missing":   "npm not found",
 	"pre.npm.fix":       "npm ships with Node.js; reinstall Node.js 20 or newer.",

@@ -209,6 +209,7 @@ func Use(ctx context.Context, options Options) (Result, error) {
 		if !maps.Equal(before, current) {
 			return result, fmt.Errorf("application source changed while verifying the UI lock; retry after completing the other edit")
 		}
+		result.Commit = old.NPM.Commit
 		return result, nil
 	}
 	host, err := renderHost(stage, module.Module.Mod.Path)
@@ -545,9 +546,9 @@ func (p *preparation) preflightTools(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if strings.TrimSpace(string(raw)) != "go1.26.11" {
+	if !goenv.SupportedGo(string(raw)) {
 		//lint:ignore ST1005 React is the kit name; preserve the established diagnostic.
-		return fmt.Errorf("React kit preparation requires Go 1.26.11 on PATH, found %s", strings.TrimSpace(string(raw)))
+		return fmt.Errorf("React kit preparation requires Go 1.26.11 or newer on PATH, found %s", strings.TrimSpace(string(raw)))
 	}
 	raw, err = p.command(ctx, "go", "env", "GOFLAGS")
 	if err != nil {
@@ -680,7 +681,7 @@ func verifyInstalledIdentity(root, manager string, f *modfile.File, lock *Lock) 
 	if requiredVersion(f, ReactModule) != lock.Go.Version {
 		return fmt.Errorf("go.mod differs from the React UI lock; restore its recorded immutable module version before reusing the kit")
 	}
-	if err := verifyNPMLock(root, manager, ReactCommit); err != nil {
+	if err := verifyNPMLock(root, manager, lock.NPM.Commit); err != nil {
 		return err
 	}
 	data, _, err := readSource(root, "package.json")
@@ -695,8 +696,8 @@ func verifyInstalledIdentity(root, manager string, f *modfile.File, lock *Lock) 
 	if err != nil {
 		return err
 	}
-	selection, _ := Select("react")
-	if deps[ReactPackage] != selection.npmReference() {
+	recorded := Selection{"react", ReactPackage, ReactModule, ReactRepository, lock.NPM.Commit}
+	if deps[ReactPackage] != recorded.npmReference() {
 		return fmt.Errorf("package.json differs from the immutable React UI lock")
 	}
 	if err = verifyConfiguration(root, pkg, manager); err != nil {

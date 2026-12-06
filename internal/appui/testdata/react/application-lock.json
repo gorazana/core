@@ -11,12 +11,12 @@
   "npm": {
     "package": "@gorazana/ui-react",
     "repository": "https://github.com/gorazana/ui-react.git",
-    "commit": "aa7bc52f5d3d0de323050cd37b2fba4c0257da8c"
+    "commit": "387161ca6267d1759d67487db1d89c58106ece22"
   },
   "go": {
     "module": "github.com/gorazana/ui-react",
-    "version": "v0.1.1-0.20261205233850-aa7bc52f5d3d",
-    "commit": "aa7bc52f5d3d0de323050cd37b2fba4c0257da8c"
+    "version": "v0.2.0",
+    "commit": "387161ca6267d1759d67487db1d89c58106ece22"
   },
   "plugins": [
     {
