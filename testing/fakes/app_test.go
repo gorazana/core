@@ -6,6 +6,8 @@ import (
 	contractsfoundation "github.com/goravel/framework/contracts/foundation"
 	"github.com/goravel/framework/foundation"
 
+	"github.com/gorazana/core/contracts/security"
+	"github.com/gorazana/core/kernel/scope"
 	"github.com/gorazana/core/kernel/subject"
 	"github.com/gorazana/core/module"
 	"github.com/gorazana/core/subjects"
@@ -132,5 +134,40 @@ func TestAppSubjectsFollowExplicitModuleRebinding(t *testing.T) {
 	}
 	if err := replacement.Err(); err != nil {
 		t.Fatalf("replacement registry = %v", err)
+	}
+}
+
+func TestAppBindsTheSecurityFakeDenyingByDefault(t *testing.T) {
+	app := fakes.App(t)
+	store := fakes.Security(app)
+	if store == nil {
+		t.Fatal("no security store")
+	}
+	for _, key := range []string{security.IdentityBinding, security.PermissionsBinding, security.CatalogueBinding, security.AccountsBinding} {
+		if _, err := app.Make(key); err != nil {
+			t.Fatalf("%s is not bound: %v", key, err)
+		}
+	}
+	value, _ := app.Make(security.PermissionsBinding)
+	user := store.Account(1, "Ada", "ada@example.test")
+	ctx := scope.With(t.Context(), scope.Scope{Tenant: 1, Actor: user})
+	if ok, err := value.(security.Permissions).Allows(ctx, "core.home.view"); ok || err != nil {
+		t.Fatalf("fake allowed without a grant: %v, %v", ok, err)
+	}
+	store.Grant(1, user.ID, "core.home.view")
+	if ok, err := value.(security.Permissions).Allows(ctx, "core.home.view"); !ok || err != nil {
+		t.Fatalf("granted = %v, %v", ok, err)
+	}
+}
+
+func TestOpenAppBindsNoSecurityPort(t *testing.T) {
+	app := fakes.App(t, fakes.Open())
+	if fakes.Security(app) != nil {
+		t.Fatal("open application has a security store")
+	}
+	for _, key := range []string{security.IdentityBinding, security.PermissionsBinding, security.CatalogueBinding, security.AccountsBinding} {
+		if _, err := app.Make(key); err == nil {
+			t.Fatalf("%s is bound in open mode", key)
+		}
 	}
 }

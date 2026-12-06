@@ -31,7 +31,7 @@ func (l *corePermissionLog) Warning(...any)                               { l.wa
 
 func corePermissionApp(t *testing.T, store *securityfake.Store) (contractsfoundation.Application, *module.Registry) {
 	t.Helper()
-	app := fakes.App(t)
+	app := fakes.App(t, fakes.Open())
 	previous := foundation.App
 	foundation.App = app
 	t.Cleanup(func() { foundation.App = previous })

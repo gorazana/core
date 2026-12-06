@@ -36,7 +36,7 @@ type identityCase struct {
 
 func newIdentityCase(t *testing.T, bound bool) identityCase {
 	t.Helper()
-	app := fakes.App(t)
+	app := fakes.App(t, fakes.Open())
 	c := identityCase{store: securityfake.NewStore()}
 	c.provider = &headerSession{inner: securityfake.NewIdentity(c.store)}
 	if bound {

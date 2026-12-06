@@ -72,7 +72,7 @@ func (g *capturedGate) Define(ability string, callback func(context.Context, map
 // binds the security fake unless open, and registers the Gate abilities.
 func newFixture(t *testing.T, open bool, owners ...string) *fixture {
 	t.Helper()
-	app := fakes.App(t)
+	app := fakes.App(t, fakes.Open())
 	installed := []module.Module{module.New([]byte(`{"schema":2,"key":"core","package":"github.com/gorazana/core","version":"` + module.CoreVersion + `","core":"^` + module.CoreVersion + `","title":"Core","summary":"Core fixture"}`))}
 	for _, owner := range owners {
 		installed = append(installed, module.New([]byte(fmt.Sprintf(`{"schema":2,"key":%q,"package":%q,"version":"1.0.0","core":%q,"title":%q,"summary":%q}`, owner, "example.test/"+owner, "^"+module.CoreVersion, owner+".title", owner+".summary"))))

@@ -23,7 +23,7 @@ func (r *loginRouter) GetRoutes() []contractshttp.Info { return r.infos }
 
 func loginApplication(t *testing.T, path, method string, exposed, finalized bool) foundation.Application {
 	t.Helper()
-	app := fakes.App(t)
+	app := fakes.App(t, fakes.Open())
 	installLoginFixture(t, app, path, method, exposed, finalized)
 	return app
 }
