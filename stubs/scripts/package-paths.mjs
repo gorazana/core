@@ -71,9 +71,11 @@ function linkedRecords(root) {
 
 function readWindowsLinkType(directory) {
  const executable = win32.join(process.env.SystemRoot || 'C:\\Windows','System32','WindowsPowerShell','v1.0','powershell.exe')
+ // Cold Windows PowerShell inspection can exceed three seconds on hosted
+ // runners. Keep a bounded deadline; any inspection failure still denies writes.
  return execFileSync(executable,['-NoLogo','-NoProfile','-NonInteractive','-File',
   fileURLToPath(new URL('./publication-link-type.ps1',import.meta.url)),'-LiteralPath',directory],
-  {encoding:'utf8',timeout:3000,maxBuffer:1024,windowsHide:true}).trim()
+  {encoding:'utf8',timeout:30000,maxBuffer:1024,windowsHide:true}).trim()
 }
 
 // libuv reports Windows junctions as symbolic links. A read-only native type

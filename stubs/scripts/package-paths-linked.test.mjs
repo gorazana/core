@@ -57,8 +57,8 @@ test('a slow Windows native link check preserves recorded publication authority'
  lock(root,{origin:'linked',group,from:checkout})
  const original = fileURLToPath(new URL('./publication-link-type.ps1',import.meta.url))
  const delayed = join(parent,'slow-link-type.ps1')
- // Keep the real native inspection and child-process deadline. Only delay the
- // process startup so a cold PowerShell does not depend on runner load.
+ // Keep the real native inspection and child-process deadline. Delay the
+ // inspection to model a cold PowerShell independently of runner load.
  writeFileSync(delayed,"param([Parameter(Mandatory = $true)][string]$LiteralPath)\n"+
   "$ErrorActionPreference = 'Stop'\nStart-Sleep -Milliseconds 3500\n"+
   `& '${original.replaceAll("'","''")}' -LiteralPath $LiteralPath\n`)
