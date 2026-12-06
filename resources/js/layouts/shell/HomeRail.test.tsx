@@ -36,7 +36,7 @@ function Home({ unread = 0 }: { unread?: number }) {
 
 function Card({ name }: { name: string }) {
   fetches(name)
-  return <section aria-label={name}><h2>{name}</h2><a href="#">{name} link</a></section>
+  return <section aria-label={name}><h2>{name}</h2><a href={`/apps/${name.toLowerCase().replace(/ /g, '-')}`}>{name} link</a></section>
 }
 
 describe('HomeRail', () => {
