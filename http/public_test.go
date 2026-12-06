@@ -13,7 +13,6 @@ import (
 	contractfoundation "github.com/goravel/framework/contracts/foundation"
 	contractshttp "github.com/goravel/framework/contracts/http"
 	"github.com/goravel/framework/foundation"
-
 )
 
 type publicRequest struct {
