@@ -163,7 +163,7 @@ settings package.
 ### P-C1 Events (step 8)
 
 ```text
-Branch: impl/c-events. Step 8. R-09. ADR-08. Gaps G-050 … G-059, G-062.
+Branch: impl/c-events. Step 8. R-09. ADR-08. Rulings: ADR-24 R60, R61, R83–R85 (they win over the text below). Gaps G-050 … G-059, G-062.
 
 The points events.Catalogue and events.Listeners and their item types exist since step 5;
 database.Tx exists since step 15. Implement the mechanism of target §6.2: Publisher bound
@@ -184,7 +184,8 @@ by events:retry.
 ### P-C2 Jobs and observability (steps 9, 11)
 
 ```text
-Branch: impl/c-jobs-observe. Steps 9 and 11. R-11, R-14. ADR-10, ADR-12.
+Branch: impl/c-jobs-observe. Steps 9 and 11 (core v0.11.0). R-11, R-14. ADR-10, ADR-12.
+Rulings: ADR-24 R60–R76 (they win over the text below).
 
 9. The points jobs.Jobs and jobs.Schedule exist since step 5. Wire them into Goravel queue
    and schedule; Dispatch and Handler carry scope and idempotency (table core_idempotency);
@@ -204,7 +205,7 @@ worker; /readyz reports a stopped database as 503 with its check name.
 ### P-C3 Data (step 10)
 
 ```text
-Branch: impl/c-data. Step 10. R-10. ADR-11. Gaps G-040 … G-046, G-150.
+Branch: impl/c-data. Step 10. R-10. ADR-11. Rulings: ADR-24 R60–R62, R77–R82 (they win over the text below). Gaps G-040 … G-046, G-150.
 
 Implement the data package (target §6.4): Source, Target, Codec, Registry bound as
 core.data with permission checks through security.Permissions, database.Keyset, import
