@@ -30,6 +30,7 @@ Lanes: **core** (core repository, all `contracts/*`, `authz`, `database`, `http`
 | R56 | No React outside the kit; module pages are described; behaviour without a kit | 18, 20 | core, defender, tenancy, ui-react |
 | R57 | Facades: one place per owner, Goravel paths, no `app/` folder in the generated application | 21 | core, tooling |
 | R58 | API console: core's built-in developer page; the no-kit behaviour (amends R56) | 18 | core, tooling, defender, tenancy |
+| R59 | Step-14 clarifications from #179: C-2 view accessors, invitations, no-subject `Allows`, test sign-in, `config/core.go` | 14 | core, tooling, defender |
 
 ---
 
@@ -716,3 +717,115 @@ Core (`http/apiconsole`, `http/pipeline`, composed application with `testing/fak
 | listing body | contains no setting value, binding name, CSRF token or session id |
 
 Archtest (core F-rule, step 18): the only `.html` file outside `docs/` and `testdata/` is `http/apiconsole/console.html`; it is ≤ 64 KiB, has no external reference, and contains no `std.` type id; `http/apiconsole` imports none of `ui/std`, `ui/transport`, `ui/conformance`.
+
+---
+
+## R59 — Step 14 clarifications (from #179)
+
+Questions raised by the step-14 implementation (gorazana/core#179). Each sub-ruling is narrow; everything not named here stays as R39–R44 say. Owner rules applied: no legacy names or aliases, security semantics explicit, no implicit grant, no password across a port.
+
+### R59.1 `Request.Header(name)` and rule C-2 (amends `architecture-tests.md` C-2)
+
+**Problem.** R39's `security.Request` has `Header(name string) string`, `Cookie(name string) string` and `Session(key string) string`, which take no `context.Context`. #179 widened C-2's "pure accessor" to any method whose parameters are all `string` and whose one result is a value type, in any port. That lets an I/O port grow `Lookup(name string) string` without a context, an error or a deadline.
+
+**Decision.** The widening is not accepted as written. C-2 allows exactly two context-free method shapes:
+
+| Shape | Allowed in |
+|---|---|
+| **pure accessor**: no parameter, one result of a value type (basic other than `unsafe.Pointer`, struct, array) | any port interface (unchanged) |
+| **keyed accessor**: `M(<name> string) string`, exactly one `string` parameter and one `string` result | only a **view interface**: an interface in `contracts/*` whose every method is a pure or keyed accessor (no method takes `context.Context`, no method returns `error`) |
+
+- A view is data already read before the call: its implementation performs no I/O and cannot fail. `security.Request` is a view (the pipeline builds it after session start, R40 stage 4, so `Session` reads loaded values). Its doc comment says so: `// Request is a read-only view of the current request; its methods do no I/O and never fail.`
+- A keyed accessor in an interface that also has a context-taking method, an accessor with two or more parameters, a non-`string` parameter, or a non-`string` result on a keyed accessor is a C-2 finding. "Absent" is the empty string (R39), not a second result.
+- `testing/archtest` (`portValueAccessor`) implements exactly this: the keyed form is checked against the whole method set of the enclosing interface (embedded interfaces included). No `allow.yaml` entry for `security.Request`. If the narrowed rule reports another port of #179, the finding is reported to D3; it is not baselined or allow-listed.
+
+Tests (`testing/archtest/rules_ports_test.go`, C-2 table): passes — `type Request interface { Host() string; Header(name string) string }`; reported — `type P interface { Find(ctx context.Context, id string) error; Header(name string) string }` (keyed accessor beside an operation), `type V interface { Get(a, b string) string }`, `type V interface { Get(n int) string }`, `type V interface { Get(n string) []byte }`, `type V interface { Get(n string) (string, bool) }`; still passes — `Put(ctx context.Context, value string) error; Name() string` (pure accessor beside an operation).
+
+### R59.2 `Accounts.Invite` with `Owner: false`
+
+**Decision.** `Invite` has one meaning per field, and a provider that invites supports **both** forms; whether a provider invites never depends on `Owner`.
+
+| `Invitation` | Scope | Result |
+|---|---|---|
+| `Owner: false`, `Grant: nil` | tenant or installation | new account holding **no** permission (deny by default; no role, no default grant) |
+| `Owner: false`, `Grant: [p…]` | tenant or installation | new account holding exactly `p…` directly, on the whole realm (R44); every `p` must be in the realm's catalogue at the time of the call, else `errs.Invalid` (field `grant`) and nothing is written. A permission synced later is **not** held |
+| `Owner: true`, `Grant: nil` | tenant | owner standing (R43): every permission of the tenant's catalogue now and later |
+| `Owner: true`, `Grant` non-empty | any | `errs.Invalid` (field `grant`): an owner's standing is total, a grant list beside it has no meaning |
+| `Owner: true` | installation | `errs.Invalid` (field `owner`), as R43 |
+
+- `errs.Unsupported` is a property of the provider (and its configuration) for the whole realm: a provider either invites every valid `Invitation` in a realm or answers `Unsupported` to every one in it, before validating fields and without writing anything. A provider may not support owner invitations and refuse member invitations, or the reverse.
+- The `testing/fixtures/fakeauth` provider must support `Owner: false` (with and without `Grant`) and must run the `Accounts` suite; its `fakeauth.invitations_unsupported` answer for member invitations and the test asserting it are deleted. A fixture that stands in for an identity provider may not be narrower than the contract.
+
+`contracts/security/contracttest`: `AccountsFixture` gains `Invites() bool`. With `false`, the suite runs one case only: every form above in tenant and installation scope → `Unsupported`, then `ByEmail` finds nothing. With `true` the other cases are required, and these are added: member with `Grant: [View]` → `Allows(View)` true, `Allows(Edit)` false, and after a later `Sync` of a new permission that one is false; member with `Grant: nil` → `Allows` false for every synced name; `Grant: ["fixture.unknown.view"]` → `Invalid`, `ByEmail` finds nothing; `Owner: true` with `Grant` → `Invalid`, nothing written; installation-scope member invite succeeds and is invisible to `ByEmail` in tenant A. The security fake runs the suite twice (inviting, and after `DisableInvitations`).
+
+### R59.3 `Allows` with no subject when only unit grants exist
+
+**Decision.** `false`. `Permissions.Allows(ctx, p)` with no `subject.Ref` asks "may the actor do `p` on the **whole tenant**". It is true only for a whole-tenant grant or owner standing. A unit grant never answers a no-subject question; a caller that serves unit-scoped actors asks `Where(ctx, p)` and filters (`database.UnitFilter`), or calls `Allows(ctx, p, ref)` per record.
+
+- Invariant, for every provider and actor: `Allows(ctx, p)` == `AllowsEach(ctx, [p])[p]` == the `all` result of `Where(ctx, p)`. This is R44's "whole tenant" first answer written as one rule, and it keeps the step-14 behaviour (whole-tenant only) unchanged when unit grants arrive.
+- `authz.Allows` and `authz.Require(p)` pass through this answer (after the anonymous and entitlement checks; open mode stays true, R41). A route that unit-scoped actors may use is not guarded by `Require(p)`; its shape is ruled with defender's unit grants (R44), not in step 14.
+- The security fake already answers `false`; no fake change.
+
+`contracts/security/contracttest.Permissions`: always run — for each actor of the existing cases, `Allows(ctx, p)` equals `Where`'s `all` and `AllowsEach`. In the unit block (fixture `UnitGrants() == true`), new case "a unit grant is not a whole-tenant grant": grant `View` on organisation A only → `Allows(ctx, View)` false, `AllowsEach([View])[View]` false, `Where` = (units below A, `false`), and `Allows(ctx, View, recordInDeptA)` true.
+
+### R59.4 How tests sign in a tenant owner
+
+**Problem.** `http/featuretest` signed owners in with a password (`Login`, `ChooseOwnPassword`, `adoptFixturePassword`, `BrowserPassword`, the temporary password in `SeedBrowserTenant`), and the browser stub uses them. R43 removed the temporary password from the port; a password-setting route or flag for tests would be a production back door.
+
+**Decision.** Two cases, both without any production route, binding, config key or environment variable that exists for tests:
+
+1. **Tests that run on the security fake** (core's own tests, package feature tests, generated-app feature tests without an identity provider): sign in through the fake, never through a password. New helper in `http/featuretest`:
+
+```go
+// SignIn opens a session of the security fake for actor in tenant's realm and
+// stores it in c's server-side session through Goravel's session manager
+// (no route is called). It fails the test unless app is a testing/fakes.App
+// whose security.identity is the fake.
+func SignIn(c *Client, app foundation.Application, tenant scope.TenantID, actor scope.ActorID)
+```
+
+   A tenant owner is made through the port, as in production: `id, err := accounts.Invite(tenantCtx, security.Invitation{Name: …, Email: …, Owner: true})` on the bound fake `security.Accounts`, then `featuretest.SignIn(c, app, tenant, id)`. No grant is given implicitly: a non-owner actor holds only what the test grants (`Invite` with `Grant`, or `fakes.Security(app).Grant`).
+
+2. **Tests that run with the real identity provider** (generated-app browser and composed tests with defender): sign-in belongs to the provider's own test package, `github.com/gorazana/defender/testing/accounttest` (test support; defender's non-test code never imports it, checked in defender's architecture test as A-7 does in core):
+
+```go
+package accounttest
+
+// Owner invites email as owner of tenant through security.Accounts in the
+// tenant's entered scope (tenancy.Tenants.Enter), accepts the invitation through
+// defender's own accept route on host choosing password, and returns a client
+// on host signed in through defender's own sign-in route.
+func Owner(t *testing.T, app foundation.Application, tenant scope.TenantID, host, email, password string) *featuretest.Client
+
+// SignIn signs an existing account in through defender's own sign-in route.
+func SignIn(t *testing.T, app foundation.Application, host, email, password string) *featuretest.Client
+```
+
+   The invitation link is taken from the invitation mail the test application's mailer captured (a test transport set in the test's own config), never from a clear token stored for tests and never from a route that returns one. The password is chosen by the test inside defender's own accept flow; it never crosses a port.
+
+- Deleted from core in step 14: `featuretest.Client.Login`, `ChooseOwnPassword`, `adoptFixturePassword`, `BrowserPassword`, `BrowserLandlordEmail`, and `SeedBrowserTenant` (its tenant creation and owner sign-in move to the browser stub, which calls tenancy's routes for the tenant and `accounttest.Owner` for the owner). `http/featuretest` keeps only provider-neutral helpers. No alias or forwarding function remains (D-9).
+
+Tests: core — `featuretest.SignIn` then a route guarded by `Require(p)` with `p` granted → 200, not granted → 403; on an app in open mode or with another identity bound → the helper fails the test with a message naming `security.identity`; `http/featuretest` non-test files contain no identifier or string literal matching `(?i)password` (a test in the package). Defender — `accounttest.Owner` then a route needing a permission synced **after** the invitation → 200 (R43); the route list of defender's providers is the same with and without `accounttest` imported (it registers nothing); the browser stub's run signs the owner in through `accounttest.Owner` only.
+
+### R59.5 `config/core.go` in the generated application
+
+**Decision.** Yes. Core's settings are declared in one generated file, `config/core.go`, from `stubs/config/core.go.stub` (core stubs, tooling lane), created in **step 14**. A key core reads must be declared there with its default; a key is added in the step that adds its reader, not earlier.
+
+Step 14 content (the header and `init` pattern follow `stubs/config/app.go.stub`):
+
+```go
+config.Add("core", map[string]any{
+	// Capability selection (ADR-21 R11.1): capability → module key.
+	"capabilities": map[string]any{},
+	"security": map[string]any{
+		// Open mode in production (ADR-23 R41). Only "true" or "false".
+		"open": config.Env("CORE_SECURITY_OPEN", "false"),
+	},
+})
+```
+
+- `core.security.open` is read by `authz` at boot as exactly `true`/`false` (Go `bool`, or the strings `"true"`/`"false"`); an absent key reads as `false`; any other value, including `""` and `"1"`, is boot error `core.security.invalid_open` (kind `Invalid`, field `core.security.open`) **in every environment**, so a typo never decides security. The flag is consulted only in production (R41); outside production open mode needs no flag and `false` does not switch it off.
+- `core.console.enabled` (R58) is **not** in the step-14 stub: it is added to the same file in step 18 with R58's line, together with `apiconsole.Enabled`. No other file declares a `core.*` key.
+- Existing applications: `gorazana upgrade` (v0.9.0 application rules) creates `config/core.go` when absent and, when present, adds the missing `security.open` entry without changing `capabilities`. `docs/guide/upgrade-v0.9.0.md` states that a production application running without a security provider must set `CORE_SECURITY_OPEN=true` or boot fails with `core.security.open_refused`.
+
+Tests: core (`authz`) — key absent: production → `core.security.open_refused`, local → open mode; `"maybe"` → `core.security.invalid_open` in local and production; `"true"` in production → boots with the warning. Tooling — a generated application contains `config/core.go`, it compiles, and `core.security.open` reads `false`; `gorazana upgrade` from v0.8 adds the file and keeps an existing `capabilities` map byte for byte.

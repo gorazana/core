@@ -47,7 +47,7 @@ Current violations these would report: `contracts → workspace/domain`, `module
 | Id | Rule | Check |
 |---|---|---|
 | C-1 | An interface in `contracts/*` has at most 5 methods | Type info |
-| C-2 | Every method of a port takes `context.Context` first, unless it is a pure accessor returning a value type | Signatures |
+| C-2 | Every method of a port takes `context.Context` first, except (a) a pure accessor: no parameter, one result of a value type, in any port; (b) a keyed accessor `M(name string) string` (one `string` parameter, one `string` result) in a view interface, one whose every method is (a) or (b), takes no context and returns no error, such as `security.Request` (ADR-23 R59.1) | Signatures; a keyed accessor is checked against the whole method set of its interface |
 | C-3 | No `any`, `interface{}` or `map[string]any` in exported port signatures or exported struct fields of L0–L1, except `events.Event.Payload`, `jobs` payloads, `settings.Definition.Default`, `settings.Definition.Validate func(value any) error`, the method `(settings.Value).Decode(into any) error` (ADR-20 R8), the function `settings.Length(min, max int) func(value any) error` (ADR-22 R27.8) and the exact ADR-19 extension boundary below | Type info with allow-list |
 | C-4 | Every port package has a `fake` and (for provider-implemented ports) a `contracttest` sub-package, and the fake passes the contract test | Directory check plus running the suite |
 | C-5 | No type assertion from one port interface to another exported interface (optional behaviour must be a capability) | AST: `x.(pkg.Iface)` where both are in `contracts/*` |
