@@ -11,10 +11,11 @@ import (
 	contractslog "github.com/goravel/framework/contracts/log"
 	"github.com/goravel/framework/contracts/route"
 	framework "github.com/goravel/framework/foundation"
-	"github.com/gorazana/core/contracts"
+	"github.com/gorazana/core/contracts/security"
 	coredatabase "github.com/gorazana/core/database"
 	"github.com/gorazana/core/http/pipeline"
 	"github.com/gorazana/core/kernel/errs"
+	"github.com/gorazana/core/kernel/scope"
 	"github.com/gorazana/core/module"
 	"github.com/gorazana/core/testing/fakes"
 	"github.com/gorazana/core/ui"
@@ -29,7 +30,9 @@ func (r *signInRouter) GetRoutes() []contractshttp.Info { return r.infos }
 
 type signedOutIdentity struct{}
 
-func (signedOutIdentity) UserID(context.Context) (uint, error) { return 0, nil }
+func (signedOutIdentity) Authenticate(context.Context, security.Request) (scope.Actor, error) {
+	return scope.Actor{}, nil
+}
 
 type signInLog struct{ contractslog.Log }
 
@@ -43,7 +46,7 @@ func signInApplication(t *testing.T, path, method string, exposed, finalized boo
 	framework.App = app
 	t.Cleanup(func() { framework.App = previous })
 	app.Instance(binding.Log, &signInLog{})
-	app.Instance(contracts.CurrentIdentityBinding, signedOutIdentity{})
+	app.Instance(security.IdentityBinding, signedOutIdentity{})
 	core := module.New([]byte(`{"schema":2,"key":"core","package":"github.com/gorazana/core","version":"` + module.CoreVersion + `","core":"^` + module.CoreVersion + `","title":"Core","summary":"Core fixture"}`))
 	r := module.NewRegistry(core, module.New([]byte(`{"schema":2,"key":"access","package":"example.test/access","version":"1.0.0","core":"^0.8","title":"access.title","summary":"access.summary"}`)))
 	module.Bind(app, r)

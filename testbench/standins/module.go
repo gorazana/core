@@ -29,12 +29,9 @@ func Module(c Config) module.Module {
 	c.Capabilities = slices.Clone(c.Capabilities)
 	c.Packages = slices.Clone(c.Packages)
 	c.TenantPackages = slices.Clone(c.TenantPackages)
-	identity := NewIdentity(nil)
-	identity.packages = c.Packages
-	identity.registryGrants = true
-	provider := &Provider{config: c, identity: identity}
+	provider := &Provider{config: c, bench: NewBench(c.Packages)}
 	d := manifest.Manifest{Schema: 2, Key: Key, Package: ImportPath, Version: "0.6.0", Core: "^0.8.0", Title: "Testbench stand-ins", Summary: "Disposable contract stand-ins"}
-	// These retained neutral ports have published interface version 1.0.
+	// The security ports and the retained neutral ports are version 1.0.
 	for _, name := range c.Capabilities {
 		d.Provides = append(d.Provides, manifest.Capability{Capability: name, Version: manifest.APIVersion{Major: 1}})
 	}
@@ -46,8 +43,8 @@ func Module(c Config) module.Module {
 }
 
 type Provider struct {
-	config   Config
-	identity *Identity
+	config Config
+	bench  *Bench
 }
 
 func (p *Provider) Relationship() binding.Relationship {
@@ -62,14 +59,13 @@ func (p *Provider) Configure(cfg config.Config) error {
 }
 
 func (p *Provider) Register(app foundation.Application) {
-	p.identity.mu.Lock()
-	p.identity.app = app
-	p.identity.mu.Unlock()
+	p.bench.mu.Lock()
+	p.bench.app = app
+	p.bench.mu.Unlock()
 	tenant := Tenant{Connection: app.MakeConfig().GetString("database.default")}
 	for _, key := range p.config.Capabilities {
-		var value any = p.identity
-		switch key {
-		case contracts.TenantDatabaseProviderBinding, contracts.TenantOperationsBinding, contracts.WorkspaceTenantsBinding:
+		value, ok := p.bench.binding(key)
+		if !ok {
 			value = tenant
 		}
 		app.Singleton(key, func(foundation.Application) (any, error) { return value, nil })

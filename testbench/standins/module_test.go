@@ -18,6 +18,7 @@ import (
 	"github.com/goravel/framework/support"
 	coreconsole "github.com/gorazana/core/console"
 	"github.com/gorazana/core/contracts"
+	"github.com/gorazana/core/contracts/security"
 	"github.com/gorazana/core/database"
 	"github.com/gorazana/core/http/pipeline"
 	kernelscope "github.com/gorazana/core/kernel/scope"
@@ -93,13 +94,13 @@ func TestStandinModuleDeclaresAndRegistersExactlyItsConfiguredCapabilities(t *te
 		commands int
 	}{
 		{name: "empty"},
-		{name: "identity", bindings: []string{contracts.CurrentIdentityBinding}},
+		{name: "identity", bindings: []string{security.IdentityBinding}},
 		{name: "operations only", bindings: []string{contracts.TenantOperationsBinding}, stages: 1},
 		{name: "database only", bindings: []string{contracts.TenantDatabaseProviderBinding}, stages: 1, commands: 1},
 		{name: "all supported ports", bindings: []string{
-			contracts.CurrentIdentityBinding, contracts.PermissionCheckerBinding,
-			contracts.LandlordAccountsBinding, contracts.TenantAccountsBinding,
-			contracts.TenantPermissionsBinding, contracts.WorkspaceActorsBinding,
+			security.IdentityBinding, security.PermissionsBinding,
+			security.CatalogueBinding, security.AccountsBinding,
+			contracts.WorkspaceActorsBinding,
 			contracts.WorkspaceTenantsBinding, contracts.TenantDatabaseProviderBinding,
 			contracts.TenantOperationsBinding,
 		}, stages: 1, commands: 1},
@@ -151,9 +152,21 @@ func TestStandinModuleDeclaresAndRegistersExactlyItsConfiguredCapabilities(t *te
 					if tenant, ok := value.(Tenant); !ok || tenant.Connection != "sqlite" {
 						t.Fatalf("tenant binding %s = %#v", name, value)
 					}
-				default:
-					if value != provider.identity {
+				case security.IdentityBinding, contracts.WorkspaceActorsBinding:
+					if value != provider.bench {
 						t.Fatalf("identity binding %s = %T", name, value)
+					}
+				case security.PermissionsBinding:
+					if _, ok := value.(security.Permissions); !ok {
+						t.Fatalf("permissions binding = %T", value)
+					}
+				case security.CatalogueBinding:
+					if _, ok := value.(security.Catalogue); !ok {
+						t.Fatalf("catalogue binding = %T", value)
+					}
+				case security.AccountsBinding:
+					if _, ok := value.(security.Accounts); !ok {
+						t.Fatalf("accounts binding = %T", value)
 					}
 				}
 			}
@@ -173,7 +186,7 @@ func TestStandinProviderRechecksOwnershipAndEnvironmentBeforeRegistration(t *tes
 	for _, guard := range []string{"marker removed", "process disabled", "production"} {
 		t.Run(guard, func(t *testing.T) {
 			root := markedStandinBench(t)
-			descriptor := Module(Config{Capabilities: []string{contracts.CurrentIdentityBinding}})
+			descriptor := Module(Config{Capabilities: []string{security.IdentityBinding}})
 			app := standinConfiguredApplication(t, "testing")
 			switch guard {
 			case "marker removed":

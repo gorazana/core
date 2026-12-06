@@ -24,11 +24,6 @@ type APIPermissionCatalogue interface {
 var ErrAPIUnavailable = errors.New("API authentication is temporarily unavailable")
 var ErrAPIRateLimited = errors.New("API token rate limit exceeded")
 
-// Service-account identities are disjoint from ordinary member and support IDs.
-const APIIdentityBase uint = ServiceIdentityBase
-
-func IsAPIIdentity(id uint) bool { return IsServiceIdentity(id) }
-
 // APIActor identifies a verified bearer principal. Personal tokens retain the
 // person's ID; service accounts use a distinct identity with a human owner.
 // Neither the secret nor its verifier belongs in a request context.

@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/gorazana/core/contracts"
+	"github.com/gorazana/core/contracts/security"
 )
 
 func TestAddRestoresSelectionBeforeAndAfterCompositionChange(t *testing.T) {
@@ -70,17 +71,17 @@ func TestRuntimeContractsAndTenantRouteOwnership(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	plain := benchSourceFixture(t, "invoices", nil, requiredCapabilities(contracts.CurrentIdentityBinding))
+	plain := benchSourceFixture(t, "invoices", nil, requiredCapabilities(security.IdentityBinding))
 	tenant := benchSourceFixture(t, "orders", nil, requiredCapabilities(contracts.TenantDatabaseProviderBinding))
 	_, ordered, err := selectPackages(app, []string{plain, tenant}, linkedLock.lock)
 	if err != nil {
 		t.Fatal(err)
 	}
 	cfg := fixtureConfig(ordered)
-	if !slices.Equal(cfg.TenantPackages, []string{"orders"}) || !slices.Equal(cfg.Packages, []string{"invoices", "orders"}) || !slices.Equal(cfg.Capabilities, []string{contracts.CurrentIdentityBinding, contracts.TenantDatabaseProviderBinding}) {
+	if !slices.Equal(cfg.TenantPackages, []string{"orders"}) || !slices.Equal(cfg.Packages, []string{"invoices", "orders"}) || !slices.Equal(cfg.Capabilities, []string{security.IdentityBinding, contracts.TenantDatabaseProviderBinding}) {
 		t.Fatalf("bad mixed selection: %+v", cfg)
 	}
-	real := benchSourceFixture(t, "zauth", providedCapabilities(contracts.CurrentIdentityBinding), nil)
+	real := benchSourceFixture(t, "zauth", providedCapabilities(security.IdentityBinding), nil)
 	_, ordered, err = selectPackages(app, []string{plain, tenant, real}, linkedLock.lock)
 	if err != nil {
 		t.Fatal(err)
@@ -91,7 +92,7 @@ func TestRuntimeContractsAndTenantRouteOwnership(t *testing.T) {
 	}
 	// Explicit source order stays under the application's authority; the
 	// registry orders providers from the complete capability declarations.
-	if !slices.Equal(keys, []string{"testbench", "invoices", "orders", "zauth"}) || slices.Contains(fixtureConfig(ordered).Capabilities, contracts.CurrentIdentityBinding) {
+	if !slices.Equal(keys, []string{"testbench", "invoices", "orders", "zauth"}) || slices.Contains(fixtureConfig(ordered).Capabilities, security.IdentityBinding) {
 		t.Fatalf("provider replacement changed explicit selection: %v", keys)
 	}
 }
@@ -107,7 +108,7 @@ func TestFixtureWriteDoesNotMutateExternalHardlink(t *testing.T) {
 	if err := os.Link(filepath.Join(outside, "original"), composition); err != nil {
 		t.Skip(err)
 	}
-	consumer := benchSourceFixture(t, "invoices", nil, requiredCapabilities(contracts.CurrentIdentityBinding))
+	consumer := benchSourceFixture(t, "invoices", nil, requiredCapabilities(security.IdentityBinding))
 	if err := addPackages(app, []string{consumer}, benchExecutor(t, nil)); err != nil {
 		t.Fatal(err)
 	}

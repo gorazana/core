@@ -10,6 +10,7 @@ import (
 	"github.com/goravel/framework/contracts/config"
 	"github.com/goravel/framework/support/path"
 	"github.com/gorazana/core/contracts"
+	"github.com/gorazana/core/contracts/security"
 	"github.com/gorazana/core/module/manifest"
 )
 
@@ -31,7 +32,14 @@ type Config struct {
 }
 
 // Supports uses an exact allowlist. Other contracts still need real packages.
-func Supports(name string) bool { return contracts.IsNeutralBinding(name) }
+func Supports(name string) bool {
+	switch name {
+	case security.IdentityBinding, security.PermissionsBinding, security.CatalogueBinding, security.AccountsBinding,
+		contracts.TenantDatabaseProviderBinding, contracts.TenantOperationsBinding, contracts.WorkspaceActorsBinding, contracts.WorkspaceTenantsBinding:
+		return true
+	}
+	return false
+}
 func (c Config) Tenant() bool {
 	return slices.Contains(c.Capabilities, contracts.TenantDatabaseProviderBinding) || slices.Contains(c.Capabilities, contracts.TenantOperationsBinding)
 }

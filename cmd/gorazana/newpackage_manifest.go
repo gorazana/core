@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	corecontracts "github.com/gorazana/core/contracts"
+	"github.com/gorazana/core/contracts/security"
 	"github.com/gorazana/core/module"
 	"github.com/gorazana/core/module/manifest"
 	"golang.org/x/mod/modfile"
@@ -31,14 +32,14 @@ func packageManifest(key, importPath, storage string, files map[string][]byte) (
 	// Framework Route/Gate/Log/Orm/Schema remain provider Relationship
 	// dependencies; they are not capabilities supplied by selected modules.
 	capabilities := []string{
-		corecontracts.CurrentIdentityBinding,
-		corecontracts.PermissionCheckerBinding, corecontracts.WorkspaceRegistryBinding, corecontracts.WorkspaceActorsBinding,
+		security.IdentityBinding,
+		security.PermissionsBinding, corecontracts.WorkspaceRegistryBinding, corecontracts.WorkspaceActorsBinding,
 	}
 	summary := "Tenant-owned items."
 	if storage == "plain" {
 		summary = "Application-owned items."
 	} else {
-		capabilities = append(capabilities, corecontracts.TenantDatabaseProviderBinding, corecontracts.TenantOperationsBinding, corecontracts.TenantPermissionsBinding)
+		capabilities = append(capabilities, corecontracts.TenantDatabaseProviderBinding, corecontracts.TenantOperationsBinding)
 	}
 	slices.Sort(capabilities)
 	m := manifest.Manifest{

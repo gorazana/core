@@ -21,11 +21,6 @@ import (
 
 const SupportSessionsBinding = "support.sessions"
 
-// SupportIdentityBase is the exclusive lower bound of support identities.
-// IdentityKindOf and IsSupportIdentity in access.go own classification;
-// service accounts occupy the separate upper synthetic range.
-const SupportIdentityBase uint = HumanIdentityMax
-
 // SupportActor is the active support session a tenant request acts in.
 type SupportActor struct {
 	SessionID     string
