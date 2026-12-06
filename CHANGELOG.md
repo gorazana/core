@@ -17,7 +17,7 @@ The source descriptor, generated-package requirements and shipped profile now
 identify Core v0.8.1. Patch publication requires a new immutable tag after full
 hosted verification; `release_minor` remains restricted to minor releases.
 
-## v0.8.0
+## v0.8.0 (2026-12-06)
 
 Step 5 moves unused business contracts and support code to their documented owners'
 staging folders. The [staging migration guide](docs/guide/upgrade-v0.8.0.md) covers
