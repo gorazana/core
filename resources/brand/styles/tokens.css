@@ -406,8 +406,8 @@
   --ui-skeleton-highlight: #eef3f8;
   --ui-shadow-dock: inset 0 1px 0 var(--ui-glass-highlight), 0 20px 40px -18px rgb(15 23 42 / .45), 0 4px 10px rgb(15 23 42 / .06);
   --ui-home-bg: #e9eef1;
-  --ui-home-wash-1: #d6eeec;
-  --ui-home-wash-2: #e3e9fb;
+  --ui-home-wash-1: #c9e9e4;
+  --ui-home-wash-2: #d9e0f8;
   --ui-home-hills-opacity: 1;
   --ui-tile-blue-bg: #dbeafe;
   --ui-tile-blue-ink: #1d4ed8;
@@ -595,8 +595,8 @@
   --ui-skeleton-highlight: #eef3f8;
   --ui-shadow-dock: inset 0 1px 0 var(--ui-glass-highlight), 0 20px 40px -18px rgb(15 23 42 / .45), 0 4px 10px rgb(15 23 42 / .06);
   --ui-home-bg: #e9eef1;
-  --ui-home-wash-1: #d6eeec;
-  --ui-home-wash-2: #e3e9fb;
+  --ui-home-wash-1: #c9e9e4;
+  --ui-home-wash-2: #d9e0f8;
   --ui-home-hills-opacity: 1;
   --ui-tile-blue-bg: #dbeafe;
   --ui-tile-blue-ink: #1d4ed8;
@@ -782,8 +782,8 @@
   --ui-skeleton-highlight: #eef3f8;
   --ui-shadow-dock: inset 0 1px 0 var(--ui-glass-highlight), 0 20px 40px -18px rgb(15 23 42 / .45), 0 4px 10px rgb(15 23 42 / .06);
   --ui-home-bg: #e9eef1;
-  --ui-home-wash-1: #d6eeec;
-  --ui-home-wash-2: #e3e9fb;
+  --ui-home-wash-1: #c9e9e4;
+  --ui-home-wash-2: #d9e0f8;
   --ui-home-hills-opacity: 1;
   --ui-tile-blue-bg: #dbeafe;
   --ui-tile-blue-ink: #1d4ed8;
