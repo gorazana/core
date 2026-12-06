@@ -26,7 +26,7 @@ type Identity interface {
 	Authenticate(ctx context.Context, req Request) (scope.Actor, error)
 }
 
-// Request is the transport-neutral view an identity provider reads.
+// Request is a read-only view of the current request; its methods do no I/O and never fail.
 type Request interface {
 	Host() string // authority; X-Forwarded-Host only from trusted proxies
 	Header(name string) string
@@ -35,7 +35,9 @@ type Request interface {
 }
 
 // Permissions answers for the actor and tenant in ctx's scope. An anonymous
-// actor is never allowed. A subject.Ref of another tenant is denied
+// actor is never allowed. Allows with no subject asks about the whole tenant:
+// only a whole-tenant grant or owner standing answers true, never a unit
+// grant; Allows(ctx, p) == AllowsEach(ctx, [p])[p] == Where(ctx, p)'s all. A subject.Ref of another tenant is denied
 // (false, nil), never an error.
 type Permissions interface {
 	Allows(ctx context.Context, permission string, subject ...subject.Ref) (bool, error)
@@ -74,10 +76,16 @@ type Account struct {
 }
 
 // Invitation asks the provider for a new account in the realm in scope. The
-// provider sends its own invitation; no password crosses the port. Owner gives
-// the account the provider's owner standing in the tenant in scope: every
-// permission of that tenant's catalogue now and every one Sync adds later. It
-// is never valid in installation scope (errs.Invalid).
+// provider sends its own invitation; no password crosses the port.
+//
+//   - Owner false, Grant nil: an account holding no permission.
+//   - Owner false, Grant [p…]: an account holding exactly p… on the whole
+//     realm; every p must be in the realm's catalogue now, else errs.Invalid
+//     (field grant) and nothing is written. Permissions synced later are not held.
+//   - Owner true, Grant nil: owner standing in the tenant in scope, every
+//     permission of its catalogue now and every one Sync adds later.
+//   - Owner true with Grant: errs.Invalid (field grant); Owner true in
+//     installation scope: errs.Invalid (field owner).
 type Invitation struct {
 	Name  string
 	Email string
@@ -87,8 +95,9 @@ type Invitation struct {
 
 // Accounts reads and invites the accounts of the realm in scope (tenant 0 =
 // installation accounts). Invite of an email already in the realm is
-// errs.Conflict, an invalid name or email errs.Invalid, and a provider that
-// cannot invite returns errs.Unsupported.
+// errs.Conflict and an invalid name or email errs.Invalid. A provider that
+// cannot invite answers errs.Unsupported to every Invitation of the realm,
+// before validating it and without writing anything.
 type Accounts interface {
 	// Find omits unknown ids.
 	Find(ctx context.Context, ids ...scope.ActorID) (map[scope.ActorID]Account, error)

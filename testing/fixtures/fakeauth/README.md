@@ -39,7 +39,7 @@ the following capabilities at interface version `1.0`:
 | `security.identity` | `security.Identity`: the claim `WithIdentity` attached to the context |
 | `security.permissions` | `security.Permissions`: direct grants, whole tenant only |
 | `security.catalogue` | `security.Catalogue`: one catalogue per realm |
-| `security.accounts` | `security.Accounts` (`Fixture.Accounts()`): landlord accounts and one owner per tenant |
+| `security.accounts` | `security.Accounts` (`Fixture.Accounts()`): landlord accounts, invited members (exactly their `Grant`) and one owner per tenant |
 | `workspace.actors` | `WorkspaceActors`, for core's signed-in shell |
 | `fakeauth.fixture` | The same `*Fixture`, for controlled test setup |
 

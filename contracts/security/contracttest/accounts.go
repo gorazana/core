@@ -15,11 +15,39 @@ type AccountsFixture interface {
 	Accounts() security.Accounts
 	Permissions() security.Permissions
 	Catalogue() security.Catalogue
+	// Invites reports whether the provider invites. With false the suite
+	// only checks that every Invitation is errs.Unsupported.
+	Invites() bool
+}
+
+func invitations() []security.Invitation {
+	return []security.Invitation{
+		{Name: "Member", Email: "member@example.test"},
+		{Name: "Member", Email: "member@example.test", Grant: []string{View}},
+		{Name: "Owner", Email: "member@example.test", Owner: true},
+		{Name: "Owner", Email: "member@example.test", Owner: true, Grant: []string{View}},
+	}
 }
 
 // Accounts runs the Accounts contract suite.
 func Accounts(t *testing.T, newFixture func(t *testing.T) AccountsFixture) {
 	t.Helper()
+	if !newFixture(t).Invites() {
+		t.Run("a provider that cannot invite refuses every form", func(t *testing.T) {
+			f := newFixture(t)
+			for _, tenant := range []scope.TenantID{TenantA, 0} {
+				ctx := scope.WithTenant(t.Context(), tenant)
+				for _, inv := range invitations() {
+					_, err := f.Accounts().Invite(ctx, inv)
+					wantKind(t, err, errs.Unsupported)
+				}
+				if _, found, err := f.Accounts().ByEmail(ctx, "member@example.test"); found || err != nil {
+					t.Fatalf("refused invitations wrote an account: %v, %v", found, err)
+				}
+			}
+		})
+		return
+	}
 	t.Run("invite then find by id and email", func(t *testing.T) {
 		f := newFixture(t)
 		ctx := scope.WithTenant(t.Context(), TenantA)
@@ -87,6 +115,65 @@ func Accounts(t *testing.T, newFixture func(t *testing.T) AccountsFixture) {
 		}
 		if ok, err := f.Permissions().Allows(In(t.Context(), TenantB, scope.Actor{ID: id, Kind: scope.User}), View); ok || err != nil {
 			t.Fatalf("owner standing crossed tenants: %v, %v", ok, err)
+		}
+	})
+	t.Run("a member holds exactly its grant", func(t *testing.T) {
+		f := newFixture(t)
+		ctx := scope.WithTenant(t.Context(), TenantA)
+		if _, err := f.Catalogue().Sync(ctx, suiteModule, declared()); err != nil {
+			t.Fatal(err)
+		}
+		granted, err := f.Accounts().Invite(ctx, security.Invitation{Name: "Granted", Email: "granted@example.test", Grant: []string{View}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		bare, err := f.Accounts().Invite(ctx, security.Invitation{Name: "Bare", Email: "bare@example.test"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		later := security.Permission{Name: "contracttest.records.export", Label: "contracttest.export"}
+		if _, err := f.Catalogue().Sync(ctx, suiteModule, append(declared(), later)); err != nil {
+			t.Fatal(err)
+		}
+		for actor, want := range map[scope.ActorID]map[string]bool{
+			granted: {View: true, Edit: false, later.Name: false},
+			bare:    {View: false, Edit: false, later.Name: false},
+		} {
+			for p, allowed := range want {
+				if ok, err := f.Permissions().Allows(In(t.Context(), TenantA, scope.Actor{ID: actor, Kind: scope.User}), p); ok != allowed || err != nil {
+					t.Fatalf("account %d Allows(%s) = %v, %v; want %v", actor, p, ok, err, allowed)
+				}
+			}
+		}
+	})
+	t.Run("a grant outside the catalogue writes nothing", func(t *testing.T) {
+		f := newFixture(t)
+		ctx := scope.WithTenant(t.Context(), TenantA)
+		_, err := f.Accounts().Invite(ctx, security.Invitation{Name: "Member", Email: "member@example.test", Grant: []string{"fixture.unknown.view"}})
+		wantKind(t, err, errs.Invalid)
+		if _, found, err := f.Accounts().ByEmail(ctx, "member@example.test"); found || err != nil {
+			t.Fatalf("refused invitation wrote an account: %v, %v", found, err)
+		}
+	})
+	t.Run("an owner with a grant list is invalid", func(t *testing.T) {
+		f := newFixture(t)
+		ctx := scope.WithTenant(t.Context(), TenantA)
+		if _, err := f.Catalogue().Sync(ctx, suiteModule, declared()); err != nil {
+			t.Fatal(err)
+		}
+		_, err := f.Accounts().Invite(ctx, security.Invitation{Name: "Owner", Email: "owner@example.test", Owner: true, Grant: []string{View}})
+		wantKind(t, err, errs.Invalid)
+		if _, found, err := f.Accounts().ByEmail(ctx, "owner@example.test"); found || err != nil {
+			t.Fatalf("refused invitation wrote an account: %v, %v", found, err)
+		}
+	})
+	t.Run("an installation member stays out of tenants", func(t *testing.T) {
+		f := newFixture(t)
+		if _, err := f.Accounts().Invite(scope.WithTenant(t.Context(), 0), security.Invitation{Name: "Operator", Email: "operator@example.test"}); err != nil {
+			t.Fatal(err)
+		}
+		if _, found, err := f.Accounts().ByEmail(scope.WithTenant(t.Context(), TenantA), "operator@example.test"); found || err != nil {
+			t.Fatalf("installation account visible in tenant A: %v, %v", found, err)
 		}
 	})
 }

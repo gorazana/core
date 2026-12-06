@@ -129,6 +129,7 @@ func (a *audit) portInterface(f *sourceFile, ts *ast.TypeSpec, iface *ast.Interf
 	if count > 5 {
 		a.add("C-1", f, ts, "port exceeds the maximum of 5 methods")
 	}
+	view := portViewInterface(f, ts, iface)
 	for _, field := range iface.Methods.List {
 		ft, ok := field.Type.(*ast.FuncType)
 		if !ok {
@@ -146,7 +147,7 @@ func (a *audit) portInterface(f *sourceFile, ts *ast.TypeSpec, iface *ast.Interf
 			}
 			continue
 		}
-		if !portContextFirst(f, ft) && !portValueAccessor(f, ft) {
+		if !portContextFirst(f, ft) && !portValueAccessor(f, ft) && !(portKeyedAccessor(f, ft) && view) {
 			a.add("C-2", f, field, "port operation must take context.Context first")
 		}
 		if ts.Name.IsExported() && (portFieldsAny(f, ft.Params) || portFieldsAny(f, ft.Results)) {
@@ -154,6 +155,49 @@ func (a *audit) portInterface(f *sourceFile, ts *ast.TypeSpec, iface *ast.Interf
 		}
 		a.portIDs(f, ft)
 	}
+}
+
+// portKeyedAccessor reports M(name string) string: exactly one string
+// parameter and one string result (ADR-23 R59.1).
+func portKeyedAccessor(f *sourceFile, ft *ast.FuncType) bool {
+	if ft.Params == nil || ft.Params.NumFields() != 1 || ft.Results == nil || ft.Results.NumFields() != 1 {
+		return false
+	}
+	return portTypeName(f, ft.Params.List[0].Type) == "string" && portTypeName(f, ft.Results.List[0].Type) == "string"
+}
+
+// portViewInterface reports a view: every method, embedded ones included, is a
+// pure or keyed accessor, so none takes a context or returns an error.
+func portViewInterface(f *sourceFile, ts *ast.TypeSpec, iface *ast.InterfaceType) bool {
+	if f.pkg.TypesInfo != nil {
+		if obj := f.pkg.TypesInfo.Defs[ts.Name]; obj != nil {
+			if it, ok := obj.Type().Underlying().(*types.Interface); ok {
+				complete := it.Complete()
+				for i := 0; i < complete.NumMethods(); i++ {
+					sig, ok := complete.Method(i).Type().(*types.Signature)
+					if !ok || !signatureAccessor(sig) {
+						return false
+					}
+				}
+				return complete.NumMethods() > 0
+			}
+		}
+	}
+	for _, field := range iface.Methods.List {
+		ft, ok := field.Type.(*ast.FuncType)
+		if !ok || !(portValueAccessor(f, ft) || portKeyedAccessor(f, ft)) {
+			return false
+		}
+	}
+	return len(iface.Methods.List) > 0
+}
+
+func signatureAccessor(sig *types.Signature) bool {
+	if sig.Params().Len() == 0 {
+		return !portSignatureNeedsContext(sig)
+	}
+	return sig.Params().Len() == 1 && sig.Results().Len() == 1 &&
+		typeString(sig.Params().At(0).Type()) == "string" && typeString(sig.Results().At(0).Type()) == "string"
 }
 
 func portSignatureNeedsContext(sig *types.Signature) bool {
@@ -175,18 +219,11 @@ func portContextFirst(f *sourceFile, ft *ast.FuncType) bool {
 	return ft.Params != nil && len(ft.Params.List) > 0 && portTypeName(f, ft.Params.List[0].Type) == "context.Context"
 }
 
-// portValueAccessor reports a pure accessor returning a value type. It may
-// take string keys (a request view's Header(name string) string, ADR-23 R39).
+// portValueAccessor reports a pure accessor: no parameter, one result of a
+// value type.
 func portValueAccessor(f *sourceFile, ft *ast.FuncType) bool {
-	if ft.Results == nil || ft.Results.NumFields() != 1 {
+	if ft.Params != nil && ft.Params.NumFields() > 0 || ft.Results == nil || ft.Results.NumFields() != 1 {
 		return false
-	}
-	if ft.Params != nil {
-		for _, param := range ft.Params.List {
-			if key, ok := param.Type.(*ast.Ident); !ok || key.Name != "string" {
-				return false
-			}
-		}
 	}
 	expr := ft.Results.List[0].Type
 	if f.pkg.TypesInfo != nil {

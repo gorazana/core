@@ -92,14 +92,28 @@ func TestCatalogueContract(t *testing.T) {
 	contracttest.Catalogue(t, func(*testing.T) contracttest.CatalogueFixture { return catalogueFixture{fake.NewStore()} })
 }
 
-type accountsFixture struct{ store *fake.Store }
+type accountsFixture struct {
+	store   *fake.Store
+	invites bool
+}
 
 func (f accountsFixture) Accounts() security.Accounts       { return fake.NewAccounts(f.store) }
 func (f accountsFixture) Permissions() security.Permissions { return fake.NewPermissions(f.store) }
 func (f accountsFixture) Catalogue() security.Catalogue     { return fake.NewCatalogue(f.store) }
+func (f accountsFixture) Invites() bool                     { return f.invites }
 
 func TestAccountsContract(t *testing.T) {
-	contracttest.Accounts(t, func(*testing.T) contracttest.AccountsFixture { return accountsFixture{fake.NewStore()} })
+	for _, invites := range []bool{true, false} {
+		t.Run("invites="+strconv.FormatBool(invites), func(t *testing.T) {
+			contracttest.Accounts(t, func(*testing.T) contracttest.AccountsFixture {
+				store := fake.NewStore()
+				if !invites {
+					store.DisableInvitations()
+				}
+				return accountsFixture{store: store, invites: invites}
+			})
+		})
+	}
 }
 
 func TestStoreFailureAndUnsupportedInvitations(t *testing.T) {

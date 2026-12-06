@@ -22,7 +22,7 @@ func assertRuleFinding(t *testing.T, a *audit, rule string, want bool) {
 func TestPortRulesRejectViolationsAndAcceptTypedPorts(t *testing.T) {
 	cases := []struct{ rule, bad, good string }{
 		{"C-1", "type Port interface { A(); B(); C(); D(); E(); F() }", "type Port interface { A(); B(); C(); D(); E() }"},
-		{"C-2", "type Port interface { Put(value string) error }", "type Port interface { Put(ctx context.Context, value string) error; Name() string; Header(name string) string }"},
+		{"C-2", "type Port interface { Put(value string) error }", "type Port interface { Put(ctx context.Context, value string) error; Name() string }"},
 		{"C-3", "type Value struct { Data map[string]any }; type Port interface { Read(context.Context) (any, error) }", "type Value struct { Data map[string]string }; type Port interface { Read(context.Context) (Value, error) }"},
 		{"C-7", "func Read(tenantID uint64, userID uint) {}", "func Read(ctx context.Context, tenantID scope.TenantID, userID scope.ActorID) {}"},
 	}
@@ -38,6 +38,28 @@ func TestPortRulesRejectViolationsAndAcceptTypedPorts(t *testing.T) {
 				assertRuleFinding(t, a, tc.rule, !good)
 			})
 		}
+	}
+}
+
+// ADR-23 R59.1: a keyed accessor is allowed only in a view interface.
+func TestPortKeyedAccessorsOnlyInViews(t *testing.T) {
+	for _, tc := range []struct {
+		body   string
+		report bool
+	}{
+		{"type Request interface { Host() string; Header(name string) string }", false},
+		{"type P interface { Find(ctx context.Context, id string) error; Header(name string) string }", true},
+		{"type V interface { Get(a, b string) string }", true},
+		{"type V interface { Get(n int) string }", true},
+		{"type V interface { Get(n string) []byte }", true},
+		{"type V interface { Get(n string) (string, bool) }", true},
+		{"type Port interface { Put(ctx context.Context, value string) error; Name() string }", false},
+	} {
+		t.Run(tc.body, func(t *testing.T) {
+			a := parseFixture(t, map[string]string{"contracts/example/port.go": "package example\nimport \"context\"\nvar _ context.Context\n" + tc.body}, true)
+			a.checkPorts()
+			assertRuleFinding(t, a, "C-2", tc.report)
+		})
 	}
 }
 

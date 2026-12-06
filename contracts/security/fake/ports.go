@@ -282,8 +282,19 @@ func (f *Accounts) Invite(ctx context.Context, inv security.Invitation) (scope.A
 		return 0, errs.New(errs.Unsupported, "fake.security.invitations_unsupported", "")
 	}
 	address, err := mail.ParseAddress(inv.Email)
-	if strings.TrimSpace(inv.Name) == "" || err != nil || address.Address != strings.TrimSpace(inv.Email) || (inv.Owner && tenant == 0) {
+	if strings.TrimSpace(inv.Name) == "" || err != nil || address.Address != strings.TrimSpace(inv.Email) {
 		return 0, errs.New(errs.Invalid, "fake.security.invalid_invitation", "")
+	}
+	if inv.Owner && tenant == 0 {
+		return 0, errs.New(errs.Invalid, "fake.security.invalid_invitation", "").With(errs.Field{Path: "owner", Code: "fake.security.installation_owner"})
+	}
+	if inv.Owner && len(inv.Grant) != 0 {
+		return 0, errs.New(errs.Invalid, "fake.security.invalid_invitation", "").With(errs.Field{Path: "grant", Code: "fake.security.owner_grant"})
+	}
+	for _, p := range inv.Grant {
+		if _, declared := s.realm(tenant).catalogue[p]; !declared {
+			return 0, errs.New(errs.Invalid, "fake.security.invalid_invitation", "").With(errs.Field{Path: "grant", Code: "fake.security.unknown_permission"})
+		}
 	}
 	if _, taken := s.byEmail(tenant, inv.Email); taken {
 		return 0, errs.New(errs.Conflict, "fake.security.email_taken", "")

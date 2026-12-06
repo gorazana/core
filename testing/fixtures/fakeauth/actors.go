@@ -37,9 +37,10 @@ func (f *Fixture) FindByEmail(ctx context.Context, email string) (*contracts.Wor
 	f.mu.RLock()
 	defer f.mu.RUnlock()
 	if tenant {
-		owner := f.owners[uint(scope.Tenant)]
-		if strings.EqualFold(owner.Email, email) {
-			return f.actor(principal{uint(scope.Tenant), uint(owner.ID)}), nil
+		for _, account := range f.accounts(uint(scope.Tenant)) {
+			if strings.EqualFold(account.Email, email) {
+				return f.actor(principal{uint(scope.Tenant), uint(account.ID)}), nil
+			}
 		}
 		return nil, nil
 	}
@@ -62,12 +63,7 @@ func (f *Fixture) actor(who principal) *contracts.WorkspaceActor {
 		return nil
 	}
 	actor := &contracts.WorkspaceActor{ID: who.id, Roles: []string{}}
-	if who.tenant == 0 {
-		account := f.landlords[who.id]
-		actor.Name, actor.Email = account.Name, account.Email
-	} else {
-		owner := f.owners[who.tenant]
-		actor.Name, actor.Email = owner.Name, owner.Email
-	}
+	account, _ := f.account(who)
+	actor.Name, actor.Email = account.Name, account.Email
 	return actor
 }

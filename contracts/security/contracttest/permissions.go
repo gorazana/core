@@ -1,6 +1,7 @@
 package contracttest
 
 import (
+	"context"
 	"slices"
 	"testing"
 
@@ -39,6 +40,27 @@ type PermissionsFixture interface {
 	GrantUnit(t *testing.T, tenant scope.TenantID, actor scope.Actor, permission, unit string)
 	// Units returns the unit tree of the fixture.
 	Units(t *testing.T) Units
+}
+
+// consistent checks Allows(ctx, p) == AllowsEach(ctx, [p])[p] == Where's all.
+func consistent(t *testing.T, f PermissionsFixture, ctx context.Context, p string) bool {
+	t.Helper()
+	one, err := f.Permissions().Allows(ctx, p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	each, err := f.Permissions().AllowsEach(ctx, []string{p})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, all, err := f.Permissions().Where(ctx, p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if one != each[p] || one != all {
+		t.Fatalf("%s: Allows %v, AllowsEach %v, Where all %v disagree", p, one, each[p], all)
+	}
+	return one
 }
 
 // Permissions runs the Permissions contract suite.
@@ -103,6 +125,16 @@ func Permissions(t *testing.T, newFixture func(t *testing.T) PermissionsFixture)
 			t.Fatalf("anonymous Allows = %v, %v", ok, err)
 		}
 	})
+	t.Run("Allows, AllowsEach and Where agree for every actor", func(t *testing.T) {
+		f := newFixture(t)
+		granted, bare := f.Account(t, TenantA), f.Account(t, TenantA)
+		f.Grant(t, TenantA, granted, View)
+		for _, actor := range []scope.Actor{granted, bare, {}} {
+			for _, p := range []string{View, Edit} {
+				consistent(t, f, In(t.Context(), TenantA, actor), p)
+			}
+		}
+	})
 	t.Run("a whole-tenant grant is everywhere", func(t *testing.T) {
 		f := newFixture(t)
 		actor := f.Account(t, TenantA)
@@ -115,6 +147,19 @@ func Permissions(t *testing.T, newFixture func(t *testing.T) PermissionsFixture)
 	if !newFixture(t).UnitGrants() {
 		return
 	}
+	t.Run("a unit grant is not a whole-tenant grant", func(t *testing.T) {
+		f := newFixture(t)
+		tree := f.Units(t)
+		actor := f.Account(t, TenantA)
+		f.GrantUnit(t, TenantA, actor, View, tree.OrgA)
+		ctx := In(t.Context(), TenantA, actor)
+		if consistent(t, f, ctx, View) {
+			t.Fatal("a unit grant answered a whole-tenant question")
+		}
+		if ok, err := f.Permissions().Allows(ctx, View, f.Record(t, TenantA, tree.DeptA)); !ok || err != nil {
+			t.Fatalf("record in the unit = %v, %v", ok, err)
+		}
+	})
 	t.Run("a unit grant covers the units below it", func(t *testing.T) {
 		f := newFixture(t)
 		tree := f.Units(t)

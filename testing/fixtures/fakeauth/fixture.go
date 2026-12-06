@@ -47,6 +47,8 @@ type Fixture struct {
 	app       foundation.Application
 	landlords map[uint]security.Account
 	owners    map[uint]security.Account
+	members   map[principal]security.Account
+	nextID    uint
 	versions  map[principal]uint
 	grants    map[principal]map[string]bool
 	catalogue map[uint]map[string]entry
@@ -70,7 +72,7 @@ func (f *Fixture) Accounts() Accounts { return Accounts{fixture: f} }
 // permission grants. No tenant owner exists until one is invited.
 func New() *Fixture {
 	f := &Fixture{landlords: map[uint]security.Account{}, owners: map[uint]security.Account{},
-		versions: map[principal]uint{}, grants: map[principal]map[string]bool{}, catalogue: map[uint]map[string]entry{}}
+		members: map[principal]security.Account{}, nextID: 100, versions: map[principal]uint{}, grants: map[principal]map[string]bool{}, catalogue: map[uint]map[string]entry{}}
 	f.PutLandlord(security.Account{ID: kernelscope.ActorID(OperatorID), Name: "Synthetic operator", Email: OperatorEmail, Active: true})
 	f.PutLandlord(security.Account{ID: kernelscope.ActorID(SecondID), Name: "Synthetic second account", Email: SecondEmail, Active: true})
 	return f
@@ -294,8 +296,8 @@ func (a Accounts) ByEmail(ctx context.Context, email string) (security.Account, 
 	return security.Account{}, false, nil
 }
 
-// Invite creates the owner of the tenant in ctx (ID OwnerID). Other
-// invitations are unsupported: the fixture keeps one account per tenant.
+// Invite creates the owner of the tenant in ctx (ID OwnerID), or an account
+// holding exactly its Grant (IDs from 101) in any realm.
 func (a Accounts) Invite(ctx context.Context, inv security.Invitation) (kernelscope.ActorID, error) {
 	f := a.fixture
 	if err := contextError(ctx); err != nil {
@@ -304,20 +306,51 @@ func (a Accounts) Invite(ctx context.Context, inv security.Invitation) (kernelsc
 	realm := uint(kernelscope.From(ctx).Tenant)
 	name, email := strings.TrimSpace(inv.Name), strings.TrimSpace(inv.Email)
 	address, err := mail.ParseAddress(email)
-	if name == "" || err != nil || address.Address != email || (inv.Owner && realm == 0) {
+	if name == "" || err != nil || address.Address != email {
 		return 0, errs.New(errs.Invalid, "fakeauth.invalid_invitation", "")
 	}
-	if !inv.Owner {
-		return 0, errs.New(errs.Unsupported, "fakeauth.invitations_unsupported", "")
+	if inv.Owner && realm == 0 {
+		return 0, errs.New(errs.Invalid, "fakeauth.invalid_invitation", "").With(errs.Field{Path: "owner", Code: "fakeauth.installation_owner"})
+	}
+	if inv.Owner && len(inv.Grant) != 0 {
+		return 0, errs.New(errs.Invalid, "fakeauth.invalid_invitation", "").With(errs.Field{Path: "grant", Code: "fakeauth.owner_grant"})
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if _, exists := f.owners[realm]; exists {
-		return 0, errs.New(errs.Conflict, "fakeauth.owner_exists", "")
+	for _, p := range inv.Grant {
+		if _, declared := f.catalogue[realm][p]; !declared {
+			return 0, errs.New(errs.Invalid, "fakeauth.invalid_invitation", "").With(errs.Field{Path: "grant", Code: "fakeauth.unknown_permission"})
+		}
 	}
-	f.owners[realm] = security.Account{ID: kernelscope.ActorID(OwnerID), Name: name, Email: email, Active: true}
-	f.versions[principal{realm, OwnerID}]++
-	return kernelscope.ActorID(OwnerID), nil
+	for _, account := range f.accounts(realm) {
+		if strings.EqualFold(strings.TrimSpace(account.Email), email) {
+			return 0, errs.New(errs.Conflict, "fakeauth.email_taken", "")
+		}
+	}
+	if inv.Owner {
+		if _, exists := f.owners[realm]; exists {
+			return 0, errs.New(errs.Conflict, "fakeauth.owner_exists", "")
+		}
+		f.owners[realm] = security.Account{ID: kernelscope.ActorID(OwnerID), Name: name, Email: email, Active: true}
+		f.versions[principal{realm, OwnerID}]++
+		return kernelscope.ActorID(OwnerID), nil
+	}
+	f.nextID++
+	account := security.Account{ID: kernelscope.ActorID(f.nextID), Name: name, Email: email, Active: true}
+	who := principal{realm, f.nextID}
+	if realm == 0 {
+		f.landlords[f.nextID] = account
+	} else {
+		f.members[who] = account
+	}
+	f.versions[who]++
+	if len(inv.Grant) != 0 {
+		f.grants[who] = map[string]bool{}
+		for _, p := range inv.Grant {
+			f.grants[who][p] = true
+		}
+	}
+	return account.ID, nil
 }
 
 // accounts is called with the lock held.
@@ -329,21 +362,37 @@ func (f *Fixture) accounts(realm uint) []security.Account {
 		}
 		return out
 	}
+	var out []security.Account
 	if owner, ok := f.owners[realm]; ok {
-		return []security.Account{owner}
+		out = append(out, owner)
 	}
-	return nil
+	for who, account := range f.members {
+		if who.tenant == realm {
+			out = append(out, account)
+		}
+	}
+	return out
+}
+
+// account is called with the lock held.
+func (f *Fixture) account(who principal) (security.Account, bool) {
+	if who.tenant == 0 {
+		account, ok := f.landlords[who.id]
+		return account, ok
+	}
+	if owner, ok := f.owners[who.tenant]; ok && uint(owner.ID) == who.id {
+		return owner, true
+	}
+	account, ok := f.members[who]
+	return account, ok
 }
 
 func (f *Fixture) active(actor principal) bool {
 	if actor.id == 0 {
 		return false
 	}
-	if actor.tenant == 0 {
-		return f.landlords[actor.id].Active
-	}
-	owner, exists := f.owners[actor.tenant]
-	return exists && uint(owner.ID) == actor.id && owner.Active
+	account, ok := f.account(actor)
+	return ok && account.Active
 }
 
 func contextError(ctx context.Context) error {

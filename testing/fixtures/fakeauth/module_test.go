@@ -99,7 +99,11 @@ func TestProviderAndPortableManifestAgree(t *testing.T) {
 	provider.Boot(app)
 	for _, key := range provider.Relationship().Bindings {
 		service, err := app.Make(key)
-		if err != nil || service != provider.Fixture {
+		var want any = provider.Fixture
+		if key == "security.accounts" {
+			want = provider.Fixture.Accounts()
+		}
+		if err != nil || service != want {
 			t.Fatalf("binding %q: %T %v", key, service, err)
 		}
 		if key != fakeauth.FixtureBinding && key != contracts.WorkspaceActorsBinding && !strings.HasPrefix(key, "security.") {

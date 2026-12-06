@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/gorazana/core/contracts/security"
+	"github.com/gorazana/core/contracts/security/contracttest"
 	"github.com/gorazana/core/kernel/errs"
 	"github.com/gorazana/core/kernel/scope"
 	"github.com/gorazana/core/testdata/fakeauth"
@@ -61,9 +62,6 @@ func TestOwnerHoldsTheTenantCatalogueBeforeAndAfterSync(t *testing.T) {
 	if _, err := f.Accounts().Invite(context.Background(), security.Invitation{Name: "Owner", Email: "owner@fakeauth.test", Owner: true}); errs.KindOf(err) != errs.Invalid {
 		t.Fatalf("installation owner = %v", err)
 	}
-	if _, err := f.Accounts().Invite(tenant, security.Invitation{Name: "Member", Email: "member@fakeauth.test"}); errs.KindOf(err) != errs.Unsupported {
-		t.Fatalf("member invitation = %v", err)
-	}
 }
 
 func TestCataloguePruneCountsThenRemovesGrants(t *testing.T) {
@@ -95,4 +93,15 @@ func TestCataloguePruneCountsThenRemovesGrants(t *testing.T) {
 	if _, err := f.Sync(ctx, "notes", []security.Permission{{Name: "other.items.view", Label: "x"}}); errs.KindOf(err) != errs.Invalid {
 		t.Fatalf("foreign name = %v", err)
 	}
+}
+
+type accountsFixture struct{ fixture *fakeauth.Fixture }
+
+func (f accountsFixture) Accounts() security.Accounts       { return f.fixture.Accounts() }
+func (f accountsFixture) Permissions() security.Permissions { return f.fixture }
+func (f accountsFixture) Catalogue() security.Catalogue     { return f.fixture }
+func (f accountsFixture) Invites() bool                     { return true }
+
+func TestAccountsContract(t *testing.T) {
+	contracttest.Accounts(t, func(*testing.T) contracttest.AccountsFixture { return accountsFixture{fakeauth.New()} })
 }
