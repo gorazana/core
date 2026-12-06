@@ -1,8 +1,8 @@
 # ADR-23: Steps 14, 15 and 17 rulings (security ports, tenant scope and units, small ports and settings), pages without React, one facades place
 
-Status: D3 rulings, 2026-12-06. They amend ADR-05, ADR-06, ADR-15, ADR-18, ADR-20 (R8, R10), ADR-21, ADR-22, `target-architecture.md` §4.1–4.3, §6.1, §8, `migration-plan.md` and `architecture-tests.md` where stated; this record wins over older text. `owner-decisions.md` still wins over this record. Every ruling keeps the owner decisions: no legacy names, no aliases, no adapters, the old shape deleted in the same step, companions in lockstep, three-number 0.x tags, Goravel exactly v1.18.0.
+Status: D3 rulings, 2026-12-06. They amend ADR-05, ADR-06, ADR-15, ADR-18, ADR-20 (R5, R8, R10), ADR-21, ADR-22, `target-architecture.md` §4.1–4.3, §6.1, §8, `migration-plan.md` and `architecture-tests.md` where stated; this record wins over older text. `owner-decisions.md` still wins over this record. Every ruling keeps the owner decisions: no legacy names, no aliases, no adapters, the old shape deleted in the same step, companions in lockstep, three-number 0.x tags, Goravel exactly v1.18.0.
 
-Scope. Steps 14 and 15 ship as one release, **core v0.9.0**. Step 17 ships as **core v0.10.0**. Steps 8–11 are postponed by the owner; where a step-14/15/17 change touches a shape those steps own, the ruling says what stays until then. R56 records the step-18/20 rule for pages (task 2). R57 records the facades rule for step 21 (task 3).
+Scope. Steps 14 and 15 ship as one release, **core v0.9.0**. Step 17 ships as **core v0.10.0**. Steps 8–11 are postponed by the owner; where a step-14/15/17 change touches a shape those steps own, the ruling says what stays until then. R56 records the step-18/20 rule for pages (task 2); R58 (owner decision, 2026-12-06) replaces R56's no-kit behaviour with the built-in API console. R57 records the facades rule for step 21 (task 3).
 
 Lanes: **core** (core repository, all `contracts/*`, `authz`, `database`, `http`, `providers`, `testing/*`); **tooling** (C1/C2: `cmd/gorazana`, `internal/*`, generated stubs, `upgrade-package` rules, archtest); **defender**, **tenancy**, **native**, **ui-react** (one lockstep PR each).
 
@@ -29,6 +29,7 @@ Lanes: **core** (core repository, all `contracts/*`, `authz`, `database`, `http`
 | R55 | Architecture-test changes | 14, 15, 17 | tooling |
 | R56 | No React outside the kit; module pages are described; behaviour without a kit | 18, 20 | core, defender, tenancy, ui-react |
 | R57 | Facades: one place per owner, Goravel paths, no `app/` folder in the generated application | 21 | core, tooling |
+| R58 | API console: core's built-in developer page; the no-kit behaviour (amends R56) | 18 | core, tooling, defender, tenancy |
 
 ---
 
@@ -530,23 +531,23 @@ Order inside a release (migration-plan rule 5): core PRs land on `release/v0.9` 
 
 **Decision.**
 
-1. After the 18–20 release, **no `.tsx`, `.ts`, `.jsx`, `.js`, `.css`, `.scss`, `package.json` or Inertia root template exists in core, defender or tenancy** outside `docs/`, Go embeds included. ui-react and later kits hold all of it.
+1. After the 18–20 release, **no `.tsx`, `.ts`, `.jsx`, `.js`, `.css`, `.scss`, `package.json` or Inertia root template exists in core, defender or tenancy** outside `docs/`, Go embeds included. ui-react and later kits hold all of it. The one exception is core's API console page `http/apiconsole/console.html` (inline style and script, R58); it is a developer tool, not a page renderer.
 2. **Core (step 18):** delete `resources/js`, `resources/styles`, `resources/brand` assets, `resources/inertia`, and every front-end stub above; the kit's installer writes the host files (root template, `package.json`, bundler config). `gorazana new` writes no front-end file. **Core (step 20):** the default pages (`core.home`, `core.apps`, `core.help`, `core.search`, `core.preferences`) are described pages in `ui/corepages` (ADR-15).
 3. **Defender (step 18):** every page above becomes a described page with `std.*` only; `resources/js` is deleted. Sign-in and account pages declare area `focus` (step 20; until then the kit's default frame), admin pages area `workspace`. Behaviour that must survive, each a defender Go test on the page response: the password value is never in a response (a failed sign-in re-renders with the email only); fields carry the `std` autocomplete purpose (`username`, `current-password`, `new-password`, `one-time-code`) so the kit sets it; CSRF is required on every form action; the post-sign-in redirect stays same-origin; the two-factor challenge state stays server-side; rate limits unchanged.
 4. **Tenancy (step 18):** `Tenant`, `Tenants`, `Tiers`, `Profile` become described pages; `resources/js` deleted; the tenant switcher becomes a `ui.ShellItem` (step 20).
 5. `std` must contain, in step 18, every type these pages need: `std.page.form`, `std.page.list`, `std.page.detail`, fields `text`, `email`, `password` (with `purpose`), `code` (one-time code), `checkbox`, `select`, `hidden`, actions `submit`, `link`, and `std.notice`. A module needing another visual type defines it with `ui.DefineType` and ships a renderer plugin per kit **in a product package** (ADR-15 item 6), never as a page file in the module. Manifest `ui.special` is deleted (schema 2 field, step 18).
 6. Front-end tests leave with the files: defender's and tenancy's `*.test.tsx` become Go tests on the descriptions and responses; drawing is proved once by `ui/conformance` in ui-react; their browser specs move to ui-react's composed e2e suite.
 
-**Without a kit: JSON only, no drawn page** (chosen over a minimal server-rendered fallback).
+**Without a kit: the API console, otherwise JSON only** (amended by R58, owner decision 2026-12-06; R58 wins where the two differ). No drawn product page exists without a kit.
 
 - `config/ui.go` with no kit (`"kit": ""`) is valid. Boot logs one Warning `core.ui.no_kit`; production is **not** refused (headless, API-only and native-client applications are legitimate).
 - A page route answers its JSON page response (description and data, `ui/transport`) to a request that asks for JSON, exactly as with a kit.
-- An HTML navigation request to a page route answers **406** with `errs.Unsupported` `core.ui.no_kit`, `Content-Type: text/plain; charset=utf-8`, one line "This application has no user interface kit installed.", no script, no style, no redirect. An unauthenticated HTML request to a protected page answers **401** text/plain instead of redirecting to `auth.login` (that page cannot be drawn). Form actions, API routes and `/healthz` are unaffected. `/theme.css` answers 404.
-- `gorazana new` without `--kit` creates this headless application and prints the line to add one (`gorazana add github.com/gorazana/ui-react`). `gorazana doctor` reports "no UI kit" as information.
+- An HTML navigation request to a page route, and an unauthenticated HTML request to a protected page, answer as R58 rules: **303 to the API console** when the console is enabled; otherwise (console disabled, the production default) **406** with `errs.Unsupported` `core.ui.no_kit`, `Content-Type: text/plain; charset=utf-8`, one line "This application has no user interface kit installed.", no script, no style, no redirect, and **401** text/plain for the unauthenticated protected case (`auth.login` cannot be drawn). Form actions, API routes and `/healthz` are unaffected. `/theme.css` answers 404.
+- `gorazana new` without `--kit` creates this headless application and prints the line to add one (`gorazana add github.com/gorazana/ui-react`) and the console address (`/_console`, R58). `gorazana doctor` reports "no UI kit" as information, with the console state (enabled or disabled).
 
-Why not a fallback renderer: it would put fields, layout and styles back into core (the owner rule), be a second renderer that must pass `ui/conformance` for every `std` type, and would ship an unstyled sign-in form on production hosts that chose to be headless. JSON-only keeps one truth (the description) and fails loudly and safely.
+Why not a fallback renderer: it would put fields, layout and styles back into core (the owner rule), be a second renderer that must pass `ui/conformance` for every `std` type, and would ship an unstyled sign-in form on production hosts that chose to be headless. The description stays the one truth. The API console (R58) is not such a renderer: it never draws a described page, it shows the raw JSON of any route, and it is off in production unless enabled.
 
-Tests: core — fresh application without kit: `GET /login` with `Accept: text/html` → 406 text/plain whose body contains no `<script` and no `.js`; with `Accept: application/json` → 200 JSON page whose types are all `std.*`; protected page without session (HTML) → 401; after `gorazana add` ui-react → 200 HTML from the kit. Archtest F-rule (all three repositories): no file with the extensions in point 1 outside `docs/`; companions add the same check to their CI.
+Tests: core — fresh application without kit and console disabled (`APP_ENV=production`): `GET /login` with `Accept: text/html` → 406 text/plain whose body contains no `<script` and no `.js`; protected page without session (HTML) → 401 text/plain; with `Accept: application/json` (any environment) → 200 JSON page whose types are all `std.*`; after `gorazana add` ui-react → 200 HTML from the kit. The console cases are R58's. Archtest F-rule (all three repositories): no file with the extensions in point 1 outside `docs/` (core: except `http/apiconsole/console.html`, R58); companions add the same check to their CI.
 
 `migration-plan.md` §4 rows for defender and tenancy, steps 18 and 20, are replaced by this ruling (same PR).
 
@@ -565,3 +566,153 @@ Goravel v1.18.0 uses the Facades path only for code generation: `package:install
 5. **Step.** All of this lands in **step 21**, not with 14/15: `facades.Orm()` must keep returning the safe ORM (`database.SafeOrm`, RACE-01), and moving callers to Goravel's `facades.Orm()` is safe only after step 21 installs the wrapper as the container binding (migration-plan §6 risk). If that binding cannot hold under Goravel's provider order, `Orm` and `Config` stay in core's facades (D-8 "no" path, recorded in step 21) and points 1–4 still apply to everything else. Until step 21 the stubs change only where a step deletes an accessor: step 15 removes `TenantDB` from `stubs/app/facades/facades.go.stub`; step 14 adds `Permissions` to core's facades only.
 
 Tests (step 21, tooling and core): a generated application has no `app/` directory and no `facades` package of its own; `go build ./...` of the generated application passes; `facades.Orm()` from Goravel returns the safe wrapper (the RACE-01 test runs through it); `go run . artisan list` contains no `package:install`, `package:uninstall`, `make:migration`; E-1 passes with the nine names; upgrade rule (step 21 set): imports of `<app>/app/facades` and of core's re-exports → `github.com/goravel/framework/facades`; `facades.Resolve[T](key)` → `facades.Must[T](key)` (manual where the error was handled → `Optional`).
+
+## R58 — API console: core's built-in developer page; the no-kit behaviour (step 18; owner decision 2026-12-06, amends R56)
+
+**Owner decision.** When no UI kit is selected, core serves a built-in **API console**, in the spirit of an API playground: sign in (password through the identity provider's own route, or a bearer token where the application has one), list the routes the actor may call, call one with a generated form, and read the raw response. With a kit selected the kit's pages own the normal paths, and the console stays at its own path. Owner rules kept: modules describe pages; the kit owns fields and styles of product pages. The console is a **developer tool, not a product page renderer**: one self-contained core page, schema-driven from route metadata, and never a second kit.
+
+### R58.1 Where it lives
+
+```go
+// Package apiconsole serves core's API console page and its route listing.
+// Layer: L4
+package apiconsole // http/apiconsole
+
+const (
+	Path        = "/_console"             // the page
+	RoutesPath  = "/api/_console/routes"  // the listing (under /api/ so a bearer token reaches it, http/bearer.go)
+	PageRoute   = "core.console"          // route name of GET Path; also the ui.RouteKey "core.console"
+	RoutesRoute = "core.console.routes"   // route name of GET RoutesPath
+	Permission  = "core.console.use"      // declared by core, security.Everywhere
+	EnabledKey  = "core.console.enabled"  // config/core.go
+)
+
+//go:embed console.html
+var page []byte // the only console asset: HTML with one inline <style> and one inline <script>
+
+// Enabled reads EnabledKey: "true"/"false" decide; "" (the stub default) means
+// enabled unless app.env is "production". Any other value is a boot error
+// core.console.invalid_enabled (kind Invalid, field "core.console.enabled").
+func Enabled(app foundation.Application) (bool, error)
+
+// Routes registers GET Path and GET RoutesPath on r with their names.
+func Routes(app foundation.Application) func(route.Router)
+
+// Listing is the body of GET RoutesPath.
+type Listing struct {
+	Actor   Actor   `json:"actor"`
+	Open    bool    `json:"open"`               // open mode (R41)
+	SignIn  *Link   `json:"sign_in,omitempty"`  // route key auth.login.submit when it resolves to a POST route
+	SignOut *Link   `json:"sign_out,omitempty"` // route key auth.logout
+	Token   Token   `json:"token"`
+	Routes  []Entry `json:"routes"`             // sorted by path, then method
+}
+
+type Actor struct {
+	Kind string `json:"kind"`           // "anonymous", "user", "support", "service", "system"
+	ID   string `json:"id,omitempty"`   // decimal scope.ActorID; nothing else about the account
+}
+
+type Link struct {
+	Method string `json:"method"`
+	Path   string `json:"path"`
+}
+
+type Token struct {
+	Paste    bool  `json:"paste"`              // api.credentials is bound (bearer authentication exists)
+	Generate *Link `json:"generate,omitempty"` // route key api.tokens.create when it resolves to a POST route
+}
+
+type Entry struct {
+	Name       string           `json:"name"`            // route name (module.NamedRoute.Name), e.g. "core.console"
+	Keys       []string         `json:"keys,omitempty"`  // ui.RouteKey keys that name this route
+	Owner      string           `json:"owner"`
+	Method     string           `json:"method"`
+	Path       string           `json:"path"`
+	Params     []string         `json:"params"`
+	Public     bool             `json:"public,omitempty"`
+	AnyActor   bool             `json:"any_actor,omitempty"`
+	Permission string           `json:"permission,omitempty"`
+	Page       bool             `json:"page,omitempty"`  // serves a described page (ui.Pages); called with Accept: application/json
+	Bearer     bool             `json:"bearer"`          // path under /api/: reachable with a bearer token
+	Inputs     []pipeline.Input `json:"inputs,omitempty"`
+}
+```
+
+- **Registration point.** New core provider `providers.ConsoleProvider` (in core's module provider list, binds nothing, claims no capability). Always: `security.Declarations.Add(core, security.Permission{Name: "core.console.use", Available: security.Everywhere, …})` (the permission exists whether or not the console is enabled, so grants survive toggling; R42). Only when `apiconsole.Enabled(app)` is true: `pipeline.Routes.Add(core, apiconsole.Routes(app))`; `pipeline.RouteRules.Add(core, RouteRule{Method: "GET", Path: Path, Public: true}, RouteRule{Method: "GET", Path: RoutesPath, Permission: Permission})`; `ui.RouteKeys.Add(core, ui.RouteKey{Key: "core.console", Route: "core.console"})`. Disabled → neither route exists (404), nothing else changes. `Path` and `RoutesPath` are core-reserved prefixes (`/_console`, `/api/_console`); another owner registering under them fails `Finalize` with `core.routes.reserved`.
+- **Config.** `stubs/config/core.go.stub` gains `"console": map[string]any{"enabled": config.Env("CORE_CONSOLE_ENABLED", "")}`. Default: enabled outside production, disabled in production. Enabled with `app.env = production` boots and logs one Warning `core.console.enabled_in_production` per process.
+- **No toolchain.** `console.html` is hand-written, at most 64 KiB, with no external reference (`src=`, `href=` to another file, `@import`, `url(`, `http:`, `https:`), no framework, no build step, no `package.json`, no React. It is the only R56 point-1 exception. The page is served from the embed as `text/html; charset=utf-8` with `Cache-Control: no-store`, `X-Robots-Tag: noindex`, and `Content-Security-Policy: default-src 'none'; script-src 'sha256-<inline script>'; style-src 'sha256-<inline style>'; connect-src 'self'; img-src 'self' data:; form-action 'none'; base-uri 'none'; frame-ancestors 'none'` (the two hashes are computed once from the embedded bytes at package init). The server writes only the CSRF token into `<meta name="csrf-token">` and the `?route=` preselection; nothing else is templated.
+
+### R58.2 Request inputs: one wire schema per route (amends ADR-20 R5)
+
+The console's forms come from route metadata, never from page descriptions. New point beside `pipeline.RouteRules`:
+
+```go
+package pipeline // http/pipeline
+
+var RouteInputs = extension.Define("core.route_inputs", extension.Options[RouteInput]{
+	Key: func(r RouteInput) string { return r.Method + " " + r.Path }, Keys: extension.SharedKeys,
+})
+
+type RouteInput struct {
+	Method, Path string  // exact route pattern as registered (as RouteRule)
+	Inputs       []Input
+}
+
+// Input is a wire field, not a visual field: it has no label, widget, layout or style.
+type Input struct {
+	Name     string   `json:"name"`
+	In       string   `json:"in"`                // "path", "query", "body"
+	Type     string   `json:"type"`              // "string", "integer", "number", "boolean", "list", "object"
+	Required bool     `json:"required,omitempty"`
+	Secret   bool     `json:"secret,omitempty"`  // entered as a password input; masked in the request panel
+	Choices  []string `json:"choices,omitempty"`
+}
+```
+
+- Validated in `Finalize`: the route exists and the contributor owns it (`core.http.route_input_unknown_route`); the `path` inputs are exactly `NamedRoute.Params` (`core.http.route_input_params`); names unique per `In`; `In`/`Type` from the lists above; `body` only on `POST`, `PUT`, `PATCH` (`core.http.route_input_invalid`, kind `Invalid`).
+- A route without `RouteInputs` is still callable: the console offers one text input per `Params` entry, free query rows, and a raw JSON body editor for `POST`, `PUT`, `PATCH`.
+- ADR-20 R5 is amended: the request and parameter fields of companions' unexported API documentation move to `pipeline.RouteInputs` in step 18. In step 21 `gorazana/api`'s `api.Docs` reads parameters and request bodies from `pipeline.RouteInputs` and registers only summary, responses and errors; a request field is declared once.
+
+### R58.3 Behaviour
+
+1. **Sign in.** No password handling in core and nothing new on `security.Identity` (no secret crosses a port, ADR-06). When `Listing.SignIn` is present, the console posts `{"email", "password"}` as JSON with `X-CSRF-TOKEN` to the identity provider's route keyed `auth.login.submit` (defender adds this key to its sign-in action in step 18; with `Accept: application/json` it answers 204 or an `errs` JSON body, and never echoes the password). The session cookie it sets is what `core.identity` reads (R40). Sign-out posts to `auth.logout`. Without `auth.login.submit` the password option is hidden; without `security.identity` (open mode) sign-in is not shown. The password input is cleared after every attempt and is never stored.
+2. **Token.** Shown only when `Listing.Token.Paste` (bearer authentication exists: `api.credentials` bound; from step 21 the same binding in `gorazana/api`). The pasted token is kept in page memory only (no `localStorage`, `sessionStorage` or cookie), lost on reload. "Generate" appears only when `Token.Generate` resolves; the console calls that route with the signed-in session like any other route and offers the returned token for pasting. In token mode the console sends `Authorization: Bearer …` with `credentials: "omit"`, so `http/bearer.go`'s rule applies unchanged: only `/api/` routes accept it; entries with `Bearer == false` are listed but their call button is disabled with the note "session only".
+3. **Access.** `GET /_console` is public so a signed-out developer can sign in; it then serves the sign-in panel only, and the page itself holds no route data. Every route datum comes from `GET /api/_console/routes`, which requires `core.console.use` (open mode: allowed, R41). A signed-in actor without `core.console.use` gets the page with the notice "You may not use the API console." and the listing answers 403. In production the console exists only with `core.console.enabled = true`; open mode in production further needs `core.security.open = true` (R41).
+4. **Listing.** Built from `module.Registry.NamedRoutes()` (unnamed routes are not listed), `pipeline.RouteRules`, `pipeline.RouteInputs`, `ui.RouteKeys` and `ui.Pages`. An entry is listed only when the pipeline would admit the current actor: new `func pipeline.Admits(ctx context.Context, r *module.Registry, method, pattern string) (bool, error)`, extracted from the pipeline's existing decision (`Public`; `AnyActor` and not anonymous; `Permission` and `authz.Allows`; otherwise deny) and used by both the pipeline and the console, so the two cannot disagree. Open mode lists every named route. The listing contains no configuration, binding, provider, setting or account data.
+5. **Calls.** The console calls only paths built from a listed entry and its inputs (`NamedRoute.Build`), relative to its own origin; there is no free URL field. A call is an ordinary request: session cookie with `X-CSRF-TOKEN` on unsafe methods, or bearer as in point 2; it adds no header the pipeline treats specially and no bypass exists. Page routes are called with `Accept: application/json`, and the result is shown as JSON text: the console never draws a described page or any `std.*` type.
+6. **Result panel.** Shows the request (method, path, query, headers with `Authorization` and `X-CSRF-TOKEN` masked to their last four characters, body with `Secret` inputs masked) and the response (status, the headers the browser exposes, body as received, pretty-printed when JSON). The console shows nothing a route did not return.
+7. **No kit.** When `config/ui.go` names no kit and the console is enabled, an HTML navigation request (`Accept` prefers `text/html`, method `GET`) to a page route, or to a protected page without a session, answers **303** with `Location: /_console?route=<route name>` (relative, same origin; nothing of the original query is copied). `GET /` (`core.home`, a page route) therefore lands on the console. JSON requests to page routes, form actions and API routes answer exactly as before. With the console disabled, R56's 406/401 text responses apply.
+8. **Kit selected.** The kit's pages serve the normal paths and unauthenticated HTML requests redirect to `auth.login` as usual; the console is unchanged at `/_console` (when enabled), linked from nowhere in product pages.
+
+### R58.4 Step, tooling, companions
+
+- **Step 18**, together with the removal of React from core (R56 point 2). `http/apiconsole` is a new L4 package (`layers.yaml`); it may import `http/pipeline`, `module`, `authz`, `ui` (for `RouteKeys` and `Pages` only) and `kernel/*`, and **must not** import `ui/std`, `ui/transport`, `ui/conformance` or any kit (archtest A-rule).
+- `gorazana new` prints the console address when the console is enabled for the generated environment; `gorazana doctor` reports `core.console.enabled` and, in production with it on, a warning.
+- Defender (step 18): route key `auth.login.submit` on its sign-in action (JSON request accepted, 204 on success); `pipeline.RouteInputs` for its routes (sign-in `password` and every password field `Secret: true`). Tenancy (step 18): `pipeline.RouteInputs` for its routes. ui-react: no change (it never links to the console).
+- Breaking entry for step 18: no-kit HTML page requests now redirect to `/_console` outside production instead of 406.
+
+### R58.5 Tests
+
+Core (`http/apiconsole`, `http/pipeline`, composed application with `testing/fakes.App`):
+
+| Case | Expected |
+|---|---|
+| no kit, `APP_ENV=local`, `GET /` with `Accept: text/html` | 303 `Location: /_console?route=core.home`; following it → 200 `text/html` console page with the CSP above |
+| no kit, protected page without session (HTML) | 303 to the console (not 401) |
+| no kit, `GET /` with `Accept: application/json` | 200 JSON page response, as before |
+| ui-react selected, `GET /` (HTML) | 200 kit page; `GET /_console` → 200 console page |
+| `APP_ENV=production`, key `""` | `/_console` and `/api/_console/routes` → 404; no-kit HTML page → R56's 406 |
+| `APP_ENV=production`, `core.console.enabled = true` | console served; Warning `core.console.enabled_in_production` logged once |
+| `core.console.enabled = "maybe"` | boot error `core.console.invalid_enabled` |
+| security fake bound, anonymous | `GET /_console` → 200 sign-in panel, body contains no route name; `GET /api/_console/routes` → 401 |
+| signed in without `core.console.use` | listing → 403; page shows the refusal notice |
+| signed in with `core.console.use` | listing contains exactly the routes for which `pipeline.Admits` is true: a route needing an ungranted permission is absent, a granted one present, `Public` and `AnyActor` routes present |
+| open mode (`fakes.Open()`) | page and listing allowed; every named route listed; `sign_in` absent |
+| console-issued `POST` with the session cookie and no `X-CSRF-TOKEN` | refused exactly as any session POST without a token; with the token → the route's own response |
+| bearer token on `/api/_console/routes` without cookie | listing for the service actor; bearer to a non-`/api/` route → anonymous, entry `bearer: false` |
+| `api.credentials` unbound | `token.paste == false`; `auth.login.submit` absent → `sign_in` absent |
+| `RouteInputs` for a foreign route, path inputs ≠ params, body on `GET` | `Finalize` errors with the three codes of R58.2 |
+| listing body | contains no setting value, binding name, CSRF token or session id |
+
+Archtest (core F-rule, step 18): the only `.html` file outside `docs/` and `testdata/` is `http/apiconsole/console.html`; it is ≤ 64 KiB, has no external reference, and contains no `std.` type id; `http/apiconsole` imports none of `ui/std`, `ui/transport`, `ui/conformance`.
