@@ -12,13 +12,16 @@
   minimum, and Goravel remains exactly v1.18.0. CI and release gates keep
   their exact tool pins.
 - `gorazana ui use react` and `gorazana new --ui react` select the released
-  ui-react v0.2.0 (`387161ca6267d1759d67487db1d89c58106ece22`) instead of the
-  pre-release checkpoint `aa7bc52f5d3d0de323050cd37b2fba4c0257da8c`. The
-  installer manifest, templates, client contract digest and kit protocol are
-  byte-identical (v0.2.0 changed only the kit's `go.mod` files), so
-  applications whose UI lock records `aa7bc52` keep verifying for `ui use`,
-  `add`, `remove` and `upgrade` against their own recorded commit. Any other
-  commit, or diverging npm and Go commits, remain unsupported.
+  ui-react v0.2.1 (`1458b0386555aa820ef76649cd2d4c35fc2ca018`: launcher
+  backdrop and Overview button, text size and focus outline, softer light
+  theme) instead of the pre-release checkpoint
+  `aa7bc52f5d3d0de323050cd37b2fba4c0257da8c`. The templates, client contract
+  digest and kit protocol are unchanged; the installer manifest differs only
+  in its recorded Core token source, now Core `086bdb7d` (the softer light
+  theme) with `tokens.source.json` sha256 `6dd085a9…`. Applications whose UI
+  lock records `aa7bc52` keep verifying for `ui use`, `add`, `remove` and
+  `upgrade` against their own recorded commit and its installer manifest.
+  Any other commit, or diverging npm and Go commits, remain unsupported.
 
 ### Fixed
 

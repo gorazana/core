@@ -719,7 +719,7 @@ func verifyInstalledIdentity(root, manager string, f *modfile.File, lock *Lock) 
 	if err != nil {
 		return err
 	}
-	manifest, err := decodeManifest(raw, client)
+	manifest, err := decodeRecordedManifest(raw, client, lock.NPM.Commit)
 	if err != nil {
 		return err
 	}
