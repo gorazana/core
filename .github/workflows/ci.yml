@@ -435,6 +435,8 @@ jobs:
           $key = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock'
           New-Item -Path $key -Force | Out-Null
           New-ItemProperty -Path $key -Name AllowDevelopmentWithoutDevLicense -Value 1 -PropertyType DWord -Force | Out-Null
+      - name: Verify linked publication provenance on Windows
+        run: node --test stubs/scripts/package-paths-linked.test.mjs
       - name: Test the complete Go suite
         run: python .github/scripts/verify-go.py
       - name: Preserve Windows Go results
