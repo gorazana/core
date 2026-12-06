@@ -15,7 +15,6 @@ import (
 	"github.com/goravel/framework/contracts/route"
 	"github.com/goravel/framework/contracts/schedule"
 
-	"github.com/gorazana/core/contracts"
 	"github.com/gorazana/core/contracts/security"
 	"github.com/gorazana/core/database"
 	"github.com/gorazana/core/http/pipeline"
@@ -23,7 +22,7 @@ import (
 )
 
 func descriptor(key, provides string, provider foundation.ServiceProvider) module.Module {
-	return module.New([]byte(fmt.Sprintf(`{"schema":2,"key":%q,"package":%q,"title":"Browser probe","summary":"Generated application regression fixture","version":"1.0.0","core":"^0.8"%s}`, key, "example.test/uiapp/modules/"+key, provides)), provider)
+	return module.New([]byte(fmt.Sprintf(`{"schema":2,"key":%q,"package":%q,"title":"Browser probe","summary":"Generated application regression fixture","version":"1.0.0","core":"^0.9"%s}`, key, "example.test/uiapp/modules/"+key, provides)), provider)
 }
 
 func Scheduler() module.Module { return descriptor("runner_fixture", "", scheduledProvider{}) }
@@ -53,32 +52,26 @@ func (documentationProvider) Register(app foundation.Application) {
 func (documentationProvider) Boot(foundation.Application) {}
 
 func PermissionKeeper() module.Module {
-	return descriptor("access", fmt.Sprintf(`,"provides":[{"capability":%q,"version":"1.0"}]`, contracts.TenantPermissionsBinding), permissionProvider{})
+	return descriptor("access", fmt.Sprintf(`,"provides":[{"capability":%q,"version":"1.0"}]`, security.CatalogueBinding), permissionProvider{})
 }
 
 type permissionProvider struct{}
 
 func (permissionProvider) Relationship() binding.Relationship {
-	return binding.Relationship{Bindings: []string{contracts.TenantPermissionsBinding}}
+	return binding.Relationship{Bindings: []string{security.CatalogueBinding}}
 }
 func (permissionProvider) Register(app foundation.Application) {
-	app.Instance(contracts.TenantPermissionsBinding, permissionInstaller{})
+	app.Instance(security.CatalogueBinding, permissionCatalogue{})
 }
 func (permissionProvider) Boot(foundation.Application) {}
 
 // The removal test resolves the surviving port without changing any grant.
-// Failing every method prevents an accidental permission setup in this fixture.
-type permissionInstaller struct{}
+// Sync (modules:apply) records nothing; Prune fails, so no grant is removed.
+type permissionCatalogue struct{}
 
-func (permissionInstaller) Install(context.Context, []security.Permission, bool) (int, error) {
-	return 0, errors.New("permission fixture must not execute")
+func (permissionCatalogue) Sync(context.Context, string, []security.Permission) (int, error) {
+	return 0, nil
 }
-func (permissionInstaller) InstallRegistered(context.Context, bool) (int, error) {
-	return 0, errors.New("permission fixture must not execute")
-}
-func (permissionInstaller) Prunable(context.Context, string) (contracts.PermissionPrune, error) {
-	return contracts.PermissionPrune{}, errors.New("permission fixture must not execute")
-}
-func (permissionInstaller) Prune(context.Context, string) (contracts.PermissionPrune, error) {
-	return contracts.PermissionPrune{}, errors.New("permission fixture must not execute")
+func (permissionCatalogue) Prune(context.Context, string, []string, bool) (security.Pruned, error) {
+	return security.Pruned{}, errors.New("permission fixture must not execute")
 }
