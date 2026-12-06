@@ -76,7 +76,6 @@ func TestInventoryActivationResolvesManagedPackageImportsByVerifiedSource(t *tes
 	}
 }
 
-
 func TestInventoryActivationResolvesExactPublishedPackageWithoutReplacement(t *testing.T) {
 	coreResolutionEnvironment(t)
 	const packagePath = "example.test/selected/alpha"
