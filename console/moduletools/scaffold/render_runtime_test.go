@@ -253,4 +253,3 @@ func TestActualDescriptorAndTypedContributions(t *testing.T) {
  }
 }
 `
-

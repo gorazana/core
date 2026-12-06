@@ -2,21 +2,21 @@ package authz
 
 import (
 	"context"
-	"net/http/httptest"
 	"errors"
 	"fmt"
+	"net/http/httptest"
 	"sync"
 	"testing"
 
 	ginengine "github.com/gin-gonic/gin"
 	"github.com/goravel/framework/auth/access"
-	contractshttp "github.com/goravel/framework/contracts/http"
-	frameworkfoundation "github.com/goravel/framework/foundation"
-	goravelgin "github.com/goravel/gin"
+	contractsaccess "github.com/goravel/framework/contracts/auth/access"
 	"github.com/goravel/framework/contracts/binding"
 	"github.com/goravel/framework/contracts/foundation"
-	contractsaccess "github.com/goravel/framework/contracts/auth/access"
+	contractshttp "github.com/goravel/framework/contracts/http"
 	contractslog "github.com/goravel/framework/contracts/log"
+	frameworkfoundation "github.com/goravel/framework/foundation"
+	goravelgin "github.com/goravel/gin"
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/gorazana/core/contracts"
