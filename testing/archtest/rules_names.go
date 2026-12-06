@@ -299,3 +299,46 @@ func abfStringType(t types.Type) bool {
 	b, ok := t.Underlying().(*types.Basic)
 	return ok && b.Kind() == types.String
 }
+
+// portKeyedAccessor reports M(name string) string: exactly one string
+// parameter and one string result (ADR-23 R59.1).
+func portKeyedAccessor(f *sourceFile, ft *ast.FuncType) bool {
+	if ft.Params == nil || ft.Params.NumFields() != 1 || ft.Results == nil || ft.Results.NumFields() != 1 {
+		return false
+	}
+	return portTypeName(f, ft.Params.List[0].Type) == "string" && portTypeName(f, ft.Results.List[0].Type) == "string"
+}
+
+// portViewInterface reports a view: every method, embedded ones included, is a
+// pure or keyed accessor, so none takes a context or returns an error.
+func portViewInterface(f *sourceFile, ts *ast.TypeSpec, iface *ast.InterfaceType) bool {
+	if f.pkg.TypesInfo != nil {
+		if obj := f.pkg.TypesInfo.Defs[ts.Name]; obj != nil {
+			if it, ok := obj.Type().Underlying().(*types.Interface); ok {
+				complete := it.Complete()
+				for i := 0; i < complete.NumMethods(); i++ {
+					sig, ok := complete.Method(i).Type().(*types.Signature)
+					if !ok || !signatureAccessor(sig) {
+						return false
+					}
+				}
+				return complete.NumMethods() > 0
+			}
+		}
+	}
+	for _, field := range iface.Methods.List {
+		ft, ok := field.Type.(*ast.FuncType)
+		if !ok || !(portValueAccessor(f, ft) || portKeyedAccessor(f, ft)) {
+			return false
+		}
+	}
+	return len(iface.Methods.List) > 0
+}
+
+func signatureAccessor(sig *types.Signature) bool {
+	if sig.Params().Len() == 0 {
+		return !portSignatureNeedsContext(sig)
+	}
+	return sig.Params().Len() == 1 && sig.Results().Len() == 1 &&
+		typeString(sig.Params().At(0).Type()) == "string" && typeString(sig.Results().At(0).Type()) == "string"
+}
