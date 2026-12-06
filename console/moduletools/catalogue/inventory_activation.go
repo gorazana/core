@@ -1,6 +1,7 @@
 package catalogue
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"go/ast"
@@ -17,7 +18,7 @@ import (
 	"golang.org/x/mod/modfile"
 )
 
-func readInventoryActivation(root, modulePath string, installed []InventoryEntry) ([]Activation, []Diagnostic, bool) {
+func readInventoryActivation(root, modulePath string, installed []InventoryEntry, lock *Lock) ([]Activation, []Diagnostic, bool) {
 	const filename = "bootstrap/modules.go"
 	active, diagnostics := []Activation{}, []Diagnostic{}
 	report := func(code, key, message string) {
@@ -179,7 +180,7 @@ func readInventoryActivation(root, modulePath string, installed []InventoryEntry
 		relative := strings.TrimPrefix(importPath, modulePath+"/")
 		if !strings.HasPrefix(importPath, prefix) {
 			var err error
-			relative, err = inventoryPackagePath(root, importPath, installed)
+			relative, err = inventoryPackagePath(root, importPath, installed, lock)
 			if err != nil {
 				report("inventory.activation", "", fmt.Sprintf("descriptor %d: %v", index+1, err))
 				complete = false
@@ -209,7 +210,7 @@ func readInventoryActivation(root, modulePath string, installed []InventoryEntry
 		// shaped like an ordinary app-local import still needs the same exact
 		// selected replacement and descriptor identity as any external import.
 		if strings.HasPrefix(importPath, prefix) && slices.ContainsFunc(installed, func(e InventoryEntry) bool { return e.linkedRoot != "" && e.Path == relative }) {
-			verified, err := inventoryPackagePath(root, importPath, installed)
+			verified, err := inventoryPackagePath(root, importPath, installed, lock)
 			if err != nil || verified != relative {
 				report("inventory.activation", key, "linked descriptor must import its selected package")
 				complete = false
@@ -227,9 +228,10 @@ func readInventoryActivation(root, modulePath string, installed []InventoryEntry
 }
 
 // An external Go import identifies a copied package only when its descriptor,
-// independent source go.mod and the application's replacement agree. A matching
-// directory name or a dependency declaration alone supplies no such evidence.
-func inventoryPackagePath(root, importPath string, installed []InventoryEntry) (string, error) {
+// independent source go.mod and the application's selected source agree. A
+// published dependency needs its recorded version and matching copied metadata;
+// a local replacement must still select the exact owned publication.
+func inventoryPackagePath(root, importPath string, installed []InventoryEntry, lock *Lock) (string, error) {
 	var matches []InventoryEntry
 	for _, entry := range installed {
 		if entry.Manifest != nil && entry.Manifest.Key == entry.Key && entry.Manifest.Package == importPath {
@@ -252,7 +254,38 @@ func inventoryPackagePath(root, importPath string, installed []InventoryEntry) (
 	// and a transitive requirement can select a different version-specific
 	// replacement. Ask Go for the effective selection of this exact host.
 	selected, err := lookupSourceModule(context.Background(), root, importPath)
-	if err != nil || selected.Version == "" || selected.Replace == nil || selected.Replace.Version != "" {
+	if err != nil || selected.Version == "" {
+		return "", fmt.Errorf("import %q has no selected source", importPath)
+	}
+	if selected.Replace == nil {
+		// The Go package installer publishes a read-only dependency into the
+		// application while leaving Go's original module selection intact.
+		// The lock must identify that exact published version. A copied or
+		// linked directory with no such provenance cannot claim this source.
+		if lock == nil || entry.linkedRoot != "" {
+			return "", fmt.Errorf("import %q has no recorded published selection", importPath)
+		}
+		record, found := lock.Modules[entry.Key]
+		if !found || record.Origin != "local" || record.Group != entry.Group ||
+			record.Version != entry.Manifest.Version || record.Source.URL != "https://"+importPath ||
+			record.Source.Ref != selected.Version {
+			return "", fmt.Errorf("import %q differs from its recorded published selection", importPath)
+		}
+		// Compare the independent metadata of the selected dependency to its
+		// publication, without compiling code or granting cache write access.
+		for _, name := range []string{"go.mod", "module.json"} {
+			published, err := entry.readFile(root, name)
+			if err != nil {
+				return "", fmt.Errorf("import %q has no readable published %s", importPath, name)
+			}
+			selectedMetadata, err := readInventoryFile(selected.Dir, name)
+			if err != nil || !bytes.Equal(published, selectedMetadata) {
+				return "", fmt.Errorf("import %q selected source differs from published %s", importPath, name)
+			}
+		}
+		return entry.Path, nil
+	}
+	if selected.Replace.Version != "" {
 		return "", fmt.Errorf("import %q has no selected local replacement", importPath)
 	}
 	if !samePublicationPath(selected.Replace.Dir, filepath.Join(root, filepath.FromSlash(entry.Path))) && (entry.linkedRoot == "" || !samePublicationPath(selected.Replace.Dir, entry.linkedRoot)) {

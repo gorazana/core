@@ -3,7 +3,12 @@ package catalogue
 import (
 	"encoding/json"
 	"fmt"
+	"net/url"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -66,6 +71,75 @@ func TestInventoryActivationResolvesManagedPackageImportsByVerifiedSource(t *tes
 			}
 			if !reflect.DeepEqual(before, commandFiles(t, root)) {
 				t.Fatal("managed composition inspection changed source")
+			}
+		})
+	}
+}
+
+
+func TestInventoryActivationResolvesExactPublishedPackageWithoutReplacement(t *testing.T) {
+	coreResolutionEnvironment(t)
+	const packagePath = "example.test/selected/alpha"
+	const version = "v1.0.0"
+	const leaf = "modules/records/alpha"
+	proxy := t.TempDir()
+	t.Setenv("GOPROXY", (&url.URL{Scheme: "file", Path: "/" + strings.TrimPrefix(filepath.ToSlash(proxy), "/")}).String())
+	declaration := declaredCheckFixture(t, "alpha", "")
+	declaration.Package = packagePath
+	raw, err := json.Marshal(declaration)
+	if err != nil {
+		t.Fatal(err)
+	}
+	goMod := "module " + packagePath + "\n\ngo 1.26.11\n"
+	coreResolutionProxyModule(t, proxy, packagePath, version, map[string][]byte{
+		"go.mod": []byte(goMod), "module.json": raw, "module.go": []byte("package alpha\nfunc init(){panic(\"must not execute\")}\n"),
+	})
+	for _, failure := range []string{"", "missing provenance", "wrong version", "different manifest", "different go.mod"} {
+		t.Run(failure, func(t *testing.T) {
+			root, lock := inventoryFixture(t)
+			writeInventoryFile(t, root, leaf+"/module.json", string(raw))
+			writeInventoryFile(t, root, leaf+"/go.mod", goMod)
+			writeInventoryFile(t, root, "go.mod", "module "+inventoryModulePath+"\n\ngo 1.26.11\n\nrequire "+packagePath+" "+version+"\n")
+			writeInventoryFile(t, root, "bootstrap/modules.go", fmt.Sprintf("package bootstrap\nimport (\"github.com/gorazana/core/module\"; chosen %q)\nfunc Modules() []module.Module { return []module.Module{chosen.Module()} }\n", packagePath))
+			record := LockedModule{Origin: "local", Group: "records", Version: declaration.Version, Source: LockSource{URL: "https://" + packagePath, Ref: version}}
+			switch failure {
+			case "missing provenance":
+				record.Source = LockSource{}
+			case "wrong version":
+				record.Source.Ref = "v1.0.1"
+			case "different manifest":
+				writeInventoryFile(t, root, leaf+"/module.json", string(raw)+"\n")
+			case "different go.mod":
+				writeInventoryFile(t, root, leaf+"/go.mod", goMod+"\n")
+			}
+			lock.Modules["alpha"] = record
+			writeInventoryLock(t, root, lock)
+			// Prepare the exact dependency in an isolated Go cache, then run
+			// inventory against the real Go selection with no replace directive.
+			cmd := exec.Command("go", "mod", "download", packagePath)
+			cmd.Dir = root
+			cmd.Env = append(os.Environ(), "GOFLAGS=-modcacherw")
+			if output, err := cmd.CombinedOutput(); err != nil {
+				t.Fatalf("prepare published module: %v: %s", err, output)
+			}
+			before := coreResolutionSnapshot(t, root, proxy, os.Getenv("GOMODCACHE"))
+			got, err := ReadInventory(root)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if failure == "" {
+				want := []Activation{{Key: "alpha", Path: leaf, Alias: "chosen"}}
+				if len(got.Diagnostics) != 0 || !reflect.DeepEqual(got.Activation, want) {
+					t.Fatalf("published selection did not resolve: %#v; %v", got.Activation, got.Diagnostics)
+				}
+			} else {
+				assertInventoryDiagnostic(t, got, "inventory.activation", "", "bootstrap/modules.go")
+				if len(got.Activation) != 0 {
+					t.Fatalf("unverified publication supplied activation: %#v", got.Activation)
+				}
+			}
+			if after := coreResolutionSnapshot(t, root, proxy, os.Getenv("GOMODCACHE")); !reflect.DeepEqual(before, after) {
+				t.Fatal("inventory changed app, proxy or module cache bytes")
 			}
 		})
 	}

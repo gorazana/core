@@ -83,7 +83,7 @@ func ReadInventory(root string) (Inventory, error) {
 	}
 	inventory.Installed = inventory.discover("modules", true)
 	inventory.Available = inventory.discover("catalogue", false)
-	active, diagnostics, complete := readInventoryActivation(absolute, inventory.ModulePath, inventory.Installed)
+	active, diagnostics, complete := readInventoryActivation(absolute, inventory.ModulePath, inventory.Installed, inventory.Lock)
 	inventory.Activation = active
 	inventory.Diagnostics = append(inventory.Diagnostics, diagnostics...)
 	inventory.compareInstalled(complete)
