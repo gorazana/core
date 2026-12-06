@@ -73,22 +73,8 @@ func TestBrowserFixture(t *testing.T) {
 		}
 	}
 
-	if hasDefender {
-		landlord := featuretest.New(t, app.MakeRoute(), "127.0.0.1")
-		landlord.Login(featuretest.BrowserLandlordEmail, featuretest.BrowserPassword)
-		for _, path := range []string{"/account", "/admin/users", "/admin/roles", "/admin/permissions"} {
-			landlord.Send("GET", path, nil, "", "text/html", 200)
-		}
-	}
-
-	if hasDefender && featuretest.ModuleInstalled(app, "tenancy") {
-		featuretest.SeedBrowserTenant(t, app)
-		if featuretest.ModuleInstalled(app, "directory") {
-			tenant := featuretest.New(t, app.MakeRoute(), featuretest.BrowserTenantHost)
-			tenant.Login(featuretest.BrowserOwnerEmail, featuretest.BrowserPassword)
-			tenant.Send("GET", "/directory", nil, "", "text/html", 200)
-		}
-	}
+	// Signing accounts in is the identity provider's own test support
+	// (github.com/gorazana/defender/testing/accounttest, ADR-23 R59.4).
 
 	checkModuleRegistryBootAndMigrationLifecycle(t, app)
 	if featuretest.ModuleInstalled(app, "tenancy") {
@@ -101,8 +87,5 @@ func TestBrowserServer(t *testing.T) {
 		t.Skip("started only by Playwright")
 	}
 	app := fixture(t)
-	if featuretest.ModuleInstalled(app, "access") && featuretest.ModuleInstalled(app, "tenancy") {
-		featuretest.SeedBrowserTenant(t, app)
-	}
 	featuretest.ServeBrowserFixture(t, app)
 }

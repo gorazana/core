@@ -115,10 +115,15 @@ func (s *Store) addAccount(tenant scope.TenantID, name, email string, active boo
 }
 
 // SignIn opens a session for an account of tenant's realm and returns a
-// request carrying it.
+// request carrying it. An invited account is activated, as accepting its
+// invitation would.
 func (s *Store) SignIn(tenant scope.TenantID, id scope.ActorID) *Request {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if account, ok := s.realm(tenant).accounts[id]; ok && !account.Active {
+		account.Active = true
+		s.realm(tenant).accounts[id] = account
+	}
 	token := "s" + strconv.Itoa(len(s.sessions)+1)
 	s.sessions[token] = session{tenant: tenant, actor: id}
 	return &Request{Values: map[string]string{SessionKey: token}}
