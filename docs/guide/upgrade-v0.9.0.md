@@ -50,8 +50,15 @@ rule (`authz.ValidPermissionName`) is the `security.Declarations` validator
 
 Without `security.identity` and `security.permissions` the application runs in
 open mode: every request is the system actor and every permission is allowed.
-Binding only one of them fails boot with `core.security.incomplete`. In
-production, open mode needs `core.security.open = true` in `config/core.go`.
+Binding only one of them fails boot with `core.security.incomplete`.
+
+Core's settings live in `config/core.go` (`capabilities` and `security.open`).
+`gorazana upgrade` creates the file when it is absent and otherwise adds the
+missing `security.open` entry, leaving `capabilities` unchanged. A production
+application running without a security provider must set
+`CORE_SECURITY_OPEN=true`, or boot fails with `core.security.open_refused`.
+The value is read strictly: only `true` or `false`; anything else fails boot
+with `core.security.invalid_open` in every environment.
 
 ## Permission pruning
 
@@ -87,3 +94,8 @@ accounts per call declares its own port. `support/qr` moved to Defender.
 
 `testing/fakes.App` binds the security fake (deny by default); its store is
 `fakes.Security(app)`. A test of open mode asks for `fakes.App(t, fakes.Open())`.
+`featuretest.SignIn(c, app, tenant, actor)` signs a client in through the fake;
+make an owner with `Accounts.Invite(..., security.Invitation{Owner: true})`.
+`featuretest.Client.Login`, `ChooseOwnPassword`, `BrowserPassword`,
+`BrowserLandlordEmail` and `SeedBrowserTenant` are deleted; tests with the real
+identity provider use `github.com/gorazana/defender/testing/accounttest`.

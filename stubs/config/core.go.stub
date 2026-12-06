@@ -1,0 +1,17 @@
+package config
+
+import (
+	"github.com/gorazana/core/facades"
+)
+
+func init() {
+	config := facades.Config()
+	config.Add("core", map[string]any{
+		// Capability selection (ADR-21 R11.1): capability → module key.
+		"capabilities": map[string]any{},
+		"security": map[string]any{
+			// Open mode in production (ADR-23 R41). Only "true" or "false".
+			"open": config.Env("CORE_SECURITY_OPEN", "false"),
+		},
+	})
+}

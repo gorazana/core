@@ -223,6 +223,10 @@ func upgrade(ctx context.Context, o Options, s services) error {
 			}
 		}
 	}
+	old, incoming, err = rebaseCoreConfig(root, &base, old, incoming)
+	if err != nil {
+		return err
+	}
 	p, err := prepare(ctx, root, base, old, incoming, conflicts.Files, retained)
 	if err != nil {
 		return err

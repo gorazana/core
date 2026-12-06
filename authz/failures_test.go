@@ -215,6 +215,44 @@ func TestOpenModeInProductionNeedsTheFlag(t *testing.T) {
 	}
 }
 
+func TestOpenFlagIsReadStrictly(t *testing.T) {
+	warnings := 0
+	for _, tc := range []struct {
+		env   string
+		flag  any
+		code  string
+		boots bool
+	}{
+		{"production", nil, "core.security.open_refused", false},
+		{"local", nil, "", true},
+		{"local", "maybe", "core.security.invalid_open", false},
+		{"production", "maybe", "core.security.invalid_open", false},
+		{"production", "", "core.security.invalid_open", false},
+		{"local", "1", "core.security.invalid_open", false},
+		{"production", "true", "", true},
+		{"production", "false", "core.security.open_refused", false},
+	} {
+		f := newFixture(t, true)
+		openWarned.Store(false)
+		warnOpen = func(foundation.Application) { warnings++ }
+		f.app.MakeConfig().Add("app.env", tc.env)
+		if tc.flag != nil {
+			f.app.MakeConfig().Add("core.security.open", tc.flag)
+		}
+		err := Register(f.app)
+		if tc.boots != (err == nil) || (!tc.boots && !kernelerrs.Is(err, tc.code)) {
+			t.Fatalf("%s/%v: %v; want boots=%v %s", tc.env, tc.flag, err, tc.boots, tc.code)
+		}
+		if tc.code == "core.security.invalid_open" && (kernelerrs.KindOf(err) != kernelerrs.Invalid || kernelerrs.From(err).Fields[0].Path != "core.security.open") {
+			t.Fatalf("invalid flag error = %#v", err)
+		}
+	}
+	openWarned.Store(false)
+	if warnings != 2 {
+		t.Fatalf("open-mode warnings = %d, want one per boot that opened", warnings)
+	}
+}
+
 func TestOneSecurityBindingAloneIsIncomplete(t *testing.T) {
 	for _, key := range []string{security.IdentityBinding, security.PermissionsBinding} {
 		f := newFixture(t, true)

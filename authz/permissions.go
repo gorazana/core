@@ -48,12 +48,16 @@ func Register(app foundation.Application) error {
 	if missing(app) {
 		return errs.New(errs.Invalid, "core.authz.invalid_permission_registration", "core.errors.invalid")
 	}
+	allowOpen, err := openFlag(app)
+	if err != nil {
+		return err
+	}
 	open, err := openMode(app)
 	if err != nil {
 		return err
 	}
 	if open {
-		if app.MakeConfig().GetString("app.env") == "production" && !app.MakeConfig().GetBool("core.security.open") {
+		if app.MakeConfig().GetString("app.env") == "production" && !allowOpen {
 			return errs.New(errs.Invalid, "core.security.open_refused", "core.errors.invalid")
 		}
 		if openWarned.CompareAndSwap(false, true) {
@@ -85,6 +89,29 @@ func Register(app foundation.Application) error {
 		})
 	}
 	return nil
+}
+
+// openFlag reads core.security.open strictly: absent is false; a bool or the
+// strings "true"/"false" are accepted; anything else is
+// core.security.invalid_open in every environment, so a typo never decides
+// security (ADR-23 R59.5).
+func openFlag(app foundation.Application) (bool, error) {
+	switch value := app.MakeConfig().Get("core.security.open").(type) {
+	case nil:
+		return false, nil
+	case bool:
+		return value, nil
+	case string:
+		switch value {
+		case "true":
+			return true, nil
+		case "false":
+			return false, nil
+		}
+	}
+	failure := errs.New(errs.Invalid, "core.security.invalid_open", "core.errors.invalid").
+		With(errs.Field{Path: "core.security.open", Code: "core.security.invalid_open"})
+	return false, failure
 }
 
 // openWarned keeps the open-mode warning to one per process.
