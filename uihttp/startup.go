@@ -19,6 +19,7 @@ import (
 	corehttp "github.com/gorazana/core/http"
 	"github.com/gorazana/core/http/pipeline"
 	"github.com/gorazana/core/kernel/errs"
+	"github.com/gorazana/core/kernel/scope"
 	"github.com/gorazana/core/module"
 	"github.com/gorazana/core/ui"
 )
@@ -117,7 +118,7 @@ func New(app foundation.Application, config Configuration) (*Adapter, error) {
 				}
 				return gate.WithContext(ctx).Allows(permission, nil)
 			},
-			identity: corehttp.UserID,
+			identity: signedIn,
 		},
 		inertia: func() inertiaRenderer { return inertiafacades.Inertia() },
 		page:    corehttp.Page,
@@ -329,3 +330,13 @@ func invalidConfiguration(cause error) *errs.Error {
 }
 
 var _ inertiaRenderer = (inertiacontracts.Inertia)(nil)
+
+// signedIn returns the id of the actor the core.identity stage set, or
+// corehttp.ErrUnauthenticated for the anonymous actor.
+func signedIn(ctx context.Context) (uint, error) {
+	actor := scope.From(ctx).Actor
+	if actor.Kind == scope.Anonymous || actor.ID == 0 {
+		return 0, corehttp.ErrUnauthenticated
+	}
+	return uint(actor.ID), nil
+}

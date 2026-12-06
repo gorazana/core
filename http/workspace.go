@@ -117,7 +117,7 @@ func WorkspaceService() (*usecases.Workspace, error) {
 // could not be resolved) when the store could not answer: a shell whose apps
 // were hidden by failed permission checks is never served (PERF-F2).
 func WorkspacePage(ctx contractshttp.Context, options WorkspacePageOptions) (*Frame, error) {
-	userID, err := UserID(ctx)
+	userID, err := signedIn(ctx)
 	if err != nil {
 		return nil, err
 	}

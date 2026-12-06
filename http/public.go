@@ -1,6 +1,9 @@
 package http
 
 import (
+	"slices"
+
+	"github.com/gorazana/core/contracts/security"
 	nethttp "net/http"
 
 	contractshttp "github.com/goravel/framework/contracts/http"
@@ -30,7 +33,7 @@ func FallbackResponse(ctx contractshttp.Context) contractshttp.Response {
 	}
 	request := ctx.Request()
 	if request.Path() == "/" && (request.Method() == nethttp.MethodGet || request.Method() == nethttp.MethodHead) {
-		if _, installed := resolveIdentity(); installed {
+		if identityInstalled() {
 			location, err := loginLocation(facades.App())
 			if err != nil {
 				ReportFailure(ctx, "Sign-in route", err)
@@ -63,3 +66,8 @@ const bareHomePage = `<!doctype html>
 </body>
 </html>
 `
+
+// identityInstalled reports a bound security.identity.
+func identityInstalled() bool {
+	return slices.Contains(facades.App().Bindings(), any(security.IdentityBinding))
+}

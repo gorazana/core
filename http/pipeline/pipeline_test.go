@@ -64,6 +64,7 @@ func TestInstallOrder(t *testing.T) {
 		"goravel:start_session",
 		"core.session_unavailable",
 		"goravel:verify_csrf_token",
+		"core.identity",
 		"core.request_scope",
 		"goravel-inertia:handle_inertia_requests",
 		"core.module_routes",
@@ -79,7 +80,7 @@ func TestInstallOrder(t *testing.T) {
 // Without module pre-session middleware the core order is unchanged.
 func TestInstallOrderWithoutModuleMiddleware(t *testing.T) {
 	got := installed(t, nil, nil)
-	if len(got) != 13 || got[4] != "core.sanitize_session_cookie" || got[8] != "core.request_scope" || got[12] != "core.asset_revalidation" {
+	if len(got) != 14 || got[4] != "core.sanitize_session_cookie" || got[8] != "core.identity" || got[9] != "core.request_scope" || got[13] != "core.asset_revalidation" {
 		t.Fatalf("pipeline = %v", got)
 	}
 }

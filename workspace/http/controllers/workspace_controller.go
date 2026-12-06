@@ -1,6 +1,7 @@
 package controllers
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -14,6 +15,8 @@ import (
 	"github.com/gorazana/core/contracts"
 	"github.com/gorazana/core/facades"
 	corehttp "github.com/gorazana/core/http"
+	"github.com/gorazana/core/kernel/errs"
+	"github.com/gorazana/core/kernel/scope"
 	"github.com/gorazana/core/workspace"
 	"github.com/gorazana/core/workspace/domain"
 	"github.com/gorazana/core/workspace/usecases"
@@ -249,7 +252,7 @@ func (c *WorkspaceController) App(ctx contractshttp.Context) contractshttp.Respo
 
 // Pin adds or removes a sidebar/dock pin, then returns to the caller's page.
 func (c *WorkspaceController) Pin(ctx contractshttp.Context) contractshttp.Response {
-	userID, err := corehttp.UserID(ctx)
+	userID, err := signedIn(ctx)
 	if err != nil {
 		return signInResponse(ctx)
 	}
@@ -280,7 +283,7 @@ func (c *WorkspaceController) Pin(ctx contractshttp.Context) contractshttp.Respo
 
 // Tenant switches the session's current tenant through the bound directory.
 func (c *WorkspaceController) Tenant(ctx contractshttp.Context) contractshttp.Response {
-	userID, err := corehttp.UserID(ctx)
+	userID, err := signedIn(ctx)
 	if err != nil {
 		return signInResponse(ctx)
 	}
@@ -355,7 +358,7 @@ func (c *WorkspaceController) Settings(ctx contractshttp.Context) contractshttp.
 
 // SaveSettings stores the preferences form. Unchecked boxes mean "off".
 func (c *WorkspaceController) SaveSettings(ctx contractshttp.Context) contractshttp.Response {
-	userID, err := corehttp.UserID(ctx)
+	userID, err := signedIn(ctx)
 	if err != nil {
 		return signInResponse(ctx)
 	}
@@ -389,7 +392,7 @@ func (c *WorkspaceController) SaveSettings(ctx contractshttp.Context) contractsh
 
 // Theme saves only the colour theme, from the account menu's quick switch.
 func (c *WorkspaceController) Theme(ctx contractshttp.Context) contractshttp.Response {
-	userID, err := corehttp.UserID(ctx)
+	userID, err := signedIn(ctx)
 	if err != nil {
 		return signInResponse(ctx)
 	}
@@ -412,7 +415,7 @@ func (c *WorkspaceController) Theme(ctx contractshttp.Context) contractshttp.Res
 // Arrange saves the launcher order: order[] from drag and drop, or one app
 // moved earlier/later by the no-script buttons.
 func (c *WorkspaceController) Arrange(ctx contractshttp.Context) contractshttp.Response {
-	userID, err := corehttp.UserID(ctx)
+	userID, err := signedIn(ctx)
 	if err != nil {
 		return signInResponse(ctx)
 	}
@@ -443,7 +446,7 @@ func (c *WorkspaceController) Arrange(ctx contractshttp.Context) contractshttp.R
 
 // HomeApp changes the visible Home apps for only the signed-in account.
 func (c *WorkspaceController) HomeApp(ctx contractshttp.Context) contractshttp.Response {
-	actor, err := corehttp.UserID(ctx)
+	actor, err := signedIn(ctx)
 	if err != nil {
 		return signInResponse(ctx)
 	}
@@ -513,7 +516,7 @@ func settingsChanges(before, after domain.WorkspaceSettings) []contracts.AuditCh
 
 // TablePageSize stores a bounded preference for the authenticated account only.
 func (c *WorkspaceController) TablePageSize(ctx contractshttp.Context) contractshttp.Response {
-	id, err := corehttp.UserID(ctx)
+	id, err := signedIn(ctx)
 	if err != nil {
 		return corehttp.UnauthorizedResponse(ctx)
 	}
@@ -538,7 +541,7 @@ func (c *WorkspaceController) TablePageSize(ctx contractshttp.Context) contracts
 
 // TableColumns updates only the current account's saved column visibility.
 func (c *WorkspaceController) TableColumns(ctx contractshttp.Context) contractshttp.Response {
-	id, err := corehttp.UserID(ctx)
+	id, err := signedIn(ctx)
 	if err != nil {
 		return corehttp.UnauthorizedResponse(ctx)
 	}
@@ -560,4 +563,18 @@ func (c *WorkspaceController) TableColumns(ctx contractshttp.Context) contractsh
 		return corehttp.ErrorResponse(ctx, err)
 	}
 	return corehttp.SuccessResponse(ctx, map[string]any{"hidden": hidden})
+}
+
+// signedIn returns the id of the actor the core.identity stage set:
+// corehttp.ErrUnauthenticated for the anonymous actor, joined with an
+// Unavailable error when identity could not be resolved.
+func signedIn(ctx context.Context) (uint, error) {
+	if corehttp.Unavailable(ctx) {
+		return 0, errors.Join(corehttp.ErrUnauthenticated, errs.New(errs.Unavailable, "core.service.unavailable", "core.errors.unavailable"))
+	}
+	actor := scope.From(ctx).Actor
+	if actor.Kind == scope.Anonymous || actor.ID == 0 {
+		return 0, corehttp.ErrUnauthenticated
+	}
+	return uint(actor.ID), nil
 }
