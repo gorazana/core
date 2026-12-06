@@ -36,7 +36,6 @@ Then:
 ```bash
 npm run types                         # page props and route helpers
 go run . artisan tenant:migrate --all # create {{.Name}}_items and install the permissions in every tenant
-go run . artisan tenant:permissions --all --grant-owner # optional: grant them to each tenant's owner role
 ```
 
 {{end}}Sign in on a tenant host and open `/{{.Name}}`. The platform host returns 404.
@@ -72,19 +71,9 @@ The launcher shows the app to users who hold `{{.Name}}.items.view`.
 
 The provider registers this catalogue with `security.Declarations`:
 
-- New tenants install it and grant it to their owner.
-- `tenant:migrate --all` installs it in existing tenants without granting it.
-- `tenant:permissions --all --grant-owner` grants it to every tenant's owner role.
-
-## Commands
-
-| Command | What it does |
-| --- | --- |
-| `{{.Name}}:permissions --tenant ID [--grant-owner]` | Installs this catalogue alone in one tenant; grants the owner role only with `--grant-owner` |
-
-```bash
-go run . artisan {{.Name}}:permissions --tenant 1 --grant-owner
-```
+- `modules:apply` adds it to the installed security catalogue; a new tenant
+  receives it when it is created, and its owner holds it.
+- Grants are given in the security provider's own administration.
 
 ## Configuration
 

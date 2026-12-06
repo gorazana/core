@@ -9,6 +9,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/gorazana/core/contracts/security"
 	"io"
 	"slices"
 	"sort"
@@ -83,8 +84,8 @@ type LandlordStore interface {
 
 // Permissions prunes one realm's permission rows and grants.
 type Permissions struct {
-	Prunable func(ctx context.Context, module string) (corecontracts.PermissionPrune, error)
-	Prune    func(ctx context.Context, module string) (corecontracts.PermissionPrune, error)
+	Prunable func(ctx context.Context, module string) (security.Pruned, error)
+	Prune    func(ctx context.Context, module string) (security.Pruned, error)
 }
 
 // Dependencies are the ports Run works through. Optional capabilities are
@@ -100,8 +101,9 @@ type Dependencies struct {
 	Tenants  tenancy.StorePurges
 	// Modules retains the installed lifecycle implementations in dependency order.
 	Modules []module.Module
-	// LandlordPermissions is core/authz; TenantPermissions is Access's
-	// installer for the organisation in scope.
+	// LandlordPermissions and TenantPermissions prune security.catalogue,
+	// in installation scope and for the organisation in scope; both are
+	// unset when no catalogue is bound.
 	LandlordPermissions Permissions
 	TenantPermissions   *Permissions
 	// Backups is nil when the Backup module is not installed.
@@ -126,7 +128,7 @@ type counted struct {
 }
 
 type tenantCounts struct {
-	permissions corecontracts.PermissionPrune
+	permissions security.Pruned
 	handlers    []counted
 }
 
@@ -376,7 +378,7 @@ func (r *runner) printPlan(ctx context.Context, plan *planned) error {
 		counts := perTenant[tenant.Tenant]
 		if r.TenantPermissions != nil {
 			r.printf("    %-44s %s\n", "permissions", describePermissions(counts.permissions))
-			has = has || counts.permissions != (corecontracts.PermissionPrune{})
+			has = has || counts.permissions != (security.Pruned{})
 		}
 		r.printCounts(counts.handlers, "    ", 44)
 		for _, item := range counts.handlers {
@@ -443,8 +445,8 @@ func (r *runner) keptFiles() string {
 	return ""
 }
 
-func describePermissions(p corecontracts.PermissionPrune) string {
-	return fmt.Sprintf("%d (%d role grant(s), %d user grant(s))", p.Permissions, p.RoleGrants, p.UserGrants)
+func describePermissions(p security.Pruned) string {
+	return fmt.Sprintf("%d (%d grant(s))", p.Permissions, p.Grants)
 }
 
 // tenantWork counts or deletes the other modules' rows for the organisation
@@ -555,7 +557,7 @@ func (r *runner) apply(ctx context.Context) error {
 	var filesKept int64
 	if r.Tenants != nil {
 		totals := map[string]int64{}
-		var permissions corecontracts.PermissionPrune
+		var permissions security.Pruned
 		report, err := r.Tenants.Purge(ctx, r.storeRequest(), func(scoped context.Context, id scope.TenantID) error {
 			// Snapshot first: an organisation the plan did not count (it
 			// was blocked or new then) has no backup from this run.
@@ -564,8 +566,7 @@ func (r *runner) apply(ctx context.Context) error {
 			}
 			counts, err := r.tenantWork(scoped, id, true)
 			permissions.Permissions += counts.permissions.Permissions
-			permissions.RoleGrants += counts.permissions.RoleGrants
-			permissions.UserGrants += counts.permissions.UserGrants
+			permissions.Grants += counts.permissions.Grants
 			for _, item := range counts.handlers {
 				totals[item.label] += item.rows
 				if r.options.PurgeFiles {

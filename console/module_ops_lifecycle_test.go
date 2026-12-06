@@ -11,8 +11,8 @@ import (
 	contractsfoundation "github.com/goravel/framework/contracts/foundation"
 	"github.com/goravel/framework/foundation"
 	mockschema "github.com/goravel/framework/mocks/database/schema"
-	"github.com/gorazana/core/contracts"
 	"github.com/gorazana/core/contracts/security"
+	securityfake "github.com/gorazana/core/contracts/security/fake"
 	"github.com/gorazana/core/kernel/errs"
 	"github.com/gorazana/core/module"
 	"gorm.io/gorm"
@@ -40,10 +40,6 @@ func lifecycleDescriptor(key, version string) module.Module {
 	}
 	return module.New([]byte(fmt.Sprintf(`{"schema":2,"key":%q,"package":%q,"version":%q,"core":"^0.8","title":%q,"summary":"Lifecycle fixture"}`, key, pkg, version, key)))
 }
-
-type lifecycleChecker struct{}
-
-func (lifecycleChecker) Allows(context.Context, uint, string) (bool, error) { return false, nil }
 
 func lifecycleRegistry(t *testing.T, app contractsfoundation.Application, descriptors ...module.Module) {
 	t.Helper()
@@ -85,7 +81,8 @@ func TestModulesApplyResumeAndVersionAuthority(t *testing.T) {
 	previous := foundation.App
 	foundation.App = app
 	t.Cleanup(func() { foundation.App = previous })
-	app.Instance(contracts.PermissionCheckerBinding, lifecycleChecker{})
+	store := securityfake.NewStore()
+	app.Instance(security.CatalogueBinding, securityfake.NewCatalogue(store))
 	core := lifecycleDescriptor("core", "0.8.0")
 	first := &lifecycleHook{Module: lifecycleDescriptor("first", "1.0.0"), events: &events}
 	broken := &lifecycleHook{Module: lifecycleDescriptor("broken", "1.1.0"), events: &events, fail: errs.New(errs.Unavailable, "core.test.failure", "")}
@@ -102,25 +99,19 @@ func TestModulesApplyResumeAndVersionAuthority(t *testing.T) {
 	if want := map[string]string{"core": "0.8.0", "first": "1.0.0"}; !reflect.DeepEqual(lifecycleRows(t, db), want) {
 		t.Fatalf("rows = %v, want %v", lifecycleRows(t, db), want)
 	}
+	installation := store.Catalogue(0)
 	for _, owner := range []string{"core", "first", "broken", "last"} {
-		var count int64
-		if err := db.Table("permissions").Where("name=? AND module=?", owner+".rows.view", owner).Count(&count).Error; err != nil || count != 1 {
-			t.Fatalf("catalogue %s: %d %v", owner, count, err)
+		if installation[owner+".rows.view"] == "" {
+			t.Fatalf("catalogue %s: %v", owner, installation)
 		}
-		if err := db.Table("permissions").Where("name=?", owner+".tenant.view").Count(&count).Error; err != nil || count != 0 {
-			t.Fatalf("tenant-only catalogue: %d %v", count, err)
-		}
-	}
-	// purgeCommandApp supplies two unrelated grants in each table.
-	for _, table := range []string{"permission_role", "permission_user"} {
-		var count int64
-		if err := db.Table(table).Count(&count).Error; err != nil || count != 2 {
-			t.Fatalf("unexpected grants in %s: %d %v", table, count, err)
+		if _, tenantOnly := installation[owner+".tenant.view"]; tenantOnly {
+			t.Fatalf("tenant-only catalogue: %v", installation)
 		}
 	}
-	if err := db.Exec("CREATE TRIGGER reject_repeat_catalogue BEFORE UPDATE ON permissions BEGIN SELECT RAISE(ABORT,'unexpected catalogue update'); END").Error; err != nil {
-		t.Fatal(err)
+	if len(store.Catalogue(1)) != 0 {
+		t.Fatalf("installation apply reached a tenant catalogue: %v", store.Catalogue(1))
 	}
+	writes := store.Writes()
 
 	broken.fail = nil
 	events = nil
@@ -129,6 +120,9 @@ func TestModulesApplyResumeAndVersionAuthority(t *testing.T) {
 	}
 	if want := []string{"broken:install", "last:0.0.0->2.0.0"}; !reflect.DeepEqual(events, want) {
 		t.Fatalf("resume events = %v, want %v", events, want)
+	}
+	if store.Writes() != writes {
+		t.Fatal("a repeated apply rewrote the unchanged catalogue")
 	}
 	if want := map[string]string{"core": "0.8.0", "first": "1.0.0", "broken": "1.1.0", "last": "2.0.0"}; !reflect.DeepEqual(lifecycleRows(t, db), want) {
 		t.Fatalf("rows = %v, want %v", lifecycleRows(t, db), want)
@@ -197,7 +191,7 @@ func TestModulesApplyResumeAndVersionAuthority(t *testing.T) {
 	if want := map[string]string{"core": "0.8.0", "last": "2.0.0"}; !reflect.DeepEqual(lifecycleRows(t, db), want) {
 		t.Fatalf("removed rows: %v", lifecycleRows(t, db))
 	}
-	app.Instance(contracts.PermissionCheckerBinding, lifecycleChecker{})
+	app.Instance(security.CatalogueBinding, securityfake.NewCatalogue(store))
 	events = nil
 	ctx.options = map[string]string{"installed": "first,broken"}
 	if err := cmd.Handle(ctx); err != nil {
@@ -208,12 +202,9 @@ func TestModulesApplyResumeAndVersionAuthority(t *testing.T) {
 	}
 }
 
-func TestModulesApplyBareSkipsOnlyMissingChecker(t *testing.T) {
+func TestModulesApplyBareSkipsOnlyMissingCatalogue(t *testing.T) {
 	app, db := purgeCommandApp(t, "testing")
 	if err := db.Exec("CREATE TABLE core_module_versions (module VARCHAR(32) PRIMARY KEY, version VARCHAR(64) NOT NULL, applied_at TIMESTAMP NOT NULL)").Error; err != nil {
-		t.Fatal(err)
-	}
-	if err := db.Exec("DROP TABLE permissions").Error; err != nil {
 		t.Fatal(err)
 	}
 	lifecycleRegistry(t, app, lifecycleDescriptor("core", "0.8.0"))
@@ -226,7 +217,7 @@ func TestModulesApplyBareSkipsOnlyMissingChecker(t *testing.T) {
 		t.Fatalf("bare records: %v", lifecycleRows(t, db))
 	}
 	failureBinding := foundation.NewBindingNotFoundError("other.store")
-	app.Bind(contracts.PermissionCheckerBinding, func(contractsfoundation.Application) (any, error) { return nil, failureBinding })
+	app.Bind(security.CatalogueBinding, func(contractsfoundation.Application) (any, error) { return nil, failureBinding })
 	var events []string
 	candidate := &lifecycleHook{Module: lifecycleDescriptor("newmodule", "1.0.0"), events: &events}
 	lifecycleRegistry(t, app, lifecycleDescriptor("core", "0.8.0"), candidate)

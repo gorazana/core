@@ -4,8 +4,8 @@ type Controller struct{Items usecases.Items}
 func(c Controller)Index(ctx http.Context)http.Response{
  frame,err:=corehttp.WorkspacePage(ctx,corehttp.WorkspacePageOptions{Title:"{{.Title}}",Active:"{{.Name}}"});if err!=nil{return corehttp.WorkspaceFailure(ctx,err)}
  if scope.From(ctx).Tenant==0{return corehttp.NotFoundResponse(ctx,corehttp.ResponseOptions{})}
- id,err:=corehttp.UserID(ctx);if err!=nil{return corehttp.WorkspaceFailure(ctx,err)}
- actor:=usecases.Actor{UserID:id,Allows:func(ability string)bool{return facades.Gate(ctx).Allows(ability,nil)}}
+ current:=scope.From(ctx);if current.Actor.Kind==scope.Anonymous{return corehttp.WorkspaceFailure(ctx,corehttp.ErrUnauthenticated)}
+ actor:=usecases.Actor{UserID:uint(current.Actor.ID),Allows:func(ability string)bool{return facades.Gate(ctx).Allows(ability,nil)}}
  if !actor.Can("{{.Name}}.items.view"){return corehttp.ForbiddenResponse(ctx,corehttp.ResponseOptions{})}
  items,err:=c.Items.List(ctx,actor);if errors.Is(err,domain.ErrForbidden){return corehttp.ForbiddenResponse(ctx,corehttp.ResponseOptions{})};if err!=nil{return corehttp.ErrorResponse(ctx,err,corehttp.ResponseOptions{})}
  rows:=make([]props.Item,0,len(items));for _,item:=range items{rows=append(rows,props.Item{ID:item.ID,Name:item.Name})}

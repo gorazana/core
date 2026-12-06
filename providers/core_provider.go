@@ -1,14 +1,12 @@
 package providers
 
 import (
-	"errors"
 	"maps"
 	"slices"
 
 	"github.com/goravel/framework/contracts/binding"
 	"github.com/goravel/framework/contracts/foundation"
 	"github.com/goravel/framework/contracts/route"
-	frameworkfoundation "github.com/goravel/framework/foundation"
 	"github.com/gorazana/core/authz"
 	"github.com/gorazana/core/brand"
 	"github.com/gorazana/core/console"
@@ -22,7 +20,6 @@ import (
 	corehttp "github.com/gorazana/core/http"
 	"github.com/gorazana/core/http/pipeline"
 	"github.com/gorazana/core/i18n"
-	"github.com/gorazana/core/kernel/errs"
 	"github.com/gorazana/core/kernel/extension"
 	"github.com/gorazana/core/module"
 	"github.com/gorazana/core/readsource"
@@ -113,44 +110,15 @@ func (p *CoreProvider) Boot(app foundation.Application) {
 	mustRegisterCorePermissions(app)
 }
 
-// mustRegisterCorePermissions reports a boot-only registration failure before
-// any application requests can use an incomplete Gate.
+// mustRegisterCorePermissions reports a boot-only security failure (an
+// incomplete or refused security binding, an unusable Gate) before any
+// application request can use an incomplete Gate.
 func mustRegisterCorePermissions(app foundation.Application) {
-	if err := registerCorePermissions(app); err != nil {
+	if err := authz.Register(app); err != nil {
 		panic(err)
 	}
 }
 
 func contributeCorePermissions(registrar extension.Registrar) {
 	security.Declarations.Add(registrar, security.Permission{Name: "core.home.view", Label: "core.home", Available: security.Everywhere})
-}
-
-func corePermissionChecker(app foundation.Application) (contracts.PermissionChecker, error) {
-	value, err := app.Make(contracts.PermissionCheckerBinding)
-	if err != nil {
-		var missing *frameworkfoundation.BindingNotFoundError
-		if errors.As(err, &missing) && missing.Key == contracts.PermissionCheckerBinding {
-			return nil, nil // No identity provider.
-		}
-		return nil, err
-	}
-	checker, ok := value.(contracts.PermissionChecker)
-	if !ok {
-		return nil, errs.New(errs.Invalid, "core.authz.invalid_permission_registration", "core.errors.invalid")
-	}
-	return checker, nil
-}
-
-func registerCorePermissions(app foundation.Application) error {
-	checker, err := corePermissionChecker(app)
-	if err != nil || checker == nil {
-		return err
-	}
-	registry, err := module.Of(app)
-	if err != nil {
-		return err
-	}
-	return authz.RegisterPermissions(app, app.MakeGate(), "core",
-		security.Declarations.ByOwner(registry, "core"),
-		corehttp.UserID, checker, app.MakeLog())
 }

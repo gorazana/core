@@ -1,14 +1,12 @@
 package providers
 
 import (
- "context"
  "fmt"
  "io/fs"
 
  "github.com/goravel/framework/contracts/binding"
  "github.com/goravel/framework/contracts/foundation"
  "github.com/goravel/framework/contracts/route"
- "{{.CorePath}}/authz"
  corecontracts "{{.CorePath}}/contracts"
  "{{.CorePath}}/contracts/security"
  coredatabase "{{.CorePath}}/database"
@@ -18,8 +16,6 @@ import (
  {{if .Plain}}
  "{{.Package}}/database/migrations"
  {{else}}
- coreconsole "{{.CorePath}}/console"
- "{{.Package}}/console"
  tenantmigrations "{{.Package}}/database/migrations/tenant"
  {{end}}
  "{{.Package}}/database/repositories"
@@ -38,7 +34,7 @@ type {{.Title}}Provider struct {
 func (*{{.Title}}Provider) Relationship() binding.Relationship {
  return binding.Relationship{
   Bindings: []string{ControllerBinding},
-  Dependencies: []string{binding.Route, binding.Gate, binding.Log, {{if .Plain}}binding.Orm, binding.Schema,{{else}}corecontracts.TenantDatabaseProviderBinding, corecontracts.TenantOperationsBinding, corecontracts.TenantPermissionsBinding,{{end}}corecontracts.CurrentIdentityBinding, corecontracts.PermissionCheckerBinding, corecontracts.WorkspaceRegistryBinding},
+  Dependencies: []string{binding.Route, binding.Gate, binding.Log, {{if .Plain}}binding.Orm, binding.Schema,{{else}}corecontracts.TenantDatabaseProviderBinding, corecontracts.TenantOperationsBinding,{{end}}security.IdentityBinding, security.PermissionsBinding, corecontracts.WorkspaceRegistryBinding},
  }
 }
 
@@ -60,7 +56,6 @@ func (p *{{.Title}}Provider) Register(app foundation.Application) {
  coredatabase.Migrations.Add(registrar, &migrations.Items{App: app})
  {{else}}
  coredatabase.ScopedMigrations.Add(registrar, tenantmigrations.Items())
- coreconsole.Commands.Add(registrar, &console.InstallPermissions{App: app, Definitions: p.Permissions})
  {{end}}
  for _, register := range p.Routes {
   pipeline.Routes.Add(registrar, func(router route.Router) {
@@ -74,11 +69,6 @@ func (p *{{.Title}}Provider) Register(app foundation.Application) {
 }
 
 func (p *{{.Title}}Provider) Boot(app foundation.Application) {
- checker, err := resolve[corecontracts.PermissionChecker](app, corecontracts.PermissionCheckerBinding)
- if err != nil { panic(err) }
- identity, err := resolve[corecontracts.CurrentIdentity](app, corecontracts.CurrentIdentityBinding)
- if err != nil { panic(err) }
- if err := authz.RegisterPermissions(app, app.MakeGate(), "{{.Name}}", p.Permissions, func(ctx context.Context) (uint, error) { return identity.UserID(ctx) }, checker, app.MakeLog()); err != nil { panic(err) }
  workspace, err := resolve[corecontracts.WorkspaceRegistry](app, corecontracts.WorkspaceRegistryBinding)
  if err != nil { panic(err) }
  if err = workspace.Register(corecontracts.WorkspaceApp{Key: "{{.Name}}", Name: "{{.Title}}", Href: "/{{.Name}}", Ability: "{{.Name}}.items.view", Icon: "documents", Group: "work", Tone: "blue"}); err != nil { panic(err) }

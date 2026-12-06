@@ -16,14 +16,11 @@ import (
 	"github.com/goravel/framework/contracts/console/command"
 	"github.com/goravel/framework/contracts/database/orm"
 	"github.com/goravel/framework/contracts/foundation"
-	frameworkfoundation "github.com/goravel/framework/foundation"
 	"github.com/goravel/framework/support/path"
 
 	"github.com/gorazana/core/authz"
 	"github.com/gorazana/core/console/moduletools/catalogue"
 	"github.com/gorazana/core/console/moduletools/moduleops"
-	"github.com/gorazana/core/contracts"
-	"github.com/gorazana/core/contracts/security"
 	"github.com/gorazana/core/database"
 	"github.com/gorazana/core/kernel/errs"
 	"github.com/gorazana/core/module"
@@ -383,7 +380,7 @@ func (c *ModulesApply) Handle(ctx console.Context) error {
 	if err := pruneAppliedModuleVersions(ctx, modules, store); err != nil {
 		return err
 	}
-	if err := materializeInstallationCatalogue(c.App, registry, modules); err != nil {
+	if err := authz.SyncCatalogues(ctx, c.App); err != nil {
 		return err
 	}
 	return applyModuleVersions(ctx, modules, selected, store)
@@ -399,31 +396,6 @@ func pruneAppliedModuleVersions(ctx context.Context, modules []module.Module, st
 	}
 	_, err := store.WithContext(ctx).Query().Exec("DELETE FROM core_module_versions WHERE module NOT IN ?", keys)
 	return err
-}
-
-func materializeInstallationCatalogue(app foundation.Application, registry *module.Registry, modules []module.Module) error {
-	value, err := app.Make(contracts.PermissionCheckerBinding)
-	if err != nil {
-		var missing *frameworkfoundation.BindingNotFoundError
-		if errors.As(err, &missing) && missing.Key == contracts.PermissionCheckerBinding {
-			return nil
-		}
-		return err
-	}
-	if _, ok := value.(contracts.PermissionChecker); !ok {
-		return errs.New(errs.Invalid, "core.authz.invalid_permission_registration", "core.errors.invalid")
-	}
-	for _, installed := range modules {
-		owner := installed.Manifest().Key
-		definitions := slices.DeleteFunc(security.Declarations.ByOwner(registry, owner), func(p security.Permission) bool { return p.Available == security.TenantOnly })
-		if len(definitions) == 0 {
-			continue
-		}
-		if err := authz.SeedPermissions(owner, definitions); err != nil {
-			return err
-		}
-	}
-	return nil
 }
 
 type appliedModuleVersion struct{ Version string }

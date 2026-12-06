@@ -77,8 +77,8 @@ The output is a neutral tenant Items example:
   entity with `TableName()` in `database/entities`, a mapper in
   `database/mappers` and a repository on `facades.TenantDB(ctx)`.
 - A complete, idempotent tenant migration in `database/migrations/tenant`.
-- Provider, Gate and workspace wiring, `permissions.go` and an explicit
-  `<name>:permissions` install command in `console/`.
+- Provider and workspace wiring and `permissions.go` (core registers the
+  Gate abilities of every declared permission).
 - An embedded schema-2 `module.json` and a passive `module.New` descriptor.
   The declaration includes its actual destination import path, version `0.1.0`,
   Core range, versioned capabilities, scoped table ownership and standard pages.

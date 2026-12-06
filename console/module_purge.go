@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/gorazana/core/contracts/security"
 	"os"
 	"path/filepath"
 	"slices"
@@ -15,7 +16,6 @@ import (
 	"github.com/goravel/framework/contracts/foundation"
 	"github.com/goravel/framework/support/path"
 
-	"github.com/gorazana/core/authz"
 	"github.com/gorazana/core/console/moduletools/catalogue"
 	"github.com/gorazana/core/console/moduletools/purge"
 	corecontracts "github.com/gorazana/core/contracts"
@@ -90,14 +90,6 @@ func PurgeDependencies(app foundation.Application, root string) (purge.Dependenc
 			return purgeTarget(registry, lock, selection, key, true)
 		},
 		Landlord: landlordPurge{app: app}, Modules: registry.Modules(),
-		LandlordPermissions: purge.Permissions{
-			Prunable: func(ctx context.Context, m string) (corecontracts.PermissionPrune, error) {
-				return authz.PrunablePermissions(ctx, app, m)
-			},
-			Prune: func(ctx context.Context, m string) (corecontracts.PermissionPrune, error) {
-				return authz.PrunePermissions(ctx, app, m)
-			},
-		},
 		Retire: func(key string) (string, error) { return retirePurged(root, key) },
 	}
 	bound := slices.ContainsFunc(app.Bindings(), func(key any) bool { return key == tenancy.StorePurgesBinding })
@@ -116,13 +108,28 @@ func PurgeDependencies(app foundation.Application, root string) (purge.Dependenc
 		}
 		deps.Tenants = stores
 	}
-	if installer, err := purgePort[corecontracts.TenantPermissionInstaller](app, corecontracts.TenantPermissionsBinding); err == nil {
-		deps.TenantPermissions = &purge.Permissions{Prunable: installer.Prunable, Prune: installer.Prune}
+	if catalogue, err := purgePort[security.Catalogue](app, security.CatalogueBinding); err == nil {
+		deps.LandlordPermissions = purgePermissions(catalogue)
+		tenant := purgePermissions(catalogue)
+		deps.TenantPermissions = &tenant
 	}
 	if backups, err := purgePort[corecontracts.TenantBackups](app, corecontracts.TenantBackupsBinding); err == nil {
 		deps.Backups = backups
 	}
 	return deps, nil
+}
+
+// purgePermissions prunes every permission of the module, with its grants,
+// in the catalogue of the tenant in scope (tenant 0: installation).
+func purgePermissions(catalogue security.Catalogue) purge.Permissions {
+	return purge.Permissions{
+		Prunable: func(ctx context.Context, m string) (security.Pruned, error) {
+			return catalogue.Prune(ctx, m, nil, false)
+		},
+		Prune: func(ctx context.Context, m string) (security.Pruned, error) {
+			return catalogue.Prune(ctx, m, nil, true)
+		},
+	}
 }
 
 func purgePort[T any](app foundation.Application, key string) (T, error) {

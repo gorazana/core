@@ -1,6 +1,8 @@
 package console
 
 import (
+	"github.com/gorazana/core/contracts/security"
+	securityfake "github.com/gorazana/core/contracts/security/fake"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -64,12 +66,6 @@ func purgeCommandApp(t *testing.T, environment string) (contractsfoundation.Appl
 	for _, sql := range []string{
 		"CREATE TABLE notes_rows (id INTEGER PRIMARY KEY)",
 		"INSERT INTO notes_rows VALUES (1)",
-		"CREATE TABLE permissions (id INTEGER PRIMARY KEY, name TEXT, module TEXT, description TEXT, created_at DATETIME, updated_at DATETIME)",
-		"CREATE TABLE permission_role (permission_id INTEGER, role_id INTEGER)",
-		"CREATE TABLE permission_user (permission_id INTEGER, user_id INTEGER)",
-		"INSERT INTO permissions (id, name, module) VALUES (1, 'notes.rows.view', 'notes'), (2, 'other.rows.view', 'other')",
-		"INSERT INTO permission_role VALUES (1, 2), (2, 2)",
-		"INSERT INTO permission_user VALUES (1, 3), (2, 3)",
 	} {
 		if err := db.Exec(sql).Error; err != nil {
 			t.Fatal(err)
@@ -96,6 +92,14 @@ func TestModulePurgeUsesItsApplicationWhenFacadePointsElsewhere(t *testing.T) {
 	schema.EXPECT().DropIfExists("notes_rows").RunAndReturn(func(table string) error { return firstDB.Exec("DROP TABLE notes_rows").Error }).Once()
 	first.Instance(binding.Schema, schema)
 
+	firstStore, secondStore := securityfake.NewStore(), securityfake.NewStore()
+	for app, store := range map[contractsfoundation.Application]*securityfake.Store{first: firstStore, second: secondStore} {
+		store.Claim(0, "notes.rows.view", "notes", "notes.rows")
+		store.Claim(0, "other.rows.view", "other", "other.rows")
+		store.Grant(0, 2, "notes.rows.view", "other.rows.view")
+		app.Instance(security.CatalogueBinding, securityfake.NewCatalogue(store))
+	}
+
 	cmd := &ModulePurge{App: first}
 	var out strings.Builder
 	for _, apply := range []bool{false, true} {
@@ -111,20 +115,15 @@ func TestModulePurgeUsesItsApplicationWhenFacadePointsElsewhere(t *testing.T) {
 		if purgeTestTableExists(t, firstDB, "notes_rows") == apply || !purgeTestTableExists(t, secondDB, "notes_rows") {
 			t.Fatalf("apply=%t changed the wrong application's tables", apply)
 		}
-		wantFirst := int64(2)
+		wantFirst := 2
 		if apply {
 			wantFirst = 1
 		}
-		for _, table := range []string{"permissions", "permission_role", "permission_user"} {
-			for _, check := range []struct {
-				db   *gormio.DB
-				want int64
-			}{{firstDB, wantFirst}, {secondDB, 2}} {
-				var count int64
-				if err := check.db.Table(table).Count(&count).Error; err != nil || count != check.want {
-					t.Fatalf("apply=%t %s = %d, want %d: %v", apply, table, count, check.want, err)
-				}
-			}
+		if got := len(firstStore.Catalogue(0)); got != wantFirst || firstStore.Grants(0, "other.rows.view") != 1 {
+			t.Fatalf("apply=%t first catalogue = %v", apply, firstStore.Catalogue(0))
+		}
+		if len(secondStore.Catalogue(0)) != 2 || secondStore.Grants(0, "notes.rows.view") != 1 {
+			t.Fatalf("apply=%t pruned the wrong application's catalogue", apply)
 		}
 	}
 }

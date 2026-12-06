@@ -5,12 +5,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/gorazana/core/contracts/security"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
-	corecontracts "github.com/gorazana/core/contracts"
 	"github.com/gorazana/core/contracts/tenancy"
 	"github.com/gorazana/core/kernel/errs"
 	"github.com/gorazana/core/kernel/scope"
@@ -30,7 +30,7 @@ type world struct {
 	failBackup   error
 	settings     map[scope.TenantID]int64 // organisation → setting values; 0 is the central database
 	files        map[scope.TenantID]int64
-	permissions  map[scope.TenantID]corecontracts.PermissionPrune
+	permissions  map[scope.TenantID]security.Pruned
 	retired      bool
 	// What only the counting pass sees: a failure or a block that is gone
 	// by the time the purge runs.
@@ -53,7 +53,7 @@ func newWorld() *world {
 		settings:    map[scope.TenantID]int64{0: 4, 1: 3, 3: 1},
 		files:       map[scope.TenantID]int64{},
 		inspectFail: map[scope.TenantID]error{}, inspectBlocked: map[scope.TenantID]string{},
-		permissions: map[scope.TenantID]corecontracts.PermissionPrune{0: {Permissions: 2, RoleGrants: 3, UserGrants: 1}, 1: {Permissions: 2, RoleGrants: 1}, 3: {Permissions: 2}},
+		permissions: map[scope.TenantID]security.Pruned{0: {Permissions: 2, Grants: 4}, 1: {Permissions: 2, Grants: 1}, 3: {Permissions: 2}},
 		retired:     true,
 	}
 }
@@ -218,8 +218,8 @@ func (w *world) purger(owner, key, label string, rows map[scope.TenantID]int64, 
 		return []module.PurgeReport{report}, nil
 	}}
 }
-func (w *world) prune(apply bool) func(context.Context, string) (corecontracts.PermissionPrune, error) {
-	return func(ctx context.Context, _ string) (corecontracts.PermissionPrune, error) {
+func (w *world) prune(apply bool) func(context.Context, string) (security.Pruned, error) {
+	return func(ctx context.Context, _ string) (security.Pruned, error) {
 		id := w.organisation(ctx)
 		count := w.permissions[id]
 		if apply {
@@ -293,7 +293,7 @@ func TestDryRunPrintsCountsAndChangesNothing(t *testing.T) {
 	}
 	for _, want := range []string{
 		"module:purge old (retired)",
-		"table old_rollups", "12 row(s)", "migration records", "2 (3 role grant(s), 1 user grant(s))",
+		"table old_rollups", "12 row(s)", "migration records", "2 (4 grant(s))",
 		"#1 One (active, shared store \"shared\")", "table old_items", "5 row(s)",
 		"#2 Two (archived", "#3 Three (active, store \"tdb_three\")", "9 row(s)",
 		"setting values", "stored files", "6 (kept: pass --purge-files)",
@@ -732,9 +732,9 @@ func TestLeftoverPurgeMatchesExactNamesOnly(t *testing.T) {
 				seen = append(seen, req)
 				return []module.PurgeReport{{Key: "notifications.preferences", Label: "notification preferences"}}, nil
 			}})
-		d.LandlordPermissions = Permissions{Prunable: func(context.Context, string) (corecontracts.PermissionPrune, error) {
+		d.LandlordPermissions = Permissions{Prunable: func(context.Context, string) (security.Pruned, error) {
 			t.Fatal("a leftover purge counted the installed module's permissions")
-			return corecontracts.PermissionPrune{}, nil
+			return security.Pruned{}, nil
 		}}
 	}, Options{Leftover: true})
 	if err != nil {
