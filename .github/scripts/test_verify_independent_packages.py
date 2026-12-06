@@ -17,10 +17,10 @@ spec.loader.exec_module(gate)
 
 
 def declaration(key, tenant=False):
-    capabilities = ["security.current_identity", "security.permission_checker",
+    capabilities = ["security.identity", "security.permissions",
                     "workspace.actors", "workspace.registry"]
     if tenant:
-        capabilities += ["security.tenant_permissions", "tenancy.database", "tenancy.operations"]
+        capabilities += ["tenancy.database", "tenancy.operations"]
     return {
         "schema": 2, "key": key, "package": "github.com/gorazana/" + key,
         "version": "0.1.0", "core": "^0.8.0", "title": key, "summary": "Fixture",
@@ -94,8 +94,8 @@ class IndependentPackageGateTests(unittest.TestCase):
         plain, tenant = declaration("invoices"), declaration("projects", True)
         expected = gate.standin_expectations(self.core, [tenant, plain])
         self.assertEqual(expected, {
-            "Capabilities": ["security.current_identity", "security.permission_checker",
-                             "security.tenant_permissions", "tenancy.database", "tenancy.operations", "workspace.actors"],
+            "Capabilities": ["security.identity", "security.permissions",
+                             "tenancy.database", "tenancy.operations", "workspace.actors"],
             "Packages": ["invoices", "projects"], "TenantPackages": ["projects"],
         })
         # A real supplier wins; optional requests never acquire stand-ins.

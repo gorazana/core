@@ -53,10 +53,10 @@ def generated_manifest(package, key, storage, core_version):
           "generated package has the wrong schema or identity")
     check(not {"tables", "migrations", "permissions", "defaultGroup"} & manifest.keys(),
           "generated package retained schema-1 or runtime metadata")
-    expected = {"security.current_identity", "security.permission_checker",
+    expected = {"security.identity", "security.permissions",
                 "workspace.registry", "workspace.actors"}
     if storage == "tenant":
-        expected.update({"tenancy.database", "tenancy.operations", "security.tenant_permissions"})
+        expected.update({"tenancy.database", "tenancy.operations"})
     requirements = manifest.get("requires")
     check(isinstance(requirements, list)
           and all(isinstance(item, dict) and isinstance(item.get("capability"), str)

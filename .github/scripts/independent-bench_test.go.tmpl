@@ -12,7 +12,7 @@ import (
 	"testing"
 
 	"github.com/goravel/framework/database/driver"
-	"github.com/gorazana/core/contracts"
+	"github.com/gorazana/core/kernel/scope"
 	"github.com/gorazana/core/contracts/security"
 	"github.com/gorazana/core/facades"
 	"github.com/gorazana/core/module"
@@ -54,14 +54,23 @@ func TestIndependentBenchComposition(t *testing.T) {
 	if _, err := registry.Observe(); err != nil {
 		t.Fatal(err)
 	}
-	value, err := app.Make(contracts.PermissionCheckerBinding)
+	identity, err := app.Make(security.IdentityBinding)
 	if err != nil {
 		t.Fatal(err)
 	}
-	checker, ok := value.(*standins.Identity)
+	if _, ok := identity.(*standins.Bench); !ok {
+		t.Fatalf("standalone identity provider = %T", identity)
+	}
+	value, err := app.Make(security.PermissionsBinding)
+	if err != nil {
+		t.Fatal(err)
+	}
+	permissions, ok := value.(security.Permissions)
 	if !ok {
 		t.Fatalf("standalone permission provider = %T", value)
 	}
+	user := scope.WithActor(t.Context(), scope.Actor{ID: scope.ActorID(standins.UserID), Kind: scope.User})
+	other := scope.WithActor(t.Context(), scope.Actor{ID: scope.ActorID(standins.UserID + 1), Kind: scope.User})
 	// Runtime declarations are the grant authority. A package key is not a
 	// permission, and unrelated registered owners must not acquire fixture grants.
 	for _, permission := range security.Declarations.All(registry) {
@@ -71,11 +80,11 @@ func TestIndependentBenchComposition(t *testing.T) {
 				want = want || owned.Name == permission.Name
 			}
 		}
-		allowed, err := checker.Allows(t.Context(), standins.UserID, permission.Name)
+		allowed, err := permissions.Allows(user, permission.Name)
 		if err != nil || allowed != want {
 			t.Fatalf("grant for %s = %t, %v; want %t", permission.Name, allowed, err, want)
 		}
-		if allowed, err := checker.Allows(t.Context(), standins.UserID+1, permission.Name); err != nil || allowed {
+		if allowed, err := permissions.Allows(other, permission.Name); err != nil || allowed {
 			t.Fatalf("grant escaped the one fixture user: %s, %v", permission.Name, err)
 		}
 	}
@@ -87,7 +96,7 @@ func TestIndependentBenchComposition(t *testing.T) {
 		if err != nil || owner != key {
 			t.Fatalf("generated page owner = %q, %v; want %s", owner, err, key)
 		}
-		if allowed, err := checker.Allows(t.Context(), standins.UserID, key+".items.undeclared"); err != nil || allowed {
+		if allowed, err := permissions.Allows(user, key+".items.undeclared"); err != nil || allowed {
 			t.Fatalf("undeclared permission was granted: %s, %v", key, err)
 		}
 	}

@@ -165,8 +165,8 @@ assert manifest["schema"] == 2, manifest["schema"]
 requirements = manifest["requires"]
 expected = {
     "tenancy.database",
-    "tenancy.operations", "security.tenant_permissions", "security.current_identity",
-    "security.permission_checker", "workspace.registry", "workspace.actors",
+    "tenancy.operations", "security.identity",
+    "security.permissions", "workspace.registry", "workspace.actors",
 }
 assert len(requirements) == len(expected), requirements
 assert {entry["capability"] for entry in requirements} == expected, requirements
