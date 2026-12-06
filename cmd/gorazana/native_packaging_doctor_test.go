@@ -273,7 +273,7 @@ func TestNativePackagingDoctorReadsJavaSettingsFromStderr(t *testing.T) {
 	}
 	output, ok := nativeDoctorProbeIn(context.Background(), t.TempDir())("java", "-XshowSettings:properties", "-version")
 	if !ok || !strings.Contains(output, "java.home = ") {
-		t.Fatalf("Java's runtime-location settings on stderr were lost (command succeeded: %t)", ok)
+		t.Fatalf("Java's runtime-location settings on stderr were lost (command succeeded: %t): %q", ok, output)
 	}
 }
 
