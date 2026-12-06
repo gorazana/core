@@ -183,7 +183,7 @@ func TestReadRejectsInvalidOwnershipValues(t *testing.T) {
 
 func TestReadRejectsInvalidFileBaselines(t *testing.T) {
 	for _, baseline := range []string{"files", "sourceFiles"} {
-		for _, name := range []string{"", "/absolute", "../outside", "..", "a/../module.go", "./module.go", "a//b", "a/", `a\b`} {
+		for _, name := range []string{"", ".", "/absolute", "C:relative", "C:/absolute", "//server/share", "../outside", "..", "a/../module.go", "./module.go", "a//b", "a/", "a\nb", `a\b`} {
 			t.Run(baseline+"/path/"+name, func(t *testing.T) {
 				root := t.TempDir()
 				state := validState()

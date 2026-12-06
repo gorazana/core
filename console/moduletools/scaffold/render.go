@@ -67,7 +67,7 @@ func placement(root string, dirs map[string]string, name, group string) error {
 		if key == "core" {
 			continue
 		}
-		dir := dirs[key]
+		dir := filepath.FromSlash(dirs[key])
 		if err := manifest.CheckKey(key); err != nil {
 			return err
 		}

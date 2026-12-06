@@ -6,10 +6,12 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	metadata "github.com/gorazana/core/console/moduletools/catalogue"
+	"github.com/gorazana/core/internal/packagemanager"
 )
 
 func benchLinkedLockFixture(t *testing.T, app string) {
@@ -38,7 +40,7 @@ func TestAddRecordsLinkedOwnershipBeforeGeneration(t *testing.T) {
 			}
 			prepared := false
 			if err := addPackages(app, []string{checkout}, benchExecutor(t, func(cmd *exec.Cmd) error {
-				if strings.Join(cmd.Args, " ") == "npm run types" {
+				if slices.Equal(cmd.Args, packagemanager.Argv("npm", "run", "types")) {
 					prepared = true
 					lock, err := metadata.DecodeLock(strings.NewReader(get(t, app, "modules.lock.json")))
 					if err != nil {
@@ -85,16 +87,32 @@ func TestAddLinkedOwnershipRollbackRestoresBytesModeAndOldLink(t *testing.T) {
 				if err := os.Chmod(lockName, 0o640); err != nil {
 					t.Fatal(err)
 				}
+				lockInfo, err := os.Stat(lockName)
+				if err != nil {
+					t.Fatal(err)
+				}
 				mapName := "bootstrap/package_paths.generated.go"
+				var mapMode os.FileMode
 				if presentMap {
 					put(t, app, mapName, "previous generated map\n")
 					if err := os.Chmod(filepath.Join(app, mapName), 0o600); err != nil {
 						t.Fatal(err)
 					}
+					info, err := os.Stat(filepath.Join(app, mapName))
+					if err != nil {
+						t.Fatal(err)
+					}
+					mapMode = info.Mode().Perm()
 				}
 				next := benchSourceFixture(t, "notes", nil, nil)
-				err := addPackages(app, []string{next}, benchExecutor(t, func(cmd *exec.Cmd) error {
-					if strings.HasPrefix(strings.Join(cmd.Args, " "), failure) {
+				want := strings.Fields(failure)
+				if want[0] == "npm" {
+					want = packagemanager.Argv(want[0], want[1:]...)
+				}
+				injected := false
+				err = addPackages(app, []string{next}, benchExecutor(t, func(cmd *exec.Cmd) error {
+					if len(cmd.Args) >= len(want) && slices.Equal(cmd.Args[:len(want)], want) {
+						injected = true
 						lock, err := metadata.DecodeLock(strings.NewReader(get(t, app, "modules.lock.json")))
 						if err != nil || lock.Modules["notes"].From != next {
 							t.Fatalf("failure did not follow proposed link ownership: %#v, %v", lock.Modules, err)
@@ -104,13 +122,13 @@ func TestAddLinkedOwnershipRollbackRestoresBytesModeAndOldLink(t *testing.T) {
 					}
 					return nil
 				}))
-				if err == nil {
-					t.Fatal("injected failure was swallowed")
+				if err == nil || !injected {
+					t.Fatalf("expected the selected failure stage, got %v (injected=%t)", err, injected)
 				}
 				if got := get(t, app, "modules.lock.json"); got != before {
 					t.Fatal("failed relink changed previous ownership bytes")
 				}
-				if info, err := os.Stat(lockName); err != nil || info.Mode().Perm() != 0o640 {
+				if info, err := os.Stat(lockName); err != nil || info.Mode().Perm() != lockInfo.Mode().Perm() {
 					t.Fatalf("lock mode was not restored: %v, %v", info, err)
 				}
 				if target, err := filepath.EvalSymlinks(filepath.Join(app, "modules/records/notes")); err != nil || target != old {
@@ -120,7 +138,7 @@ func TestAddLinkedOwnershipRollbackRestoresBytesModeAndOldLink(t *testing.T) {
 					if get(t, app, mapName) != "previous generated map\n" {
 						t.Fatal("previous generated map bytes were not restored")
 					}
-					if info, err := os.Stat(filepath.Join(app, mapName)); err != nil || info.Mode().Perm() != 0o600 {
+					if info, err := os.Stat(filepath.Join(app, mapName)); err != nil || info.Mode().Perm() != mapMode {
 						t.Fatalf("generated map mode was not restored: %v, %v", info, err)
 					}
 				} else if _, err := os.Lstat(filepath.Join(app, mapName)); !os.IsNotExist(err) {
@@ -136,7 +154,7 @@ func TestAddNewLinkedOwnershipRollbackRestoresAbsence(t *testing.T) {
 	checkout := benchSourceFixture(t, "notes", nil, nil)
 	before := get(t, app, "modules.lock.json")
 	err := addPackages(app, []string{checkout}, benchExecutor(t, func(cmd *exec.Cmd) error {
-		if strings.Join(cmd.Args, " ") == "npm run types" {
+		if slices.Equal(cmd.Args, packagemanager.Argv("npm", "run", "types")) {
 			lock, err := metadata.DecodeLock(strings.NewReader(get(t, app, "modules.lock.json")))
 			if err != nil || lock.Modules["notes"].From != checkout {
 				t.Fatalf("failure did not follow new linked ownership: %#v, %v", lock.Modules, err)

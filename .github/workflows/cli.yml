@@ -50,8 +50,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Windows minutes are reserved for tags and explicitly requested runs.
-        os: ${{ fromJSON((github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref_type == 'tag')) && '["ubuntu-24.04","windows-latest"]' || '["ubuntu-24.04"]') }}
+        os: [ubuntu-24.04, windows-latest]
         pm: [npm, pnpm]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
@@ -93,8 +92,6 @@ jobs:
       - name: Remove the temporary cache lockfile before embedding templates
         if: matrix.pm == 'pnpm'
         run: node -e "require('node:fs').unlinkSync('stubs/pnpm-lock.yaml');"
-      - name: CLI unit and execution tests
-        run: go test -count=1 ./cmd/gorazana/... ./console/supervise ./internal/clioutput ./internal/packagemanager ./internal/appinit ./internal/apppackages ./internal/appupgrade ./internal/appui
       - name: Enable Windows Developer Mode for local package links
         if: runner.os == 'Windows'
         shell: pwsh
@@ -102,6 +99,8 @@ jobs:
           $key = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock'
           New-Item -Path $key -Force | Out-Null
           New-ItemProperty -Path $key -Name AllowDevelopmentWithoutDevLicense -Value 1 -PropertyType DWord -Force | Out-Null
+      - name: CLI unit and execution tests
+        run: go test -count=1 ./cmd/gorazana/... ./console/supervise ./internal/clioutput ./internal/packagemanager ./internal/appinit ./internal/apppackages ./internal/appupgrade ./internal/appui
       - name: Build a generated application with the selected manager
         shell: pwsh
         run: |
@@ -258,11 +257,7 @@ jobs:
 
   native_windows:
     name: Windows Native task cancellation
-    # A reusable call retains its caller's event, including the strict manual
-    # core release gate. Keep this independent of the optional native input.
-    if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'push' && github.ref_type == 'tag')
+    # Native task cancellation must also pass on hosted Windows pushes and PRs.
     runs-on: windows-latest
     timeout-minutes: 30
     steps:

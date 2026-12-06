@@ -318,6 +318,28 @@ type singleStoreAcceptanceEntry struct {
 	Content  [sha256.Size]byte
 }
 
+// Use fresh handle metadata, not the directory enumeration cache. Keep the
+// timestamp assertions meaningful on filesystems that defer directory metadata
+// updates. Nonregular entries are never followed.
+func singleStoreSnapshotInfo(name string) (fs.FileInfo, error) {
+	info, err := os.Lstat(name)
+	if err != nil || (!info.IsDir() && !info.Mode().IsRegular()) {
+		return info, err
+	}
+	file, err := os.Open(name)
+	if err != nil {
+		return nil, err
+	}
+	current, statErr := file.Stat()
+	if err := errors.Join(statErr, file.Close()); err != nil {
+		return nil, err
+	}
+	if !os.SameFile(info, current) {
+		return nil, errors.New("snapshot entry changed while opening")
+	}
+	return current, nil
+}
+
 func singleStoreAcceptanceSnapshot(t *testing.T, root string) map[string]singleStoreAcceptanceEntry {
 	t.Helper()
 	result := map[string]singleStoreAcceptanceEntry{}
@@ -325,7 +347,7 @@ func singleStoreAcceptanceSnapshot(t *testing.T, root string) map[string]singleS
 		if walkErr != nil {
 			return walkErr
 		}
-		info, err := entry.Info()
+		info, err := singleStoreSnapshotInfo(path)
 		if err != nil {
 			return err
 		}
@@ -354,5 +376,28 @@ func singleStoreAcceptanceUnchanged(t *testing.T, root string, before map[string
 	t.Helper()
 	if after := singleStoreAcceptanceSnapshot(t, root); !reflect.DeepEqual(before, after) {
 		t.Fatalf("inspection changed files, directories, contents, modes, or modification times\nbefore: %#v\nafter: %#v", before, after)
+	}
+}
+
+func TestSingleStoreAcceptanceSnapshotDetectsDirectoryAndContentChanges(t *testing.T) {
+	root := t.TempDir()
+	name := filepath.Join(root, "observed.sqlite")
+	if err := os.WriteFile(name, []byte("before"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	before := singleStoreAcceptanceSnapshot(t, root)
+	changed := before["."].Modified.Add(-2 * time.Hour)
+	if err := os.Chtimes(root, changed, changed); err != nil {
+		t.Fatal(err)
+	}
+	after := singleStoreAcceptanceSnapshot(t, root)
+	if after["."].Modified.Equal(before["."].Modified) {
+		t.Fatal("snapshot missed a directory timestamp change")
+	}
+	if err := os.WriteFile(name, []byte("edited"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if got := singleStoreAcceptanceSnapshot(t, root); got["observed.sqlite"].Content == before["observed.sqlite"].Content {
+		t.Fatal("snapshot missed a same-length content change")
 	}
 }

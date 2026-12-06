@@ -94,7 +94,7 @@ func manualRuleGoEnvironment(t *testing.T) {
 	for key, value := range map[string]string{
 		"GOENV": "off", "GOWORK": "off", "GOTOOLCHAIN": "local", "GOFLAGS": "-modcacherw -p=2",
 		"GOSUMDB": "off", "GOPRIVATE": "", "GONOPROXY": "", "GONOSUMDB": "", "GOINSECURE": "", "GOVCS": "*:off",
-		"GOPROXY": (&url.URL{Scheme: "file", Path: filepath.ToSlash(proxy)}).String(), "GOMODCACHE": cache, "GOPATH": t.TempDir(),
+		"GOPROXY": (&url.URL{Scheme: "file", Path: "/" + strings.TrimPrefix(filepath.ToSlash(proxy), "/")}).String(), "GOMODCACHE": cache, "GOPATH": t.TempDir(),
 	} {
 		t.Setenv(key, value)
 	}

@@ -249,7 +249,7 @@ func manifestRealGoEnvironment(t *testing.T) (realGo, traceFile, proxy, cache st
 	for key, value := range map[string]string{
 		"GOENV": "off", "GOWORK": "off", "GOTOOLCHAIN": "local", "GOFLAGS": "",
 		"GOSUMDB": "off", "GOPRIVATE": "", "GONOPROXY": "", "GONOSUMDB": "", "GOINSECURE": "", "GOVCS": "*:off",
-		"GOPROXY":    (&url.URL{Scheme: "file", Path: filepath.ToSlash(proxy)}).String(),
+		"GOPROXY":    (&url.URL{Scheme: "file", Path: "/" + strings.TrimPrefix(filepath.ToSlash(proxy), "/")}).String(),
 		"GOMODCACHE": cache, "GOPATH": t.TempDir(), "GOOS": runtime.GOOS, "GOARCH": runtime.GOARCH,
 	} {
 		t.Setenv(key, value)

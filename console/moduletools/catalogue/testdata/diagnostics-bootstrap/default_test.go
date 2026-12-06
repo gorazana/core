@@ -58,6 +58,28 @@ type fileEvidence struct {
 	Digest   [sha256.Size]byte
 }
 
+// Use fresh handle metadata, not the directory enumeration cache. Keep the
+// timestamp assertions meaningful on filesystems that defer directory metadata
+// updates. Nonregular entries are never followed.
+func snapshotInfo(name string) (fs.FileInfo, error) {
+	info, err := os.Lstat(name)
+	if err != nil || (!info.IsDir() && !info.Mode().IsRegular()) {
+		return info, err
+	}
+	file, err := os.Open(name)
+	if err != nil {
+		return nil, err
+	}
+	current, statErr := file.Stat()
+	if err := errors.Join(statErr, file.Close()); err != nil {
+		return nil, err
+	}
+	if !os.SameFile(info, current) {
+		return nil, errors.New("snapshot entry changed while opening")
+	}
+	return current, nil
+}
+
 func snapshot(t *testing.T, root string) map[string]fileEvidence {
 	t.Helper()
 	files := map[string]fileEvidence{}
@@ -65,7 +87,7 @@ func snapshot(t *testing.T, root string) map[string]fileEvidence {
 		if walkErr != nil {
 			return walkErr
 		}
-		info, err := entry.Info()
+		info, err := snapshotInfo(path)
 		if err != nil {
 			return err
 		}

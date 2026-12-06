@@ -52,7 +52,7 @@ func TestGeneratedApplicationStartup(t *testing.T) {
 			writeHostTestFile(t, root, "bootstrap/modules.go", modules)
 			ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 			defer cancel()
-			binary := filepath.Join(t.TempDir(), "starter")
+			binary := filepath.Join(t.TempDir(), "starter.exe")
 			build := exec.CommandContext(ctx, goTool, "build", "-mod=mod", "-o", binary, ".")
 			build.Dir = root
 			build.Env = append(os.Environ(), "GOWORK=off", "GOTOOLCHAIN=local", "GOPROXY=off", "GOSUMDB=off")

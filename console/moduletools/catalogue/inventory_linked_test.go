@@ -218,3 +218,27 @@ func TestLinkedActivationUsesGoSelectionAndLeavesTheHostUnchanged(t *testing.T) 
 		})
 	}
 }
+
+func TestPublicationPathIdentityRejectsUnrecordedLinks(t *testing.T) {
+	root := t.TempDir()
+	checkout := filepath.Join(root, "checkout")
+	if err := os.Mkdir(checkout, 0755); err != nil {
+		t.Fatal(err)
+	}
+	first := filepath.Join(root, "first")
+	second := filepath.Join(root, "second")
+	for _, link := range []string{first, second} {
+		if err := os.Symlink(checkout, link); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !samePublicationPath(first, first) || !samePublicationPath(checkout, checkout) {
+		t.Fatal("rejected the recorded source identity")
+	}
+	if samePublicationPath(first, second) || samePublicationPath(second, checkout) {
+		t.Fatal("accepted an unrecorded link to the same target")
+	}
+	if !withinDirectory(root, checkout) || withinDirectory(checkout, root) {
+		t.Fatal("incorrect directory containment")
+	}
+}

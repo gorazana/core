@@ -109,7 +109,7 @@ func buildBareApplication(t *testing.T, root string) string {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 	defer cancel()
-	binary := filepath.Join(t.TempDir(), "bare-app")
+	binary := filepath.Join(t.TempDir(), "bare-app.exe")
 	cmd := exec.CommandContext(ctx, "go", "build", "-mod=mod", "-o", binary, ".")
 	cmd.Dir = root
 	cmd.Env = append(os.Environ(), "GOWORK=off", "GOTOOLCHAIN=local", "GOPROXY=off", "GOSUMDB=off")

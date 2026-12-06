@@ -107,7 +107,18 @@ func (inventory *Inventory) linkedEntry(leaf, key, group string) (InventoryEntry
 	return entry, nil
 }
 
+// Windows short names and expanded names may designate the same ancestor.
 func withinDirectory(root, name string) bool {
+	if rootInfo, err := os.Stat(root); err == nil {
+		for dir := name; ; dir = filepath.Dir(dir) {
+			if info, err := os.Stat(dir); err == nil && os.SameFile(rootInfo, info) {
+				return true
+			}
+			if filepath.Dir(dir) == dir {
+				break
+			}
+		}
+	}
 	rel, err := filepath.Rel(root, name)
 	return err == nil && filepath.IsLocal(rel)
 }

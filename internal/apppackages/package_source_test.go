@@ -291,7 +291,10 @@ func TestReadPackageRejectsLinkedMetadataAndPreservesSourceBytes(t *testing.T) {
 
 func manifestPackageDirectory(t *testing.T, raw []byte, path, name string) string {
 	t.Helper()
-	dir := t.TempDir()
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
 	for file, content := range map[string][]byte{
 		"go.mod":      []byte("module " + path + "\n\ngo 1.26.11\n"),
 		"module.go":   []byte("package " + name + "\n"),

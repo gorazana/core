@@ -6,6 +6,7 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"os"
 	"path"
 	"path/filepath"
 	"slices"
@@ -254,10 +255,24 @@ func inventoryPackagePath(root, importPath string, installed []InventoryEntry) (
 	if err != nil || selected.Version == "" || selected.Replace == nil || selected.Replace.Version != "" {
 		return "", fmt.Errorf("import %q has no selected local replacement", importPath)
 	}
-	if selected.Replace.Dir != filepath.Join(root, filepath.FromSlash(entry.Path)) && (entry.linkedRoot == "" || selected.Replace.Dir != entry.linkedRoot) {
+	if !samePublicationPath(selected.Replace.Dir, filepath.Join(root, filepath.FromSlash(entry.Path))) && (entry.linkedRoot == "" || !samePublicationPath(selected.Replace.Dir, entry.linkedRoot)) {
 		return "", fmt.Errorf("import %q selects a different source directory", importPath)
 	}
 	return entry.Path, nil
+}
+
+// Compare the selected leaf itself, not an unrecorded symlink to the same
+// target. Parent checks reject indirect links and permit filesystem aliases.
+func samePublicationPath(selected, expected string) bool {
+	if plainDirectories(filepath.Dir(selected)) != nil {
+		return false
+	}
+	actual, err := os.Lstat(selected)
+	if err != nil {
+		return false
+	}
+	wanted, err := os.Lstat(expected)
+	return err == nil && actual.Mode().Type() == wanted.Mode().Type() && os.SameFile(actual, wanted)
 }
 
 func inventoryModuleSlice(expression ast.Expr, imports map[string]string) bool {

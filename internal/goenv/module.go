@@ -128,6 +128,8 @@ func LookupModule(ctx context.Context, root, modulePath string, execute func(*ex
 		source.Dir = replacement.Dir
 		source.ReplacementPath, source.ReplacementVersion = replacement.Path, replacement.Version
 	}
+	// Normalize Go filesystem separators before checking path cleanliness.
+	source.Dir = filepath.FromSlash(source.Dir)
 	if source.Dir == "" || !filepath.IsAbs(source.Dir) || filepath.Clean(source.Dir) != source.Dir {
 		return ModuleSource{}, fmt.Errorf("selected module has no available absolute source directory")
 	}

@@ -181,7 +181,7 @@ func TestSelectedCoreSourceResolvesVersionedReplacementWithRealGo(t *testing.T) 
 		"go.mod": []byte(moduleFile), "providers/module.json": raw,
 		"core.go": []byte("package core\nfunc init(){panic(\"must not execute\")}\n"),
 	})
-	t.Setenv("GOPROXY", (&url.URL{Scheme: "file", Path: filepath.ToSlash(proxy)}).String())
+	t.Setenv("GOPROXY", (&url.URL{Scheme: "file", Path: "/" + strings.TrimPrefix(filepath.ToSlash(proxy), "/")}).String())
 	writeCoreDeclarationFile(t, root, "go.mod", "module example.test/application\n\ngo 1.26.11\n\nrequire github.com/gorazana/core v0.0.0\nreplace github.com/gorazana/core => "+replacement+" "+version+"\n")
 	beforeUnavailable := coreResolutionSnapshot(t, root, proxy)
 	if got, err := readSelectedCoreManifest(t.Context(), root); err == nil || got.Key != "" {

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os/exec"
+	"path/filepath"
 	"slices"
 	"testing"
 
@@ -25,7 +26,10 @@ func benchApplicationFixture(t *testing.T, appModule string) string {
 
 func benchSourceFixture(t *testing.T, key string, provides []manifest.Capability, requires []manifest.Requirement) string {
 	t.Helper()
-	dir := t.TempDir()
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
 	declaration := manifest.Manifest{Schema: 2, Key: key, Package: "example.com/" + key, Version: "1.0.0", Core: "^0.8.0", Title: key, Summary: "Explicit test checkout", Provides: provides, Requires: requires}
 	raw, err := json.Marshal(declaration)
 	if err != nil {

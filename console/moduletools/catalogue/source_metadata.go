@@ -130,6 +130,8 @@ func lookupSourceModule(ctx context.Context, root, identity string) (selectedSou
 			return selectedSourceModule{}, fmt.Errorf("selected module replacement source is unavailable")
 		}
 	}
+	// Go may spell an absolute Windows path with forward slashes.
+	effective.Dir = filepath.FromSlash(effective.Dir)
 	if effective.Dir == "" || !filepath.IsAbs(effective.Dir) || filepath.Clean(effective.Dir) != effective.Dir {
 		return selectedSourceModule{}, fmt.Errorf("selected module has no available absolute source directory")
 	}

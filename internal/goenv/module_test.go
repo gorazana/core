@@ -68,11 +68,11 @@ func TestLookupModuleReturnsSelectedAndEffectiveSourceIdentity(t *testing.T) {
 	root, source := moduleLookupRoot(t), t.TempDir()
 	for _, replaced := range []bool{false, true} {
 		t.Run(fmt.Sprint(replaced), func(t *testing.T) {
-			metadata := map[string]any{"Path": "example.test/dependency", "Version": "v1.2.3", "Dir": source, "GoVersion": "1.26.11"}
+			metadata := map[string]any{"Path": "example.test/dependency", "Version": "v1.2.3", "Dir": filepath.ToSlash(source), "GoVersion": "1.26.11"}
 			want := ModuleSource{Path: "example.test/dependency", Version: "v1.2.3", Dir: source}
 			if replaced {
 				metadata["Dir"] = filepath.Join(root, "ignored-original")
-				metadata["Replace"] = map[string]string{"Path": "example.test/replacement", "Version": "v2.3.4", "Dir": source}
+				metadata["Replace"] = map[string]string{"Path": "example.test/replacement", "Version": "v2.3.4", "Dir": filepath.ToSlash(source)}
 				want.ReplacementPath, want.ReplacementVersion = "example.test/replacement", "v2.3.4"
 			}
 			raw, err := json.Marshal(metadata)

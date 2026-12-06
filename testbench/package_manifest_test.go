@@ -13,7 +13,10 @@ import (
 
 func sourceCheckout(t *testing.T) string {
 	t.Helper()
-	dir := t.TempDir()
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
 	files := map[string]string{
 		"go.mod":      "module example.test/notes\n\ngo 1.26.11\n",
 		"module.go":   "package notes\n\nfunc unexpectedExecution() { panic(\"metadata must stay passive\") }\n",
