@@ -32,11 +32,15 @@
 }
 
 /* Display preferences. Device contrast and reduced motion remain authoritative. */
+:root[data-ui-text-size="75"] { font-size: 75%; }
+:root[data-ui-text-size="80"] { font-size: 80%; }
+:root[data-ui-text-size="85"] { font-size: 85%; }
 :root[data-ui-text-size="90"] { font-size: 90%; }
 :root[data-ui-text-size="100"] { font-size: 100%; }
 :root[data-ui-text-size="110"] { font-size: 110%; }
 :root[data-ui-text-size="120"] { font-size: 120%; }
 :root[data-ui-text-size="130"] { font-size: 130%; }
+:root[data-ui-text-size="150"] { font-size: 150%; }
 .ui-foundation[data-ui-contrast="true"] {
   --ui-muted: var(--ui-ink);
   --ui-faint: var(--ui-ink);

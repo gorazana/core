@@ -585,6 +585,7 @@
   "display_settings": "Display",
   "display_standard": "Standard",
   "display_text_size": "Text size",
+  "display_text_size_option": "{percent}% · {pixels} px",
   "display_high_contrast": "High contrast",
   "display_focus_outline": "Always show focus outline",
   "display_underline_links": "Underline links",
