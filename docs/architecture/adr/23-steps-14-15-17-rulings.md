@@ -30,7 +30,7 @@ Lanes: **core** (core repository, all `contracts/*`, `authz`, `database`, `http`
 | R56 | No React outside the kit; module pages are described; behaviour without a kit | 18, 20 | core, defender, tenancy, ui-react |
 | R57 | Facades: one place per owner, Goravel paths, no `app/` folder in the generated application | 21 | core, tooling |
 | R58 | API console: core's built-in developer page; the no-kit behaviour (amends R56) | 18 | core, tooling, defender, tenancy |
-| R59 | Step-14 clarifications from #179: C-2 view accessors, invitations, no-subject `Allows`, test sign-in, `config/core.go` | 14 | core, tooling, defender |
+| R59 | Step-14 clarifications from #179: C-2 view accessors, invitations, no-subject `Allows`, test sign-in, `config/core.go`, browser sign-in | 14 | core, tooling, defender, tenancy |
 
 ---
 
@@ -805,7 +805,7 @@ func SignIn(t *testing.T, app foundation.Application, host, email, password stri
 
 - Deleted from core in step 14: `featuretest.Client.Login`, `ChooseOwnPassword`, `adoptFixturePassword`, `BrowserPassword`, `BrowserLandlordEmail`, and `SeedBrowserTenant` (its tenant creation and owner sign-in move to the browser stub, which calls tenancy's routes for the tenant and `accounttest.Owner` for the owner). `http/featuretest` keeps only provider-neutral helpers. No alias or forwarding function remains (D-9).
 
-Tests: core — `featuretest.SignIn` then a route guarded by `Require(p)` with `p` granted → 200, not granted → 403; on an app in open mode or with another identity bound → the helper fails the test with a message naming `security.identity`; `http/featuretest` non-test files contain no identifier or string literal matching `(?i)password` (a test in the package). Defender — `accounttest.Owner` then a route needing a permission synced **after** the invitation → 200 (R43); the route list of defender's providers is the same with and without `accounttest` imported (it registers nothing); the browser stub's run signs the owner in through `accounttest.Owner` only.
+Tests: core — `featuretest.SignIn` then a route guarded by `Require(p)` with `p` granted → 200, not granted → 403; on an app in open mode or with another identity bound → the helper fails the test with a message naming `security.identity`; `http/featuretest` non-test files contain no identifier or string literal matching `(?i)password` (a test in the package). Defender — `accounttest.Owner` then a route needing a permission synced **after** the invitation → 200 (R43); the route list of defender's providers is the same with and without `accounttest` imported (it registers nothing); the browser stub's run signs the owner in through `accounttest.Owner` only. (Case 2's browser wiring is ruled in R59.6.)
 
 ### R59.5 `config/core.go` in the generated application
 
@@ -829,3 +829,116 @@ config.Add("core", map[string]any{
 - Existing applications: `gorazana upgrade` (v0.9.0 application rules) creates `config/core.go` when absent and, when present, adds the missing `security.open` entry without changing `capabilities`. `docs/guide/upgrade-v0.9.0.md` states that a production application running without a security provider must set `CORE_SECURITY_OPEN=true` or boot fails with `core.security.open_refused`.
 
 Tests: core (`authz`) — key absent: production → `core.security.open_refused`, local → open mode; `"maybe"` → `core.security.invalid_open` in local and production; `"true"` in production → boots with the warning. Tooling — a generated application contains `config/core.go`, it compiles, and `core.security.open` reads `false`; `gorazana upgrade` from v0.8 adds the file and keeps an existing `capabilities` map byte for byte.
+
+### R59.6 Browser sign-in in the generated application (amends R59.4 case 2)
+
+**Problem.** Every generated application gets core's browser stubs: the Go server `stubs/tests/browser/*.go.stub` and the Playwright suite `stubs/tests/e2e/**` with `stubs/playwright.config.ts`. They still carry defender's flows: `fixtures.ts` signs in through `/login` with `PASSWORD`, `TestBrowserFixture` branches on `ModuleInstalled(app, "access")`, the web server waits for `/login`, and several specs drive the sign-in and password-reset pages. R59.4 sent the owner sign-in to "the browser stub, which calls … `accounttest.Owner`", but a stub that imports `github.com/gorazana/defender/...` does not compile in an application without defender. #179 removed the sign-in and left the defender-installed browser run with no session.
+
+**Decision: (a), with two fixed seams.** Core's stubs cover only provider-neutral behaviour and name no identity package. The package that provides `security.identity` adds its own browser support through two fixed seams. Each seam is a file the package ships in its own repository, which reaches the application in the package snapshot that `gorazana add` already publishes at `modules/<key>/`. Nothing is detected at test time by probing routes. The mode is fixed when the Playwright config loads, from the installed manifests and files (option (b) is rejected). There is no new manifest field.
+
+| Seam | Shipped by a package at | Consumed by (core, provider-neutral) |
+|---|---|---|
+| Go seed | Go package `<module>/testing/browsertest` exporting exactly `func Configure(b foundation.ApplicationBuilder) foundation.ApplicationBuilder` and `func Seed(t *testing.T, app foundation.Application)` | generated `tests/browser/packages_test.go`, listed by the installer |
+| Browser sessions | `tests/e2e/sessions.setup.ts` (published to `modules/<key>/tests/e2e/sessions.setup.ts`) | `playwright.config.ts` setup project `sessions` |
+
+**1. Go side (tooling and core lanes).**
+
+- `http/featuretest` gains one provider-neutral type and one function. The rest of R59.4 stays (no `(?i)password` in `http/featuretest` non-test files):
+
+```go
+// BrowserPackage is one installed package's browser test support, as listed in
+// the generated tests/browser/packages_test.go.
+type BrowserPackage struct {
+	Key       string
+	Configure func(foundation.ApplicationBuilder) foundation.ApplicationBuilder
+	Seed      func(*testing.T, foundation.Application)
+}
+
+// SeedBrowser runs each package's Seed in list order and fails the test on the
+// first failure.
+func SeedBrowser(t *testing.T, app foundation.Application, packages []BrowserPackage)
+```
+
+- Generated file `tests/browser/packages_test.go` (header `// Code generated by gorazana; DO NOT EDIT.`, package `browser_test`, one variable `var browserPackages = []featuretest.BrowserPackage{…}`):
+  - `gorazana create` (`internal/appinit`) writes it with an empty list, so an application with no packages compiles and is green.
+  - `gorazana add`, `remove` and `upgrade` (`internal/apppackages`) rewrite it in the same transaction as `bootstrap/modules.go`. There is one entry per installed package whose source contains the directory `testing/browsertest`. Order: packages that do not provide `security.identity`, in `bootstrap.ModuleKeys()` order, then the package that provides `security.identity`, last.
+  - The identity provider seeds last because it signs in accounts that other packages' seeds created. For example, tenancy's tenant creation invites the owner (R43).
+  - `verifyApplication` runs `go vet ./tests/browser`. A `browsertest` package without both functions in exactly these signatures fails the add, which rolls back as any failed add does.
+- `stubs/tests/browser/server_test.go.stub`: `fixture(t)` passes each entry's `Configure` to `featuretest.BrowserFixture`. `TestBrowserFixture` and `TestBrowserServer` both call `featuretest.SeedBrowser(t, app, browserPackages)` before their checks or `ServeBrowserFixture`.
+- These leave `server_test.go.stub` and `module_registry_test.go.stub`: every `ModuleInstalled(app, "access")` branch, the `/login` entry and its cookie and CSRF expectations, and the `/account` and `/admin/*` loop. The entry page checked is `/`. Defender-specific registry and page checks move to defender's own tests.
+- The existing in-app module server override (`modules/<dir>/tests/browser/server_test.go`) is unchanged. A package cannot use it, because a package is a separate Go module.
+
+**2. Playwright side (tooling lane).**
+
+- `stubs/tests/e2e/fixtures.ts` keeps `test`, `expect`, `visit`, `fetchIn`, `csrfToken`, the guards, `TENANT_URL`, `LANDLORD_URL`, `OWNER` (synthetic name and email, no credential) and the `tenant`, `landlord` and `anonymous` fixtures. It exports `sessionFile(realm)` (`join(tmpdir(), \`starter-e2e-${STARTER_E2E_RUN}-${realm}.json\`)`) and `afterSignIn(page)` (today's theme reset and Help welcome dismissal). It deletes `PASSWORD`, `LANDLORD`, `signIn`, every `/login` navigation and the `Sign in` button checks. `LANDLORD` and `PASSWORD` move to defender.
+- `stubs/playwright.config.ts` fixes the mode at load, from `moduleDirectories()`. A module **provides identity** when its `module.json` lists `security.identity` in `provides`. A missing `module.json` means it does not. The config sets `process.env.STARTER_E2E_SESSIONS` to the mode:
+
+| Installed | Mode | Behaviour |
+|---|---|---|
+| no module provides identity | `open` | No `sessions` project. `tenant` and `landlord` are cookie-less contexts on their hosts. The application is in open mode (`APP_ENV=testing`, R41), so every route admits them. |
+| one module provides identity and ships `tests/e2e/sessions.setup.ts` | `provider` | Project `sessions` (`testMatch` that file, viewport and colour scheme of `chromium`). Every other project has `dependencies: ['sessions']`. `tenant` and `landlord` use `storageState: sessionFile(realm)`. A missing file fails the fixture with `no browser session for <realm>: <key>/tests/e2e/sessions.setup.ts did not write it`. |
+| one module provides identity and ships no setup (e.g. `testing/fixtures/fakeauth`) | `anonymous` | `grepInvert: /@actor/` on every project. Using `tenant` or `landlord` fails with `no browser session provider for <key>`. |
+| `sessions.setup.ts` in a module that does not provide identity, or two setups, or two identity modules | — | config error naming the directories |
+
+- Tag: every core stub spec that uses `tenant` or `landlord` has `@actor` in its title. In `anonymous` mode the fixture error catches a spec that lacks the tag. Untagged core specs use only `anonymous` or `page` and must pass in all three modes. Core stubs have no tag that needs a real identity: a spec that needs one belongs to the provider.
+- `webServer.url` becomes `http://127.0.0.1:${port}/`. Playwright treats 2xx, 3xx and 401–403 as ready.
+- These core stub specs move to defender's `tests/e2e/`, unchanged except for imports: specs that open `/login`, `/forgot-password` or `/reset-password`, fill a password, check `Sign in` / `Se connecter`, or drive `/account` or `/admin/*`. On #179 that is at least `i18n.spec.ts`, `integration/login-reload.spec.ts` and the sign-in parts of `shell.spec.ts` and `integration/organisation-identity.spec.ts`. The implementer lists every moved test in the PR body. A spec part that remains in core is rewritten so it is mode-neutral (no user name in the user menu, no sign-out).
+
+**3. What defender ships (defender lane, lockstep with v0.9.0).**
+
+- `testing/browsertest` (Go, test support, never imported by defender's non-test code, checked by defender's A-7 rule as `accounttest` is):
+  - `Configure` installs the test mail capture that `accounttest` reads (R59.4).
+  - `Seed` runs three steps:
+    1. It creates the installation operator `LANDLORD` through defender's own first-operator command (R43). The password `browsertest.Password` is set through defender's own accept or reset route, with the link taken from captured mail.
+    2. If tenancy created `acme.example.test`, it accepts that tenant's pending owner invitation for `featuretest.BrowserOwnerEmail` through `accounttest.Accept`.
+    3. It signs neither account in. The browser does that.
+- `testing/accounttest` gains `Accept(t *testing.T, app foundation.Application, host, email, password string) *featuretest.Client`, which accepts the pending invitation for `email` found in captured mail through defender's accept route. `Owner` (R59.4) becomes invite plus `Accept`.
+- `tests/e2e/identities.ts` exports `LANDLORD` and `PASSWORD`, with the same values as `browsertest`.
+- `tests/e2e/sessions.setup.ts` (imports from `@tests/e2e/fixtures` and `./identities`) runs once per run:
+  - It signs `LANDLORD` in on `LANDLORD_URL` through the real `/login` form, calls `afterSignIn` and writes `sessionFile('landlord')`.
+  - It does the same for `OWNER` on `TENANT_URL` when tenancy is installed. The check is whether `moduleDirectories()` has the key `tenancy`.
+  - It does not sign in once per project and realm, so the five-per-minute limit is no longer reached.
+- It also ships the specs moved from core, and its existing `tests/e2e/*.spec.ts` import `LANDLORD` from `./identities`.
+
+**4. Tenancy (tenancy lane).** `testing/browsertest`:
+- `Configure` returns its builder unchanged.
+- `Seed` creates the synthetic tenant `featuretest.BrowserTenantHost` with owner email `featuretest.BrowserOwnerEmail` through tenancy's own create-tenant use case (the one its route calls), in installation scope. The owner invitation is therefore sent through `security.Accounts` exactly as in production (R43).
+- With `security.accounts` unbound (open mode) or `Unsupported`, the tenant is still created.
+
+This replaces R59.4's "the browser stub … calls tenancy's routes".
+
+**5. Coverage per composition.**
+
+| Application | Go server | Playwright |
+|---|---|---|
+| no identity (open mode) | empty `browserPackages` (or tenancy only) | mode `open`: all core specs, `@actor` included, run against open mode |
+| `testing/fixtures/fakeauth` (testbench) | fakeauth ships no `browsertest`, so it seeds nothing | mode `anonymous`: untagged core specs only |
+| defender (with or without tenancy) | tenancy seed, then defender seed | mode `provider`: `sessions` setup, then core specs plus defender's specs |
+
+Core's own Go feature tests keep `featuretest.SignIn` on the security fake (R59.4 case 1). Nothing here adds a production route, binding, config key or environment variable for tests.
+
+**Tests.**
+
+- **Tooling (core repository):**
+  - A stub hygiene test in `internal/appinit`: no file under `stubs/tests/`, `stubs/scripts/` or `stubs/playwright.config.ts` matches `/login`, `(?i)password`, `"access"`, `/admin/` or `github.com/gorazana/defender`.
+  - `gorazana create` gives `tests/browser/packages_test.go` with an empty list. `go vet ./tests/browser` and `TestBrowserFixture` pass. `npx playwright test --list` reports mode `open`, no `sessions` project, and lists `@actor` specs.
+  - `apppackages`:
+    - Adding a package with `testing/browsertest` writes its entry.
+    - An identity provider added before a non-identity package still ends up last.
+    - `remove` drops the entry.
+    - A package without `browsertest` gets no entry.
+    - A `browsertest` with a wrong `Seed` signature fails the add, and the application is byte-for-byte unchanged.
+  - A config test with temporary module directories:
+    - A setup in a non-identity module is an error.
+    - Two setups are an error.
+    - An identity module without a setup gives mode `anonymous` with `grepInvert` `/@actor/`.
+    - An identity module with a setup gives the `sessions` dependency on every project.
+  - The fakeauth testbench runs `TestBrowserFixture` green and `--list` without `@actor` specs.
+  - CI runs the open-mode browser suite of a bare generated application.
+- **Core:** `featuretest.SeedBrowser` runs seeds in list order and stops at the first `t.Fatal`.
+- **Defender:**
+  - A generated application with defender and tenancy runs the full browser suite green. `sessions` signs in exactly once per realm per run.
+  - `browsertest.Password` equals `PASSWORD` in `identities.ts` (a Go test reads the file).
+  - The route list is identical with and without `testing/browsertest` imported.
+  - `accounttest.Accept` on an invitation sent by tenancy's tenant creation, followed by a permission synced later, gives 200 (R43).
+- **Tenancy:** `browsertest.Seed` creates the tenant in open mode, with fakeauth (invitation recorded) and with defender (invitation mail captured).
