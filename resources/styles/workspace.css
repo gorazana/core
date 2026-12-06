@@ -15,7 +15,8 @@
   --ws-topbar: var(--ui-layout-topbar-height);
   --ws-sidebar: var(--ui-layout-sidebar-width);
   --ws-sidebar-rail: var(--ui-layout-sidebar-rail);
-  --ws-rail: var(--ui-layout-home-rail);
+  /* The summary rail narrows on laptops (down to 17rem at 1024px) and keeps its token width on wide screens. */
+  --ws-rail: clamp(17rem, 24vw, var(--ui-layout-home-rail));
   --ws-chrome: var(--ui-chrome-bg);
   --ws-chrome-deep: var(--ui-chrome-bg-deep);
   --ws-chrome-ink: var(--ui-chrome-ink);
@@ -475,14 +476,15 @@ a.ui-ws-row:focus-visible { outline: var(--ui-focus-width) solid var(--ui-focus)
 .ui-ws-palette-hint { margin: 0; padding: var(--ui-space-2-5) var(--ui-space-5); border-block-start: 1px solid var(--ui-line); background: var(--ui-chrome); color: var(--ui-muted); font-size: var(--ui-text-small); }
 
 /* ---------- Responsive ---------- */
-/* Laptops: the rail drops under the grid, its cards side by side. */
+/* Laptops (64rem and wider) keep the home's two columns: the launcher with the
+   summary rail beside it, as on wide screens. The rail narrows (see --ws-rail),
+   so a launcher pinned to six or more columns falls back to compact tiles that fit. */
 @media (max-width: 80rem) {
   .ui-ws-context { display: none; }
-  .ui-ws:has(.ui-ws-rail) { --ws-rail-offset: 0px; }
-  .ui-ws-home { grid-template-columns: minmax(0, 1fr); }
-  .ui-ws-launcher { padding-block-end: var(--ui-space-8); }
-  .ui-ws-rail { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--ui-layout-rail-card)), 1fr)); align-items: start; padding: var(--ui-space-5) var(--ui-space-8) calc(var(--ui-layout-dock-height) + var(--ui-space-8)); border-inline-start: 0; border-block-start: 1px solid var(--ui-card-line); }
   .ui-ws-columns-wide { grid-template-columns: 1fr; }
+}
+@media (min-width: 64rem) and (max-width: 80rem) {
+  .ui-ws-home:not([data-rail="off"]) .ui-ws-grid:is([data-columns="6"], [data-columns="7"], [data-columns="8"]) { --ws-tile-scale: .76; grid-template-columns: repeat(auto-fill, minmax(calc(var(--ui-layout-tile-min) * .76), 1fr)); gap: var(--ui-space-4) var(--ui-space-3); }
 }
 @media (max-width: 64rem) {
   .ui-ws { grid-template-columns: minmax(0, 1fr); background: var(--ui-canvas); }
@@ -497,9 +499,17 @@ a.ui-ws-row:focus-visible { outline: var(--ui-focus-width) solid var(--ui-focus)
   .ui-ws-trail .ui-crumbs li { flex: none; }
   .ui-ws-trail .ui-crumb { max-width: 10rem; }
   .ui-ws[data-nav-open]::after { content: ""; position: fixed; inset: 0; z-index: calc(var(--ui-z-dialog) - 1); background: var(--ui-overlay); }
-  .ui-ws, .ui-ws:has(.ui-ws-rail) { --ws-dock-start: 0px; --ws-rail-offset: 0px; }
-  .ui-ws-launcher { padding: var(--ui-space-6) var(--ui-space-5) var(--ui-space-8); }
-  .ui-ws-rail { padding-inline: var(--ui-space-5); }
+  .ui-ws { --ws-dock-start: 0px; }
+  .ui-ws-launcher { padding-block-start: var(--ui-space-6); padding-inline: var(--ui-space-5); }
+}
+/* Tablets and phones (below 64rem): the launcher takes the full width and the
+   summary rail is not shown, to sight or to assistive technology. Everything in
+   it stays reachable elsewhere: recent apps and overview links from the launcher,
+   search and All apps; updates from the inbox bell. The canvas art still spans the width. */
+@media (max-width: 63.9375rem) {
+  .ui-ws:has(.ui-ws-rail) { --ws-rail-offset: 0px; }
+  .ui-ws-home { grid-template-columns: minmax(0, 1fr); }
+  .ui-ws-rail { display: none; }
 }
 @media (max-width: 44rem) {
   .ui-ws-topbar-divider { display: none; }
@@ -520,7 +530,7 @@ a.ui-ws-row:focus-visible { outline: var(--ui-focus-width) solid var(--ui-focus)
   .ui-ws-home-head { margin-block-end: var(--ui-space-6); }
   .ui-ws-home-mark { inline-size: calc(var(--ui-layout-home-mark) * .75); block-size: calc(var(--ui-layout-home-mark) * .75); }
   .ui-ws-home-title h1 { font-size: var(--ui-text-display-sm); }
-  .ui-ws-launcher, .ui-ws-rail { padding-inline: var(--ui-layout-gutter-phone); }
+  .ui-ws-launcher { padding-inline: var(--ui-layout-gutter-phone); }
   /* Help keeps its one entry, the top bar's (?), on phones too (UX-DEDUPE-01). */
   .ui-ws-topbar .ui-ws-icon-button[href^="/dashboard"] { display: none; }
   .ui-ws-preview { padding: var(--ui-space-6); gap: var(--ui-space-5); }

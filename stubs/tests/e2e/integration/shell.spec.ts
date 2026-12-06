@@ -251,9 +251,18 @@ test('tenant: primary entries, unread badge, tenant home and real rail cards', a
   await visit(tenant, '/dashboard')
   await expect(tenant.getByRole('heading', { level: 1, name: 'Welcome, Owner' })).toBeVisible()
   await expect(tenant.locator('.ui-ws-home-title time[datetime]')).toBeVisible()
-  const rail = tenant.getByRole('complementary', { name: 'Workspace summary' })
-  await expect(rail.getByRole('heading', { name: 'Recent visits' })).toBeVisible()
-  await expect(rail.getByRole('heading', { name: 'Updates' })).toBeVisible()
+  // Laptops and wider show the summary rail beside the launcher; tablets and
+  // phones do not display it (it is rendered, hidden from sight and assistive tech).
+  const rail = tenant.locator('aside.ui-ws-rail[aria-label="Workspace summary"]')
+  if (phone()) {
+    await expect(rail).toBeHidden()
+    await expect(tenant.getByRole('complementary', { name: 'Workspace summary' })).toHaveCount(0)
+    await expect(rail.locator('h2', { hasText: 'Recent visits' })).toBeAttached()
+    await expect(rail.locator('h2', { hasText: 'Updates' })).toBeAttached()
+  } else {
+    await expect(rail.getByRole('heading', { name: 'Recent visits' })).toBeVisible()
+    await expect(rail.getByRole('heading', { name: 'Updates' })).toBeVisible()
+  }
   await expect(rail.locator('#home-updates [data-unread]').first()).toBeAttached()
   await expect(rail.locator('[style]')).toHaveCount(0)
 

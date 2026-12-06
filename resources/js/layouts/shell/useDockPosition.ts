@@ -69,8 +69,8 @@ interface Bounds {
 
 /**
  * The right edge of the page canvas: the main region's right, or the rail's
- * left when a summary rail (aside.ui-ws-rail) sits beside the canvas rather
- * than stacked below it. Falls back to the viewport's client width.
+ * left when a summary rail (aside.ui-ws-rail) sits beside the canvas (laptops
+ * and wider; on tablets and phones it is not displayed). Falls back to the viewport's client width.
  */
 function canvasRight(viewport: number): number {
   const main = document.getElementById('workspace-main')
@@ -78,7 +78,7 @@ function canvasRight(viewport: number): number {
   let right = box && box.width > 0 ? Math.min(viewport, box.right) : viewport
   const rail = main?.querySelector<HTMLElement>('aside.ui-ws-rail')?.getBoundingClientRect()
   // Beside the canvas, the rail starts right of the main region's left edge;
-  // stacked below it, the rail spans the canvas from the same left edge.
+  // a rail that is not displayed has no box and leaves the main region's right.
   if (box && rail && rail.width > 0 && rail.left > box.left + 1 && rail.left < right) right = rail.left
   return right
 }
