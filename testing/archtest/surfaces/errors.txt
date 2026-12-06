@@ -1,5 +1,5 @@
 
-core.authz.invalid_permission
+core.authz.context_required
 core.authz.invalid_permission_registration
 core.brand.invalid_document
 core.capability.ambiguous
@@ -64,6 +64,7 @@ core.module.source_unavailable
 core.modules.not_finalized
 core.modules.unavailable
 core.permissions.invalid_availability
+core.permissions.invalid_name
 core.purge.invalid_request
 core.purge.unavailable
 core.routes.auth_login_unavailable
@@ -77,6 +78,9 @@ core.routes.unavailable
 core.routes.unknown_name
 core.routes.unknown_owner
 core.scope.tenant_required
+core.security.incomplete
+core.security.open_refused
+core.security.unavailable
 core.service.unavailable
 core.session.unavailable
 core.settings.invalid_bound

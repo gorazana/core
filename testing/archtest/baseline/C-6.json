@@ -1,12 +1,6 @@
 [
   {
     "rule": "C-6",
-    "path": "authz/seed_permissions.go",
-    "symbol": "*permissionRecord.TableName",
-    "detail": "model references table not migrated by core: permissions"
-  },
-  {
-    "rule": "C-6",
     "path": "console/module_upgrade.go",
     "symbol": "*ModuleUpdate.Description",
     "detail": "SQL references table not migrated by core: installed"
@@ -34,18 +28,6 @@
     "path": "console/moduletools/setup/database.go",
     "symbol": "pgIdentity",
     "detail": "SQL references table not migrated by core: pg_database"
-  },
-  {
-    "rule": "C-6",
-    "path": "console/moduletools/setup/database.go",
-    "symbol": "pgTables",
-    "detail": "SQL references table not migrated by core: pg_catalog.pg_class"
-  },
-  {
-    "rule": "C-6",
-    "path": "console/moduletools/setup/database.go",
-    "symbol": "pgTables",
-    "detail": "SQL references table not migrated by core: pg_catalog.pg_namespace"
   },
   {
     "rule": "C-6",
@@ -111,12 +93,6 @@
     "rule": "C-6",
     "path": "database/owned.go",
     "symbol": "tableOn",
-    "detail": "SQL references table not migrated by core: information_schema.tables"
-  },
-  {
-    "rule": "C-6",
-    "path": "database/owned.go",
-    "symbol": "tableOn",
     "detail": "SQL references table not migrated by core: sqlite_master"
   },
   {
@@ -148,42 +124,6 @@
     "path": "database/schema_indexes.go",
     "symbol": "IndexExists",
     "detail": "SQL references table not migrated by core: pragma_index_list"
-  },
-  {
-    "rule": "C-6",
-    "path": "http/featuretest/browser.go",
-    "symbol": "SeedBrowserTenant",
-    "detail": "SQL references table not migrated by core: member_permission_role"
-  },
-  {
-    "rule": "C-6",
-    "path": "http/featuretest/browser.go",
-    "symbol": "SeedBrowserTenant",
-    "detail": "SQL references table not migrated by core: member_permission_role"
-  },
-  {
-    "rule": "C-6",
-    "path": "http/featuretest/browser.go",
-    "symbol": "SeedBrowserTenant",
-    "detail": "SQL references table not migrated by core: member_permissions"
-  },
-  {
-    "rule": "C-6",
-    "path": "http/featuretest/browser.go",
-    "symbol": "SeedBrowserTenant",
-    "detail": "SQL references table not migrated by core: member_permissions"
-  },
-  {
-    "rule": "C-6",
-    "path": "http/featuretest/browser.go",
-    "symbol": "SeedBrowserTenant",
-    "detail": "SQL references table not migrated by core: member_roles"
-  },
-  {
-    "rule": "C-6",
-    "path": "http/featuretest/browser.go",
-    "symbol": "SeedBrowserTenant",
-    "detail": "SQL references table not migrated by core: tenants"
   },
   {
     "rule": "C-6",

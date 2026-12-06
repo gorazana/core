@@ -25,42 +25,6 @@
   },
   {
     "rule": "B-2",
-    "path": "contracts/access.go",
-    "symbol": "ExternalIdentitiesBinding",
-    "detail": "foreign binding, permission or route literal: access.external_identities"
-  },
-  {
-    "rule": "B-2",
-    "path": "contracts/access.go",
-    "symbol": "MemberAccountLinkPermission",
-    "detail": "foreign binding, permission or route literal: access.users.update"
-  },
-  {
-    "rule": "B-2",
-    "path": "contracts/access.go",
-    "symbol": "MemberAccountsBinding",
-    "detail": "foreign binding, permission or route literal: access.member_accounts"
-  },
-  {
-    "rule": "B-2",
-    "path": "contracts/access.go",
-    "symbol": "MemberAccountsPermission",
-    "detail": "foreign binding, permission or route literal: access.users.invite"
-  },
-  {
-    "rule": "B-2",
-    "path": "contracts/access.go",
-    "symbol": "PermissionDirectoryBinding",
-    "detail": "foreign binding, permission or route literal: access.permission_directory"
-  },
-  {
-    "rule": "B-2",
-    "path": "contracts/access.go",
-    "symbol": "SignInOptionsBinding",
-    "detail": "foreign binding, permission or route literal: access.sign_in_options"
-  },
-  {
-    "rule": "B-2",
     "path": "contracts/api.go",
     "symbol": "APIPermissionCatalogueBinding",
     "detail": "foreign binding, permission or route literal: access.api_permission_catalogue"
@@ -103,12 +67,6 @@
   },
   {
     "rule": "B-2",
-    "path": "http/public.go",
-    "symbol": "FallbackResponse",
-    "detail": "foreign binding, permission or route literal: /login"
-  },
-  {
-    "rule": "B-2",
     "path": "http/support.go",
     "symbol": "SupportEndPaths",
     "detail": "foreign binding, permission or route literal: /logout"
@@ -124,48 +82,6 @@
     "path": "http/workspace.go",
     "symbol": "*WorkspaceShell.pageCrumbs",
     "detail": "foreign binding, permission or route literal: /account"
-  },
-  {
-    "rule": "B-2",
-    "path": "http/workspace.go",
-    "symbol": "HomeAbility",
-    "detail": "foreign binding, permission or route literal: access.dashboard.view"
-  },
-  {
-    "rule": "B-2",
-    "path": "http/workspace.go",
-    "symbol": "WorkspaceFailure",
-    "detail": "foreign binding, permission or route literal: /login"
-  },
-  {
-    "rule": "B-2",
-    "path": "module/route_ownership.go",
-    "symbol": "reservedRoutePrefixes",
-    "detail": "foreign binding, permission or route literal: /account"
-  },
-  {
-    "rule": "B-2",
-    "path": "module/route_ownership.go",
-    "symbol": "reservedRoutePrefixes",
-    "detail": "foreign binding, permission or route literal: /admin/tenants"
-  },
-  {
-    "rule": "B-2",
-    "path": "module/route_ownership.go",
-    "symbol": "reservedRoutePrefixes",
-    "detail": "foreign binding, permission or route literal: /admin/tiers"
-  },
-  {
-    "rule": "B-2",
-    "path": "module/route_ownership.go",
-    "symbol": "reservedRoutePrefixes",
-    "detail": "foreign binding, permission or route literal: /login"
-  },
-  {
-    "rule": "B-2",
-    "path": "module/route_ownership.go",
-    "symbol": "validateOwnedRoutePath",
-    "detail": "foreign binding, permission or route literal: /admin/"
   },
   {
     "rule": "B-2",
@@ -790,47 +706,5 @@
     "path": "ui/examples/fixtures.go",
     "symbol": "Fixtures",
     "detail": "foreign binding, permission or route literal: access.members.show"
-  },
-  {
-    "rule": "B-2",
-    "path": "workspace/catalogue.go",
-    "symbol": "PlaceholderAbility",
-    "detail": "foreign binding, permission or route literal: access.dashboard.view"
-  },
-  {
-    "rule": "B-2",
-    "path": "workspace/http/controllers/workspace_controller.go",
-    "symbol": "*WorkspaceController.Arrange",
-    "detail": "foreign binding, permission or route literal: /login"
-  },
-  {
-    "rule": "B-2",
-    "path": "workspace/http/controllers/workspace_controller.go",
-    "symbol": "*WorkspaceController.HomeApp",
-    "detail": "foreign binding, permission or route literal: /login"
-  },
-  {
-    "rule": "B-2",
-    "path": "workspace/http/controllers/workspace_controller.go",
-    "symbol": "*WorkspaceController.Pin",
-    "detail": "foreign binding, permission or route literal: /login"
-  },
-  {
-    "rule": "B-2",
-    "path": "workspace/http/controllers/workspace_controller.go",
-    "symbol": "*WorkspaceController.SaveSettings",
-    "detail": "foreign binding, permission or route literal: /login"
-  },
-  {
-    "rule": "B-2",
-    "path": "workspace/http/controllers/workspace_controller.go",
-    "symbol": "*WorkspaceController.Tenant",
-    "detail": "foreign binding, permission or route literal: /login"
-  },
-  {
-    "rule": "B-2",
-    "path": "workspace/http/controllers/workspace_controller.go",
-    "symbol": "*WorkspaceController.Theme",
-    "detail": "foreign binding, permission or route literal: /login"
   }
 ]

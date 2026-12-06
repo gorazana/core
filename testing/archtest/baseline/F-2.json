@@ -85,12 +85,6 @@
   },
   {
     "rule": "F-2",
-    "path": "contracts/access.go",
-    "symbol": "file",
-    "detail": "Go file exceeds the maximum of 600 lines"
-  },
-  {
-    "rule": "F-2",
     "path": "database",
     "symbol": "package",
     "detail": "package directory exceeds the maximum of 15 non-test Go files"
@@ -142,24 +136,6 @@
     "path": "module",
     "symbol": "package",
     "detail": "package directory exceeds the maximum of 15 non-test Go files"
-  },
-  {
-    "rule": "F-2",
-    "path": "module/api_operations.go",
-    "symbol": "file",
-    "detail": "Go file exceeds the maximum of 600 lines"
-  },
-  {
-    "rule": "F-2",
-    "path": "module/api_operations_test.go",
-    "symbol": "file",
-    "detail": "Go file exceeds the maximum of 600 lines"
-  },
-  {
-    "rule": "F-2",
-    "path": "module/registry.go",
-    "symbol": "file",
-    "detail": "Go file exceeds the maximum of 600 lines"
   },
   {
     "rule": "F-2",

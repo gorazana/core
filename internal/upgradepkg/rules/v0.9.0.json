@@ -1,0 +1,1025 @@
+{
+  "release": "v0.9.0",
+  "rules": [
+    {
+      "id": "v0.9.0-step14-authz-landlord-permission-names",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/authz",
+      "symbol": "LandlordPermissionNames",
+      "change": "./authz.LandlordPermissionNames: removed",
+      "replacement": "Filter security.Declarations by Available instead.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#gate-abilities-and-open-mode",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-authz-prunable-permissions",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/authz",
+      "symbol": "PrunablePermissions",
+      "change": "./authz.PrunablePermissions: removed",
+      "replacement": "Use security.Catalogue.Prune(ctx, module, nil, false).",
+      "guide": "docs/guide/upgrade-v0.9.0.md#permission-pruning",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-authz-prune-permissions",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/authz",
+      "symbol": "PrunePermissions",
+      "change": "./authz.PrunePermissions: removed",
+      "replacement": "Use security.Catalogue.Prune(ctx, module, nil, true).",
+      "guide": "docs/guide/upgrade-v0.9.0.md#permission-pruning",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-authz-register-permissions",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/authz",
+      "symbol": "RegisterPermissions",
+      "change": "./authz.RegisterPermissions: removed",
+      "replacement": "Delete the call: core registers one Gate ability per declared permission.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#gate-abilities-and-open-mode",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-authz-seed-permissions",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/authz",
+      "symbol": "SeedPermissions",
+      "change": "./authz.SeedPermissions: removed",
+      "replacement": "Delete the call: modules:apply syncs declarations with authz.SyncCatalogues.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#gate-abilities-and-open-mode",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-authz-valid-permission-name",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/authz",
+      "symbol": "ValidPermissionName",
+      "change": "./authz.ValidPermissionName: removed",
+      "replacement": "The security.Declarations validator applies the name rule (core.permissions.invalid_name).",
+      "guide": "docs/guide/upgrade-v0.9.0.md#gate-abilities-and-open-mode",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-console-moduletools-purge-permissions-prunable",
+      "kind": "manual",
+      "package": "github.com/gorazana/core/console/moduletools/purge",
+      "symbol": "Permissions.Prunable",
+      "change": "./console/moduletools/purge.Permissions.Prunable: changed from func(context.Context, string) (github.com/gorazana/core/contracts.PermissionPrune, error) to func(context.Context, string) (github.com/gorazana/core/contracts/security.Pruned, error)",
+      "replacement": "Return security.Pruned (Grants counts every grant).",
+      "guide": "docs/guide/upgrade-v0.9.0.md#permission-pruning",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-console-moduletools-purge-permissions-prune",
+      "kind": "manual",
+      "package": "github.com/gorazana/core/console/moduletools/purge",
+      "symbol": "Permissions.Prune",
+      "change": "./console/moduletools/purge.Permissions.Prune: changed from func(context.Context, string) (github.com/gorazana/core/contracts.PermissionPrune, error) to func(context.Context, string) (github.com/gorazana/core/contracts/security.Pruned, error)",
+      "replacement": "Return security.Pruned (Grants counts every grant).",
+      "guide": "docs/guide/upgrade-v0.9.0.md#permission-pruning",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-apiidentity-base",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "APIIdentityBase",
+      "change": "./contracts.APIIdentityBase: removed",
+      "replacement": "Deleted; the identity provider returns the actor kind (scope.Actor.Kind).",
+      "guide": "docs/guide/upgrade-v0.9.0.md#security-ports",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-account-person-link",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "AccountPersonLink",
+      "change": "./contracts.AccountPersonLink: removed",
+      "replacement": "Moved to github.com/gorazana/defender/contracts under Defender's own name; import it from there.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-contracts",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-account-person-links",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "AccountPersonLinks",
+      "change": "./contracts.AccountPersonLinks: removed",
+      "replacement": "Moved to github.com/gorazana/defender/contracts under Defender's own name; import it from there.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-contracts",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-account-person-links-binding",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "AccountPersonLinksBinding",
+      "change": "./contracts.AccountPersonLinksBinding: removed",
+      "replacement": "Moved to github.com/gorazana/defender/contracts under Defender's own name; import it from there.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-contracts",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-allows-each",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "AllowsEach",
+      "change": "./contracts.AllowsEach: removed",
+      "replacement": "Deleted; a consumer that needs many accounts per call declares its own port.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-contracts",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-auto-account",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "AutoAccount",
+      "change": "./contracts.AutoAccount: removed",
+      "replacement": "Moved to github.com/gorazana/defender/contracts under Defender's own name; import it from there.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-contracts",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-auto-account-keys",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "AutoAccountKeys",
+      "change": "./contracts.AutoAccountKeys: removed",
+      "replacement": "Moved to github.com/gorazana/defender/contracts under Defender's own name; import it from there.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-contracts",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-auto-account-result",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "AutoAccountResult",
+      "change": "./contracts.AutoAccountResult: removed",
+      "replacement": "Moved to github.com/gorazana/defender/contracts under Defender's own name; import it from there.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-contracts",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-current-identity",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "CurrentIdentity",
+      "change": "./contracts.CurrentIdentity: removed",
+      "replacement": "Use security.Identity (Authenticate); read the actor with scope.From(ctx).Actor.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#security-ports",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-current-identity-binding",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "CurrentIdentityBinding",
+      "change": "./contracts.CurrentIdentityBinding: removed",
+      "replacement": "Use security.IdentityBinding from github.com/gorazana/core/contracts/security; rename the manifest capability the same way (range ^1).",
+      "guide": "docs/guide/upgrade-v0.9.0.md#security-ports",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-err-external-identity",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "ErrExternalIdentity",
+      "change": "./contracts.ErrExternalIdentity: removed",
+      "replacement": "Moved to github.com/gorazana/defender/contracts under Defender's own name; import it from there.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-contracts",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-err-invalid-tenant-owner",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "ErrInvalidTenantOwner",
+      "change": "./contracts.ErrInvalidTenantOwner: removed",
+      "replacement": "Use security.Accounts.Invite with security.Invitation{Owner: true} in the tenant's entered scope; errs.Conflict, errs.Invalid and errs.Unsupported replace the sentinel errors. Owner password reset is the provider's own flow.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#accounts-and-the-tenant-owner",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-err-landlord-account-not-found",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "ErrLandlordAccountNotFound",
+      "change": "./contracts.ErrLandlordAccountNotFound: removed",
+      "replacement": "Use security.Accounts (ByEmail, Find) in installation scope; security.Account replaces the account projection.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#accounts-and-the-tenant-owner",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-err-member-account-linked",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "ErrMemberAccountLinked",
+      "change": "./contracts.ErrMemberAccountLinked: removed",
+      "replacement": "Moved to github.com/gorazana/defender/contracts under Defender's own name; import it from there.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-contracts",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-err-member-email-taken",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "ErrMemberEmailTaken",
+      "change": "./contracts.ErrMemberEmailTaken: removed",
+      "replacement": "Moved to github.com/gorazana/defender/contracts under Defender's own name; import it from there.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-contracts",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-err-member-invite-conflict",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "ErrMemberInviteConflict",
+      "change": "./contracts.ErrMemberInviteConflict: removed",
+      "replacement": "Moved to github.com/gorazana/defender/contracts under Defender's own name; import it from there.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-contracts",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-err-member-invite-forbidden",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "ErrMemberInviteForbidden",
+      "change": "./contracts.ErrMemberInviteForbidden: removed",
+      "replacement": "Moved to github.com/gorazana/defender/contracts under Defender's own name; import it from there.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-contracts",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-err-member-invite-invalid",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "ErrMemberInviteInvalid",
+      "change": "./contracts.ErrMemberInviteInvalid: removed",
+      "replacement": "Moved to github.com/gorazana/defender/contracts under Defender's own name; import it from there.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-contracts",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-err-member-links-unavailable",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "ErrMemberLinksUnavailable",
+      "change": "./contracts.ErrMemberLinksUnavailable: removed",
+      "replacement": "Moved to github.com/gorazana/defender/contracts under Defender's own name; import it from there.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-contracts",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-err-member-person-linked",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "ErrMemberPersonLinked",
+      "change": "./contracts.ErrMemberPersonLinked: removed",
+      "replacement": "Moved to github.com/gorazana/defender/contracts under Defender's own name; import it from there.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-contracts",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-err-member-person-missing",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "ErrMemberPersonMissing",
+      "change": "./contracts.ErrMemberPersonMissing: removed",
+      "replacement": "Moved to github.com/gorazana/defender/contracts under Defender's own name; import it from there.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-contracts",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-err-permission-outside-catalogue",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "ErrPermissionOutsideCatalogue",
+      "change": "./contracts.ErrPermissionOutsideCatalogue: removed",
+      "replacement": "Use security.Catalogue (Sync, Prune) bound at security.CatalogueBinding; core syncs declarations with authz.SyncCatalogues.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#gate-abilities-and-open-mode",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-err-ssorequired",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "ErrSSORequired",
+      "change": "./contracts.ErrSSORequired: removed",
+      "replacement": "Moved to github.com/gorazana/defender/contracts under Defender's own name; import it from there.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-contracts",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-err-tenant-owner-exists",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "ErrTenantOwnerExists",
+      "change": "./contracts.ErrTenantOwnerExists: removed",
+      "replacement": "Use security.Accounts.Invite with security.Invitation{Owner: true} in the tenant's entered scope; errs.Conflict, errs.Invalid and errs.Unsupported replace the sentinel errors. Owner password reset is the provider's own flow.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#accounts-and-the-tenant-owner",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-err-tenant-owner-invitation-limited",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "ErrTenantOwnerInvitationLimited",
+      "change": "./contracts.ErrTenantOwnerInvitationLimited: removed",
+      "replacement": "Use security.Accounts.Invite with security.Invitation{Owner: true} in the tenant's entered scope; errs.Conflict, errs.Invalid and errs.Unsupported replace the sentinel errors. Owner password reset is the provider's own flow.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#accounts-and-the-tenant-owner",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-err-tenant-owner-missing",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "ErrTenantOwnerMissing",
+      "change": "./contracts.ErrTenantOwnerMissing: removed",
+      "replacement": "Use security.Accounts.Invite with security.Invitation{Owner: true} in the tenant's entered scope; errs.Conflict, errs.Invalid and errs.Unsupported replace the sentinel errors. Owner password reset is the provider's own flow.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#accounts-and-the-tenant-owner",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-external-account",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "ExternalAccount",
+      "change": "./contracts.ExternalAccount: removed",
+      "replacement": "Moved to github.com/gorazana/defender/contracts under Defender's own name; import it from there.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-contracts",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-external-identities",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "ExternalIdentities",
+      "change": "./contracts.ExternalIdentities: removed",
+      "replacement": "Moved to github.com/gorazana/defender/contracts under Defender's own name; import it from there.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-contracts",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-external-identities-binding",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "ExternalIdentitiesBinding",
+      "change": "./contracts.ExternalIdentitiesBinding: removed",
+      "replacement": "Moved to github.com/gorazana/defender/contracts under Defender's own name; import it from there.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-contracts",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-external-link",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "ExternalLink",
+      "change": "./contracts.ExternalLink: removed",
+      "replacement": "Moved to github.com/gorazana/defender/contracts under Defender's own name; import it from there.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-contracts",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-external-provider-policy",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "ExternalProviderPolicy",
+      "change": "./contracts.ExternalProviderPolicy: removed",
+      "replacement": "Moved to github.com/gorazana/defender/contracts under Defender's own name; import it from there.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-contracts",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-external-role",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "ExternalRole",
+      "change": "./contracts.ExternalRole: removed",
+      "replacement": "Moved to github.com/gorazana/defender/contracts under Defender's own name; import it from there.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-contracts",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-external-sign-in",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "ExternalSignIn",
+      "change": "./contracts.ExternalSignIn: removed",
+      "replacement": "Moved to github.com/gorazana/defender/contracts under Defender's own name; import it from there.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-contracts",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-human-identity-max",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "HumanIdentityMax",
+      "change": "./contracts.HumanIdentityMax: removed",
+      "replacement": "Deleted; the identity provider returns the actor kind (scope.Actor.Kind).",
+      "guide": "docs/guide/upgrade-v0.9.0.md#security-ports",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-identity-human",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "IdentityHuman",
+      "change": "./contracts.IdentityHuman: removed",
+      "replacement": "Deleted; the identity provider returns the actor kind (scope.Actor.Kind).",
+      "guide": "docs/guide/upgrade-v0.9.0.md#security-ports",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-identity-kind",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "IdentityKind",
+      "change": "./contracts.IdentityKind: removed",
+      "replacement": "Deleted; the identity provider returns the actor kind (scope.Actor.Kind).",
+      "guide": "docs/guide/upgrade-v0.9.0.md#security-ports",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-identity-kind-of",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "IdentityKindOf",
+      "change": "./contracts.IdentityKindOf: removed",
+      "replacement": "Deleted; the identity provider returns the actor kind (scope.Actor.Kind).",
+      "guide": "docs/guide/upgrade-v0.9.0.md#security-ports",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-identity-service",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "IdentityService",
+      "change": "./contracts.IdentityService: removed",
+      "replacement": "Deleted; the identity provider returns the actor kind (scope.Actor.Kind).",
+      "guide": "docs/guide/upgrade-v0.9.0.md#security-ports",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-identity-support",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "IdentitySupport",
+      "change": "./contracts.IdentitySupport: removed",
+      "replacement": "Deleted; the identity provider returns the actor kind (scope.Actor.Kind).",
+      "guide": "docs/guide/upgrade-v0.9.0.md#security-ports",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-identity-unknown",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "IdentityUnknown",
+      "change": "./contracts.IdentityUnknown: removed",
+      "replacement": "Deleted; the identity provider returns the actor kind (scope.Actor.Kind).",
+      "guide": "docs/guide/upgrade-v0.9.0.md#security-ports",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-invite-automatically",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "InviteAutomatically",
+      "change": "./contracts.InviteAutomatically: removed",
+      "replacement": "Moved to github.com/gorazana/defender/contracts under Defender's own name; import it from there.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-contracts",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-is-apiidentity",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "IsAPIIdentity",
+      "change": "./contracts.IsAPIIdentity: removed",
+      "replacement": "Deleted; the identity provider returns the actor kind (scope.Actor.Kind).",
+      "guide": "docs/guide/upgrade-v0.9.0.md#security-ports",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-is-neutral-binding",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "IsNeutralBinding",
+      "change": "./contracts.IsNeutralBinding: removed",
+      "replacement": "Deleted; name the security.* binding constants directly.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-contracts",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-is-security-binding",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "IsSecurityBinding",
+      "change": "./contracts.IsSecurityBinding: removed",
+      "replacement": "Deleted; name the security.* binding constants directly.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-contracts",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-is-service-identity",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "IsServiceIdentity",
+      "change": "./contracts.IsServiceIdentity: removed",
+      "replacement": "Deleted; the identity provider returns the actor kind (scope.Actor.Kind).",
+      "guide": "docs/guide/upgrade-v0.9.0.md#security-ports",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-is-support-identity",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "IsSupportIdentity",
+      "change": "./contracts.IsSupportIdentity: removed",
+      "replacement": "Deleted; the identity provider returns the actor kind (scope.Actor.Kind).",
+      "guide": "docs/guide/upgrade-v0.9.0.md#security-ports",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-landlord-account",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "LandlordAccount",
+      "change": "./contracts.LandlordAccount: removed",
+      "replacement": "Use security.Accounts (ByEmail, Find) in installation scope; security.Account replaces the account projection.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#accounts-and-the-tenant-owner",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-landlord-account-directory",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "LandlordAccountDirectory",
+      "change": "./contracts.LandlordAccountDirectory: removed",
+      "replacement": "Use security.Accounts (ByEmail, Find) in installation scope; security.Account replaces the account projection.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#accounts-and-the-tenant-owner",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-landlord-accounts",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "LandlordAccounts",
+      "change": "./contracts.LandlordAccounts: removed",
+      "replacement": "Use security.Accounts (ByEmail, Find) in installation scope; security.Account replaces the account projection.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#accounts-and-the-tenant-owner",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-landlord-accounts-binding",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "LandlordAccountsBinding",
+      "change": "./contracts.LandlordAccountsBinding: removed",
+      "replacement": "Use security.AccountsBinding from github.com/gorazana/core/contracts/security; rename the manifest capability the same way (range ^1).",
+      "guide": "docs/guide/upgrade-v0.9.0.md#security-ports",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-landlord-permission-catalogue",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "LandlordPermissionCatalogue",
+      "change": "./contracts.LandlordPermissionCatalogue: removed",
+      "replacement": "Use security.Catalogue (Sync, Prune) bound at security.CatalogueBinding; core syncs declarations with authz.SyncCatalogues.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#gate-abilities-and-open-mode",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-max-identity-id",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "MaxIdentityID",
+      "change": "./contracts.MaxIdentityID: removed",
+      "replacement": "Deleted; the identity provider returns the actor kind (scope.Actor.Kind).",
+      "guide": "docs/guide/upgrade-v0.9.0.md#security-ports",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-member-account",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "MemberAccount",
+      "change": "./contracts.MemberAccount: removed",
+      "replacement": "Moved to github.com/gorazana/defender/contracts under Defender's own name; import it from there.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-contracts",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-member-account-active",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "MemberAccountActive",
+      "change": "./contracts.MemberAccountActive: removed",
+      "replacement": "Moved to github.com/gorazana/defender/contracts under Defender's own name; import it from there.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-contracts",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-member-account-inactive",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "MemberAccountInactive",
+      "change": "./contracts.MemberAccountInactive: removed",
+      "replacement": "Moved to github.com/gorazana/defender/contracts under Defender's own name; import it from there.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-contracts",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-member-account-invited",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "MemberAccountInvited",
+      "change": "./contracts.MemberAccountInvited: removed",
+      "replacement": "Moved to github.com/gorazana/defender/contracts under Defender's own name; import it from there.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-contracts",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-member-account-link-permission",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "MemberAccountLinkPermission",
+      "change": "./contracts.MemberAccountLinkPermission: removed",
+      "replacement": "Moved to github.com/gorazana/defender/contracts under Defender's own name; import it from there.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-contracts",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-member-accounts",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "MemberAccounts",
+      "change": "./contracts.MemberAccounts: removed",
+      "replacement": "Moved to github.com/gorazana/defender/contracts under Defender's own name; import it from there.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-contracts",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-member-accounts-binding",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "MemberAccountsBinding",
+      "change": "./contracts.MemberAccountsBinding: removed",
+      "replacement": "Moved to github.com/gorazana/defender/contracts under Defender's own name; import it from there.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-contracts",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-member-accounts-permission",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "MemberAccountsPermission",
+      "change": "./contracts.MemberAccountsPermission: removed",
+      "replacement": "Moved to github.com/gorazana/defender/contracts under Defender's own name; import it from there.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-contracts",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-member-email-taken-error",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "MemberEmailTakenError",
+      "change": "./contracts.MemberEmailTakenError: removed",
+      "replacement": "Moved to github.com/gorazana/defender/contracts under Defender's own name; import it from there.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-contracts",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-member-invitation",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "MemberInvitation",
+      "change": "./contracts.MemberInvitation: removed",
+      "replacement": "Moved to github.com/gorazana/defender/contracts under Defender's own name; import it from there.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-contracts",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-member-invite",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "MemberInvite",
+      "change": "./contracts.MemberInvite: removed",
+      "replacement": "Moved to github.com/gorazana/defender/contracts under Defender's own name; import it from there.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-contracts",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-member-role",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "MemberRole",
+      "change": "./contracts.MemberRole: removed",
+      "replacement": "Moved to github.com/gorazana/defender/contracts under Defender's own name; import it from there.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-contracts",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-normalise-role-keys",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "NormaliseRoleKeys",
+      "change": "./contracts.NormaliseRoleKeys: removed",
+      "replacement": "Moved to github.com/gorazana/defender/contracts under Defender's own name; import it from there.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-contracts",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-parse-role-keys",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "ParseRoleKeys",
+      "change": "./contracts.ParseRoleKeys: removed",
+      "replacement": "Moved to github.com/gorazana/defender/contracts under Defender's own name; import it from there.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-contracts",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-permission-batch",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "PermissionBatch",
+      "change": "./contracts.PermissionBatch: removed",
+      "replacement": "Deleted; a consumer that needs many accounts per call declares its own port.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-contracts",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-permission-checker",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "PermissionChecker",
+      "change": "./contracts.PermissionChecker: removed",
+      "replacement": "Use security.Permissions: Allows(ctx, permission) with the actor in scope, or authz.Allows.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#security-ports",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-permission-checker-binding",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "PermissionCheckerBinding",
+      "change": "./contracts.PermissionCheckerBinding: removed",
+      "replacement": "Use security.PermissionsBinding from github.com/gorazana/core/contracts/security; rename the manifest capability the same way (range ^1).",
+      "guide": "docs/guide/upgrade-v0.9.0.md#security-ports",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-permission-directory",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "PermissionDirectory",
+      "change": "./contracts.PermissionDirectory: removed",
+      "replacement": "Moved to github.com/gorazana/defender/contracts under Defender's own name; import it from there.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-contracts",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-permission-directory-binding",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "PermissionDirectoryBinding",
+      "change": "./contracts.PermissionDirectoryBinding: removed",
+      "replacement": "Moved to github.com/gorazana/defender/contracts under Defender's own name; import it from there.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-contracts",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-permission-prune",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "PermissionPrune",
+      "change": "./contracts.PermissionPrune: removed",
+      "replacement": "Use security.Pruned; Grants replaces RoleGrants and UserGrants.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#permission-pruning",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-ssopolicy",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "SSOPolicy",
+      "change": "./contracts.SSOPolicy: removed",
+      "replacement": "Moved to github.com/gorazana/defender/contracts under Defender's own name; import it from there.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-contracts",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-service-identity-base",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "ServiceIdentityBase",
+      "change": "./contracts.ServiceIdentityBase: removed",
+      "replacement": "Deleted; the identity provider returns the actor kind (scope.Actor.Kind).",
+      "guide": "docs/guide/upgrade-v0.9.0.md#security-ports",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-sign-in-option",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "SignInOption",
+      "change": "./contracts.SignInOption: removed",
+      "replacement": "Moved to github.com/gorazana/defender/contracts under Defender's own name; import it from there.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-contracts",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-sign-in-options",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "SignInOptions",
+      "change": "./contracts.SignInOptions: removed",
+      "replacement": "Moved to github.com/gorazana/defender/contracts under Defender's own name; import it from there.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-contracts",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-sign-in-options-binding",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "SignInOptionsBinding",
+      "change": "./contracts.SignInOptionsBinding: removed",
+      "replacement": "Moved to github.com/gorazana/defender/contracts under Defender's own name; import it from there.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-contracts",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-support-identity-base",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "SupportIdentityBase",
+      "change": "./contracts.SupportIdentityBase: removed",
+      "replacement": "Deleted; the identity provider returns the actor kind (scope.Actor.Kind).",
+      "guide": "docs/guide/upgrade-v0.9.0.md#security-ports",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-tenant-accounts",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "TenantAccounts",
+      "change": "./contracts.TenantAccounts: removed",
+      "replacement": "Use security.Accounts.Invite with security.Invitation{Owner: true} in the tenant's entered scope; errs.Conflict, errs.Invalid and errs.Unsupported replace the sentinel errors. Owner password reset is the provider's own flow.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#accounts-and-the-tenant-owner",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-tenant-accounts-binding",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "TenantAccountsBinding",
+      "change": "./contracts.TenantAccountsBinding: removed",
+      "replacement": "Use security.AccountsBinding from github.com/gorazana/core/contracts/security; rename the manifest capability the same way (range ^1).",
+      "guide": "docs/guide/upgrade-v0.9.0.md#security-ports",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-tenant-owner-input",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "TenantOwnerInput",
+      "change": "./contracts.TenantOwnerInput: removed",
+      "replacement": "Use security.Accounts.Invite with security.Invitation{Owner: true} in the tenant's entered scope; errs.Conflict, errs.Invalid and errs.Unsupported replace the sentinel errors. Owner password reset is the provider's own flow.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#accounts-and-the-tenant-owner",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-tenant-owner-invitations",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "TenantOwnerInvitations",
+      "change": "./contracts.TenantOwnerInvitations: removed",
+      "replacement": "Use security.Accounts.Invite with security.Invitation{Owner: true} in the tenant's entered scope; errs.Conflict, errs.Invalid and errs.Unsupported replace the sentinel errors. Owner password reset is the provider's own flow.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#accounts-and-the-tenant-owner",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-tenant-owner-summary",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "TenantOwnerSummary",
+      "change": "./contracts.TenantOwnerSummary: removed",
+      "replacement": "Use security.Accounts.Invite with security.Invitation{Owner: true} in the tenant's entered scope; errs.Conflict, errs.Invalid and errs.Unsupported replace the sentinel errors. Owner password reset is the provider's own flow.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#accounts-and-the-tenant-owner",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-tenant-permission-installer",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "TenantPermissionInstaller",
+      "change": "./contracts.TenantPermissionInstaller: removed",
+      "replacement": "Use security.Catalogue (Sync, Prune) bound at security.CatalogueBinding; core syncs declarations with authz.SyncCatalogues.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#gate-abilities-and-open-mode",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-tenant-permissions-binding",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "TenantPermissionsBinding",
+      "change": "./contracts.TenantPermissionsBinding: removed",
+      "replacement": "Use security.CatalogueBinding from github.com/gorazana/core/contracts/security; rename the manifest capability the same way (range ^1).",
+      "guide": "docs/guide/upgrade-v0.9.0.md#security-ports",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-tenant-transaction-permission-checker",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "TenantTransactionPermissionChecker",
+      "change": "./contracts.TenantTransactionPermissionChecker: removed",
+      "replacement": "Deleted; a consumer that needs many accounts per call declares its own port.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-contracts",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-verified-external-identity",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "VerifiedExternalIdentity",
+      "change": "./contracts.VerifiedExternalIdentity: removed",
+      "replacement": "Moved to github.com/gorazana/defender/contracts under Defender's own name; import it from there.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-contracts",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-http-landlord-user-id",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/http",
+      "symbol": "LandlordUserID",
+      "change": "./http.LandlordUserID: removed",
+      "replacement": "Read scope.From(ctx).Actor; installation-only is scope.From(ctx).Tenant == 0.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#identity-in-the-request",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-http-user-id",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/http",
+      "symbol": "UserID",
+      "change": "./http.UserID: removed",
+      "replacement": "Read scope.From(ctx).Actor; installation-only is scope.From(ctx).Tenant == 0.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#identity-in-the-request",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-module-core-version",
+      "kind": "manual",
+      "package": "github.com/gorazana/core/module",
+      "symbol": "CoreVersion",
+      "change": "./module.CoreVersion: value changed from \"0.8.1\" to \"0.9.0\"",
+      "replacement": "Packages of this release require core ^0.9.0.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#security-ports",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-testbench-standins-identity",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/testbench/standins",
+      "symbol": "Identity",
+      "change": "./testbench/standins.Identity: removed",
+      "replacement": "The bench binds the security fakes (standins.Bench).",
+      "guide": "docs/guide/upgrade-v0.9.0.md#tests",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-testbench-standins-new-identity",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/testbench/standins",
+      "symbol": "NewIdentity",
+      "change": "./testbench/standins.NewIdentity: removed",
+      "replacement": "The bench binds the security fakes (standins.Bench).",
+      "guide": "docs/guide/upgrade-v0.9.0.md#tests",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-testing-fakes-app",
+      "kind": "manual",
+      "package": "github.com/gorazana/core/testing/fakes",
+      "symbol": "App",
+      "change": "./testing/fakes.App: changed from func(testing.TB) github.com/goravel/framework/contracts/foundation.Application to func(testing.TB, ...Option) github.com/goravel/framework/contracts/foundation.Application",
+      "replacement": "Pass fakes.Open() for open mode; the default binds the security fake.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#tests",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-remove-support-qr",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/support/qr",
+      "symbol": "*",
+      "change": "package github.com/gorazana/core/support/qr: removed",
+      "replacement": "Moved to github.com/gorazana/defender (support/qr).",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-contracts",
+      "step": 14
+    }
+  ]
+}

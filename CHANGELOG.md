@@ -1,5 +1,134 @@
 # Changelog
 
+## v0.9.0 (unreleased)
+
+Steps 14 and 15 ship together as core v0.9.0 (ADR-23). Step 14 makes the four
+security ports in `contracts/security` (`Identity`, `Permissions`, `Catalogue`,
+`Accounts`, with `fake` and `contracttest`) the only security contracts. The
+[migration guide](docs/guide/upgrade-v0.9.0.md) covers every change below and
+the [release rule table](internal/upgradepkg/rules/v0.9.0.json) records each
+exact API change.
+
+### Added
+
+- `contracts/security`: `Identity`, `Request`, `Permissions` (with `Where`),
+  `Catalogue` (`Sync`, `Prune`), `Accounts` (`Find`, `ByEmail`, `Invite`),
+  `Pruned`, `Account`, `Invitation` and the binding names `security.identity`,
+  `security.permissions`, `security.catalogue`, `security.accounts`; an
+  in-memory fake and one contract suite per port.
+- `authz.Register`, `authz.Require`, `authz.Allows`, `authz.SyncCatalogues`
+  and open mode (`core.security.open`, `core.security.incomplete`,
+  `core.security.open_refused`).
+- The `core.identity` pipeline stage; `testing/fakes.Open()` and
+  `fakes.Security(app)`.
+
+### Breaking
+
+- ./authz.LandlordPermissionNames: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#gate-abilities-and-open-mode).
+- ./authz.PrunablePermissions: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#permission-pruning).
+- ./authz.PrunePermissions: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#permission-pruning).
+- ./authz.RegisterPermissions: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#gate-abilities-and-open-mode).
+- ./authz.SeedPermissions: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#gate-abilities-and-open-mode).
+- ./authz.ValidPermissionName: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#gate-abilities-and-open-mode).
+- ./console/moduletools/purge.Permissions.Prunable: changed from func(context.Context, string) (github.com/gorazana/core/contracts.PermissionPrune, error) to func(context.Context, string) (github.com/gorazana/core/contracts/security.Pruned, error). [Migration guide](docs/guide/upgrade-v0.9.0.md#permission-pruning).
+- ./console/moduletools/purge.Permissions.Prune: changed from func(context.Context, string) (github.com/gorazana/core/contracts.PermissionPrune, error) to func(context.Context, string) (github.com/gorazana/core/contracts/security.Pruned, error). [Migration guide](docs/guide/upgrade-v0.9.0.md#permission-pruning).
+- ./contracts.APIIdentityBase: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#security-ports).
+- ./contracts.AccountPersonLink: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#moved-contracts).
+- ./contracts.AccountPersonLinks: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#moved-contracts).
+- ./contracts.AccountPersonLinksBinding: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#moved-contracts).
+- ./contracts.AllowsEach: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#moved-contracts).
+- ./contracts.AutoAccount: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#moved-contracts).
+- ./contracts.AutoAccountKeys: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#moved-contracts).
+- ./contracts.AutoAccountResult: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#moved-contracts).
+- ./contracts.CurrentIdentity: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#security-ports).
+- ./contracts.CurrentIdentityBinding: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#security-ports).
+- ./contracts.ErrExternalIdentity: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#moved-contracts).
+- ./contracts.ErrInvalidTenantOwner: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#accounts-and-the-tenant-owner).
+- ./contracts.ErrLandlordAccountNotFound: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#accounts-and-the-tenant-owner).
+- ./contracts.ErrMemberAccountLinked: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#moved-contracts).
+- ./contracts.ErrMemberEmailTaken: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#moved-contracts).
+- ./contracts.ErrMemberInviteConflict: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#moved-contracts).
+- ./contracts.ErrMemberInviteForbidden: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#moved-contracts).
+- ./contracts.ErrMemberInviteInvalid: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#moved-contracts).
+- ./contracts.ErrMemberLinksUnavailable: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#moved-contracts).
+- ./contracts.ErrMemberPersonLinked: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#moved-contracts).
+- ./contracts.ErrMemberPersonMissing: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#moved-contracts).
+- ./contracts.ErrPermissionOutsideCatalogue: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#gate-abilities-and-open-mode).
+- ./contracts.ErrSSORequired: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#moved-contracts).
+- ./contracts.ErrTenantOwnerExists: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#accounts-and-the-tenant-owner).
+- ./contracts.ErrTenantOwnerInvitationLimited: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#accounts-and-the-tenant-owner).
+- ./contracts.ErrTenantOwnerMissing: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#accounts-and-the-tenant-owner).
+- ./contracts.ExternalAccount: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#moved-contracts).
+- ./contracts.ExternalIdentities: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#moved-contracts).
+- ./contracts.ExternalIdentitiesBinding: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#moved-contracts).
+- ./contracts.ExternalLink: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#moved-contracts).
+- ./contracts.ExternalProviderPolicy: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#moved-contracts).
+- ./contracts.ExternalRole: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#moved-contracts).
+- ./contracts.ExternalSignIn: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#moved-contracts).
+- ./contracts.HumanIdentityMax: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#security-ports).
+- ./contracts.IdentityHuman: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#security-ports).
+- ./contracts.IdentityKind: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#security-ports).
+- ./contracts.IdentityKindOf: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#security-ports).
+- ./contracts.IdentityService: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#security-ports).
+- ./contracts.IdentitySupport: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#security-ports).
+- ./contracts.IdentityUnknown: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#security-ports).
+- ./contracts.InviteAutomatically: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#moved-contracts).
+- ./contracts.IsAPIIdentity: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#security-ports).
+- ./contracts.IsNeutralBinding: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#moved-contracts).
+- ./contracts.IsSecurityBinding: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#moved-contracts).
+- ./contracts.IsServiceIdentity: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#security-ports).
+- ./contracts.IsSupportIdentity: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#security-ports).
+- ./contracts.LandlordAccount: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#accounts-and-the-tenant-owner).
+- ./contracts.LandlordAccountDirectory: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#accounts-and-the-tenant-owner).
+- ./contracts.LandlordAccounts: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#accounts-and-the-tenant-owner).
+- ./contracts.LandlordAccountsBinding: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#security-ports).
+- ./contracts.LandlordPermissionCatalogue: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#gate-abilities-and-open-mode).
+- ./contracts.MaxIdentityID: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#security-ports).
+- ./contracts.MemberAccount: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#moved-contracts).
+- ./contracts.MemberAccountActive: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#moved-contracts).
+- ./contracts.MemberAccountInactive: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#moved-contracts).
+- ./contracts.MemberAccountInvited: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#moved-contracts).
+- ./contracts.MemberAccountLinkPermission: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#moved-contracts).
+- ./contracts.MemberAccounts: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#moved-contracts).
+- ./contracts.MemberAccountsBinding: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#moved-contracts).
+- ./contracts.MemberAccountsPermission: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#moved-contracts).
+- ./contracts.MemberEmailTakenError: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#moved-contracts).
+- ./contracts.MemberInvitation: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#moved-contracts).
+- ./contracts.MemberInvite: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#moved-contracts).
+- ./contracts.MemberRole: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#moved-contracts).
+- ./contracts.NormaliseRoleKeys: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#moved-contracts).
+- ./contracts.ParseRoleKeys: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#moved-contracts).
+- ./contracts.PermissionBatch: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#moved-contracts).
+- ./contracts.PermissionChecker: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#security-ports).
+- ./contracts.PermissionCheckerBinding: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#security-ports).
+- ./contracts.PermissionDirectory: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#moved-contracts).
+- ./contracts.PermissionDirectoryBinding: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#moved-contracts).
+- ./contracts.PermissionPrune: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#permission-pruning).
+- ./contracts.SSOPolicy: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#moved-contracts).
+- ./contracts.ServiceIdentityBase: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#security-ports).
+- ./contracts.SignInOption: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#moved-contracts).
+- ./contracts.SignInOptions: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#moved-contracts).
+- ./contracts.SignInOptionsBinding: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#moved-contracts).
+- ./contracts.SupportIdentityBase: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#security-ports).
+- ./contracts.TenantAccounts: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#accounts-and-the-tenant-owner).
+- ./contracts.TenantAccountsBinding: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#security-ports).
+- ./contracts.TenantOwnerInput: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#accounts-and-the-tenant-owner).
+- ./contracts.TenantOwnerInvitations: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#accounts-and-the-tenant-owner).
+- ./contracts.TenantOwnerSummary: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#accounts-and-the-tenant-owner).
+- ./contracts.TenantPermissionInstaller: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#gate-abilities-and-open-mode).
+- ./contracts.TenantPermissionsBinding: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#security-ports).
+- ./contracts.TenantTransactionPermissionChecker: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#moved-contracts).
+- ./contracts.VerifiedExternalIdentity: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#moved-contracts).
+- ./http.LandlordUserID: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#identity-in-the-request).
+- ./http.UserID: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#identity-in-the-request).
+- ./module.CoreVersion: value changed from "0.8.1" to "0.9.0". [Migration guide](docs/guide/upgrade-v0.9.0.md#security-ports).
+- ./testbench/standins.Identity: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#tests).
+- ./testbench/standins.NewIdentity: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#tests).
+- ./testing/fakes.App: changed from func(testing.TB) github.com/goravel/framework/contracts/foundation.Application to func(testing.TB, ...Option) github.com/goravel/framework/contracts/foundation.Application. [Migration guide](docs/guide/upgrade-v0.9.0.md#tests).
+- package github.com/gorazana/core/support/qr: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#moved-contracts).
+- The `module:purge` report shows `Grants` instead of role and user grants. [Migration guide](docs/guide/upgrade-v0.9.0.md#permission-pruning).
+- Tenant owners are invited (`security.Invitation{Owner: true}`); no temporary password is returned or reset through core. [Migration guide](docs/guide/upgrade-v0.9.0.md#accounts-and-the-tenant-owner).
+
 ## v0.8.1 (unreleased)
 
 ### Fixed

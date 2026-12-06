@@ -438,6 +438,7 @@ func FlashStatus(github.com/goravel/framework/contracts/http.Context, string)
 func ForbiddenResponse(github.com/goravel/framework/contracts/http.Context, ...github.com/gorazana/core/http.ResponseOptions) github.com/goravel/framework/contracts/http.Response
 func FrontendNotice(github.com/gorazana/core/http.FrontendAssets, bool, func(string)) func() html/template.HTML
 func Humanise(context.Context, string) string
+func Identity(github.com/goravel/framework/contracts/foundation.Application) github.com/goravel/framework/contracts/http.Middleware
 func Initials(string) string
 func InstallFrontendNotice()
 func IsAnonymousFallbackRead(string, string, bool) bool
@@ -446,7 +447,6 @@ func IsProbeRequest(string, string, []string) bool
 func IsSignedEndpointRequest(string, string, []string) bool
 func IsStaticAssetRequest(string, string, []string) bool
 func Labels(context.Context, ...string) map[string]github.com/gorazana/core/http.LabelForms
-func LandlordUserID(context.Context) (uint, error)
 func ListPageSize(github.com/goravel/framework/contracts/http.Context) int
 func LocalPath(string, string) string
 func LocaliseApp(github.com/goravel/framework/contracts/http.Context, github.com/gorazana/core/contracts.WorkspaceApp) github.com/gorazana/core/contracts.WorkspaceApp
@@ -513,7 +513,6 @@ func UnlessAnonymousRead(github.com/goravel/framework/contracts/http.Middleware)
 func UnlessProbe([]string, github.com/goravel/framework/contracts/http.Middleware) github.com/goravel/framework/contracts/http.Middleware
 func UnlessSignedEndpoint([]string, github.com/goravel/framework/contracts/http.Middleware) github.com/goravel/framework/contracts/http.Middleware
 func UnlessStaticAsset([]string, github.com/goravel/framework/contracts/http.Middleware) github.com/goravel/framework/contracts/http.Middleware
-func UserID(context.Context) (uint, error)
 func ValidationMessages(context.Context, map[string]string) github.com/goravel/framework/contracts/validation.Option
 func ValidationResponse(github.com/goravel/framework/contracts/http.Context, ...github.com/gorazana/core/http.ResponseOptions) github.com/goravel/framework/contracts/http.Response
 func WantsJSON(github.com/goravel/framework/contracts/http.Context) bool

@@ -16,11 +16,5 @@
     "path": "contracts/notifications.go",
     "symbol": "Mailer",
     "detail": "interface duplicates Goravel contract methods from github.com/goravel/framework/contracts/mail.Mail"
-  },
-  {
-    "rule": "E-2",
-    "path": "fieldstore/store.go",
-    "symbol": "Cipher",
-    "detail": "interface duplicates Goravel contract methods from github.com/goravel/framework/contracts/crypt.Crypt"
   }
 ]

@@ -1,18 +1,6 @@
 [
   {
     "rule": "B-6",
-    "path": "contracts/access.go",
-    "symbol": "path",
-    "detail": "Go source remains at the contracts root"
-  },
-  {
-    "rule": "B-6",
-    "path": "contracts/access_test.go",
-    "symbol": "path",
-    "detail": "Go source remains at the contracts root"
-  },
-  {
-    "rule": "B-6",
     "path": "contracts/api.go",
     "symbol": "path",
     "detail": "Go source remains at the contracts root"
@@ -31,12 +19,6 @@
   },
   {
     "rule": "B-6",
-    "path": "contracts/availability.go",
-    "symbol": "path",
-    "detail": "Go source remains at the contracts root"
-  },
-  {
-    "rule": "B-6",
     "path": "contracts/backup.go",
     "symbol": "path",
     "detail": "Go source remains at the contracts root"
@@ -44,30 +26,6 @@
   {
     "rule": "B-6",
     "path": "contracts/batch_test.go",
-    "symbol": "path",
-    "detail": "Go source remains at the contracts root"
-  },
-  {
-    "rule": "B-6",
-    "path": "contracts/calendar.go",
-    "symbol": "path",
-    "detail": "Go source remains at the contracts root"
-  },
-  {
-    "rule": "B-6",
-    "path": "contracts/cms.go",
-    "symbol": "path",
-    "detail": "Go source remains at the contracts root"
-  },
-  {
-    "rule": "B-6",
-    "path": "contracts/comments.go",
-    "symbol": "path",
-    "detail": "Go source remains at the contracts root"
-  },
-  {
-    "rule": "B-6",
-    "path": "contracts/comments_test.go",
     "symbol": "path",
     "detail": "Go source remains at the contracts root"
   },
@@ -103,129 +61,9 @@
   },
   {
     "rule": "B-6",
-    "path": "contracts/facts/doc.go",
-    "symbol": "path",
-    "detail": "unapproved contracts subpackage: facts"
-  },
-  {
-    "rule": "B-6",
-    "path": "contracts/facts/rule_facts.go",
-    "symbol": "path",
-    "detail": "unapproved contracts subpackage: facts"
-  },
-  {
-    "rule": "B-6",
     "path": "contracts/files.go",
     "symbol": "path",
     "detail": "Go source remains at the contracts root"
-  },
-  {
-    "rule": "B-6",
-    "path": "contracts/finance/doc.go",
-    "symbol": "path",
-    "detail": "unapproved contracts subpackage: finance"
-  },
-  {
-    "rule": "B-6",
-    "path": "contracts/finance/financetest/doc.go",
-    "symbol": "path",
-    "detail": "unapproved contracts subpackage: finance"
-  },
-  {
-    "rule": "B-6",
-    "path": "contracts/finance/financetest/receivables.go",
-    "symbol": "path",
-    "detail": "unapproved contracts subpackage: finance"
-  },
-  {
-    "rule": "B-6",
-    "path": "contracts/finance/financetest/receivables_test.go",
-    "symbol": "path",
-    "detail": "unapproved contracts subpackage: finance"
-  },
-  {
-    "rule": "B-6",
-    "path": "contracts/finance/payments.go",
-    "symbol": "path",
-    "detail": "unapproved contracts subpackage: finance"
-  },
-  {
-    "rule": "B-6",
-    "path": "contracts/finance/posting.go",
-    "symbol": "path",
-    "detail": "unapproved contracts subpackage: finance"
-  },
-  {
-    "rule": "B-6",
-    "path": "contracts/finance/posting_test.go",
-    "symbol": "path",
-    "detail": "unapproved contracts subpackage: finance"
-  },
-  {
-    "rule": "B-6",
-    "path": "contracts/finance/receivables.go",
-    "symbol": "path",
-    "detail": "unapproved contracts subpackage: finance"
-  },
-  {
-    "rule": "B-6",
-    "path": "contracts/help.go",
-    "symbol": "path",
-    "detail": "Go source remains at the contracts root"
-  },
-  {
-    "rule": "B-6",
-    "path": "contracts/help_context_test.go",
-    "symbol": "path",
-    "detail": "Go source remains at the contracts root"
-  },
-  {
-    "rule": "B-6",
-    "path": "contracts/help_test.go",
-    "symbol": "path",
-    "detail": "Go source remains at the contracts root"
-  },
-  {
-    "rule": "B-6",
-    "path": "contracts/hr/doc.go",
-    "symbol": "path",
-    "detail": "unapproved contracts subpackage: hr"
-  },
-  {
-    "rule": "B-6",
-    "path": "contracts/hr/hrtest/doc.go",
-    "symbol": "path",
-    "detail": "unapproved contracts subpackage: hr"
-  },
-  {
-    "rule": "B-6",
-    "path": "contracts/hr/hrtest/hrtest.go",
-    "symbol": "path",
-    "detail": "unapproved contracts subpackage: hr"
-  },
-  {
-    "rule": "B-6",
-    "path": "contracts/hr/hrtest/hrtest_test.go",
-    "symbol": "path",
-    "detail": "unapproved contracts subpackage: hr"
-  },
-  {
-    "rule": "B-6",
-    "path": "contracts/hr/payroll_rules.go",
-    "symbol": "path",
-    "detail": "unapproved contracts subpackage: hr"
-  },
-  {
-    "rule": "B-6",
-    "path": "contracts/hr/payroll_vouchers.go",
-    "symbol": "path",
-    "detail": "unapproved contracts subpackage: hr"
-  },
-  {
-    "rule": "B-6",
-    "path": "contracts/hr/people.go",
-    "symbol": "path",
-    "detail": "unapproved contracts subpackage: hr"
   },
   {
     "rule": "B-6",
@@ -236,12 +74,6 @@
   {
     "rule": "B-6",
     "path": "contracts/jobs.go",
-    "symbol": "path",
-    "detail": "Go source remains at the contracts root"
-  },
-  {
-    "rule": "B-6",
-    "path": "contracts/labels_test.go",
     "symbol": "path",
     "detail": "Go source remains at the contracts root"
   },
@@ -259,19 +91,7 @@
   },
   {
     "rule": "B-6",
-    "path": "contracts/member_accounts_test.go",
-    "symbol": "path",
-    "detail": "Go source remains at the contracts root"
-  },
-  {
-    "rule": "B-6",
     "path": "contracts/messages.go",
-    "symbol": "path",
-    "detail": "Go source remains at the contracts root"
-  },
-  {
-    "rule": "B-6",
-    "path": "contracts/neutral.go",
     "symbol": "path",
     "detail": "Go source remains at the contracts root"
   },
@@ -289,43 +109,7 @@
   },
   {
     "rule": "B-6",
-    "path": "contracts/pipelines/doc.go",
-    "symbol": "path",
-    "detail": "unapproved contracts subpackage: pipelines"
-  },
-  {
-    "rule": "B-6",
-    "path": "contracts/pipelines/pipelinestest/doc.go",
-    "symbol": "path",
-    "detail": "unapproved contracts subpackage: pipelines"
-  },
-  {
-    "rule": "B-6",
-    "path": "contracts/pipelines/pipelinestest/pipelinestest.go",
-    "symbol": "path",
-    "detail": "unapproved contracts subpackage: pipelines"
-  },
-  {
-    "rule": "B-6",
-    "path": "contracts/pipelines/pipelinestest/pipelinestest_test.go",
-    "symbol": "path",
-    "detail": "unapproved contracts subpackage: pipelines"
-  },
-  {
-    "rule": "B-6",
-    "path": "contracts/pipelines/targets.go",
-    "symbol": "path",
-    "detail": "unapproved contracts subpackage: pipelines"
-  },
-  {
-    "rule": "B-6",
     "path": "contracts/privacy.go",
-    "symbol": "path",
-    "detail": "Go source remains at the contracts root"
-  },
-  {
-    "rule": "B-6",
-    "path": "contracts/purge.go",
     "symbol": "path",
     "detail": "Go source remains at the contracts root"
   },
@@ -343,12 +127,6 @@
   },
   {
     "rule": "B-6",
-    "path": "contracts/reports.go",
-    "symbol": "path",
-    "detail": "Go source remains at the contracts root"
-  },
-  {
-    "rule": "B-6",
     "path": "contracts/retained_tables.go",
     "symbol": "path",
     "detail": "Go source remains at the contracts root"
@@ -358,48 +136,6 @@
     "path": "contracts/search.go",
     "symbol": "path",
     "detail": "Go source remains at the contracts root"
-  },
-  {
-    "rule": "B-6",
-    "path": "contracts/security_bindings_test.go",
-    "symbol": "path",
-    "detail": "Go source remains at the contracts root"
-  },
-  {
-    "rule": "B-6",
-    "path": "contracts/services/doc.go",
-    "symbol": "path",
-    "detail": "unapproved contracts subpackage: services"
-  },
-  {
-    "rule": "B-6",
-    "path": "contracts/services/fees.go",
-    "symbol": "path",
-    "detail": "unapproved contracts subpackage: services"
-  },
-  {
-    "rule": "B-6",
-    "path": "contracts/services/participants.go",
-    "symbol": "path",
-    "detail": "unapproved contracts subpackage: services"
-  },
-  {
-    "rule": "B-6",
-    "path": "contracts/services/servicestest/doc.go",
-    "symbol": "path",
-    "detail": "unapproved contracts subpackage: services"
-  },
-  {
-    "rule": "B-6",
-    "path": "contracts/services/servicestest/servicestest.go",
-    "symbol": "path",
-    "detail": "unapproved contracts subpackage: services"
-  },
-  {
-    "rule": "B-6",
-    "path": "contracts/services/servicestest/servicestest_test.go",
-    "symbol": "path",
-    "detail": "unapproved contracts subpackage: services"
   },
   {
     "rule": "B-6",
@@ -415,85 +151,7 @@
   },
   {
     "rule": "B-6",
-    "path": "contracts/teaching/cohorts.go",
-    "symbol": "path",
-    "detail": "unapproved contracts subpackage: teaching"
-  },
-  {
-    "rule": "B-6",
-    "path": "contracts/teaching/curriculum.go",
-    "symbol": "path",
-    "detail": "unapproved contracts subpackage: teaching"
-  },
-  {
-    "rule": "B-6",
-    "path": "contracts/teaching/doc.go",
-    "symbol": "path",
-    "detail": "unapproved contracts subpackage: teaching"
-  },
-  {
-    "rule": "B-6",
-    "path": "contracts/teaching/marks.go",
-    "symbol": "path",
-    "detail": "unapproved contracts subpackage: teaching"
-  },
-  {
-    "rule": "B-6",
-    "path": "contracts/teaching/results.go",
-    "symbol": "path",
-    "detail": "unapproved contracts subpackage: teaching"
-  },
-  {
-    "rule": "B-6",
-    "path": "contracts/teaching/teachingtest/cohorts.go",
-    "symbol": "path",
-    "detail": "unapproved contracts subpackage: teaching"
-  },
-  {
-    "rule": "B-6",
-    "path": "contracts/teaching/teachingtest/conflict_test.go",
-    "symbol": "path",
-    "detail": "unapproved contracts subpackage: teaching"
-  },
-  {
-    "rule": "B-6",
-    "path": "contracts/teaching/teachingtest/contracts_test.go",
-    "symbol": "path",
-    "detail": "unapproved contracts subpackage: teaching"
-  },
-  {
-    "rule": "B-6",
-    "path": "contracts/teaching/teachingtest/curriculum.go",
-    "symbol": "path",
-    "detail": "unapproved contracts subpackage: teaching"
-  },
-  {
-    "rule": "B-6",
-    "path": "contracts/teaching/teachingtest/doc.go",
-    "symbol": "path",
-    "detail": "unapproved contracts subpackage: teaching"
-  },
-  {
-    "rule": "B-6",
-    "path": "contracts/teaching/teachingtest/marks.go",
-    "symbol": "path",
-    "detail": "unapproved contracts subpackage: teaching"
-  },
-  {
-    "rule": "B-6",
-    "path": "contracts/teaching/teachingtest/results.go",
-    "symbol": "path",
-    "detail": "unapproved contracts subpackage: teaching"
-  },
-  {
-    "rule": "B-6",
     "path": "contracts/tenancy.go",
-    "symbol": "path",
-    "detail": "Go source remains at the contracts root"
-  },
-  {
-    "rule": "B-6",
-    "path": "contracts/workflow.go",
     "symbol": "path",
     "detail": "Go source remains at the contracts root"
   },

@@ -1,11 +1,36 @@
 package github.com/gorazana/core/contracts/security
+const AccountsBinding untyped string = "security.accounts"
+const CatalogueBinding untyped string = "security.catalogue"
 const Everywhere github.com/gorazana/core/contracts/security.Availability = 2
+const IdentityBinding untyped string = "security.identity"
 const InstallationOnly github.com/gorazana/core/contracts/security.Availability = 1
+const PermissionsBinding untyped string = "security.permissions"
 const TenantOnly github.com/gorazana/core/contracts/security.Availability = 0
+field Account.Active bool
+field Account.Email string
+field Account.ID github.com/gorazana/core/kernel/scope.ActorID
+field Account.Name string
+field Invitation.Email string
+field Invitation.Grant []string
+field Invitation.Name string
+field Invitation.Owner bool
 field Permission.Available github.com/gorazana/core/contracts/security.Availability
 field Permission.Label string
 field Permission.Name string
+field Pruned.Grants int64
+field Pruned.Permissions int64
+field-order Account: ID, Name, Email, Active
+field-order Invitation: Name, Email, Grant, Owner
 field-order Permission: Name, Label, Available
+field-order Pruned: Permissions, Grants
+type Account struct
+type Accounts interface{ByEmail(ctx context.Context, email string) (github.com/gorazana/core/contracts/security.Account, bool, error); Find(ctx context.Context, ids ...github.com/gorazana/core/kernel/scope.ActorID) (map[github.com/gorazana/core/kernel/scope.ActorID]github.com/gorazana/core/contracts/security.Account, error); Invite(ctx context.Context, inv github.com/gorazana/core/contracts/security.Invitation) (github.com/gorazana/core/kernel/scope.ActorID, error)}
 type Availability uint8
+type Catalogue interface{Prune(ctx context.Context, module string, keep []string, apply bool) (github.com/gorazana/core/contracts/security.Pruned, error); Sync(ctx context.Context, module string, declared []github.com/gorazana/core/contracts/security.Permission) (added int, err error)}
+type Identity interface{Authenticate(ctx context.Context, req github.com/gorazana/core/contracts/security.Request) (github.com/gorazana/core/kernel/scope.Actor, error)}
+type Invitation struct
 type Permission struct
+type Permissions interface{Allows(ctx context.Context, permission string, subject ...github.com/gorazana/core/kernel/subject.Ref) (bool, error); AllowsEach(ctx context.Context, permissions []string) (map[string]bool, error); Where(ctx context.Context, permission string) (units []string, all bool, err error)}
+type Pruned struct
+type Request interface{Cookie(name string) string; Header(name string) string; Host() string; Session(key string) string}
 var Declarations *github.com/gorazana/core/kernel/extension.Point[github.com/gorazana/core/contracts/security.Permission]

@@ -1,32 +1,8 @@
 [
   {
     "rule": "E-4",
-    "path": "console/demo_seed.go",
-    "symbol": "DemoSeed",
-    "detail": "Artisan command is not registered through console.Commands"
-  },
-  {
-    "rule": "E-4",
-    "path": "console/dev.go",
-    "symbol": "Dev",
-    "detail": "Artisan command is not registered through console.Commands"
-  },
-  {
-    "rule": "E-4",
-    "path": "console/make_module.go",
-    "symbol": "MakeModule",
-    "detail": "Artisan command is not registered through console.Commands"
-  },
-  {
-    "rule": "E-4",
     "path": "console/module_catalogue.go",
     "symbol": "moduleCatalogueCommand",
-    "detail": "Artisan command is not registered through console.Commands"
-  },
-  {
-    "rule": "E-4",
-    "path": "console/module_describe.go",
-    "symbol": "ModuleDescribe",
     "detail": "Artisan command is not registered through console.Commands"
   },
   {
@@ -55,12 +31,6 @@
   },
   {
     "rule": "E-4",
-    "path": "console/module_purge.go",
-    "symbol": "ModulePurge",
-    "detail": "Artisan command is not registered through console.Commands"
-  },
-  {
-    "rule": "E-4",
     "path": "console/module_upgrade.go",
     "symbol": "ModuleDiff",
     "detail": "Artisan command is not registered through console.Commands"
@@ -81,18 +51,6 @@
     "rule": "E-4",
     "path": "console/module_upgrade.go",
     "symbol": "ModuleUpdate",
-    "detail": "Artisan command is not registered through console.Commands"
-  },
-  {
-    "rule": "E-4",
-    "path": "console/routes_generate.go",
-    "symbol": "RoutesGenerate",
-    "detail": "Artisan command is not registered through console.Commands"
-  },
-  {
-    "rule": "E-4",
-    "path": "console/starter_init.go",
-    "symbol": "StarterInit",
     "detail": "Artisan command is not registered through console.Commands"
   }
 ]

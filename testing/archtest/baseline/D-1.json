@@ -133,102 +133,6 @@
   },
   {
     "rule": "D-1",
-    "path": "contracts/access.go",
-    "symbol": "ErrExternalIdentity",
-    "detail": "exported package variable is mutable"
-  },
-  {
-    "rule": "D-1",
-    "path": "contracts/access.go",
-    "symbol": "ErrInvalidTenantOwner",
-    "detail": "exported package variable is mutable"
-  },
-  {
-    "rule": "D-1",
-    "path": "contracts/access.go",
-    "symbol": "ErrLandlordAccountNotFound",
-    "detail": "exported package variable is mutable"
-  },
-  {
-    "rule": "D-1",
-    "path": "contracts/access.go",
-    "symbol": "ErrMemberAccountLinked",
-    "detail": "exported package variable is mutable"
-  },
-  {
-    "rule": "D-1",
-    "path": "contracts/access.go",
-    "symbol": "ErrMemberEmailTaken",
-    "detail": "exported package variable is mutable"
-  },
-  {
-    "rule": "D-1",
-    "path": "contracts/access.go",
-    "symbol": "ErrMemberInviteConflict",
-    "detail": "exported package variable is mutable"
-  },
-  {
-    "rule": "D-1",
-    "path": "contracts/access.go",
-    "symbol": "ErrMemberInviteForbidden",
-    "detail": "exported package variable is mutable"
-  },
-  {
-    "rule": "D-1",
-    "path": "contracts/access.go",
-    "symbol": "ErrMemberInviteInvalid",
-    "detail": "exported package variable is mutable"
-  },
-  {
-    "rule": "D-1",
-    "path": "contracts/access.go",
-    "symbol": "ErrMemberLinksUnavailable",
-    "detail": "exported package variable is mutable"
-  },
-  {
-    "rule": "D-1",
-    "path": "contracts/access.go",
-    "symbol": "ErrMemberPersonLinked",
-    "detail": "exported package variable is mutable"
-  },
-  {
-    "rule": "D-1",
-    "path": "contracts/access.go",
-    "symbol": "ErrMemberPersonMissing",
-    "detail": "exported package variable is mutable"
-  },
-  {
-    "rule": "D-1",
-    "path": "contracts/access.go",
-    "symbol": "ErrPermissionOutsideCatalogue",
-    "detail": "exported package variable is mutable"
-  },
-  {
-    "rule": "D-1",
-    "path": "contracts/access.go",
-    "symbol": "ErrSSORequired",
-    "detail": "exported package variable is mutable"
-  },
-  {
-    "rule": "D-1",
-    "path": "contracts/access.go",
-    "symbol": "ErrTenantOwnerExists",
-    "detail": "exported package variable is mutable"
-  },
-  {
-    "rule": "D-1",
-    "path": "contracts/access.go",
-    "symbol": "ErrTenantOwnerInvitationLimited",
-    "detail": "exported package variable is mutable"
-  },
-  {
-    "rule": "D-1",
-    "path": "contracts/access.go",
-    "symbol": "ErrTenantOwnerMissing",
-    "detail": "exported package variable is mutable"
-  },
-  {
-    "rule": "D-1",
     "path": "contracts/api.go",
     "symbol": "ErrAPIRateLimited",
     "detail": "exported package variable is mutable"
@@ -243,18 +147,6 @@
     "rule": "D-1",
     "path": "contracts/audit.go",
     "symbol": "ErrAuditUnknownType",
-    "detail": "exported package variable is mutable"
-  },
-  {
-    "rule": "D-1",
-    "path": "contracts/availability.go",
-    "symbol": "ErrUnavailable",
-    "detail": "exported package variable is mutable"
-  },
-  {
-    "rule": "D-1",
-    "path": "contracts/comments.go",
-    "symbol": "ErrDiscussionSubject",
     "detail": "exported package variable is mutable"
   },
   {
@@ -345,36 +237,6 @@
     "rule": "D-1",
     "path": "contracts/files.go",
     "symbol": "ErrFileSnapshotDriver",
-    "detail": "exported package variable is mutable"
-  },
-  {
-    "rule": "D-1",
-    "path": "contracts/finance/posting.go",
-    "symbol": "ErrInvalidPosting",
-    "detail": "exported package variable is mutable"
-  },
-  {
-    "rule": "D-1",
-    "path": "contracts/finance/receivables.go",
-    "symbol": "ErrBatchClosed",
-    "detail": "exported package variable is mutable"
-  },
-  {
-    "rule": "D-1",
-    "path": "contracts/finance/receivables.go",
-    "symbol": "ErrInvalidCharge",
-    "detail": "exported package variable is mutable"
-  },
-  {
-    "rule": "D-1",
-    "path": "contracts/finance/receivables.go",
-    "symbol": "ErrSourceConflict",
-    "detail": "exported package variable is mutable"
-  },
-  {
-    "rule": "D-1",
-    "path": "contracts/help.go",
-    "symbol": "ErrHelpCheckUnauthorized",
     "detail": "exported package variable is mutable"
   },
   {
@@ -481,30 +343,6 @@
   },
   {
     "rule": "D-1",
-    "path": "contracts/pipelines/pipelinestest/pipelinestest.go",
-    "symbol": "ErrLostReply",
-    "detail": "exported package variable is mutable"
-  },
-  {
-    "rule": "D-1",
-    "path": "contracts/pipelines/targets.go",
-    "symbol": "ErrDuplicateTarget",
-    "detail": "exported package variable is mutable"
-  },
-  {
-    "rule": "D-1",
-    "path": "contracts/pipelines/targets.go",
-    "symbol": "ErrInvalidTarget",
-    "detail": "exported package variable is mutable"
-  },
-  {
-    "rule": "D-1",
-    "path": "contracts/pipelines/targets.go",
-    "symbol": "ErrUnknownTarget",
-    "detail": "exported package variable is mutable"
-  },
-  {
-    "rule": "D-1",
     "path": "contracts/privacy.go",
     "symbol": "ErrPersonalDataUnsupported",
     "detail": "exported package variable is mutable"
@@ -547,38 +385,8 @@
   },
   {
     "rule": "D-1",
-    "path": "contracts/reports.go",
-    "symbol": "ErrReportAccessDenied",
-    "detail": "exported package variable is mutable"
-  },
-  {
-    "rule": "D-1",
-    "path": "contracts/services/servicestest/servicestest.go",
-    "symbol": "ErrUnknown",
-    "detail": "exported package variable is mutable"
-  },
-  {
-    "rule": "D-1",
     "path": "contracts/settings.go",
     "symbol": "ErrSettingUnknown",
-    "detail": "exported package variable is mutable"
-  },
-  {
-    "rule": "D-1",
-    "path": "contracts/teaching/marks.go",
-    "symbol": "ErrInvalidMark",
-    "detail": "exported package variable is mutable"
-  },
-  {
-    "rule": "D-1",
-    "path": "contracts/teaching/marks.go",
-    "symbol": "ErrMarkSourceConflict",
-    "detail": "exported package variable is mutable"
-  },
-  {
-    "rule": "D-1",
-    "path": "contracts/teaching/results.go",
-    "symbol": "ErrPublishedBatchLimit",
     "detail": "exported package variable is mutable"
   },
   {
@@ -607,24 +415,6 @@
   },
   {
     "rule": "D-1",
-    "path": "contracts/workflow.go",
-    "symbol": "ErrWorkflowConflict",
-    "detail": "exported package variable is mutable"
-  },
-  {
-    "rule": "D-1",
-    "path": "contracts/workflow.go",
-    "symbol": "ErrWorkflowDenied",
-    "detail": "exported package variable is mutable"
-  },
-  {
-    "rule": "D-1",
-    "path": "contracts/workflow.go",
-    "symbol": "ErrWorkflowUnknown",
-    "detail": "exported package variable is mutable"
-  },
-  {
-    "rule": "D-1",
     "path": "database/availability.go",
     "symbol": "ErrConnectionWait",
     "detail": "exported package variable is mutable"
@@ -645,24 +435,6 @@
     "rule": "D-1",
     "path": "domain/regional.go",
     "symbol": "DateFormats",
-    "detail": "exported package variable is mutable"
-  },
-  {
-    "rule": "D-1",
-    "path": "fieldstore/store.go",
-    "symbol": "ErrNoForm",
-    "detail": "exported package variable is mutable"
-  },
-  {
-    "rule": "D-1",
-    "path": "fieldstore/store.go",
-    "symbol": "ErrRecordID",
-    "detail": "exported package variable is mutable"
-  },
-  {
-    "rule": "D-1",
-    "path": "fieldstore/store.go",
-    "symbol": "ErrTypeChanged",
     "detail": "exported package variable is mutable"
   },
   {
@@ -721,18 +493,6 @@
   },
   {
     "rule": "D-1",
-    "path": "module/area_registries.go",
-    "symbol": "ErrNoPayrollRules",
-    "detail": "exported package variable is mutable"
-  },
-  {
-    "rule": "D-1",
-    "path": "module/names.go",
-    "symbol": "ReservedNames",
-    "detail": "exported package variable is mutable"
-  },
-  {
-    "rule": "D-1",
     "path": "outbox/sqlite.go",
     "symbol": "ErrInvalidChange",
     "detail": "exported package variable is mutable"
@@ -759,18 +519,6 @@
     "rule": "D-1",
     "path": "support/media/media.go",
     "symbol": "ErrImageTooLarge",
-    "detail": "exported package variable is mutable"
-  },
-  {
-    "rule": "D-1",
-    "path": "support/qr/qr.go",
-    "symbol": "ErrTooLong",
-    "detail": "exported package variable is mutable"
-  },
-  {
-    "rule": "D-1",
-    "path": "support/xlsx/read.go",
-    "symbol": "ErrInvalidWorkbook",
     "detail": "exported package variable is mutable"
   },
   {
@@ -861,24 +609,6 @@
     "rule": "D-1",
     "path": "ui/examples/phone/types.go",
     "symbol": "Field",
-    "detail": "exported package variable is mutable"
-  },
-  {
-    "rule": "D-1",
-    "path": "uihttp/schema.go",
-    "symbol": "ErrBadRequest",
-    "detail": "exported package variable is mutable"
-  },
-  {
-    "rule": "D-1",
-    "path": "uihttp/schema.go",
-    "symbol": "ErrForbidden",
-    "detail": "exported package variable is mutable"
-  },
-  {
-    "rule": "D-1",
-    "path": "uihttp/schema.go",
-    "symbol": "ErrUnavailable",
     "detail": "exported package variable is mutable"
   },
   {

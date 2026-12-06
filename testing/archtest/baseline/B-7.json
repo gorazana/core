@@ -26,12 +26,6 @@
   {
     "rule": "B-7",
     "path": "console/demo_seed.go",
-    "symbol": "*DemoSeed.Handle",
-    "detail": "unit-kind literal word: organisation"
-  },
-  {
-    "rule": "B-7",
-    "path": "console/demo_seed.go",
     "symbol": "demoTenant",
     "detail": "unit-kind literal word: organisation"
   },
@@ -967,48 +961,6 @@
   },
   {
     "rule": "B-7",
-    "path": "contracts/pipelines/targets.go",
-    "symbol": "SubjectOrganisation",
-    "detail": "unit-kind identifier: SubjectOrganisation"
-  },
-  {
-    "rule": "B-7",
-    "path": "contracts/pipelines/targets.go",
-    "symbol": "SubjectOrganisation",
-    "detail": "unit-kind literal word: organisation"
-  },
-  {
-    "rule": "B-7",
-    "path": "contracts/services/participants.go",
-    "symbol": "ParticipantGroupCatalogue",
-    "detail": "unit-kind identifier: teamID"
-  },
-  {
-    "rule": "B-7",
-    "path": "contracts/services/participants.go",
-    "symbol": "ParticipantGroupFact",
-    "detail": "unit-kind identifier: TeamID"
-  },
-  {
-    "rule": "B-7",
-    "path": "contracts/services/servicestest/servicestest.go",
-    "symbol": "SeedParticipants",
-    "detail": "unit-kind literal word: team"
-  },
-  {
-    "rule": "B-7",
-    "path": "contracts/services/servicestest/servicestest.go",
-    "symbol": "SeedParticipants",
-    "detail": "unit-kind literal word: team"
-  },
-  {
-    "rule": "B-7",
-    "path": "contracts/services/servicestest/servicestest.go",
-    "symbol": "SeedParticipants",
-    "detail": "unit-kind literal word: team"
-  },
-  {
-    "rule": "B-7",
     "path": "contracts/settings.go",
     "symbol": "OrganisationCountrySetting",
     "detail": "unit-kind identifier: OrganisationCountrySetting"
@@ -1093,30 +1045,6 @@
   },
   {
     "rule": "B-7",
-    "path": "contracts/workflow.go",
-    "symbol": "AssignOrganisation",
-    "detail": "unit-kind identifier: AssignOrganisation"
-  },
-  {
-    "rule": "B-7",
-    "path": "contracts/workflow.go",
-    "symbol": "AssignOrganisation",
-    "detail": "unit-kind literal word: organisation"
-  },
-  {
-    "rule": "B-7",
-    "path": "contracts/workflow.go",
-    "symbol": "AssignTeam",
-    "detail": "unit-kind identifier: AssignTeam"
-  },
-  {
-    "rule": "B-7",
-    "path": "contracts/workflow.go",
-    "symbol": "AssignTeam",
-    "detail": "unit-kind literal word: team"
-  },
-  {
-    "rule": "B-7",
     "path": "http/app.go",
     "symbol": "CurrentApp",
     "detail": "unit-kind literal word: organisation"
@@ -1126,24 +1054,6 @@
     "path": "internal/appinit/create.go",
     "symbol": "create",
     "detail": "unit-kind literal word: branch"
-  },
-  {
-    "rule": "B-7",
-    "path": "module/area_registries.go",
-    "symbol": "ErrNoPayrollRules",
-    "detail": "unit-kind literal word: organisation"
-  },
-  {
-    "rule": "B-7",
-    "path": "module/area_registries.go",
-    "symbol": "PayrollRulesFor",
-    "detail": "unit-kind identifier: OrganisationProfileBinding"
-  },
-  {
-    "rule": "B-7",
-    "path": "module/area_registries.go",
-    "symbol": "PayrollRulesFor",
-    "detail": "unit-kind identifier: OrganisationProfiles"
   },
   {
     "rule": "B-7",

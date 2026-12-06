@@ -1,8 +1,4 @@
 access.api_permission_catalogue
-access.external_identities
-access.member_accounts
-access.permission_directory
-access.sign_in_options
 api.credentials
 audit.reader
 audit.writer
@@ -12,7 +8,6 @@ binding.paths.v1
 core.http.host_tenant_pages
 core.target
 data.registry
-directory.account_links
 directory.people
 directory.writes
 documentation.registry
@@ -44,11 +39,10 @@ reference.calendars
 reference.data
 search.index
 search.service
-security.current_identity
-security.landlord_accounts
-security.permission_checker
-security.tenant_accounts
-security.tenant_permissions
+security.accounts
+security.catalogue
+security.identity
+security.permissions
 settings.organisation_profile
 settings.reader
 settings.secrets

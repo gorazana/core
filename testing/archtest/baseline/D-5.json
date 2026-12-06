@@ -1,12 +1,6 @@
 [
   {
     "rule": "D-5",
-    "path": "authz/permissions.go",
-    "symbol": "RegisterPermissions",
-    "detail": "panic is outside a boot-only must helper"
-  },
-  {
-    "rule": "D-5",
     "path": "brand/brand.go",
     "symbol": "load",
     "detail": "panic is outside a boot-only must helper"
@@ -15,54 +9,6 @@
     "rule": "D-5",
     "path": "console/moduletools/setup/text.go",
     "symbol": "text",
-    "detail": "panic is outside a boot-only must helper"
-  },
-  {
-    "rule": "D-5",
-    "path": "facades/config_guard.go",
-    "symbol": "*configView.Add",
-    "detail": "panic is outside a boot-only must helper"
-  },
-  {
-    "rule": "D-5",
-    "path": "facades/config_guard.go",
-    "symbol": "*configView.Add",
-    "detail": "panic is outside a boot-only must helper"
-  },
-  {
-    "rule": "D-5",
-    "path": "facades/config_guard.go",
-    "symbol": "*configView.Add",
-    "detail": "panic is outside a boot-only must helper"
-  },
-  {
-    "rule": "D-5",
-    "path": "facades/config_guard.go",
-    "symbol": "GuardConfigWrites",
-    "detail": "panic is outside a boot-only must helper"
-  },
-  {
-    "rule": "D-5",
-    "path": "facades/config_guard.go",
-    "symbol": "configState",
-    "detail": "panic is outside a boot-only must helper"
-  },
-  {
-    "rule": "D-5",
-    "path": "facades/config_guard.go",
-    "symbol": "existingConfigHolder",
-    "detail": "panic is outside a boot-only must helper"
-  },
-  {
-    "rule": "D-5",
-    "path": "facades/config_guard.go",
-    "symbol": "existingConfigHolder",
-    "detail": "panic is outside a boot-only must helper"
-  },
-  {
-    "rule": "D-5",
-    "path": "fieldstore/migration.go",
-    "symbol": "TenantMigration",
     "detail": "panic is outside a boot-only must helper"
   },
   {
@@ -97,72 +43,6 @@
   },
   {
     "rule": "D-5",
-    "path": "module/catalogue.go",
-    "symbol": "*Registry.ObservePermissions",
-    "detail": "panic is outside a boot-only must helper"
-  },
-  {
-    "rule": "D-5",
-    "path": "module/entitlements.go",
-    "symbol": "DescribeModules",
-    "detail": "panic is outside a boot-only must helper"
-  },
-  {
-    "rule": "D-5",
-    "path": "module/internal/exportnames/main.go",
-    "symbol": "main",
-    "detail": "os.Exit is allowed only in cmd"
-  },
-  {
-    "rule": "D-5",
-    "path": "module/named_routes.go",
-    "symbol": "URLWithQuery",
-    "detail": "panic is outside a boot-only must helper"
-  },
-  {
-    "rule": "D-5",
-    "path": "module/named_routes.go",
-    "symbol": "URLWithQuery",
-    "detail": "panic is outside a boot-only must helper"
-  },
-  {
-    "rule": "D-5",
-    "path": "module/ownership.go",
-    "symbol": "*Registry.requireName",
-    "detail": "panic is outside a boot-only must helper"
-  },
-  {
-    "rule": "D-5",
-    "path": "module/registry.go",
-    "symbol": "*Registry.owner",
-    "detail": "panic is outside a boot-only must helper"
-  },
-  {
-    "rule": "D-5",
-    "path": "module/retired.go",
-    "symbol": "*Registry.PurgedTables",
-    "detail": "panic is outside a boot-only must helper"
-  },
-  {
-    "rule": "D-5",
-    "path": "module/retired.go",
-    "symbol": "*Registry.RetiredTables",
-    "detail": "panic is outside a boot-only must helper"
-  },
-  {
-    "rule": "D-5",
-    "path": "routes/web.go",
-    "symbol": "Web",
-    "detail": "panic is outside a boot-only must helper"
-  },
-  {
-    "rule": "D-5",
-    "path": "routes/web.go",
-    "symbol": "Web",
-    "detail": "panic is outside a boot-only must helper"
-  },
-  {
-    "rule": "D-5",
     "path": "ui/examples/cmd/generate/main.go",
     "symbol": "fail",
     "detail": "os.Exit is allowed only in cmd"
@@ -172,11 +52,5 @@
     "path": "ui/examples/cmd/roundtrip/main.go",
     "symbol": "fail",
     "detail": "os.Exit is allowed only in cmd"
-  },
-  {
-    "rule": "D-5",
-    "path": "workspace/providers/routes.go",
-    "symbol": "Routes",
-    "detail": "panic is outside a boot-only must helper"
   }
 ]

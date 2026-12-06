@@ -1,18 +1,6 @@
 [
   {
     "rule": "C-7",
-    "path": "contracts/access.go",
-    "symbol": "PermissionChecker",
-    "detail": "identifier userID must use scope.ActorID"
-  },
-  {
-    "rule": "C-7",
-    "path": "contracts/access.go",
-    "symbol": "TenantTransactionPermissionChecker",
-    "detail": "identifier userID must use scope.ActorID"
-  },
-  {
-    "rule": "C-7",
     "path": "contracts/backup.go",
     "symbol": "TenantBackups",
     "detail": "identifier tenantID must use scope.TenantID"

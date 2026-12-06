@@ -21,8 +21,8 @@ field Options.Leftover bool
 field Options.NoSnapshot bool
 field Options.Production bool
 field Options.PurgeFiles bool
-field Permissions.Prunable func(ctx context.Context, module string) (github.com/gorazana/core/contracts.PermissionPrune, error)
-field Permissions.Prune func(ctx context.Context, module string) (github.com/gorazana/core/contracts.PermissionPrune, error)
+field Permissions.Prunable func(ctx context.Context, module string) (github.com/gorazana/core/contracts/security.Pruned, error)
+field Permissions.Prune func(ctx context.Context, module string) (github.com/gorazana/core/contracts/security.Pruned, error)
 field Target.Dependents []string
 field Target.InstallationMigrations []string
 field Target.InstallationTables []string
