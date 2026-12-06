@@ -79,6 +79,7 @@ core.routes.unknown_name
 core.routes.unknown_owner
 core.scope.tenant_required
 core.security.incomplete
+core.security.invalid_open
 core.security.open_refused
 core.security.unavailable
 core.service.unavailable

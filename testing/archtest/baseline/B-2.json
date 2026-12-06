@@ -31,36 +31,6 @@
   },
   {
     "rule": "B-2",
-    "path": "http/featuretest/browser.go",
-    "symbol": "SeedBrowserTenant",
-    "detail": "foreign binding, permission or route literal: /admin/tenants/%d/owner"
-  },
-  {
-    "rule": "B-2",
-    "path": "http/featuretest/browser.go",
-    "symbol": "SeedBrowserTenant",
-    "detail": "foreign binding, permission or route literal: /admin/users"
-  },
-  {
-    "rule": "B-2",
-    "path": "http/featuretest/client.go",
-    "symbol": "*Client.Login",
-    "detail": "foreign binding, permission or route literal: /login"
-  },
-  {
-    "rule": "B-2",
-    "path": "http/featuretest/client.go",
-    "symbol": "*Client.adoptFixturePassword",
-    "detail": "foreign binding, permission or route literal: /admin/users"
-  },
-  {
-    "rule": "B-2",
-    "path": "http/featuretest/client.go",
-    "symbol": "ChooseOwnPassword",
-    "detail": "foreign binding, permission or route literal: /login"
-  },
-  {
-    "rule": "B-2",
     "path": "http/inertia.go",
     "symbol": "Page",
     "detail": "foreign binding, permission or route literal: access/auth/Login"

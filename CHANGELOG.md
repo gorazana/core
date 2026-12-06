@@ -19,8 +19,10 @@ exact API change.
 - `authz.Register`, `authz.Require`, `authz.Allows`, `authz.SyncCatalogues`
   and open mode (`core.security.open`, `core.security.incomplete`,
   `core.security.open_refused`).
-- The `core.identity` pipeline stage; `testing/fakes.Open()` and
-  `fakes.Security(app)`.
+- The `core.identity` pipeline stage; `testing/fakes.Open()`,
+  `fakes.Security(app)` and `featuretest.SignIn`.
+- `config/core.go` (`capabilities`, `security.open` from `CORE_SECURITY_OPEN`,
+  read strictly: `core.security.invalid_open`); `gorazana upgrade` adds it.
 
 ### Breaking
 
@@ -126,6 +128,11 @@ exact API change.
 - ./testbench/standins.NewIdentity: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#tests).
 - ./testing/fakes.App: changed from func(testing.TB) github.com/goravel/framework/contracts/foundation.Application to func(testing.TB, ...Option) github.com/goravel/framework/contracts/foundation.Application. [Migration guide](docs/guide/upgrade-v0.9.0.md#tests).
 - package github.com/gorazana/core/support/qr: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#moved-contracts).
+- ./http/featuretest.(*Client).Login: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#tests).
+- ./http/featuretest.BrowserLandlordEmail: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#tests).
+- ./http/featuretest.BrowserPassword: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#tests).
+- ./http/featuretest.ChooseOwnPassword: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#tests).
+- ./http/featuretest.SeedBrowserTenant: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#tests).
 - The `module:purge` report shows `Grants` instead of role and user grants. [Migration guide](docs/guide/upgrade-v0.9.0.md#permission-pruning).
 - Tenant owners are invited (`security.Invitation{Owner: true}`); no temporary password is returned or reset through core. [Migration guide](docs/guide/upgrade-v0.9.0.md#accounts-and-the-tenant-owner).
 

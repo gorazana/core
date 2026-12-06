@@ -1,7 +1,5 @@
 package github.com/gorazana/core/http/featuretest
-const BrowserLandlordEmail untyped string = "browser@example.test"
 const BrowserOwnerEmail untyped string = "owner@example.test"
-const BrowserPassword untyped string = "Browser-fixture-only-731!"
 const BrowserTenantHost untyped string = "acme.example.test"
 field Client.Cookies map[string]*net/http.Cookie
 field Client.Headers map[string]string
@@ -12,16 +10,14 @@ field Client.T *testing.T
 field Client.Token string
 field-order Client: T, Router, Host, Cookies, Token, Headers, Last
 func BrowserFixture(*testing.T, func() github.com/goravel/framework/contracts/foundation.ApplicationBuilder, ...func(github.com/goravel/framework/contracts/foundation.ApplicationBuilder) github.com/goravel/framework/contracts/foundation.ApplicationBuilder) github.com/goravel/framework/contracts/foundation.Application
-func ChooseOwnPassword(*testing.T, github.com/goravel/framework/contracts/route.Route, string, string, string, string)
 func ID(any) uint
 func ModuleInstalled(github.com/goravel/framework/contracts/foundation.Application, string) bool
 func New(*testing.T, github.com/goravel/framework/contracts/route.Route, string) *github.com/gorazana/core/http/featuretest.Client
-func SeedBrowserTenant(*testing.T, github.com/goravel/framework/contracts/foundation.Application)
 func ServeBrowserFixture(*testing.T, github.com/goravel/framework/contracts/foundation.Application)
+func SignIn(*github.com/gorazana/core/http/featuretest.Client, github.com/goravel/framework/contracts/foundation.Application, github.com/gorazana/core/kernel/scope.TenantID, github.com/gorazana/core/kernel/scope.ActorID)
 func ViteBuild(*testing.T) bool
 method *Client.AssertMaxQueries(int, func()) github.com/gorazana/core/database.QueryReport
 method *Client.JSON(string, string, any, int) map[string]any
-method *Client.Login(string, string)
 method *Client.Page(string) github.com/gorazana/core/http/inertiatest.Page
 method *Client.Send(string, string, io.Reader, string, string, int) []byte
 method *Client.Status(string, string, string) int

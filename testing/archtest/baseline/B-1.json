@@ -1184,54 +1184,6 @@
   {
     "rule": "B-1",
     "path": "http/featuretest/browser.go",
-    "symbol": "BrowserLandlordEmail",
-    "detail": "module-specific identifier: BrowserLandlordEmail"
-  },
-  {
-    "rule": "B-1",
-    "path": "http/featuretest/browser.go",
-    "symbol": "SeedBrowserTenant",
-    "detail": "module-specific identifier: BrowserLandlordEmail"
-  },
-  {
-    "rule": "B-1",
-    "path": "http/featuretest/browser.go",
-    "symbol": "SeedBrowserTenant",
-    "detail": "module-specific identifier: landlord"
-  },
-  {
-    "rule": "B-1",
-    "path": "http/featuretest/browser.go",
-    "symbol": "SeedBrowserTenant",
-    "detail": "module-specific identifier: landlord"
-  },
-  {
-    "rule": "B-1",
-    "path": "http/featuretest/browser.go",
-    "symbol": "SeedBrowserTenant",
-    "detail": "module-specific identifier: landlord"
-  },
-  {
-    "rule": "B-1",
-    "path": "http/featuretest/browser.go",
-    "symbol": "SeedBrowserTenant",
-    "detail": "module-specific identifier: landlord"
-  },
-  {
-    "rule": "B-1",
-    "path": "http/featuretest/browser.go",
-    "symbol": "SeedBrowserTenant",
-    "detail": "module-specific identifier: landlord"
-  },
-  {
-    "rule": "B-1",
-    "path": "http/featuretest/browser.go",
-    "symbol": "SeedBrowserTenant",
-    "detail": "module-specific literal word: starter"
-  },
-  {
-    "rule": "B-1",
-    "path": "http/featuretest/browser.go",
     "symbol": "ServeBrowserFixture",
     "detail": "module-specific literal word: starter"
   },
