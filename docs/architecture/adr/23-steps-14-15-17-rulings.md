@@ -30,7 +30,7 @@ Lanes: **core** (core repository, all `contracts/*`, `authz`, `database`, `http`
 | R56 | No React outside the kit; module pages are described; behaviour without a kit | 18, 20 | core, defender, tenancy, ui-react |
 | R57 | Facades: one place per owner, Goravel paths, no `app/` folder in the generated application | 21 | core, tooling |
 | R58 | API console: core's built-in developer page; the no-kit behaviour (amends R56) | 18 | core, tooling, defender, tenancy |
-| R59 | Step-14 clarifications from #179: C-2 view accessors, invitations, no-subject `Allows`, test sign-in, `config/core.go`, browser sign-in | 14 | core, tooling, defender, tenancy |
+| R59 | Step-14 clarifications from #179: C-2 view accessors, invitations, no-subject `Allows`, test sign-in, `config/core.go`, browser sign-in; R59.7 defender questions (invited accounts, support actor, System actor, invite availability) | 14 | core, tooling, defender, tenancy |
 
 ---
 
@@ -942,3 +942,135 @@ Core's own Go feature tests keep `featuretest.SignIn` on the security fake (R59.
   - The route list is identical with and without `testing/browsertest` imported.
   - `accounttest.Accept` on an invitation sent by tenancy's tenant creation, followed by a permission synced later, gives 200 (R43).
 - **Tenancy:** `browsertest.Seed` creates the tenant in open mode, with fakeauth (invitation recorded) and with defender (invitation mail captured).
+
+### R59.7 Defender step-14 questions (from gorazana/defender#5)
+
+Five questions from defender's step-14 companion. Each answer is exact; everything not named stays as R39–R44 and R59.1–R59.6 say. Lanes: core (`contracts/security`, its fake and `contracttest`, `kernel/scope`, `authz`, `http`, `contracts/support.go`), defender, tenancy where named.
+
+#### R59.7.1 An invited, not yet accepted account holds no permission
+
+**Decision.** `Permissions` answers only for an account that can act. For an account that is **not active** (invited and not yet accepted, or deactivated), every answer is a denial: `Allows` → `false, nil` (with or without a subject), `AllowsEach` → `false` for every name, `Where` → `(empty, false, nil)`. This holds for owner standing too. Grants and owner standing given at `Invite` are stored at once (R59.2, R43) and take effect when the account becomes active (accepting the invitation, or reactivation); nothing is re-granted then.
+
+- Reason: an account that cannot sign in must not pass a permission check either. The same rule makes a job dispatched by a since-deactivated user fail its re-check (ADR-24 R65) with `errs.Forbidden`, without retry.
+- `Accounts.Find` and `ByEmail` report an invited account with `Active: false`.
+- Defender's current behaviour (only active accounts count) is the contract. The security fake and `testing/fixtures/fakeauth` change to match: their whole-tenant, owner and unit answers require `Active`.
+
+`contracts/security/contracttest` changes:
+
+```go
+type AccountsFixture interface {
+	Accounts() security.Accounts
+	Permissions() security.Permissions
+	Catalogue() security.Catalogue
+	Invites() bool
+	// Accept completes the invitation of id in tenant's realm the way the
+	// provider's own accept flow does (defender: its accept use case with the
+	// token from captured mail). Not called when Invites() is false.
+	Accept(t *testing.T, tenant scope.TenantID, id scope.ActorID)
+}
+
+type PermissionsFixture interface {
+	// … unchanged methods …
+	// Deactivate makes actor's account inactive; its grants stay stored.
+	Deactivate(t *testing.T, tenant scope.TenantID, actor scope.Actor)
+}
+```
+
+- `Accounts`: the owner case and the member case call `Accept` for each invited id **after** asserting, right after `Invite`, that `Find(id).Active == false` and that `Allows` is `false` for every synced name (owner included). Their existing assertions then run after `Accept` and after the later `Sync` unchanged. New case "acceptance activates": `Invite` with `Grant: [View]`, `Accept` → `Find(id).Active == true`, `Allows(View)` true.
+- `Permissions`: new case "an inactive account holds nothing": grant `View` on the whole tenant, `Deactivate` → `Allows(View)` false, `AllowsEach([View])` false, `Where(View)` = `(empty, false)`. In the unit block (`UnitGrants() == true`) the same after `GrantUnit` on organisation A, also `Allows(View, recordInDeptA)` false.
+- The fake gains `Store.Accept(tenant, id)` (the fixture's `Accept`; `Store.SignIn` keeps activating, as accepting would). Defender's fixture `Accept` drives its own accept use case; it does not set the status column directly.
+
+#### R59.7.2 The support actor: `Kind` fixes the realm of `ID`; no synthetic identity (amends R39)
+
+**Decision.** A support session's actor is
+
+```go
+scope.Actor{Kind: scope.Support, ID: operator, OnBehalfOf: 0}
+```
+
+where `operator` is the operator's **installation** account id (`SupportActor.OperatorID`). There is no synthetic support identity id anywhere in `scope.Actor`, in a session or in a member table. R39's `OnBehalfOf: user` is amended: Gorazana's support sessions act with the permissions the tenant granted to the session, not as a member, so `OnBehalfOf` is `0`. A future support mode that acts as one member sets `OnBehalfOf` to that member's account id in the tenant in scope.
+
+Ids cannot collide because an `ActorID` is never read without its `Kind`. The realm of each field is fixed:
+
+| `Kind` | `ID` is | `OnBehalfOf` is |
+|---|---|---|
+| `Anonymous`, `System` | `0` | `0` |
+| `User` | an account of the realm in scope (tenant in scope; installation when tenant 0) | `0` |
+| `Support` | an installation account (the operator), in any tenant scope | `0`, or an account of the tenant in scope |
+| `Service` | the provider's credential id (R40, bearer) | `0` |
+
+`kernel/scope` gains one method so consumers cannot mistake an operator for a member:
+
+```go
+// Account is the account of the realm in scope that a is or acts for:
+// ID for User; OnBehalfOf for Support (false when it is 0); false for every
+// other kind. Code that stores or looks up "which account of this realm did
+// it" (created_by columns, Accounts.Find, mentions) uses Account, never ID.
+func (a Actor) Account() (ActorID, bool)
+```
+
+- Audit, job envelopes and logs keep the full actor (`"<kind>:<id>"`, ADR-24 R65 and R72), so `support:12` and `user:12` are distinct records.
+- `contracts/support.go` changes in step 14 (it referred to the deleted ranges, R37): `SupportIdentityBase` and `SupportActor.IdentityID` are deleted. The package comment says "acts on a tenant host as the operator, with only the abilities the tenant granted".
+
+Tests: core — `kernel/scope`: `Account()` table for every kind, including `Support` with and without `OnBehalfOf`. Defender — a support session for operator 7 in tenant A, while tenant A has member 7: `Authenticate` gives `{Support, 7, 0}`, member 7's grants are not used (`Allows` answers from the session's grants only), and member 7 signed in on another browser still gets `{User, 7, 0}` with its own grants.
+
+#### R59.7.3 How a support session is recognised (follows from R59.7.2)
+
+**Decision.** A support session is recognised by its **own session value**, never by comparing account ids.
+
+- `contracts/support.go` gains `const SupportSessionKey = "support.session"`. The provider of `support.sessions` stores the opaque `SupportActor.SessionID` (random, at least 128 bits) under this key in the tenant host's session. It never writes the tenant guard's account key and creates no account row. It keeps at most one active session per (tenant, operator): starting one ends the previous one.
+- `SupportSessions` (≤ 5 methods, C-1):
+
+```go
+type SupportSessions interface {
+	// Current is the active, unexpired session with id in the tenant in
+	// scope. "" or any lookup error reports false (fails closed).
+	Current(ctx context.Context, id string) (SupportActor, bool)
+	// Active is operator's active, unexpired session in the tenant in scope.
+	Active(ctx context.Context, operator scope.ActorID) (SupportActor, bool)
+	// Banner is unchanged; actorID is the operator's installation id on
+	// both hosts.
+	Banner(ctx context.Context, actorID uint) (*SupportBanner, error)
+}
+```
+
+- Defender's `Identity.Authenticate`, in this order: (1) bearer, as now; (2) `id := req.Session(contracts.SupportSessionKey)`; when `id != ""`: `Current(ctx, id)` true and `TenantID == scope tenant` → `{Support, OperatorID, 0}`; otherwise → `errs.Unauthenticated`. A request that names a support session **never falls through** to the member guard; (3) the member guard, as now.
+- Defender's `Permissions` for `Kind: Support`: `Active(ctx, actor.ID)` must be true and hold the permission (`SupportActor.Grants`, method from the HTTP request, `""` outside one). Otherwise `false`. An account's grants are never read for a support actor.
+- `supportIdentity(ctx, id)` and every "is this id the support identity" check in defender (two-factor, password change, member sessions, `AccountChecker`, `SupportActors`) are replaced by `scope.From(ctx).Actor.Kind == scope.Support`. Core's `http.CurrentSupport` reads the actor kind and then `Active(ctx, actor.ID)`.
+- Without a bound `support.sessions`, a request with a `support.session` value is `Unauthenticated` (fail closed).
+- When `support.go` moves to defender's `contracts` in step 17 (ADR-24 R86), these shapes move unchanged.
+
+Tests: defender — a member id equal to an operator id (R59.7.2 case); a request with an expired or unknown `support.session` value plus a valid member session → `Unauthenticated`, not the member; a support value of tenant A on tenant B's host → `Unauthenticated`; a read-only session → `Allows` true on `GET`, false on `POST`; after the session ends, a job dispatched by the support actor fails its re-check with `Forbidden`. Core — `http` read-only guard with a fake `SupportSessions`: a support actor with a read-only session → 403 on `POST`; a user actor is never looked up.
+
+#### R59.7.4 The System actor: core authorises it; ports deny it
+
+**Decision.** `Actor{Kind: System}` is set only by core: the runner for scheduled work and relays, event listeners (ADR-24 R84), Artisan commands (ADR-24), and open mode (R41). System work is authorised by **core**, before any port is called. Ports never authorise it.
+
+1. `authz.Allows` (and through it `Require`, the Gate abilities of `authz.Register` and the `permissionset` memo) answers in this order: context error / unavailable (as now) → anonymous `false` → module not enabled for the tenant `false` → open mode `true` → **`Kind == System` `true`** → `security.Permissions`. A System actor never reaches the port. Entitlement still applies to System: a disabled module's permission is `false`.
+2. Every core caller of `Where` or `AllowsEach` (in step 15 `database.UnitFilter`; any later core helper) answers System as open mode does: `Where` = `(nil, true)`, `AllowsEach` all true, without calling the port. ADR-24 R78.4 (the data registry treats System as allowed) is this rule.
+3. **Ports answer `false` for System**: `Allows` → `false, nil`, `AllowsEach` → all `false`, `Where` → `(empty, false, nil)`, like Anonymous. System is not an account and holds no grant. A module that resolves `security.Permissions` directly instead of calling `authz.Allows` gets `false` for system work. That is deny by default; modules ask `authz`.
+4. **HTTP never carries System outside open mode.** The `core.identity` stage (R40 stage 5) treats an `Authenticate` result of `Kind == System` (or any kind other than `User`, `Service`, `Support`) as anonymous. It logs one Error `core.security.invalid_actor_kind` per process. The bearer override applies only to `User` results.
+5. Jobs keep ADR-24 R65: a job dispatched from a request carries the dispatcher's actor and re-checks it with `authz.Allows`. Only scheduled jobs, listeners and commands run as System.
+
+Defender's current answer (deny System) is correct for the port and stays.
+
+Tests: `contracts/security/contracttest.Permissions`, new case "System is not an account" (always run): grant `View` to an account, then for `In(ctx, TenantA, scope.Actor{Kind: scope.System})` and for tenant 0 → `Allows(View)` false, `AllowsEach([View, Edit])` all false, `Where(View)` = `(empty, false)`. The fake already passes; defender and fakeauth run it. Core `authz`, with the security fake bound and a counting wrapper: System → `Allows` true for an enabled module's permission with no grant and the port is not called; System and a disabled module → false; `Require(p)` with a System actor in ctx → 200. Core `http`: an identity stub returning `{Kind: System}` → the request is anonymous (`Require` → 401) and the error is logged once.
+
+#### R59.7.5 Invitations are possible with a mail log only outside production
+
+**Decision.** Defender's `InvitationsReady(ctx)` decides `Unsupported` (R59.2) for the whole realm. It is the only predicate for `Accounts.Invite`, the users page's "Invite by email" (`CanInvite`) and member invitations. It answers in this order:
+
+| Mailer bound at `notify.mailer` | `app.env` | Invitations |
+|---|---|---|
+| none | any | not possible |
+| implements `MailDeliveryStatus` and `DeliveryConfigured` → `true, nil` | any | possible |
+| implements `MailLog` (and is not configured as above) | not production | possible |
+| implements `MailLog` (and is not configured as above) | production | not possible |
+| anything else (no `MailDeliveryStatus` and no `MailLog`, `DeliveryConfigured` false, or an error) | any | not possible |
+
+- "Production" is read as in R41: `app.env`, trimmed, equal to `production` ignoring case. An absent or empty `app.env` counts as production (Goravel's default).
+- Reason: outside production a kept message is the intended way to read an invitation link (local development, `accounttest`, `browsertest`, R59.4/R59.6). In production a log-only mailer would create invited accounts whose link reaches nobody. `MailDeliveryStatus` already says a development log transport is not configured delivery.
+- The last row restores the pre-step-14 rule for a mailer that reports nothing (#5 had made it "possible").
+- The users page offering member invitations with a mail log outside production follows from R59.2 (one answer per realm for every form) and is accepted.
+
+Tests: defender — the table as a test of `InvitationsReady` (seven cases: no mailer; configured; `MailLog` in `local` and in `testing`; `MailLog` in `production` and with `app.env` empty; a mailer with neither interface). With the `MailLog` production case: `Invite` → `Unsupported` for every form, `ByEmail` finds nothing, the users page props have `canInvite == false`. With `MailLog` in `testing`: `Invite` succeeds and the captured mail holds the accept link. Tenancy — in production with a `MailLog` mailer, creating a tenant creates it and the response says no invitation was sent (R43).
