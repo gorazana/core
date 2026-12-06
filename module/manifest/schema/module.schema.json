@@ -1,0 +1,492 @@
+{
+  "$comment": "Generated from module/manifest.Manifest. Decode also rejects duplicate JSON keys, duplicate capability, environment or target mode names whose other fields differ, and overlapping target destinations. Provider selection, ownership, repository identity and file existence are checked by their consumers, never by this parser.",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "else": {
+        "properties": {
+          "key": {
+            "not": {
+              "enum": [
+                "ai",
+                "app",
+                "auth",
+                "bootstrap",
+                "break",
+                "cache",
+                "case",
+                "chan",
+                "config",
+                "const",
+                "continue",
+                "core",
+                "cors",
+                "database",
+                "default",
+                "defer",
+                "else",
+                "eslint",
+                "examples",
+                "fallthrough",
+                "filesystems",
+                "for",
+                "func",
+                "go",
+                "goto",
+                "grpc",
+                "hashing",
+                "http",
+                "if",
+                "import",
+                "inertia",
+                "inertiajs",
+                "interface",
+                "jwt",
+                "logging",
+                "mail",
+                "map",
+                "member",
+                "modules",
+                "package",
+                "platform",
+                "public",
+                "queue",
+                "range",
+                "return",
+                "security",
+                "select",
+                "session",
+                "struct",
+                "switch",
+                "target",
+                "telemetry",
+                "tenant",
+                "testing_library",
+                "tests",
+                "type",
+                "types",
+                "ui",
+                "var",
+                "vitejs",
+                "workspace"
+              ]
+            }
+          }
+        }
+      },
+      "if": {
+        "properties": {
+          "package": {
+            "const": "github.com/gorazana/core"
+          }
+        },
+        "required": [
+          "package"
+        ]
+      },
+      "then": {
+        "properties": {
+          "key": {
+            "const": "core"
+          }
+        }
+      }
+    }
+  ],
+  "else": {
+    "not": {
+      "required": [
+        "target"
+      ]
+    }
+  },
+  "if": {
+    "properties": {
+      "kind": {
+        "const": "target"
+      }
+    },
+    "required": [
+      "kind"
+    ]
+  },
+  "properties": {
+    "conflicts": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "capability": {
+            "allOf": [
+              {
+                "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$(?![\\s\\S])"
+              }
+            ],
+            "minLength": 1,
+            "pattern": "[^\t-\r    - \u2028\u2029  　]",
+            "type": "string"
+          }
+        },
+        "required": [
+          "capability"
+        ],
+        "type": "object"
+      },
+      "type": "array",
+      "uniqueItems": true
+    },
+    "core": {
+      "allOf": [
+        {
+          "pattern": "^[ \\t\\r\\n]*(\u003e=|\u003c=|\u003e|\u003c|\\^|~|=)?v?(0|[1-9][0-9]*)(\\.(0|[1-9][0-9]*)(\\.(0|[1-9][0-9]*)(-(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(\\.(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*)?(\\+[0-9A-Za-z-]+(\\.[0-9A-Za-z-]+)*)?)?)?([ \\t\\r\\n]+(\u003e=|\u003c=|\u003e|\u003c|\\^|~|=)?v?(0|[1-9][0-9]*)(\\.(0|[1-9][0-9]*)(\\.(0|[1-9][0-9]*)(-(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(\\.(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*)?(\\+[0-9A-Za-z-]+(\\.[0-9A-Za-z-]+)*)?)?)?)*([ \\t\\r\\n]*\\|\\|[ \\t\\r\\n]*(\u003e=|\u003c=|\u003e|\u003c|\\^|~|=)?v?(0|[1-9][0-9]*)(\\.(0|[1-9][0-9]*)(\\.(0|[1-9][0-9]*)(-(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(\\.(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*)?(\\+[0-9A-Za-z-]+(\\.[0-9A-Za-z-]+)*)?)?)?([ \\t\\r\\n]+(\u003e=|\u003c=|\u003e|\u003c|\\^|~|=)?v?(0|[1-9][0-9]*)(\\.(0|[1-9][0-9]*)(\\.(0|[1-9][0-9]*)(-(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(\\.(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*)?(\\+[0-9A-Za-z-]+(\\.[0-9A-Za-z-]+)*)?)?)?)*)*[ \\t\\r\\n]*$(?![\\s\\S])"
+        }
+      ],
+      "minLength": 1,
+      "pattern": "[^\t-\r    - \u2028\u2029  　]",
+      "type": "string"
+    },
+    "env": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "default": {
+            "description": "Static scalar default only. Omission differs from explicit null, false, zero and empty string. Deployment values are never resolved.",
+            "type": [
+              "string",
+              "number",
+              "boolean",
+              "null"
+            ]
+          },
+          "name": {
+            "allOf": [
+              {
+                "pattern": "^[A-Z][A-Z0-9_]*$(?![\\s\\S])"
+              }
+            ],
+            "minLength": 1,
+            "pattern": "[^\t-\r    - \u2028\u2029  　]",
+            "type": "string"
+          },
+          "secret": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "type": "array",
+      "uniqueItems": true
+    },
+    "key": {
+      "allOf": [
+        {
+          "pattern": "^[a-z][a-z0-9_]{1,31}$(?![\\s\\S])"
+        }
+      ],
+      "minLength": 1,
+      "pattern": "[^\t-\r    - \u2028\u2029  　]",
+      "type": "string"
+    },
+    "kind": {
+      "minLength": 1,
+      "pattern": "[^\t-\r    - \u2028\u2029  　]",
+      "type": "string"
+    },
+    "licences": {
+      "items": {
+        "allOf": [
+          {
+            "pattern": "^(?!\\.{1,2}(?:/|$))(?![\\s\\S]*/\\.{1,2}(?:/|$))[^/\\\\:\\u0000-\\u001f\\u007f-\\u009f]+(?:/[^/\\\\:\\u0000-\\u001f\\u007f-\\u009f]+)*$(?![\\s\\S])"
+          }
+        ],
+        "minLength": 1,
+        "pattern": "[^\t-\r    - \u2028\u2029  　]",
+        "type": "string"
+      },
+      "type": "array",
+      "uniqueItems": true
+    },
+    "package": {
+      "minLength": 1,
+      "pattern": "[^\t-\r    - \u2028\u2029  　]",
+      "type": "string"
+    },
+    "protected": {
+      "type": "boolean"
+    },
+    "provides": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "capability": {
+            "allOf": [
+              {
+                "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$(?![\\s\\S])"
+              }
+            ],
+            "minLength": 1,
+            "pattern": "[^\t-\r    - \u2028\u2029  　]",
+            "type": "string"
+          },
+          "version": {
+            "allOf": [
+              {
+                "pattern": "^(0|[1-9][0-9]{0,17}|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6]|9223372036854775807)\\.(0|[1-9][0-9]{0,17}|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6]|9223372036854775807)$(?![\\s\\S])"
+              }
+            ],
+            "minLength": 1,
+            "pattern": "[^\t-\r    - \u2028\u2029  　]",
+            "type": "string"
+          }
+        },
+        "required": [
+          "capability",
+          "version"
+        ],
+        "type": "object"
+      },
+      "type": "array",
+      "uniqueItems": true
+    },
+    "requires": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "capability": {
+            "allOf": [
+              {
+                "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$(?![\\s\\S])"
+              }
+            ],
+            "minLength": 1,
+            "pattern": "[^\t-\r    - \u2028\u2029  　]",
+            "type": "string"
+          },
+          "optional": {
+            "type": "boolean"
+          },
+          "range": {
+            "allOf": [
+              {
+                "pattern": "^[ \\t\\r\\n]*(\u003e=|\u003c=|\u003e|\u003c|\\^|~|=)?v?(0|[1-9][0-9]*)(\\.(0|[1-9][0-9]*)(\\.(0|[1-9][0-9]*)(-(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(\\.(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*)?(\\+[0-9A-Za-z-]+(\\.[0-9A-Za-z-]+)*)?)?)?([ \\t\\r\\n]+(\u003e=|\u003c=|\u003e|\u003c|\\^|~|=)?v?(0|[1-9][0-9]*)(\\.(0|[1-9][0-9]*)(\\.(0|[1-9][0-9]*)(-(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(\\.(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*)?(\\+[0-9A-Za-z-]+(\\.[0-9A-Za-z-]+)*)?)?)?)*([ \\t\\r\\n]*\\|\\|[ \\t\\r\\n]*(\u003e=|\u003c=|\u003e|\u003c|\\^|~|=)?v?(0|[1-9][0-9]*)(\\.(0|[1-9][0-9]*)(\\.(0|[1-9][0-9]*)(-(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(\\.(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*)?(\\+[0-9A-Za-z-]+(\\.[0-9A-Za-z-]+)*)?)?)?([ \\t\\r\\n]+(\u003e=|\u003c=|\u003e|\u003c|\\^|~|=)?v?(0|[1-9][0-9]*)(\\.(0|[1-9][0-9]*)(\\.(0|[1-9][0-9]*)(-(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(\\.(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*)?(\\+[0-9A-Za-z-]+(\\.[0-9A-Za-z-]+)*)?)?)?)*)*[ \\t\\r\\n]*$(?![\\s\\S])"
+              }
+            ],
+            "minLength": 1,
+            "pattern": "[^\t-\r    - \u2028\u2029  　]",
+            "type": "string"
+          }
+        },
+        "required": [
+          "capability",
+          "range"
+        ],
+        "type": "object"
+      },
+      "type": "array",
+      "uniqueItems": true
+    },
+    "schema": {
+      "const": 2,
+      "type": "integer"
+    },
+    "storage": {
+      "additionalProperties": false,
+      "properties": {
+        "installation": {
+          "items": {
+            "minLength": 1,
+            "pattern": "[^\t-\r    - \u2028\u2029  　]",
+            "type": "string"
+          },
+          "type": "array",
+          "uniqueItems": true
+        },
+        "scoped": {
+          "items": {
+            "minLength": 1,
+            "pattern": "[^\t-\r    - \u2028\u2029  　]",
+            "type": "string"
+          },
+          "type": "array",
+          "uniqueItems": true
+        }
+      },
+      "type": "object"
+    },
+    "summary": {
+      "minLength": 1,
+      "pattern": "[^\t-\r    - \u2028\u2029  　]",
+      "type": "string"
+    },
+    "sync": {
+      "additionalProperties": false,
+      "properties": {
+        "events": {
+          "items": {
+            "minLength": 1,
+            "pattern": "[^\t-\r    - \u2028\u2029  　]",
+            "type": "string"
+          },
+          "type": "array",
+          "uniqueItems": true
+        }
+      },
+      "type": "object"
+    },
+    "target": {
+      "additionalProperties": false,
+      "properties": {
+        "files": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "destination": {
+                "allOf": [
+                  {
+                    "pattern": "^(?!\\.{1,2}(?:/|$))(?![\\s\\S]*/\\.{1,2}(?:/|$))[^/\\\\:\\u0000-\\u001f\\u007f-\\u009f]+(?:/[^/\\\\:\\u0000-\\u001f\\u007f-\\u009f]+)*$(?![\\s\\S])"
+                  },
+                  {
+                    "pattern": "^(?!\\.)(?![\\s\\S]*/\\.)(?:(?:cmd|config|internal|build|docs)/[\\s\\S]+|NATIVE\\.md|wails\\.json|Taskfile\\.(?:[^/]*\\.)?yml)$(?![\\s\\S])"
+                  }
+                ],
+                "minLength": 1,
+                "pattern": "[^\t-\r    - \u2028\u2029  　]",
+                "type": "string"
+              },
+              "executable": {
+                "type": "boolean"
+              },
+              "source": {
+                "allOf": [
+                  {
+                    "pattern": "^(?!\\.{1,2}(?:/|$))(?![\\s\\S]*/\\.{1,2}(?:/|$))[^/\\\\:\\u0000-\\u001f\\u007f-\\u009f]+(?:/[^/\\\\:\\u0000-\\u001f\\u007f-\\u009f]+)*$(?![\\s\\S])"
+                  }
+                ],
+                "minLength": 1,
+                "type": "string"
+              },
+              "template": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "source",
+              "destination"
+            ],
+            "type": "object"
+          },
+          "maxItems": 512,
+          "type": "array"
+        },
+        "modes": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "capabilities": {
+                "items": {
+                  "allOf": [
+                    {
+                      "pattern": "^(store\\.local|store\\.remote|app\\.embedded|background|sync|device)$(?![\\s\\S])"
+                    }
+                  ],
+                  "minLength": 1,
+                  "pattern": "[^\t-\r    - \u2028\u2029  　]",
+                  "type": "string"
+                },
+                "type": "array",
+                "uniqueItems": true
+              },
+              "name": {
+                "allOf": [
+                  {
+                    "pattern": "^[a-z][a-z0-9_-]*$(?![\\s\\S])"
+                  }
+                ],
+                "minLength": 1,
+                "pattern": "[^\t-\r    - \u2028\u2029  　]",
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "capabilities"
+            ],
+            "type": "object"
+          },
+          "minItems": 1,
+          "type": "array",
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "modes"
+      ],
+      "type": "object"
+    },
+    "title": {
+      "minLength": 1,
+      "pattern": "[^\t-\r    - \u2028\u2029  　]",
+      "type": "string"
+    },
+    "ui": {
+      "additionalProperties": false,
+      "properties": {
+        "pages": {
+          "type": "boolean"
+        },
+        "special": {
+          "additionalProperties": {
+            "items": {
+              "minLength": 1,
+              "pattern": "[^\t-\r    - \u2028\u2029  　]",
+              "type": "string"
+            },
+            "type": "array",
+            "uniqueItems": true
+          },
+          "propertyNames": {
+            "allOf": [
+              {
+                "pattern": "^[a-z][a-z0-9_-]*$(?![\\s\\S])"
+              }
+            ],
+            "minLength": 1,
+            "pattern": "[^\t-\r    - \u2028\u2029  　]",
+            "type": "string"
+          },
+          "type": "object"
+        }
+      },
+      "type": "object"
+    },
+    "version": {
+      "allOf": [
+        {
+          "pattern": "^(0|[1-9][0-9]{0,17}|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6]|9223372036854775807)\\.(0|[1-9][0-9]{0,17}|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6]|9223372036854775807)\\.(0|[1-9][0-9]{0,17}|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6]|9223372036854775807)(-(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(\\.(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*)?$(?![\\s\\S])"
+        }
+      ],
+      "minLength": 1,
+      "pattern": "[^\t-\r    - \u2028\u2029  　]",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "key",
+    "package",
+    "version",
+    "core",
+    "title",
+    "summary"
+  ],
+  "then": {
+    "required": [
+      "target"
+    ]
+  },
+  "title": "Module manifest, schema 2",
+  "type": "object"
+}

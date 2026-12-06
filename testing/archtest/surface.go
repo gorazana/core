@@ -311,11 +311,26 @@ func surfaceInventory(a *audit) map[string]string {
 	for _, kind := range []string{"bindings", "points", "events", "errors", "tables"} {
 		names[kind] = map[string]bool{}
 	}
+	migrations := newPackageEvidence(packageManifestData{})
+	for _, f := range a.files {
+		if !f.production || a.layer(f.pkg.PkgPath) == -3 {
+			continue
+		}
+		packageValues(f, migrations)
+		for _, decl := range f.ast.Decls {
+			if fn, ok := decl.(*ast.FuncDecl); ok && fn.Body != nil {
+				packageMigrationTables(f, fn, migrations)
+			}
+		}
+	}
 	for _, f := range a.files {
 		if !f.production || a.layer(f.pkg.PkgPath) == -3 {
 			continue
 		}
 		ast.Inspect(f.ast, func(node ast.Node) bool {
+			if abfMigrationFile(f.path) {
+				surfaceMigrationTable(f, node, names["tables"])
+			}
 			switch n := node.(type) {
 			case *ast.ValueSpec:
 				for i, id := range n.Names {
@@ -332,13 +347,13 @@ func surfaceInventory(a *audit) map[string]string {
 						typ = named.Obj().Name()
 					}
 				}
-				if typ == "TenantTableDefinition" || strings.HasSuffix(typ, ".TenantTableDefinition") {
-					for _, elem := range n.Elts {
-						if kv, ok := elem.(*ast.KeyValueExpr); ok && nodeText(f, kv.Key) == "Name" {
-							if value, ok := abfConstantString(f, kv.Value); ok {
-								names["tables"][value] = true
-							}
-						}
+				if packageLiteralType(f, n) == packageCorePath+"/database.ScopedMigration" {
+					callbacks, _ := packageMigrationContribution(f, n, migrations, false)
+					for _, callback := range callbacks {
+						ast.Inspect(callback.node, func(child ast.Node) bool {
+							surfaceMigrationTable(callback.file, child, names["tables"])
+							return true
+						})
 					}
 				}
 				if strings.HasSuffix(typ, "Definition") && (strings.Contains(typ, "event") || strings.HasPrefix(f.path, "events/")) {
@@ -368,21 +383,6 @@ func surfaceInventory(a *audit) map[string]string {
 					if index < len(n.Args) {
 						if value, ok := abfConstantString(f, n.Args[index]); ok {
 							names["errors"][value] = true
-						}
-					}
-				}
-				if strings.Contains(f.path, "/migrations/") && (strings.HasSuffix(name, ".Create") || strings.HasSuffix(text, ".Create")) {
-					if len(n.Args) > 0 {
-						if value, ok := abfConstantString(f, n.Args[0]); ok {
-							names["tables"][value] = true
-						}
-					}
-				}
-			case *ast.BasicLit:
-				if n.Kind == token.STRING && strings.Contains(f.path, "/migrations/") {
-					if value, ok := stringValue(n); ok {
-						for _, match := range tableCreate.FindAllStringSubmatch(value, -1) {
-							names["tables"][match[1]] = true
 						}
 					}
 				}
@@ -462,4 +462,110 @@ func surfaceInventory(a *audit) map[string]string {
 	return result
 }
 
+func surfaceMigrationTable(f *sourceFile, node ast.Node, tables map[string]bool) {
+	switch n := node.(type) {
+	case *ast.RangeStmt:
+		for _, names := range packageMigrationRanges(f, n) {
+			for _, name := range names {
+				tables[name] = true
+			}
+		}
+	case *ast.CallExpr:
+		if len(n.Args) > 0 && packageSchemaCreate(f, n) {
+			if value, ok := abfConstantString(f, n.Args[0]); ok {
+				tables[value] = true
+			}
+		}
+	case *ast.BasicLit:
+		if n.Kind == token.STRING {
+			if value, ok := stringValue(n); ok {
+				for _, match := range tableCreate.FindAllStringSubmatch(value, -1) {
+					tables[match[1]] = true
+				}
+			}
+		}
+	}
+}
+
 var tableCreate = regexp.MustCompile("(?i)create\\s+table\\s+(?:if\\s+not\\s+exists\\s+)?[`\"]?([a-z_][a-z0-9_]*)")
+
+func portSQLReferences(tokens []portSQLToken) []portSQLReference {
+	var result []portSQLReference
+	keyword := func(i int, word string) bool {
+		return i < len(tokens) && tokens[i].word && strings.EqualFold(tokens[i].text, word)
+	}
+	add := func(start int) {
+		if start >= len(tokens) || !tokens[start].identifier && !tokens[start].literal {
+			return
+		}
+		name := func(token portSQLToken) string {
+			if token.literal {
+				return strings.ReplaceAll(token.text[1:len(token.text)-1], "''", "'")
+			}
+			return token.text
+		}
+		parts := []string{name(tokens[start])}
+		for j := start + 1; j+1 < len(tokens) && tokens[j].text == "." && !tokens[j].identifier && (tokens[j+1].identifier || tokens[j+1].literal); j += 2 {
+			parts = append(parts, name(tokens[j+1]))
+		}
+		schema := parts[0]
+		if tokens[start].word {
+			schema = strings.ToLower(schema)
+		}
+		catalogue := len(parts) == 1 && strings.EqualFold(parts[0], "sqlite_schema") || len(parts) == 2 && (schema == "pg_catalog" || schema == "information_schema")
+		result = append(result, portSQLReference{name: strings.Join(parts, "."), catalogue: catalogue})
+	}
+	for i, token := range tokens {
+		if !token.word {
+			continue
+		}
+		start := i + 1
+		switch strings.ToUpper(token.text) {
+		case "FROM", "JOIN", "INTO", "UPDATE":
+		case "CREATE", "ALTER", "DROP", "TRUNCATE":
+			if keyword(start, "TABLE") {
+				start++
+			} else if !strings.EqualFold(token.text, "TRUNCATE") {
+				continue
+			}
+			if keyword(start, "IF") {
+				start++
+				if keyword(start, "NOT") {
+					start++
+				}
+				if keyword(start, "EXISTS") {
+					start++
+				}
+			}
+		default:
+			continue
+		}
+		add(start)
+		if !strings.EqualFold(token.text, "FROM") {
+			continue
+		}
+		// Commas in the FROM clause introduce tables too. Commas in select
+		// columns, predicates and nested queries do not belong to this clause.
+		depth := 0
+		for _, next := range tokens[start:] {
+			terminator := !next.identifier && !next.literal && (next.text == ";" || next.text == ")")
+			if depth == 0 && (terminator || next.word && strings.Contains(" WHERE GROUP ORDER HAVING UNION EXCEPT INTERSECT LIMIT OFFSET WINDOW FOR FETCH RETURNING ", " "+strings.ToUpper(next.text)+" ")) {
+				break
+			}
+			if !next.identifier && !next.literal {
+				switch next.text {
+				case "(":
+					depth++
+				case ")":
+					depth--
+				case ",":
+					if depth == 0 {
+						add(start + 1)
+					}
+				}
+			}
+			start++
+		}
+	}
+	return result
+}

@@ -59,19 +59,22 @@ func (c *console) operations(root *cobra.Command) {
 		}
 		cmd := command(root, "app", op+" <package>...", desc, "package   Package key or module reference", []string{op + " defender", op + " tenancy --dir ./store"}, cobra.MinimumNArgs(1), step(label, func(args []string) error { return packageCommand(op, args) }))
 		cmd.Flags().String("dir", ".", "Application directory")
+		if op == "add" {
+			cmd.Flags().String("group", "", "Group for each newly installed package (default: flat)")
+		}
 	}
 	up := command(root, "app", "upgrade", "Upgrade the application's core dependency and published files", "", []string{"upgrade --to v0.6.0 --dry-run", "upgrade --to v0.6.0"}, cobra.NoArgs, step("Upgrading application", upgradeApp))
 	up.Flags().String("to", "", "Target core version")
 	up.Flags().String("dir", ".", "Application directory")
 	up.Flags().Bool("dry-run", false, "Show the upgrade plan")
-	pkg := command(root, "packages", "new-package <key>", "Scaffold a standalone module package", "key   New package key", []string{"new-package notes --group records", "new-package invoices --group records --storage tenant"}, cobra.ExactArgs(1), step("Creating package", newPackage))
+	pkg := command(root, "packages", "new-package <key>", "Scaffold a standalone module package", "key   New package key", []string{"new-package notes", "new-package invoices --storage tenant"}, cobra.ExactArgs(1), step("Creating package", newPackage))
 	f = pkg.Flags()
-	f.String("group", "", "Module group (required)")
 	f.String("storage", "plain", "Storage mode (plain or tenant)")
 	f.String("org", "gorazana", "GitHub organization")
 	f.String("dir", "", "Destination directory (defaults to the package key)")
 	major := command(root, "packages", "upgrade-package", "Migrate the package through core release rules", "", []string{"upgrade-package --to v0.7.0", "upgrade-package --to v2"}, cobra.NoArgs, step("Upgrading package", upgradePackage))
 	major.Flags().String("to", "", "Required full 0.x release or explicit future module major")
+	major.Flags().String("baseline-dir", "", "Package architecture baseline directory (default testing/archtest/baseline)")
 	bench := command(root, "bench", "testbench", "Manage a disposable package test application", "", []string{"testbench init", "testbench test ."}, cobra.NoArgs, func(cmd *cobra.Command, args []string) error { return cmd.Help() })
 	for _, spec := range []struct {
 		use, desc, argument, first, second string

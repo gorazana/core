@@ -2,7 +2,7 @@ import { applyDisplayPreferences, clearDisplayPreferences } from '@core/lib/disp
 import { t } from '@core/lib/i18n'
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Head, usePage } from '@inertiajs/react'
-import { HelpProvider, welcomeStamp } from '../components/Help'
+import { HelpProvider } from '../components/Help'
 import { Toaster } from '../components/Toaster'
 import { SupportBanner } from './SupportBanner'
 import { TopBar } from './shell/TopBar'
@@ -36,8 +36,7 @@ export function WorkspaceLayout({ children }: WorkspaceLayoutProps) {
   // The fingerprint remains local; APIs resolve their own authenticated identity.
   if (!shell?.actor) return <WorkspaceFrame>{children}</WorkspaceFrame>
   const scope = JSON.stringify([shell.realm, shell.tenant?.id ?? '', shell.actor.id, page.props.csrf_token])
-  const welcome = { account: `${shell.realm}:${shell.tenant?.id ?? ''}:${shell.actor.id}`, session: welcomeStamp(page.props.csrf_token ?? '') }
-  return <HelpProvider scope={scope} welcome={welcome} reduceMotion={shell.settings.reduceMotion}><WorkspaceFrame>{children}</WorkspaceFrame></HelpProvider>
+  return <HelpProvider scope={scope} reduceMotion={shell.settings.reduceMotion}><WorkspaceFrame>{children}</WorkspaceFrame></HelpProvider>
 }
 
 function WorkspaceFrame({ children }: WorkspaceLayoutProps) {

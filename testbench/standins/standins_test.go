@@ -7,7 +7,9 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/goravel/framework/support"
 	"github.com/gorazana/core/contracts"
+	"github.com/gorazana/core/contracts/security"
 	kernelscope "github.com/gorazana/core/kernel/scope"
 )
 
@@ -23,7 +25,7 @@ func TestOnlyDeclaredPermissionsBelongToOneIdentity(t *testing.T) {
 			t.Fatalf("%+v: %v %v", c, got, err)
 		}
 	}
-	if err := f.SeedLandlordPermissions(t.Context(), []contracts.PermissionDefinition{{Name: "invoices.items.edit", Module: "invoices"}}); err != nil {
+	if err := f.SeedLandlordPermissions(t.Context(), "invoices", []security.Permission{{Name: "invoices.items.edit"}}); err != nil {
 		t.Fatal(err)
 	}
 	if allowed, _ := f.Allows(t.Context(), UserID, "invoices.items.edit"); allowed {
@@ -67,36 +69,77 @@ func TestFixturesRequireExplicitBenchOwnershipAndProcess(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	write(ConfigName, `{"bindings":["security.current_identity"],"permissions":[]}`)
+	previous := support.RelativePath
+	support.RelativePath = app
+	t.Cleanup(func() { support.RelativePath = previous })
+	provider := Module(Config{Capabilities: []string{contracts.CurrentIdentityBinding}}).Providers()[0].(*Provider)
+	cfg := standinConfig{environment: "testing"}
 	t.Setenv(EnableEnv, "1")
-	if _, err := load(app); err == nil {
+	if err := provider.Configure(cfg); err == nil {
 		t.Fatal("fixture accepted unmarked app")
 	}
 	write(MarkerName, MarkerValue)
 	t.Setenv(EnableEnv, "")
-	if _, err := load(app); err == nil {
+	if err := provider.Configure(cfg); err == nil {
 		t.Fatal("fixture activated outside bench command")
 	}
 	t.Setenv(EnableEnv, "1")
-	if _, err := load(app); err != nil {
+	if err := provider.Configure(cfg); err != nil {
 		t.Fatal(err)
 	}
-	write(ConfigName, `{"bindings":["database.sql"],"permissions":[]}`)
-	if _, err := load(app); err == nil {
+	provider = Module(Config{Capabilities: []string{"database.sql"}}).Providers()[0].(*Provider)
+	if err := provider.Configure(cfg); err == nil {
 		t.Fatal("fixture claimed arbitrary binding")
 	}
 }
-func TestTenantScopeOnlyOnOwnedRequestPaths(t *testing.T) {
-	c := Config{TenantRoutes: []string{"/orders", "/api/orders"}}
-	for path, want := range map[string]bool{"/orders": true, "/orders/123": true, "/api/orders": true, "/invoices": false, "/ordersummary": false, "/login": false, "/": false} {
-		if got := c.scopedRequest(path); got != want {
-			t.Fatalf("scope %q = %v", path, got)
-		}
-	}
-	if !(Config{Bindings: []string{contracts.TenantDatabaseProviderBinding}}).OwnsDatabase() {
+func TestTenantMigrationsRequireTheOwnedDatabaseCapability(t *testing.T) {
+	if !(Config{Capabilities: []string{contracts.TenantDatabaseProviderBinding}}).OwnsDatabase() {
 		t.Fatal("database-only fixture did not own migration")
 	}
-	if (Config{Bindings: []string{contracts.TenantOperationsBinding}}).OwnsDatabase() {
+	if (Config{Capabilities: []string{contracts.TenantOperationsBinding}}).OwnsDatabase() {
 		t.Fatal("operations-only fixture claimed another provider's database")
+	}
+}
+
+func TestStandinModuleConstructionNeedsNoEnvironmentOrFiles(t *testing.T) {
+	previous := support.RelativePath
+	support.RelativePath = filepath.Join(t.TempDir(), "absent")
+	t.Cleanup(func() { support.RelativePath = previous })
+	t.Setenv(EnableEnv, "")
+	c := Config{Capabilities: []string{contracts.CurrentIdentityBinding}, Packages: []string{"invoices"}, TenantPackages: []string{"invoices"}}
+	descriptor := Module(c)
+	if descriptor.Manifest().Key != Key || len(descriptor.Providers()) != 1 {
+		t.Fatal("passive construction failed without a bench")
+	}
+	provider := descriptor.Providers()[0].(*Provider)
+	if err := provider.Configure(standinConfig{environment: "testing"}); err == nil {
+		t.Fatal("unmarked environment passed Configure")
+	}
+	if _, err := os.Lstat(support.RelativePath); !os.IsNotExist(err) {
+		t.Fatalf("construction created bench files: %v", err)
+	}
+	c.Capabilities[0], c.Packages[0], c.TenantPackages[0] = "changed", "changed", "changed"
+	if provider.config.Capabilities[0] != contracts.CurrentIdentityBinding || provider.config.Packages[0] != "invoices" || provider.config.TenantPackages[0] != "invoices" {
+		t.Fatal("descriptor retained mutable caller inputs")
+	}
+}
+
+func TestStandinConfigRejectsInvalidCapabilitiesAndPackageKeys(t *testing.T) {
+	markedStandinBench(t)
+	for name, c := range map[string]Config{
+		"unsupported capability":  {Capabilities: []string{"database.sql"}},
+		"repeated capability":     {Capabilities: []string{contracts.CurrentIdentityBinding, contracts.CurrentIdentityBinding}},
+		"invalid package":         {Packages: []string{"Bad.Key"}},
+		"core package":            {Packages: []string{"core"}},
+		"fixture package":         {Packages: []string{Key}},
+		"invalid tenant package":  {Packages: []string{"invoices"}, TenantPackages: []string{"Bad.Key"}},
+		"tenant outside packages": {Packages: []string{"invoices"}, TenantPackages: []string{"orders"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			provider := Module(c).Providers()[0].(*Provider)
+			if err := provider.Configure(standinConfig{environment: "testing"}); err == nil {
+				t.Fatal("invalid static inputs passed Configure")
+			}
+		})
 	}
 }

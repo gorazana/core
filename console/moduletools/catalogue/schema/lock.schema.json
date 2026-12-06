@@ -76,15 +76,21 @@
       "type": "string",
       "pattern": "^(?!\\.{1,2}(?:/|$))(?!.*\/\\.{1,2}(?:/|$))[^/\\\\:\\u0000-\\u001f\\u007f-\\u009f]+(?:/[^/\\\\:\\u0000-\\u001f\\u007f-\\u009f]+)*$"
     },
+    "linkedPath": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^(?!\\s)(?![\\s\\S]*\\s$)(?![\\s\\S]*[/\\\\]$)[^\\u0000-\\u001f\\u007f-\\u009f]+$",
+      "description": "Checkout path, absolute or relative to the application. Go validation also requires native canonical path spelling."
+    },
     "module": {
       "type": "object",
       "additionalProperties": false,
       "required": ["origin"],
       "properties": {
-        "origin": { "enum": ["base", "catalogue", "local"] },
+        "origin": { "enum": ["base", "catalogue", "local", "linked"] },
         "version": { "$ref": "#/$defs/version" },
         "group": { "type": "string", "pattern": "^(?:|[a-z][a-z0-9_]{0,31})$", "description": "Installed group. Omitted or empty means a flat modules/<key> placement." },
-        "from": { "$ref": "#/$defs/relativePath", "description": "Path in the source revision, ending in the module key; its group need not equal the installed group." },
+        "from": { "type": "string", "description": "Copied source path ending in the module key, or the recorded checkout path for a linked origin." },
         "installedAt": { "$ref": "#/$defs/date" },
         "files": {
           "type": "object",
@@ -102,6 +108,15 @@
         {
           "if": { "properties": { "origin": { "enum": ["base", "catalogue"] } }, "required": ["origin"] },
           "then": { "required": ["version", "from"] }
+        },
+        {
+          "if": { "properties": { "origin": { "const": "linked" } }, "required": ["origin"] },
+          "then": {
+            "required": ["from"],
+            "properties": { "from": { "$ref": "#/$defs/linkedPath" } },
+            "not": { "anyOf": [{ "required": ["version"] }, { "required": ["files"] }, { "required": ["source"] }] }
+          },
+          "else": { "properties": { "from": { "$ref": "#/$defs/relativePath" } } }
         }
       ]
     },

@@ -32,10 +32,9 @@ func DocumentChecks(github.com/gorazana/core/brand.Document) []github.com/goraza
 func DocumentValue(github.com/gorazana/core/contracts.SettingValue, github.com/gorazana/core/contracts.SettingValue) string
 func Fingerprint(string) string
 func Names() []string
-func Normalise(string) (string, error)
 func Parse(string) (github.com/gorazana/core/brand.Document, error)
 func Stylesheet(string) string
-func TokenDefinition() github.com/gorazana/core/contracts.SettingDefinition
+func TokenDefinition() github.com/gorazana/core/contracts/settings.Definition
 func TokenStylesheet(string) (string, error)
 func Valid(string) bool
 method *Previews.Get(string, string) (string, bool)

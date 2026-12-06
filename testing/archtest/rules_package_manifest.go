@@ -1,9 +1,10 @@
 package archtest
 
 import (
-	"encoding/json"
-	"fmt"
+	"bytes"
 	"go/ast"
+	"go/token"
+	"go/types"
 	"os"
 	"path"
 	"path/filepath"
@@ -11,14 +12,15 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/gorazana/core/module/manifest"
 )
 
 type packageNames map[string]bool
 
 type packageManifestData struct {
-	Key                        string
-	provided, required, scoped packageNames
-	permissions                []string
+	Key                                                string
+	provided, required, optional, scoped, installation packageNames
 }
 
 type packageEvent struct {
@@ -39,62 +41,58 @@ type packageValue struct {
 	expr ast.Expr
 }
 
+type packageMigration struct {
+	file   *sourceFile
+	node   ast.Node
+	tables packageNames
+	known  bool
+}
+
 type packageEvidence struct {
-	manifest                     packageManifestData
-	provided, required, migrated packageNames
-	created                      map[string]packageNames
-	scopedMigrations             packageNames
-	dynamicRelationship          bool
-	modelTables, names           map[string]string
-	events                       map[string]packageEvent
-	catalogued                   packageNames
-	values                       map[string]packageValue
-	published, listeners         []packageEventUse
-	permissions                  bool
+	manifest             packageManifestData
+	migrated             packageNames
+	created              map[string]packageMigration
+	modelTables, names   map[string]string
+	events               map[string]packageEvent
+	catalogued           packageNames
+	values               map[string]packageValue
+	written              packageNames
+	published, listeners []packageEventUse
+	permissions          bool
 }
 
 func newPackageEvidence(m packageManifestData) *packageEvidence {
-	return &packageEvidence{manifest: m, provided: packageNames{}, required: packageNames{}, migrated: packageNames{}, created: map[string]packageNames{}, scopedMigrations: packageNames{}, modelTables: map[string]string{}, names: map[string]string{}, events: map[string]packageEvent{}, catalogued: packageNames{}, values: map[string]packageValue{}, permissions: len(m.permissions) > 0}
+	return &packageEvidence{manifest: m, migrated: packageNames{}, created: map[string]packageMigration{}, modelTables: map[string]string{}, names: map[string]string{}, events: map[string]packageEvent{}, catalogued: packageNames{}, values: map[string]packageValue{}, written: packageNames{}}
 }
 
 func (a *audit) packageManifest() packageManifestData {
-	m := packageManifestData{provided: packageNames{}, required: packageNames{}, scoped: packageNames{}}
+	m := packageManifestData{provided: packageNames{}, required: packageNames{}, optional: packageNames{}, scoped: packageNames{}, installation: packageNames{}}
 	raw, err := os.ReadFile(filepath.Join(a.root, "module.json"))
 	if err != nil {
 		a.report("P-4", "module.json", "manifest", "package manifest cannot be read: "+err.Error())
 		return m
 	}
-	var file struct {
-		Key         string              `json:"key"`
-		Provides    json.RawMessage     `json:"provides"`
-		Requires    json.RawMessage     `json:"requires"`
-		Permissions []string            `json:"permissions"`
-		Settings    []string            `json:"settings"`
-		Registries  map[string][]string `json:"registries"`
-		Tables      struct {
-			Tenant []string `json:"tenant"`
-		} `json:"tables"`
-		Storage struct {
-			Scoped       []string `json:"scoped"`
-			Installation []string `json:"installation"`
-		} `json:"storage"`
-	}
-	if err = json.Unmarshal(raw, &file); err != nil {
-		a.report("P-4", "module.json", "manifest", "invalid JSON: "+err.Error())
+	file, err := manifest.Decode(bytes.NewReader(raw))
+	if err != nil {
+		a.report("P-4", "module.json", "manifest", "invalid schema-2 manifest: "+err.Error())
 		return m
 	}
 	m.Key = file.Key
-	m.permissions = file.Permissions
-	m.provided, err = packageCapabilities(file.Provides, false)
-	if err != nil {
-		a.report("P-4", "module.json", "provides", err.Error())
+	for _, capability := range file.Provides {
+		m.provided[capability.Capability] = true
 	}
-	m.required, err = packageCapabilities(file.Requires, true)
-	if err != nil {
-		a.report("P-4", "module.json", "requires", err.Error())
+	for _, requirement := range file.Requires {
+		if requirement.Optional {
+			m.optional[requirement.Capability] = true
+		} else {
+			m.required[requirement.Capability] = true
+		}
 	}
-	for _, name := range append(file.Storage.Scoped, file.Tables.Tenant...) {
+	for _, name := range file.Storage.Scoped {
 		m.scoped[name] = true
+	}
+	for _, name := range file.Storage.Installation {
+		m.installation[name] = true
 	}
 	key := a.opts.Key
 	if key == "" {
@@ -103,14 +101,6 @@ func (a *audit) packageManifest() packageManifestData {
 	check := func(field, name, prefix string) {
 		if !strings.HasPrefix(name, prefix) || len(name) == len(prefix) {
 			a.report("P-3", "module.json", field, "registered name must start with "+prefix+": "+name)
-		}
-	}
-	for _, name := range append(file.Permissions, file.Settings...) {
-		check("contributions", name, key+".")
-	}
-	for _, values := range file.Registries {
-		for _, name := range values {
-			check("registries", name, key+".")
 		}
 	}
 	for name := range m.scoped {
@@ -122,86 +112,7 @@ func (a *audit) packageManifest() packageManifestData {
 	return m
 }
 
-func packageCapabilities(raw json.RawMessage, required bool) (packageNames, error) {
-	result := packageNames{}
-	if len(raw) == 0 || string(raw) == "null" {
-		return result, nil
-	}
-	if raw[0] == '{' {
-		var old struct {
-			Bindings []string `json:"bindings"`
-		}
-		if err := json.Unmarshal(raw, &old); err != nil {
-			return result, err
-		}
-		for _, name := range old.Bindings {
-			result[name] = true
-		}
-		return result, nil
-	}
-	var entries []struct {
-		Capability string `json:"capability"`
-		Optional   bool   `json:"optional"`
-	}
-	if err := json.Unmarshal(raw, &entries); err != nil {
-		return result, err
-	}
-	for _, entry := range entries {
-		if entry.Capability == "" {
-			return result, fmt.Errorf("capability name is empty")
-		}
-		if !required || !entry.Optional {
-			result[entry.Capability] = true
-		}
-	}
-	return result, nil
-}
-
-func (a *audit) packageRelationship(f *sourceFile, fn *ast.FuncDecl, s *packageEvidence) {
-	seen := false
-	ast.Inspect(fn.Body, func(n ast.Node) bool {
-		ret, ok := n.(*ast.ReturnStmt)
-		if !ok {
-			return true
-		}
-		for _, expr := range ret.Results {
-			lit, ok := expr.(*ast.CompositeLit)
-			if !ok || !strings.HasSuffix(packageQualified(f, lit.Type), "/contracts/binding.Relationship") {
-				s.dynamicRelationship = true
-				continue
-			}
-			seen = true
-			fields := packageFields(lit)
-			for _, field := range []struct {
-				name   string
-				target packageNames
-			}{{"Bindings", s.provided}, {"Dependencies", s.required}} {
-				values, complete := packageStringList(f, fields[field.name])
-				if !complete {
-					s.dynamicRelationship = true
-				}
-				for _, value := range values {
-					field.target[value] = true
-				}
-			}
-		}
-		return true
-	})
-	if !seen || s.dynamicRelationship {
-		a.add("P-4", f, fn, "computed Relationship needs an observed provider/manifest contract test")
-	}
-}
-
 func (a *audit) packageParity(s *packageEvidence) {
-	for migration := range s.scopedMigrations {
-		tables, known := s.created[migration]
-		if !known {
-			a.report("P-4", "module.json", "storage.scoped", "registered scoped migration needs an observed migration contract test: "+migration)
-		}
-		for table := range tables {
-			s.migrated[table] = true
-		}
-	}
 	compare := func(kind string, declared, observed packageNames) {
 		var missing, extra []string
 		for name := range declared {
@@ -222,10 +133,6 @@ func (a *audit) packageParity(s *packageEvidence) {
 		if len(extra) > 0 {
 			a.report("P-4", "module.json", kind, "registrations absent from manifest: "+strings.Join(extra, ", "))
 		}
-	}
-	if !s.dynamicRelationship {
-		compare("provides", s.manifest.provided, s.provided)
-		compare("requires", s.manifest.required, s.required)
 	}
 	compare("storage.scoped", s.manifest.scoped, s.migrated)
 }
@@ -367,49 +274,157 @@ func packageMigrationTables(f *sourceFile, fn *ast.FuncDecl, s *packageEvidence)
 		}
 		key = packageQualified(f, fn.Recv.List[0].Type)
 	}
-	tables := packageNames{}
-	ast.Inspect(fn.Body, func(n ast.Node) bool {
+	s.created[key] = packageMigrationBody(f, fn.Body)
+}
+
+func packageMigrationBody(f *sourceFile, body *ast.BlockStmt) packageMigration {
+	m := packageMigration{file: f, node: body, tables: packageNames{}, known: true}
+	ranges := packageMigrationRanges(f, body)
+	ast.Inspect(body, func(n ast.Node) bool {
 		call, ok := n.(*ast.CallExpr)
-		if !ok || len(call.Args) == 0 {
+		if !ok || len(call.Args) == 0 || !packageSchemaCreate(f, call) {
 			return true
 		}
-		if sel, ok := call.Fun.(*ast.SelectorExpr); ok && sel.Sel.Name == "Create" {
-			if name, known := packageString(f, call.Args[0]); known {
-				tables[name] = true
+		if name, known := packageString(f, call.Args[0]); known {
+			m.tables[name] = true
+		} else if names, known := ranges[call]; known {
+			for _, name := range names {
+				m.tables[name] = true
 			}
+		} else {
+			m.known = false
 		}
 		return true
 	})
-	s.created[key] = tables
+	return m
+}
+
+func packageMigrationRanges(f *sourceFile, root ast.Node) map[*ast.CallExpr][]string {
+	result := map[*ast.CallExpr][]string{}
+	same := func(left, right *ast.Ident) bool {
+		if f.pkg.TypesInfo != nil {
+			object := f.pkg.TypesInfo.ObjectOf(left)
+			return object != nil && object == f.pkg.TypesInfo.ObjectOf(right)
+		}
+		return left.Obj != nil && left.Obj == right.Obj
+	}
+	ast.Inspect(root, func(node ast.Node) bool {
+		loop, ok := node.(*ast.RangeStmt)
+		if !ok || loop.Tok != token.DEFINE {
+			return true
+		}
+		variable, ok := loop.Value.(*ast.Ident)
+		names, known := packageStringList(f, loop.X)
+		if !ok || !known {
+			return true
+		}
+		changed := false
+		ast.Inspect(loop.Body, func(node ast.Node) bool {
+			var writes []ast.Expr
+			switch statement := node.(type) {
+			case *ast.AssignStmt:
+				writes = statement.Lhs
+			case *ast.RangeStmt:
+				writes = []ast.Expr{statement.Key, statement.Value}
+			case *ast.UnaryExpr:
+				if statement.Op == token.AND {
+					writes = []ast.Expr{ast.Unparen(statement.X)}
+				}
+			}
+			for _, write := range writes {
+				if id, ok := ast.Unparen(write).(*ast.Ident); ok && same(variable, id) {
+					changed = true
+				}
+			}
+			return true
+		})
+		if !changed {
+			ast.Inspect(loop.Body, func(node ast.Node) bool {
+				if call, ok := node.(*ast.CallExpr); ok && len(call.Args) > 0 && packageSchemaCreate(f, call) {
+					if id, ok := ast.Unparen(call.Args[0]).(*ast.Ident); ok && same(variable, id) {
+						result[call] = names
+					}
+				}
+				return true
+			})
+		}
+		return true
+	})
+	return result
 }
 
 func (a *audit) packageMigrationRegistration(f *sourceFile, call *ast.CallExpr, s *packageEvidence) {
-	start := -1
-	if packageQualified(f, call.Fun) == packageCorePath+"/module.TenantMigrations" {
-		start = 2
-	}
-	if sel, ok := call.Fun.(*ast.SelectorExpr); ok && sel.Sel.Name == "Add" && packageQualified(f, sel.X) == packageCorePath+"/database.ScopedMigrations" {
-		start = 1
-	}
-	if start < 0 || len(call.Args) < start {
+	sel, ok := call.Fun.(*ast.SelectorExpr)
+	if !ok || sel.Sel.Name != "Add" || packageQualified(f, sel.X) != packageCorePath+"/database.ScopedMigrations" || len(call.Args) < 1 {
 		return
 	}
-	for _, arg := range call.Args[start:] {
-		key := packageExpressionType(f, arg)
-		if constructor, ok := arg.(*ast.CallExpr); ok {
-			key = packageQualified(f, constructor.Fun)
-		}
-		if key == "" {
+	for _, arg := range call.Args[1:] {
+		migrations, known := packageMigrationContribution(f, arg, s, false)
+		if !known {
 			a.add("P-4", f, call, "computed scoped migration registration needs an observed migration contract test")
-		} else {
-			s.scopedMigrations[key] = true
+			continue
+		}
+		for _, migration := range migrations {
+			if !migration.known {
+				a.add("P-4", migration.file, migration.node, "computed scoped migration tables need an observed migration contract test")
+			}
+			for table := range migration.tables {
+				s.migrated[table] = true
+				if !abfMigrationFile(migration.file.path) {
+					a.packageOwned(migration.file, migration.node, table, true)
+				}
+			}
 		}
 	}
 }
 
+func packageMigrationContribution(f *sourceFile, expr ast.Expr, s *packageEvidence, element bool) ([]packageMigration, bool) {
+	resolved := packageResolveValue(f, expr, s, map[string]bool{})
+	f, expr = resolved.file, ast.Unparen(resolved.expr)
+	lit, ok := expr.(*ast.CompositeLit)
+	if !ok {
+		return nil, false
+	}
+	if collection, ok := lit.Type.(*ast.ArrayType); ok && packageQualified(f, collection.Elt) == packageCorePath+"/database.ScopedMigration" {
+		var migrations []packageMigration
+		for _, item := range lit.Elts {
+			if keyed, ok := item.(*ast.KeyValueExpr); ok {
+				item = keyed.Value
+			}
+			values, known := packageMigrationContribution(f, item, s, true)
+			if !known {
+				return nil, false
+			}
+			migrations = append(migrations, values...)
+		}
+		return migrations, true
+	}
+	if packageLiteralType(f, lit) != packageCorePath+"/database.ScopedMigration" && !(element && lit.Type == nil) {
+		return nil, false
+	}
+	up := packageResolveValue(f, packageFields(lit)["Up"], s, map[string]bool{})
+	if callback, ok := ast.Unparen(up.expr).(*ast.FuncLit); ok {
+		return []packageMigration{packageMigrationBody(up.file, callback.Body)}, true
+	}
+	if !packageFunctionReference(up.file, up.expr) {
+		return nil, false
+	}
+	key := packageQualified(up.file, up.expr)
+	if method, ok := up.expr.(*ast.SelectorExpr); ok && method.Sel.Name == "Up" {
+		if receiver := packageExpressionType(up.file, method.X); receiver != "" {
+			key = receiver
+		}
+	}
+	migration, known := s.created[key]
+	if !known {
+		return nil, false
+	}
+	return []packageMigration{migration}, true
+}
+
 func packageResolveValue(f *sourceFile, expr ast.Expr, s *packageEvidence, visited map[string]bool) packageValue {
-	name := packageQualified(f, expr)
-	if value, ok := s.values[name]; ok && !visited[name] {
+	name := packageValueKey(f, expr)
+	if value, ok := s.values[name]; ok && !visited[name] && !s.written[name] {
 		visited[name] = true
 		return packageResolveValue(value.file, value.expr, s, visited)
 	}
@@ -457,4 +472,100 @@ func packageScopedOrigin(f *sourceFile, expr ast.Expr, origins map[string]bool) 
 		}
 	}
 	return false
+}
+
+func packageValues(f *sourceFile, s *packageEvidence) {
+	ast.Inspect(f.ast, func(node ast.Node) bool {
+		var writes []ast.Expr
+		switch n := node.(type) {
+		case *ast.ValueSpec:
+			for i, name := range n.Names {
+				if i < len(n.Values) {
+					s.values[packageValueKey(f, name)] = packageValue{file: f, expr: n.Values[i]}
+				}
+			}
+		case *ast.AssignStmt:
+			for _, lhs := range n.Lhs {
+				if id, ok := ast.Unparen(lhs).(*ast.Ident); ok && n.Tok == token.DEFINE {
+					if f.pkg.TypesInfo != nil && f.pkg.TypesInfo.Defs[id] != nil || f.pkg.TypesInfo == nil && id.Obj != nil && id.Obj.Decl == n {
+						continue
+					}
+				}
+				writes = append(writes, lhs)
+			}
+		case *ast.RangeStmt:
+			if n.Tok != token.DEFINE {
+				writes = []ast.Expr{n.Key, n.Value}
+			}
+		case *ast.IncDecStmt:
+			writes = []ast.Expr{n.X}
+		case *ast.UnaryExpr:
+			if n.Op == token.AND {
+				writes = []ast.Expr{n.X}
+			}
+		}
+		for _, expr := range writes {
+			if root := packageValueBase(f, expr); root != nil {
+				s.written[packageValueKey(f, root)] = true
+			}
+		}
+		return true
+	})
+}
+
+func packageValueBase(f *sourceFile, expr ast.Expr) ast.Expr {
+	switch n := ast.Unparen(expr).(type) {
+	case *ast.Ident:
+		return n
+	case *ast.IndexExpr:
+		return packageValueBase(f, n.X)
+	case *ast.StarExpr:
+		return packageValueBase(f, n.X)
+	case *ast.SelectorExpr:
+		if id, ok := n.X.(*ast.Ident); ok {
+			if f.pkg.TypesInfo != nil {
+				if _, imported := f.pkg.TypesInfo.ObjectOf(id).(*types.PkgName); imported {
+					return n
+				}
+			} else {
+				for _, spec := range f.ast.Imports {
+					name, err := strconv.Unquote(spec.Path.Value)
+					if err != nil {
+						continue
+					}
+					alias := path.Base(name)
+					if spec.Name != nil {
+						alias = spec.Name.Name
+					}
+					if id.Name == alias {
+						return n
+					}
+				}
+			}
+		}
+		return packageValueBase(f, n.X)
+	}
+	return nil
+}
+
+func (p *packageProviderSource) escapeSlice(f *sourceFile, expr ast.Expr) {
+	root := packageValueBase(f, expr)
+	if root == nil {
+		return
+	}
+	name := packageValueKey(f, root)
+	if f.pkg.TypesInfo != nil {
+		if typ := f.pkg.TypesInfo.TypeOf(root); typ != nil {
+			if _, slice := types.Unalias(typ).Underlying().(*types.Slice); slice {
+				p.unsafe[name] = true
+			}
+			return
+		}
+	}
+	value, known := p.resolve(packageValue{file: f, expr: root})
+	if lit, ok := ast.Unparen(value.expr).(*ast.CompositeLit); known && ok {
+		if list, ok := lit.Type.(*ast.ArrayType); ok && list.Len == nil {
+			p.unsafe[name] = true
+		}
+	}
 }

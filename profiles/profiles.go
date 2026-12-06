@@ -1,4 +1,3 @@
-// Package profiles carries version-pinned app installation profiles with the CLI.
 package profiles
 
 import (

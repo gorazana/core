@@ -55,24 +55,6 @@
   },
   {
     "rule": "A-7",
-    "path": "http/featuretest/browser.go",
-    "symbol": "imports",
-    "detail": "production code imports testing package testing"
-  },
-  {
-    "rule": "A-7",
-    "path": "http/featuretest/client.go",
-    "symbol": "imports",
-    "detail": "production code imports testing package testing"
-  },
-  {
-    "rule": "A-7",
-    "path": "http/featuretest/vite.go",
-    "symbol": "imports",
-    "detail": "production code imports testing package testing"
-  },
-  {
-    "rule": "A-7",
     "path": "http/inertiatest/inertiatest.go",
     "symbol": "imports",
     "detail": "production code imports testing package testing"

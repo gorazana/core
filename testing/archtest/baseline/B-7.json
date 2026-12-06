@@ -1147,8 +1147,8 @@
   },
   {
     "rule": "B-7",
-    "path": "providers/core_provider.go",
-    "symbol": "*CoreProvider.Register",
+    "path": "providers/product_settings.go",
+    "symbol": "registerProductSettings",
     "detail": "unit-kind literal word: organisation"
   },
   {

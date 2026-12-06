@@ -78,3 +78,28 @@ func TestCatalogLoadsCanonicalEnvelope(t *testing.T) {
 		t.Fatalf("catalog = %#v, %v", got, err)
 	}
 }
+
+func TestPackageRemovalRuleValidation(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		edit func(*Rule)
+	}{
+		{"symbol glob", func(r *Rule) { r.Symbol = "Old*" }},
+		{"package glob", func(r *Rule) { r.Package += "/*"; r.Change = "package " + r.Package + ": removed" }},
+		{"go package pattern", func(r *Rule) { r.Package += "/..."; r.Change = "package " + r.Package + ": removed" }},
+		{"wrong path", func(r *Rule) { r.Change = "package example.org/other: removed" }},
+		{"symbol evidence for package", func(r *Rule) { r.Change = "./retired.Old: removed" }},
+		{"package evidence for symbol", func(r *Rule) { r.Symbol = "Old" }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := packageRemovalRule()
+			tc.edit(&r)
+			if err := r.validate(); err == nil {
+				t.Fatal("invalid rule accepted")
+			}
+		})
+	}
+	if err := packageRemovalRule().validate(); err != nil {
+		t.Fatal(err)
+	}
+}

@@ -1,6 +1,6 @@
 package github.com/gorazana/core/workspace/providers
 field-order WorkspaceProvider:
-func Routes()
+func Routes(github.com/goravel/framework/contracts/foundation.Application, github.com/goravel/framework/contracts/route.Router) error
 method *WorkspaceProvider.Boot(github.com/goravel/framework/contracts/foundation.Application)
 method *WorkspaceProvider.Register(github.com/goravel/framework/contracts/foundation.Application)
 method *WorkspaceProvider.Relationship() github.com/goravel/framework/contracts/binding.Relationship

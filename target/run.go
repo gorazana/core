@@ -35,7 +35,7 @@ func Run(ctx context.Context, app foundation.Application) error {
 		return errors.New("target runner requires an application")
 	}
 	cfg := app.MakeConfig()
-	if cfg == nil || cfg.GetString("target.name") == "" || cfg.GetString("target.mode") == string(Client) ||
+	if cfg == nil || cfg.GetString("target.name") == "" || !Has(app, Embedded) ||
 		!slices.Contains(cfg.GetStringSlice("app.disabled_runners"), HTTPRunner) {
 		return errors.New("target runner requires an embedded backend configured before Create")
 	}

@@ -15,7 +15,6 @@ import (
 	"strings"
 
 	modulecatalogue "github.com/gorazana/core/console/moduletools/catalogue"
-	"github.com/gorazana/core/module"
 )
 
 // This file removes what only the starter needs (its plan history, examples
@@ -56,17 +55,13 @@ func starterPaths(root string) ([]StarterPath, error) {
 	if err != nil {
 		return nil, err
 	}
-	dirs, err := module.Directories(root)
+	inventory, err := modulecatalogue.ReadInventory(root)
 	if err != nil {
 		return nil, err
 	}
 	var generators []string
-	for _, dir := range dirs {
-		name, err := filepath.Rel(root, filepath.Join(dir, "tests/loadtest"))
-		if err != nil {
-			return nil, err
-		}
-		generators = append(generators, filepath.ToSlash(name)+"/")
+	for _, entry := range inventory.Installed {
+		generators = append(generators, path.Join(entry.Path, "tests/loadtest")+"/")
 	}
 	sort.Strings(generators)
 	for _, generator := range generators {

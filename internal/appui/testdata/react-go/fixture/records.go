@@ -4,6 +4,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/goravel/framework/contracts/foundation"
 	http "github.com/goravel/framework/contracts/http"
 	corehttp "github.com/gorazana/core/http"
 	"github.com/gorazana/core/ui"
@@ -68,17 +69,19 @@ func records(search string, requestedPage uint64) ListData {
 	}
 }
 
-func list(ctx http.Context) http.Response {
-	adapter := uihttp.Current()
-	if adapter == nil {
-		return corehttp.UnavailableResponse(ctx)
+func list(app foundation.Application) http.HandlerFunc {
+	return func(ctx http.Context) http.Response {
+		adapter, err := uihttp.Of(app)
+		if err != nil {
+			return corehttp.UnavailableResponse(ctx)
+		}
+		request := ctx.Request()
+		page, _ := strconv.ParseUint(request.Query("page"), 10, 64)
+		data := records(request.Query("q"), page)
+		selected := uihttp.Selection{Page: ListPageID, Version: ui.CurrentSchema}
+		if request.Query("format") == "data" {
+			return adapter.Data(ctx, selected, data, ui.Controls{}, nil)
+		}
+		return adapter.Page(ctx, selected, data, ui.Controls{}, nil, &corehttp.Frame{Title: "Described fixture records"})
 	}
-	request := ctx.Request()
-	page, _ := strconv.ParseUint(request.Query("page"), 10, 64)
-	data := records(request.Query("q"), page)
-	selected := uihttp.Selection{Page: ListPageID, Version: ui.CurrentSchema}
-	if request.Query("format") == "data" {
-		return adapter.Data(ctx, selected, data, ui.Controls{}, nil)
-	}
-	return adapter.Page(ctx, selected, data, ui.Controls{}, nil, &corehttp.Frame{Title: "Described fixture records"})
 }

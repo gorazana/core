@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	corecontracts "github.com/gorazana/core/contracts"
+	"github.com/gorazana/core/module"
 )
 
 // These local shell processes model go run waiting for its compiled child.
@@ -28,7 +28,7 @@ func TestCatalogueChildrenStopDescendantsOnCancellation(t *testing.T) {
 	}{
 		{"describe", func(ctx context.Context, root string) error { _, err := DescribeLive(ctx, root); return err }},
 		{"doctor", func(ctx context.Context, root string) error {
-			_, err := inspectDoctorDatabase(ctx, root, corecontracts.RetainedTableRequest{Tenant: []string{"archive_items"}})
+			_, err := inspectDoctorDatabase(ctx, root, module.TableRequest{Scoped: []string{"archive_items"}})
 			return err
 		}},
 	} {
@@ -63,13 +63,13 @@ func TestCatalogueChildrenStopDescendantsOnCancellation(t *testing.T) {
 func TestCatalogueChildBoundsPipeWaitAfterWrapperExit(t *testing.T) {
 	pidFile := syntheticCatalogueGo(t, "printf '%s\\n' '"+doctorWireFixture+"'\nexit 0\n")
 	type outcome struct {
-		results []corecontracts.RetainedTableResult
+		results []module.TableObservation
 		err     error
 	}
 	done := make(chan outcome, 1)
 	root := t.TempDir()
 	go func() {
-		results, err := inspectDoctorDatabase(t.Context(), root, corecontracts.RetainedTableRequest{Tenant: []string{"old_items"}})
+		results, err := inspectDoctorDatabase(t.Context(), root, module.TableRequest{Scoped: []string{"old_items"}})
 		done <- outcome{results, err}
 	}()
 	_, descendant := awaitCatalogueChildPIDs(t, pidFile)

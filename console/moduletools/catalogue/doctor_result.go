@@ -10,7 +10,7 @@ import (
 	"slices"
 	"strings"
 
-	corecontracts "github.com/gorazana/core/contracts"
+	"github.com/gorazana/core/module"
 )
 
 type doctorResult struct {
@@ -70,53 +70,51 @@ func doctorSourceChanges(inventory Inventory) []doctorSourceChange {
 	return slices.Compact(changes)
 }
 
-func doctorRetiredRequest(lock *Lock) (corecontracts.RetainedTableRequest, []doctorTableSource, []doctorMigrationSource) {
-	owners := map[string]map[string][]string{"landlord": {}, "tenant": {}}
+func doctorRetiredRequest(lock *Lock) (module.TableRequest, []doctorTableSource, []doctorMigrationSource) {
+	owners := map[string]map[string][]string{"installation": {}, "scoped": {}}
 	signatures := map[string][]string{}
 	for _, key := range slices.Sorted(maps.Keys(lock.Retired)) {
 		retired := lock.Retired[key]
-		if len(retired.Tables.Tenant) > 0 {
-			for _, signature := range retired.Migrations.Tenant {
-				signatures[signature] = append(signatures[signature], key)
-			}
+		for _, signature := range retired.Migrations.Tenant {
+			signatures[signature] = append(signatures[signature], key)
 		}
 		for _, scoped := range []struct {
 			scope string
 			names []string
-		}{{"landlord", retired.Tables.Landlord}, {"tenant", retired.Tables.Tenant}} {
+		}{{"installation", retired.Tables.Installation}, {"scoped", retired.Tables.Tenant}} {
 			for _, table := range scoped.names {
 				owners[scoped.scope][table] = append(owners[scoped.scope][table], key)
 			}
 		}
 	}
-	request := corecontracts.RetainedTableRequest{Landlord: []string{}, Tenant: []string{}, TenantMigrations: []string{}}
+	request := module.TableRequest{Installation: []string{}, Scoped: []string{}, ScopedMigrations: []string{}}
 	sources := []doctorTableSource{}
 	migrations := []doctorMigrationSource{}
 	for _, signature := range slices.Sorted(maps.Keys(signatures)) {
-		request.TenantMigrations = append(request.TenantMigrations, signature)
+		request.ScopedMigrations = append(request.ScopedMigrations, signature)
 		migrations = append(migrations, doctorMigrationSource{Signature: signature, Modules: slices.Compact(signatures[signature])})
 	}
-	for _, scope := range []string{"landlord", "tenant"} {
+	for _, scope := range []string{"installation", "scoped"} {
 		for _, table := range slices.Sorted(maps.Keys(owners[scope])) {
 			sources = append(sources, doctorTableSource{Scope: scope, Table: table, Modules: slices.Compact(owners[scope][table])})
-			if scope == "landlord" {
-				request.Landlord = append(request.Landlord, table)
+			if scope == "installation" {
+				request.Installation = append(request.Installation, table)
 			} else {
-				request.Tenant = append(request.Tenant, table)
+				request.Scoped = append(request.Scoped, table)
 			}
 		}
 	}
 	return request, sources, migrations
 }
 
-func (database *doctorDatabaseResult) observe(request corecontracts.RetainedTableRequest, results []corecontracts.RetainedTableResult, inspectionErr error) {
+func (database *doctorDatabaseResult) observe(request module.TableRequest, results []module.TableObservation, inspectionErr error) {
 	observations, err := doctorObservations(results)
 	if err != nil {
 		inspectionErr = errors.Join(inspectionErr, err)
 		observations = []databaseDoctorObservation{}
 	}
 	unavailable, missing, inspected := false, false, 0
-	seenLandlord, seenShared := false, false
+	seenInstallation, seenShared := false, false
 	// A tenant store created after a module was removed never held its tables,
 	// and module:purge drops a store's tables together with their
 	// tenant_migrations rows. A store has lost retained data when it holds
@@ -126,27 +124,24 @@ func (database *doctorDatabaseResult) observe(request corecontracts.RetainedTabl
 	migrationsOf := map[string][]string{}
 	for _, source := range database.MigrationSources {
 		for _, owner := range source.Modules {
+			retained[owner] = false
 			migrationsOf[owner] = append(migrationsOf[owner], source.Signature)
 		}
 	}
 	for _, source := range database.Sources {
 		for _, owner := range source.Modules {
 			retained[owner] = retained[owner] || false
-			if source.Scope == "tenant" {
+			if source.Scope == "scoped" {
 				tenantTables[owner] = append(tenantTables[owner], source.Table)
 			}
 		}
 	}
 	for index := range observations {
 		observation := &observations[index]
-		seenLandlord = seenLandlord || observation.Scope == "landlord"
-		seenShared = seenShared || observation.Scope == "tenant" && observation.Placement == "shared"
-		names := request.Tenant
-		if observation.Scope == "landlord" {
-			names = request.Landlord
-		}
-		if !doctorObservationCovers(*observation, names) || slices.ContainsFunc(observation.Recorded, func(signature string) bool {
-			return observation.Scope != "tenant" || !slices.Contains(request.TenantMigrations, signature)
+		seenInstallation = seenInstallation || observation.Scope == "installation"
+		seenShared = seenShared || observation.Scope == "scoped" && observation.Placement == "shared"
+		if !doctorObservationCovers(*observation, request) || slices.ContainsFunc(observation.Recorded, func(signature string) bool {
+			return observation.Scope != "scoped" || !slices.Contains(request.ScopedMigrations, signature)
 		}) {
 			observation.Error = "inspection result does not account for the requested tables"
 			observation.Present, observation.Missing, observation.Recorded = []string{}, []string{}, []string{}
@@ -171,7 +166,7 @@ func (database *doctorDatabaseResult) observe(request corecontracts.RetainedTabl
 			}
 		}
 		for owner := range migrationsOf {
-			if observation.Scope == "tenant" && recorded(owner) {
+			if observation.Scope == "scoped" && recorded(owner) {
 				retained[owner] = true
 			}
 		}
@@ -181,7 +176,7 @@ func (database *doctorDatabaseResult) observe(request corecontracts.RetainedTabl
 					continue
 				}
 				for _, owner := range source.Modules {
-					if observation.Scope == "tenant" && !recorded(owner) &&
+					if observation.Scope == "scoped" && !recorded(owner) &&
 						!slices.ContainsFunc(tenantTables[owner], func(name string) bool { return slices.Contains(observation.Present, name) }) {
 						continue
 					}
@@ -194,19 +189,19 @@ func (database *doctorDatabaseResult) observe(request corecontracts.RetainedTabl
 			}
 		}
 	}
+	if inspectionErr == nil && (len(request.Installation) != 0 && !seenInstallation || len(request.Scoped)+len(request.ScopedMigrations) != 0 && !seenShared) {
+		inspectionErr = errors.New("inspection did not report every required installation or shared placement")
+	}
 	if inspectionErr == nil && !unavailable {
 		for _, owner := range slices.Sorted(maps.Keys(retained)) {
 			if !retained[owner] {
 				missing = true
 				database.Diagnostics = append(database.Diagnostics, Diagnostic{
 					Code: "doctor.retired_empty", Module: owner, Path: "modules.lock.json",
-					Message: fmt.Sprintf("no retained table of %s remains in any inspected store; run module:purge %s --apply to remove its retired record", owner, owner),
+					Message: fmt.Sprintf("no retained table or migration signature of %s remains in any inspected store; run module:purge %s --apply to remove its retired record", owner, owner),
 				})
 			}
 		}
-	}
-	if inspectionErr == nil && (len(request.Landlord) != 0 && !seenLandlord || len(request.Tenant) != 0 && !seenShared) {
-		inspectionErr = errors.New("inspection did not report every required landlord or shared placement")
 	}
 	if inspectionErr != nil {
 		unavailable = true
@@ -226,8 +221,12 @@ func (database *doctorDatabaseResult) observe(request corecontracts.RetainedTabl
 	}
 }
 
-func doctorObservationCovers(observation databaseDoctorObservation, requested []string) bool {
-	if len(requested) == 0 {
+func doctorObservationCovers(observation databaseDoctorObservation, request module.TableRequest) bool {
+	requested, migrations := request.Scoped, request.ScopedMigrations
+	if observation.Scope == "installation" {
+		requested, migrations = request.Installation, nil
+	}
+	if len(requested)+len(migrations) == 0 {
 		return false
 	}
 	if observation.Error != "" {
@@ -255,7 +254,7 @@ func compareDoctorObservations(a, b databaseDoctorObservation) int {
 	if order := cmp.Compare(a.TenantID, b.TenantID); order != 0 {
 		return order
 	}
-	roles := map[string]int{"landlord": 0, "shared": 0, "current": 1, "pending": 2, "cleanup": 3}
+	roles := map[string]int{"installation": 0, "shared": 0, "current": 1, "pending": 2, "cleanup": 3}
 	if order := cmp.Compare(roles[a.Placement], roles[b.Placement]); order != 0 {
 		return order
 	}

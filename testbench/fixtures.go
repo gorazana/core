@@ -1,15 +1,10 @@
 package testbench
 
 import (
-	"encoding/json"
 	"fmt"
-	"os"
-	"path/filepath"
 	"slices"
 
-	"github.com/gorazana/core/console/moduletools/catalogue"
 	"github.com/gorazana/core/contracts"
-	"github.com/gorazana/core/module"
 	"github.com/gorazana/core/testbench/standins"
 )
 
@@ -25,31 +20,15 @@ func fixtureSelection(app string, packages map[string]localPackage) (localPackag
 	}
 	supplied := map[string]bool{}
 	missing := map[string]bool{}
-	permissions := map[string]bool{}
 	for _, real := range packages {
-		for _, name := range real.Provides.Bindings {
-			supplied[name] = true
-		}
-		for _, name := range real.Permissions {
-			permissions[name] = true
+		for _, provided := range real.Provides {
+			supplied[provided.Capability] = true
 		}
 	}
-	tenantRoutes := map[string]bool{}
 	for _, real := range packages {
-		requires := append(slices.Clone(real.Requires.Bindings), real.RuntimeRequires...)
-		if slices.Contains(requires, contracts.TenantDatabaseProviderBinding) || slices.Contains(requires, contracts.TenantOperationsBinding) {
-			for _, routes := range [][]string{real.Routes.Web, real.Routes.API, real.Routes.Admin} {
-				for _, r := range routes {
-					if err := module.ValidateOwnedRoutePath(real.Key, r, real.LegacyNames); err != nil {
-						return p, err
-					}
-					tenantRoutes[r] = true
-				}
-			}
-		}
-		for _, name := range requires {
-			if !supplied[name] && standins.Supports(name) {
-				missing[name] = true
+		for _, required := range real.Requires {
+			if !required.Optional && !supplied[required.Capability] && standins.Supports(required.Capability) {
+				missing[required.Capability] = true
 			}
 		}
 	}
@@ -58,58 +37,39 @@ func fixtureSelection(app string, packages map[string]localPackage) (localPackag
 	}
 	c := standins.Config{}
 	for name := range missing {
-		c.Bindings = append(c.Bindings, name)
+		c.Capabilities = append(c.Capabilities, name)
 	}
-	for name := range permissions {
-		c.Permissions = append(c.Permissions, name)
+	for _, real := range packages {
+		c.Packages = append(c.Packages, real.Key)
+		for _, required := range real.Requires {
+			if missing[required.Capability] && (required.Capability == contracts.TenantDatabaseProviderBinding || required.Capability == contracts.TenantOperationsBinding) {
+				c.TenantPackages = append(c.TenantPackages, real.Key)
+				break
+			}
+		}
 	}
-	for route := range tenantRoutes {
-		c.TenantRoutes = append(c.TenantRoutes, route)
-	}
-	slices.Sort(c.TenantRoutes)
-	slices.Sort(c.Bindings)
-	slices.Sort(c.Permissions)
+	slices.Sort(c.TenantPackages)
+	slices.Sort(c.Capabilities)
+	slices.Sort(c.Packages)
 	if err := c.Validate(); err != nil {
 		return p, err
 	}
-	p = localPackage{Key: standins.Key, Group: "development", Provides: catalogue.Provides{Bindings: c.Bindings}, Permissions: c.Permissions, mod: standins.ImportPath, name: "standins", fixture: true, tenantRoutes: c.TenantRoutes}
+	p = localPackage{packageSource: packageSource{Manifest: standins.Module(c).Manifest(), mod: standins.ImportPath, name: "standins"}, fixture: true, fixtureInputs: c}
 	return p, nil
 }
 
 func fixtureConfig(ordered []localPackage) standins.Config {
 	for _, p := range ordered {
 		if p.fixture {
-			return standins.Config{Bindings: p.Provides.Bindings, Permissions: p.Permissions, TenantRoutes: p.tenantRoutes}
+			return p.fixtureInputs
 		}
 	}
 	return standins.Config{}
 }
-func publishFixtures(app string, ordered []localPackage) (bool, error) {
+func reportFixtures(ordered []localPackage) bool {
 	c := fixtureConfig(ordered)
-	name := filepath.Join(app, standins.ConfigName)
-	if len(c.Bindings) == 0 {
-		if !standins.Owned(app) {
-			return false, nil
-		}
-		if err := os.Remove(name); err != nil && !os.IsNotExist(err) {
-			return false, err
-		}
-		return false, nil
-	}
-	if info, err := os.Lstat(name); err == nil && !info.Mode().IsRegular() {
-		return false, fmt.Errorf("%s must be a regular file", name)
-	} else if err != nil && !os.IsNotExist(err) {
-		return false, err
-	}
-	data, err := json.MarshalIndent(c, "", "  ")
-	if err != nil {
-		return false, err
-	}
-	if err = writeAtomic(name, append(data, '\n'), 0600); err != nil {
-		return false, err
-	}
-	for _, binding := range c.Bindings {
+	for _, binding := range c.Capabilities {
 		fmt.Printf("Test bench stand-in: %s (replaced when a real package provides it)\n", binding)
 	}
-	return c.OwnsDatabase(), nil
+	return c.OwnsDatabase()
 }

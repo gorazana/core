@@ -63,7 +63,19 @@ func (a *audit) checkSurface() error {
 		}
 		changes := incompatibleAPI(before, a.packages, beforePath, a.modulePath)
 		if len(changes) > 0 {
-			if err := validateMigrationRelease(a.root, base, policy); err != nil {
+			latest, releaseErr := latestReleaseTag(a.root, base)
+			if releaseErr == nil {
+				published, publishedPath, err := loadHistorical(a.root, latest)
+				if err != nil {
+					return err
+				}
+				changes = releasedAPIChanges(changes, before, published, beforePath, publishedPath)
+			}
+			if releaseErr != nil {
+				a.report("G-2", "testing/archtest/api/policy.json", "release", releaseErr.Error())
+			} else if len(changes) == 0 {
+				// Only declarations introduced by this unreleased cohort changed.
+			} else if err := validateMigrationRelease(a.root, base, policy); err != nil {
 				a.report("G-2", "testing/archtest/api/policy.json", "release", err.Error())
 			} else {
 				for _, change := range changes {
@@ -202,6 +214,9 @@ func (a *audit) hasUpgradeRecord(policy surfacePolicy, change string) bool {
 	if !fullCoreReleaseTag.MatchString(policy.Release) || !strings.HasSuffix(policy.Release, ".0") || policy.UpgradeRules != filename {
 		return false
 	}
+	if published, err := releaseTagOnOtherCommit(a.root, policy.Release); err != nil || published {
+		return false
+	}
 	raw, err := os.ReadFile(filepath.Join(a.root, filename))
 	if err != nil {
 		return false
@@ -214,7 +229,11 @@ func (a *audit) hasUpgradeRecord(policy surfacePolicy, change string) bool {
 	if err != nil {
 		return false
 	}
-	oldRules, err := historicalUpgradeRecords(a.root, base)
+	_, oldRules, err := publishedUpgradeHistory(a.root, base)
+	if err != nil {
+		return false
+	}
+	latest, err := latestReleaseTag(a.root, base)
 	if err != nil {
 		return false
 	}
@@ -222,7 +241,7 @@ func (a *audit) hasUpgradeRecord(policy surfacePolicy, change string) bool {
 	if err != nil {
 		return false
 	}
-	oldLog, _, err := historicalFile(a.root, base, "CHANGELOG.md")
+	oldLog, _, err := historicalFile(a.root, latest, "CHANGELOG.md")
 	if err != nil || !newBreakingLine(string(oldLog), string(changelog), change) {
 		return false
 	}
@@ -278,6 +297,12 @@ type upgradeRecord struct {
 }
 
 func (r upgradeRecord) valid() bool {
+	// A package-removal diff requires an executable rule for that exact import.
+	if r.Symbol == "*" || strings.HasPrefix(r.Change, "package ") && strings.HasSuffix(r.Change, ": removed") {
+		if r.Kind != "remove" || r.Symbol != "*" || r.Change != "package "+r.Package+": removed" || module.CheckImportPath(r.Package) != nil || strings.Contains(r.Package, "...") {
+			return false
+		}
+	}
 	if r.Step < 1 || r.Step > 24 {
 		return false
 	}

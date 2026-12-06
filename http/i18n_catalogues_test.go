@@ -2,7 +2,7 @@ package http
 
 import (
 	"context"
-	"errors"
+	"io/fs"
 	"maps"
 	"slices"
 	"testing"
@@ -10,16 +10,19 @@ import (
 
 	kernelscope "github.com/gorazana/core/kernel/scope"
 
+	"github.com/goravel/framework/contracts/binding"
+	contractsfoundation "github.com/goravel/framework/contracts/foundation"
 	contractshttp "github.com/goravel/framework/contracts/http"
 	"github.com/goravel/framework/foundation"
 	mocksconfig "github.com/goravel/framework/mocks/config"
-	mocksfoundation "github.com/goravel/framework/mocks/foundation"
 	mockshttp "github.com/goravel/framework/mocks/http"
 	"github.com/stretchr/testify/mock"
 
 	"github.com/gorazana/core/contracts"
+	"github.com/gorazana/core/i18n"
 	"github.com/gorazana/core/module"
 	"github.com/gorazana/core/resources/lang"
+	"github.com/gorazana/core/testing/fakes"
 )
 
 const catalogueIntro = "{productName}: {tenantLabel}/{tenantLabelPlural}; {name}; {tenant}; {unknown}"
@@ -32,32 +35,58 @@ func catalogueTestFiles(pairs ...string) fstest.MapFS {
 	return files
 }
 
-// These tests replace the process container and registry, so they must remain serial.
-func catalogueTestApp(t *testing.T, translator contracts.Translator, resolver contracts.LocaleResolver) *mocksfoundation.Application {
+// Facade-based HTTP calls use this explicit application; each registry and
+// container remains isolated. These facade tests remain serial.
+type catalogueApp struct {
+	contractsfoundation.Application
+	localeReads int
+}
+
+func (app *catalogueApp) Make(key any) (any, error) {
+	if key == contracts.LocaleResolverBinding {
+		app.localeReads++
+	}
+	return app.Application.Make(key)
+}
+func addCatalogue(t *testing.T, app contractsfoundation.Application, owner string, files fs.FS) {
+	t.Helper()
+	i18n.Catalogues.Add(module.For(app, owner), i18n.Catalogue{Namespace: owner, Files: files})
+	r, err := module.Of(app)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Err(); err != nil {
+		t.Fatal(err)
+	}
+}
+func catalogueTestApp(t *testing.T, translator contracts.Translator, resolver contracts.LocaleResolver) *catalogueApp {
 	t.Helper()
 	original := foundation.App
-	app := mocksfoundation.NewApplication(t)
+	app := &catalogueApp{Application: fakes.App(t)}
+	installed := []module.Module{module.New([]byte(`{"schema":2,"key":"core","package":"github.com/gorazana/core","version":"` + module.CoreVersion + `","core":"^` + module.CoreVersion + `","title":"Core","summary":"Core fixture"}`))}
+	for _, key := range []string{"access", "other", "late"} {
+		installed = append(installed, module.New([]byte(`{"schema":2,"key":"`+key+`","package":"example.test/`+key+`","version":"1.0.0","core":"^0.8.0","title":"`+key+`.title","summary":"`+key+`.summary"}`)))
+	}
+	r := module.NewRegistry(installed...)
+	module.Bind(app.Application, r)
+	r.Providers(app.MakeConfig())
+	if err := r.Err(); err != nil {
+		t.Fatal(err)
+	}
 	foundation.App = app
-	t.Cleanup(func() {
-		foundation.App = original
-		module.Reset("core")
-	})
-	var translatorErr, resolverErr error
-	if translator == nil {
-		translatorErr = errors.New("translator is not installed")
+	t.Cleanup(func() { foundation.App = original })
+	if translator != nil {
+		app.Instance(contracts.TranslatorBinding, translator)
 	}
-	if resolver == nil {
-		resolverErr = errors.New("locale resolver is not installed")
+	if resolver != nil {
+		app.Instance(contracts.LocaleResolverBinding, resolver)
 	}
-	app.EXPECT().Make(contracts.TranslatorBinding).Return(translator, translatorErr).Maybe()
-	app.EXPECT().Make(contracts.LocaleResolverBinding).Return(resolver, resolverErr).Maybe()
-	module.Reset("core", "access", "other", "late")
-	module.Catalogues("core", "core", lang.Files)
-	module.Catalogues("access", "access", catalogueTestFiles(
+	addCatalogue(t, app, "core", lang.Files)
+	addCatalogue(t, app, "access", catalogueTestFiles(
 		"en.json", `{"title":"Access","hello":"Hello {name}","only_en":"English only","empty":"English fallback","labels.member.one":"Member","labels.member.other":"Members","labels.member.few":"A few members","items.one":"{count} item","items.other":"{count} items","intro":"{productName}: {tenantLabel}/{tenantLabelPlural}; {name}; {tenant}; {unknown}"}`,
 		"fr.json", `{"title":"Accès","hello":"Bonjour {name}","empty":"","items.one":"{count} élément","items.other":"{count} éléments"}`,
 	))
-	module.Catalogues("other", "other", catalogueTestFiles("en.json", `{"private":"Another module"}`))
+	addCatalogue(t, app, "other", catalogueTestFiles("en.json", `{"private":"Another module"}`))
 	return app
 }
 
@@ -99,23 +128,20 @@ func TestCatalogueFallbackReadsCoreAndRegisteredModuleText(t *testing.T) {
 
 func TestCatalogueFallbackMissDoesNotResolveLocaleWithoutCatalogues(t *testing.T) {
 	original := foundation.App
-	app := mocksfoundation.NewApplication(t)
+	app := &catalogueApp{Application: fakes.App(t)}
 	foundation.App = app
-	module.Reset("core")
-	t.Cleanup(func() {
-		foundation.App = original
-		module.Reset("core")
-	})
-	// A small controller test or an unbooted application may have no catalogue
-	// registrations. An absent translation needs no locale service in that case.
-	app.EXPECT().Make(contracts.TranslatorBinding).Return(nil, errors.New("translator is not installed")).Twice()
+	t.Cleanup(func() { foundation.App = original })
+	// An explicitly bound application may have no catalogue contributions.
+	// An absent translation needs no locale service in that case.
 	if got := Text(t.Context(), "core.unauthenticated", nil); got != "core.unauthenticated" {
 		t.Fatalf("text without catalogues = %q", got)
 	}
 	if text, ok := Lookup(t.Context(), "core.unauthenticated", nil); ok || text != "" {
 		t.Fatalf("lookup without catalogues = %q, %v", text, ok)
 	}
-	app.AssertNotCalled(t, "Make", contracts.LocaleResolverBinding)
+	if app.localeReads != 0 {
+		t.Fatalf("locale resolver reads without catalogues = %d", app.localeReads)
+	}
 }
 
 func TestCatalogueFallbackPageMessagesStayRawAndOwnerScoped(t *testing.T) {
@@ -208,7 +234,7 @@ func TestCatalogueFallbackMatchesExplicitAndWeightedBrowserLocales(t *testing.T)
 
 func TestCatalogueFallbackUsesExactThenLanguageThenBaseCatalogue(t *testing.T) {
 	catalogueTestApp(t, nil, nil)
-	module.Catalogues("late", "late", catalogueTestFiles(
+	addCatalogue(t, foundation.App, "late", catalogueTestFiles(
 		"en.json", `{"exact":"Hello {name}","language_missing":"English missing","language_empty":"English empty","base_missing":"Base missing","base_empty":"Base empty"}`,
 		"fr.json", `{"exact":"Bonjour {name}","language_missing":"Français missing","language_empty":"Français empty","base_empty":""}`,
 		"fr-CA.json", `{"exact":"Allô {name}","language_empty":"","base_empty":""}`,
@@ -271,7 +297,8 @@ func TestCatalogueFallbackProductLabelsUseEachContextWithoutRecursiveExpansion(t
 	config.EXPECT().GetString("app.name", "Starter").Return("Product {name}")
 	config.EXPECT().GetString("app.tenant_label", "Organisation").Return("Group")
 	config.EXPECT().GetString("app.tenant_label_plural", "Organisations").Return("Groups")
-	app.EXPECT().MakeConfig().Return(config)
+	app.Instance(binding.Config, config)
+	app.Fresh(binding.Config)
 	type scopeKey struct{}
 	first := context.WithValue(t.Context(), scopeKey{}, "first")
 	second := context.WithValue(t.Context(), scopeKey{}, "second")
@@ -282,7 +309,7 @@ func TestCatalogueFallbackProductLabelsUseEachContextWithoutRecursiveExpansion(t
 		}
 		return contracts.SettingValue{Value: values[key]}, nil
 	})
-	app.EXPECT().Make(contracts.SettingsReaderBinding).Return(reader, nil)
+	app.Instance(contracts.SettingsReaderBinding, reader)
 	params := map[string]any{"name": "Ada", "tenant": "Northwind"}
 	before := maps.Clone(params)
 	if got := Text(first, "access.intro", params); got != "Product {name}: Team/Teams; Ada; Northwind; {unknown}" {
@@ -374,12 +401,12 @@ func TestCatalogueFallbackSeesRegistrationsAndRegistryRefresh(t *testing.T) {
 	if got := Text(ctx, "access.title", nil); got != "Access" {
 		t.Fatal(got)
 	}
-	module.Catalogues("late", "late", catalogueTestFiles("en.json", `{"title":"Added after first lookup"}`))
+	addCatalogue(t, foundation.App, "late", catalogueTestFiles("en.json", `{"title":"Added after first lookup"}`))
 	if got := Text(ctx, "late.title", nil); got != "Added after first lookup" {
 		t.Fatalf("same-registry registration was hidden: %q", got)
 	}
-	module.Reset("core")
-	module.Catalogues("core", "core", catalogueTestFiles("en.json", `{"cancel":"Fresh application"}`))
+	module.Bind(foundation.App, module.NewRegistry())
+	addCatalogue(t, foundation.App, "core", catalogueTestFiles("en.json", `{"cancel":"Fresh application"}`))
 	if got := Text(ctx, "core.cancel", nil); got != "Fresh application" {
 		t.Fatalf("registry refresh retained old catalogues: %q", got)
 	}

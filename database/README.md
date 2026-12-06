@@ -39,8 +39,8 @@ owns no business tables.
 Feature-owned tables, entities, migrations, factories and seeders belong in
 the owning `modules/<group>/<module>/database` directory. Workspace
 persistence (preferences and settings entities, mappers, repositories and
-landlord/tenant migrations) lives in `core/workspace/database`. Queue tables
-belong to the jobs module (`modules/platform/jobs`).
+installation/scoped migrations) lives in `core/workspace/database`. Queue tables
+belong to the jobs package.
 
 ## Usage
 
@@ -52,7 +52,7 @@ primary key and the Goravel global scope `"tenant"`.
 ```go
 package entities
 
-import coredatabase "starter/core/database"
+import coredatabase "github.com/gorazana/core/database"
 
 type Item struct {
 	coredatabase.TenantColumn
@@ -108,10 +108,10 @@ Identity and permission adapters wrap unknown store errors with
 ### Idempotent migration helpers
 
 `items` is a tenant table, so its indexes come from a
-`corecontracts.TenantMigration` that `tenant:migrate` runs with the tenant's
+`database.ScopedMigration` that `tenant:migrate` runs with the tenant's
 schema. Use only the schema it passes in, never `facades.Schema()` (the
-landlord default connection). Register the migration from the owning
-provider with `module.TenantMigrations`.
+installation default connection). Register the migration from the owning
+provider with `database.ScopedMigrations.Add(module.For(app, owner), migration)`.
 
 ```go
 package tenant
@@ -121,12 +121,11 @@ import (
 
 	"github.com/goravel/framework/contracts/database/schema"
 
-	corecontracts "starter/core/contracts"
-	coredatabase "starter/core/database"
+	coredatabase "github.com/gorazana/core/database"
 )
 
-func AddItemIndexes() corecontracts.TenantMigration {
-	return corecontracts.TenantMigration{Signature: "20270101000000_add_item_indexes", Up: func(_ context.Context, s schema.Schema) error {
+func AddItemIndexes() coredatabase.ScopedMigration {
+	return coredatabase.ScopedMigration{Signature: "20270101000000_add_item_indexes", Up: func(_ context.Context, s schema.Schema) error {
 		has, err := coredatabase.ColumnExists(s, "items", "name")
 		if err != nil || !has {
 			return err

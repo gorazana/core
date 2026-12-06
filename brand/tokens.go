@@ -180,9 +180,9 @@ func Parse(raw string) (Document, error) {
 	return document, nil
 }
 
-// Normalise is the Settings definition's server-side validator. Review, Apply
-// and JSON settings writes all invoke it through the same validation path.
-func Normalise(raw string) (string, error) {
+// normalise validates a bounded document and produces the canonical read form.
+// Setting validation discards that form, leaving the stored text unchanged.
+func normalise(raw string) (string, error) {
 	document, err := Parse(raw)
 	if err != nil {
 		return "", err

@@ -1,0 +1,83 @@
+package github.com/gorazana/core/module/manifest
+const CorePackage untyped string = "github.com/gorazana/core"
+field APIVersion.Major int
+field APIVersion.Minor int
+field Capability.Capability string `json:"capability" check:"capability"`
+field Capability.Version github.com/gorazana/core/module/manifest.APIVersion `json:"version"`
+field Manifest.Conflicts []github.com/gorazana/core/module/manifest.conflict `json:"conflicts,omitzero" unique:"Capability"`
+field Manifest.Core string `json:"core" check:"range"`
+field Manifest.Env []github.com/gorazana/core/module/manifest.environment `json:"env,omitzero" unique:"Name"`
+field Manifest.Key string `json:"key" check:"key"`
+field Manifest.Kind string `json:"kind,omitzero"`
+field Manifest.Licences []string `json:"licences,omitzero" items:"path" unique:"true"`
+field Manifest.Package string `json:"package"`
+field Manifest.Protected bool `json:"protected,omitempty"`
+field Manifest.Provides []github.com/gorazana/core/module/manifest.Capability `json:"provides,omitzero" unique:"Capability"`
+field Manifest.Requires []github.com/gorazana/core/module/manifest.Requirement `json:"requires,omitzero" unique:"Capability"`
+field Manifest.Schema int `json:"schema"`
+field Manifest.Storage github.com/gorazana/core/module/manifest.storage `json:"storage,omitzero"`
+field Manifest.Summary string `json:"summary"`
+field Manifest.Sync github.com/gorazana/core/module/manifest.sync `json:"sync,omitzero"`
+field Manifest.Target *github.com/gorazana/core/module/manifest.target `json:"target,omitzero"`
+field Manifest.Title string `json:"title"`
+field Manifest.UI github.com/gorazana/core/module/manifest.ui `json:"ui,omitzero"`
+field Manifest.Version string `json:"version" check:"version"`
+field Names.Group string `json:"group"`
+field Names.Key string `json:"key"`
+field Names.KeyOnlyReserved map[string]string `json:"keyOnlyReserved"`
+field Names.Reserved map[string]string `json:"reserved"`
+field Requirement.Capability string `json:"capability" check:"capability"`
+field Requirement.Optional bool `json:"optional,omitempty"`
+field Requirement.Range string `json:"range" check:"range"`
+field conflict.Capability string `json:"capability" check:"capability"`
+field environment.Default encoding/json.RawMessage `json:"default,omitempty"`
+field environment.Name string `json:"name" check:"environment"`
+field environment.Secret bool `json:"secret,omitempty"`
+field storage.Installation []string `json:"installation,omitzero" unique:"true"`
+field storage.Scoped []string `json:"scoped,omitzero" unique:"true"`
+field sync.Events []string `json:"events,omitzero" unique:"true"`
+field target.Files []github.com/gorazana/core/module/manifest.targetFile `json:"files,omitzero"`
+field target.Modes []github.com/gorazana/core/module/manifest.targetMode `json:"modes" unique:"Name"`
+field targetFile.Destination string `json:"destination" check:"target-destination"`
+field targetFile.Executable bool `json:"executable,omitempty"`
+field targetFile.Source string `json:"source" check:"target-source"`
+field targetFile.Template bool `json:"template,omitempty"`
+field targetMode.Capabilities []string `json:"capabilities" items:"target-capability" unique:"true"`
+field targetMode.Name string `json:"name" check:"target-mode"`
+field ui.Pages bool `json:"pages,omitempty"`
+field ui.Special map[string][]string `json:"special,omitzero" keys:"kit"`
+field-order APIVersion: Major, Minor
+field-order Capability: Capability, Version
+field-order Manifest: Schema, Key, Package, Version, Core, Title, Summary, Kind, Protected, Provides, Requires, Conflicts, Storage, Env, UI, Sync, Target, Licences
+field-order Names: Key, Group, Reserved, KeyOnlyReserved
+field-order Requirement: Capability, Range, Optional
+field-order conflict: Capability
+field-order environment: Name, Default, Secret
+field-order storage: Scoped, Installation
+field-order sync: Events
+field-order target: Files, Modes
+field-order targetFile: Source, Destination, Template, Executable
+field-order targetMode: Name, Capabilities
+field-order ui: Pages, Special
+func CheckGroup(string) error
+func CheckKey(string) error
+func CheckTargetDestination(string) error
+func Decode(io.Reader) (github.com/gorazana/core/module/manifest.Manifest, error)
+func NameRules() github.com/gorazana/core/module/manifest.Names
+func Schema() ([]byte, error)
+func Validate(github.com/gorazana/core/module/manifest.Manifest) error
+method *APIVersion.UnmarshalJSON([]byte) error
+method APIVersion.MarshalJSON() ([]byte, error)
+type APIVersion struct
+type Capability struct
+type Manifest struct
+type Names struct
+type Requirement struct
+type conflict struct
+type environment struct
+type storage struct
+type sync struct
+type target struct
+type targetFile struct
+type targetMode struct
+type ui struct

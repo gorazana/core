@@ -108,6 +108,9 @@ if [[ -n "${GITHUB_OUTPUT:-}" ]]; then
   printf 'verification_logs=%s\n' "$logs_dir" >> "$GITHUB_OUTPUT"
 fi
 
+run_logged "$core_dir" "verify real-package gate assertions" gate-assertions \
+  python3 -B -m unittest discover -s "$core_dir/.github/scripts" -p test_verify_real_packages.py -v
+
 if [[ -n "$provided_cli" ]]; then
   gorazana_bin="$(python3 - "$provided_cli" <<'PY'
 import pathlib, sys
@@ -151,23 +154,30 @@ current_phase="serve bare GET/HEAD and manifest requests"
 python3 "$core_dir/.github/scripts/verify-bare-http.py" "$app_dir" "$verification_root/myapp-server" "$logs_dir/bare-server.log"
 
 run_logged "$verification_root" "generate a standalone inventory package" new-package \
-  "$gorazana_bin" new-package inventory --group records --storage tenant --org gorazana-ci --dir "$inventory_dir"
+  "$gorazana_bin" new-package inventory --storage tenant --org gorazana-ci --dir "$inventory_dir"
 # Snapshot the authoring checkout: publication and type generation must leave it
 # untouched. The application gets a separate writable publication.
 python3 - "$inventory_dir" "$verification_root/inventory-source.json" <<'PY'
 import hashlib, json, pathlib, sys
 source, snapshot = map(pathlib.Path, sys.argv[1:])
 manifest = json.loads((source / "module.json").read_text())
-assert set(manifest["requires"]["modules"]) == set(), manifest["requires"]
-assert set(manifest["requires"]["bindings"]) == {
-    "goravel.route", "goravel.gate", "goravel.log", "tenancy.database",
+assert manifest["schema"] == 2, manifest["schema"]
+requirements = manifest["requires"]
+expected = {
+    "tenancy.database",
     "tenancy.operations", "security.tenant_permissions", "security.current_identity",
     "security.permission_checker", "workspace.registry", "workspace.actors",
-}, manifest["requires"]
-assert not any(binding.startswith("access.") for binding in manifest["requires"]["bindings"])
-assert manifest["ui"] == {"react": []}, manifest.get("ui")
-assert manifest["tables"]["tenant"] == ["inventory_items"]
-assert manifest["migrations"]["tenant"] == ["00000000000000_create_inventory_items"]
+}
+assert len(requirements) == len(expected), requirements
+assert {entry["capability"] for entry in requirements} == expected, requirements
+assert all(entry["range"] == "^1" and entry.get("optional", False) is False
+           for entry in requirements), requirements
+assert not any(entry["capability"].startswith("access.") for entry in requirements)
+assert manifest["ui"] == {"pages": True}, manifest.get("ui")
+assert manifest["storage"] == {"scoped": ["inventory_items"]}, manifest.get("storage")
+assert not {"defaultGroup", "tables", "migrations"}.intersection(manifest), manifest
+# Migration signatures are observed after the actual app boots, not declared
+# by schema 2. check_selection verifies the captured signature below.
 snapshot.write_text(json.dumps({str(p.relative_to(source)): hashlib.sha256(p.read_bytes()).hexdigest()
                                for p in source.rglob("*") if p.is_file()}, sort_keys=True))
 PY
@@ -209,7 +219,7 @@ assert "access" in lock["modules"] and "tenancy" not in lock["modules"], lock["m
 assert subprocess.run(["go", "list", "-m", "github.com/gorazana/tenancy"], cwd=app, capture_output=True).returncode != 0
 CHECK
 run_logged "$app_dir" "add tenancy and inventory with real dependency resolution" add \
-  "$gorazana_bin" add "$tenancy_spec" "$inventory_module@v0.1.0"
+  "$gorazana_bin" add "$tenancy_spec" "$inventory_module@v0.1.0" --group records
 
 check_selection() {
   current_phase="verify selected Go modules and writable publication"
@@ -247,6 +257,12 @@ assert pathlib.Path(result["Replace"]["Dir"]).resolve() == inventory.resolve()
 lock = json.loads((app / "modules.lock.json").read_text())
 assert {"access", "tenancy", "inventory"}.issubset(lock["modules"]), lock["modules"].keys()
 assert "inventory" not in lock.get("retired", {}), "restored inventory still retired"
+inventory_entry = lock["modules"]["inventory"]
+assert inventory_entry.get("group") == "records", inventory_entry
+observed = inventory_entry["observed"]
+assert observed["migrations"] == {
+    "landlord": [], "tenant": ["00000000000000_create_inventory_items"],
+}, observed
 publication = app / "modules/records/inventory"
 assert (publication / "module.json").is_file()
 assert (publication / "resources/js/types/generated.ts").is_file(), "inventory types were not generated"
@@ -331,7 +347,7 @@ run_logged "$app_dir" "lint after inventory removal" removed-lint npm run lint
 # mapping so re-add exercises the same generated package, not a network stub.
 run_logged "$app_dir" "restore the generated package's local source mapping" inventory-replace-again \
   go mod edit "-replace=$inventory_module=$inventory_dir"
-run_logged "$app_dir" "re-add inventory" re-add "$gorazana_bin" add "$inventory_module@v0.1.0"
+run_logged "$app_dir" "re-add inventory" re-add "$gorazana_bin" add "$inventory_module@v0.1.0" --group records
 check_selection
 run_logged "$app_dir" "migrate after inventory reactivation" reactivated-tenant-migrate \
   go run . artisan tenant:migrate --all

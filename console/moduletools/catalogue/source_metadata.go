@@ -2,97 +2,172 @@ package catalogue
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
-	"go/ast"
-	"go/parser"
-	"go/token"
 	"io"
-	"reflect"
-	"strconv"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
 
-	"golang.org/x/mod/semver"
+	"github.com/gorazana/core/kernel/errs"
+	"github.com/gorazana/core/module/manifest"
+	"golang.org/x/mod/modfile"
+	"golang.org/x/mod/module"
 )
 
-// ReadCoreBindings reads the target product's reviewed declarations. A
-// bootstrap test compares these with its configured providers; no arbitrary
-// framework-prefixed binding is accepted as available.
-func ReadCoreBindings(root string) (map[string]bool, error) {
-	raw, err := readInventoryFile(root, "core/console/moduletools/catalogue/core-bindings.json")
-	if err != nil {
-		return nil, err
-	}
-	type declaration struct {
-		Schema   int      `json:"schema"`
-		Bindings []string `json:"bindings"`
-	}
-	decoder := json.NewDecoder(bytes.NewReader(raw))
-	decoder.UseNumber()
-	if err := validateJSONValue(decoder, reflect.TypeFor[declaration](), "coreBindings", false); err != nil {
-		return nil, err
-	}
-	if _, err := decoder.Token(); err != io.EOF {
-		return nil, fmt.Errorf("core binding metadata must contain one JSON document")
-	}
-	var data declaration
-	if err := json.Unmarshal(raw, &data); err != nil {
-		return nil, err
-	}
-	if data.Schema != 1 {
-		return nil, fmt.Errorf("core binding metadata schema must be 1")
-	}
-	result := map[string]bool{}
-	for _, binding := range data.Bindings {
-		if result[binding] {
-			return nil, fmt.Errorf("core binding metadata repeats %q", binding)
-		}
-		result[binding] = true
-	}
-	return result, nil
+const sourceLookupTimeout = 30 * time.Second
+
+type selectedSourceModule struct {
+	Path, Version, Dir string
+	Replace            *selectedSourceModule
+	Error              *struct{ Err string }
 }
 
-// ReadStarterVersion reads a literal compatibility constant from the target
-// source. An older precompiled checker must not substitute its own version.
-func ReadStarterVersion(root string) (string, error) {
-	raw, err := readInventoryFile(root, "core/module/version.go")
+// readSelectedCoreManifest locates the selected dependency without loading any
+// application package. Go owns module selection; ReadCoreManifest owns strict
+// source identity and declaration validation. Resource publications are not a
+// fallback. The total bound also covers callers such as BuildIndex with no ctx.
+func readSelectedCoreManifest(ctx context.Context, root string) (manifest.Manifest, error) {
+	ctx, cancel := context.WithTimeout(ctx, sourceLookupTimeout)
+	defer cancel()
+	selected, err := lookupSourceModule(ctx, root, manifest.CorePackage)
 	if err != nil {
-		return "", err
+		return manifest.Manifest{}, err
 	}
-	file, err := parser.ParseFile(token.NewFileSet(), "core/module/version.go", raw, 0)
+	effective := selected.Dir
+	if selected.Replace != nil {
+		effective = selected.Replace.Dir
+	}
+	declaration, err := ReadCoreManifest(effective)
+	if ctx.Err() != nil {
+		return manifest.Manifest{}, ctx.Err()
+	}
+	return declaration, err
+}
+
+type boundedSourceOutput struct {
+	data  bytes.Buffer
+	limit int
+}
+
+func (b *boundedSourceOutput) Write(p []byte) (int, error) {
+	if len(p) > b.limit-b.data.Len() {
+		return 0, errs.New(errs.Invalid, "core.module.source_output_limit", fmt.Sprintf("module source output exceeds %d bytes", b.limit))
+	}
+	return b.data.Write(p)
+}
+
+// lookupSourceModule obtains the actual build-list selection in the inspected
+// application's module, without loading application packages or its workspace.
+func lookupSourceModule(ctx context.Context, root, identity string) (selectedSourceModule, error) {
+	if err := ctx.Err(); err != nil {
+		return selectedSourceModule{}, err
+	}
+	if module.CheckPath(identity) != nil {
+		return selectedSourceModule{}, fmt.Errorf("invalid selected module path")
+	}
+	ctx, cancel := context.WithTimeout(ctx, sourceLookupTimeout)
+	defer cancel()
+	absolute, err := inventoryRoot(root)
 	if err != nil {
-		return "", fmt.Errorf("parse starter compatibility version: %w", err)
+		return selectedSourceModule{}, err
 	}
-	var found string
-	for _, declaration := range file.Decls {
-		group, ok := declaration.(*ast.GenDecl)
-		if !ok || group.Tok != token.CONST {
-			continue
+	// Do not let Go search a parent application when the requested root has
+	// no own regular go.mod. The existing reader also rejects ancestor links.
+	if _, err := readInventoryFile(absolute, "go.mod"); err != nil {
+		return selectedSourceModule{}, fmt.Errorf("selected application go.mod: %w", err)
+	}
+	query := func(maxBytes int, flags *string, args ...string) ([]byte, error) {
+		cmd := newCatalogueChild(ctx, args...)
+		cmd.Dir = absolute
+		cmd.Env = append(os.Environ(), "GOWORK=off", "GOTOOLCHAIN=local", "GIT_TERMINAL_PROMPT=0")
+		if flags != nil {
+			cmd.Env = append(cmd.Env, "GOFLAGS="+*flags)
 		}
-		for _, spec := range group.Specs {
-			value, ok := spec.(*ast.ValueSpec)
-			if !ok {
-				continue
+		output := boundedSourceOutput{limit: maxBytes}
+		cmd.Stdout, cmd.Stderr = &output, io.Discard
+		if err := runCatalogueChild(cmd); err != nil {
+			if ctx.Err() != nil {
+				return nil, ctx.Err()
 			}
-			for index, name := range value.Names {
-				if name.Name != "StarterVersion" {
-					continue
-				}
-				if found != "" || index >= len(value.Values) {
-					return "", fmt.Errorf("StarterVersion must be one explicit string constant")
-				}
-				literal, ok := value.Values[index].(*ast.BasicLit)
-				if !ok || literal.Kind != token.STRING {
-					return "", fmt.Errorf("StarterVersion must be an explicit string constant")
-				}
-				found, err = strconv.Unquote(literal.Value)
-				if err != nil || !semver.IsValid("v"+found) || !versionPattern.MatchString(found) {
-					return "", fmt.Errorf("StarterVersion must be a full semantic version")
-				}
-			}
+			return nil, fmt.Errorf("selected module source lookup failed: %w; Go diagnostics are omitted", err)
+		}
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		return output.data.Bytes(), nil
+	}
+	output, err := query(16<<10, nil, "env", "GOFLAGS")
+	if err != nil {
+		return selectedSourceModule{}, err
+	}
+	flags := strings.TrimSpace(string(output))
+	for _, flag := range []string{"-modfile", "-overlay"} {
+		if strings.Contains(flags, flag) || strings.Contains(os.Getenv("GOFLAGS"), flag) {
+			return selectedSourceModule{}, fmt.Errorf("GOFLAGS %s redirects source outside the inspected application; remove that flag before checking module metadata", flag)
 		}
 	}
-	if found == "" {
-		return "", fmt.Errorf("core/module/version.go does not declare StarterVersion")
+	if flags == "" {
+		flags = " " // An empty environment value reloads persisted go env -w.
 	}
-	return found, nil
+	output, err = query(1<<20, &flags, "list", "-m", "-json", "-mod=readonly", identity)
+	if err != nil {
+		return selectedSourceModule{}, err
+	}
+	var selected selectedSourceModule
+	if err := json.Unmarshal(output, &selected); err != nil {
+		return selectedSourceModule{}, fmt.Errorf("selected module source lookup returned invalid module metadata; Go output is omitted")
+	}
+	if selected.Path != identity || selected.Error != nil {
+		return selectedSourceModule{}, fmt.Errorf("selected module source lookup did not return the requested module identity")
+	}
+	effective := &selected
+	if selected.Replace != nil {
+		effective = selected.Replace
+		if effective.Path == "" || effective.Error != nil || effective.Replace != nil {
+			return selectedSourceModule{}, fmt.Errorf("selected module replacement source is unavailable")
+		}
+	}
+	// Go may spell an absolute Windows path with forward slashes.
+	effective.Dir = filepath.FromSlash(effective.Dir)
+	if effective.Dir == "" || !filepath.IsAbs(effective.Dir) || filepath.Clean(effective.Dir) != effective.Dir {
+		return selectedSourceModule{}, fmt.Errorf("selected module has no available absolute source directory")
+	}
+	return selected, nil
+}
+
+// ReadCoreManifest reads the explicitly selected Core source directory. Its
+// go.mod and providers/module.json must independently name the Core module;
+// replacement sources obey the same identity check. No host go.mod, cached
+// binding list or compiled version substitutes for the selected source.
+func ReadCoreManifest(sourceDirectory string) (manifest.Manifest, error) {
+	if sourceDirectory == "" {
+		return manifest.Manifest{}, errs.New(errs.Invalid, "core.module.source_invalid", "selected Core source directory is missing")
+	}
+	goMod, err := readInventoryFile(sourceDirectory, "go.mod")
+	if err != nil {
+		return manifest.Manifest{}, catalogueFailure(errs.Wrap(err, errs.Unavailable, "core.module.source_unavailable"), "read selected Core go.mod")
+	}
+	moduleFile, err := modfile.Parse("go.mod", goMod, nil)
+	if err != nil {
+		return manifest.Manifest{}, catalogueFailure(errs.Wrap(err, errs.Invalid, "core.module.source_invalid"), "parse selected Core go.mod")
+	}
+	const identity = "github.com/gorazana/core"
+	if moduleFile.Module == nil || moduleFile.Module.Mod.Path != identity {
+		return manifest.Manifest{}, errs.New(errs.Invalid, "core.module.source_invalid", fmt.Sprintf("selected Core go.mod must declare %q", identity))
+	}
+	raw, err := readInventoryFile(sourceDirectory, "providers/module.json")
+	if err != nil {
+		return manifest.Manifest{}, catalogueFailure(errs.Wrap(err, errs.Unavailable, "core.module.source_unavailable"), "read selected Core providers/module.json")
+	}
+	declaration, err := manifest.Decode(bytes.NewReader(raw))
+	if err != nil {
+		return manifest.Manifest{}, catalogueFailure(errs.Wrap(err, errs.Invalid, "core.module.source_invalid"), "decode selected Core providers/module.json")
+	}
+	if declaration.Key != "core" || declaration.Package != identity {
+		return manifest.Manifest{}, errs.New(errs.Invalid, "core.module.source_invalid", fmt.Sprintf("selected Core providers/module.json must declare key core and package %q", identity))
+	}
+	return declaration, nil
 }

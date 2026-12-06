@@ -1,7 +1,5 @@
 import { t } from '@core/lib/i18n'
 import { usePage } from '@inertiajs/react'
-import { useHelp } from '@core/components/Help'
-import { useEffect } from 'react'
 import { EmptyState } from '@core/components/EmptyState'
 import { useApp } from '@core/lib/app'
 import type { PageProps, SharedProps } from '@core/types/page'
@@ -32,12 +30,6 @@ export default function Home({
   const { shell, csrf_token } = page.props
   const chosenPeriod = new URLSearchParams((page.url ?? '').split('?')[1] ?? '').get('period') ?? undefined
   const product = useApp()
-  const offerWelcome = useHelp()?.welcome.offer
-  // HELP-UX-01: the getting-started checklist opens as a welcome dialog once
-  // per sign-in (and from the header chip), not as an inline card.
-  // PERF-F10c: offer() reads the checklist at most once per sign-in, and
-  // only to decide whether to open the welcome; later views read nothing.
-  useEffect(() => { offerWelcome?.() }, [offerWelcome])
   const settings = shell?.settings
 
   const showOverview = !!settings?.showOverview && (metrics?.length ?? 0) > 0

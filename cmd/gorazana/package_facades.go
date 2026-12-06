@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"fmt"
 	"go/format"
 )
@@ -30,17 +29,6 @@ func Controller() (*controllers.Controller,error) {
 		return err
 	}
 	files["facades/facades.go"] = source
-	module := files["module.go"]
-	decl := []byte("return module.Definition{")
-	if bytes.Count(module, decl) != 1 {
-		return fmt.Errorf("standalone package descriptor must return one module.Definition")
-	}
-	module = bytes.Replace(module, decl, []byte("return module.Definition{\n PackageManifest: packageManifest,"), 1)
-	module = append(module, []byte("\n//go:embed module.json\nvar packageManifest []byte\n")...)
-	files["module.go"], err = format.Source(module)
-	if err != nil {
-		return err
-	}
-	files["README.md"] = append(files["README.md"], []byte(fmt.Sprintf("\n## Package facades\n\nImport `%s/facades` and call `facades.Controller()` to resolve the registered controller. Handle the returned error when the service is unavailable. To expose another bound service, add a typed accessor and map its exported name to its provided container binding under `facades` in `module.json`.\n", path))...)
+	files["README.md"] = append(files["README.md"], []byte(fmt.Sprintf("\n## Package facades\n\nImport `%s/facades` and call `facades.Controller()` to resolve the registered controller. Handle the returned error when the service is unavailable. To expose another bound service, add a typed accessor for its registered binding. Shared capabilities are declared with their interface versions in `provides` and `requires` in `module.json`.\n", path))...)
 	return nil
 }

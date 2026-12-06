@@ -18,10 +18,11 @@ import (
 
 	"github.com/goravel/framework/contracts/console"
 	"github.com/goravel/framework/contracts/console/command"
+	"github.com/goravel/framework/contracts/foundation"
 	"github.com/goravel/framework/support/path"
 
 	"github.com/gorazana/core/console/supervise"
-	"github.com/gorazana/core/facades"
+	"github.com/gorazana/core/kernel/errs"
 	"github.com/gorazana/core/module"
 )
 
@@ -44,6 +45,7 @@ const WorkerCommand = "jobs:work"
 // twice and every child runs the same code. Go changes therefore need a
 // restart (Ctrl+C, run again); React and CSS changes reload through Vite.
 type Dev struct {
+	App         foundation.Application
 	drain       Drain
 	interrupted atomic.Bool
 }
@@ -151,7 +153,11 @@ func DevPreflight(env, appKey, root, port string, vite bool) error {
 }
 
 func (d *Dev) Handle(ctx console.Context) error {
-	config := facades.Config()
+	workerAvailable, err := d.registeredWorker()
+	if err != nil {
+		return err
+	}
+	config := d.App.MakeConfig()
 	root := path.Base()
 	port := strings.TrimSpace(ctx.Option("port"))
 	vite := !ctx.OptionBool("no-vite")
@@ -167,7 +173,7 @@ func (d *Dev) Handle(ctx console.Context) error {
 		return fmt.Errorf("find the application binary: %w", err)
 	}
 	worker := !ctx.OptionBool("no-worker")
-	if worker && !module.HasCommand(WorkerCommand) {
+	if worker && !workerAvailable {
 		ctx.Warning("The Jobs module is not installed (no " + WorkerCommand + "); running without a worker.")
 		worker = false
 	}
@@ -262,6 +268,23 @@ func (d *Dev) Handle(ctx console.Context) error {
 		_ = os.Remove(hotFile)
 	}
 	return err
+}
+
+func (d *Dev) registeredWorker() (bool, error) {
+	registry, err := module.Of(d.App)
+	if err != nil {
+		return false, err
+	}
+	if err := registry.Err(); err != nil {
+		return false, err
+	}
+	// Core enablement is the existing finalized-runtime boundary. It does
+	// not consult a tenant's optional Jobs entitlement or start a command.
+	if !registry.Enabled(d.App.Context(), "core") {
+		return false, errs.New(errs.Unavailable, "core.modules.unavailable", "core.modules.unavailable")
+	}
+	_, available := Commands.Get(registry, WorkerCommand)
+	return available, nil
 }
 
 // Shutdown stops every child (Goravel calls it on SIGINT/SIGTERM and after

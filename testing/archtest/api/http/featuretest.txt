@@ -14,7 +14,7 @@ field-order Client: T, Router, Host, Cookies, Token, Headers, Last
 func BrowserFixture(*testing.T, func() github.com/goravel/framework/contracts/foundation.ApplicationBuilder, ...func(github.com/goravel/framework/contracts/foundation.ApplicationBuilder) github.com/goravel/framework/contracts/foundation.ApplicationBuilder) github.com/goravel/framework/contracts/foundation.Application
 func ChooseOwnPassword(*testing.T, github.com/goravel/framework/contracts/route.Route, string, string, string, string)
 func ID(any) uint
-func ModuleInstalled(string) bool
+func ModuleInstalled(github.com/goravel/framework/contracts/foundation.Application, string) bool
 func New(*testing.T, github.com/goravel/framework/contracts/route.Route, string) *github.com/gorazana/core/http/featuretest.Client
 func SeedBrowserTenant(*testing.T, github.com/goravel/framework/contracts/foundation.Application)
 func ServeBrowserFixture(*testing.T, github.com/goravel/framework/contracts/foundation.Application)

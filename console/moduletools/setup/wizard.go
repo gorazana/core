@@ -17,9 +17,6 @@ import (
 // console.Context to it); Host performs every side effect (System is the real
 // one). Both are replaced by fakes in the tests, so the wizard is pure Go.
 
-// StarterVersion is shown in the wizard's header.
-const StarterVersion = "v" + module.StarterVersion
-
 // OriginalModule is the starter's own Go module path; any other module in
 // go.mod means starter:init has already renamed the tree.
 const OriginalModule = "starter"
@@ -116,7 +113,7 @@ type Host interface {
 	ModuleCatalogue() (ModuleCatalogue, error)
 	// CheckModules runs module:check's file stage on the selection and
 	// returns its problems; it writes nothing.
-	CheckModules(plan ModulePlan) []string
+	CheckModules(plan ModulePlan) (problems, advice []string)
 	// PlanModules describes what ApplyModules would do, without writing.
 	PlanModules(plan ModulePlan) ([]string, error)
 	// ApplyModules removes unselected modules (code only: the database was
@@ -246,7 +243,7 @@ func (w *Wizard) Run(ctx context.Context) error {
 	if w.DryRun {
 		lines = append(lines, text("banner.dry"))
 	}
-	w.Console.Banner(text("banner.title", StarterVersion), append(lines, text("banner.keys"))...)
+	w.Console.Banner(text("banner.title", "v"+module.CoreVersion), append(lines, text("banner.keys"))...)
 	for s := stagePreflight; s != stageEnd; {
 		next, err := w.stage(ctx, s)
 		if err != nil {

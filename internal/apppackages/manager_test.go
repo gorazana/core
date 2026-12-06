@@ -14,6 +14,9 @@ import (
 	"testing"
 
 	"github.com/gorazana/core/console/moduletools/catalogue"
+	"github.com/gorazana/core/internal/packageownership"
+	"github.com/gorazana/core/module"
+	"github.com/gorazana/core/module/manifest"
 )
 
 func TestPackageSpecifications(t *testing.T) {
@@ -45,7 +48,7 @@ func TestAddDefenderDoesNotInstallTenancy(t *testing.T) {
 			if err := Add(f.options(), []string{input}); err != nil {
 				t.Fatal(err)
 			}
-			state, err := readState(f.app)
+			state, err := packageownership.Read(f.app)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -61,7 +64,7 @@ func TestAddDefenderDoesNotInstallTenancy(t *testing.T) {
 	}
 }
 
-func TestAddResolvesDependenciesAndPublishesWritableSources(t *testing.T) {
+func TestAddPublishesOnlyExplicitPackagesAsWritableSources(t *testing.T) {
 	f := newPackageFixture(t)
 	access := f.source("github.com/gorazana/defender", "access", "identity")
 	tenancy := f.source("github.com/gorazana/tenancy", "tenancy", "platform", "access")
@@ -69,7 +72,7 @@ func TestAddResolvesDependenciesAndPublishesWritableSources(t *testing.T) {
 	selected.Replace = &goModule{Path: tenancy, Dir: selected.Dir}
 	selected.Dir = filepath.Join(t.TempDir(), "unused-cache-path")
 	f.available[tenancy] = selected
-	if err := Add(f.options(), []string{"gorazana/tenancy"}); err != nil {
+	if err := Add(f.options(), []string{"gorazana/tenancy", "defender"}); err != nil {
 		t.Fatal(err)
 	}
 	source, _ := os.ReadFile(filepath.Join(f.app, "bootstrap/modules.go"))
@@ -84,7 +87,7 @@ func TestAddResolvesDependenciesAndPublishesWritableSources(t *testing.T) {
 	if !reflect.DeepEqual(paths, []string{access, tenancy}) {
 		t.Fatalf("activation order %v", paths)
 	}
-	published := filepath.Join(f.app, "modules/platform/tenancy")
+	published := filepath.Join(f.app, "modules/tenancy")
 	info, err := os.Stat(filepath.Join(published, "resources/js/page.tsx"))
 	if err != nil || info.Mode().Perm()&0200 == 0 {
 		t.Fatalf("published source is not writable: %v, %v", info, err)
@@ -93,7 +96,7 @@ func TestAddResolvesDependenciesAndPublishesWritableSources(t *testing.T) {
 	if string(raw) != "export default 'tenancy'\n" {
 		t.Fatalf("cache source changed: %q", raw)
 	}
-	state, err := readState(f.app)
+	state, err := packageownership.Read(f.app)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -101,7 +104,7 @@ func TestAddResolvesDependenciesAndPublishesWritableSources(t *testing.T) {
 		t.Fatalf("published and generated files were not recorded: %#v", state)
 	}
 	lock := f.lock()
-	if lock.Modules["tenancy"].Group != "platform" || lock.Modules["access"].Origin != "local" {
+	if lock.Modules["tenancy"].Group != "" || lock.Modules["access"].Origin != "local" {
 		t.Fatalf("lock: %#v", lock)
 	}
 	for _, command := range []string{"npm run types", "npm run glyphs", "npm run build", "go build -o", "go run . artisan migrate"} {
@@ -113,9 +116,22 @@ func TestAddResolvesDependenciesAndPublishesWritableSources(t *testing.T) {
 		indexCall(f.calls, "go build -o") > indexCall(f.calls, "go run . artisan migrate") {
 		t.Fatalf("verification did not precede migration: %v", f.calls)
 	}
+	if first := indexCall(f.calls, "go run . artisan modules:apply --installed="); first < 0 || first <= indexCall(f.calls, "go run . artisan migrate") {
+		t.Fatalf("first install lifecycle missing or out of order: %v", f.calls)
+	}
+	firstApply := indexCall(f.calls, "go run . artisan modules:apply --installed=")
+	firstSeed := indexCall(f.calls, "go run . artisan db:seed")
+	if firstApply < 0 || firstSeed != firstApply+1 {
+		t.Fatalf("fresh apply/seed order: %v", f.calls)
+	}
+	f.calls = nil
 	if err := Add(f.options(), []string{"tenancy"}); err != nil {
 		t.Fatalf("repeated add: %v", err)
 	}
+	if indexCall(f.calls, "go run . artisan db:seed") >= 0 {
+		t.Fatalf("ordinary update reseeded roles: %v", f.calls)
+	}
+
 	source, _ = os.ReadFile(filepath.Join(f.app, "bootstrap/modules.go"))
 	activated, _ = ReadComposition(source)
 	if len(activated) != 2 {
@@ -152,7 +168,7 @@ func TestAddRefusesEditedPublicationBeforeRunningTools(t *testing.T) {
 	if err := Add(f.options(), []string{"github.com/acme/inventory"}); err != nil {
 		t.Fatal(err)
 	}
-	file := filepath.Join(f.app, "modules/features/inventory/resources/js/page.tsx")
+	file := filepath.Join(f.app, "modules/inventory/resources/js/page.tsx")
 	if err := os.WriteFile(file, []byte("host customization"), 0644); err != nil {
 		t.Fatal(err)
 	}
@@ -177,24 +193,29 @@ func TestAddRefusesEditedPublicationBeforeRunningTools(t *testing.T) {
 
 func TestRemoveRefusesDependentsAndRetainsData(t *testing.T) {
 	f := newPackageFixture(t)
+	f.observed = func(catalogue.Lock) ([]module.Observation, error) {
+		return []module.Observation{{Module: "inventory", Points: map[string][]string{}}, {Module: "orders", Points: map[string][]string{"core.migrations": {"orders_create_items"}}}}, nil
+	}
 	f.source("github.com/acme/inventory", "inventory", "features")
 	f.source("github.com/acme/orders", "orders", "features", "inventory")
 	if err := Add(f.options(), []string{"github.com/acme/orders", "github.com/acme/inventory"}); err != nil {
 		t.Fatal(err)
 	}
 	f.calls = nil
-	if err := Remove(f.options(), []string{"inventory"}); err == nil || !strings.Contains(err.Error(), "orders requires inventory") {
+	if err := Remove(f.options(), []string{"inventory"}); err == nil || !strings.Contains(err.Error(), "core.capability.missing") || !strings.Contains(err.Error(), "inventory.service") {
 		t.Fatalf("expected hard dependent refusal, got %v", err)
 	}
-	if len(f.calls) != 0 {
-		t.Fatalf("dependent refusal ran tools: %v", f.calls)
+	for _, call := range f.calls {
+		if !strings.HasPrefix(call, "go env") && !strings.HasPrefix(call, "go list") {
+			t.Fatalf("dependent refusal ran a mutating command: %s", call)
+		}
 	}
 	beforeDB, _ := os.ReadFile(filepath.Join(f.app, "database.sqlite"))
 	migrations := f.migrations
 	if err := Remove(f.options(), []string{"orders"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(filepath.Join(f.app, "modules/features/orders")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(f.app, "modules/orders")); !os.IsNotExist(err) {
 		t.Fatalf("publication still present: %v", err)
 	}
 	lock := f.lock()
@@ -202,11 +223,11 @@ func TestRemoveRefusesDependentsAndRetainsData(t *testing.T) {
 		t.Fatal("removed module still installed in lock")
 	}
 	retired := lock.Retired["orders"]
-	if !slices.Contains(retired.Tables.Landlord, "orders_items") || !slices.Contains(retired.Migrations.Landlord, "orders_create_items") {
+	if !slices.Contains(retired.Tables.Installation, "orders_items") || !slices.Contains(retired.Migrations.Installation, "orders_create_items") {
 		t.Fatalf("retained metadata lost: %#v", retired)
 	}
 	retiredSource, _ := os.ReadFile(filepath.Join(f.app, "bootstrap/retired.go"))
-	if !bytes.Contains(retiredSource, []byte("orders_items")) || !bytes.Contains(retiredSource, []byte("github.com/gorazana/core/module")) {
+	if !bytes.Contains(retiredSource, []byte("orders_items")) || !bytes.Contains(retiredSource, []byte("github.com/gorazana/core/database")) {
 		t.Fatalf("retired source was not external-core compatible: %s", retiredSource)
 	}
 	afterDB, _ := os.ReadFile(filepath.Join(f.app, "database.sqlite"))
@@ -232,7 +253,7 @@ func TestRemoveRestoresSourceOnBuildFailure(t *testing.T) {
 	}
 }
 
-func TestAddRejectsFrameworkDriftAndUnknownDependencies(t *testing.T) {
+func TestAddRejectsFrameworkDriftAndMissingCapabilities(t *testing.T) {
 	t.Run("framework", func(t *testing.T) {
 		f := newPackageFixture(t)
 		f.source("github.com/acme/inventory", "inventory", "features")
@@ -252,7 +273,7 @@ func TestAddRejectsFrameworkDriftAndUnknownDependencies(t *testing.T) {
 		f.source("github.com/acme/orders", "orders", "features", "inventory")
 		before, _ := hashTree(f.app)
 		err := Add(f.options(), []string{"github.com/acme/orders"})
-		if err == nil || !strings.Contains(err.Error(), "provide its Go package") {
+		if err == nil || !strings.Contains(err.Error(), "core.capability.missing") || !strings.Contains(err.Error(), "inventory.service") {
 			t.Fatalf("unknown dependency guessed: %v", err)
 		}
 		after, _ := hashTree(f.app)
@@ -282,7 +303,7 @@ func TestAddKeepsVerifiedSourceWhenMigrationFails(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "installed; migration failed") {
 		t.Fatalf("wrong migration failure semantics: %v", err)
 	}
-	state, err := readState(f.app)
+	state, err := packageownership.Read(f.app)
 	if err != nil || len(state.Packages) != 1 {
 		t.Fatalf("verified installation was rolled back: %#v, %v", state, err)
 	}
@@ -291,7 +312,7 @@ func TestAddKeepsVerifiedSourceWhenMigrationFails(t *testing.T) {
 	}
 }
 
-func TestRemoveRefusesBaseAndOutsideReferences(t *testing.T) {
+func TestRemoveRefusesProtectedModulesAndOutsideReferences(t *testing.T) {
 	f := newPackageFixture(t)
 	f.source("github.com/gorazana/defender", "access", "identity")
 	f.source("github.com/gorazana/tenancy", "tenancy", "platform", "access")
@@ -299,7 +320,7 @@ func TestRemoveRefusesBaseAndOutsideReferences(t *testing.T) {
 	if err := Add(f.options(), []string{"access", "github.com/acme/inventory"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := Remove(f.options(), []string{"access"}); err == nil || !strings.Contains(err.Error(), "base module") {
+	if err := Remove(f.options(), []string{"access"}); err == nil || !strings.Contains(err.Error(), "protected module") {
 		t.Fatalf("base removal accepted: %v", err)
 	}
 	file := filepath.Join(f.app, "host.go")
@@ -355,6 +376,7 @@ func TestRemoveChecksReplacementSourceAndGeneratedLoadtestReferences(t *testing.
 }
 
 type packageFixture struct {
+	observed   func(catalogue.Lock) ([]module.Observation, error)
 	t          *testing.T
 	app        string
 	available  map[string]goModule
@@ -372,11 +394,12 @@ func newPackageFixture(t *testing.T) *packageFixture {
 		corePath:      {Path: corePath, Version: "v0.1.0", Dir: core},
 		frameworkPath: {Path: frameworkPath, Version: frameworkVersion},
 	}}
-	writeTestFile(t, core, "module/version.go", "package module\nconst StarterVersion = \"1.0.0\"\n")
-	writeTestFile(t, core, "console/moduletools/catalogue/core-bindings.json", "{\"schema\":1,\"bindings\":[]}")
+	writeTestFile(t, core, "go.mod", "module github.com/gorazana/core\n\ngo 1.26.11\n")
+	writeTestFile(t, core, "providers/module.json", `{"schema":2,"key":"core","package":"github.com/gorazana/core","version":"0.8.0","core":"^0.8","title":"Core","summary":"Synthetic selected source","provides":[{"capability":"workspace.registry","version":"1.0"}]}`)
+
 	lock := catalogue.Lock{Schema: 1, Source: catalogue.LockSource{URL: "https://github.com/gorazana/core", Ref: "v0.1.0"}, ModulePath: "myapp", Modules: map[string]catalogue.LockedModule{}, Retired: map[string]catalogue.RetiredModule{}}
 	raw, _ := json.MarshalIndent(lock, "", "  ")
-	retired, err := RenderRetired(lock)
+	retired, err := catalogue.RenderRetired(lock)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -399,8 +422,9 @@ func newPackageFixture(t *testing.T) *packageFixture {
 func (f *packageFixture) source(path, key, group string, requires ...string) string {
 	f.t.Helper()
 	dir := f.t.TempDir()
-	manifest := testPackageManifest(key, group, requires...)
-	raw, err := json.MarshalIndent(manifest, "", "  ")
+	declaration := testPackageManifest(key, group, requires...)
+	declaration.Package = path
+	raw, err := json.MarshalIndent(declaration, "", "  ")
 	if err != nil {
 		f.t.Fatal(err)
 	}
@@ -457,6 +481,25 @@ func (f *packageFixture) run(cmd *exec.Cmd) error {
 			gomod.Close()
 		}
 	}
+	if call == "go run . artisan module:describe --json --observed" && f.fail != call {
+		if commandEnvValue(cmd, "STARTER_MODULE_METADATA_DIRECTORY") == "" || commandEnvValue(cmd, "GOWORK") != "off" {
+			return errors.New("description child missing isolated environment")
+		}
+		lock := f.lock()
+		var observations []module.Observation
+		if f.observed != nil {
+			var err error
+			observations, err = f.observed(lock)
+			if err != nil {
+				return err
+			}
+		} else {
+			for key := range lock.Modules {
+				observations = append(observations, module.Observation{Module: key, Points: map[string][]string{}})
+			}
+		}
+		return json.NewEncoder(cmd.Stdout).Encode(observations)
+	}
 	if call == "npm run types" {
 		for name, data := range map[string]string{"tsconfig.json": "generated config", "tygo.yaml": "generated tygo", "core/resources/js/types/generated.ts": "generated core types", "core/resources/js/routes.generated.ts": "generated routes"} {
 			writeTestFile(f.t, f.app, name, data)
@@ -498,26 +541,19 @@ func (f *packageFixture) lock() catalogue.Lock {
 	return lock
 }
 
-func testPackageManifest(key, group string, requires ...string) catalogue.Manifest {
-	empty := func() []string { return []string{} }
-	bindings := empty()
+func testPackageManifest(key, _ string, requires ...string) manifest.Manifest {
+	declaration := manifest.Manifest{
+		Schema: 2, Key: key, Package: "github.com/acme/" + key, Version: "0.1.0", Core: "^0.8",
+		Title: key, Summary: key + " package", Protected: key == "access" || key == "tenancy",
+		Provides: []manifest.Capability{{Capability: key + ".service", Version: manifest.APIVersion{Major: 1}}},
+	}
+	declaration.Storage.Installation = []string{key + "_items"}
 	for _, dependency := range requires {
-		bindings = append(bindings, dependency+".service")
+		declaration.Requires = append(declaration.Requires, manifest.Requirement{Capability: dependency + ".service", Range: "^1"})
 	}
-	if requires == nil {
-		requires = empty()
-	}
-	return catalogue.Manifest{Schema: 1, Key: key, Area: "platform", Version: "0.1.0", Title: key, Summary: key + " package", DefaultGroup: group, Starter: ">=1.0.0",
-		Requires:  catalogue.Dependencies{Modules: requires, Bindings: bindings},
-		Conflicts: empty(), Provides: catalogue.Provides{Bindings: []string{key + ".service"}, CorePorts: empty()},
-		RuntimeRequires: empty(), ConfigRoot: key, Env: []catalogue.EnvVar{}, Settings: empty(), Permissions: empty(),
-		Tables:     catalogue.ScopedNames{Landlord: []string{key + "_items"}, Tenant: empty()},
-		Migrations: catalogue.ScopedNames{Landlord: []string{key + "_create_items"}, Tenant: empty()},
-		Seeders:    catalogue.Seeders{Required: empty(), Demo: empty()}, Routes: catalogue.Routes{Web: empty(), API: empty(), Admin: empty()},
-		Launcher: empty(), Icons: empty(), Catalogue: key, Registries: catalogue.Registries{JobTypes: empty(), AuditTypes: empty(), Features: empty(), ScheduledTasks: empty(), Sequences: empty()},
-		Licences: empty(), LegacyNames: empty(), Vocabulary: "neutral", Data: catalogue.Data{Retainable: true},
-	}
+	return declaration
 }
+
 func writeTestFile(t *testing.T, root, name, data string) {
 	t.Helper()
 	path := filepath.Join(root, filepath.FromSlash(name))

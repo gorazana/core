@@ -106,19 +106,19 @@ func (f *fakeConsole) Spin(title string, action func() error) error {
 
 // fakeHost records side effects.
 type fakeHost struct {
-	facts    Facts
-	dbErrs   []error
-	fail     map[string]error
-	calls    []string
-	env      map[string]string
-	renamed  int
-	modules  ModuleCatalogue
-	applied  []ModulePlan
-	problems []string
-	dbErr    error
-	intent   *ModulePlan
-	restored int
-	cleared  int
+	facts            Facts
+	dbErrs           []error
+	fail             map[string]error
+	calls            []string
+	env              map[string]string
+	renamed          int
+	modules          ModuleCatalogue
+	applied          []ModulePlan
+	problems, advice []string
+	dbErr            error
+	intent           *ModulePlan
+	restored         int
+	cleared          int
 	// The database check: states returned in turn (the last one repeats).
 	states     []DatabaseState
 	inspectErr error
@@ -183,8 +183,8 @@ func (h *fakeHost) Cleanup(context.Context) (CleanupReport, error) {
 	h.calls = append(h.calls, "cleanup")
 	return CleanupReport{}, h.fail["cleanup"]
 }
-func (h *fakeHost) ModuleCatalogue() (ModuleCatalogue, error) { return h.modules, nil }
-func (h *fakeHost) CheckModules(ModulePlan) []string          { return h.problems }
+func (h *fakeHost) ModuleCatalogue() (ModuleCatalogue, error)    { return h.modules, nil }
+func (h *fakeHost) CheckModules(ModulePlan) ([]string, []string) { return h.problems, h.advice }
 func (h *fakeHost) PlanModules(p ModulePlan) ([]string, error) {
 	return []string{"remove " + strings.Join(p.Remove, ","), fmt.Sprintf("moves %v", p.Moves)}, nil
 }
@@ -275,7 +275,7 @@ func TestWizardHappyPathSQLite(t *testing.T) {
 	if err != nil {
 		t.Fatal(err, c.out.String())
 	}
-	want := []string{"record", "rename", "cleanup", "env", "npm ci", "npm run types", "npm run build", "go run . artisan migrate", "go run . artisan db:seed", "env", "go run . artisan tenant:migrate --all"}
+	want := []string{"record", "rename", "cleanup", "env", "npm ci", "npm run types", "npm run build", "go run . artisan migrate", "go run . artisan modules:apply", "go run . artisan db:seed", "env", "go run . artisan tenant:migrate --all"}
 	if strings.Join(host.calls, "|") != strings.Join(want, "|") {
 		t.Fatalf("calls = %q", host.calls)
 	}
@@ -420,7 +420,7 @@ func TestWizardMigrateFailureShowsRerunCommand(t *testing.T) {
 	out := c.out.String()
 	for _, want := range []string{"✗ Stopped: Run landlord migrations failed.", "✓ Write .env (mode 0600)", "✓ Build the frontend",
 		"Full output: storage/logs/starter-init.log", "Fix the cause, then run the wizard again; it skips what is done:\n  go run . artisan starter:init\n",
-		"or run only the failed step:\n  go run . artisan migrate", "Not run yet: Seed permissions, roles and the administrator; Remove the administrator password from .env; Migrate tenant stores."} {
+		"or run only the failed step:\n  go run . artisan migrate", "Not run yet: Apply module lifecycle and installation catalogue; Seed permissions, roles and the administrator; Remove the administrator password from .env; Migrate tenant stores."} {
 		if !strings.Contains(out, want) {
 			t.Errorf("transcript lacks %q:\n%s", want, out)
 		}

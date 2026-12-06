@@ -37,7 +37,7 @@ try {
     if ($packagePaths.Count -eq 0) {
         foreach ($mode in @('plain','tenant')) {
             $key = "fixture$mode"
-            Invoke-Checked $cli @('-v','new-package',$key,'--group','records','--storage',$mode)
+            Invoke-Checked $cli @('-v','new-package',$key,'--storage',$mode)
             $packagePaths += (Resolve-Path -LiteralPath $key).Path
         }
     }

@@ -1,5 +1,5 @@
 import React from 'react'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import Home from './Home'
 import { HelpProvider } from '@core/components/Help'
@@ -169,17 +169,16 @@ describe('Home', () => {
     render(<Home {...props({ tiles: [], moreApps: false })} />)
     expect(screen.getByText('No apps are available to you yet.')).toBeInTheDocument()
   })
-  it('offers the server-authorized checklist as a welcome dialog and header chip, not an inline card', async () => {
-    window.sessionStorage.clear()
-    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({ audience: 'member', tasks: [{ key: 'access.review', title: 'Review own account', body: 'Check your details.', href: '/account', guide: '', order: 1, done: false, error: '' }], guides: [], progress: [] })))
+  it('does not request or render removed Help onboarding progress on Home', () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('Home must not fetch a Help checklist'))
     try {
-      const { container } = render(<HelpProvider scope="tenant:7:1:session" welcome={{ account: 'tenant:7:1', session: 'a' }}><Home {...props()} /></HelpProvider>)
-      expect(await screen.findByRole('dialog', { name: 'Welcome to Starter' })).toHaveTextContent('0 of 1 tasks completed')
+      const { container } = render(<HelpProvider scope="tenant:7:1:session"><Home {...props()} /></HelpProvider>)
+      expect(screen.getByRole('heading', { name: 'Welcome, Ada' })).toBeInTheDocument()
+      expect(screen.queryByRole('dialog')).toBeNull()
       expect(container.querySelector('.ui-checklist-card')).toBeNull()
-      expect(screen.queryByText('Review own account')).not.toBeInTheDocument()
-      fireEvent.click(screen.getByRole('button', { name: 'Remind me next time' }))
-      const chip = screen.getByRole('button', { name: 'Get started 0/1' })
-      expect(chip.closest('.ui-ws-home-actions')).not.toBeNull()
+      expect(screen.queryByText('Review own account')).toBeNull()
+      expect(screen.queryByRole('button', { name: /Get started/ })).toBeNull()
+      expect(fetchMock).not.toHaveBeenCalled()
     } finally { fetchMock.mockRestore() }
   })
 

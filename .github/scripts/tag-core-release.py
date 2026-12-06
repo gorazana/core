@@ -96,12 +96,16 @@ def target_commit(api, value):
     return sha
 
 
-def declared_release(source):
-    # Read the CLI's canonical, gofmt-formatted constant from the checked-out commit.
-    values = re.findall(r'^const DevelopmentVersion = "(v0\.(?:0|[1-9][0-9]*)\.0)"$', source, re.MULTILINE)
+def declared_release(source, manifest):
+    # ADR-22 R14 makes CoreVersion the source version; its descriptor must agree.
+    values = re.findall(r'^const CoreVersion = "(0\.(?:0|[1-9][0-9]*)\.0)"$', source, re.MULTILINE)
     if len(values) != 1:
-        raise ReleaseError("Expected one literal v0.N.0 DevelopmentVersion in internal/corecompat/range.go")
-    return values[0]
+        raise ReleaseError("Expected one literal 0.N.0 CoreVersion in module/core_version.go")
+    if (not isinstance(manifest, dict) or manifest.get("schema") != 2
+            or manifest.get("key") != "core" or manifest.get("package") != "github.com/gorazana/core"
+            or manifest.get("version") != values[0]):
+        raise ReleaseError("providers/module.json must identify Core with the same version as module.CoreVersion")
+    return "v" + values[0]
 
 
 def create_release(api, environ, event, tag):
@@ -193,9 +197,11 @@ def main():
     try:
         with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as source:
             event = json.load(source)
-        source = Path(__file__).resolve().parents[2] / "internal/corecompat/range.go"
-        tag, created = create_release(GitHubAPI(os.environ.get("GH_TOKEN")), os.environ, event,
-                                      declared_release(source.read_text(encoding="utf-8")))
+        root = Path(__file__).resolve().parents[2]
+        source = (root / "module/core_version.go").read_text(encoding="utf-8")
+        with (root / "providers/module.json").open(encoding="utf-8") as descriptor:
+            tag = declared_release(source, json.load(descriptor))
+        tag, created = create_release(GitHubAPI(os.environ.get("GH_TOKEN")), os.environ, event, tag)
         action = "Created" if created else "Already released as"
         print(f"{action} {tag} at verified commit {os.environ['GITHUB_SHA']}")
     except (ReleaseError, OSError, ValueError, KeyError) as error:

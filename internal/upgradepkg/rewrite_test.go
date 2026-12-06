@@ -2,9 +2,11 @@ package upgradepkg
 
 import (
 	"bytes"
+	"go/types"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -164,5 +166,70 @@ func TestDotImportedRemovedNameIsReportedAtItsUse(t *testing.T) {
 	edits, reports, err := Plan([]Source{{File: "p.go", Data: raw}}, RuleSet{Release: "v0.7.0", Rules: []Rule{correlationRule()}})
 	if err != nil || len(edits) != 0 || len(reports) != 1 || reports[0].Line != 3 {
 		t.Fatalf("dot-import plan: %#v %#v %v", edits, reports, err)
+	}
+}
+
+func packageRemovalRule() Rule {
+	const pkg = "github.com/gorazana/core/retired"
+	return Rule{ID: "remove-retired", Kind: "remove", Package: pkg, Symbol: "*", Change: "package " + pkg + ": removed", Replacement: "Review registration and migrate to the new owner.", Guide: "docs/guide/upgrade.md#retired", Step: 5}
+}
+
+func TestPackageRemovalReportsExactImportPaths(t *testing.T) {
+	rule := packageRemovalRule()
+	set := RuleSet{Release: "v0.8.0", Rules: []Rule{rule}}
+	for _, alias := range []string{"", "_ ", ". ", "named "} {
+		t.Run("alias_"+alias, func(t *testing.T) {
+			line := "import " + alias + strconv.Quote(rule.Package)
+			input := "package p\n" + line + "\nimport _ \"" + rule.Package + "/child\"\nimport _ \"" + rule.Package + "extra\"\nconst sample = " + strconv.Quote(rule.Package) + "\n"
+			sources := []Source{{"z.go", []byte(input)}, {"a.go", []byte(input)}}
+			edits, reports, err := Plan(sources, set)
+			if err != nil || len(edits) != 0 || len(reports) != 2 {
+				t.Fatalf("plan: edits=%v reports=%v err=%v", edits, reports, err)
+			}
+			for i, wantFile := range []string{"a.go", "z.go"} {
+				got := reports[i]
+				if got.File != wantFile || got.Line != 2 || got.Column != strings.Index(line, "\"")+1 || got.Release != set.Release || got.RuleID != rule.ID || got.Guide != rule.Guide || !strings.Contains(got.Message, rule.Package) {
+					t.Fatalf("unexpected import diagnostic: %+v", got)
+				}
+			}
+		})
+	}
+}
+
+func TestPackageRemovalPositionAfterCorrelationRewrite(t *testing.T) {
+	rule := packageRemovalRule()
+	raw := "package p\nimport (h \"github.com/gorazana/core/http\"; _ \"" + rule.Package + "\")\nfunc id(ctx any) string { return h.CorrelationID(ctx) }\n"
+	edits, reports, err := Plan([]Source{{"p.go", []byte(raw)}}, RuleSet{Release: "v0.8.0", Rules: []Rule{correlationRule(), rule}})
+	if err != nil || len(edits) != 1 || len(reports) != 1 {
+		t.Fatalf("plan: edits=%v reports=%v err=%v", edits, reports, err)
+	}
+	after := string(edits[0].After)
+	if !strings.Contains(after, "scope.From(ctx).Correlation") || !strings.Contains(after, "_ "+strconv.Quote(rule.Package)) {
+		t.Fatal(after)
+	}
+	lines := strings.Split(after, "\n")
+	got := reports[0]
+	if got.Line < 1 || got.Line > len(lines) || strings.Index(lines[got.Line-1], strconv.Quote(rule.Package))+1 != got.Column {
+		t.Fatalf("stale location %+v:\n%s", got, after)
+	}
+}
+
+func TestPackageRemovalHasNoSyntheticWildcardBinding(t *testing.T) {
+	rule := packageRemovalRule()
+	importer := bindingImporter{rules: []Rule{rule}, packages: map[string]*types.Package{}}
+	pkg, err := importer.Import(rule.Package)
+	if err != nil || pkg.Scope().Lookup("*") != nil {
+		t.Fatalf("unexpected bindings %v: %v", pkg.Scope(), err)
+	}
+}
+
+func TestPackageRemovalPreservesImportAlsoUsedByRewrite(t *testing.T) {
+	rule := packageRemovalRule()
+	rule.Package = correlationRule().Package
+	rule.Change = "package " + rule.Package + ": removed"
+	src := []byte("package p\nimport h \"github.com/gorazana/core/http\"\nfunc f(ctx any) string { return h.CorrelationID(ctx) }\n")
+	edits, reports, err := Plan([]Source{{"p.go", src}}, RuleSet{Release: "v0.8.0", Rules: []Rule{correlationRule(), rule}})
+	if err != nil || len(edits) != 1 || len(reports) != 1 || !strings.Contains(string(edits[0].After), "h "+strconv.Quote(rule.Package)) || !strings.Contains(string(edits[0].After), "scope.From(ctx).Correlation") {
+		t.Fatalf("package import must remain for manual review: edits=%v reports=%v err=%v", edits, reports, err)
 	}
 }

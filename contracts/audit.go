@@ -3,8 +3,8 @@
 // Contract      Binding key          Implemented by  Used by
 // AuditWriter   AuditWriterBinding   Audit           every module (through corehttp.Audit)
 // AuditReader   AuditReaderBinding   Audit           Audit pages, exports
-// Event types and their sensitive fields are declared with
-// core/module.AuditTypes by the module that records them.
+// Event names and versions are declared with contracts/audit.Types by
+// the module that records them.
 package contracts
 
 import (
@@ -76,14 +76,6 @@ type AuditOnBehalfOf struct {
 	ActorRealm     string `json:"actor_realm"`
 	ActorLabel     string `json:"actor_label"`
 	SupportSession string `json:"support_session,omitempty"`
-}
-
-// AuditEventType declares an event a module records. Sensitive fields are
-// redacted in changes and metadata.
-type AuditEventType struct {
-	Type      string
-	Version   int
-	Sensitive []string
 }
 
 // ErrAuditUnknownType means the event type was not declared.

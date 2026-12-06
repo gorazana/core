@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -42,7 +43,7 @@ func TestUsePreservesCompatibleCorePatch(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		writeFixture(t, root, name, strings.ReplaceAll(string(raw), "v0.7.0", "v0.7.1"))
+		writeFixture(t, root, name, strings.ReplaceAll(string(raw), "v0.8.0", "v0.8.1"))
 	}
 	var calls []string
 	if _, err := Use(context.Background(), Options{Dir: root, Kit: "react", Run: fixtureRunner(t, "npm", &calls, ""), Output: io.Discard}); err != nil {
@@ -52,7 +53,7 @@ func TestUsePreservesCompatibleCorePatch(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := requiredVersion(f, "github.com/gorazana/core"); got != "v0.7.1" {
+	if got := requiredVersion(f, "github.com/gorazana/core"); got != "v0.8.1" {
 		t.Fatalf("changed compatible Core pin: %s", got)
 	}
 }
@@ -83,7 +84,7 @@ func TestUseNormalizesOnlyLocalCorePlaceholder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := requiredVersion(after, "github.com/gorazana/core"); got != "v0.7.0" {
+	if got := requiredVersion(after, "github.com/gorazana/core"); got != "v0.8.0" {
 		t.Fatalf("local placeholder did not normalize to recorded Core publication: %s", got)
 	}
 	if replacementIdentity(after)["github.com/gorazana/core@"] != checkout+"@" {
@@ -135,7 +136,7 @@ func TestUsePreservesEvolvingModuleTypeScriptPaths(t *testing.T) {
 	writeFixture(t, root, "tsconfig.json", string(raw))
 	count := len(calls)
 	result, err := Use(context.Background(), options)
-	if err != nil || result.Changed || len(calls) != count {
+	if err != nil || result.Changed || !slices.Equal(calls[count:], coreLookupCommands()) {
 		t.Fatalf("normal module paths invalidated UI selection: %+v %v", result, err)
 	}
 	compiler["types"] = []any{"node"}
@@ -199,8 +200,12 @@ func TestPublishedNodeValidationAndActiveModules(t *testing.T) {
 	writeFixture(t, root, "scripts/gorazana-ui-modules.mjs", activeModulesScript)
 	writeFixture(t, root, "scripts/gorazana-ui-contracts.mjs", contractScript)
 	writeFixture(t, root, "modules.lock.json", `{"schema":1,"modules":{"described_fixture":{"group":"fixtures"},"legacy":{}}}`)
-	writeFixture(t, root, "modules/fixtures/described_fixture/module.json", `{"key":"described_fixture","ui":{"react":[]}}`)
-	writeFixture(t, root, "modules/legacy/module.json", `{"key":"legacy"}`)
+	declaration, err := os.ReadFile("testdata/react-go/fixture/module.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeFixture(t, root, "modules/fixtures/described_fixture/module.json", string(declaration))
+	writeFixture(t, root, "modules/legacy/module.json", `{"schema":2,"key":"legacy","package":"example.test/legacy","version":"1.0.0","core":"^0.8.0","title":"Non-UI module"}`)
 	for _, name := range []string{"gorazana-ui-modules.mjs", "gorazana-ui-contracts.mjs"} {
 		cmd := exec.Command(node, "--check", filepath.Join(root, "scripts", name))
 		if raw, err := cmd.CombinedOutput(); err != nil {
@@ -219,9 +224,15 @@ func TestPublishedNodeValidationAndActiveModules(t *testing.T) {
 	if manifest.ClientContractDigest != ReactClientDigest {
 		t.Fatalf("validator did not return pinned contract\n%s", diagnostics)
 	}
-	writeFixture(t, root, "modules/fixtures/described_fixture/ui/react/Surprise.tsx", "export default function Surprise() { return null }\n")
+	writeFixture(t, root, "modules/fixtures/described_fixture/module.json", `{"key":"described_fixture","ui":{"react":[]}}`)
 	_, diagnostics, err = run()
 	var exit *exec.ExitError
+	if !errors.As(err, &exit) || !strings.Contains(diagnostics, "module.json.schema") {
+		t.Fatalf("published validator accepted the retired schema-1 metadata: %v\n%s", err, diagnostics)
+	}
+	writeFixture(t, root, "modules/fixtures/described_fixture/module.json", string(declaration))
+	writeFixture(t, root, "modules/fixtures/described_fixture/ui/react/Surprise.tsx", "export default function Surprise() { return null }\n")
+	_, diagnostics, err = run()
 	if !errors.As(err, &exit) || !strings.Contains(diagnostics, "undeclared path") {
 		t.Fatalf("A2 accepted arbitrary module UI code: %v\n%s", err, diagnostics)
 	}

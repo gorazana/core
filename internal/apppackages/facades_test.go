@@ -4,10 +4,11 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
-func TestAddPrintsTypedFacadeOffers(t *testing.T) {
+func TestAddRejectsRemovedManifestFacadeOffers(t *testing.T) {
 	f := newPackageFixture(t)
 	path := f.source("github.com/acme/inventory", "inventory", "features")
 	file := filepath.Join(f.available[path].Dir, "module.json")
@@ -25,10 +26,10 @@ func TestAddPrintsTypedFacadeOffers(t *testing.T) {
 	options := f.options()
 	var output bytes.Buffer
 	options.Output = &output
-	if err := Add(options, []string{path}); err != nil {
-		t.Fatal(err)
+	if err := Add(options, []string{path}); err == nil || !strings.Contains(err.Error(), "manifest.facades is an unknown field") {
+		t.Fatalf("obsolete facade offer must be refused before installation: %v", err)
 	}
-	if !bytes.Contains(output.Bytes(), []byte("github.com/acme/inventory/facades.Service() resolves inventory.service")) {
-		t.Fatalf("missing offer in %s", output.String())
+	if bytes.Contains(output.Bytes(), []byte("facades.Service()")) || indexCall(f.calls, "go run . artisan migrate") >= 0 {
+		t.Fatalf("rejected facade offer was advertised or installed: %s, %v", output.String(), f.calls)
 	}
 }

@@ -75,7 +75,7 @@ func TestCreatePinnedApp(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			want := []string{"clone", "go run ./cmd/gorazana install --dir " + app + " --replace " + core, "go run . artisan key:generate", "go run . artisan migrate"}
+			want := []string{"clone", "go run ./cmd/gorazana install --dir " + app + " --replace " + core, "go run . artisan key:generate", "go run . artisan migrate", "go run . artisan modules:apply"}
 			if !skip {
 				want = append(want, "npm ci --no-audit --no-fund", "npm run types", "npm run glyphs", "npm run build")
 			}

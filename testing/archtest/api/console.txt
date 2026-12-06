@@ -3,6 +3,8 @@ const DevBuiltEnv untyped string = "STARTER_DEV_BUILT"
 const DevStepsTotal untyped int = 5
 const RoutesFile untyped string = "routes.generated.ts"
 const WorkerCommand untyped string = "jobs:work"
+field DemoSeed.App github.com/goravel/framework/contracts/foundation.Application
+field Dev.App github.com/goravel/framework/contracts/foundation.Application
 field DevOptions.Executable string
 field DevOptions.Port string
 field DevOptions.Root string
@@ -18,36 +20,44 @@ field DevReadiness.ViteURL func() string
 field DevReadiness.Waiting func(message string)
 field DevSteps.Colour bool
 field DevSteps.Out io.Writer
+field MakeModule.PublicationDirectories map[string]string
 field ModuleAdd.interruptible github.com/gorazana/core/console.interruptible embedded
+field ModuleDescribe.App github.com/goravel/framework/contracts/foundation.Application
 field ModuleMove.interruptible github.com/gorazana/core/console.interruptible embedded
+field ModulePurge.App github.com/goravel/framework/contracts/foundation.Application
+field ModuleRemove.App github.com/goravel/framework/contracts/foundation.Application
 field ModuleRemove.interruptible github.com/gorazana/core/console.interruptible embedded
 field ModuleUpdate.interruptible github.com/gorazana/core/console.interruptible embedded
+field ModulesApply.App github.com/goravel/framework/contracts/foundation.Application
 field Prompter.Ctx github.com/goravel/framework/contracts/console.Context
 field Prompter.Run func(*github.com/charmbracelet/huh.Form) error
 field Prompter.Width int
+field RoutesGenerate.App github.com/goravel/framework/contracts/foundation.Application
+field RoutesGenerate.PublicationDirectories map[string]string
 field StarterInit.Env func() string
 field StarterInit.Host github.com/gorazana/core/console/moduletools/setup.Host
 field StarterInit.Interactive func() bool
 field StarterInit.Root string
-field-order DemoSeed:
-field-order Dev:
+field-order DemoSeed: App
+field-order Dev: App
 field-order DevOptions: Executable, Root, Port, Vite, Worker
 field-order DevReadiness: Address, Dial, ViteURL, Every, SlowAfter, Now, Sleep, Waiting
 field-order DevSteps: Out, Colour
 field-order Drain:
-field-order MakeModule:
+field-order MakeModule: PublicationDirectories
 field-order ModuleAdd: interruptible
-field-order ModuleDescribe:
+field-order ModuleDescribe: App
 field-order ModuleDiff:
 field-order ModuleDocs:
 field-order ModuleMove: interruptible
-field-order ModulePurge:
+field-order ModulePurge: App
 field-order ModuleRecover:
-field-order ModuleRemove: interruptible
+field-order ModuleRemove: interruptible, App
 field-order ModuleStatus:
 field-order ModuleUpdate: interruptible
+field-order ModulesApply: App
 field-order Prompter: Ctx, Width, Run
-field-order RoutesGenerate:
+field-order RoutesGenerate: App, PublicationDirectories
 field-order StarterInit: Interactive, Host, Root, Env
 field-order interruptible:
 func Allowed([]string, string) bool
@@ -58,19 +68,19 @@ func DevProcesses(github.com/gorazana/core/console.DevOptions) []github.com/gora
 func DevReadyMessage(string, string, bool) string
 func FreshCheckoutFilter([]string, bool) []string
 func GuardArtisan([]string, []string) error
-func LeftoverTarget(string) (github.com/gorazana/core/console/moduletools/purge.Target, bool, error)
+func LeftoverTarget(github.com/goravel/framework/contracts/foundation.Application, string) (github.com/gorazana/core/console/moduletools/purge.Target, bool, error)
 func MigrationSummary(string) string
 func ModuleCatalogueCommands() []github.com/goravel/framework/contracts/console.Command
-func ModuleOpsCommands() []github.com/goravel/framework/contracts/console.Command
+func ModuleOpsCommands(github.com/goravel/framework/contracts/foundation.Application) []github.com/goravel/framework/contracts/console.Command
 func NewDevSteps(io.Writer, bool, bool) *github.com/gorazana/core/console.DevSteps
-func PurgeDependencies(string) (github.com/gorazana/core/console/moduletools/purge.Dependencies, error)
-func PurgeTarget(string) (github.com/gorazana/core/console/moduletools/purge.Target, bool, error)
+func PurgeDependencies(github.com/goravel/framework/contracts/foundation.Application, string) (github.com/gorazana/core/console/moduletools/purge.Dependencies, error)
+func PurgeTarget(github.com/goravel/framework/contracts/foundation.Application, string) (github.com/gorazana/core/console/moduletools/purge.Target, bool, error)
 func RenderRoutes(string, []github.com/gorazana/core/module.NamedRoute) (string, error)
-func RetiredPurgeTarget(github.com/gorazana/core/module.RetiredModule) github.com/gorazana/core/console/moduletools/purge.Target
+func RetiredPurgeTarget(string, github.com/gorazana/core/console/moduletools/catalogue.RetiredModule) github.com/gorazana/core/console/moduletools/purge.Target
 func SleepContext(context.Context, time.Duration) bool
 func TCPDial(context.Context, string) error
 func WatchDevSignals(<-chan os.Signal, <-chan struct{}, func(), func())
-func WriteRoutes(string, []github.com/gorazana/core/module.NamedRoute, bool) ([]string, error)
+func WriteRoutes(string, map[string]string, []github.com/gorazana/core/module.NamedRoute, bool) ([]string, error)
 method *DemoSeed.Description() string
 method *DemoSeed.Extend() github.com/goravel/framework/contracts/console/command.Extend
 method *DemoSeed.Handle(github.com/goravel/framework/contracts/console.Context) error
@@ -128,6 +138,10 @@ method *ModuleUpdate.Description() string
 method *ModuleUpdate.Extend() github.com/goravel/framework/contracts/console/command.Extend
 method *ModuleUpdate.Handle(github.com/goravel/framework/contracts/console.Context) error
 method *ModuleUpdate.Signature() string
+method *ModulesApply.Description() string
+method *ModulesApply.Extend() github.com/goravel/framework/contracts/console/command.Extend
+method *ModulesApply.Handle(github.com/goravel/framework/contracts/console.Context) error
+method *ModulesApply.Signature() string
 method *RoutesGenerate.Description() string
 method *RoutesGenerate.Extend() github.com/goravel/framework/contracts/console/command.Extend
 method *RoutesGenerate.Handle(github.com/goravel/framework/contracts/console.Context) error
@@ -168,10 +182,12 @@ type ModuleRecover struct
 type ModuleRemove struct
 type ModuleStatus struct
 type ModuleUpdate struct
+type ModulesApply struct
 type Prompter struct
 type RoutesGenerate struct
 type StarterInit struct
 type interruptible struct
+var Commands *github.com/gorazana/core/kernel/extension.Point[github.com/goravel/framework/contracts/console.Command]
 var ErrDevInterrupted error
 var ErrNotDrained error
 var ProductionCatalogueCommands []string

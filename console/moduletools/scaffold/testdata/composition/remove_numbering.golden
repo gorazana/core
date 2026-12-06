@@ -78,3 +78,39 @@ func Modules() []module.Module {
 		tasksmodule.Module(),
 	}
 }
+
+func ModuleKeys() []string {
+	return []string{
+		"access",
+		"tenancy",
+		"localisation",
+		"audit",
+		"jobs",
+		"settings",
+		"files",
+		"documentation",
+		"notifications",
+		"directory",
+		"data",
+		"search",
+		"reports",
+		"workflow",
+		"messages",
+		"calendar",
+		"billing",
+		"cms",
+		"health",
+		"licensing",
+		"privacy",
+		"support",
+		"comments",
+		"reference",
+		"policies",
+		"api",
+		"backup",
+		"sso",
+		"help",
+		"scheduling",
+		"tasks",
+	}
+}

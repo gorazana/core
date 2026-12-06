@@ -1,0 +1,22 @@
+{
+  "schema": 2,
+  "key": "core",
+  "package": "github.com/gorazana/core",
+  "version": "0.8.0",
+  "core": "^0.8.0",
+  "title": "Core",
+  "summary": "Application infrastructure, module composition and workspace services",
+  "protected": true,
+  "provides": [
+    { "capability": "core.modules", "version": "1.0" },
+    { "capability": "core.subjects", "version": "1.0" },
+    { "capability": "read_sources.registry", "version": "1.0" },
+    { "capability": "workspace.registry", "version": "1.0" },
+    { "capability": "workspace.service", "version": "1.0" },
+    { "capability": "workspace.preferences", "version": "1.0" }
+  ],
+  "storage": {
+    "installation": ["sessions", "workspace_pins", "workspace_visits", "workspace_settings"],
+    "scoped": ["member_workspace_pins", "member_workspace_visits", "member_workspace_settings"]
+  }
+}

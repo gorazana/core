@@ -14,7 +14,7 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/gorazana/core/module"
+	"github.com/gorazana/core/module/manifest"
 )
 
 // ProfilesDirectory holds the machine-readable industry profiles
@@ -67,14 +67,12 @@ type TenantLabel struct {
 	Other string `json:"other"`
 }
 
-// ProfileModule is one suggested module. Area is set for modules whose
-// spec area differs from what their manifest says, or that have no manifest
-// in the catalogue yet. Variants overrides the mark for named variants.
+// ProfileModule is one suggested module. Variants overrides the mark for
+// named variants.
 type ProfileModule struct {
 	Key      string            `json:"key"`
 	Mark     string            `json:"mark"`
 	Reason   string            `json:"reason"`
-	Area     string            `json:"area,omitempty"`
 	Variants map[string]string `json:"variants,omitempty"`
 }
 
@@ -97,12 +95,11 @@ type Suggestion struct {
 	Key    string `json:"key"`
 	Mark   string `json:"mark"`
 	Reason string `json:"reason"`
-	Area   string `json:"area,omitempty"`
 }
 
 // ReadProfile reads and validates catalogue/profiles/<key>.json below root.
 func ReadProfile(root, key string) (Profile, error) {
-	if err := module.ValidateKey(key); err != nil {
+	if err := manifest.CheckKey(key); err != nil {
 		return Profile{}, fmt.Errorf("profile: %w", err)
 	}
 	raw, err := readInventoryFile(root, ProfilesDirectory+"/"+key+".json")
@@ -139,7 +136,7 @@ func ProfileKeys(root string) ([]string, error) {
 	var keys []string
 	for _, entry := range entries {
 		name, ok := strings.CutSuffix(entry.Name(), ".json")
-		if ok && entry.Type().IsRegular() && module.ValidateKey(name) == nil {
+		if ok && entry.Type().IsRegular() && manifest.CheckKey(name) == nil {
 			keys = append(keys, name)
 		}
 	}
@@ -193,7 +190,7 @@ func (p Profile) Validate() error {
 	if p.Schema != ProfileSchemaVersion {
 		return fmt.Errorf("schema must be %d", ProfileSchemaVersion)
 	}
-	if err := module.ValidateKey(p.Key); err != nil {
+	if err := manifest.CheckKey(p.Key); err != nil {
 		return fmt.Errorf("key: %w", err)
 	}
 	if !plainText(p.Title) || !plainText(p.Summary) {
@@ -201,7 +198,7 @@ func (p Profile) Validate() error {
 	}
 	variants := map[string]bool{}
 	for _, variant := range p.Variants {
-		if err := module.ValidateKey(variant.Key); err != nil {
+		if err := manifest.CheckKey(variant.Key); err != nil {
 			return fmt.Errorf("variant: %w", err)
 		}
 		if variants[variant.Key] {
@@ -217,23 +214,15 @@ func (p Profile) Validate() error {
 	}
 	seen := map[string]bool{}
 	for _, item := range p.Modules {
-		if err := module.ValidateKey(item.Key); err != nil {
+		if err := manifest.CheckKey(item.Key); err != nil {
 			return fmt.Errorf("module: %w", err)
 		}
 		if seen[item.Key] {
 			return fmt.Errorf("module %q repeats", item.Key)
 		}
 		seen[item.Key] = true
-		if module.Base(item.Key) {
-			return fmt.Errorf("module %q is a base module: base modules are always installed, not suggested", item.Key)
-		}
 		if !validMark(item.Mark) || !plainText(item.Reason) {
 			return fmt.Errorf("module %q needs a mark (required, recommended or optional) and a reason", item.Key)
-		}
-		if item.Area != "" {
-			if err := module.ValidateGroup(item.Area); err != nil {
-				return fmt.Errorf("module %q area: %w", item.Key, err)
-			}
 		}
 		for variant, mark := range item.Variants {
 			if !variants[variant] || !validMark(mark) {
@@ -268,7 +257,7 @@ func (p Profile) Validate() error {
 	packs := map[string]bool{}
 	for _, pack := range p.Packs {
 		prefix, name, ok := strings.Cut(pack.Key, ".")
-		if !ok || prefix != p.Key || module.ValidateKey(name) != nil || packs[pack.Key] {
+		if !ok || prefix != p.Key || manifest.CheckKey(name) != nil || packs[pack.Key] {
 			return fmt.Errorf("pack %q must be %s.<name>, once", pack.Key, p.Key)
 		}
 		packs[pack.Key] = true
@@ -309,7 +298,7 @@ func (p Profile) Suggestions(variant string) []Suggestion {
 		if override, ok := item.Variants[variant]; ok {
 			mark = override
 		}
-		out = append(out, Suggestion{Key: item.Key, Mark: mark, Reason: item.Reason, Area: item.Area})
+		out = append(out, Suggestion{Key: item.Key, Mark: mark, Reason: item.Reason})
 	}
 	return out
 }

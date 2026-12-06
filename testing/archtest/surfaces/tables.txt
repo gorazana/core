@@ -1,3 +1,4 @@
+core_module_versions
 member_workspace_pins
 member_workspace_settings
 member_workspace_visits

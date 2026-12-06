@@ -19,6 +19,9 @@ func JobRunners(app foundation.Application) ([]foundation.Runner, error) {
 	if app == nil {
 		return nil, errors.New("in-process jobs require an application")
 	}
+	if !Has(app, Background) {
+		return nil, nil
+	}
 	value, err := app.Make(contracts.JobRunnerBinding)
 	if err != nil {
 		var missing *framework.BindingNotFoundError

@@ -12,7 +12,7 @@ import (
 )
 
 func TestVocabularyChecksConfiguredAndDeveloperWordsInValuesOnly(t *testing.T) {
-	root, manifests := commandFixture(t)
+	root, manifests := presentationFixture(t)
 	entry := InventoryEntry{Key: "payroll", Group: "hr", Path: "modules/hr/payroll", Manifest: &manifests[0]}
 	t.Setenv("APP_NAME", "Synthetic Hidden Brand")
 	t.Setenv("APP_TENANT_LABEL", "SyntheticUnit")
@@ -23,14 +23,14 @@ func TestVocabularyChecksConfiguredAndDeveloperWordsInValuesOnly(t *testing.T) {
 		"developer": "Switch tenants", "industry": "Pay the student", "boundary": "Restart the startermotor; patience is helpful.",
 	})
 	diagnostics, coverage := CheckVocabulary(root, []InventoryEntry{entry})
-	for _, key := range []string{"brand", "configured", "default", "developer", "industry"} {
+	for _, key := range []string{"brand", "configured", "default", "developer"} {
 		if !slices.ContainsFunc(diagnostics, func(d Diagnostic) bool { return strings.Contains(d.Message, "message "+key+" ") }) {
 			t.Fatalf("missing vocabulary finding for %s: %v", key, diagnostics)
 		}
 	}
 	for _, d := range diagnostics {
-		if strings.Contains(d.Message, "message tenant.key ") || strings.Contains(d.Message, "message boundary ") {
-			t.Fatalf("matched identifier/placeholder/partial word: %v", d)
+		if strings.Contains(d.Message, "message tenant.key ") || strings.Contains(d.Message, "message boundary ") || strings.Contains(d.Message, "message industry ") {
+			t.Fatalf("matched an identifier, placeholder, partial word or another module's industry term: %v", d)
 		}
 	}
 	encoded, _ := json.Marshal(diagnostics)
@@ -40,7 +40,7 @@ func TestVocabularyChecksConfiguredAndDeveloperWordsInValuesOnly(t *testing.T) {
 }
 
 func TestVocabularyExceptionIsExactReviewedAndInvalidatedByTextChanges(t *testing.T) {
-	root, manifests := commandFixture(t)
+	root, manifests := presentationFixture(t)
 	entry := InventoryEntry{Key: "payroll", Group: "hr", Path: "modules/hr/payroll", Manifest: &manifests[0]}
 	text := "Partner organisations"
 	writeVocabularyLanguage(t, root, entry.Path, "en", map[string]string{"app_name": "Payroll", "partners": text})
@@ -63,18 +63,80 @@ func TestVocabularyExceptionIsExactReviewedAndInvalidatedByTextChanges(t *testin
 	}
 }
 
-func TestVocabularyChecksFrenchAndDoesNotExemptDeveloperWordsByIndustry(t *testing.T) {
-	root, manifests := commandFixture(t)
-	entry := InventoryEntry{Key: "payroll", Group: "hr", Path: "modules/hr/payroll", Manifest: &manifests[0]}
-	writeVocabularyLanguage(t, root, entry.Path, "fr", map[string]string{"app_name": "Paie", "example": "Les élèves et les étudiants", "technical": "Les locataires"})
-	diagnostics, _ := CheckVocabulary(root, []InventoryEntry{entry})
-	if !slices.ContainsFunc(diagnostics, func(d Diagnostic) bool { return d.Code == "vocabulary.industry.student" }) {
-		t.Fatalf("accented French word not checked: %v", diagnostics)
+func TestVocabularyIndustryRulesApplyOnlyToCoreCataloguesAndHelp(t *testing.T) {
+	root, manifests := presentationFixture(t)
+	t.Setenv("APP_NAME", "SyntheticBrand")
+	t.Setenv("APP_TENANT_LABEL", "SyntheticUnit")
+	t.Setenv("APP_TENANT_LABEL_PLURAL", "SyntheticUnits")
+	candidate := manifests[0]
+	candidate.Key = "benefits"
+	entries := []InventoryEntry{
+		{Key: "payroll", Path: "modules/hr/payroll", Manifest: &manifests[0]},
+		{Key: "benefits", Path: "catalogue/hr/benefits", Manifest: &candidate},
 	}
-	manifests[0].Vocabulary = "industry:education"
-	diagnostics, _ = CheckVocabulary(root, []InventoryEntry{entry})
-	if slices.ContainsFunc(diagnostics, func(d Diagnostic) bool { return strings.HasPrefix(d.Code, "vocabulary.industry.") }) || !slices.ContainsFunc(diagnostics, func(d Diagnostic) bool { return d.Code == "vocabulary.developer.tenant" }) {
-		t.Fatalf("industry exemption changed ordinary-user developer vocabulary policy: %v", diagnostics)
+	owners := append(append([]InventoryEntry{}, entries...), InventoryEntry{Key: "core", Path: "core"})
+	for _, owner := range owners {
+		for language, words := range map[string]string{
+			"en": "tenant school student guest patient",
+			"fr": "locataires écoles élèves invitées patientes",
+		} {
+			text := "SyntheticBrand SyntheticUnit SyntheticUnits " + words
+			for file, contents := range map[string]string{
+				owner.Path + "/resources/lang/" + language + ".json":                `{"app_name":"Example","example":"` + text + `"}`,
+				owner.Path + "/providers/help_articles/example/" + language + ".md": "# Example\n\n" + text + "\n",
+			} {
+				filename := filepath.Join(root, filepath.FromSlash(file))
+				if err := os.MkdirAll(filepath.Dir(filename), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(filename, []byte(contents), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}
+	}
+	diagnostics, _ := CheckVocabulary(root, entries)
+	counts := map[string]int{}
+	for _, diagnostic := range diagnostics {
+		counts[diagnostic.Module+"/"+diagnostic.Code]++
+	}
+	for _, owner := range owners {
+		for _, rule := range []string{"developer.tenant", "productName", "tenantLabel", "tenantLabelPlural", "industry.school", "industry.student", "industry.guest", "industry.patient"} {
+			want := 4 // English and French catalogue values and help article prose.
+			if owner.Key != "core" && strings.HasPrefix(rule, "industry.") {
+				want = 0
+			}
+			key := owner.Key + "/vocabulary." + rule
+			if got := counts[key]; got != want {
+				t.Errorf("%s: got %d findings, want %d; diagnostics=%v", key, got, want, diagnostics)
+			}
+			delete(counts, key)
+		}
+	}
+	if len(counts) != 0 {
+		t.Fatalf("unexpected findings: %v", counts)
+	}
+}
+
+func TestVocabularyReportsObsoleteOtherModuleIndustryException(t *testing.T) {
+	root, manifests := presentationFixture(t)
+	entry := InventoryEntry{Key: "payroll", Path: "modules/hr/payroll", Manifest: &manifests[0]}
+	text := "Invite a guest"
+	writeVocabularyLanguage(t, root, entry.Path, "en", map[string]string{"app_name": "Payroll", "invitation": text})
+	policy := map[string]any{"schema": 1, "exceptions": []map[string]any{{
+		"module": "payroll", "language": "en", "key": "invitation", "rule": "industry.guest",
+		"sha256": fmt.Sprintf("%x", sha256.Sum256([]byte(text))), "reason": "Synthetic former exception for an invitation.",
+	}}}
+	raw, err := json.Marshal(policy)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "core/console/moduletools/catalogue/vocabulary-policy.json"), raw, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	diagnostics, _ := CheckVocabulary(root, []InventoryEntry{entry})
+	if len(diagnostics) != 1 || diagnostics[0].Code != "vocabulary.exception_unused" || !strings.Contains(diagnostics[0].Message, "industry.guest") {
+		t.Fatalf("obsolete industry exception was not reported unused: %v", diagnostics)
 	}
 }
 
@@ -92,7 +154,7 @@ func writeVocabularyLanguage(t *testing.T, root, directory, language string, val
 // Help article Markdown has no label interpolation, so its prose is checked
 // like catalogue values; link targets, URLs and code stay technical.
 func TestVocabularyChecksHelpArticleProseButNotLinksOrCode(t *testing.T) {
-	root, manifests := commandFixture(t)
+	root, manifests := presentationFixture(t)
 	entry := InventoryEntry{Key: "payroll", Group: "hr", Path: "modules/hr/payroll", Manifest: &manifests[0]}
 	articles := map[string]string{
 		"branding/en.md":  "# Review the name\n\nReview the saved name and logo on your tenant profile.\n",
@@ -192,7 +254,7 @@ func TestRepositoryHelpArticlesUseEverydayVocabulary(t *testing.T) {
 // The source-only variant ignores .env and process labels; the artisan check
 // still reports a deployer's configured label.
 func TestVocabularySourceOnlyIgnoresDeploymentLabels(t *testing.T) {
-	root, manifests := commandFixture(t)
+	root, manifests := presentationFixture(t)
 	entry := InventoryEntry{Key: "payroll", Group: "hr", Path: "modules/hr/payroll", Manifest: &manifests[0]}
 	t.Setenv("APP_TENANT_LABEL", "Space")
 	if err := os.WriteFile(filepath.Join(root, ".env"), []byte("APP_NAME=Workspace\n"), 0644); err != nil {
@@ -223,7 +285,7 @@ func TestVocabularySourceOnlyIgnoresDeploymentLabels(t *testing.T) {
 // names its organisations differently (starter:init, then module:add): it is
 // not reported as unused. Fixed rules still report unused exceptions.
 func TestVocabularyLabelExceptionMayGoUnusedUnderAnotherLabel(t *testing.T) {
-	root, manifests := commandFixture(t)
+	root, manifests := presentationFixture(t)
 	entry := InventoryEntry{Key: "payroll", Group: "hr", Path: "modules/hr/payroll", Manifest: &manifests[0]}
 	text := "Partner teams"
 	writeVocabularyLanguage(t, root, entry.Path, "en", map[string]string{"app_name": "Payroll", "partners": text})

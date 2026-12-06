@@ -3,14 +3,11 @@ package tenant
 import (
 	"context"
 	"github.com/goravel/framework/contracts/database/schema"
-	"github.com/gorazana/core/contracts"
+	"github.com/gorazana/core/database"
 )
 
-func CreateTenantWorkspacePreferences() contracts.TenantMigration {
-	return contracts.TenantMigration{Signature: "20261110000100_create_member_workspace_preferences", Tables: []contracts.TenantTableDefinition{
-		{Name: "member_workspace_pins", Columns: []string{"tenant_id", "user_id", "app_key", "position"}, PrimaryKey: []string{"tenant_id", "user_id", "app_key"}},
-		{Name: "member_workspace_visits", Columns: []string{"tenant_id", "user_id", "app_key", "visited_at"}, PrimaryKey: []string{"tenant_id", "user_id", "app_key"}},
-	}, Up: func(_ context.Context, s schema.Schema) error {
+func CreateTenantWorkspacePreferences() database.ScopedMigration {
+	return database.ScopedMigration{Signature: "20261110000100_create_member_workspace_preferences", Up: func(_ context.Context, s schema.Schema) error {
 		for _, name := range []string{"member_workspace_pins", "member_workspace_visits"} {
 			if s.HasTable(name) {
 				continue
@@ -35,10 +32,8 @@ func CreateTenantWorkspacePreferences() contracts.TenantMigration {
 
 // CreateTenantWorkspaceSettings stores each tenant account's workspace
 // preferences, so they move with the tenant's data.
-func CreateTenantWorkspaceSettings() contracts.TenantMigration {
-	return contracts.TenantMigration{Signature: "20261112000100_create_member_workspace_settings", Tables: []contracts.TenantTableDefinition{
-		{Name: "member_workspace_settings", Columns: []string{"tenant_id", "user_id", "settings", "updated_at"}, PrimaryKey: []string{"tenant_id", "user_id"}},
-	}, Up: func(_ context.Context, s schema.Schema) error {
+func CreateTenantWorkspaceSettings() database.ScopedMigration {
+	return database.ScopedMigration{Signature: "20261112000100_create_member_workspace_settings", Up: func(_ context.Context, s schema.Schema) error {
 		if s.HasTable("member_workspace_settings") {
 			return nil
 		}

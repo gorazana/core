@@ -1,0 +1,105 @@
+# Exact incompatibleAPI removal messages for the step 5 staging cutover.
+# Original nine package and 86 symbol removals: 15e5dd3825b65928c4bd53b21f401c30ed160997
+# against released 38a77dca6dfa9843ae9e47d1c7288969cfe7caf8.
+# Five remaining package removals: B4 source a03f9b0d58c3f86921ebc04732c15b288ffbeb9c.
+# The second column is the guide's staging owner folder. Payroll's HR section also covers People.
+./contracts.ActionAdapterRegistry: removed	workflow
+./contracts.ActionAdapterRegistryBinding: removed	workflow
+./contracts.AssignAbility: removed	workflow
+./contracts.AssignAccount: removed	workflow
+./contracts.AssignOrganisation: removed	workflow
+./contracts.AssignPosition: removed	workflow
+./contracts.AssignSite: removed	workflow
+./contracts.AssignTeam: removed	workflow
+./contracts.AssignUnit: removed	workflow
+./contracts.CalendarAgendaItem: removed	calendar
+./contracts.CalendarAgendaPage: removed	calendar
+./contracts.CalendarAgendaQuery: removed	calendar
+./contracts.CalendarAgendaSource: removed	calendar
+./contracts.CalendarAgendaSources: removed	calendar
+./contracts.CalendarAgendaSourcesBinding: removed	calendar
+./contracts.CalendarOverlay: removed	calendar
+./contracts.CalendarOverlayEvent: removed	calendar
+./contracts.CalendarOverlays: removed	calendar
+./contracts.CalendarOverlaysBinding: removed	calendar
+./contracts.ContentBlockField: removed	cms
+./contracts.ContentBlockItem: removed	cms
+./contracts.ContentBlockType: removed	cms
+./contracts.ContentBlocks: removed	cms
+./contracts.ContentBlocksBinding: removed	cms
+./contracts.ContentLink: removed	cms
+./contracts.ContentLinkQuery: removed	cms
+./contracts.ContentLinks: removed	cms
+./contracts.ContentLinksBinding: removed	cms
+./contracts.DiscussionSubject: removed	comments
+./contracts.Discussions: removed	comments
+./contracts.DiscussionsBinding: removed	comments
+./contracts.ErrDiscussionSubject: removed	comments
+./contracts.ErrReportAccessDenied: removed	reports
+./contracts.ErrWorkflowConflict: removed	workflow
+./contracts.ErrWorkflowDenied: removed	workflow
+./contracts.ErrWorkflowUnknown: removed	workflow
+./contracts.PublicLink: removed	cms
+./contracts.PublicSite: removed	cms
+./contracts.PublicSites: removed	cms
+./contracts.PublicSitesBinding: removed	cms
+./contracts.ReportAtLeast: removed	reports
+./contracts.ReportAtMost: removed	reports
+./contracts.ReportContains: removed	reports
+./contracts.ReportDate: removed	reports
+./contracts.ReportEquals: removed	reports
+./contracts.ReportField: removed	reports
+./contracts.ReportFilter: removed	reports
+./contracts.ReportNumber: removed	reports
+./contracts.ReportQuery: removed	reports
+./contracts.ReportRegistry: removed	reports
+./contracts.ReportRegistryBinding: removed	reports
+./contracts.ReportRow: removed	reports
+./contracts.ReportSource: removed	reports
+./contracts.ReportSourceInfo: removed	reports
+./contracts.ReportText: removed	reports
+./contracts.WorkflowAction: removed	workflow
+./contracts.WorkflowActionAdapter: removed	workflow
+./contracts.WorkflowActionRun: removed	workflow
+./contracts.WorkflowActor: removed	workflow
+./contracts.WorkflowApproval: removed	workflow
+./contracts.WorkflowApproved: removed	workflow
+./contracts.WorkflowAssignee: removed	workflow
+./contracts.WorkflowCancel: removed	workflow
+./contracts.WorkflowCancelled: removed	workflow
+./contracts.WorkflowCompleted: removed	workflow
+./contracts.WorkflowCondition: removed	workflow
+./contracts.WorkflowDecision: removed	workflow
+./contracts.WorkflowDefinition: removed	workflow
+./contracts.WorkflowDone: removed	workflow
+./contracts.WorkflowEnd: removed	workflow
+./contracts.WorkflowFinished: removed	workflow
+./contracts.WorkflowFinishedEvent: removed	workflow
+./contracts.WorkflowInstanceInfo: removed	workflow
+./contracts.WorkflowNotify: removed	workflow
+./contracts.WorkflowParameter: removed	workflow
+./contracts.WorkflowRegistry: removed	workflow
+./contracts.WorkflowRegistryBinding: removed	workflow
+./contracts.WorkflowRejected: removed	workflow
+./contracts.WorkflowStart: removed	workflow
+./contracts.WorkflowStep: removed	workflow
+./contracts.WorkflowSummary: removed	workflow
+./contracts.WorkflowSummaryField: removed	workflow
+./contracts.WorkflowTask: removed	workflow
+./contracts.WorkflowTransition: removed	workflow
+./contracts.Workflows: removed	workflow
+./contracts.WorkflowsBinding: removed	workflow
+package github.com/gorazana/core/blocks/payaccount: removed	people
+package github.com/gorazana/core/contracts/facts: removed	customfields
+package github.com/gorazana/core/contracts/finance/financetest: removed	finance
+package github.com/gorazana/core/contracts/finance: removed	finance
+package github.com/gorazana/core/contracts/hr/hrtest: removed	payroll
+package github.com/gorazana/core/contracts/hr: removed	payroll
+package github.com/gorazana/core/contracts/pipelines/pipelinestest: removed	pipelines
+package github.com/gorazana/core/contracts/pipelines: removed	pipelines
+package github.com/gorazana/core/contracts/services/servicestest: removed	services
+package github.com/gorazana/core/contracts/services: removed	services
+package github.com/gorazana/core/contracts/teaching/teachingtest: removed	teaching
+package github.com/gorazana/core/contracts/teaching: removed	teaching
+package github.com/gorazana/core/fieldstore: removed	customfields
+package github.com/gorazana/core/support/xlsx: removed	data-xlsx

@@ -227,6 +227,9 @@ func create(o Options, execute func(*exec.Cmd) error) (result error) {
 	if err = run("Running migrations", app, "go", "run", ".", "artisan", "migrate"); err != nil {
 		return err
 	}
+	if err = run("Applying module lifecycle", app, "go", "run", ".", "artisan", "modules:apply"); err != nil {
+		return err
+	}
 	if !o.SkipFrontend {
 		labels := []string{"Installing frontend dependencies", "Generating frontend types", "Generating glyphs", "Building frontend"}
 		for i, args := range [][]string{packagemanager.InstallArgs(manager), {"run", "types"}, {"run", "glyphs"}, {"run", "build"}} {

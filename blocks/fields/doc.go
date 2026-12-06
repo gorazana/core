@@ -1,18 +1,18 @@
 // Package fields is a shared building block: custom fields and form layouts.
 //
 // Type  Used by
-// Form      core/fieldstore (stored per record type), core/http (public signed-link forms), pipelines (application and offer forms)
+// Form      core/http (public signed-link forms), pipelines (application and offer forms)
 // Field     the same; @core/components FieldEditor and FormRenderer render the same JSON shape
 // Target    core/module CustomFields (record types that carry custom fields: worker, learner, …)
-// Values    core/fieldstore, consumers
+// Values    consumers processing submitted answers
 //
 // A Form is a versioned JSON document: typed fields (text, email, phone,
 // number, date, choice, yes/no) with validation, who may see them
 // (respondent, staff, restricted), conditional visibility (ShowWhen, a
 // core/blocks/rules group over earlier answers) and sections that give the
 // layout and order. Clean validates submitted answers for one audience.
-// Answers are stored by the consuming module's tables through
-// core/fieldstore and rendered by @core/components
+// The consuming module stores answers in its own tables.
+// @core/components renders the forms
 // (docs/architecture/rules-and-fields.md).
 //
 // A building block is plain Go types and pure functions shared by core,

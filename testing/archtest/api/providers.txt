@@ -1,6 +1,14 @@
 package github.com/gorazana/core/providers
-field-order CoreProvider:
+field CoreProvider.PublicationDirectories map[string]string
+field CoreProvider.SourceDirectories map[string]string
+field Inputs.Publications map[string]string
+field Inputs.Retained []github.com/gorazana/core/database.Retained
+field Inputs.Sources map[string]string
+field-order CoreProvider: SourceDirectories, PublicationDirectories
+field-order Inputs: Sources, Publications, Retained
+func Module(github.com/gorazana/core/providers.Inputs) github.com/gorazana/core/module.Module
 method *CoreProvider.Boot(github.com/goravel/framework/contracts/foundation.Application)
 method *CoreProvider.Register(github.com/goravel/framework/contracts/foundation.Application)
 method *CoreProvider.Relationship() github.com/goravel/framework/contracts/binding.Relationship
 type CoreProvider struct
+type Inputs struct

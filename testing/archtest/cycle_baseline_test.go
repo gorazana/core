@@ -54,51 +54,35 @@ func TestCycleAggregationKeepsSeverityAndOtherRuleMultiplicity(t *testing.T) {
 
 func TestCycleFindingsCollapseNestedAndExternalTestImports(t *testing.T) {
 	a := parseFixture(t, map[string]string{
-		"http/a.go":                 "package http\nimport _ \"github.com/gorazana/core/contracts/first\"\nimport _ \"github.com/gorazana/core/contracts/second\"\n",
-		"http/nested/new_test.go":   "package nested_test\nimport _ \"github.com/gorazana/core/contracts/third\"\n",
-		"contracts/first/types.go":  "package first\nimport _ \"github.com/gorazana/core/http/leaf\"\n",
-		"contracts/second/types.go": "package second\n",
-		"contracts/third/types.go":  "package third\n",
+		"contracts/first/a_test.go": "package first_test\nimport _ \"github.com/gorazana/core/http/one\"\nimport _ \"github.com/gorazana/core/http/two\"\n",
+		"contracts/first/z_test.go": "package first_test\nimport _ \"github.com/gorazana/core/http/three\"\n",
+		"http/one/client.go":        "package one\nimport _ \"github.com/gorazana/core/contracts/first\"\n",
+		"http/two/client.go":        "package two\n",
+		"http/three/client.go":      "package three\n",
 	}, true)
 	a.abfTopLevelCycles()
 	got := a.activeFindings()
-	if len(got) != 2 {
-		t.Fatalf("one finding per directed top-level pair required: %+v", got)
+	if len(got) != 1 {
+		t.Fatalf("one finding per non-directional pair required: %+v", got)
 	}
-	for _, item := range got {
-		switch item.Detail {
-		case "top-level import participates in cycle: http -> contracts":
-			if item.Path != "http/a.go" || item.Line != 2 {
-				t.Fatalf("pair must retain a deterministic source location: %+v", item)
-			}
-		case "top-level import participates in cycle: contracts -> http":
-		default:
-			t.Fatalf("unexpected ownership pair: %+v", item)
-		}
+	item := got[0]
+	if item.Detail != "top-level import participates in cycle: contracts -> http" || item.Path != "contracts/first/a_test.go" || item.Line != 2 {
+		t.Fatalf("pair must retain a deterministic source location: %+v", item)
 	}
 }
 
 func TestCyclePairDeduplicationDoesNotWidenPathException(t *testing.T) {
 	a := parseFixture(t, map[string]string{
-		"http/a.go":         "package http\nimport _ \"github.com/gorazana/core/contracts\"\n",
-		"http/z_test.go":    "package http_test\nimport _ \"github.com/gorazana/core/contracts\"\n",
-		"contracts/type.go": "package contracts\nimport _ \"github.com/gorazana/core/http\"\n",
+		"contracts/a_test.go": "package contracts_test\nimport _ \"github.com/gorazana/core/http\"\n",
+		"contracts/z_test.go": "package contracts_test\nimport _ \"github.com/gorazana/core/http\"\n",
+		"http/client.go":      "package http\nimport _ \"github.com/gorazana/core/contracts\"\n",
 	}, true)
-	a.allow = []exception{{Rule: "A-5", Path: "http/a.go", Reason: "fixture exception", Owner: "C2", RemovalStep: "24"}}
+	a.allow = []exception{{Rule: "A-5", Path: "contracts/a_test.go", Reason: "fixture exception", Owner: "C2", RemovalStep: "24"}}
 	a.abfTopLevelCycles()
 	got := a.activeFindings()
-	if len(got) != 2 {
+	if len(got) != 1 || got[0].Path != "contracts/z_test.go" || got[0].Detail != "top-level import participates in cycle: contracts -> http" {
 		t.Fatalf("path exception must not hide the other import on its pair: %+v", got)
 	}
-	for _, item := range got {
-		if item.Detail == "top-level import participates in cycle: http -> contracts" {
-			if item.Path != "http/z_test.go" {
-				t.Fatalf("the unexempted external test must remain visible: %+v", item)
-			}
-			return
-		}
-	}
-	t.Fatal("new http -> contracts pair was hidden by an exception on another file")
 }
 
 func TestCyclePairsIncludeRootAndExternalTestOwnership(t *testing.T) {

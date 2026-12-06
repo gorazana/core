@@ -92,7 +92,6 @@ func TestBenchRejectsAutomaticVendoringBeforePreparation(t *testing.T) {
 	for _, operation := range []string{"test", "add", "serve"} {
 		t.Run(operation, func(t *testing.T) {
 			app, p := gateFixture(t)
-			put(t, app, "go.mod", strings.Replace(get(t, app, "go.mod"), "module example.com/bench\n", "module example.com/bench\ngo 1.26.11\n", 1))
 			put(t, app, "vendor/modules.txt", "# example.com/access v0.0.0 => "+p.dir+"\n## explicit\nexample.com/access\n")
 			put(t, app, "vendor/example.com/access/old.go", "package access\n// Stale source without checkout tests.\n")
 			before := get(t, app, "bootstrap/modules.go")

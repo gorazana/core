@@ -172,7 +172,13 @@ func nativeDoctorProbeIn(ctx context.Context, dir string) probe {
 			path, err := exec.LookPath(name)
 			return path, err == nil
 		}
-		probeCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+		// A cold JVM may need more than the ordinary tool-probe budget on
+		// busy hosts. Keep the probe bounded and honor the caller's deadline.
+		timeout := 10 * time.Second
+		if len(args) == 2 && args[0] == "-XshowSettings:properties" && args[1] == "-version" {
+			timeout = 30 * time.Second
+		}
+		probeCtx, cancel := context.WithTimeout(ctx, timeout)
 		defer cancel()
 		argv := append([]string{name}, args...)
 		if name == "npm" || name == "pnpm" {

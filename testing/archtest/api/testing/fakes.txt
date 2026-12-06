@@ -2,6 +2,7 @@ package github.com/gorazana/core/testing/fakes
 field Subjects.References []github.com/gorazana/core/kernel/subject.Reference
 field Subjects.Types []github.com/gorazana/core/kernel/subject.Type
 field-order Subjects: Types, References
+func App(testing.TB) github.com/goravel/framework/contracts/foundation.Application
 method *Subjects.Describe(context.Context, ...github.com/gorazana/core/kernel/subject.Ref) ([]github.com/gorazana/core/kernel/subject.Summary, error)
 method *Subjects.Guard(context.Context, github.com/gorazana/core/kernel/subject.Ref) error
 method *Subjects.Type(string) (github.com/gorazana/core/kernel/subject.Type, bool)

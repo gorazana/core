@@ -33,6 +33,28 @@ try {
   const user = await identity.json()
   assert.equal(user.data.email, email, 'the signed-in account matches the submitted credentials')
   assert.deepEqual(errors, [], 'browser page/console errors')
+  // The exact Step-5 Defender composition also checks Home authorization,
+  // independently of whatever page the identity provider redirects to.
+  const ungrantedEmail = process.env.TESTBENCH_HOME_UNGRANTED_EMAIL
+  if (ungrantedEmail) {
+    assert.equal((await page.request.get(`${base}/dashboard`, { maxRedirects: 0 })).status(), 200, 'granted administrator Home')
+    const other = await browser.newPage()
+    const anonymous = await other.request.get(`${base}/dashboard`, { maxRedirects: 0 })
+    assert.ok([302, 303, 307, 308].includes(anonymous.status()), 'anonymous Home redirects')
+    assert.equal(new URL(anonymous.headers().location, base).pathname, '/login')
+    await other.goto(`${base}/login`, { waitUntil: 'networkidle' })
+    await other.locator('input[name="email"]').fill(ungrantedEmail)
+    await other.locator('input[name="password"]').fill(password)
+    await other.locator('button[type="submit"]').click()
+    await other.waitForURL(url => url.pathname !== '/login', { timeout: 20000 })
+    const otherIdentity = await other.request.get(`${base}/api/me`)
+    assert.equal(otherIdentity.status(), 200, 'ungranted account is authenticated')
+    assert.equal((await otherIdentity.json()).data.email, ungrantedEmail)
+    assert.equal((await other.request.get(`${base}/dashboard`, { maxRedirects: 0 })).status(), 403, 'ungranted Home denied')
+    console.log(JSON.stringify({ grantedHome: 200, ungrantedHome: 403, anonymousHome: anonymous.status() }))
+    await other.close()
+  }
+
   console.log(JSON.stringify({ login: 200, submitted: true, authenticated: 200, destination: new URL(page.url()).pathname, browserErrors: errors.length, labels }))
 } finally {
   await browser.close()

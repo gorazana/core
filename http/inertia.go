@@ -12,6 +12,7 @@ import (
 	kernelscope "github.com/gorazana/core/kernel/scope"
 
 	contractshttp "github.com/goravel/framework/contracts/http"
+	"github.com/goravel/framework/foundation"
 	"github.com/goravel/inertia/facades"
 
 	"github.com/gorazana/core/contracts"
@@ -431,8 +432,22 @@ func Page(ctx contractshttp.Context, component string, props any, frame *Frame, 
 	merged["title"] = title
 	merged["product"] = app
 	merged["brand"] = CurrentBrand(ctx)
-	merged["urls"] = clientRoutesView()
-	if includesHostTenant(shell, component) {
+	urls, err := clientRoutesView(foundation.App)
+	if err != nil {
+		MarkUnavailable(ctx, err)
+		// A registry failure also prevents rendering the normal error page,
+		// which needs the same route metadata. Terminate without page props.
+		unavailableHeaders(ctx)
+		return ctx.Response().Data(contractshttp.StatusServiceUnavailable, "text/plain; charset=utf-8", []byte("Service Unavailable"))
+	}
+	merged["urls"] = urls
+	includeHost, err := includesHostTenant(foundation.App, shell, component)
+	if err != nil {
+		MarkUnavailable(ctx, err)
+		unavailableHeaders(ctx)
+		return ctx.Response().Data(contractshttp.StatusServiceUnavailable, "text/plain; charset=utf-8", []byte("Service Unavailable"))
+	}
+	if includeHost {
 		// The signed-in tenant shell and declared branded public pages share
 		// the host's profile; landlord and unrelated public pages skip it.
 		if host := CurrentHostTenant(ctx); host != nil {

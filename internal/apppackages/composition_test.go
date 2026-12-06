@@ -17,9 +17,100 @@ func Modules() []contracts.Module {
 	return []contracts.Module{}
 }
 
+func ModuleKeys() []string { return []string{} }
+
 // Keep this application helper and its path-like data.
 const helperPath = "github.com/gorazana/tenancy"
 `
+
+const compositionWithCore = `package bootstrap
+
+import (
+    contracts "github.com/gorazana/core/module"
+    kernel "github.com/gorazana/core/providers"
+    alpha "example.com/alpha"
+    beta "example.com/beta"
+)
+
+func Modules() []contracts.Module {
+    return []contracts.Module{
+        alpha.Module(), // keep first application package
+        kernel.Module(kernel.Inputs{Sources: PackageSources(), Publications: PublicationDirectories(), Retained: Retained()}), // keep explicit Core inputs
+        beta.Module(),
+    }
+}
+
+// These keys have no constructor side effects.
+func ModuleKeys() []string { return []string{"alpha", "core", "beta"} }
+`
+
+func TestCompositionPreservesExplicitCoreInputsAcrossPackageChanges(t *testing.T) {
+	source := []byte(compositionWithCore)
+	want := []Activation{{ImportPath: "example.com/alpha", Alias: "alpha"}, {ImportPath: "example.com/beta", Alias: "beta"}}
+	got, err := ReadComposition(source)
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Fatalf("application package activations = %#v, %v", got, err)
+	}
+	updated, err := Register(source, "example.com/gamma", "gamma", "gamma")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, removedPath := range []string{"example.com/alpha", "example.com/beta", "example.com/gamma"} {
+		updated, err = Unregister(updated, removedPath)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(updated), "kernel.Module(kernel.Inputs{Sources: PackageSources(), Publications: PublicationDirectories(), Retained: Retained()}), // keep explicit Core inputs") {
+			t.Fatalf("package removal changed the Core constructor or its inputs: %s", updated)
+		}
+	}
+	got, err = ReadComposition(updated)
+	if err != nil || len(got) != 0 {
+		t.Fatalf("Core descriptor became an installable package: %#v, %v", got, err)
+	}
+	if !bytes.Equal(source, []byte(compositionWithCore)) {
+		t.Fatal("composition editing mutated caller input")
+	}
+	if _, err := Unregister(updated, "github.com/gorazana/core/providers"); err == nil {
+		t.Fatal("package removal removed Core")
+	}
+	if _, err := Register(updated, "github.com/gorazana/core/providers", "core", "providers"); err == nil {
+		t.Fatal("package registration synthesized Core's explicit inputs")
+	}
+}
+
+func TestCompositionRejectsUnapprovedCoreConstructorInputs(t *testing.T) {
+	for name, call := range map[string]string{
+		"missing retained":             "kernel.Module(kernel.Inputs{Sources: PackageSources(), Publications: PublicationDirectories()})",
+		"wrong input type":             "kernel.Module(other.Inputs{Sources: PackageSources(), Publications: PublicationDirectories(), Retained: Retained()})",
+		"duplicate input field":        "kernel.Module(kernel.Inputs{Sources: PackageSources(), Sources: PackageSources(), Retained: Retained()})",
+		"nil retained":                 "kernel.Module(kernel.Inputs{Sources: PackageSources(), Publications: PublicationDirectories(), Retained: nil})",
+		"wrong retained":               "kernel.Module(kernel.Inputs{Sources: PackageSources(), Publications: PublicationDirectories(), Retained: other.Retained()})",
+		"positional input":             "kernel.Module(kernel.Inputs{PackageSources(), PublicationDirectories(), Retained()})",
+		"missing inputs":               "kernel.Module()",
+		"source reused as publication": "kernel.Module(PackageSources(), PackageSources())",
+		"reversed inputs":              "kernel.Module(PublicationDirectories(), PackageSources())",
+		"nil input":                    "kernel.Module(nil, PublicationDirectories())",
+		"computed input":               "kernel.Module(resolve(), PublicationDirectories())",
+		"argument to accessor":         "kernel.Module(PackageSources(1), PublicationDirectories())",
+		"qualified accessor":           "kernel.Module(other.PackageSources(), PublicationDirectories())",
+		"ellipsis":                     "kernel.Module(PackageSources(), PublicationDirectories()...)",
+		"duplicate Core":               "kernel.Module(kernel.Inputs{Sources: PackageSources(), Publications: PublicationDirectories(), Retained: Retained()}), kernel.Module(kernel.Inputs{Sources: PackageSources(), Publications: PublicationDirectories(), Retained: Retained()})",
+	} {
+		t.Run(name, func(t *testing.T) {
+			source := strings.Replace(compositionWithCore, "kernel.Module(kernel.Inputs{Sources: PackageSources(), Publications: PublicationDirectories(), Retained: Retained()})", call, 1)
+			if _, err := ReadComposition([]byte(source)); err == nil {
+				t.Fatalf("accepted %s", name)
+			}
+		})
+	}
+	t.Run("unrelated package", func(t *testing.T) {
+		source := strings.Replace(compositionWithCore, "github.com/gorazana/core/providers", "example.com/providers", 1)
+		if _, err := ReadComposition([]byte(source)); err == nil {
+			t.Fatal("granted an unrelated package the Core constructor shape")
+		}
+	})
+}
 
 func TestCompositionRegistersReadsAndRemovesExternalPackages(t *testing.T) {
 	source := []byte(compositionBare)
@@ -59,6 +150,7 @@ func TestCompositionRegistersReadsAndRemovesExternalPackages(t *testing.T) {
 func TestCompositionNormalizesAnExistingImplicitPackageName(t *testing.T) {
 	source := strings.Replace(compositionBare, "// Modules", "import \"github.com/gorazana/tenancy\"\n\n// Modules", 1)
 	source = strings.Replace(source, "return []contracts.Module{}", "return []contracts.Module{tenancymodule.Module()}", 1)
+	source = strings.Replace(source, "return []string{}", "return []string{\"tenancy\"}", 1)
 	updated, err := Register([]byte(source), "github.com/gorazana/tenancy", "tenancy", "tenancymodule")
 	if err != nil {
 		t.Fatal(err)
@@ -99,6 +191,7 @@ func TestCompositionReusesAnExistingAliasAndReservesCustomNames(t *testing.T) {
 func TestCompositionRegistrationKeepsCompactLiteralsAndComments(t *testing.T) {
 	source := strings.Replace(compositionBare, "// Modules", "import old \"example.com/old\"\n\n// Modules", 1)
 	source = strings.Replace(source, "return []contracts.Module{}", "return []contracts.Module{old.Module() /* retain comma, comment */}", 1)
+	source = strings.Replace(source, "return []string{}", "return []string{\"old\"}", 1)
 	updated, err := Register([]byte(source), "example.com/new", "new", "new")
 	if err != nil {
 		t.Fatal(err)
@@ -172,6 +265,7 @@ func Modules() []contracts.Module {
 		two.Module(), // second package
 	}
 }
+func ModuleKeys() []string { return []string{"one", "two"} }
 `
 	removed, err := Unregister([]byte(source), "example.com/two")
 	if err != nil {
@@ -192,6 +286,7 @@ func Modules() []contracts.Module {
 func TestCompositionRefusesSharedLineRemoval(t *testing.T) {
 	source := strings.Replace(compositionBare, "// Modules", "import one \"example.com/one\"\n\n// Modules", 1)
 	source = strings.Replace(source, "return []contracts.Module{}", "return []contracts.Module{one.Module()}", 1)
+	source = strings.Replace(source, "return []string{}", "return []string{\"one\"}", 1)
 	if _, err := Unregister([]byte(source), "example.com/one"); err == nil {
 		t.Fatal("removed a descriptor sharing a line with custom source")
 	}

@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/gorazana/core/console/moduletools/catalogue"
+	"github.com/gorazana/core/module/manifest"
 )
 
 // An installed module's baseline is the code module:add (or the last
@@ -103,7 +104,7 @@ type moduleCode struct {
 	dir      string
 	files    []string          // every rendered file
 	hashes   map[string]string // as the lock records them (no generated TypeScript)
-	manifest catalogue.Manifest
+	manifest manifest.Manifest
 	relative string // the module's folder below its source root
 	label    string
 	source   codeSource
@@ -120,7 +121,7 @@ func (c codeSource) render(product, productModulePath, key, hint, destination, d
 	if err != nil {
 		return moduleCode{}, err
 	}
-	manifest, err := catalogue.DecodeManifest(bytes.NewReader(raw))
+	manifest, err := manifest.Decode(bytes.NewReader(raw))
 	if err != nil {
 		return moduleCode{}, fmt.Errorf("%s/module.json: %w", relSlash(c.tree.root, folder), err)
 	}

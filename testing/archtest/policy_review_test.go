@@ -183,6 +183,7 @@ func TestPolicyUpgradeExemptionRequiresNewRecordAndBreakingLine(t *testing.T) {
 			policyReviewWrite(t, a.root, "CHANGELOG.md", tc.oldLog)
 			gitFixture(t, a.root, "init", "-q")
 			base := policyReviewCommit(t, a.root, "previous upgrade evidence")
+			gitFixture(t, a.root, "tag", "v0.6.0", base)
 			t.Setenv("GORAZANA_ARCHTEST_BASE", base)
 			rule := valid("change-1")
 			if tc.mutate != nil {

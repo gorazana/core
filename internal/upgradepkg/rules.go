@@ -4,12 +4,16 @@ import (
 	"embed"
 	"encoding/json"
 	"fmt"
+	"go/ast"
+	"go/token"
+	"go/types"
 	"io/fs"
 	"path"
 	"sort"
 	"strings"
 
-	"github.com/gorazana/core/internal/corecompat"
+	coremodule "github.com/gorazana/core/module"
+	"golang.org/x/mod/module"
 	"golang.org/x/mod/semver"
 )
 
@@ -81,14 +85,94 @@ func (r Rule) validate() error {
 	}
 	switch r.Kind {
 	case "remove":
+		if r.Symbol == "*" {
+			if module.CheckImportPath(r.Package) != nil || strings.Contains(r.Package, "...") || r.Change != "package "+r.Package+": removed" {
+				return fmt.Errorf("rule %q must describe removal of one exact import path", r.ID)
+			}
+		} else if strings.Contains(r.Symbol, "*") || strings.HasPrefix(r.Change, "package ") && strings.HasSuffix(r.Change, ": removed") {
+			return fmt.Errorf("rule %q must use symbol * for a whole-package removal", r.ID)
+		}
 	case "call-rewrite":
 		if r.Package != "github.com/gorazana/core/http" || r.Symbol != "CorrelationID" || r.Replacement != "scope.From(ctx).Correlation" {
 			return fmt.Errorf("rule %q requires an unsupported call rewrite", r.ID)
+		}
+	case "manual":
+		if module.CheckImportPath(r.Package) != nil || strings.Contains(r.Package, "...") {
+			return fmt.Errorf("rule %q must name one exact import path", r.ID)
+		}
+		parts := strings.Split(r.Symbol, ".")
+		if len(parts) > 2 {
+			return fmt.Errorf("rule %q must name an exported symbol or Type.Member", r.ID)
+		}
+		for _, part := range parts {
+			if !token.IsIdentifier(part) || !ast.IsExported(part) {
+				return fmt.Errorf("rule %q must name an exported symbol or Type.Member", r.ID)
+			}
+		}
+		if strings.HasSuffix(strings.TrimSpace(r.Change), ": removed") {
+			return fmt.Errorf("rule %q must use a removal rule for a removed API", r.ID)
+		}
+	case integrationRuleKind:
+		if r.Package != integrationPackage || r.Symbol != integrationTypeBefore ||
+			r.Change != "./module."+integrationTypeBefore+": removed" ||
+			r.Replacement != integrationReplacement || r.Step != 5 {
+			return fmt.Errorf("rule %q requires an unsupported interface rename", r.ID)
 		}
 	default:
 		return fmt.Errorf("rule %q has unsupported kind %q; update the CLI", r.ID, r.Kind)
 	}
 	return nil
+}
+
+// These release-specific analysis shapes are historical migration data. They
+// identify source bindings even when a retry already depends on the final API;
+// they are never linked into a package being upgraded or exposed at runtime.
+const (
+	integrationRuleKind     = "interface-rename"
+	integrationPackage      = "github.com/gorazana/core/module"
+	integrationTypeBefore   = "OptionalProvider"
+	integrationTypeAfter    = "Integration"
+	integrationMethodBefore = "EnabledWithBindings"
+	integrationMethodAfter  = "Integrates"
+	integrationReplacement  = "Use module.Integration and Integrates() []string; declare every listed capability in the owning manifest requires with optional: true."
+	providerPackage         = "github.com/goravel/framework/contracts/foundation"
+)
+
+func integrationAnalysisImports(pkg *types.Package, rules []Rule) {
+	active := false
+	for _, rule := range rules {
+		active = active || rule.Kind == integrationRuleKind
+	}
+	if !active {
+		return
+	}
+	add := func(name string, methods []*types.Func) {
+		object := types.NewTypeName(token.NoPos, pkg, name, nil)
+		types.NewNamed(object, types.NewInterfaceType(methods, nil).Complete(), nil)
+		pkg.Scope().Insert(object)
+	}
+	switch pkg.Path() {
+	case integrationPackage:
+		for _, shape := range []struct{ name, method string }{
+			{integrationTypeBefore, integrationMethodBefore},
+			{integrationTypeAfter, integrationMethodAfter},
+		} {
+			result := types.NewTuple(types.NewVar(token.NoPos, pkg, "", types.NewSlice(types.Typ[types.String])))
+			method := types.NewFunc(token.NoPos, pkg, shape.method, types.NewSignatureType(nil, nil, nil, nil, result, false))
+			add(shape.name, []*types.Func{method})
+		}
+	case providerPackage:
+		// The named Application identity suffices for exact method-signature
+		// equality. This is not a complete model for assignability or bodies.
+		add("Application", nil)
+		app := pkg.Scope().Lookup("Application").Type()
+		var methods []*types.Func
+		for _, name := range []string{"Register", "Boot"} {
+			param := types.NewTuple(types.NewVar(token.NoPos, pkg, "", app))
+			methods = append(methods, types.NewFunc(token.NoPos, pkg, name, types.NewSignatureType(nil, nil, nil, param, nil, false)))
+		}
+		add("ServiceProvider", methods)
+	}
 }
 
 func stableZeroVersion(version string) bool {
@@ -103,7 +187,7 @@ func Select(sets []RuleSet, current, target string) ([]RuleSet, error) {
 	}
 	// The current go.mod pin is not evidence that this CLI knows that release:
 	// a failed attempt or a manual edit may already have advanced it.
-	latest := corecompat.DevelopmentVersion
+	latest := "v" + coremodule.CoreVersion
 	var selected []RuleSet
 	for _, set := range sets {
 		if semver.Compare(set.Release, latest) > 0 {
@@ -118,4 +202,129 @@ func Select(sets []RuleSet, current, target string) ([]RuleSet, error) {
 	}
 	sort.Slice(selected, func(i, j int) bool { return semver.Compare(selected[i].Release, selected[j].Release) < 0 })
 	return selected, nil
+}
+
+// Historical wire vocabulary belongs to release migration data, never to a
+// runtime manifest decoder. Field names remain fixed to the published schema.
+type historicalManifest struct {
+	Schema       int                 `json:"schema"`
+	Key          string              `json:"key"`
+	Package      string              `json:"package,omitempty"`
+	Area         string              `json:"area"`
+	Version      string              `json:"version"`
+	Title        string              `json:"title"`
+	Summary      string              `json:"summary"`
+	Group        string              `json:"defaultGroup"`
+	Facades      map[string]string   `json:"facades,omitempty"`
+	Core         string              `json:"core,omitempty"`
+	Framework    string              `json:"starter"`
+	Requires     historicalRelations `json:"requires"`
+	Enhances     historicalRelations `json:"enhances,omitzero"`
+	Conflicts    []string            `json:"conflicts"`
+	Provides     historicalProvides  `json:"provides"`
+	Runtime      []string            `json:"runtimeRequires"`
+	Config       string              `json:"configRoot"`
+	Env          []historicalEnv     `json:"env"`
+	Settings     []string            `json:"settings"`
+	Permissions  []string            `json:"permissions"`
+	Tables       historicalScopes    `json:"tables"`
+	Migrations   historicalScopes    `json:"migrations"`
+	Seeders      historicalSeeders   `json:"seeders"`
+	Routes       historicalRoutes    `json:"routes"`
+	Launcher     []string            `json:"launcher"`
+	Icons        []string            `json:"icons"`
+	Catalogue    string              `json:"catalogue"`
+	Registries   historicalEntries   `json:"registries"`
+	Licences     []string            `json:"licences"`
+	EarlierNames []string            `json:"legacyNames"`
+	Vocabulary   string              `json:"vocabulary"`
+	Data         historicalData      `json:"data"`
+	Kind         string              `json:"kind,omitempty"`
+	Automatic    []string            `json:"autoWith,omitempty"`
+	UI           map[string][]string `json:"ui,omitzero"`
+	Target       historicalTarget    `json:"target,omitzero"`
+	Sync         historicalSync      `json:"sync,omitzero"`
+}
+
+type historicalRelations struct {
+	Modules  []string `json:"modules"`
+	Bindings []string `json:"bindings"`
+}
+
+type historicalProvides struct {
+	Bindings []string `json:"bindings"`
+	Ports    []string `json:"corePorts"`
+}
+
+type historicalEnv struct {
+	Name     string          `json:"name"`
+	Default  json.RawMessage `json:"default,omitempty"`
+	Required bool            `json:"required"`
+	Secret   bool            `json:"secret"`
+}
+
+type historicalScopes struct {
+	Installation []string `json:"landlord"`
+	Scoped       []string `json:"tenant"`
+}
+
+type historicalSeeders struct {
+	Required []string `json:"required"`
+	Demo     []string `json:"demo"`
+}
+
+type historicalRoutes struct {
+	Web   []string `json:"web"`
+	API   []string `json:"api"`
+	Admin []string `json:"admin"`
+}
+
+type historicalEntries struct {
+	Jobs      []string `json:"jobTypes"`
+	Audit     []string `json:"auditTypes"`
+	Features  []string `json:"features"`
+	Tasks     []string `json:"scheduledTasks"`
+	Sequences []string `json:"sequences"`
+}
+
+type historicalData struct {
+	Retainable bool `json:"retainable"`
+}
+
+type historicalTarget struct {
+	Files []historicalFile `json:"files"`
+}
+
+type historicalFile struct {
+	Source      string `json:"source"`
+	Destination string `json:"destination"`
+	Template    bool   `json:"template,omitempty"`
+	Executable  bool   `json:"executable,omitempty"`
+}
+
+type historicalSync struct {
+	Entities []historicalEntity `json:"entities"`
+}
+
+type historicalEntity struct {
+	Key      string `json:"key"`
+	ID       string `json:"idField"`
+	Revision string `json:"revisionField"`
+	Policy   string `json:"conflictPolicy"`
+}
+
+var historicalReservedNames = map[string]bool{
+	"core": true, "bootstrap": true, "config": true, "modules": true,
+	"tests": true, "examples": true, "app": true, "auth": true,
+	"database": true, "http": true, "session": true, "cache": true,
+	"queue": true, "mail": true, "logging": true, "filesystems": true,
+	"hashing": true, "cors": true, "inertia": true, "jwt": true,
+	"grpc": true, "telemetry": true, "ai": true, "workspace": true,
+	"security": true, "public": true, "tenant": true, "member": true,
+	"ui": true, "target": true, "types": true, "vitejs": true,
+	"testing_library": true, "inertiajs": true, "eslint": true,
+}
+
+var historicalDerivedFields = []string{
+	"requires.modules", "enhances", "runtimeRequires", "provides.corePorts",
 }

@@ -11,21 +11,22 @@ import (
 	"strings"
 	"testing"
 
-	corecontracts "github.com/gorazana/core/contracts"
+	"github.com/gorazana/core/kernel/errs"
+	"github.com/gorazana/core/module"
 )
 
-const doctorWireFixture = `{"observations":[{"scope":"tenant","connection":"shared","tenantId":0,"tenantStatus":"","placement":"shared","present":["old_items"],"missing":[],"recorded":[],"error":""}],"error":""}`
+const doctorWireFixture = `{"observations":[{"scope":"scoped","connection":"shared","tenantId":0,"tenantStatus":"","placement":"shared","present":["old_items"],"missing":[],"recorded":[],"error":""}],"error":""}`
 
 func TestDatabaseDoctorRequestRequiresOneStrictDocument(t *testing.T) {
-	got, err := ReadDatabaseDoctorRequest(strings.NewReader(`{"landlord":[],"tenant":["old_items"],"tenantMigrations":["20270101000000_create_old_items"]}`))
-	if err != nil || !reflect.DeepEqual(got, corecontracts.RetainedTableRequest{Landlord: []string{}, Tenant: []string{"old_items"}, TenantMigrations: []string{"20270101000000_create_old_items"}}) {
+	got, err := ReadDatabaseDoctorRequest(strings.NewReader(`{"installation":[],"scoped":["old_items"],"scopedMigrations":["20270101000000_create_old_items"]}`))
+	if err != nil || !reflect.DeepEqual(got, module.TableRequest{Installation: []string{}, Scoped: []string{"old_items"}, ScopedMigrations: []string{"20270101000000_create_old_items"}}) {
 		t.Fatalf("request = %#v; %v", got, err)
 	}
 	for _, raw := range []string{
-		`null`, `{}`, `{"Landlord":[],"tenant":[]}`, `{"landlord":null,"tenant":[]}`,
-		`{"landlord":[],"landlord":[],"tenant":[]}`, `{"landlord":[],"tenant":[],"dsn":"SYNTHETIC_SECRET"}`,
-		`{"landlord":[],"tenant":["old_items","old_items"]}`, `{"landlord":[],"tenant":[""]}`,
-		`{"landlord":[],"tenant":[]} {}`, `{"landlord":[],"tenant":[false]}`,
+		`null`, `{}`, `{"Landlord":[],"scoped":[]}`, `{"installation":null,"scoped":[]}`,
+		`{"installation":[],"installation":[],"scoped":[]}`, `{"installation":[],"scoped":[],"dsn":"SYNTHETIC_SECRET"}`,
+		`{"installation":[],"scoped":["old_items","old_items"]}`, `{"installation":[],"scoped":[""]}`,
+		`{"installation":[],"scoped":[]} {}`, `{"installation":[],"scoped":[false]}`,
 	} {
 		if _, err := ReadDatabaseDoctorRequest(strings.NewReader(raw)); err == nil || strings.Contains(err.Error(), "SYNTHETIC_SECRET") {
 			t.Errorf("invalid request accepted or disclosed input: %q; %v", raw, err)
@@ -35,7 +36,7 @@ func TestDatabaseDoctorRequestRequiresOneStrictDocument(t *testing.T) {
 
 func TestDatabaseDoctorResponseRequiresStrictShapeAndValidObservationState(t *testing.T) {
 	got, err := decodeDatabaseDoctorResponse(strings.NewReader(doctorWireFixture))
-	if err != nil || len(got) != 1 || got[0].Scope != "tenant" || !reflect.DeepEqual(got[0].Present, []string{"old_items"}) {
+	if err != nil || len(got) != 1 || got[0].Scope != module.ScopedStore || !reflect.DeepEqual(got[0].Present, []string{"old_items"}) {
 		t.Fatalf("response = %#v; %v", got, err)
 	}
 	for name, raw := range map[string]string{
@@ -43,15 +44,15 @@ func TestDatabaseDoctorResponseRequiresStrictShapeAndValidObservationState(t *te
 		"missing top error":      strings.Replace(doctorWireFixture, `}],"error":""}`, `}]}`, 1),
 		"unknown field":          strings.Replace(doctorWireFixture, `"scope":`, `"dsn":"SYNTHETIC_SECRET","scope":`, 1),
 		"case variant":           strings.Replace(doctorWireFixture, `"tenantId":`, `"TenantID":`, 1),
-		"duplicate field":        strings.Replace(doctorWireFixture, `"scope":`, `"scope":"tenant","scope":`, 1),
+		"duplicate field":        strings.Replace(doctorWireFixture, `"scope":`, `"scope":"scoped","scope":`, 1),
 		"null observations":      `{"observations":null,"error":""}`,
 		"null table array":       strings.Replace(doctorWireFixture, `"missing":[]`, `"missing":null`, 1),
 		"trailing document":      doctorWireFixture + `{}`,
 		"negative identifier":    strings.Replace(doctorWireFixture, `"tenantId":0`, `"tenantId":-1`, 1),
 		"overflow identifier":    strings.Replace(doctorWireFixture, `"tenantId":0`, `"tenantId":18446744073709551616`, 1),
 		"fractional identifier":  strings.Replace(doctorWireFixture, `"tenantId":0`, `"tenantId":1.5`, 1),
-		"unknown scope":          strings.Replace(doctorWireFixture, `"scope":"tenant"`, `"scope":"unknown"`, 1),
-		"wrong placement scope":  strings.Replace(doctorWireFixture, `"placement":"shared"`, `"placement":"landlord"`, 1),
+		"unknown scope":          strings.Replace(doctorWireFixture, `"scope":"scoped"`, `"scope":"unknown"`, 1),
+		"wrong placement scope":  strings.Replace(doctorWireFixture, `"placement":"shared"`, `"placement":"installation"`, 1),
 		"empty current id":       strings.Replace(doctorWireFixture, `"placement":"shared"`, `"placement":"current"`, 1),
 		"shared tenant id":       strings.Replace(doctorWireFixture, `"tenantId":0`, `"tenantId":4`, 1),
 		"duplicate present":      strings.Replace(doctorWireFixture, `["old_items"]`, `["old_items","old_items"]`, 1),
@@ -63,7 +64,7 @@ func TestDatabaseDoctorResponseRequiresStrictShapeAndValidObservationState(t *te
 		"unavailable recorded": strings.Replace(strings.Replace(strings.Replace(doctorWireFixture, `"recorded":[]`, `"recorded":["m1"]`, 1),
 			`"present":["old_items"]`, `"present":[]`, 1), `"error":""}`, `"error":"unavailable"}`, 1),
 		"landlord recorded": strings.Replace(strings.Replace(strings.Replace(doctorWireFixture, `"recorded":[]`, `"recorded":["m1"]`, 1),
-			`"scope":"tenant"`, `"scope":"landlord"`, 1), `"placement":"shared"`, `"placement":"landlord"`, 1),
+			`"scope":"scoped"`, `"scope":"installation"`, 1), `"placement":"shared"`, `"placement":"installation"`, 1),
 	} {
 		t.Run(name, func(t *testing.T) {
 			if _, err := decodeDatabaseDoctorResponse(strings.NewReader(raw)); err == nil || strings.Contains(err.Error(), "SYNTHETIC_SECRET") {
@@ -74,12 +75,12 @@ func TestDatabaseDoctorResponseRequiresStrictShapeAndValidObservationState(t *te
 }
 
 func TestDatabaseDoctorWirePreservesPartialErrorsAndNormalizesEmptyArrays(t *testing.T) {
-	want := []corecontracts.RetainedTableResult{
-		{Scope: "landlord", Connection: "central", Placement: "landlord", Present: []string{"old_meta"}},
-		{Scope: "tenant", Connection: "archive", TenantID: 12, TenantStatus: "archived", Placement: "cleanup", Err: errors.New("store unavailable")},
+	want := []module.TableObservation{
+		{Scope: module.InstallationStore, Connection: "central", Placement: "installation", Present: []string{"old_meta"}},
+		{Scope: module.ScopedStore, Connection: "archive", Tenant: 12, TenantStatus: "archived", Placement: "cleanup", Err: errs.New(errs.Unavailable, "", "store unavailable")},
 	}
 	var out bytes.Buffer
-	if err := WriteDatabaseDoctorResponse(&out, want, errors.New("enumeration incomplete")); err != nil {
+	if err := WriteDatabaseDoctorResponse(&out, want, errs.New(errs.Unavailable, "", "enumeration incomplete")); err != nil {
 		t.Fatal(err)
 	}
 	if strings.Contains(out.String(), "null") {
@@ -105,7 +106,7 @@ func TestDatabaseDoctorCommandPreservesConfiguredEnvironmentAndExactDispatch(t *
 	t.Setenv("TENANT_SHARED_CONNECTION", "synthetic_shared")
 	t.Setenv("APP_ENV", "production")
 	root := t.TempDir()
-	request := corecontracts.RetainedTableRequest{Landlord: []string{}, Tenant: []string{"old_items"}, TenantMigrations: []string{"20270101000000_create_old_items"}}
+	request := module.TableRequest{Installation: []string{}, Scoped: []string{"old_items"}, ScopedMigrations: []string{"20270101000000_create_old_items"}}
 	cmd, err := databaseDoctorCommand(t.Context(), root, request)
 	if err != nil {
 		t.Fatal(err)
@@ -158,7 +159,7 @@ func TestDatabaseDoctorChildFailureNeverIncludesRawStderrAndKeepsValidPartialOut
 		if err := os.WriteFile(filepath.Join(bin, "go"), []byte(script), 0o755); err != nil {
 			t.Fatal(err)
 		}
-		got, err := inspectDoctorDatabase(t.Context(), t.TempDir(), corecontracts.RetainedTableRequest{Landlord: []string{}, Tenant: []string{"old_items"}})
+		got, err := inspectDoctorDatabase(t.Context(), t.TempDir(), module.TableRequest{Installation: []string{}, Scoped: []string{"old_items"}})
 		if err == nil || strings.Contains(err.Error(), "SYNTHETIC_DSN_SECRET") || (len(got) == 1) != partial {
 			t.Fatalf("child failure leaked stderr or lost evidence: observations=%d, %v", len(got), err)
 		}

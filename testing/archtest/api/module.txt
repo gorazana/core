@@ -1,432 +1,96 @@
 package github.com/gorazana/core/module
-const AccountSeeds github.com/gorazana/core/module.SeedPhase = 20
-const CatalogueSeeds github.com/gorazana/core/module.SeedPhase = 10
-const DemoSeeds github.com/gorazana/core/module.SeedPhase = 40
-const EntrySeeds github.com/gorazana/core/module.SeedPhase = 30
-const ExamplesGroup untyped string = "examples"
-const FeatureMigrations github.com/gorazana/core/module.MigrationPhase = 40
-const IdentityMigrations github.com/gorazana/core/module.MigrationPhase = 20
-const InfrastructureMigrations github.com/gorazana/core/module.MigrationPhase = 10
-const NamePattern untyped string = "^[a-z][a-z0-9_]{0,31}$"
-const StarterVersion untyped string = "1.0.0"
-const WorkspaceMigrations github.com/gorazana/core/module.MigrationPhase = 30
-field APIError.Description string
-field APIError.Response any
-field APIError.Status int
-field APIOperation.Ability string
-field APIOperation.AnyPrincipal bool
-field APIOperation.Errors []github.com/gorazana/core/module.APIError
-field APIOperation.Method string
-field APIOperation.OperationID string
-field APIOperation.Parameters []github.com/gorazana/core/module.APIParameter
-field APIOperation.Path string
-field APIOperation.Public bool
-field APIOperation.Request any
-field APIOperation.Response any
-field APIOperation.Responses []github.com/gorazana/core/module.APIResponse
-field APIOperation.Status int
-field APIOperation.Summary string
-field APIParameter.Description string
-field APIParameter.Identifier bool
-field APIParameter.In string
-field APIParameter.Name string
-field APIParameter.Required bool
-field APIParameter.Type any
-field APIResponse.Description string
-field APIResponse.Response any
-field APIResponse.Status int
-field APIRoute.Method string
-field APIRoute.Path string
-field Catalogue.Files io/fs.FS
-field Catalogue.Namespace string
-field CatalogueMetadata.Area string
-field CatalogueMetadata.AutoWith []string
-field CatalogueMetadata.Conflicts []string
-field CatalogueMetadata.Core string
-field CatalogueMetadata.CorePorts []string
-field CatalogueMetadata.DefaultGroup string
-field CatalogueMetadata.Env []github.com/gorazana/core/module.EnvironmentVariable
-field CatalogueMetadata.Facades map[string]string
-field CatalogueMetadata.Kind string
-field CatalogueMetadata.LandlordTables []string
-field CatalogueMetadata.Launcher []string
-field CatalogueMetadata.LegacyNames []string
-field CatalogueMetadata.Licences []string
-field CatalogueMetadata.Retainable bool
-field CatalogueMetadata.RuntimeRequires []string
-field CatalogueMetadata.SoftBindings []string
-field CatalogueMetadata.Starter string
-field CatalogueMetadata.Summary string
-field CatalogueMetadata.Sync github.com/gorazana/core/module.SyncMetadata
-field CatalogueMetadata.Target github.com/gorazana/core/module.TargetMetadata
-field CatalogueMetadata.UI map[string][]string
-field CatalogueMetadata.Version string
-field CatalogueMetadata.Vocabulary string
-field CatalogueSnapshot.Description string
-field CatalogueSnapshot.Namespace string
-field CatalogueSnapshot.Title string
-field Contributions.AfterSession []github.com/goravel/framework/contracts/http.Middleware
-field Contributions.BeforeSession []github.com/goravel/framework/contracts/http.Middleware
-field Contributions.BodyLimits map[string]int64
-field Contributions.LogContextExclusions []string
-field Contributions.Owners []string
-field Contributions.Probes []string
-field Contributions.SignedEndpoints []string
-field Contributions.StaticAssets []string
-field Definition.AfterSession func() []github.com/goravel/framework/contracts/http.Middleware
-field Definition.BeforeSession func() []github.com/goravel/framework/contracts/http.Middleware
-field Definition.BodyLimits map[string]int64
-field Definition.Catalogue github.com/gorazana/core/module.CatalogueMetadata
-field Definition.ConfigureFramework func()
-field Definition.DiagnosticTables func() (github.com/gorazana/core/contracts.RetainedTableInspector, error)
-field Definition.Key string
-field Definition.PackageManifest []byte
-field Definition.Probes []string
-field Definition.SensitiveContextKeys []any
-field Definition.Services []github.com/goravel/framework/contracts/foundation.ServiceProvider
-field Definition.SignedEndpoints []string
-field Definition.StaticAssets []string
-field DemoTask.Owner string
-field DemoTask.Seeder github.com/gorazana/core/module.DemoSeeder
-field DemoTask.Signature string
-field EnvironmentVariable.Default encoding/json.RawMessage
-field EnvironmentVariable.Name string
-field EnvironmentVariable.Required bool
-field EnvironmentVariable.Secret bool
-field MigrationSnapshot.Phase github.com/gorazana/core/module.MigrationPhase
-field MigrationSnapshot.Signature string
-field ModuleBindings.EnhancedBindings []string
-field ModuleBindings.Enhances []string
-field ModuleBindings.ProvidedBindings []string
-field ModuleBindings.RequiredBindings []string
-field ModuleBindings.Requires []string
-field ModuleSnapshot.AuditTypes []string
-field ModuleSnapshot.Catalogues []github.com/gorazana/core/module.CatalogueSnapshot
-field ModuleSnapshot.Commands []string
-field ModuleSnapshot.Features []string
-field ModuleSnapshot.JobTypes []string
-field ModuleSnapshot.Key string
-field ModuleSnapshot.LandlordExclusions []string
-field ModuleSnapshot.Metadata github.com/gorazana/core/module.CatalogueMetadata
-field ModuleSnapshot.Migrations []github.com/gorazana/core/module.MigrationSnapshot
-field ModuleSnapshot.Permissions []github.com/gorazana/core/contracts.PermissionDefinition
-field ModuleSnapshot.Probes []string
-field ModuleSnapshot.Providers []github.com/gorazana/core/module.ProviderSnapshot
-field ModuleSnapshot.Routes []github.com/gorazana/core/module.RouteSnapshot
-field ModuleSnapshot.ScheduledTasks []string
-field ModuleSnapshot.Seeders []github.com/gorazana/core/module.SeederSnapshot
-field ModuleSnapshot.Sequences []string
-field ModuleSnapshot.Settings []string
-field ModuleSnapshot.SignedEndpoints []string
-field ModuleSnapshot.StaticAssets []string
-field ModuleSnapshot.TenantMigrations []github.com/gorazana/core/module.TenantMigrationSnapshot
+const CoreVersion untyped string = "0.8.0"
+const InstallationStore github.com/gorazana/core/module.StoreScope = 1
+const ScopedStore github.com/gorazana/core/module.StoreScope = 2
 field NamedRoute.Method string `json:"method"`
 field NamedRoute.Name string `json:"name"`
 field NamedRoute.Owner string `json:"owner"`
 field NamedRoute.Params []string `json:"params"`
 field NamedRoute.Path string `json:"path"`
-field NamingRules.KeyOnlyReserved map[string]string `json:"keyOnlyReserved"`
-field NamingRules.Pattern string `json:"pattern"`
-field NamingRules.Reserved map[string]string `json:"reserved"`
-field ProviderSnapshot.Bindings []string
-field ProviderSnapshot.Dependencies []string
-field ProviderSnapshot.Optional bool
-field ProviderSnapshot.OptionalBindings []string
-field PurgeHandler.ModulePurger github.com/gorazana/core/contracts.ModulePurger embedded
-field PurgeHandler.Owner string
-field RetiredModule.Key string
-field RetiredModule.Leftover bool
-field RetiredModule.Migrations github.com/gorazana/core/module.RetiredNames
-field RetiredModule.Names []string
-field RetiredModule.Tables github.com/gorazana/core/module.RetiredNames
-field RetiredNames.Landlord []string
-field RetiredNames.Tenant []string
-field RouteSnapshot.Method string
-field RouteSnapshot.Name string
-field RouteSnapshot.Path string
-field RuleFactSource.ChangeEvents []string
-field RuleFactSource.Facts []github.com/gorazana/core/blocks/rules.Fact
-field RuleFactSource.Provider github.com/gorazana/core/contracts/facts.RuleFacts
-field SeederSnapshot.Phase github.com/gorazana/core/module.SeedPhase
-field SeederSnapshot.Signature string
-field SyncEntityMetadata.ConflictPolicy string `json:"conflictPolicy"`
-field SyncEntityMetadata.IDField string `json:"idField"`
-field SyncEntityMetadata.Key string `json:"key"`
-field SyncEntityMetadata.RevisionField string `json:"revisionField"`
-field SyncMetadata.Entities []github.com/gorazana/core/module.SyncEntityMetadata `json:"entities"`
-field TargetFileMetadata.Destination string `json:"destination"`
-field TargetFileMetadata.Executable bool `json:"executable,omitempty"`
-field TargetFileMetadata.Source string `json:"source"`
-field TargetFileMetadata.Template bool `json:"template,omitempty"`
-field TargetMetadata.Files []github.com/gorazana/core/module.TargetFileMetadata `json:"files"`
-field TenantMigrationSnapshot.Phase github.com/gorazana/core/module.MigrationPhase
-field TenantMigrationSnapshot.Signature string
-field TenantMigrationSnapshot.Tables []github.com/gorazana/core/contracts.TenantTableDefinition
-field UIInputs.Modules []github.com/gorazana/core/ui.Module
-field UIInputs.Permissions []github.com/gorazana/core/ui.PermissionID
-field UIInputs.Routes []github.com/gorazana/core/ui.RouteDefinition
-field UIRoute.Key string
-field UIRoute.Name string
-field UIRoute.Optional bool
-field-order APIError: Status, Description, Response
-field-order APIOperation: Method, Path, OperationID, Summary, Request, Response, Ability, AnyPrincipal, Errors, Status, Parameters, Public, Responses
-field-order APIParameter: Name, In, Description, Type, Required, Identifier
-field-order APIResponse: Status, Description, Response
-field-order APIRoute: Method, Path
-field-order Catalogue: Namespace, Files
-field-order CatalogueMetadata: Core, Facades, Area, Version, Starter, DefaultGroup, Summary, Vocabulary, Env, LandlordTables, Launcher, LegacyNames, Licences, CorePorts, SoftBindings, RuntimeRequires, Conflicts, Kind, AutoWith, Target, Sync, UI, Retainable
-field-order CatalogueSnapshot: Namespace, Title, Description
-field-order Contributions: Owners, BodyLimits, StaticAssets, SignedEndpoints, Probes, BeforeSession, AfterSession, LogContextExclusions
-field-order Definition: Key, Catalogue, PackageManifest, BodyLimits, StaticAssets, SignedEndpoints, Probes, SensitiveContextKeys, Services, ConfigureFramework, BeforeSession, DiagnosticTables, AfterSession
-field-order DemoTask: Owner, Signature, Seeder
-field-order EnvironmentVariable: Name, Default, Required, Secret
-field-order MigrationSnapshot: Signature, Phase
-field-order ModuleBindings: Requires, Enhances, RequiredBindings, EnhancedBindings, ProvidedBindings
-field-order ModuleSnapshot: Key, Metadata, Providers, StaticAssets, SignedEndpoints, Probes, Migrations, TenantMigrations, Seeders, Commands, Catalogues, Permissions, LandlordExclusions, Settings, JobTypes, AuditTypes, ScheduledTasks, Features, Sequences, Routes
+field Observation.Module string
+field Observation.Points map[string][]string
+field PurgeReport.Files int64
+field PurgeReport.Key string
+field PurgeReport.Label string
+field PurgeReport.Rows int64
+field PurgeRequest.Apply bool
+field PurgeRequest.ExactNames bool
+field PurgeRequest.Files bool
+field PurgeRequest.Module string
+field PurgeRequest.Names []string
+field PurgeRequest.Tenant github.com/gorazana/core/kernel/scope.TenantID
+field TableObservation.Connection string
+field TableObservation.Err *github.com/gorazana/core/kernel/errs.Error
+field TableObservation.Missing []string
+field TableObservation.Placement string
+field TableObservation.Present []string
+field TableObservation.Recorded []string
+field TableObservation.Scope github.com/gorazana/core/module.StoreScope
+field TableObservation.Tenant github.com/gorazana/core/kernel/scope.TenantID
+field TableObservation.TenantStatus string
+field TableRequest.Installation []string
+field TableRequest.Scoped []string
+field TableRequest.ScopedMigrations []string
+field Version.Major int
+field Version.Minor int
+field Version.Patch int
+field Version.Pre string
 field-order NamedRoute: Name, Owner, Method, Path, Params
-field-order NamingRules: Pattern, Reserved, KeyOnlyReserved
-field-order ProviderSnapshot: Bindings, Dependencies, OptionalBindings, Optional
-field-order PurgeHandler: Owner, ModulePurger
+field-order Observation: Module, Points
+field-order PurgeReport: Key, Label, Rows, Files
+field-order PurgeRequest: Module, Names, ExactNames, Tenant, Apply, Files
+field-order Range:
 field-order Registry:
-field-order RetiredModule: Key, Tables, Migrations, Names, Leftover
-field-order RetiredNames: Landlord, Tenant
-field-order RouteSnapshot: Method, Path, Name
-field-order RuleFactReader:
-field-order RuleFactSource: Facts, Provider, ChangeEvents
-field-order SeederSnapshot: Signature, Phase
-field-order SyncEntityMetadata: Key, IDField, RevisionField, ConflictPolicy
-field-order SyncMetadata: Entities
-field-order TargetFileMetadata: Source, Destination, Template, Executable
-field-order TargetMetadata: Files
-field-order TenantMigrationSnapshot: Signature, Phase, Tables
-field-order UIInputs: Modules, Routes, Permissions
-field-order UIRoute: Key, Name, Optional
-func APIOperationFor(string, string) (github.com/gorazana/core/module.APIOperation, bool)
-func APIOperations(string, ...github.com/gorazana/core/module.APIOperation)
-func Allows(context.Context, string) bool
-func AuditTypes(string, ...github.com/gorazana/core/contracts.AuditEventType)
-func AutoAccounts(string, ...string)
-func Base(string) bool
-func Catalogues(string, string, io/fs.FS)
-func ClientRoutes() map[string]github.com/gorazana/core/module.NamedRoute
-func Collect([]github.com/gorazana/core/module.Module, []string) (github.com/gorazana/core/module.Contributions, error)
-func Commands(string, ...github.com/goravel/framework/contracts/console.Command)
-func ConversionTargets(string, ...github.com/gorazana/core/contracts/pipelines.ConversionTarget)
-func CoreLandlordTableNames() []string
-func CoreTenantMigrations() []github.com/gorazana/core/contracts.TenantMigration
-func CoreTenantTableNames() []string
-func Current() *github.com/gorazana/core/module.Registry
-func CustomFields(string, ...github.com/gorazana/core/blocks/fields.Target)
-func DescribeModuleBindings(github.com/gorazana/core/module.ModuleSnapshot, map[string]string) github.com/gorazana/core/module.ModuleBindings
-func DescribeModules([]github.com/gorazana/core/module.Module) []github.com/gorazana/core/contracts.ModuleInfo
-func Directories(string) (map[string]string, error)
-func DirectoriesWithExamples(string) (map[string]string, error)
-func Enabled(context.Context, string) bool
-func EnabledProviders([]github.com/goravel/framework/contracts/foundation.ServiceProvider) []github.com/goravel/framework/contracts/foundation.ServiceProvider
-func EntitlementsService() (github.com/gorazana/core/contracts.Entitlements, bool)
-func EventSubscribers(string, ...github.com/gorazana/core/contracts.EventSubscriber)
-func Features(string, ...github.com/gorazana/core/contracts.Feature)
-func FilePolicies(string, ...github.com/gorazana/core/contracts.FilePolicy)
-func Finalize()
-func GrantableRoleKeys(context.Context, string) (string, error)
-func HasCommand(string) bool
-func Help(string, github.com/gorazana/core/contracts.HelpDefinitions)
-func InviteAutomatically(context.Context, github.com/gorazana/core/contracts.AutoAccount) (github.com/gorazana/core/contracts.AutoAccountResult, error)
-func JobTypes(string, ...github.com/gorazana/core/contracts.JobDefinition)
-func Kernel(string) bool
-func LandlordTables(string, ...string)
-func Migrations(string, github.com/gorazana/core/module.MigrationPhase, ...github.com/goravel/framework/contracts/database/schema.Migration)
-func NameRules() github.com/gorazana/core/module.NamingRules
-func NamedRoutes() []github.com/gorazana/core/module.NamedRoute
-func New(...string) *github.com/gorazana/core/module.Registry
-func NotificationResolvers(string, ...github.com/gorazana/core/contracts.NotificationResolver)
-func NotificationTypes(string, ...github.com/gorazana/core/contracts.NotificationType)
-func OwnerOf(string) string
-func PayrollPacks(string, ...github.com/gorazana/core/contracts/hr.PayrollRules)
-func PayrollRulesFor(context.Context) (github.com/gorazana/core/contracts/hr.PayrollRules, error)
-func PurgeHandlers(string, ...github.com/gorazana/core/contracts.ModulePurger)
-func RegisterRoutes()
-func Reset(...string)
-func RetiredTables(...github.com/gorazana/core/module.RetiredModule)
-func RolePresets(string, map[string][]string)
-func RouteModule(github.com/goravel/framework/contracts/http.Context) string
-func Routes(string, ...func())
-func RuleFacts(string, github.com/gorazana/core/module.RuleFactSource)
-func ScheduledTasks(string, ...github.com/gorazana/core/contracts.ScheduledTask)
-func SearchProviders(string, ...github.com/gorazana/core/contracts.SearchProvider)
-func Seeders(string, github.com/gorazana/core/module.SeedPhase, ...github.com/goravel/framework/contracts/database/seeder.Seeder)
-func Sequences(string, ...github.com/gorazana/core/contracts.SequenceDefinition)
-func Settings(string, ...github.com/gorazana/core/contracts.SettingDefinition)
-func TenantMigrations(string, github.com/gorazana/core/module.MigrationPhase, ...github.com/gorazana/core/contracts.TenantMigration)
-func TenantPermissions(string, ...github.com/gorazana/core/contracts.PermissionDefinition)
-func UIDescriptions(string, github.com/gorazana/core/ui.Module)
-func UIRoutes(string, ...github.com/gorazana/core/module.UIRoute)
-func URL(string, github.com/gorazana/core/module.Params) string
-func URLWithQuery(string, github.com/gorazana/core/module.Params, net/url.Values) string
-func ValidateGroup(string) error
-func ValidateKey(string) error
-func ValidateOwnedRoutePath(string, string, []string) error
-func ValidateProviders([]github.com/goravel/framework/contracts/foundation.ServiceProvider, ...string) error
-func ValidateRuntimeRequirements([]github.com/gorazana/core/module.Module, []github.com/goravel/framework/contracts/foundation.ServiceProvider, ...string) error
-method *Registry.APIOperationFor(string, string) (github.com/gorazana/core/module.APIOperation, bool)
-method *Registry.APIOperationList() ([]github.com/gorazana/core/module.APIOperation, error)
-method *Registry.APIOperations(string, ...github.com/gorazana/core/module.APIOperation)
-method *Registry.AuditTypeList() ([]github.com/gorazana/core/contracts.AuditEventType, error)
-method *Registry.AuditTypes(string, ...github.com/gorazana/core/contracts.AuditEventType)
-method *Registry.CatalogueList() ([]github.com/gorazana/core/module.Catalogue, error)
-method *Registry.Catalogues(string, string, io/fs.FS)
-method *Registry.ClientRoutes() map[string]github.com/gorazana/core/module.NamedRoute
-method *Registry.CollectUIDescriptions([]github.com/gorazana/core/module.Module) error
-method *Registry.Commands(string, ...github.com/goravel/framework/contracts/console.Command)
-method *Registry.ConfigWriteClaim(string, string) (string, error)
-method *Registry.ConversionTargetReader() (github.com/gorazana/core/contracts/pipelines.ConversionTargets, error)
-method *Registry.ConversionTargets(string, ...github.com/gorazana/core/contracts/pipelines.ConversionTarget)
-method *Registry.CoreLandlordTables(...string)
-method *Registry.CustomFieldTarget(string) (github.com/gorazana/core/blocks/fields.Target, bool)
-method *Registry.CustomFieldTargets() ([]github.com/gorazana/core/blocks/fields.Target, error)
-method *Registry.CustomFields(string, ...github.com/gorazana/core/blocks/fields.Target)
-method *Registry.Definitions() (github.com/gorazana/core/contracts.HelpDefinitions, error)
-method *Registry.DemoTasks(string) ([]github.com/gorazana/core/module.DemoTask, error)
-method *Registry.EventSubscriberList() ([]github.com/gorazana/core/contracts.EventSubscriber, error)
-method *Registry.EventSubscribers(string, ...github.com/gorazana/core/contracts.EventSubscriber)
-method *Registry.Feature(string) (github.com/gorazana/core/contracts.Feature, bool)
-method *Registry.FeatureList() ([]github.com/gorazana/core/contracts.Feature, error)
-method *Registry.Features(string, ...github.com/gorazana/core/contracts.Feature)
-method *Registry.FilePolicies(string, ...github.com/gorazana/core/contracts.FilePolicy)
-method *Registry.FilePolicyList() ([]github.com/gorazana/core/contracts.FilePolicy, error)
-method *Registry.Finalize(github.com/goravel/framework/contracts/foundation.Application) error
-method *Registry.HasCommand(string) bool
-method *Registry.Help(string, github.com/gorazana/core/contracts.HelpDefinitions)
-method *Registry.HelpDefinitions() (github.com/gorazana/core/contracts.HelpDefinitions, error)
-method *Registry.JobTypeList() ([]github.com/gorazana/core/contracts.JobDefinition, error)
-method *Registry.JobTypes(string, ...github.com/gorazana/core/contracts.JobDefinition)
-method *Registry.LandlordTableList() ([]string, error)
-method *Registry.LandlordTables(string, ...string)
-method *Registry.MigrationList() ([]github.com/goravel/framework/contracts/database/schema.Migration, error)
-method *Registry.Migrations(string, github.com/gorazana/core/module.MigrationPhase, ...github.com/goravel/framework/contracts/database/schema.Migration)
-method *Registry.ModuleList() []github.com/gorazana/core/contracts.ModuleInfo
-method *Registry.NamedRoute(string) (github.com/gorazana/core/module.NamedRoute, bool)
-method *Registry.NamedRoutes() []github.com/gorazana/core/module.NamedRoute
-method *Registry.NotificationResolverList() ([]github.com/gorazana/core/contracts.NotificationResolver, error)
-method *Registry.NotificationResolvers(string, ...github.com/gorazana/core/contracts.NotificationResolver)
-method *Registry.NotificationTypeList() ([]github.com/gorazana/core/contracts.NotificationType, error)
-method *Registry.NotificationTypes(string, ...github.com/gorazana/core/contracts.NotificationType)
-method *Registry.ObservePermissions([]github.com/gorazana/core/contracts.PermissionDefinition)
-method *Registry.OpenAPI(string, string, []github.com/gorazana/core/module.APIRoute) ([]byte, error)
-method *Registry.OwnedHelpRegistry(string) github.com/gorazana/core/contracts.HelpRegistry
-method *Registry.OwnedNames(string) ([]string, error)
-method *Registry.PayrollPackReader() (github.com/gorazana/core/contracts/hr.PayrollPacks, error)
-method *Registry.PayrollPacks(string, ...github.com/gorazana/core/contracts/hr.PayrollRules)
-method *Registry.PurgeHandlerList() ([]github.com/gorazana/core/module.PurgeHandler, error)
-method *Registry.PurgeHandlers(string, ...github.com/gorazana/core/contracts.ModulePurger)
-method *Registry.PurgedTables(...string)
-method *Registry.PurgedTenantTables() ([]string, error)
-method *Registry.RegisterRoutes(github.com/goravel/framework/contracts/foundation.Application) error
-method *Registry.RegisteredNames(string) ([]string, error)
-method *Registry.RegisteredPermission(string) (github.com/gorazana/core/contracts.PermissionDefinition, bool)
-method *Registry.RetiredLandlordTables() ([]string, error)
-method *Registry.RetiredModuleList() ([]github.com/gorazana/core/module.RetiredModule, error)
-method *Registry.RetiredTables(...github.com/gorazana/core/module.RetiredModule)
-method *Registry.RetiredTenantTables() ([]string, error)
-method *Registry.RolePresetList() ([]github.com/gorazana/core/contracts.RolePresetDefinition, error)
-method *Registry.RolePresets(string, map[string][]string)
-method *Registry.RouteOwner(string) string
-method *Registry.Routes(string, ...func())
-method *Registry.RuleFactReader() (github.com/gorazana/core/module.RuleFactReader, error)
-method *Registry.RuleFacts(string, github.com/gorazana/core/module.RuleFactSource)
-method *Registry.ScheduledTaskList() ([]github.com/gorazana/core/contracts.ScheduledTask, error)
-method *Registry.ScheduledTaskOwner(string) string
-method *Registry.ScheduledTasks(string, ...github.com/gorazana/core/contracts.ScheduledTask)
-method *Registry.SearchProviderList() ([]github.com/gorazana/core/contracts.SearchProvider, error)
-method *Registry.SearchProviders(string, ...github.com/gorazana/core/contracts.SearchProvider)
-method *Registry.SeederList() ([]github.com/goravel/framework/contracts/database/seeder.Seeder, error)
-method *Registry.Seeders(string, github.com/gorazana/core/module.SeedPhase, ...github.com/goravel/framework/contracts/database/seeder.Seeder)
-method *Registry.SequenceList() ([]github.com/gorazana/core/contracts.SequenceDefinition, error)
-method *Registry.Sequences(string, ...github.com/gorazana/core/contracts.SequenceDefinition)
-method *Registry.SetDescriptors([]github.com/gorazana/core/module.Module)
-method *Registry.SetModules([]github.com/gorazana/core/contracts.ModuleInfo)
-method *Registry.SettingList() ([]github.com/gorazana/core/contracts.SettingDefinition, error)
-method *Registry.Settings(string, ...github.com/gorazana/core/contracts.SettingDefinition)
-method *Registry.Snapshot() ([]github.com/gorazana/core/module.ModuleSnapshot, error)
-method *Registry.TenantMigrationList() ([]github.com/gorazana/core/contracts.TenantMigration, error)
-method *Registry.TenantMigrations(string, github.com/gorazana/core/module.MigrationPhase, ...github.com/gorazana/core/contracts.TenantMigration)
-method *Registry.TenantPermissionList() ([]github.com/gorazana/core/contracts.PermissionDefinition, error)
-method *Registry.TenantPermissions(string, ...github.com/gorazana/core/contracts.PermissionDefinition)
-method *Registry.UIDescriptions(string, github.com/gorazana/core/ui.Module)
-method *Registry.UIInputs() (github.com/gorazana/core/module.UIInputs, error)
-method *Registry.UIRoutes(string, ...github.com/gorazana/core/module.UIRoute)
-method *Registry.Validate() error
-method *Registry.ValidateAPIRoutes([]github.com/gorazana/core/module.APIRoute) error
-method *Registry.ValidateWorkspaceApp(github.com/gorazana/core/contracts.WorkspaceApp) error
-method Definition.Configure()
-method Definition.LogContextKeys() []any
-method Definition.Metadata() github.com/gorazana/core/module.CatalogueMetadata
-method Definition.Middleware() []github.com/goravel/framework/contracts/http.Middleware
-method Definition.Name() string
-method Definition.PackageManifestData() []byte
-method Definition.ProbePaths() []string
-method Definition.Providers() []github.com/goravel/framework/contracts/foundation.ServiceProvider
-method Definition.RequestBodyLimits() map[string]int64
-method Definition.RetainedTables() (github.com/gorazana/core/contracts.RetainedTableInspector, error)
-method Definition.SessionMiddleware() []github.com/goravel/framework/contracts/http.Middleware
-method Definition.SignedEndpointPrefixes() []string
-method Definition.StaticAssetPrefixes() []string
+field-order TableObservation: Scope, Connection, Tenant, TenantStatus, Placement, Present, Missing, Recorded, Err
+field-order TableRequest: Installation, Scoped, ScopedMigrations
+field-order Version: Major, Minor, Patch, Pre
+func Bind(github.com/goravel/framework/contracts/foundation.Application, *github.com/gorazana/core/module.Registry)
+func CheckManifests([]github.com/gorazana/core/module/manifest.Manifest, map[string]string) error
+func For(github.com/goravel/framework/contracts/foundation.Application, string) github.com/gorazana/core/kernel/extension.Registrar
+func New([]byte, ...github.com/goravel/framework/contracts/foundation.ServiceProvider) github.com/gorazana/core/module.Module
+func NewRegistry(...github.com/gorazana/core/module.Module) *github.com/gorazana/core/module.Registry
+func Of(github.com/goravel/framework/contracts/foundation.Application) (*github.com/gorazana/core/module.Registry, error)
+func ParseRange(string) (github.com/gorazana/core/module.Range, error)
+func ParseVersion(string) (github.com/gorazana/core/module.Version, error)
+func ValidInspectionConnectionName(string) bool
+func ValidInspectionNames([]string) bool
+method *Registry.Contributions(string) []github.com/gorazana/core/kernel/extension.Contribution
+method *Registry.Enabled(context.Context, string) bool
+method *Registry.Err() error
+method *Registry.Finalize() error
+method *Registry.Module(string) (github.com/gorazana/core/module.Module, bool)
+method *Registry.Modules() []github.com/gorazana/core/module.Module
+method *Registry.NamedRoute(string) (github.com/gorazana/core/module.NamedRoute, error)
+method *Registry.NamedRoutes() ([]github.com/gorazana/core/module.NamedRoute, error)
+method *Registry.Observe() ([]github.com/gorazana/core/module.Observation, error)
+method *Registry.Providers(github.com/goravel/framework/contracts/config.Config) []github.com/goravel/framework/contracts/foundation.ServiceProvider
+method *Registry.Registrar(string) github.com/gorazana/core/kernel/extension.Registrar
+method *Registry.RouteOwner(string, string) (string, error)
 method NamedRoute.Build(github.com/gorazana/core/module.Params, net/url.Values) (string, error)
-method RuleFactReader.ChangeEvents(...string) []string
-method RuleFactReader.Evaluate(context.Context, github.com/gorazana/core/blocks/rules.Rule, github.com/gorazana/core/blocks/rules.Subject, github.com/gorazana/core/blocks/rules.Lookup, github.com/gorazana/core/blocks/rules.Facts) (github.com/gorazana/core/blocks/rules.Outcome, error)
-method RuleFactReader.Facts(string) []github.com/gorazana/core/blocks/rules.Fact
-method RuleFactReader.Lookup(string) (github.com/gorazana/core/blocks/rules.Fact, bool)
-method RuleFactReader.Read(context.Context, github.com/gorazana/core/blocks/rules.Subject, []string) (github.com/gorazana/core/blocks/rules.Facts, error)
-type APIError struct
-type APIOperation struct
-type APIParameter struct
-type APIResponse struct
-type APIRoute struct
-type BodyLimitProvider interface{RequestBodyLimits() map[string]int64}
-type Catalogue struct
-type CatalogueMetadata struct
-type CatalogueSnapshot struct
-type Configurer interface{Configure()}
-type Contributions struct
-type Definition struct
-type DemoSeeder interface{SeedDemo(context.Context, int) error}
-type DemoTask struct
-type EnvironmentVariable struct
-type LogContextProvider interface{LogContextKeys() []any}
-type MetadataProvider interface{Metadata() github.com/gorazana/core/module.CatalogueMetadata}
-type MiddlewareProvider interface{Middleware() []github.com/goravel/framework/contracts/http.Middleware}
-type MigrationPhase int
-type MigrationSnapshot struct
-type Module interface{Name() string; Providers() []github.com/goravel/framework/contracts/foundation.ServiceProvider}
-type ModuleBindings struct
-type ModuleSnapshot struct
+method Range.Allows(github.com/gorazana/core/module.Version) bool
+method Range.AllowsAPI(github.com/gorazana/core/module/manifest.APIVersion) bool
+method Range.String() string
+method Version.Compare(github.com/gorazana/core/module.Version) int
+method Version.String() string
+type Activator interface{Disable(ctx context.Context, tenant github.com/gorazana/core/kernel/scope.TenantID, unit string) error; Enable(ctx context.Context, tenant github.com/gorazana/core/kernel/scope.TenantID, unit string) error}
+type Configurer interface{Configure(cfg github.com/goravel/framework/contracts/config.Config) error}
+type Installer interface{Install(ctx context.Context) error}
+type Integration interface{Integrates() []string}
+type Module interface{Manifest() github.com/gorazana/core/module/manifest.Manifest; Providers() []github.com/goravel/framework/contracts/foundation.ServiceProvider}
 type NamedRoute struct
-type NamingRules struct
-type OptionalProvider interface{EnabledWithBindings() []string}
-type PackageManifestProvider interface{PackageManifestData() []byte}
+type Observation struct
 type Params map[string]string
-type ProbeProvider interface{ProbePaths() []string}
-type ProviderSnapshot struct
-type PurgeHandler struct
+type PurgeReport struct
+type PurgeRequest struct
+type Purger interface{Purge(ctx context.Context, req github.com/gorazana/core/module.PurgeRequest) ([]github.com/gorazana/core/module.PurgeReport, error)}
+type Range struct
 type Registry struct
-type RetainedTableProvider interface{RetainedTables() (github.com/gorazana/core/contracts.RetainedTableInspector, error)}
-type RetiredModule struct
-type RetiredNames struct
-type RouteSnapshot struct
-type RuleFactReader struct
-type RuleFactSource struct
-type SeedPhase int
-type SeederSnapshot struct
-type SessionMiddlewareProvider interface{SessionMiddleware() []github.com/goravel/framework/contracts/http.Middleware}
-type SignedEndpointProvider interface{SignedEndpointPrefixes() []string}
-type StaticAssetProvider interface{StaticAssetPrefixes() []string}
-type SyncEntityMetadata struct
-type SyncMetadata struct
-type TargetFileMetadata struct
-type TargetMetadata struct
-type TenantMigrationSnapshot struct
-type UIDescriptionProvider interface{UIDescriptions() github.com/gorazana/core/ui.Module}
-type UIInputs struct
-type UIRoute struct
-var ErrNoPayrollRules error
-var ReservedNames map[string]bool
+type Remover interface{Remove(ctx context.Context) error}
+type SensitiveContext interface{SensitiveContextKeys() []any}
+type StoreInspection interface{StoreInspector() (github.com/gorazana/core/module.StoreInspector, error)}
+type StoreInspector interface{InspectTables(ctx context.Context, req github.com/gorazana/core/module.TableRequest) ([]github.com/gorazana/core/module.TableObservation, error)}
+type StoreScope uint8
+type TableObservation struct
+type TableRequest struct
+type Upgrader interface{Upgrade(ctx context.Context, from github.com/gorazana/core/module.Version, to github.com/gorazana/core/module.Version) error}
+type Version struct

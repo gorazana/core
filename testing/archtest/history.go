@@ -4,12 +4,15 @@ import (
 	"archive/tar"
 	"encoding/json"
 	"fmt"
+	"go/token"
+	"go/types"
 	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -226,19 +229,28 @@ func publishedUpgradeHistory(root, base string) (map[string][]upgradeRecord, []u
 	return published, records, nil
 }
 
-func historicalUpgradeRecords(root, base string) ([]upgradeRecord, error) {
-	_, result, err := publishedUpgradeHistory(root, base)
+// releaseTagOnOtherCommit distinguishes an earlier publication from the tag
+// whose candidate commit is being verified. Annotated tags are peeled to commits.
+func releaseTagOnOtherCommit(root, release string) (bool, error) {
+	cmd := exec.Command("git", "tag", "--list", release)
+	cmd.Dir = root
+	raw, err := cmd.Output()
+	if err != nil || len(strings.TrimSpace(string(raw))) == 0 {
+		return false, err
+	}
+	cmd = exec.Command("git", "rev-parse", "--verify", "refs/tags/"+release+"^{commit}")
+	cmd.Dir = root
+	tagged, err := cmd.Output()
 	if err != nil {
-		return nil, err
+		return false, err
 	}
-	tables, err := historicalUpgradeTables(root, base)
+	cmd = exec.Command("git", "rev-parse", "--verify", "HEAD^{commit}")
+	cmd.Dir = root
+	head, err := cmd.Output()
 	if err != nil {
-		return nil, err
+		return false, err
 	}
-	for _, rules := range tables {
-		result = append(result, rules...)
-	}
-	return result, nil
+	return strings.TrimSpace(string(tagged)) != strings.TrimSpace(string(head)), nil
 }
 
 func (a *audit) preservePublishedUpgradeTables(base string) error {
@@ -367,4 +379,118 @@ func extractArchive(reader io.Reader, dir string) (result error) {
 			}
 		}
 	}
+}
+
+// API changes still come from the PR base. Only the existence of the changed
+// declaration is release-relative. This also handles releases predating saved
+// snapshots: their actual public types remain the authority, as for G-2's diff.
+func releasedAPIChanges(changes []string, before, published []*packages.Package, beforePath, publishedPath string) []string {
+	previous := map[string]*types.Package{}
+	for _, pkg := range publicPackages(published) {
+		previous[strings.TrimPrefix(pkg.PkgPath, publishedPath)] = pkg.Types
+	}
+	base := publicPackages(before)
+	sort.Slice(base, func(i, j int) bool { return len(base[i].PkgPath) > len(base[j].PkgPath) })
+	var result []string
+	for _, change := range changes {
+		if releasedAPIDeclaration(change, base, previous, beforePath) {
+			result = append(result, change)
+		}
+	}
+	return result
+}
+
+func releasedAPIDeclaration(change string, before []*packages.Package, published map[string]*types.Package, modulePath string) bool {
+	subject, detail, known := strings.Cut(change, ": ")
+	if !known {
+		return true // An unrecognized diagnostic cannot establish an exemption.
+	}
+	if path, removed := strings.CutPrefix(subject, "package "); removed {
+		if path != modulePath && !strings.HasPrefix(path, modulePath+"/") {
+			return true
+		}
+		return published[strings.TrimPrefix(path, modulePath)] != nil
+	}
+	for _, pkg := range before {
+		relative := strings.TrimPrefix(pkg.PkgPath, modulePath)
+		prefix := "." + relative + "."
+		if relative == "" {
+			prefix = ""
+		}
+		name, matched := strings.CutPrefix(subject, pkg.PkgPath+".")
+		if !matched {
+			name, matched = strings.CutPrefix(subject, prefix)
+		}
+		if !matched {
+			continue
+		}
+		parts, valid := apiChangeParts(name)
+		if !valid {
+			continue
+		}
+		// A new method on a published interface breaks existing implementers,
+		// even though that method itself did not exist at the release. Its parent
+		// interface is the changed declaration in that case.
+		if strings.HasPrefix(detail, "added") && len(parts) > 1 {
+			parts = parts[:len(parts)-1]
+		}
+		return publishedAPIPart(published[relative], parts)
+	}
+	return true
+}
+
+func apiChangeParts(name string) ([]string, bool) {
+	var plain strings.Builder
+	depth := 0
+	// apidiff adds a comma suffix for a particular value/pointer method set;
+	// commas inside generic receiver arguments are part of the type instead.
+parse:
+	for _, char := range name {
+		switch char {
+		case ',':
+			if depth == 0 {
+				break parse
+			}
+		case '[':
+			depth++
+		case ']':
+			depth--
+			if depth < 0 {
+				return nil, false
+			}
+		case '(', ')', '*':
+		default:
+			if depth == 0 {
+				plain.WriteRune(char)
+			}
+		}
+	}
+	parts := strings.Split(plain.String(), ".")
+	for _, part := range parts {
+		if !token.IsIdentifier(part) {
+			return nil, false
+		}
+	}
+	return parts, depth == 0
+}
+
+func publishedAPIPart(pkg *types.Package, parts []string) bool {
+	if pkg == nil {
+		return false
+	}
+	// Private named types count only when reachable through the published API.
+	var object types.Object
+	for _, candidate := range apiObjects(pkg) {
+		if candidate.Name() == parts[0] {
+			object = candidate
+			break
+		}
+	}
+	for _, part := range parts[1:] {
+		if object == nil {
+			return false
+		}
+		object, _, _ = types.LookupFieldOrMethod(object.Type(), true, pkg, part)
+	}
+	return object != nil
 }

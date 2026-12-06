@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strconv"
+	"strings"
 
 	"golang.org/x/tools/go/ast/astutil"
 )
@@ -21,19 +22,22 @@ type Source struct {
 	Data []byte
 }
 type Edit struct {
-	File          string
+	File string
+	// A nil Before denotes a new file; an existing empty file is non-nil.
 	Before, After []byte
 }
 type Diagnostic struct {
 	Release, RuleID, File, Message, Guide string
 	Line, Column                          int
+	// Advisory reports an imported API change without blocking a verified caller.
+	Advisory bool
 }
 
 const scopePath = "github.com/gorazana/core/kernel/scope"
 
-// Plan resolves lexical bindings without loading dependencies. The target API
-// may already have removed a name during a retry; only import identity and local
-// shadowing are needed here. The CLI performs real compilation after each stage.
+// Plan resolves rule-owned bindings without loading dependencies. The target API
+// may already have removed a name during a retry; imports and local declarations
+// establish binding identity. The CLI performs real compilation after each stage.
 func Plan(sources []Source, set RuleSet) ([]Edit, []Diagnostic, error) {
 	edits, reports, err := planSources(sources, set)
 	if err != nil || len(edits) == 0 {
@@ -77,20 +81,26 @@ func planSources(sources []Source, set RuleSet) ([]Edit, []Diagnostic, error) {
 		})
 	}
 	info := &types.Info{
-		Uses:      make(map[*ast.Ident]types.Object),
-		Defs:      make(map[*ast.Ident]types.Object),
-		Implicits: make(map[ast.Node]types.Object),
-		Scopes:    make(map[ast.Node]*types.Scope),
+		Uses:       make(map[*ast.Ident]types.Object),
+		Defs:       make(map[*ast.Ident]types.Object),
+		Implicits:  make(map[ast.Node]types.Object),
+		Scopes:     make(map[ast.Node]*types.Scope),
+		Types:      make(map[ast.Expr]types.TypeAndValue),
+		Selections: make(map[*ast.SelectorExpr]*types.Selection),
 	}
-	imports := bindingImporter{rules: set.Rules, packages: make(map[string]*types.Package)}
+	imports := bindingImporter{rules: set.Rules, packages: make(map[string]*types.Package), members: make(map[types.Object][]Rule)}
 	config := types.Config{Importer: imports, Error: func(error) {}}
 	for group, files := range groups {
 		_, _ = config.Check(group, fset, files, info)
 	}
+	integrations, err := integrationAnalysis(parsed, info, imports, set)
+	if err != nil {
+		return nil, nil, err
+	}
 	var edits []Edit
 	var reports []Diagnostic
 	for _, source := range sources {
-		after, diagnostics, err := rewriteSource(fset, parsed[source.File], info, reserved, source, set)
+		after, diagnostics, err := rewriteSource(fset, parsed[source.File], info, imports, reserved, source, set, integrations)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -115,12 +125,13 @@ func planSources(sources []Source, set RuleSet) ([]Edit, []Diagnostic, error) {
 	return edits, reports, nil
 }
 
-// Empty dependency packages are sufficient to resolve package qualifiers and
-// local declarations. Known removed names also identify dot-imported references;
-// they are always reported rather than rewritten.
+// Rule-owned dependency objects resolve qualifiers, shadowing and removed
+// member owners without loading an API that may already be absent on retry.
+// Their placeholder types provide binding identity, not compilation evidence.
 type bindingImporter struct {
 	rules    []Rule
 	packages map[string]*types.Package
+	members  map[types.Object][]Rule
 }
 
 func (i bindingImporter) Import(importPath string) (*types.Package, error) {
@@ -128,8 +139,10 @@ func (i bindingImporter) Import(importPath string) (*types.Package, error) {
 		return pkg, nil
 	}
 	pkg := types.NewPackage(importPath, path.Base(importPath))
+	integrationAnalysisImports(pkg, i.rules)
+	i.bindRemovedMembers(pkg)
 	for _, rule := range i.rules {
-		if rule.Package == importPath {
+		if rule.Package == importPath && rule.Symbol != "*" && rule.Kind != "manual" && !strings.Contains(rule.Symbol, ".") && pkg.Scope().Lookup(rule.Symbol) == nil {
 			pkg.Scope().Insert(types.NewVar(token.NoPos, pkg, rule.Symbol, types.Typ[types.Invalid]))
 		}
 	}
@@ -138,19 +151,102 @@ func (i bindingImporter) Import(importPath string) (*types.Package, error) {
 	return pkg, nil
 }
 
+func (i bindingImporter) bindRemovedMembers(pkg *types.Package) {
+	owners := make(map[string][]*types.Var)
+	fields := make(map[string]*types.Var)
+	for _, rule := range i.rules {
+		owner, member, found := strings.Cut(rule.Symbol, ".")
+		if rule.Package != pkg.Path() || rule.Kind != "remove" || !found || !token.IsIdentifier(owner) || !token.IsIdentifier(member) {
+			continue
+		}
+		field := fields[rule.Symbol]
+		if field == nil {
+			field = types.NewField(token.NoPos, pkg, member, types.Typ[types.Invalid], false)
+			fields[rule.Symbol] = field
+			owners[owner] = append(owners[owner], field)
+		}
+		if i.members != nil {
+			i.members[field] = append(i.members[field], rule)
+		}
+	}
+	for owner, fields := range owners {
+		object := types.NewTypeName(token.NoPos, pkg, owner, nil)
+		types.NewNamed(object, types.NewStruct(fields, nil), nil)
+		pkg.Scope().Insert(object)
+	}
+}
+
+// An unresolved embedded type may hide a shallower or competing member. The
+// rule supplies positive evidence for its own owner, not a complete API for
+// other imported types. Ordinary non-embedded fields do not affect promotion.
+func (i bindingImporter) memberReceiverKnown(receiver types.Type, rule Rule) bool {
+	owner, _, _ := strings.Cut(rule.Symbol, ".")
+	seen := make(map[types.Type]bool)
+	var known func(types.Type) bool
+	known = func(value types.Type) bool {
+		value = types.Unalias(value)
+		if seen[value] {
+			return true
+		}
+		seen[value] = true
+		switch value := value.(type) {
+		case *types.Pointer:
+			return known(value.Elem())
+		case *types.Named:
+			object := value.Obj()
+			if pkg := object.Pkg(); pkg != nil && i.packages[pkg.Path()] == pkg {
+				return pkg.Path() == rule.Package && object.Name() == owner
+			}
+			return known(value.Underlying())
+		case *types.Struct:
+			for index := range value.NumFields() {
+				field := value.Field(index)
+				if field.Embedded() && !known(field.Type()) {
+					return false
+				}
+			}
+		case *types.Interface:
+			for index := range value.NumEmbeddeds() {
+				if !known(value.EmbeddedType(index)) {
+					return false
+				}
+			}
+		case *types.Basic:
+			return value.Kind() != types.Invalid
+		case *types.TypeParam:
+			return false
+		}
+		return true
+	}
+	return known(receiver)
+}
+
 type sourceChange struct {
 	start, end int
 	text       string
 }
 
-func rewriteSource(fset *token.FileSet, file *ast.File, info *types.Info, reserved map[string]bool, source Source, set RuleSet) ([]byte, []Diagnostic, error) {
-	rules := make(map[string]Rule)
+func rewriteSource(fset *token.FileSet, file *ast.File, info *types.Info, bindings bindingImporter, reserved map[string]bool, source Source, set RuleSet, integrations *integrationEdits) ([]byte, []Diagnostic, error) {
+	rules := make(map[string][]Rule)
+	manual := make(map[string][]Rule)
+	removedPackages := make(map[string]bool)
 	for _, rule := range set.Rules {
-		rules[rule.Package+"."+rule.Symbol] = rule
+		if rule.Kind == integrationRuleKind {
+			continue
+		}
+		if rule.Kind == "manual" {
+			manual[rule.Package] = append(manual[rule.Package], rule)
+			continue
+		}
+		key := rule.Package + "." + rule.Symbol
+		rules[key] = append(rules[key], rule)
+		if rule.Kind == "remove" && rule.Symbol == "*" {
+			removedPackages[rule.Package] = true
+		}
 	}
 	calls := make(map[*ast.SelectorExpr]*ast.CallExpr)
 	discarded := make(map[*ast.CallExpr]bool)
-	selectors := make(map[*ast.Ident]bool)
+	selectors := make(map[*ast.Ident]*ast.SelectorExpr)
 	ast.Inspect(file, func(node ast.Node) bool {
 		switch node := node.(type) {
 		case *ast.GoStmt:
@@ -163,7 +259,7 @@ func rewriteSource(fset *token.FileSet, file *ast.File, info *types.Info, reserv
 			}
 		}
 		if selector, ok := node.(*ast.SelectorExpr); ok {
-			selectors[selector.Sel] = true
+			selectors[selector.Sel] = selector
 		}
 		if call, ok := node.(*ast.CallExpr); ok {
 			if selector, ok := call.Fun.(*ast.SelectorExpr); ok {
@@ -187,12 +283,26 @@ func rewriteSource(fset *token.FileSet, file *ast.File, info *types.Info, reserv
 			alias = fmt.Sprintf("scope%d", n)
 		}
 	}
-	var changes []sourceChange
-	var reports []Diagnostic
+	changes, reports := integrations.forFile(fset, file, info, source.File)
 	rewritten := make(map[*ast.Ident]bool)
-	report := func(node ast.Node, rule Rule) {
+	report := func(node ast.Node, rule Rule, subject string) {
 		pos := fset.PositionFor(node.Pos(), false)
-		reports = append(reports, Diagnostic{Release: set.Release, RuleID: rule.ID, File: source.File, Line: pos.Line, Column: pos.Column, Message: "manual update of " + rule.Symbol + ": " + rule.Replacement, Guide: rule.Guide})
+		message := "manual update of " + subject + ": " + rule.Replacement
+		if rule.Kind == "manual" {
+			message = rule.Change + "; " + rule.Replacement
+		}
+		reports = append(reports, Diagnostic{Release: set.Release, RuleID: rule.ID, File: source.File, Line: pos.Line, Column: pos.Column, Message: message, Guide: rule.Guide, Advisory: rule.Kind == "manual"})
+	}
+	for _, spec := range file.Imports {
+		importPath, _ := strconv.Unquote(spec.Path.Value)
+		for _, rule := range manual[importPath] {
+			report(spec.Path, rule, rule.Symbol)
+		}
+		for _, rule := range rules[importPath+".*"] {
+			if rule.Kind == "remove" {
+				report(spec.Path, rule, importPath)
+			}
+		}
 	}
 	change := func(start, end token.Pos, text string) {
 		changes = append(changes, sourceChange{fset.PositionFor(start, false).Offset, fset.PositionFor(end, false).Offset, text})
@@ -208,8 +318,8 @@ func rewriteSource(fset *token.FileSet, file *ast.File, info *types.Info, reserv
 			if !ok {
 				break
 			}
-			rule, found := rules[pkg.Imported().Path()+"."+node.Sel.Name]
-			if !found {
+			matched := rules[pkg.Imported().Path()+"."+node.Sel.Name]
+			if len(matched) == 0 {
 				break
 			}
 			call := calls[node]
@@ -220,24 +330,40 @@ func rewriteSource(fset *token.FileSet, file *ast.File, info *types.Info, reserv
 				binding, ok := object.(*types.PkgName)
 				usable = ok && binding.Imported().Path() == scopePath
 			}
-			if rule.Kind != "call-rewrite" || call == nil || discarded[call] || len(call.Args) != 1 || call.Ellipsis.IsValid() || !usable {
-				report(node, rule)
+			for _, rule := range matched {
+				if rule.Kind != "call-rewrite" || call == nil || discarded[call] || len(call.Args) != 1 || call.Ellipsis.IsValid() || !usable {
+					report(node, rule, rule.Symbol)
+					continue
+				}
+				if !rewritten[id] {
+					change(id.Pos(), id.End(), alias)
+					change(node.Sel.Pos(), node.Sel.End(), "From")
+					change(call.End(), call.End(), ".Correlation")
+					rewritten[id] = true
+				}
+			}
+		case *ast.Ident:
+			if matched := bindings.members[info.Uses[node]]; len(matched) != 0 {
+				if selector := selectors[node]; selector != nil {
+					selection := info.Selections[selector]
+					if selection == nil || !bindings.memberReceiverKnown(selection.Recv(), matched[0]) {
+						break
+					}
+				}
+				for _, rule := range matched {
+					report(node, rule, rule.Symbol)
+				}
 				break
 			}
-			change(id.Pos(), id.End(), alias)
-			change(node.Sel.Pos(), node.Sel.End(), "From")
-			change(call.End(), call.End(), ".Correlation")
-			rewritten[id] = true
-		case *ast.Ident:
-			if selectors[node] {
+			if selectors[node] != nil {
 				break
 			}
 			object := info.Uses[node]
 			if object == nil || object.Pkg() == nil {
 				break
 			}
-			if rule, found := rules[object.Pkg().Path()+"."+node.Name]; found {
-				report(node, rule)
+			for _, rule := range rules[object.Pkg().Path()+"."+node.Name] {
+				report(node, rule, rule.Symbol)
 			}
 		}
 		return true
@@ -254,7 +380,7 @@ func rewriteSource(fset *token.FileSet, file *ast.File, info *types.Info, reserv
 	if err != nil {
 		return nil, nil, err
 	}
-	if !existing {
+	if len(rewritten) > 0 && !existing {
 		name := alias
 		if name == "scope" {
 			name = ""
@@ -263,6 +389,11 @@ func rewriteSource(fset *token.FileSet, file *ast.File, info *types.Info, reserv
 	}
 	for _, spec := range file.Imports {
 		importPath, _ := strconv.Unquote(spec.Path.Value)
+		// A package-removal diagnostic leaves the import for manual migration,
+		// even when another rule rewrote its last selector.
+		if removedPackages[importPath] {
+			continue
+		}
 		binding := info.Implicits[spec]
 		if spec.Name != nil {
 			binding = info.Defs[spec.Name]
