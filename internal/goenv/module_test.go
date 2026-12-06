@@ -30,7 +30,8 @@ func lookupReply(t *testing.T, root, metadata, flags string, calls *[][]string) 
 		if cmd.Dir != root || cmd.Cancel == nil {
 			t.Fatalf("lookup lost root/context: dir=%q cancel=%v", cmd.Dir, cmd.Cancel != nil)
 		}
-		for key, want := range map[string]string{"GOWORK": "off", "GOTOOLCHAIN": "local", "GIT_TERMINAL_PROMPT": "0"} {
+		toolchain := strings.TrimPrefix(Toolchain(t.Context(), root), "GOTOOLCHAIN=")
+		for key, want := range map[string]string{"GOWORK": "off", "GOTOOLCHAIN": toolchain, "GIT_TERMINAL_PROMPT": "0"} {
 			if got := lookupEnv(cmd, key); got != want {
 				t.Fatalf("%s=%q, want %q", key, got, want)
 			}

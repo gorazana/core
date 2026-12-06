@@ -428,6 +428,13 @@ func newManager(options Options) (*manager, error) {
 	if _, err := packagemanager.Name(root); err != nil {
 		return nil, err
 	}
+	// Fail before any Go subprocess when the user's own Go selection cannot
+	// build this application, naming the found and required versions.
+	if _, err := os.Stat(filepath.Join(root, "go.mod")); err == nil {
+		if _, err := goenv.Selection(clioutput.Context(), root); err != nil {
+			return nil, err
+		}
+	}
 	run := options.Run
 	if run == nil {
 		run = func(cmd *exec.Cmd) error { return cmd.Run() }
@@ -750,7 +757,7 @@ func (m *manager) newCommand(name string, args ...string) *exec.Cmd {
 	}
 	cmd := clioutput.CommandContext(clioutput.Context(), argv[0], argv[1:]...)
 	cmd.Dir = m.root
-	cmd.Env = append(os.Environ(), "GOWORK=off", "GOTOOLCHAIN=local", "GIT_TERMINAL_PROMPT=0")
+	cmd.Env = append(os.Environ(), "GOWORK=off", goenv.Toolchain(clioutput.Context(), m.root), "GIT_TERMINAL_PROMPT=0")
 	if m.goFlags != "" {
 		cmd.Env = append(cmd.Env, "GOFLAGS="+m.goFlags)
 	}

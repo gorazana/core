@@ -67,7 +67,7 @@ func (p *preparation) command(ctx context.Context, name string, args ...string) 
 	}
 	cmd := clioutput.CommandContext(ctx, argv[0], argv[1:]...)
 	cmd.Dir = p.root
-	cmd.Env = append(os.Environ(), "GOWORK=off", "GOTOOLCHAIN=local")
+	cmd.Env = append(os.Environ(), "GOWORK=off", goenv.Toolchain(ctx, p.root))
 	if p.flags != "" {
 		cmd.Env = append(cmd.Env, "GOFLAGS="+p.flags)
 	}
@@ -118,6 +118,11 @@ func Use(ctx context.Context, options Options) (Result, error) {
 	}
 	if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
 		return result, fmt.Errorf("UI installation needs a regular application directory: %s", root)
+	}
+	// Fail before any Go subprocess when the user's own Go selection cannot
+	// build this application, naming the found and required versions.
+	if _, err := goenv.Selection(ctx, root); err != nil {
+		return result, err
 	}
 	guardPath := filepath.Join(root, ".gorazana-packages.lock")
 	guard, err := os.OpenFile(guardPath, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
@@ -584,11 +589,10 @@ func (p *preparation) preflightTools(ctx context.Context) error {
 		return err
 	}
 	if declaration, ok := pkg["packageManager"].(string); ok {
-		name, expected, _ := strings.Cut(declaration, "@")
-		// Corepack may append an integrity value as semver build metadata.
-		// Retain that declaration while comparing the actual tool version.
-		if name != p.manager || semver.Compare("v"+expected, "v"+actual) != 0 {
-			return fmt.Errorf("package.json pins %s but PATH provides %s@%s; activate the recorded manager before UI installation", declaration, p.manager, actual)
+		// Corepack may append an integrity value as semver build metadata;
+		// semver comparison ignores it.
+		if err := packagemanager.Compatible(declaration, p.manager, actual); err != nil {
+			return err
 		}
 	}
 	scripts, err := objectField(pkg, "scripts")

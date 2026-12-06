@@ -2,6 +2,7 @@ package catalogue
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -63,7 +64,7 @@ func (inventory *Inventory) linkedEntry(leaf, key, group string) (InventoryEntry
 	// default. Directory names alone cannot distinguish a writable checkout.
 	cmd := exec.Command("go", "env", "GOMODCACHE")
 	cmd.Dir = inventory.Root
-	cmd.Env = append(os.Environ(), "GOWORK=off", "GOTOOLCHAIN=local", "GOFLAGS=")
+	cmd.Env = append(os.Environ(), "GOWORK=off", catalogueToolchain(context.Background(), inventory.Root), "GOFLAGS=")
 	rawCache, err := cmd.Output()
 	if err != nil || !filepath.IsAbs(strings.TrimSpace(string(rawCache))) {
 		return InventoryEntry{}, fmt.Errorf("cannot determine the Go module cache for linked publication")

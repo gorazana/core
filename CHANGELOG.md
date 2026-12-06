@@ -22,6 +22,25 @@
 
 ### Fixed
 
+- Application commands (`ui use`, `add`, `remove`, `upgrade`, the run
+  commands) honour the user's normal Go toolchain selection. They used to
+  force `GOTOOLCHAIN=local`, so a Go 1.26.0 on PATH, which `go` itself
+  switches to Go 1.26.11 for a generated application, failed with
+  `selected module lookup failed: exit status 1; Go diagnostics are omitted`.
+  The CLI now resolves the toolchain `go` selects in the application (PATH,
+  `GOTOOLCHAIN`, `go env -w` and the `go`/`toolchain` lines), fails before any
+  other Go subprocess with the found and required versions and the fix when
+  that toolchain is older than Go 1.26.11, and pins the resolved toolchain on
+  every child so an operation never switches toolchains midway.
+- Module lookup failures name known Go causes (toolchain refused or not
+  downloadable, missing `go.sum` entries, a module not required by `go.mod`,
+  an unknown revision, private-module authentication, network) instead of
+  only reporting the exit status. Go's own output is still not echoed,
+  because it can quote `go.mod` lines, `GOFLAGS` or proxy credentials.
+- React kit preparation accepts any npm 10 or newer (which reads
+  lockfileVersion 3) and any pnpm of the recorded major instead of the exact
+  `packageManager` version recorded by `gorazana new`. The record stays exact
+  for Corepack and CI; a mismatch prints the one-line fix.
 - `gorazana new` replaces the cloned Goravel skeleton README with a Gorazana
   application guide: what the app is, its folder layout, the `gorazana`
   commands, the first-run sequence (`migrate`, `modules:apply`, `db:seed`), the
