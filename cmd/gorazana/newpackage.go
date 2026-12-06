@@ -11,15 +11,14 @@ import (
 	"strings"
 
 	"github.com/gorazana/core/console/moduletools/scaffold"
-	"github.com/gorazana/core/internal/corecompat"
+	"github.com/gorazana/core/module"
 )
 
 // newPackage writes a standalone Gorazana module package: the same layout
 // make:module creates inside an application, as its own Go module with a
 // manifest, README and CI that runs it on the test bench.
 func newPackage(args []string) error {
-	fs := flag.NewFlagSet("new-package", flag.ExitOnError)
-	group := fs.String("group", "", "module group (identity, platform, records, ...)")
+	fs := flag.NewFlagSet("new-package", flag.ContinueOnError)
 	storage := fs.String("storage", "plain", "storage mode: plain or tenant")
 	org := fs.String("org", "gorazana", "GitHub owner of the package repository")
 	dir := fs.String("dir", "", "target directory (default ./<key>)")
@@ -27,12 +26,14 @@ func newPackage(args []string) error {
 	if len(args) > 0 && len(args[0]) > 0 && args[0][0] != '-' {
 		key, args = args[0], args[1:]
 	}
-	_ = fs.Parse(args)
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
 	if key == "" && fs.NArg() == 1 {
 		key = fs.Arg(0)
 	}
-	if key == "" || *group == "" {
-		return fmt.Errorf("usage: gorazana new-package <key> --group <group> [--storage plain|tenant] [--org gorazana] [--dir ./<key>]")
+	if key == "" {
+		return fmt.Errorf("usage: gorazana new-package <key> [--storage plain|tenant] [--org gorazana] [--dir ./<key>]")
 	}
 	target := *dir
 	if target == "" {
@@ -42,7 +43,7 @@ func newPackage(args []string) error {
 		return fmt.Errorf("%s already exists", target)
 	}
 	importPath := "github.com/" + *org + "/" + key
-	files, err := scaffold.RenderPackageStorage(key, *group, importPath, *storage)
+	files, err := scaffold.RenderPackageStorage(key, importPath, *storage)
 	if err != nil {
 		return err
 	}
@@ -55,16 +56,15 @@ func newPackage(args []string) error {
 			files["_testbench/"+strings.TrimPrefix(name, "tests/")] = bytes.ReplaceAll(data, []byte(`"`+importPath+`/bootstrap"`), []byte(`"app/bootstrap"`))
 		}
 	}
-	// Generated descriptors use this core's API, including UI metadata. Keep
-	// published builds on their exact tag or pseudo-version; local development
-	// uses the first compatible release and the testbench's --core replacement.
+	// Dependency provenance keeps a published build's exact tag or pseudo-
+	// version. The descriptor separately declares this source's Core API range.
 	info, _ := debug.ReadBuildInfo()
 	coreVersion := buildVersion(info)
 	if coreVersion == "" {
-		coreVersion = corecompat.DevelopmentVersion
+		coreVersion = "v" + module.CoreVersion
 	}
 	setPackageCoreVersion(files, importPath, coreVersion)
-	files["module.json"], err = packageManifest(key, *group, *storage, files, coreVersion)
+	files["module.json"], err = packageManifest(key, importPath, *storage, files)
 	if err != nil {
 		return err
 	}

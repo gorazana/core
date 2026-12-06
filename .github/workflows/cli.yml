@@ -32,6 +32,10 @@ concurrency:
   cancel-in-progress: true
 
 env:
+  # Public Step-5 companion modules resolve through the standard Go proxy;
+  # private repositories keep their authenticated direct path.
+  GONOPROXY: ${{ github.event.repository.private && 'github.com/gorazana/*' || 'none' }}
+  GOPROXY: https://proxy.golang.org,direct
   GOPRIVATE: github.com/gorazana/*
   GH_TOKEN: ${{ github.event.repository.private && (secrets.GORAZANA_CI_TOKEN || secrets.GORAZANA_READ_TOKEN) || '' }}
   GIT_TERMINAL_PROMPT: '0'
@@ -46,8 +50,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Windows minutes are reserved for tags and explicitly requested runs.
-        os: ${{ fromJSON((github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref_type == 'tag')) && '["ubuntu-24.04","windows-latest"]' || '["ubuntu-24.04"]') }}
+        os: [ubuntu-24.04, windows-latest]
         pm: [npm, pnpm]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
@@ -89,8 +92,6 @@ jobs:
       - name: Remove the temporary cache lockfile before embedding templates
         if: matrix.pm == 'pnpm'
         run: node -e "require('node:fs').unlinkSync('stubs/pnpm-lock.yaml');"
-      - name: CLI unit and execution tests
-        run: go test -count=1 ./cmd/gorazana/... ./console/supervise ./internal/clioutput ./internal/packagemanager ./internal/appinit ./internal/apppackages ./internal/appupgrade ./internal/appui
       - name: Enable Windows Developer Mode for local package links
         if: runner.os == 'Windows'
         shell: pwsh
@@ -98,6 +99,8 @@ jobs:
           $key = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock'
           New-Item -Path $key -Force | Out-Null
           New-ItemProperty -Path $key -Name AllowDevelopmentWithoutDevLicense -Value 1 -PropertyType DWord -Force | Out-Null
+      - name: CLI unit and execution tests
+        run: go test -count=1 ./cmd/gorazana/... ./console/supervise ./internal/clioutput ./internal/packagemanager ./internal/appinit ./internal/apppackages ./internal/appupgrade ./internal/appui
       - name: Build a generated application with the selected manager
         shell: pwsh
         run: |
@@ -147,7 +150,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & $cli ui use react --dir $newApp -n
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $fixture = 'github.com/gorazana/ui-react/fixtures/described-module@b216d7202cede706406aff8d38e17519a9f546e6'
+          $fixture = 'github.com/gorazana/ui-react/fixtures/described-module@aa7bc52f5d3d0de323050cd37b2fba4c0257da8c'
           & $cli add $fixture --dir $newApp -n
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & $cli ui use react --dir $newApp -n
@@ -163,7 +166,7 @@ jobs:
           foreach ($root in @($app, $newApp)) {
             $identity = Get-Content -Raw -LiteralPath (Join-Path $root 'gorazana.ui.lock.json') | ConvertFrom-Json
             if ($identity.packageManager -ne $env:GORAZANA_TEST_PM) { throw 'UI install changed the selected package manager.' }
-            if ($identity.npm.commit -ne 'b216d7202cede706406aff8d38e17519a9f546e6' -or $identity.go.commit -ne $identity.npm.commit) { throw 'UI npm and Go identities diverged.' }
+            if ($identity.npm.commit -ne 'aa7bc52f5d3d0de323050cd37b2fba4c0257da8c' -or $identity.go.commit -ne $identity.npm.commit) { throw 'UI npm and Go identities diverged.' }
             if (-not (Test-Path -LiteralPath (Join-Path $root 'public/build/.vite/manifest.json'))) { throw 'UI frontend build manifest is missing.' }
           }
       - name: Reuse the published pnpm dependency tree
@@ -242,7 +245,7 @@ jobs:
           go build -o "$RUNNER_TEMP/gorazana" ./cmd/gorazana
           "$RUNNER_TEMP/gorazana" new "$RUNNER_TEMP/cli-native" --core "$GITHUB_WORKSPACE" -n
           cd "$RUNNER_TEMP/cli-native"
-          "$RUNNER_TEMP/gorazana" add github.com/gorazana/native@v0.3.0 -n
+          "$RUNNER_TEMP/gorazana" add github.com/gorazana/native@v0.3.1-0.20261203195210-5277c34dc144 -n
           "$RUNNER_TEMP/gorazana" build native --os linux --mode local -n
           test -s dist/native/linux/local/SHA256SUMS
           cd dist/native/linux/local
@@ -254,11 +257,7 @@ jobs:
 
   native_windows:
     name: Windows Native task cancellation
-    # A reusable call retains its caller's event, including the strict manual
-    # core release gate. Keep this independent of the optional native input.
-    if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'push' && github.ref_type == 'tag')
+    # Native task cancellation must also pass on hosted Windows pushes and PRs.
     runs-on: windows-latest
     timeout-minutes: 30
     steps:

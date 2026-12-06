@@ -3,92 +3,142 @@ package main
 import (
 	"bytes"
 	"encoding/json"
-	"github.com/gorazana/core/console/moduletools/catalogue"
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
+	"strings"
 	"testing"
+
+	"github.com/gorazana/core/console/moduletools/catalogue"
+	"github.com/gorazana/core/kernel/errs"
+	"github.com/gorazana/core/module"
+	"github.com/gorazana/core/module/manifest"
+	"github.com/gorazana/core/testbench/standins"
+	"golang.org/x/mod/modfile"
 )
 
 func TestStandalonePackageManifestDescribesItsDependenciesAndData(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "inventory")
-	if err := newPackage([]string{"inventory", "--group", "records", "--storage", "tenant", "--org", "example", "--dir", dir}); err != nil {
+	if err := newPackage([]string{"inventory", "--storage", "tenant", "--org", "example", "--dir", dir}); err != nil {
 		t.Fatal(err)
 	}
 	raw, err := os.ReadFile(filepath.Join(dir, "module.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	manifest, err := catalogue.DecodeManifest(bytes.NewReader(raw))
+	declaration, err := manifest.Decode(bytes.NewReader(raw))
 	if err != nil {
 		t.Fatalf("generated package cannot be installed by the manifest reader: %v", err)
 	}
-	if !reflect.DeepEqual(manifest.Requires.Modules, []string{}) {
-		t.Fatalf("runtime dependencies: %v", manifest.Requires.Modules)
+	var dependencies []string
+	for _, requirement := range declaration.Requires {
+		dependencies = append(dependencies, requirement.Capability)
 	}
-	if manifest.Title != "Inventory" || manifest.Summary == "" || manifest.Catalogue != "inventory" || manifest.ConfigRoot != "inventory" {
-		t.Fatalf("incomplete package metadata: %#v", manifest)
+	want := []string{"security.current_identity", "security.permission_checker", "security.tenant_permissions", "tenancy.database", "tenancy.operations", "workspace.actors", "workspace.registry"}
+	slices.Sort(dependencies)
+	if !reflect.DeepEqual(dependencies, want) {
+		t.Fatalf("runtime capability dependencies: %v", dependencies)
 	}
-	var declared struct {
-		UI map[string][]string `json:"ui"`
+	if declaration.Title != "Inventory" || declaration.Summary == "" || declaration.Key != "inventory" || declaration.Package != "github.com/example/inventory" || declaration.Core != "^"+module.CoreVersion {
+		t.Fatalf("incomplete package metadata: %#v", declaration)
 	}
-	if err := json.Unmarshal(raw, &declared); err != nil {
+	if !declaration.UI.Pages || !reflect.DeepEqual(declaration.Storage.Scoped, []string{"inventory_items"}) {
+		t.Fatalf("page and tenant storage ownership missing: %#v", declaration)
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &fields); err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(declared.UI, map[string][]string{"react": {}}) {
-		t.Fatalf("generated UI support = %#v", declared.UI)
-	}
-	if !reflect.DeepEqual(manifest.Tables.Tenant, []string{"inventory_items"}) ||
-		!reflect.DeepEqual(manifest.Migrations.Tenant, []string{"00000000000000_create_inventory_items"}) {
-		t.Fatalf("tenant ownership missing: %#v", manifest)
-	}
-	if !reflect.DeepEqual(manifest.Routes.Web, []string{"/inventory"}) || !manifest.Data.Retainable {
-		t.Fatal("route/data contract missing")
+	for _, observed := range []string{"routes", "migrations", "tables", "data", "configRoot", "catalogue"} {
+		if _, exists := fields[observed]; exists {
+			t.Fatalf("runtime/derived field %q was written into the declaration", observed)
+		}
 	}
 }
 
-func TestGeneratedPackageAcceptsEitherPublishedSecurityProvider(t *testing.T) {
+func TestGeneratedPackageAcceptsEitherSecurityProvider(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "inventory")
-	if err := newPackage([]string{"inventory", "--group", "records", "--storage", "tenant", "--dir", dir}); err != nil {
+	if err := newPackage([]string{"inventory", "--storage", "tenant", "--dir", dir}); err != nil {
 		t.Fatal(err)
 	}
-	read := func(path string) catalogue.Manifest {
+	read := func(path string) manifest.Manifest {
 		t.Helper()
 		raw, err := os.ReadFile(path)
 		if err != nil {
 			t.Fatal(err)
 		}
-		var m catalogue.Manifest
-		// Companion fixtures also carry their Go package identity envelope.
-		if err := json.Unmarshal(raw, &m); err != nil {
+		m, err := manifest.Decode(bytes.NewReader(raw))
+		if err != nil {
 			t.Fatal(err)
 		}
 		return m
 	}
 	generated := read(filepath.Join(dir, "module.json"))
 	tenancy := read("../../internal/apppackages/testdata/manifests/tenancy.json")
-	var bindings struct{ Bindings []string }
-	raw, err := os.ReadFile("../../console/moduletools/catalogue/core-bindings.json")
+	core, err := catalogue.ReadCoreManifest("../..")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := json.Unmarshal(raw, &bindings); err != nil {
+	// Fakeauth is the actual nested Core test fixture. The old schema-1
+	// apppackages fakeauth.json stays a historical negative control.
+	const fakeauthRoot = "../../testing/fixtures/fakeauth"
+	raw, err := os.ReadFile(filepath.Join(fakeauthRoot, "go.mod"))
+	if err != nil {
 		t.Fatal(err)
 	}
-	options := catalogue.ManifestCheckOptions{StarterVersion: "1.0.0", EnvironmentKeys: map[string]bool{}, CoreBindings: map[string]bool{}}
-	for _, name := range bindings.Bindings {
-		options.CoreBindings[name] = true
+	fixtureModule, err := modfile.Parse("fakeauth/go.mod", raw, nil)
+	if err != nil || fixtureModule.Module == nil {
+		t.Fatalf("read actual fixture identity: %v", err)
 	}
-	for _, path := range []string{"../../internal/apppackages/testdata/manifests/defender.json", "../../internal/apppackages/testdata/manifests/fakeauth.json"} {
-		provider := read(path)
-		selection := []catalogue.Manifest{generated, tenancy, provider}
-		for _, m := range selection {
-			for _, variable := range m.Env {
-				options.EnvironmentKeys[variable.Name] = true
+	fakeauth := read(filepath.Join(fakeauthRoot, "module.json"))
+	if fakeauth.Package != fixtureModule.Module.Mod.Path {
+		t.Fatalf("fixture descriptor identity differs from its actual go.mod: %s", fakeauth.Package)
+	}
+	defender := read("../../internal/apppackages/testdata/manifests/security-provider-r29.json")
+	tenantConfig := standins.Config{
+		Capabilities:   []string{"tenancy.database", "tenancy.operations"},
+		Packages:       []string{generated.Key},
+		TenantPackages: []string{generated.Key},
+	}
+	if err := tenantConfig.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	tenantStore := standins.Module(tenantConfig).Manifest()
+	// R30 orders required capabilities only. The real pair keeps its optional
+	// integration declarations and is accepted alongside independent providers.
+	for _, tc := range []struct {
+		name     string
+		tenant   manifest.Manifest
+		security manifest.Manifest
+	}{
+		{"Defender with tenant stand-ins", tenantStore, defender},
+		{"Fakeauth with tenant stand-ins", tenantStore, fakeauth},
+		{"Fakeauth with published Tenancy", tenancy, fakeauth},
+		{"published Defender and Tenancy", tenancy, defender},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			selection := []manifest.Manifest{core, generated, tc.tenant, tc.security}
+			if err := module.CheckManifests(selection, nil); err != nil {
+				t.Fatalf("generated package with %s: %v", tc.security.Key, err)
+			}
+		})
+	}
+	t.Run("required back-edge remains a cycle", func(t *testing.T) {
+		// Keep the original captured fixture as the ruled negative control.
+		required := read("../../internal/apppackages/testdata/manifests/defender.json")
+		changed := false
+		for i := range required.Requires {
+			if required.Requires[i].Capability == "tenancy.database" && required.Requires[i].Optional {
+				required.Requires[i].Optional, changed = false, true
 			}
 		}
-		if diagnostics := catalogue.CheckManifests(selection, options); len(diagnostics) != 0 {
-			t.Fatalf("generated package with %s: %+v", provider.Key, diagnostics)
+		if !changed {
+			t.Fatal("published optional integration edge is missing")
 		}
-	}
+		err := module.CheckManifests([]manifest.Manifest{core, generated, tenancy, required}, nil)
+		if !errs.Is(err, "core.module.dependency_cycle") || !strings.Contains(err.Error(), "cycle among access, tenancy") {
+			t.Fatalf("required dependency cycle was not rejected: %v", err)
+		}
+	})
 }

@@ -21,7 +21,7 @@ const sampleProfile = `{
   ],
   "modules": [
     {"key": "payroll", "mark": "required", "reason": "Pay runs."},
-    {"key": "rosters", "mark": "optional", "reason": "Shifts.", "area": "hr", "variants": {"large": "recommended"}}
+    {"key": "rosters", "mark": "optional", "reason": "Shifts.", "variants": {"large": "recommended"}}
   ],
   "labels": {
     "payroll.labels.run": {"*": {"en": "Pay run", "fr": "Paie"}, "large": {"en": "Payroll cycle"}}
@@ -82,16 +82,19 @@ func TestProfileResolvesVariantsLabelsAndPacks(t *testing.T) {
 
 func TestProfileValidationRefusesBadDocuments(t *testing.T) {
 	for name, edit := range map[string]func(string) string{
-		"base module": func(s string) string {
-			return strings.Replace(s, `"key": "payroll", "mark"`, `"key": "access", "mark"`, 1)
+		"reserved Core key": func(s string) string {
+			return strings.Replace(s, `"key": "payroll", "mark"`, `"key": "core", "mark"`, 1)
 		},
 		"unknown mark":    func(s string) string { return strings.Replace(s, `"mark": "required"`, `"mark": "must"`, 1) },
 		"unknown variant": func(s string) string { return strings.Replace(s, `"variants": {"large"`, `"variants": {"huge"`, 1) },
 		"default": func(s string) string {
 			return strings.Replace(s, `"defaultVariant": "small"`, `"defaultVariant": "tiny"`, 1)
 		},
-		"label key":     func(s string) string { return strings.Replace(s, `"payroll.labels.run"`, `"payroll.run"`, 1) },
-		"pack prefix":   func(s string) string { return strings.Replace(s, `"sample.codes"`, `"other.codes"`, 1) },
+		"label key":   func(s string) string { return strings.Replace(s, `"payroll.labels.run"`, `"payroll.run"`, 1) },
+		"pack prefix": func(s string) string { return strings.Replace(s, `"sample.codes"`, `"other.codes"`, 1) },
+		"removed area": func(s string) string {
+			return strings.Replace(s, `"reason": "Shifts."`, `"reason": "Shifts.", "area": "hr"`, 1)
+		},
 		"unknown field": func(s string) string { return strings.Replace(s, `"schema": 1,`, `"schema": 1, "kits": [],`, 1) },
 	} {
 		if _, err := DecodeProfile(strings.NewReader(edit(sampleProfile))); err == nil {
@@ -117,14 +120,14 @@ func TestModuleListShowsProfileSuggestionsWithState(t *testing.T) {
 	if row := got.Modules[0]; row.Key != "payroll" || row.State != "installed" || row.Mark != MarkRequired || row.Reason != "Pay runs." {
 		t.Fatalf("payroll row = %+v", row)
 	}
-	if row := got.Modules[1]; row.Key != "rosters" || row.State != StateUnavailable || row.Mark != MarkRecommended || row.Area != "hr" {
+	if row := got.Modules[1]; row.Key != "rosters" || row.State != StateUnavailable || row.Mark != MarkRecommended || row.Title != "" || row.Kind != "" || row.Version != "" {
 		t.Fatalf("rosters row = %+v", row)
 	}
 	out.Reset()
 	if err := Run(t.Context(), root, []string{"module:list", "--profile", "sample", "--installed"}, &out); err != nil {
 		t.Fatal(err)
 	}
-	if text := out.String(); !strings.Contains(text, "payroll\trequired") || strings.Contains(text, "rosters") {
+	if text := out.String(); (!strings.Contains(text, "payroll\t") || !strings.Contains(text, "\trequired\tPay runs.")) || strings.Contains(text, "rosters") {
 		t.Fatalf("installed profile listing:\n%s", text)
 	}
 	if err := Run(t.Context(), root, []string{"module:list", "--variant", "large"}, &out); err == nil {
@@ -176,7 +179,7 @@ func TestFixtureProfilesAreValid(t *testing.T) {
 	// A second invalid file must be checked, not silently omitted by discovery.
 	raw := strings.NewReplacer(`"key": "sample"`, `"key": "zzbroken"`,
 		`sample.codes`, `zzbroken.codes`, `sample.demo`, `zzbroken.demo`,
-		`"key": "payroll", "mark"`, `"key": "access", "mark"`).Replace(sampleProfile)
+		`"key": "payroll", "mark"`, `"key": "core", "mark"`).Replace(sampleProfile)
 	file := filepath.Join(root, filepath.FromSlash(ProfilesDirectory), "zzbroken.json")
 	if err := os.WriteFile(file, []byte(raw), 0o644); err != nil {
 		t.Fatal(err)

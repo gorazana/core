@@ -17,6 +17,8 @@ func Modules() []contracts.Module {
 	return []contracts.Module{}
 }
 
+func ModuleKeys() []string { return []string{} }
+
 // Keep this application helper and its path-like data.
 const helperPath = "github.com/gorazana/tenancy"
 `
@@ -33,10 +35,13 @@ import (
 func Modules() []contracts.Module {
     return []contracts.Module{
         alpha.Module(), // keep first application package
-        kernel.Module(PackageSources(), PublicationDirectories()), // keep explicit Core inputs
+        kernel.Module(kernel.Inputs{Sources: PackageSources(), Publications: PublicationDirectories(), Retained: Retained()}), // keep explicit Core inputs
         beta.Module(),
     }
 }
+
+// These keys have no constructor side effects.
+func ModuleKeys() []string { return []string{"alpha", "core", "beta"} }
 `
 
 func TestCompositionPreservesExplicitCoreInputsAcrossPackageChanges(t *testing.T) {
@@ -55,7 +60,7 @@ func TestCompositionPreservesExplicitCoreInputsAcrossPackageChanges(t *testing.T
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !strings.Contains(string(updated), "kernel.Module(PackageSources(), PublicationDirectories()), // keep explicit Core inputs") {
+		if !strings.Contains(string(updated), "kernel.Module(kernel.Inputs{Sources: PackageSources(), Publications: PublicationDirectories(), Retained: Retained()}), // keep explicit Core inputs") {
 			t.Fatalf("package removal changed the Core constructor or its inputs: %s", updated)
 		}
 	}
@@ -76,6 +81,12 @@ func TestCompositionPreservesExplicitCoreInputsAcrossPackageChanges(t *testing.T
 
 func TestCompositionRejectsUnapprovedCoreConstructorInputs(t *testing.T) {
 	for name, call := range map[string]string{
+		"missing retained":             "kernel.Module(kernel.Inputs{Sources: PackageSources(), Publications: PublicationDirectories()})",
+		"wrong input type":             "kernel.Module(other.Inputs{Sources: PackageSources(), Publications: PublicationDirectories(), Retained: Retained()})",
+		"duplicate input field":        "kernel.Module(kernel.Inputs{Sources: PackageSources(), Sources: PackageSources(), Retained: Retained()})",
+		"nil retained":                 "kernel.Module(kernel.Inputs{Sources: PackageSources(), Publications: PublicationDirectories(), Retained: nil})",
+		"wrong retained":               "kernel.Module(kernel.Inputs{Sources: PackageSources(), Publications: PublicationDirectories(), Retained: other.Retained()})",
+		"positional input":             "kernel.Module(kernel.Inputs{PackageSources(), PublicationDirectories(), Retained()})",
 		"missing inputs":               "kernel.Module()",
 		"source reused as publication": "kernel.Module(PackageSources(), PackageSources())",
 		"reversed inputs":              "kernel.Module(PublicationDirectories(), PackageSources())",
@@ -84,10 +95,10 @@ func TestCompositionRejectsUnapprovedCoreConstructorInputs(t *testing.T) {
 		"argument to accessor":         "kernel.Module(PackageSources(1), PublicationDirectories())",
 		"qualified accessor":           "kernel.Module(other.PackageSources(), PublicationDirectories())",
 		"ellipsis":                     "kernel.Module(PackageSources(), PublicationDirectories()...)",
-		"duplicate Core":               "kernel.Module(PackageSources(), PublicationDirectories()), kernel.Module(PackageSources(), PublicationDirectories())",
+		"duplicate Core":               "kernel.Module(kernel.Inputs{Sources: PackageSources(), Publications: PublicationDirectories(), Retained: Retained()}), kernel.Module(kernel.Inputs{Sources: PackageSources(), Publications: PublicationDirectories(), Retained: Retained()})",
 	} {
 		t.Run(name, func(t *testing.T) {
-			source := strings.Replace(compositionWithCore, "kernel.Module(PackageSources(), PublicationDirectories())", call, 1)
+			source := strings.Replace(compositionWithCore, "kernel.Module(kernel.Inputs{Sources: PackageSources(), Publications: PublicationDirectories(), Retained: Retained()})", call, 1)
 			if _, err := ReadComposition([]byte(source)); err == nil {
 				t.Fatalf("accepted %s", name)
 			}
@@ -139,6 +150,7 @@ func TestCompositionRegistersReadsAndRemovesExternalPackages(t *testing.T) {
 func TestCompositionNormalizesAnExistingImplicitPackageName(t *testing.T) {
 	source := strings.Replace(compositionBare, "// Modules", "import \"github.com/gorazana/tenancy\"\n\n// Modules", 1)
 	source = strings.Replace(source, "return []contracts.Module{}", "return []contracts.Module{tenancymodule.Module()}", 1)
+	source = strings.Replace(source, "return []string{}", "return []string{\"tenancy\"}", 1)
 	updated, err := Register([]byte(source), "github.com/gorazana/tenancy", "tenancy", "tenancymodule")
 	if err != nil {
 		t.Fatal(err)
@@ -179,6 +191,7 @@ func TestCompositionReusesAnExistingAliasAndReservesCustomNames(t *testing.T) {
 func TestCompositionRegistrationKeepsCompactLiteralsAndComments(t *testing.T) {
 	source := strings.Replace(compositionBare, "// Modules", "import old \"example.com/old\"\n\n// Modules", 1)
 	source = strings.Replace(source, "return []contracts.Module{}", "return []contracts.Module{old.Module() /* retain comma, comment */}", 1)
+	source = strings.Replace(source, "return []string{}", "return []string{\"old\"}", 1)
 	updated, err := Register([]byte(source), "example.com/new", "new", "new")
 	if err != nil {
 		t.Fatal(err)
@@ -252,6 +265,7 @@ func Modules() []contracts.Module {
 		two.Module(), // second package
 	}
 }
+func ModuleKeys() []string { return []string{"one", "two"} }
 `
 	removed, err := Unregister([]byte(source), "example.com/two")
 	if err != nil {
@@ -272,6 +286,7 @@ func Modules() []contracts.Module {
 func TestCompositionRefusesSharedLineRemoval(t *testing.T) {
 	source := strings.Replace(compositionBare, "// Modules", "import one \"example.com/one\"\n\n// Modules", 1)
 	source = strings.Replace(source, "return []contracts.Module{}", "return []contracts.Module{one.Module()}", 1)
+	source = strings.Replace(source, "return []string{}", "return []string{\"one\"}", 1)
 	if _, err := Unregister([]byte(source), "example.com/one"); err == nil {
 		t.Fatal("removed a descriptor sharing a line with custom source")
 	}

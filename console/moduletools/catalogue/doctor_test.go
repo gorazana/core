@@ -12,25 +12,26 @@ import (
 	"strings"
 	"testing"
 
-	corecontracts "github.com/gorazana/core/contracts"
+	"github.com/gorazana/core/kernel/errs"
+	"github.com/gorazana/core/module"
 )
 
 func TestDoctorAggregatesRetiredRequestsAndPreservesSourceAssociations(t *testing.T) {
 	inventory := doctorInventory(t)
 	inventory.Lock.Retired = map[string]RetiredModule{
-		"zeta":  {Tables: ScopedNames{Landlord: []string{"a_meta"}, Tenant: []string{"common_items"}}},
-		"alpha": {Tables: ScopedNames{Landlord: []string{"z_meta"}, Tenant: []string{"old_items", "common_items"}}},
+		"zeta":  {Tables: ScopedNames{Installation: []string{"a_meta"}, Tenant: []string{"common_items"}}},
+		"alpha": {Tables: ScopedNames{Installation: []string{"z_meta"}, Tenant: []string{"old_items", "common_items"}}},
 	}
-	want := corecontracts.RetainedTableRequest{Landlord: []string{"a_meta", "z_meta"}, Tenant: []string{"common_items", "old_items"}, TenantMigrations: []string{}}
+	want := module.TableRequest{Installation: []string{"a_meta", "z_meta"}, Scoped: []string{"common_items", "old_items"}, ScopedMigrations: []string{}}
 	calls := 0
-	inspect := func(_ context.Context, root string, request corecontracts.RetainedTableRequest) ([]corecontracts.RetainedTableResult, error) {
+	inspect := func(_ context.Context, root string, request module.TableRequest) ([]module.TableObservation, error) {
 		calls++
 		if root != inventory.Root || !reflect.DeepEqual(request, want) {
 			t.Fatalf("inspection request = %q / %#v", root, request)
 		}
-		return []corecontracts.RetainedTableResult{
-			{Scope: "landlord", Connection: "central", Placement: "landlord", Present: request.Landlord},
-			{Scope: "tenant", Connection: "shared", Placement: "shared", Present: request.Tenant},
+		return []module.TableObservation{
+			{Scope: module.InstallationStore, Connection: "central", Placement: "installation", Present: request.Installation},
+			{Scope: module.ScopedStore, Connection: "shared", Placement: "shared", Present: request.Scoped},
 		}, nil
 	}
 	var out bytes.Buffer
@@ -42,10 +43,10 @@ func TestDoctorAggregatesRetiredRequestsAndPreservesSourceAssociations(t *testin
 		t.Fatalf("doctor evidence = %#v; calls=%d", got, calls)
 	}
 	wantSources := []doctorTableSource{
-		{Scope: "landlord", Table: "a_meta", Modules: []string{"zeta"}},
-		{Scope: "landlord", Table: "z_meta", Modules: []string{"alpha"}},
-		{Scope: "tenant", Table: "common_items", Modules: []string{"alpha", "zeta"}},
-		{Scope: "tenant", Table: "old_items", Modules: []string{"alpha"}},
+		{Scope: "installation", Table: "a_meta", Modules: []string{"zeta"}},
+		{Scope: "installation", Table: "z_meta", Modules: []string{"alpha"}},
+		{Scope: "scoped", Table: "common_items", Modules: []string{"alpha", "zeta"}},
+		{Scope: "scoped", Table: "old_items", Modules: []string{"alpha"}},
 	}
 	if !reflect.DeepEqual(got.Database.Sources, wantSources) || !strings.Contains(got.Database.Limitation, "point-in-time") {
 		t.Fatalf("lost source associations or observation limits: %#v", got.Database)
@@ -55,13 +56,13 @@ func TestDoctorAggregatesRetiredRequestsAndPreservesSourceAssociations(t *testin
 func TestDoctorSkipsDatabaseWithoutRetainedTablesAndKeepsSourceFailures(t *testing.T) {
 	for _, brokenSource := range []bool{false, true} {
 		inventory := doctorInventory(t)
-		inventory.Lock.Retired["empty"] = RetiredModule{Tables: ScopedNames{Landlord: []string{}, Tenant: []string{}}}
+		inventory.Lock.Retired["empty"] = RetiredModule{Tables: ScopedNames{Installation: []string{}, Tenant: []string{}}}
 		if brokenSource {
 			inventory.Diagnostics = []Diagnostic{{Code: "inventory.activation.missing", Module: "alpha", Message: "not activated"}}
 		}
 		var out bytes.Buffer
 		err := runDoctorWithInspector(t.Context(), inventory, commandOptions{json: true}, &out,
-			func(context.Context, string, corecontracts.RetainedTableRequest) ([]corecontracts.RetainedTableResult, error) {
+			func(context.Context, string, module.TableRequest) ([]module.TableObservation, error) {
 				t.Fatal("doctor launched a child without retained tables")
 				return nil, nil
 			})
@@ -106,21 +107,21 @@ func TestDoctorDoesNotTreatUnknownRequirementsOrUnavailableStoresAsMissing(t *te
 	})
 	for _, test := range []struct {
 		name, state, code string
-		result            corecontracts.RetainedTableResult
+		result            module.TableObservation
 	}{
-		{"unavailable", "unavailable", "doctor.database_unavailable", corecontracts.RetainedTableResult{Scope: "tenant", Connection: "shared", Placement: "shared", Err: errors.New("store cannot be inspected")}},
+		{"unavailable", "unavailable", "doctor.database_unavailable", module.TableObservation{Scope: module.ScopedStore, Connection: "shared", Placement: "shared", Err: errs.New(errs.Unavailable, "", "store cannot be inspected")}},
 		// A store holding only part of a module's tables has lost retained data.
-		{"actually missing", "failed", "doctor.table_missing", corecontracts.RetainedTableResult{Scope: "tenant", Connection: "shared", Placement: "shared", Present: []string{"old_lists"}, Missing: []string{"old_items"}}},
+		{"actually missing", "failed", "doctor.table_missing", module.TableObservation{Scope: module.ScopedStore, Connection: "shared", Placement: "shared", Present: []string{"old_lists"}, Missing: []string{"old_items"}}},
 		// No store holds anything: the retired record itself is stale.
-		{"nothing retained", "failed", "doctor.retired_empty", corecontracts.RetainedTableResult{Scope: "tenant", Connection: "shared", Placement: "shared", Missing: []string{"old_items", "old_lists"}}},
+		{"nothing retained", "failed", "doctor.retired_empty", module.TableObservation{Scope: module.ScopedStore, Connection: "shared", Placement: "shared", Missing: []string{"old_items", "old_lists"}}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			inventory := doctorInventory(t)
 			inventory.Lock.Retired["old"] = RetiredModule{Tables: ScopedNames{Tenant: []string{"old_lists", "old_items"}}}
 			var out bytes.Buffer
 			err := runDoctorWithInspector(t.Context(), inventory, commandOptions{json: true}, &out,
-				func(context.Context, string, corecontracts.RetainedTableRequest) ([]corecontracts.RetainedTableResult, error) {
-					return []corecontracts.RetainedTableResult{test.result}, nil
+				func(context.Context, string, module.TableRequest) ([]module.TableObservation, error) {
+					return []module.TableObservation{test.result}, nil
 				})
 			got := decodeDoctorTestResult(t, &out)
 			if err == nil || got.OK || got.Database.State != test.state || len(got.Database.Observations) != 1 {
@@ -149,10 +150,10 @@ func TestDoctorAcceptsStoresThatNeverHeldARetiredModule(t *testing.T) {
 	inventory.Lock.Retired["old"] = RetiredModule{Tables: ScopedNames{Tenant: []string{"old_lists", "old_items"}}}
 	var out bytes.Buffer
 	err := runDoctorWithInspector(t.Context(), inventory, commandOptions{json: true}, &out,
-		func(context.Context, string, corecontracts.RetainedTableRequest) ([]corecontracts.RetainedTableResult, error) {
-			return []corecontracts.RetainedTableResult{
-				{Scope: "tenant", Connection: "shared", Placement: "shared", Present: []string{"old_items", "old_lists"}},
-				{Scope: "tenant", Connection: "tdb_new", TenantID: 9, TenantStatus: "active", Placement: "current", Missing: []string{"old_items", "old_lists"}},
+		func(context.Context, string, module.TableRequest) ([]module.TableObservation, error) {
+			return []module.TableObservation{
+				{Scope: module.ScopedStore, Connection: "shared", Placement: "shared", Present: []string{"old_items", "old_lists"}},
+				{Scope: module.ScopedStore, Connection: "tdb_new", Tenant: 9, TenantStatus: "active", Placement: "current", Missing: []string{"old_items", "old_lists"}},
 			}, nil
 		})
 	got := decodeDoctorTestResult(t, &out)
@@ -173,22 +174,22 @@ func TestDoctorReadsTenantMigrationsAsEvidenceOfLoss(t *testing.T) {
 		Migrations: ScopedNames{Tenant: []string{"20270101000000_create_old_tables"}}}
 	inventory.Lock.Retired["solo"] = RetiredModule{Tables: ScopedNames{Tenant: []string{"solo_rows"}},
 		Migrations: ScopedNames{Tenant: []string{"20270101000000_create_solo_rows"}}}
-	var request corecontracts.RetainedTableRequest
+	var request module.TableRequest
 	var out bytes.Buffer
 	err := runDoctorWithInspector(t.Context(), inventory, commandOptions{json: true}, &out,
-		func(_ context.Context, _ string, got corecontracts.RetainedTableRequest) ([]corecontracts.RetainedTableResult, error) {
+		func(_ context.Context, _ string, got module.TableRequest) ([]module.TableObservation, error) {
 			request = got
-			return []corecontracts.RetainedTableResult{
-				{Scope: "tenant", Connection: "shared", Placement: "shared", Present: []string{"old_items", "old_lists", "solo_rows"}},
+			return []module.TableObservation{
+				{Scope: module.ScopedStore, Connection: "shared", Placement: "shared", Present: []string{"old_items", "old_lists", "solo_rows"}},
 				// Lost everything of both modules but still records their migrations.
-				{Scope: "tenant", Connection: "tdb_lost", TenantID: 4, TenantStatus: "active", Placement: "current",
+				{Scope: module.ScopedStore, Connection: "tdb_lost", Tenant: 4, TenantStatus: "active", Placement: "current",
 					Missing: []string{"old_items", "old_lists", "solo_rows"}, Recorded: []string{"20270101000000_create_old_tables", "20270101000000_create_solo_rows"}},
 				// Created after the removal: no tables, no record.
-				{Scope: "tenant", Connection: "tdb_new", TenantID: 9, TenantStatus: "active", Placement: "current",
+				{Scope: module.ScopedStore, Connection: "tdb_new", Tenant: 9, TenantStatus: "active", Placement: "current",
 					Missing: []string{"old_items", "old_lists", "solo_rows"}, Recorded: []string{}},
 			}, nil
 		})
-	if !reflect.DeepEqual(request.TenantMigrations, []string{"20270101000000_create_old_tables", "20270101000000_create_solo_rows"}) {
+	if !reflect.DeepEqual(request.ScopedMigrations, []string{"20270101000000_create_old_tables", "20270101000000_create_solo_rows"}) {
 		t.Fatalf("request = %#v", request)
 	}
 	got := decodeDoctorTestResult(t, &out)
@@ -211,15 +212,15 @@ func TestDoctorPreservesPartialObservationsAndAllPlacementAssociations(t *testin
 	inventory := doctorInventory(t)
 	inventory.Lock.Retired["old"] = RetiredModule{Tables: ScopedNames{Tenant: []string{"old_lists", "old_items"}}}
 	both := []string{"old_items", "old_lists"}
-	results := []corecontracts.RetainedTableResult{
-		{Scope: "tenant", Connection: "shared", Placement: "shared", Present: both},
-		{Scope: "tenant", Connection: "archive", TenantID: 7, TenantStatus: "archived", Placement: "current", Present: both},
-		{Scope: "tenant", Connection: "target", TenantID: 7, TenantStatus: "archived", Placement: "pending", Err: errors.New("store cannot be inspected")},
-		{Scope: "tenant", Connection: "prior", TenantID: 7, TenantStatus: "archived", Placement: "cleanup", Present: []string{"old_lists"}, Missing: []string{"old_items"}},
+	results := []module.TableObservation{
+		{Scope: module.ScopedStore, Connection: "shared", Placement: "shared", Present: both},
+		{Scope: module.ScopedStore, Connection: "archive", Tenant: 7, TenantStatus: "archived", Placement: "current", Present: both},
+		{Scope: module.ScopedStore, Connection: "target", Tenant: 7, TenantStatus: "archived", Placement: "pending", Err: errs.New(errs.Unavailable, "", "store cannot be inspected")},
+		{Scope: module.ScopedStore, Connection: "prior", Tenant: 7, TenantStatus: "archived", Placement: "cleanup", Present: []string{"old_lists"}, Missing: []string{"old_items"}},
 	}
 	var out bytes.Buffer
 	err := runDoctorWithInspector(t.Context(), inventory, commandOptions{json: true}, &out,
-		func(context.Context, string, corecontracts.RetainedTableRequest) ([]corecontracts.RetainedTableResult, error) {
+		func(context.Context, string, module.TableRequest) ([]module.TableObservation, error) {
 			return results, errors.New("tenant placement enumeration was incomplete")
 		})
 	got := decodeDoctorTestResult(t, &out)
@@ -246,8 +247,8 @@ func TestDoctorRejectsIncompleteSuccessAndPropagatesWriterAndContextFailure(t *t
 	inventory.Lock.Retired["old"] = RetiredModule{Tables: ScopedNames{Tenant: []string{"old_items"}}}
 	var out bytes.Buffer
 	err := runDoctorWithInspector(t.Context(), inventory, commandOptions{json: true}, &out,
-		func(context.Context, string, corecontracts.RetainedTableRequest) ([]corecontracts.RetainedTableResult, error) {
-			return []corecontracts.RetainedTableResult{}, nil
+		func(context.Context, string, module.TableRequest) ([]module.TableObservation, error) {
+			return []module.TableObservation{}, nil
 		})
 	got := decodeDoctorTestResult(t, &out)
 	if err == nil || got.OK || got.Database.State != "unavailable" {

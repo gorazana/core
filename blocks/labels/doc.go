@@ -1,9 +1,9 @@
 // Package labels is a shared building block: per-organisation words for generic nouns.
 //
 // Type  Used by
-// Key, ParseKey: Localisation's LabelResolver, modules that declare label settings (core/contracts.LabelSetting)
+// Key, ParseKey: Localisation's LabelResolver, modules that declare label settings
 // Forms, PluralCategory: LabelResolver results, modules that pick a form by count
-// Value, Parse, Normalise: the "<module>.labels.<noun>" tenant setting (Settings stores the canonical text)
+// Value, Parse, Normalise: the "<module>.labels.<noun>" tenant setting
 // Apply, Humanise: Localisation (the {noun} and {nouns} placeholders, the last-resort word)
 //
 // A label key "<module>.labels.<noun>" is both a tenant setting and the

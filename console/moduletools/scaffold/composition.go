@@ -11,6 +11,8 @@ import (
 	"path"
 	"slices"
 	"strconv"
+
+	"github.com/gorazana/core/kernel/errs"
 )
 
 // The composition edits change bootstrap/modules.go line by line, guided by
@@ -185,12 +187,9 @@ func checkAliasFree(file *ast.File, importPath, alias string) error {
 
 // AddComposition registers a module in bootstrap/modules.go: it imports
 // importPath as "<key>module" and adds one "<key>module.Module()" line at
-// the end of the list, after every module already there, so the base modules
-// always come first and modules added together keep the order they were
-// added in (catalogue plan section 5, module:add step 4). Every module it
-// requires (aliases "<required>module") must already be listed, so the
-// composition stays in dependency order. Every other line is kept.
-func AddComposition(source []byte, importPath, key string, requires []string) ([]byte, error) {
+// the end of the list. Existing activation order and every other line are
+// kept. The registry determines capability dependency order at runtime.
+func AddComposition(source []byte, importPath, key string) ([]byte, error) {
 	parsed, err := parseComposition(source)
 	if err != nil {
 		return nil, err
@@ -199,16 +198,15 @@ func AddComposition(source []byte, importPath, key string, requires []string) ([
 	if err := checkAliasFree(parsed.file, importPath, alias); err != nil {
 		return nil, err
 	}
+	source, err = compositionKeys(source, parsed, key, -1)
+	if err != nil {
+		return nil, err
+	}
+	parsed, err = parseComposition(source)
+	if err != nil {
+		return nil, err
+	}
 	elements := parsed.list.Elts
-	listed := map[string]bool{}
-	for _, element := range elements {
-		listed[descriptorAlias(element)] = true
-	}
-	for _, required := range requires {
-		if !listed[required+"module"] {
-			return nil, fmt.Errorf("composition: %s requires %s, which bootstrap/modules.go does not activate", key, required)
-		}
-	}
 	if len(elements) == 0 {
 		// Nothing to follow: the descriptor goes before the closing brace.
 		at := parsed.fset.Position(parsed.list.Rbrace).Offset
@@ -272,36 +270,62 @@ func addImportLine(source []byte, importPath, alias string) ([]byte, error) {
 func RemoveComposition(source []byte, importPath string) ([]byte, error) {
 	parsed, err := parseComposition(source)
 	if err != nil {
-		return nil, err
+		return nil, scaffoldFailure(errs.Wrap(err, errs.Invalid, "core.module.composition_invalid"), "composition: expected a valid import block and explicit Modules descriptor slice")
 	}
 	var spec *ast.ImportSpec
 	alias := ""
 	for _, imp := range parsed.file.Imports {
 		name, imported, err := importName(imp)
 		if err != nil {
-			return nil, err
+			return nil, scaffoldFailure(errs.Wrap(err, errs.Invalid, "core.module.composition_invalid"), "composition: invalid import path")
 		}
 		if imported == importPath {
 			if spec != nil {
-				return nil, fmt.Errorf("composition imports %s twice", importPath)
+				return nil, errs.New(errs.Invalid, "core.module.composition_invalid", fmt.Sprintf("composition imports %s twice", importPath))
 			}
 			spec, alias = imp, name
 		}
 	}
 	if spec == nil {
-		return nil, fmt.Errorf("composition does not import %s", importPath)
+		return nil, errs.New(errs.Invalid, "core.module.composition_invalid", fmt.Sprintf("composition does not import %s", importPath))
+	}
+	removed := -1
+	for index, element := range parsed.list.Elts {
+		if descriptorAlias(element) == alias {
+			if removed != -1 {
+				return nil, errs.New(errs.Invalid, "core.module.composition_invalid", fmt.Sprintf("composition lists %s.Module() twice", alias))
+			}
+			removed = index
+		}
+	}
+	if removed >= 0 {
+		source, err = compositionKeys(source, parsed, "", removed)
+		if err != nil {
+			return nil, scaffoldFailure(errs.Wrap(err, errs.Invalid, "core.module.composition_invalid"), "composition: cannot update the explicit ModuleKeys list; repair it before removing a descriptor")
+		}
+		parsed, err = parseComposition(source)
+		if err != nil {
+			return nil, scaffoldFailure(errs.Wrap(err, errs.Invalid, "core.module.composition_invalid"), "composition: cannot parse the updated ModuleKeys list")
+		}
+		for _, imported := range parsed.file.Imports {
+			_, name, _ := importName(imported)
+			if name == importPath {
+				spec = imported
+				break
+			}
+		}
 	}
 	var descriptor ast.Expr
 	for _, element := range parsed.list.Elts {
 		if descriptorAlias(element) == alias {
 			if descriptor != nil {
-				return nil, fmt.Errorf("composition lists %s.Module() twice", alias)
+				return nil, errs.New(errs.Invalid, "core.module.composition_invalid", fmt.Sprintf("composition lists %s.Module() twice", alias))
 			}
 			descriptor = element
 		}
 	}
 	if descriptor == nil {
-		return nil, fmt.Errorf("composition imports %s but does not list %s.Module()", importPath, alias)
+		return nil, errs.New(errs.Invalid, "core.module.composition_invalid", fmt.Sprintf("composition imports %s but does not list %s.Module()", importPath, alias))
 	}
 	uses := 0
 	ast.Inspect(parsed.file, func(node ast.Node) bool {
@@ -316,22 +340,22 @@ func RemoveComposition(source []byte, importPath string) ([]byte, error) {
 		expected = 2
 	}
 	if uses != expected {
-		return nil, fmt.Errorf("composition uses %s outside its descriptor line; edit bootstrap/modules.go by hand", alias)
+		return nil, errs.New(errs.Invalid, "core.module.composition_invalid", fmt.Sprintf("composition uses %s outside its descriptor line; edit bootstrap/modules.go by hand", alias))
 	}
 	descriptorStart, descriptorEnd, ok := lineSpan(source, parsed.fset, descriptor.Pos(), descriptor.End())
 	if !ok {
-		return nil, fmt.Errorf("composition: %s.Module() shares its line; keep one descriptor per line", alias)
+		return nil, errs.New(errs.Invalid, "core.module.composition_invalid", fmt.Sprintf("composition: %s.Module() shares its line; keep one descriptor per line", alias))
 	}
 	importStart, importEnd, ok := lineSpan(source, parsed.fset, spec.Pos(), spec.End())
 	if !ok || !parsed.imports.Lparen.IsValid() {
-		return nil, fmt.Errorf("composition: the import of %s shares its line", importPath)
+		return nil, errs.New(errs.Invalid, "core.module.composition_invalid", fmt.Sprintf("composition: the import of %s shares its line", importPath))
 	}
 	// A comment on the lines directly above (no blank line between)
 	// describes the descriptor or the import: it goes with it.
 	descriptorStart = leadingComment(source, parsed, descriptorStart)
 	importStart = leadingComment(source, parsed, importStart)
 	if len(parsed.imports.Specs) == 1 {
-		return nil, errors.New("composition: refusing to remove the only import")
+		return nil, errs.New(errs.Invalid, "core.module.composition_invalid", "composition: refusing to remove the only import")
 	}
 	// Remove the later span first so the earlier offsets stay valid.
 	out := slices.Clone(source)
@@ -342,7 +366,11 @@ func RemoveComposition(source []byte, importPath string) ([]byte, error) {
 	for _, span := range spans {
 		out = splice(out, span[0], span[1], nil)
 	}
-	return format.Source(out)
+	formatted, err := format.Source(out)
+	if err != nil {
+		return nil, scaffoldFailure(errs.Wrap(err, errs.Invalid, "core.module.composition_invalid"), "composition: cannot format the remaining descriptors")
+	}
+	return formatted, nil
 }
 
 // MoveComposition rewrites the import path of a registered module, keeping

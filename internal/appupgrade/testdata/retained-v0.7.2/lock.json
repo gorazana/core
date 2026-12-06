@@ -1,0 +1,68 @@
+{
+  "schema": 1,
+  "modulePath": "example.org/app",
+  "source": {
+    "url": "https://example.test/core",
+    "ref": "v0.7.2"
+  },
+  "modules": {
+    "editor": {
+      "origin": "local"
+    }
+  },
+  "retired": {
+    "editor": {
+      "removedAt": "2026-12-01",
+      "leftover": true,
+      "tables": {
+        "landlord": [],
+        "tenant": [
+          "editor_old"
+        ]
+      },
+      "migrations": {
+        "landlord": [
+          "editor_legacy"
+        ],
+        "tenant": []
+      }
+    },
+    "archive": {
+      "removedAt": "2026-12-03",
+      "tables": {
+        "landlord": [
+          "archive_meta"
+        ],
+        "tenant": [
+          "archive_parent",
+          "archive_child"
+        ]
+      },
+      "migrations": {
+        "landlord": [],
+        "tenant": [
+          "parent_history",
+          "child_history"
+        ]
+      },
+      "names": [
+        "archive.run"
+      ]
+    }
+  },
+  "purged": {
+    "editor": {
+      "purgedAt": "2026-11-01",
+      "tables": [
+        "editor_obsolete",
+        "editor_older"
+      ]
+    },
+    "archive": {
+      "purgedAt": "2026-12-02",
+      "tables": [
+        "archive_obsolete"
+      ]
+    }
+  }
+}

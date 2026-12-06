@@ -230,10 +230,10 @@ module's layout or TypeScript alias.
 - CMS public pages use the plain variant and read the product name from
   configuration. Public verification can request no-index metadata.
 
-A module declares its branded public pages from its provider's `Register`:
+A module declares its branded public pages on the owning application. Its startup helper returns the declaration error to the provider's `Register` path, which stops boot on failure:
 
 ```go
-corehttp.ShowHostTenantOn("access/auth/") // exact names, or prefixes ending in "/"
+return corehttp.ShowHostTenantOn(app, "access/auth/") // exact names, or prefixes ending in "/"
 ```
 
 ### Workspace Home

@@ -500,10 +500,13 @@ func (a *audit) packageProviderInventoryCheck(m packageManifestData, p *packageP
 			}
 		}
 		for name := range claim.bindings {
-			provided[name] = true
+			// ADR-22 R27.10 classifies names using this package alone.
+			if !strings.HasPrefix(name, "goravel.") && (m.provided[name] || !strings.HasPrefix(name, m.Key+".")) {
+				provided[name] = true
+			}
 		}
 		for name := range claim.dependencies {
-			if !claim.bindings[name] {
+			if !strings.HasPrefix(name, "goravel.") && !claim.bindings[name] {
 				required[name] = true
 			}
 		}

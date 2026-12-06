@@ -1,39 +1,48 @@
 package catalogue
 
 import (
-	"github.com/gorazana/core/module"
+	"bytes"
+	"encoding/json"
 	"testing"
+
+	"github.com/gorazana/core/module/manifest"
 )
 
 func TestNeutralSecurityContractsAllowReplaceableProviders(t *testing.T) {
 	for _, key := range []string{"access", "fakeauth"} {
-		provider, consumer := checkManifestFixture(t, key), checkManifestFixture(t, "tenancy")
-		provider.Provides.Bindings = []string{"security.landlord_accounts"}
-		consumer.Requires.Modules = []string{}
-		consumer.Requires.Bindings = []string{"security.landlord_accounts"}
-		requireNoManifestDiagnostics(t, CheckManifests([]Manifest{provider, consumer}, manifestCheckOptions()))
-		requireManifestDiagnostic(t, CheckManifests([]Manifest{consumer}, manifestCheckOptions()), "manifest.dependency", "tenancy", "security.landlord_accounts")
-		other := checkManifestFixture(t, "otherauth")
-		other.Provides.Bindings = []string{"security.landlord_accounts"}
-		requireManifestDiagnostic(t, CheckManifests([]Manifest{provider, other, consumer}, manifestCheckOptions()), "manifest.collision", "otherauth", "security.landlord_accounts")
+		provider := capabilityManifest(t, key, `"provides":[{"capability":"security.landlord_accounts","version":"1.0"}]`)
+		consumer := capabilityManifest(t, "tenancy", `"requires":[{"capability":"security.landlord_accounts","range":"^1"}]`)
+		if got := checkDeclared(t, []manifest.Manifest{provider, consumer}, ManifestCheckOptions{}); len(got) != 0 {
+			t.Fatalf("replaceable provider rejected: %#v", got)
+		}
+		declaredCheckDiagnostic(t, checkDeclared(t, []manifest.Manifest{consumer}, ManifestCheckOptions{}), "core.capability.missing", "tenancy", "security.landlord_accounts")
+		other := capabilityManifest(t, "otherauth", `"provides":[{"capability":"security.landlord_accounts","version":"1.0"}]`)
+		got := checkDeclared(t, []manifest.Manifest{provider, other, consumer}, ManifestCheckOptions{})
+		declaredCheckDiagnostic(t, got, "core.capability.ambiguous", "", "security.landlord_accounts", "config/core.go")
+		if diagnosticError(got) != nil {
+			t.Fatalf("replaceable providers became a static fatal error: %#v", got)
+		}
 	}
 }
 
 func TestExportSecurityRequirementsDoesNotNameInstalledProvider(t *testing.T) {
-	provider, consumer := exportFixture("fakeauth"), exportFixture("tenancy")
-	provider.Providers = []module.ProviderSnapshot{{Bindings: []string{"security.landlord_accounts"}}}
-	consumer.Providers = []module.ProviderSnapshot{{Dependencies: []string{"security.landlord_accounts"}}}
-	got, err := BuildManifests([]module.ModuleSnapshot{provider, consumer}, nil)
+	consumer := capabilityManifest(t, "tenancy", `"requires":[{"capability":"security.landlord_accounts","range":"^1"}]`)
+	raw, err := json.Marshal([]manifest.Manifest{consumer})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(got[1].Requires.Modules) != 0 || len(got[1].Requires.Bindings) != 1 {
-		t.Fatalf("portable manifest tied to selected provider: %+v", got[1].Requires)
+	got, err := DecodeDescriptions(bytes.NewReader(raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || len(got[0].Requires) != 1 || got[0].Requires[0].Capability != "security.landlord_accounts" || got[0].Requires[0].Range != "^1" {
+		t.Fatalf("portable capability requirement changed: %#v", got)
 	}
 }
 
-func TestSecurityNamespaceDoesNotGrantUnknownContracts(t *testing.T) {
-	provider := checkManifestFixture(t, "fakeauth")
-	provider.Provides.Bindings = []string{"security.unreviewed"}
-	requireManifestDiagnostic(t, CheckManifests([]Manifest{provider}, manifestCheckOptions()), "manifest.namespace", "fakeauth", "security.unreviewed")
+func TestSecurityCapabilitiesDoNotDependOnAStaticProviderAllowlist(t *testing.T) {
+	provider := capabilityManifest(t, "fakeauth", `"provides":[{"capability":"security.additional_identity","version":"1.0"}]`)
+	if got := checkDeclared(t, []manifest.Manifest{provider}, ManifestCheckOptions{}); len(got) != 0 {
+		t.Fatalf("interface owner was confused with provider ownership: %#v", got)
+	}
 }

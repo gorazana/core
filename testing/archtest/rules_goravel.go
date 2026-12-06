@@ -2,6 +2,7 @@ package archtest
 
 import (
 	"go/ast"
+	"go/token"
 	"go/types"
 	"net/url"
 	"path"
@@ -332,4 +333,105 @@ func (a *audit) goravelShimException(filename string) bool {
 		}
 	}
 	return false
+}
+
+const packageConfigPath = "github.com/goravel/framework/contracts/config"
+
+func packageConfigType(typ types.Type) bool {
+	if typ == nil {
+		return false
+	}
+	named, ok := types.Unalias(typ).(*types.Named)
+	return ok && named.Obj().Pkg() != nil && named.Obj().Pkg().Path() == packageConfigPath && named.Obj().Name() == "Config"
+}
+
+func (a *audit) packageConfigWrites(f *sourceFile) {
+	if f.pkg.TypesInfo == nil {
+		return
+	}
+	calls := map[*ast.SelectorExpr]*ast.CallExpr{}
+	ast.Inspect(f.ast, func(node ast.Node) bool {
+		if call, ok := node.(*ast.CallExpr); ok {
+			if selector, ok := ast.Unparen(call.Fun).(*ast.SelectorExpr); ok {
+				calls[selector] = call
+			}
+		}
+		return true
+	})
+	var inspect func(ast.Node, *types.Var)
+	inspect = func(root ast.Node, parameter *types.Var) {
+		ast.Inspect(root, func(node ast.Node) bool {
+			switch n := node.(type) {
+			case *ast.FuncDecl:
+				if n.Body != nil {
+					inspect(n.Body, packageConfigureParameter(f, n))
+				}
+				return false
+			case *ast.FuncLit:
+				// A nested function has its own execution lifetime and parameters.
+				inspect(n.Body, nil)
+				return false
+			case *ast.SelectorExpr:
+				selection := f.pkg.TypesInfo.Selections[n]
+				if selection == nil || selection.Obj().Name() != "Add" || selection.Obj().Pkg() == nil || selection.Obj().Pkg().Path() != packageConfigPath {
+					return true
+				}
+				method, ok := selection.Obj().(*types.Func)
+				if !ok {
+					return true
+				}
+				sig := method.Type().(*types.Signature)
+				if sig.Recv() == nil || !packageConfigType(sig.Recv().Type()) {
+					return true
+				}
+				call := calls[n]
+				receiver := n.X
+				if call != nil && selection.Kind() == types.MethodExpr && len(call.Args) > 0 {
+					receiver = call.Args[0]
+				}
+				identifier, direct := ast.Unparen(receiver).(*ast.Ident)
+				if call == nil || parameter == nil || !direct || f.pkg.TypesInfo.ObjectOf(identifier) != parameter {
+					a.add("P-10", f, n, "config.Config.Add must be called directly in Configure(config.Config) error on its unchanged configuration parameter")
+				}
+			}
+			return true
+		})
+	}
+	inspect(f.ast, nil)
+}
+
+func packageConfigureParameter(f *sourceFile, fn *ast.FuncDecl) *types.Var {
+	object, ok := f.pkg.TypesInfo.ObjectOf(fn.Name).(*types.Func)
+	if !ok || fn.Name.Name != "Configure" {
+		return nil
+	}
+	sig := object.Type().(*types.Signature)
+	if sig.Recv() == nil || sig.Variadic() || sig.Params().Len() != 1 || sig.Results().Len() != 1 || !packageConfigType(sig.Params().At(0).Type()) || !types.Identical(sig.Results().At(0).Type(), types.Universe.Lookup("error").Type()) {
+		return nil
+	}
+	parameter := sig.Params().At(0)
+	changed := false
+	ast.Inspect(fn.Body, func(node ast.Node) bool {
+		var writes []ast.Expr
+		switch n := node.(type) {
+		case *ast.AssignStmt:
+			writes = n.Lhs
+		case *ast.RangeStmt:
+			writes = []ast.Expr{n.Key, n.Value}
+		case *ast.UnaryExpr:
+			if n.Op == token.AND {
+				writes = []ast.Expr{n.X}
+			}
+		}
+		for _, expr := range writes {
+			if id, ok := ast.Unparen(expr).(*ast.Ident); ok && f.pkg.TypesInfo.ObjectOf(id) == parameter {
+				changed = true
+			}
+		}
+		return true
+	})
+	if changed {
+		return nil
+	}
+	return parameter
 }

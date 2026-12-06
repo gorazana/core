@@ -1,5 +1,8 @@
-# Exact incompatibleAPI messages emitted for 15e5dd3825b65928c4bd53b21f401c30ed160997
-# against released 38a77dca6dfa9843ae9e47d1c7288969cfe7caf8; second column is the actual staging owner folder.
+# Exact incompatibleAPI removal messages for the step 5 staging cutover.
+# Original nine package and 86 symbol removals: 15e5dd3825b65928c4bd53b21f401c30ed160997
+# against released 38a77dca6dfa9843ae9e47d1c7288969cfe7caf8.
+# Five remaining package removals: B4 source a03f9b0d58c3f86921ebc04732c15b288ffbeb9c.
+# The second column is the guide's staging owner folder. Payroll's HR section also covers People.
 ./contracts.ActionAdapterRegistry: removed	workflow
 ./contracts.ActionAdapterRegistryBinding: removed	workflow
 ./contracts.AssignAbility: removed	workflow
@@ -87,8 +90,13 @@
 ./contracts.Workflows: removed	workflow
 ./contracts.WorkflowsBinding: removed	workflow
 package github.com/gorazana/core/blocks/payaccount: removed	people
+package github.com/gorazana/core/contracts/facts: removed	customfields
 package github.com/gorazana/core/contracts/finance/financetest: removed	finance
 package github.com/gorazana/core/contracts/finance: removed	finance
+package github.com/gorazana/core/contracts/hr/hrtest: removed	payroll
+package github.com/gorazana/core/contracts/hr: removed	payroll
+package github.com/gorazana/core/contracts/pipelines/pipelinestest: removed	pipelines
+package github.com/gorazana/core/contracts/pipelines: removed	pipelines
 package github.com/gorazana/core/contracts/services/servicestest: removed	services
 package github.com/gorazana/core/contracts/services: removed	services
 package github.com/gorazana/core/contracts/teaching/teachingtest: removed	teaching

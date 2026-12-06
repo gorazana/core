@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"github.com/gorazana/core/module/manifest"
 )
 
 // ExamplesGroup is the group directory under modules/ that holds examples.
@@ -42,7 +44,7 @@ func directories(root string, examples bool) (map[string]string, error) {
 	dirs := map[string]string{}
 	groups := map[string]bool{}
 	add := func(key, dir string) error {
-		if err := ValidateKey(key); err != nil {
+		if err := manifest.CheckKey(key); err != nil {
 			return fmt.Errorf("%w (%s)", err, dir)
 		}
 		if previous, duplicate := dirs[key]; duplicate {
@@ -53,10 +55,29 @@ func directories(root string, examples bool) (map[string]string, error) {
 	}
 	for _, entry := range entries {
 		name := entry.Name()
-		if !entry.IsDir() || skipDirectory(name) {
+		if skipDirectory(name) {
 			continue
 		}
 		dir := filepath.Join(base, name)
+		if entry.Type()&os.ModeSymlink != 0 {
+			info, err := os.Stat(dir)
+			if errors.Is(err, fs.ErrNotExist) {
+				continue
+			}
+			if err != nil {
+				return nil, err
+			}
+			if info.IsDir() && isModule(dir) {
+				if err := add(name, dir); err != nil {
+					return nil, err
+				}
+			}
+			// A link is eligible as a flat package leaf, never as a group.
+			continue
+		}
+		if !entry.IsDir() {
+			continue
+		}
 		if isModule(dir) {
 			if err := add(name, dir); err != nil {
 				return nil, err
@@ -92,7 +113,7 @@ func directories(root string, examples bool) (map[string]string, error) {
 			}
 			if directory && isModule(moduleDir) {
 				if name != ExamplesGroup {
-					if err := ValidateGroup(name); err != nil {
+					if err := manifest.CheckGroup(name); err != nil {
 						return nil, fmt.Errorf("%w (%s)", err, dir)
 					}
 				}

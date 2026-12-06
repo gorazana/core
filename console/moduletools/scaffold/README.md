@@ -1,8 +1,8 @@
 # Module scaffold
 
 The `make:module` generator writes a new tenant module from embedded templates,
-registers it in `bootstrap/modules.go`, exports its live manifest and records
-its local provenance in `modules.lock.json`.
+registers it in `bootstrap/modules.go`, verifies its embedded schema-2 declaration
+in a fresh child process and records its local provenance in `modules.lock.json`.
 
 `go run . artisan make:module <name> --group <group>` is the only supported way
 to create a module. It uses the templates in `templates/`, not Goravel's
@@ -35,10 +35,10 @@ Extra positional arguments are refused with
 
 ### Name and group rules
 
-- Both match `^[a-z][a-z0-9_]{0,31}$`: 1–32 lowercase letters, digits or
-  underscores, starting with a letter. They are safe Go package, module and
-  permission identifiers.
-- Both use `core/module.ValidateKey` / `ValidateGroup`, the same rules as
+- Module keys match `^[a-z][a-z0-9_]{1,31}$` (2–32 characters), as required
+  by schema 2. Group names allow 1–32 characters with the same lowercase
+  letters, digits and underscores, starting with a letter.
+- Both use `module/manifest.CheckKey` / `CheckGroup`, the same rules as
   discovery. Repository roots, framework roots, core names, npm scopes and
   Go keywords are reserved. The `api` key and `platform` group remain allowed;
   `platform` cannot be a module key.
@@ -54,7 +54,11 @@ Extra positional arguments are refused with
   `--group is required: modules are organised in group directories`. This
   repository uses groups, so the flag is required here.
 
-Existing modules and groups come from `core/module.Directories`.
+Existing modules and groups come from the explicit
+`bootstrap.PublicationDirectories()` map supplied to `Generate`. The command
+does not rediscover source directories. Keys use the manifest's 2–32 character
+grammar; a group may have one character. The Node discovery export comes from
+the same `manifest.NameRules()` definition.
 The root `modules.lock.json` must already be valid, match the current Go module
 path and contain neither an installed nor a retired record for the new key.
 Generation preserves its source reference and existing records; it does not
@@ -75,17 +79,20 @@ The output is a neutral tenant Items example:
 - A complete, idempotent tenant migration in `database/migrations/tenant`.
 - Provider, Gate and workspace wiring, `permissions.go` and an explicit
   `<name>:permissions` install command in `console/`.
-- Descriptor catalogue metadata with version `0.1.0`, neutral vocabulary and
-  an explicit launcher declaration. Its default group is the selected group.
-  Flat modules stay at `modules/<name>` and have an empty lock group; their
-  metadata uses `custom`, or `extensions` when the module key is `custom`.
+- An embedded schema-2 `module.json` and a passive `module.New` descriptor.
+  The declaration includes its actual destination import path, version `0.1.0`,
+  Core range, versioned capabilities, scoped table ownership and standard pages.
+  Placement remains in the local lock entry. Flat modules stay at
+  `modules/<name>` and have an empty lock group.
 - A controller, typed props, routes, a React page and Vitest/axe tests.
 - An English and French catalogue in `resources/lang/{en,fr}.json` with
   `app_name`. The launcher, Licensing and Search use it, and
   `bootstrap/module_labels_test.go` requires it. Translate the French entry.
 - A real two-tenant HTTP feature test in `tests/feature/`.
-- `module.json`, exported from the newly compiled module's actual registrations
-  after generation and frontend configuration sync.
+- Typed contributions through the owning application's registrar: scoped
+  migrations, permission declarations, catalogues, commands and route callbacks.
+  The existing migration signature, columns and primary key remain executable
+  behavior; they are not inferred from manifest table names.
 
 It adds no production rows, no implicit administrator grants and no
 `facades.Orm()` access to tenant data. The sample page is read-only on purpose:
@@ -98,15 +105,18 @@ as an unvalidated HTTP endpoint.
    `<name>module.Module()` entry in the slice `Modules` returns. The edit is
    AST-based and refuses an already registered import or a clashing alias.
    See "Composition edits" below.
-2. `npm run modules:sync` then regenerates `tsconfig.json` paths and
-   `tygo.yaml`.
+2. `npm run modules:sync` then regenerates `tsconfig.json` paths, `tygo.yaml`
+   and, when supported by the app's sync script, `bootstrap/package_paths.generated.go`.
+   The descriptor and its exact declared `module.json` already exist at this point.
 3. A fresh `go run . artisan module:describe <name> --json` child process compiles
-   the updated application and exports the generated module. The current
-   process still holds its original registrations, so it cannot supply this
-   manifest. Standard output must contain exactly one strict manifest in an
-   array, with the requested key. Diagnostic standard error is kept separate.
+   the updated application and reads the generated module's declared manifest.
+   Standard output must contain exactly one strict schema-2 manifest in an array,
+   with the requested key and actual destination package identity. Its decoded
+   declaration must equal the staged declaration. Verification never replaces
+   the staged bytes with a new JSON encoding. Diagnostic standard error is kept
+   separate.
 4. `modules.lock.json` gains one `origin: "local"` record containing the
-   installed group and the version from the live manifest. Existing source,
+   installed group and the verified declared version. Existing source,
    module and retired records retain their values.
 
 The description command does not migrate or seed databases or start the HTTP
@@ -122,7 +132,7 @@ order of every other module stay as they were; the result is gofmt-formatted.
 
 | Function | Used by | Effect |
 | --- | --- | --- |
-| `AddComposition(source, importPath, key, requires)` | `make:module`, `module:add` | Imports `<key>module` and adds one `<key>module.Module()` line after the last descriptor of a required module, or at the end when it requires none. |
+| `AddComposition(source, importPath, key)` | `make:module`, `module:add` | Imports `<key>module` and appends one `<key>module.Module()` line, preserving the existing activation order. The registry determines capability dependency order. |
 | `RemoveComposition(source, importPath)` | `module:remove` | The inverse: deletes that import line and that descriptor line. |
 | `MoveComposition(source, oldPath, newPath)` | `module:move` | Rewrites the import path and keeps the alias and the descriptor line in place. |
 
@@ -135,9 +145,10 @@ composition file; refresh them with `UPDATE_GOLDEN=1` and review the diff.
 ## Safety
 
 - **Symlinks**: the generator refuses a symlink at `modules`, `bootstrap`,
-  `bootstrap/modules.go`, `tsconfig.json`, `tygo.yaml`, `modules.lock.json` or
-  the group path. A pre-existing generated `module.json`, including a symlink,
-  is refused before writing the manifest.
+  `bootstrap/modules.go`, `tsconfig.json`, `tygo.yaml`, `modules.lock.json`,
+  an existing `bootstrap/package_paths.generated.go`, or the group path.
+  The embedded manifest and owned sync outputs must remain regular files before
+  child compilation and after it returns.
 - **Provenance**: missing, malformed, duplicate-key or invalid lock data is
   rejected before generating files. Installed and retired keys are reserved.
 - **Lock**: it creates `modules/.starter-generator.lock` exclusively, so two
@@ -147,9 +158,10 @@ composition file; refresh them with `UPDATE_GOLDEN=1` and review the diff.
 - **Staging**: files are rendered into a temporary `modules/.module-stage-*`
   directory and moved into place in one rename.
 - **Rollback**: composition, sync, child compilation/export, manifest validation
-  and manifest or lock write failures restore `bootstrap/modules.go`,
+  and manifest or lock validation failures restore `bootstrap/modules.go`,
   `tsconfig.json`, `tygo.yaml` and `modules.lock.json` from backups, preserving
-  their original file permissions. The new module is removed, together with
+  their original file permissions. The optional generated package-path map is
+  restored when it existed and removed when it was absent before generation. The new module is removed, together with
   any group directory created for this run. Files are replaced by rename;
   cleanup errors are returned with the original failure.
 - **Interruption**: if the process is killed, nothing is deleted
@@ -171,9 +183,15 @@ The tests cover:
 
 - Deterministic golden hashes of every rendered file
   (`testdata/inventory.golden.json`). Files are rendered in a group; a flat
-  render differs only in the module import path and metadata default group.
-- Rendered metadata produces a valid manifest with its launcher, including
-  the flat `custom` key.
+  render differs only in the module import path.
+- The descriptor embeds the strict schema-2 declaration. Its title, translation
+  namespace and workspace launcher retain the generated identity, including the
+  flat `custom` key.
+- Generated plain-package sources compile against the actual Core graph; typed
+  contributions remain scoped to their owning app. These focused tests do not
+  supply missing providers or claim a complete composed-app boot.
+- Both generated migration callbacks preserve their concrete columns, primary
+  keys, signatures, error propagation and existing scoped idempotency.
 - Safe names, existing directories, group placement, symlinks and the lock.
 - Strict live output validation, local provenance and preservation of existing
   source records and file permissions. Unit tests inject a private description
@@ -182,7 +200,7 @@ The tests cover:
   newly created group only.
 - AST duplicate protection in `bootstrap/modules.go`.
 - Real CLI generation in a temporary copy of the configured app, followed by
-  strict checks of the live manifest and local lock record, `go build ./...`
+  strict checks of the declared manifest and local lock record, `go build ./...`
   and the generated two-tenant feature suite. No production database, session
   or storage is used.
 

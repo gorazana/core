@@ -3,7 +3,6 @@ import { t, useI18n } from '@core/lib/i18n'
 import routes from '@core/routes.generated'
 import { Glyph } from '@core/components/Glyph'
 import { Button } from '@core/components/Button'
-import { WelcomeChip } from '@core/components/Help'
 import { useEffect, useState } from 'react'
 
 export interface HomeHeaderProps {
@@ -51,7 +50,6 @@ export function HomeHeader({ realm, tenant, product, actorName, arranging, canAr
                 emphasis="ghost"
               />
             )}
-            <WelcomeChip />
             <Button
               href={routes.workspace.settings.show.url()}
               label={t('core.customise')}

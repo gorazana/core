@@ -1,7 +1,6 @@
 package testbench
 
 import (
-	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -10,62 +9,38 @@ import (
 	"testing"
 
 	"github.com/gorazana/core/internal/apppackages"
+	"github.com/gorazana/core/module/manifest"
 )
 
-func dependencyFixture(t *testing.T, key, group string, dependencies ...string) string {
-	t.Helper()
-	dir := t.TempDir()
-	manifest, err := json.Marshal(map[string]any{
-		"key": key, "defaultGroup": group, "package": "example.com/" + key,
-		"requires": map[string]any{"modules": dependencies},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	put(t, dir, "module.json", string(manifest))
-	put(t, dir, "module.go", "package "+key+"\n")
-	put(t, dir, "go.mod", "module example.com/"+key+"\n")
-	return dir
-}
-
-func TestBenchOrdersContractProviderWithoutNamedModuleDependency(t *testing.T) {
-	app := t.TempDir()
-	put(t, app, "go.mod", "module example.com/bench\n")
-	put(t, app, "bootstrap/modules.go", bare)
-	provider := dependencyFixture(t, "zauth", "identity")
-	consumer := dependencyFixture(t, "tenancy", "platform")
-	put(t, provider, "module.json", `{"key":"zauth","defaultGroup":"identity","provides":{"bindings":["security.landlord_accounts"]}}`)
-	put(t, consumer, "module.json", `{"key":"tenancy","defaultGroup":"platform","requires":{"modules":[],"bindings":["security.landlord_accounts"]}}`)
-	if err := addPackages(app, []string{consumer, provider}, func(*exec.Cmd) error { return nil }); err != nil {
+func TestBenchPreservesExplicitOrderWithCapabilityProvider(t *testing.T) {
+	app := benchApplicationFixture(t, "example.com/bench")
+	provider := benchSourceFixture(t, "zauth", []manifest.Capability{{Capability: "security.landlord_accounts", Version: manifest.APIVersion{Major: 1}}}, nil)
+	consumer := benchSourceFixture(t, "tenancy", nil, []manifest.Requirement{{Capability: "security.landlord_accounts", Range: "^1.0"}})
+	if err := addPackages(app, []string{consumer, provider}, benchExecutor(t, nil)); err != nil {
 		t.Fatal(err)
 	}
 	activations, err := apppackages.ReadComposition([]byte(get(t, app, "bootstrap/modules.go")))
-	if err != nil || len(activations) != 2 || activations[0].ImportPath != "example.com/zauth" || activations[1].ImportPath != "example.com/tenancy" {
-		t.Fatalf("contract provider order=%+v, %v", activations, err)
+	if err != nil || len(activations) != 2 || activations[0].ImportPath != "example.com/tenancy" || activations[1].ImportPath != "example.com/zauth" {
+		t.Fatalf("explicit descriptor order=%+v, %v", activations, err)
 	}
 }
 
-func TestAddPackagesOrdersCompactManifestDependencies(t *testing.T) {
-	app := t.TempDir()
-	put(t, app, "go.mod", "module example.com/bench\n")
-	put(t, app, "bootstrap/modules.go", bare)
-	access := dependencyFixture(t, "access", "identity")
-	tenancy := dependencyFixture(t, "tenancy", "platform", "access")
+func TestAddPackagesKeepsCommandOrderAndFlatPlacement(t *testing.T) {
+	app := benchApplicationFixture(t, "example.com/bench")
+	access := benchSourceFixture(t, "access", []manifest.Capability{{Capability: "access.fixture", Version: manifest.APIVersion{Major: 1}}}, nil)
+	tenancy := benchSourceFixture(t, "tenancy", nil, []manifest.Requirement{{Capability: "access.fixture", Range: "^1.0"}})
 	var edits []string
-	if err := addPackages(app, []string{tenancy, access}, func(cmd *exec.Cmd) error {
-		if effectiveEnv(cmd.Env, "GOWORK") != "off" {
-			t.Fatalf("add inherited a workspace: %q", cmd.Args)
-		}
+	if err := addPackages(app, []string{tenancy, access}, benchExecutor(t, func(cmd *exec.Cmd) error {
 		for _, arg := range cmd.Args {
 			if strings.HasPrefix(arg, "-require=") {
 				edits = append(edits, arg)
 			}
 		}
 		return nil
-	}); err != nil {
+	})); err != nil {
 		t.Fatal(err)
 	}
-	if want := []string{"-require=example.com/access@v0.0.0", "-require=example.com/tenancy@v0.0.0"}; !reflect.DeepEqual(edits, want) {
+	if want := []string{"-require=example.com/tenancy@v0.0.0", "-require=example.com/access@v0.0.0"}; !reflect.DeepEqual(edits, want) {
 		t.Fatalf("package edit order = %q, want %q", edits, want)
 	}
 	activations, err := apppackages.ReadComposition([]byte(get(t, app, "bootstrap/modules.go")))
@@ -76,74 +51,72 @@ func TestAddPackagesOrdersCompactManifestDependencies(t *testing.T) {
 	for _, activation := range activations {
 		paths = append(paths, activation.ImportPath)
 	}
-	if !reflect.DeepEqual(paths, []string{"example.com/access", "example.com/tenancy"}) {
-		t.Fatalf("descriptor dependency order = %q", paths)
+	if !reflect.DeepEqual(paths, []string{"example.com/tenancy", "example.com/access"}) {
+		t.Fatalf("explicit descriptor order = %q", paths)
 	}
 	for key, source := range map[string]string{"access": access, "tenancy": tenancy} {
-		group := map[string]string{"access": "identity", "tenancy": "platform"}[key]
-		if target, err := os.Readlink(filepath.Join(app, "modules", group, key)); err != nil || !sameDirectory(target, source) {
-			t.Fatalf("%s no longer uses its live checkout: %q, %v", key, target, err)
+		if target, err := os.Readlink(filepath.Join(app, "modules", key)); err != nil || !sameDirectory(target, source) {
+			t.Fatalf("%s no longer uses its live checkout at flat placement: %q, %v", key, target, err)
 		}
 	}
 }
 
-func TestAddPackagesUsesInstalledDependenciesAndRepairsTheirOrder(t *testing.T) {
-	app := t.TempDir()
-	put(t, app, "go.mod", "module example.com/bench\n")
-	access := dependencyFixture(t, "access", "identity")
-	tenancy := dependencyFixture(t, "tenancy", "platform", "access")
-	source := []byte(bare)
-	for _, dir := range []string{tenancy, access} {
-		p, err := readPackage(dir)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := linkPackage(app, p); err != nil {
-			t.Fatal(err)
-		}
-		source, err = register(source, p.mod, p.Key, p.name)
-		if err != nil {
-			t.Fatal(err)
-		}
-	}
-	put(t, app, "bootstrap/modules.go", string(source))
-	if err := addPackages(app, []string{tenancy}, func(*exec.Cmd) error { return nil }); err != nil {
+func TestAddPackagesRetainsActiveOrderWhenRelinkingConsumer(t *testing.T) {
+	app := benchApplicationFixture(t, "example.com/bench")
+	access := benchSourceFixture(t, "access", []manifest.Capability{{Capability: "access.fixture", Version: manifest.APIVersion{Major: 1}}}, nil)
+	tenancy := benchSourceFixture(t, "tenancy", nil, []manifest.Requirement{{Capability: "access.fixture", Range: "^1.0"}})
+	benchInstallFixture(t, app, tenancy, "platform")
+	benchInstallFixture(t, app, access, "identity")
+	if err := addPackages(app, []string{tenancy}, benchExecutor(t, nil)); err != nil {
 		t.Fatal(err)
 	}
 	activations, err := apppackages.ReadComposition([]byte(get(t, app, "bootstrap/modules.go")))
-	if err != nil || len(activations) != 2 || activations[0].ImportPath != "example.com/access" || activations[1].ImportPath != "example.com/tenancy" {
-		t.Fatalf("installed dependency order = %#v, %v", activations, err)
+	if err != nil || len(activations) != 2 || activations[0].ImportPath != "example.com/tenancy" || activations[1].ImportPath != "example.com/access" {
+		t.Fatalf("active descriptor order = %#v, %v", activations, err)
+	}
+	for group, key := range map[string]string{"platform": "tenancy", "identity": "access"} {
+		if _, err := os.Lstat(filepath.Join(app, "modules", group, key)); err != nil {
+			t.Fatalf("active placement %s/%s was lost: %v", group, key, err)
+		}
 	}
 }
 
-func TestAddPackagesRejectsDependencyErrorsBeforeChanges(t *testing.T) {
+func TestAddPackagesRejectsCapabilityAndIdentityErrorsBeforeChanges(t *testing.T) {
 	for _, scenario := range []string{"missing", "cycle", "duplicate key", "group collision"} {
 		t.Run(scenario, func(t *testing.T) {
-			app := t.TempDir()
-			put(t, app, "go.mod", "module example.com/bench\n")
-			put(t, app, "bootstrap/modules.go", bare)
+			app := benchApplicationFixture(t, "example.com/bench")
 			var dirs []string
 			switch scenario {
 			case "missing":
-				dirs = []string{dependencyFixture(t, "tenancy", "platform", "access")}
+				dirs = []string{benchSourceFixture(t, "tenancy", nil, []manifest.Requirement{{Capability: "access.fixture", Range: "^1.0"}})}
 			case "cycle":
-				dirs = []string{dependencyFixture(t, "access", "identity", "tenancy"), dependencyFixture(t, "tenancy", "platform", "access")}
+				dirs = []string{
+					benchSourceFixture(t, "access", []manifest.Capability{{Capability: "access.fixture", Version: manifest.APIVersion{Major: 1}}}, []manifest.Requirement{{Capability: "tenancy.fixture", Range: "^1.0"}}),
+					benchSourceFixture(t, "tenancy", []manifest.Capability{{Capability: "tenancy.fixture", Version: manifest.APIVersion{Major: 1}}}, []manifest.Requirement{{Capability: "access.fixture", Range: "^1.0"}}),
+				}
 			case "duplicate key":
-				dirs = []string{dependencyFixture(t, "access", "identity"), dependencyFixture(t, "access", "identity")}
+				dirs = []string{benchSourceFixture(t, "access", nil, nil), benchSourceFixture(t, "access", nil, nil)}
 			case "group collision":
-				dirs = []string{dependencyFixture(t, "access", "identity"), dependencyFixture(t, "identity", "platform")}
+				installed := benchSourceFixture(t, "access", nil, nil)
+				benchInstallFixture(t, app, installed, "identity")
+				dirs = []string{benchSourceFixture(t, "identity", nil, nil)}
 			}
-			err := addPackages(app, dirs, func(cmd *exec.Cmd) error {
-				t.Fatalf("invalid selection executed %q", cmd.Args)
+			beforeModules, beforeMod, beforeLock := get(t, app, "bootstrap/modules.go"), get(t, app, "go.mod"), get(t, app, "modules.lock.json")
+			err := addPackages(app, dirs, benchExecutor(t, func(cmd *exec.Cmd) error {
+				t.Fatalf("invalid selection executed mutating command %q", cmd.Args)
 				return nil
-			})
+			}))
 			if err == nil {
 				t.Fatal("accepted invalid package selection")
 			}
-			if get(t, app, "bootstrap/modules.go") != bare || get(t, app, "go.mod") != "module example.com/bench\n" {
+			if get(t, app, "bootstrap/modules.go") != beforeModules || get(t, app, "go.mod") != beforeMod || get(t, app, "modules.lock.json") != beforeLock {
 				t.Fatal("invalid selection changed the application")
 			}
-			if _, err := os.Lstat(filepath.Join(app, "modules")); !os.IsNotExist(err) {
+			if scenario == "group collision" {
+				if _, err := os.Lstat(filepath.Join(app, "modules/identity/access")); err != nil {
+					t.Fatal("invalid selection damaged existing grouped checkout")
+				}
+			} else if _, err := os.Lstat(filepath.Join(app, "modules")); !os.IsNotExist(err) {
 				t.Fatal("invalid selection linked packages")
 			}
 		})

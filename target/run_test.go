@@ -20,6 +20,7 @@ import (
 	framework "github.com/goravel/framework/foundation"
 	"github.com/gorazana/core/contracts"
 	"github.com/gorazana/core/http/server"
+	"github.com/gorazana/core/module"
 )
 
 func TestRunRejectsCanceledContextBeforeStarting(t *testing.T) {
@@ -64,7 +65,7 @@ func TestJobPortResolutionFailsClosed(t *testing.T) {
 		"HTTP signature":            {value: newFixtureWorker(HTTPRunner)},
 	} {
 		t.Run(name, func(t *testing.T) {
-			app := &portApplication{ctx: context.Background(), value: fixture.value, err: fixture.err}
+			app := configuredPortApplication(t, context.Background(), fixture.value, fixture.err)
 			runners, err := JobRunners(app)
 			if fixture.absent {
 				if err != nil || len(runners) != 0 {
@@ -88,7 +89,7 @@ func TestJobPortDoesNotStartAfterCancellationOrShutdown(t *testing.T) {
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
 			worker := newFixtureWorker("fixture:jobs")
-			runners, err := JobRunners(&portApplication{ctx: ctx, value: worker})
+			runners, err := JobRunners(configuredPortApplication(t, ctx, worker, nil))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -159,21 +160,32 @@ func runFrameworkFixture(t *testing.T, scenario string) {
 		provider.runners = nil
 		jobs.runErr = wantStartError
 	}
-	options := Options{Name: "fixture", Mode: Local}
+	options := Options{Name: "fixture", Mode: "local"}
+	r := fixtureRegistry()
+	if err := options.Validate(r); err != nil {
+		t.Fatal(err)
+	}
 	app = framework.Setup().
 		WithConfig(func() {
-			if err := options.ApplyConfiguration(cfg); err != nil {
+			if err := options.ApplyConfiguration(app); err != nil {
 				panic(err)
 			}
 		}).
-		WithProviders(func() []foundation.ServiceProvider { return []foundation.ServiceProvider{provider} }).
+		WithProviders(func() []foundation.ServiceProvider {
+			module.Bind(app, r)
+			return append(r.Providers(cfg), provider)
+		}).
 		WithRunners(func() []foundation.Runner {
 			runners, err := JobRunners(app)
 			if err != nil {
 				panic(err)
 			}
 			return runners
-		}).Create()
+		}).WithCallback(func() {
+		if err := r.Finalize(); err != nil {
+			panic(err)
+		}
+	}).Create()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	done := make(chan error, 1)
@@ -291,17 +303,77 @@ func (w *contextFixtureWorker) RunContext(ctx context.Context) error {
 }
 
 type portApplication struct {
-	foundation.Application
-	ctx   context.Context
-	cfg   config.Config
-	value any
-	err   error
+	*targetApplication
+	ctx            context.Context
+	cfg            config.Config
+	value          any
+	err            error
+	jobResolutions int
 }
 
-func (a *portApplication) Make(any) (any, error)     { return a.value, a.err }
+func (a *portApplication) Make(key any) (any, error) {
+	if key == contracts.JobRunnerBinding {
+		a.jobResolutions++
+		return a.value, a.err
+	}
+	if a.targetApplication == nil {
+		return nil, errors.New("application has no module or target state")
+	}
+	return a.targetApplication.Make(key)
+}
 func (a *portApplication) Context() context.Context  { return a.ctx }
 func (a *portApplication) MakeConfig() config.Config { return a.cfg }
 
 type quietLog struct{ log.Log }
 
 func (*quietLog) Errorf(string, ...any) {}
+
+func configuredPortApplication(t *testing.T, ctx context.Context, value any, failure error) *portApplication {
+	t.Helper()
+	cfg := testConfig(t)
+	app := &portApplication{
+		targetApplication: &targetApplication{cfg: cfg, instances: map[any]any{}, cached: map[any]any{}},
+		ctx:               ctx, cfg: cfg, value: value, err: failure,
+	}
+	r := fixtureRegistry()
+	module.Bind(app, r)
+	if err := validatedOptions(t, r, Options{Name: "fixture", Mode: "local"}).ApplyConfiguration(app); err != nil {
+		t.Fatal(err)
+	}
+	return app
+}
+
+func TestJobRunnersRequireBackgroundCapability(t *testing.T) {
+	app := configuredPortApplication(t, context.Background(), newFixtureWorker("fixture:jobs"), nil)
+	r := module.NewRegistry(coreModule(), targetModule("fixture", `[{"name":"foreground","capabilities":["app.embedded"]}]`))
+	module.Bind(app, r)
+	if err := validatedOptions(t, r, Options{Name: "fixture", Mode: "foreground"}).ApplyConfiguration(app); err != nil {
+		t.Fatal(err)
+	}
+	runners, err := JobRunners(app)
+	if err != nil || len(runners) != 0 || app.jobResolutions != 0 {
+		t.Fatalf("foreground target resolved background services: %v, %v, resolutions=%d", runners, err, app.jobResolutions)
+	}
+}
+
+type runProbeApplication struct {
+	*portApplication
+	starts int
+	cancel context.CancelFunc
+}
+
+func (a *runProbeApplication) Start()        { a.starts++; a.cancel() }
+func (*runProbeApplication) Shutdown() error { return nil }
+
+func TestRunRejectsUnboundTargetStateBeforeStarting(t *testing.T) {
+	cfg := testConfig(t)
+	cfg.Add("target.name", "fixture")
+	cfg.Add("target.mode", "local")
+	cfg.Add("app.disabled_runners", []string{HTTPRunner})
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	app := &runProbeApplication{portApplication: &portApplication{cfg: cfg, ctx: context.Background()}, cancel: cancel}
+	if err := Run(ctx, app); err == nil || app.starts != 0 {
+		t.Fatalf("configuration without accepted target state started runtime: %v, starts=%d", err, app.starts)
+	}
+}

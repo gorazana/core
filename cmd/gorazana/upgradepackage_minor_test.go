@@ -33,7 +33,7 @@ func TestUpgradePackageReleaseStopsBeforeLaterRulesAndCanRetry(t *testing.T) {
 	dir := upgradePackageVerificationFixture(t)
 	file := filepath.Join(dir, "migration.go")
 	writeReleaseTestFile(t, file, "package inventory\nimport (h \"github.com/gorazana/core/http\"; \"github.com/gorazana/core/contracts\")\nfunc id(ctx any) string { return h.CorrelationID(ctx) }\nvar _ = contracts.WithLocale\n")
-	err := migratePackageRelease(dir, "v0.8.0", packageReleaseRules())
+	err := migratePackageRelease(dir, "v0.8.0", "", packageReleaseRules())
 	if err == nil || !strings.Contains(err.Error(), "v0.7.0") || !strings.Contains(err.Error(), "undefined: BrokenAPI") {
 		t.Fatalf("first failure: %v", err)
 	}
@@ -50,7 +50,7 @@ func TestUpgradePackageReleaseStopsBeforeLaterRulesAndCanRetry(t *testing.T) {
 		t.Fatalf("safe edits not retained:\n%s", got)
 	}
 	t.Setenv("GORAZANA_UPGRADE_TOOL_MODE", "success")
-	err = migratePackageRelease(dir, "v0.8.0", packageReleaseRules())
+	err = migratePackageRelease(dir, "v0.8.0", "", packageReleaseRules())
 	if err == nil || !strings.Contains(err.Error(), "migration.go:") || !strings.Contains(err.Error(), "upgrade-v0.8.0.md#locale") {
 		t.Fatalf("retry missed manual diagnostic: %v", err)
 	}
@@ -66,7 +66,7 @@ func TestUpgradePackageCurrentTargetRetriesRewriteAndVerification(t *testing.T) 
 	mod := strings.ReplaceAll(readReleaseTestFile(t, dir, "go.mod"), "v0.6.0", "v0.7.0")
 	writeReleaseTestFile(t, filepath.Join(dir, "go.mod"), mod)
 	writeReleaseTestFile(t, filepath.Join(dir, "migration.go"), "package inventory\nimport \"github.com/gorazana/core/http\"\nfunc id(ctx any) string { return http.CorrelationID(ctx) }\n")
-	if err := migratePackageRelease(dir, "v0.7.0", packageReleaseRules()); err != nil {
+	if err := migratePackageRelease(dir, "v0.7.0", "", packageReleaseRules()); err != nil {
 		t.Fatal(err)
 	}
 	if got := readReleaseTestFile(t, dir, "migration.go"); !strings.Contains(got, "scope.From(ctx).Correlation") {
@@ -85,7 +85,7 @@ func TestUpgradePackageReleaseStagesReachExactPatchAndDisableWorkspace(t *testin
 	t.Setenv("GOWORK", filepath.Join(t.TempDir(), "unexpected.work"))
 	dir := upgradePackageVerificationFixture(t)
 	writeReleaseTestFile(t, filepath.Join(dir, "go.mod"), readReleaseTestFile(t, dir, "go.mod")+"\nreplace example.org/unrelated => ../unrelated\n")
-	if err := migratePackageRelease(dir, "v0.8.2", packageReleaseRules()); err != nil {
+	if err := migratePackageRelease(dir, "v0.8.2", "", packageReleaseRules()); err != nil {
 		t.Fatal(err)
 	}
 	want := "v0.7.0 build\nv0.7.0 vet\nv0.7.0 test\nv0.8.0 build\nv0.8.0 vet\nv0.8.0 test\nv0.8.2 build\nv0.8.2 vet\nv0.8.2 test\n"
@@ -103,7 +103,7 @@ func TestUpgradePackageReleaseRejectsCoreOverridesBeforeWriting(t *testing.T) {
 			dir := upgradePackageVerificationFixture(t)
 			before := readReleaseTestFile(t, dir, "go.mod") + "\n" + replacement + "\n"
 			writeReleaseTestFile(t, filepath.Join(dir, "go.mod"), before)
-			err := migratePackageRelease(dir, "v0.7.0", packageReleaseRules())
+			err := migratePackageRelease(dir, "v0.7.0", "", packageReleaseRules())
 			if err == nil || !strings.Contains(err.Error(), "replace") {
 				t.Fatalf("override accepted: %v", err)
 			}
@@ -118,7 +118,7 @@ func TestUpgradePackageReleaseRetainsRetryPinWhenGoSelectsNewerCore(t *testing.T
 	packageReleaseTool(t)
 	t.Setenv("GORAZANA_UPGRADE_TOOL_MODE", "advance")
 	dir := upgradePackageVerificationFixture(t)
-	err := migratePackageRelease(dir, "v0.8.0", packageReleaseRules())
+	err := migratePackageRelease(dir, "v0.8.0", "", packageReleaseRules())
 	if err == nil || !strings.Contains(err.Error(), "selected core v0.8.0 instead of v0.7.0") {
 		t.Fatalf("wrong release accepted: %v", err)
 	}
@@ -153,7 +153,7 @@ func TestUpgradePackageReleaseRefusesAlternateModuleFromEffectiveGoFlags(t *test
 			} else {
 				writeReleaseTestFile(t, preference, "GOFLAGS=-modfile=alternate.mod\n")
 			}
-			err := migratePackageRelease(dir, "v0.7.0", packageReleaseRules())
+			err := migratePackageRelease(dir, "v0.7.0", "", packageReleaseRules())
 			if err == nil || !strings.Contains(err.Error(), "-modfile") || !strings.Contains(err.Error(), "remove") {
 				t.Fatalf("alternate module was not refused: %v", err)
 			}
@@ -179,7 +179,7 @@ func TestUpgradePackageReleasePinsSafeEffectiveFlags(t *testing.T) {
 			}
 			t.Setenv("GORAZANA_UPGRADE_EXPECT_GOFLAGS", want)
 			dir := upgradePackageVerificationFixture(t)
-			if err := migratePackageRelease(dir, "v0.7.0", packageReleaseRules()); err != nil {
+			if err := migratePackageRelease(dir, "v0.7.0", "", packageReleaseRules()); err != nil {
 				t.Fatalf("safe flags were lost or reloaded after checking: %v", err)
 			}
 			if os.Getenv("GOFLAGS") != "" {
@@ -196,7 +196,7 @@ func TestUpgradePackageReleaseCancellationBeforeWrites(t *testing.T) {
 	cancel()
 	clioutput.Configure(&clioutput.Settings{Context: ctx})
 	defer clioutput.Configure(nil)
-	err := migratePackageRelease(dir, "v0.7.0", packageReleaseRules())
+	err := migratePackageRelease(dir, "v0.7.0", "", packageReleaseRules())
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("cancellation lost: %v", err)
 	}
@@ -214,7 +214,7 @@ func TestUpgradePackageReleaseVerificationOutput(t *testing.T) {
 			var out, diagnostic bytes.Buffer
 			clioutput.Configure(&clioutput.Settings{Out: &out, Err: &diagnostic, NoColor: true, Verbosity: verbosity})
 			defer clioutput.Configure(nil)
-			err := migratePackageRelease(dir, "v0.7.0", packageReleaseRules())
+			err := migratePackageRelease(dir, "v0.7.0", "", packageReleaseRules())
 			if err == nil || !strings.Contains(err.Error()+diagnostic.String(), "undefined: BrokenAPI") {
 				t.Fatalf("compiler detail lost: %v %s", err, &diagnostic)
 			}

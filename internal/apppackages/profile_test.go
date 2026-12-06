@@ -43,7 +43,8 @@ func TestPinnedProfileInstallation(t *testing.T) {
 				pkg.Version = version
 				f.available[path] = pkg
 				m := testPackageManifest(key, "platform", deps...)
-				m.Core = "^0.7"
+				m.Package = path
+				m.Core = "^0.8"
 				m.Version = strings.TrimPrefix(version, "v")
 				raw, err := json.Marshal(m)
 				if err != nil {

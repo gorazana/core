@@ -17,9 +17,9 @@ import (
 	"strings"
 	"text/template"
 
-	"github.com/gorazana/core/console/moduletools/catalogue"
 	"github.com/gorazana/core/internal/modulelayout"
 	"github.com/gorazana/core/internal/packageownership"
+	"github.com/gorazana/core/module/manifest"
 	gomodule "golang.org/x/mod/module"
 )
 
@@ -35,8 +35,8 @@ type targetFile struct {
 // Real applications and the development testbench use the same renderer and
 // ownership checks. No package hook or template function executes commands.
 type TargetPackage struct {
-	Key, Dir, Kind string
-	Target         catalogue.Target
+	Dir      string
+	Manifest manifest.Manifest
 }
 
 var targetNameChars = regexp.MustCompile(`[^A-Za-z0-9_.-]`)
@@ -51,11 +51,14 @@ func (b *targetBuffer) Write(p []byte) (int, error) {
 }
 
 func renderTarget(pkg TargetPackage, appModule string) ([]targetFile, error) {
-	if err := catalogue.ValidateTarget(pkg.Kind, pkg.Target); err != nil {
+	if err := manifest.Validate(pkg.Manifest); err != nil {
 		return nil, err
 	}
 	if err := gomodule.CheckImportPath(appModule); err != nil {
 		return nil, fmt.Errorf("target app module: %w", err)
+	}
+	if pkg.Manifest.Target == nil {
+		return nil, nil
 	}
 	// A readable normalization alone is not an identity: foo/bar and foo.bar
 	// would share native settings, keys and databases. Retain a digest of the
@@ -70,11 +73,11 @@ func renderTarget(pkg TargetPackage, appModule string) ([]targetFile, error) {
 		AppName:   targetNameChars.ReplaceAllString(path.Base(appModule), "-"),
 		AppID:     fmt.Sprintf("%s-%x", appIDPrefix, appIDHash[:10]),
 	}
-	files := make([]targetFile, 0, len(pkg.Target.Files))
-	for _, spec := range pkg.Target.Files {
+	files := make([]targetFile, 0, len(pkg.Manifest.Target.Files))
+	for _, spec := range pkg.Manifest.Target.Files {
 		f, err := filesOpenRegular(filepath.Join(pkg.Dir, filepath.FromSlash(spec.Source)))
 		if err != nil {
-			return nil, fmt.Errorf("target %s source: %w", pkg.Key, err)
+			return nil, fmt.Errorf("target %s source: %w", pkg.Manifest.Key, err)
 		}
 		raw, readErr := io.ReadAll(io.LimitReader(f, maxTargetFile+1))
 		if err := errors.Join(readErr, f.Close()); err != nil {
@@ -107,7 +110,7 @@ func targetHash(raw []byte) string { return fmt.Sprintf("sha256:%x", sha256.Sum2
 
 func checkTargetFiles(root string, owned map[string]string) error {
 	for _, name := range slices.Sorted(maps.Keys(owned)) {
-		if err := modulelayout.ValidateTargetDestination(name); err != nil {
+		if err := manifest.CheckTargetDestination(name); err != nil {
 			return err
 		}
 		if !packageownership.ValidHash(owned[name]) {
@@ -148,19 +151,19 @@ func prepareTargets(root, appModule string, owned map[string]map[string]string, 
 	plans := map[string][]targetFile{}
 	planned := map[string]string{}
 	for _, pkg := range packages {
-		if err := modulelayout.ValidateKey(pkg.Key); err != nil {
+		if err := manifest.CheckKey(pkg.Manifest.Key); err != nil {
 			return nil, err
 		}
-		if _, duplicate := plans[pkg.Key]; duplicate {
-			return nil, fmt.Errorf("repeated target package %s", pkg.Key)
+		if _, duplicate := plans[pkg.Manifest.Key]; duplicate {
+			return nil, fmt.Errorf("repeated target package %s", pkg.Manifest.Key)
 		}
 		files, err := renderTarget(pkg, appModule)
 		if err != nil {
-			return nil, fmt.Errorf("target %s: %w", pkg.Key, err)
+			return nil, fmt.Errorf("target %s: %w", pkg.Manifest.Key, err)
 		}
 		for _, file := range files {
 			for name, owner := range owners {
-				if modulelayout.TargetPathsOverlap(name, file.name) && (owner != pkg.Key || name != file.name) {
+				if modulelayout.TargetPathsOverlap(name, file.name) && (owner != pkg.Manifest.Key || name != file.name) {
 					return nil, fmt.Errorf("target %s conflicts with %s owned by %s", file.name, name, owner)
 				}
 			}
@@ -169,16 +172,16 @@ func prepareTargets(root, appModule string, owned map[string]map[string]string, 
 					return nil, fmt.Errorf("target %s conflicts with %s planned by %s", file.name, name, owner)
 				}
 			}
-			planned[file.name] = pkg.Key
+			planned[file.name] = pkg.Manifest.Key
 			info, err := filesPathInfo(filepath.Join(root, filepath.FromSlash(file.name)))
 			if err != nil {
 				return nil, err
 			}
-			if _, ours := owned[pkg.Key][file.name]; info != nil && !ours {
+			if _, ours := owned[pkg.Manifest.Key][file.name]; info != nil && !ours {
 				return nil, fmt.Errorf("target %s already exists without package ownership; its file was preserved", file.name)
 			}
 		}
-		plans[pkg.Key] = files
+		plans[pkg.Manifest.Key] = files
 	}
 	if err := checkTargetReferences(root, appModule, owned, plans); err != nil {
 		return nil, err
@@ -274,7 +277,7 @@ func PublishBenchTargets(root, appModule string, packages []TargetPackage) (fini
 		}
 	}
 	for key := range owned {
-		if err := modulelayout.ValidateKey(key); err != nil {
+		if err := manifest.CheckKey(key); err != nil {
 			return nil, err
 		}
 	}
@@ -317,12 +320,12 @@ func PublishBenchTargets(root, appModule string, packages []TargetPackage) (fini
 		return nil, err
 	}
 	for _, pkg := range packages {
-		owned[pkg.Key], err = applyTargetFiles(root, tx, owned[pkg.Key], plans[pkg.Key])
+		owned[pkg.Manifest.Key], err = applyTargetFiles(root, tx, owned[pkg.Manifest.Key], plans[pkg.Manifest.Key])
 		if err != nil {
 			return nil, err
 		}
-		if len(owned[pkg.Key]) == 0 {
-			delete(owned, pkg.Key)
+		if len(owned[pkg.Manifest.Key]) == 0 {
+			delete(owned, pkg.Manifest.Key)
 		}
 	}
 	if err = writeJSON(root, benchTargetsPath, owned); err != nil {

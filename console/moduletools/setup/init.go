@@ -152,7 +152,7 @@ func NextSteps() []string {
 		"Regenerate the placeholder identity in your colours (python3 core/resources/brand/styles/scripts/generate-identity.py core/resources/brand/identity) or add your own files with the same names.",
 		"Replace role icons in core/resources/brand/icons with artwork that fits your business (keep the file names).",
 		"In .env (created before starter:init with key:generate), set APP_URL, TENANT_LANDLORD_DOMAINS, the mail sender and the seed administrator (AUTH_SEED_*).",
-		"Run npm ci, npm run types (needs tygo: go install github.com/gzuidhof/tygo@v0.2.21) and npm run build, then go run . artisan migrate, go run . artisan db:seed and go run . artisan tenant:migrate --all.",
+		"Run npm ci, npm run types (needs tygo: go install github.com/gzuidhof/tygo@v0.2.21) and npm run build, then go run . artisan migrate, go run . artisan modules:apply, go run . artisan db:seed and go run . artisan tenant:migrate --all.",
 	}
 }
 

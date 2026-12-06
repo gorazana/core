@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gorazana/core/internal/corepublication"
+	"io"
 )
 
 func TestAddCoreCompatibilityBeforePublication(t *testing.T) {
@@ -55,7 +55,7 @@ func TestAddCoreCompatibilityBeforePublication(t *testing.T) {
 		return err
 	}
 	err = Add(options, []string{path})
-	for _, msg := range []string{"inventory", "^0.6", "v0.1.0", "install a compatible release"} {
+	for _, msg := range []string{"inventory", "^0.6", "0.8.0", "core.module.incompatible_core"} {
 		if err == nil || !strings.Contains(err.Error(), msg) {
 			t.Fatalf("compatibility error: %v", err)
 		}
@@ -74,17 +74,11 @@ func TestPackagePreflightUsesPublishedLocalCoreAfterMVS(t *testing.T) {
 		t.Fatal(err)
 	}
 	pkg.Manifest.Core = "^0.6"
-	lock := f.lock()
-	lock.Publication = corepublication.Baseline{Version: "v0.6.0"}
-	raw, err := json.Marshal(lock)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err = os.WriteFile(filepath.Join(f.app, "modules.lock.json"), raw, 0644); err != nil {
-		t.Fatal(err)
-	}
+	selectedCore := f.selected[corePath]
+	writeTestFile(t, selectedCore.Dir, "providers/module.json", `{"schema":2,"key":"core","package":"github.com/gorazana/core","version":"0.6.0","core":"^0.6","title":"Core","summary":"Selected replacement"}`)
+
 	file := filepath.Join(f.app, "go.mod")
-	raw, err = os.ReadFile(file)
+	raw, err := os.ReadFile(file)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -95,7 +89,7 @@ func TestPackagePreflightUsesPublishedLocalCoreAfterMVS(t *testing.T) {
 	core := f.selected[corePath]
 	core.Version = "v0.5.0"
 	core.Replace = &goModule{Path: "../candidate", Dir: core.Dir}
-	if err = preflightPackages(f.app, core, map[string]Package{"inventory": pkg}); err != nil {
-		t.Fatalf("MVS nominal version hid the published replacement version: %v", err)
+	if err = preflightPackages(f.app, core, map[string]Package{"inventory": pkg}, io.Discard); err != nil {
+		t.Fatalf("MVS nominal version hid the selected descriptor version: %v", err)
 	}
 }

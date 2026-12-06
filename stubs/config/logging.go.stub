@@ -31,7 +31,11 @@ func init() {
 		// enrolment secrets, flashed old input, tenant records, locale
 		// override maps and permission memos.
 		"context": map[string]any{
-			"exclude": logContextExclusions(nil),
+			"exclude": []string{
+				"github.com/gorazana/core/http.formKey",
+				"github.com/gorazana/core/authz/permissionset.contextKey",
+				"github.com/gorazana/core/database.failuresKey",
+			},
 		},
 
 		"channels": map[string]any{
@@ -56,22 +60,4 @@ func init() {
 			},
 		},
 	})
-}
-
-// ConfigureLogContext runs before providers create their log handlers. Rebuild
-// the list on every application refresh so removed modules leave no stale keys.
-func ConfigureLogContext(moduleKeys []string) {
-	facades.Config().Add("logging.context.exclude", logContextExclusions(moduleKeys))
-}
-
-func logContextExclusions(moduleKeys []string) []any {
-	keys := []any{
-		"github.com/gorazana/core/http.formKey",
-		"github.com/gorazana/core/authz/permissionset.contextKey",
-		"github.com/gorazana/core/database.failuresKey",
-	}
-	for _, key := range moduleKeys {
-		keys = append(keys, key)
-	}
-	return keys
 }

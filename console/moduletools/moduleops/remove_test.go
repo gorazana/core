@@ -16,7 +16,7 @@ import (
 )
 
 func removeDeps(root string, tools *fakeTools) RemoveDeps {
-	return RemoveDeps{Root: root, Live: liveFixture, Tools: tools}
+	return RemoveDeps{Root: root, Tools: tools, ForgetApplied: func(context.Context, []string) error { return nil }}
 }
 
 func TestRemovePlanChangesNothing(t *testing.T) {
@@ -43,8 +43,8 @@ func TestRemoveRefusals(t *testing.T) {
 		options RemoveOptions
 		want    string
 	}{
-		"base module":         {RemoveOptions{Key: "access", Apply: true, Data: KeepData}, "base module"},
-		"dependents":          {RemoveOptions{Key: "ledger", Apply: true, Data: KeepData}, "required by journal"},
+		"base module":         {RemoveOptions{Key: "access", Apply: true, Data: KeepData}, "protected"},
+		"dependents":          {RemoveOptions{Key: "ledger", Apply: true, Data: KeepData}, "journal"},
 		"no data choice":      {RemoveOptions{Key: "journal", Apply: true}, "--keep-data"},
 		"not installed":       {RemoveOptions{Key: "payroll", Apply: true, Data: KeepData}, "not installed"},
 		"unknown data choice": {RemoveOptions{Key: "journal", Apply: true, Data: "maybe"}, "unknown data choice"},
@@ -63,7 +63,9 @@ func TestRemoveRefusals(t *testing.T) {
 }
 
 func TestRemoveKeepsDataAndRecordsEveryName(t *testing.T) {
-	root := newProduct(t, productPath, fixtureModules...)
+	modules := slices.Clone(fixtureModules)
+	modules[1].installation = []string{"platform_ledger_rates"}
+	root := newProduct(t, productPath, modules...)
 	writeFile(t, root, ".env", []byte("LEDGER_CURRENCY=GBP\n"))
 	tools := &fakeTools{}
 	report, err := Remove(context.Background(), removeDeps(root, tools), RemoveOptions{Key: "ledger", Cascade: true, Data: KeepData, Apply: true, Today: "2027-02-01"})
@@ -74,7 +76,7 @@ func TestRemoveKeepsDataAndRecordsEveryName(t *testing.T) {
 		t.Fatalf("removal order = %v (dependents first)", report.Modules)
 	}
 	warnings := strings.Join(report.Warnings, "\n")
-	if !strings.Contains(warnings, "notes will degrade") || !strings.Contains(warnings, ".env still sets LEDGER_CURRENCY") {
+	if !strings.Contains(warnings, "notes: removed module ledger provides its optional capability") || !strings.Contains(warnings, ".env still sets LEDGER_CURRENCY") {
 		t.Fatalf("warnings = %v", report.Warnings)
 	}
 	if !slices.Equal(tools.calls, []string{"types", "verify "}) {
@@ -99,7 +101,7 @@ func TestRemoveKeepsDataAndRecordsEveryName(t *testing.T) {
 	}
 	ledger := lock.Retired["ledger"]
 	if ledger.RemovedAt != "2027-02-01" || !slices.Equal(ledger.Tables.Tenant, []string{"ledger_accounts", "ledger_entries"}) ||
-		!slices.Equal(ledger.Tables.Landlord, []string{"platform_ledger_rates"}) || !slices.Equal(ledger.Migrations.Tenant, []string{"20270101000000_create_ledger_tables"}) ||
+		!slices.Equal(ledger.Tables.Installation, []string{"platform_ledger_rates"}) || !slices.Equal(ledger.Migrations.Tenant, []string{"20270101000000_create_ledger_tables"}) ||
 		!slices.Equal(ledger.Names, []string{"ledger", "ledger.entries.view", "notify.ledger_closed"}) {
 		t.Fatalf("ledger retired record = %+v", ledger)
 	}
@@ -107,7 +109,7 @@ func TestRemoveKeepsDataAndRecordsEveryName(t *testing.T) {
 		t.Fatalf("journal retired record = %+v", lock.Retired["journal"])
 	}
 	registry, _ := os.ReadFile(filepath.Join(root, "bootstrap/retired.go"))
-	if !strings.Contains(string(registry), `"notify.ledger_closed"`) || !strings.Contains(string(registry), `"journal_pages"`) {
+	if strings.Contains(string(registry), `"notify.ledger_closed"`) || !strings.Contains(string(registry), `"journal_pages"`) {
 		t.Fatalf("retired registry:\n%s", registry)
 	}
 	entries, _ := os.ReadDir(filepath.Join(root, "modules"))
@@ -411,5 +413,29 @@ func TestRemoveDropsTheRemovedModulesProfileWords(t *testing.T) {
 	}
 	if words["journal.labels.note"]["en"] != "My memo | My memos" || words["ledger.labels.entry"]["en"] != "Line | Lines" {
 		t.Fatalf("the developer's word or another module's word was dropped: %+v", words)
+	}
+}
+
+func TestRemoveForgetsAppliedVersionsOnlyAfterVerification(t *testing.T) {
+	for _, fail := range []bool{false, true} {
+		root := newProduct(t, productPath, fixtureModules...)
+		tools := &fakeTools{failVerify: fail}
+		deps := removeDeps(root, tools)
+		var forgotten []string
+		deps.ForgetApplied = func(_ context.Context, keys []string) error {
+			if len(tools.calls) == 0 || tools.calls[len(tools.calls)-1] != "verify " {
+				t.Fatalf("forgot before verification: %v", tools.calls)
+			}
+			forgotten = slices.Clone(keys)
+			return nil
+		}
+		report, err := Remove(context.Background(), deps, RemoveOptions{Key: "journal", Apply: true, Data: KeepData, Today: "2027-03-01"})
+		if fail {
+			if err == nil || len(forgotten) != 0 {
+				t.Fatalf("failed verification forgot rows: %v %v", err, forgotten)
+			}
+		} else if err != nil || !report.Applied || !slices.Equal(forgotten, []string{"journal"}) {
+			t.Fatalf("remove did not forget exact keys: %v %v", err, forgotten)
+		}
 	}
 }

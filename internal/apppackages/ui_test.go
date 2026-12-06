@@ -25,7 +25,7 @@ func TestAddRefusesIncompatibleOrMissingSpecialPagesWithoutPublishing(t *testing
 			}
 			if scenario == "missing dependency page" {
 				path = f.source("github.com/gorazana/defender", "access", "identity")
-				request = []string{f.source("github.com/gorazana/tenancy", "tenancy", "platform", "access")}
+				request = []string{f.source("github.com/gorazana/tenancy", "tenancy", "platform", "access"), path}
 			}
 			dir := f.available[path].Dir
 			setSourceUI(t, dir, ui)
@@ -61,8 +61,8 @@ func TestAddRefusesIncompatibleOrMissingSpecialPagesWithoutPublishing(t *testing
 	}
 }
 
-func TestAddAcceptsLegacyEmptyAndPresentSpecialPages(t *testing.T) {
-	for _, scenario := range []string{"legacy", "empty", "special"} {
+func TestAddAcceptsAbsentEmptyAndPresentSpecialPages(t *testing.T) {
+	for _, scenario := range []string{"absent", "empty", "special"} {
 		t.Run(scenario, func(t *testing.T) {
 			f := newPackageFixture(t)
 			path := f.source("github.com/acme/inventory", "inventory", "features")
@@ -78,7 +78,7 @@ func TestAddAcceptsLegacyEmptyAndPresentSpecialPages(t *testing.T) {
 				t.Fatal(err)
 			}
 			if scenario == "special" {
-				if _, err := os.Stat(filepath.Join(f.app, "modules/features/inventory/ui/react/admin/Designer.tsx")); err != nil {
+				if _, err := os.Stat(filepath.Join(f.app, "modules/inventory/ui/react/admin/Designer.tsx")); err != nil {
 					t.Fatal("declared page was not published", err)
 				}
 			}
@@ -97,7 +97,7 @@ func setSourceUI(t *testing.T, dir string, ui map[string][]string) {
 	if err := json.Unmarshal(raw, &object); err != nil {
 		t.Fatal(err)
 	}
-	object["ui"], err = json.Marshal(ui)
+	object["ui"], err = json.Marshal(map[string]any{"special": ui})
 	if err != nil {
 		t.Fatal(err)
 	}

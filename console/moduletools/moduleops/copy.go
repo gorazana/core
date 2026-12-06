@@ -153,7 +153,8 @@ func (r pathRewriter) rewriteImports(relative string, data []byte) ([]byte, erro
 }
 
 func (r pathRewriter) rewrite(relative string, data []byte) ([]byte, error) {
-	if len(r.pairs)+len(r.imports) == 0 || bytes.IndexByte(data, 0) >= 0 {
+	// The descriptor and its publication hash always describe the exact source.
+	if relative == "module.json" || len(r.pairs)+len(r.imports) == 0 || bytes.IndexByte(data, 0) >= 0 {
 		return data, nil
 	}
 	out := data

@@ -1,2 +1,2 @@
 package github.com/gorazana/core/routes
-func Web()
+func Web(github.com/goravel/framework/contracts/foundation.Application, github.com/goravel/framework/contracts/route.Router, map[string]string) error

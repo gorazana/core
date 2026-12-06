@@ -11,6 +11,9 @@ import (
 	"time"
 
 	corecontracts "github.com/gorazana/core/contracts"
+	"github.com/gorazana/core/contracts/tenancy"
+	"github.com/gorazana/core/kernel/errs"
+	"github.com/gorazana/core/kernel/scope"
 	"github.com/gorazana/core/module"
 )
 
@@ -20,20 +23,20 @@ type world struct {
 	log          []string
 	landlordRows map[string]int64
 	migrations   int64
-	tenants      []corecontracts.TenantPurgeTenant
-	blocked      map[uint]string
-	failTenant   map[uint]error
+	tenants      []tenancy.PurgedTenant
+	blocked      map[scope.TenantID]string
+	failTenant   map[scope.TenantID]error
 	failDrop     error
 	failBackup   error
-	settings     map[uint]int64 // organisation → setting values; 0 is the central database
-	files        map[uint]int64
-	permissions  map[uint]corecontracts.PermissionPrune
+	settings     map[scope.TenantID]int64 // organisation → setting values; 0 is the central database
+	files        map[scope.TenantID]int64
+	permissions  map[scope.TenantID]corecontracts.PermissionPrune
 	retired      bool
 	// What only the counting pass sees: a failure or a block that is gone
 	// by the time the purge runs.
 	uninspected    []string
-	inspectFail    map[uint]error
-	inspectBlocked map[uint]string
+	inspectFail    map[scope.TenantID]error
+	inspectBlocked map[scope.TenantID]string
 	backupsTaken   int
 }
 
@@ -41,16 +44,16 @@ func newWorld() *world {
 	return &world{
 		landlordRows: map[string]int64{"old_rollups": 12},
 		migrations:   1,
-		blocked:      map[uint]string{}, failTenant: map[uint]error{},
-		tenants: []corecontracts.TenantPurgeTenant{
-			{TenantID: 1, Name: "One", Status: "active", Connection: "shared", Shared: true, Rows: map[string]int64{"old_lists": 2, "old_items": 5}},
-			{TenantID: 2, Name: "Two", Status: "archived", Connection: "shared", Shared: true, Rows: map[string]int64{"old_lists": 0, "old_items": 0}},
-			{TenantID: 3, Name: "Three", Status: "active", Connection: "tdb_three", Rows: map[string]int64{"old_lists": 7, "old_items": 9}},
+		blocked:      map[scope.TenantID]string{}, failTenant: map[scope.TenantID]error{},
+		tenants: []tenancy.PurgedTenant{
+			{Tenant: 1, Name: "One", Status: "active", Connection: "shared", Shared: true, Rows: map[string]int64{"old_lists": 2, "old_items": 5}},
+			{Tenant: 2, Name: "Two", Status: "archived", Connection: "shared", Shared: true, Rows: map[string]int64{"old_lists": 0, "old_items": 0}},
+			{Tenant: 3, Name: "Three", Status: "active", Connection: "tdb_three", Rows: map[string]int64{"old_lists": 7, "old_items": 9}},
 		},
-		settings:    map[uint]int64{0: 4, 1: 3, 3: 1},
-		files:       map[uint]int64{},
-		inspectFail: map[uint]error{}, inspectBlocked: map[uint]string{},
-		permissions: map[uint]corecontracts.PermissionPrune{0: {Permissions: 2, RoleGrants: 3, UserGrants: 1}, 1: {Permissions: 2, RoleGrants: 1}, 3: {Permissions: 2}},
+		settings:    map[scope.TenantID]int64{0: 4, 1: 3, 3: 1},
+		files:       map[scope.TenantID]int64{},
+		inspectFail: map[scope.TenantID]error{}, inspectBlocked: map[scope.TenantID]string{},
+		permissions: map[scope.TenantID]corecontracts.PermissionPrune{0: {Permissions: 2, RoleGrants: 3, UserGrants: 1}, 1: {Permissions: 2, RoleGrants: 1}, 3: {Permissions: 2}},
 		retired:     true,
 	}
 }
@@ -83,13 +86,23 @@ func (w *world) Drop(_ context.Context, tables, _ []string) ([]string, error) {
 }
 
 // --- organisations (Tenancy's port)
-type scopeKey struct{}
 
-func (w *world) report() corecontracts.TenantPurgeReport {
-	var report corecontracts.TenantPurgeReport
+func tenantFailure(err error) *errs.Error {
+	if err == nil {
+		return nil
+	}
+	var typed *errs.Error
+	if errors.As(err, &typed) {
+		return typed
+	}
+	return errs.Wrap(err, errs.Internal, "tenancy.purge.tenant_failed")
+}
+
+func (w *world) report() tenancy.StorePurgeReport {
+	var report tenancy.StorePurgeReport
 	shared, own := map[string]int64{}, map[string]int64{}
 	for _, tenant := range w.tenants {
-		tenant.Blocked = w.blocked[tenant.TenantID]
+		tenant.Blocked = w.blocked[tenant.Tenant]
 		report.Tenants = append(report.Tenants, tenant)
 		for table, count := range tenant.Rows {
 			if tenant.Shared {
@@ -99,45 +112,45 @@ func (w *world) report() corecontracts.TenantPurgeReport {
 			}
 		}
 	}
-	report.Stores = []corecontracts.TenantPurgeStore{{Connection: "shared", Shared: true, Rows: shared}, {Connection: "tdb_three", Rows: own}}
+	report.Stores = []tenancy.PurgedStore{{Connection: "shared", Shared: true, Rows: shared}, {Connection: "tdb_three", Rows: own}}
 	report.Uninspected = w.uninspected
 	return report
 }
-func (w *world) Inspect(ctx context.Context, _ corecontracts.ModulePurge, each func(context.Context, uint) error) (corecontracts.TenantPurgeReport, error) {
+func (w *world) Inspect(ctx context.Context, _ tenancy.StorePurge, each func(context.Context, scope.TenantID) error) (tenancy.StorePurgeReport, error) {
 	report := w.report()
 	for i, tenant := range report.Tenants {
-		if reason := w.inspectBlocked[tenant.TenantID]; reason != "" {
+		if reason := w.inspectBlocked[tenant.Tenant]; reason != "" {
 			report.Tenants[i].Blocked = reason
 			continue
 		}
-		if err := w.inspectFail[tenant.TenantID]; err != nil {
-			report.Tenants[i].Failed = err
+		if err := w.inspectFail[tenant.Tenant]; err != nil {
+			report.Tenants[i].Failed = tenantFailure(err)
 			continue
 		}
 		if tenant.Blocked == "" {
-			report.Tenants[i].Failed = each(context.WithValue(ctx, scopeKey{}, tenant.TenantID), tenant.TenantID)
+			report.Tenants[i].Failed = tenantFailure(each(scope.WithTenant(ctx, tenant.Tenant), tenant.Tenant))
 		}
 	}
 	return report, nil
 }
-func (w *world) Purge(ctx context.Context, purge corecontracts.ModulePurge, each func(context.Context, uint) error) (corecontracts.TenantPurgeReport, error) {
-	var report corecontracts.TenantPurgeReport
+func (w *world) Purge(ctx context.Context, purge tenancy.StorePurge, each func(context.Context, scope.TenantID) error) (tenancy.StorePurgeReport, error) {
+	var report tenancy.StorePurgeReport
 	complete := true
 	for i := range w.tenants {
 		tenant := &w.tenants[i]
 		entry := *tenant
-		entry.Blocked = w.blocked[tenant.TenantID]
+		entry.Blocked = w.blocked[tenant.Tenant]
 		switch {
 		case entry.Blocked != "":
 			complete = false
-		case w.failTenant[tenant.TenantID] != nil:
-			entry.Failed, complete = w.failTenant[tenant.TenantID], false
+		case w.failTenant[tenant.Tenant] != nil:
+			entry.Failed, complete = tenantFailure(w.failTenant[tenant.Tenant]), false
 		default:
-			if err := each(context.WithValue(ctx, scopeKey{}, tenant.TenantID), tenant.TenantID); err != nil {
-				entry.Failed, complete = err, false
+			if err := each(scope.WithTenant(ctx, tenant.Tenant), tenant.Tenant); err != nil {
+				entry.Failed, complete = tenantFailure(err), false
 				break
 			}
-			w.note("rows organisation %d", tenant.TenantID)
+			w.note("rows organisation %d", tenant.Tenant)
 			entry.Rows = tenant.Rows
 			tenant.Rows = map[string]int64{}
 		}
@@ -152,7 +165,7 @@ func (w *world) Purge(ctx context.Context, purge corecontracts.ModulePurge, each
 		}
 		if len(left) == 0 {
 			w.note("drop store %s", store.Connection)
-			store.Rows, store.Dropped = nil, slices.Clone(purge.TenantTables)
+			store.Rows, store.Dropped = nil, slices.Clone(purge.Tables)
 		} else {
 			store.Rows, complete = left, false
 		}
@@ -166,26 +179,44 @@ func (w *world) Purge(ctx context.Context, purge corecontracts.ModulePurge, each
 	return report, nil
 }
 
-// --- other modules' handlers
-func (w *world) organisation(ctx context.Context) uint {
-	id, _ := ctx.Value(scopeKey{}).(uint)
-	return id
+// --- other modules' lifecycle implementations
+type purgingModule struct {
+	module.Module
+	work func(context.Context, module.PurgeRequest) ([]module.PurgeReport, error)
 }
-func (w *world) handler(owner, key, label string, rows map[uint]int64, files bool) module.PurgeHandler {
-	work := func(ctx context.Context, purge corecontracts.ModulePurge, apply bool) (int64, error) {
-		id := w.organisation(ctx)
+
+func (m purgingModule) Purge(ctx context.Context, req module.PurgeRequest) ([]module.PurgeReport, error) {
+	return m.work(ctx, req)
+}
+
+func purgeDescriptor(key string) module.Module {
+	return module.New([]byte(fmt.Sprintf(`{"schema":2,"key":%q,"package":%q,"title":%q,"summary":"Purge fixture","kind":"feature","version":"1.0.0","core":"^0.8.0"}`, key, "example.com/"+key, key)))
+}
+
+func (w *world) organisation(ctx context.Context) scope.TenantID {
+	return scope.From(ctx).Tenant
+}
+func (w *world) purger(owner, key, label string, rows map[scope.TenantID]int64, files bool) module.Module {
+	return purgingModule{Module: purgeDescriptor(owner), work: func(ctx context.Context, req module.PurgeRequest) ([]module.PurgeReport, error) {
+		if req.Tenant != w.organisation(ctx) {
+			return nil, errors.New("purge request and trusted scope disagree")
+		}
+		id := req.Tenant
 		count := rows[id]
-		if apply {
-			w.note("%s organisation %d", key, id)
+		if req.Apply && (!files || req.Files) {
+			if !files || count > 0 {
+				w.note("%s organisation %d", key, id)
+			}
 			delete(rows, id)
 		}
-		return count, nil
-	}
-	handler := module.PurgeHandler{Owner: owner, ModulePurger: corecontracts.ModulePurger{Key: key, Label: label, Files: files, Tenant: work}}
-	if !files {
-		handler.Landlord = work
-	}
-	return handler
+		report := module.PurgeReport{Key: key, Label: label}
+		if files {
+			report.Files = count
+		} else {
+			report.Rows = count
+		}
+		return []module.PurgeReport{report}, nil
+	}}
 }
 func (w *world) prune(apply bool) func(context.Context, string) (corecontracts.PermissionPrune, error) {
 	return func(ctx context.Context, _ string) (corecontracts.PermissionPrune, error) {
@@ -211,7 +242,7 @@ func (b backups) Backup(_ context.Context, operator, tenant uint, operation stri
 }
 
 func (w *world) deps(out *bytes.Buffer) Dependencies {
-	own := map[uint]int64{0: 99, 1: 99}
+	own := map[scope.TenantID]int64{0: 99, 1: 99}
 	return Dependencies{
 		Environment: "local", Out: out, Landlord: w, Tenants: w,
 		Now: func() time.Time { return time.Date(2027, 2, 3, 4, 5, 6, 0, time.UTC) },
@@ -219,14 +250,14 @@ func (w *world) deps(out *bytes.Buffer) Dependencies {
 			if key != "old" {
 				return Target{}, false, nil
 			}
-			return Target{Key: "old", Installed: !w.retired, LandlordTables: []string{"old_rollups"}, TenantTables: []string{"old_lists", "old_items"},
-				LandlordMigrations: []string{"create_old_rollups"}, TenantMigrations: []string{"create_old_tables"}}, true, nil
+			return Target{Key: "old", Installed: !w.retired, InstallationTables: []string{"old_rollups"}, TenantTables: []string{"old_lists", "old_items"},
+				InstallationMigrations: []string{"create_old_rollups"}, TenantMigrations: []string{"create_old_tables"}}, true, nil
 		},
-		Handlers: []module.PurgeHandler{
-			w.handler("settings", "settings.values", "setting values", w.settings, false),
-			w.handler("files", "files.stored", "stored files", w.files, true),
+		Modules: []module.Module{
+			w.purger("settings", "settings.values", "setting values", w.settings, false),
+			w.purger("files", "files.stored", "stored files", w.files, true),
 			// A handler the purged module itself registered is never asked.
-			w.handler("old", "old.cache", "old's own rows", own, false),
+			w.purger("old", "old.cache", "old's own rows", own, false),
 		},
 		LandlordPermissions: Permissions{Prunable: w.prune(false), Prune: w.prune(true)},
 		TenantPermissions:   &Permissions{Prunable: w.prune(false), Prune: w.prune(true)},
@@ -278,16 +309,22 @@ func TestDryRunPrintsCountsAndChangesNothing(t *testing.T) {
 	}
 }
 
-func TestPurgeRefusesKernelBaseUnknownAndInvalidModules(t *testing.T) {
+func TestPurgeRefusesProtectedUnknownAndInvalidModules(t *testing.T) {
 	for key, want := range map[string]string{
-		// Owner decision P2: all eight base modules, unconditionally.
-		"access": "kernel module", "tenancy": "kernel module", "localisation": "base module", "settings": "base module",
-		"jobs": "base module", "notifications": "base module", "files": "base module", "audit": "base module",
+		"access": "protected", "tenancy": "protected", "localisation": "protected", "settings": "protected",
+		"jobs": "protected", "notifications": "protected", "files": "protected", "audit": "protected",
 		"ghost": "neither an installed module nor a retired one", "Old Module": "invalid", "core": "reserved",
 	} {
 		w := newWorld()
 		var out bytes.Buffer
-		err := Run(t.Context(), w.deps(&out), Options{Key: key, Apply: true, NoSnapshot: true, Confirm: "purge " + key})
+		deps := w.deps(&out)
+		deps.Target = func(key string) (Target, bool, error) {
+			if key == "ghost" {
+				return Target{}, false, nil
+			}
+			return Target{Key: key, Protected: true, Installed: true}, true, nil
+		}
+		err := Run(t.Context(), deps, Options{Key: key, Apply: true, NoSnapshot: true, Confirm: "purge " + key})
 		if err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%s: error = %v, want %q", key, err, want)
 		}
@@ -475,7 +512,7 @@ func TestOrganisationBlockedWhileCountingIsNotPurgedWithoutItsSnapshot(t *testin
 			t.Errorf("an organisation without a snapshot was purged (%s): %v", forbidden, w.log)
 		}
 	}
-	if w.tenants[2].Rows["old_items"] != 9 || !strings.Contains(out, "was not counted and backed up in this run") {
+	if w.tenants[2].Rows["old_items"] != 9 || !strings.Contains(out, "tenancy.purge.tenant_failed") {
 		t.Fatalf("rows %v\n%s", w.tenants[2].Rows, out)
 	}
 	// The next run counts it, backs it up and finishes.
@@ -582,7 +619,7 @@ func TestIncompletePurgeKeepsARecoverableState(t *testing.T) {
 	w.failTenant[3] = errors.New("settings store unavailable")
 	w.log = nil
 	out, err = run(t, w, nil, Options{Apply: true, NoSnapshot: true, Confirm: "purge old"})
-	if !errors.Is(err, ErrIncomplete) || slices.Contains(w.log, "retire old") || slices.Contains(w.log, "drop central") || !strings.Contains(out, "organisation #3 Three failed: settings store unavailable") {
+	if !errors.Is(err, ErrIncomplete) || slices.Contains(w.log, "retire old") || slices.Contains(w.log, "drop central") || !strings.Contains(out, "organisation #3 Three failed: tenancy.purge.tenant_failed") {
 		t.Fatalf("error = %v, log = %v\n%s", err, w.log, out)
 	}
 
@@ -685,16 +722,16 @@ func TestUnopenedStoreKeepsThePurgeIncompleteUnlessAcknowledged(t *testing.T) {
 // installed module left: exact names, never its namespace or permissions.
 func TestLeftoverPurgeMatchesExactNamesOnly(t *testing.T) {
 	w := newWorld()
-	var seen []corecontracts.ModulePurge
+	var seen []module.PurgeRequest
 	out, err := run(t, w, func(d *Dependencies) {
 		d.Leftover = func(key string) (Target, bool, error) {
 			return Target{Key: key, Leftover: true, TenantTables: []string{"old_drafts"}, Names: []string{"notify.old_digest"}}, true, nil
 		}
-		d.Handlers = append(d.Handlers, module.PurgeHandler{Owner: "notifications", ModulePurger: corecontracts.ModulePurger{Key: "notifications.preferences", Label: "notification preferences",
-			Landlord: func(_ context.Context, purge corecontracts.ModulePurge, _ bool) (int64, error) {
-				seen = append(seen, purge)
-				return 0, nil
-			}}})
+		d.Modules = append(d.Modules, purgingModule{Module: purgeDescriptor("notifications"),
+			work: func(_ context.Context, req module.PurgeRequest) ([]module.PurgeReport, error) {
+				seen = append(seen, req)
+				return []module.PurgeReport{{Key: "notifications.preferences", Label: "notification preferences"}}, nil
+			}})
 		d.LandlordPermissions = Permissions{Prunable: func(context.Context, string) (corecontracts.PermissionPrune, error) {
 			t.Fatal("a leftover purge counted the installed module's permissions")
 			return corecontracts.PermissionPrune{}, nil
@@ -703,10 +740,174 @@ func TestLeftoverPurgeMatchesExactNamesOnly(t *testing.T) {
 	if err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}
-	if len(seen) == 0 || !seen[0].ExactNames || seen[0].Owns("old.items.view") || !seen[0].Owns("notify.old_digest") {
+	if len(seen) == 0 || !seen[0].ExactNames || !slices.Equal(seen[0].Names, []string{"notify.old_digest"}) {
 		t.Fatalf("handlers saw %+v", seen)
 	}
 	if !strings.Contains(out, "only what an earlier version left behind") {
 		t.Fatalf("output:\n%s", out)
+	}
+}
+
+func TestCentralFilesKeepTheRetiredRecord(t *testing.T) {
+	w := newWorld()
+	w.files[0] = 4
+	out, err := run(t, w, nil, Options{Apply: true, NoSnapshot: true, Confirm: "purge old"})
+	if err != nil || w.files[0] != 4 || slices.Contains(w.log, "retire old") || !strings.Contains(out, "4 stored file(s)") {
+		t.Fatalf("central files lost their retirement authority: %v, %v\n%s", err, w.log, out)
+	}
+	w.log = nil
+	if out, err = run(t, w, nil, Options{Apply: true, NoSnapshot: true, PurgeFiles: true, Confirm: "purge old"}); err != nil || w.files[0] != 0 || !slices.Contains(w.log, "retire old") {
+		t.Fatalf("central file continuation: %v, %v\n%s", err, w.log, out)
+	}
+}
+
+func TestPartialPurgerReportsRemainVisibleAndKeepTheirCause(t *testing.T) {
+	cause := errors.New("private storage driver detail")
+	failure := errs.Wrap(cause, errs.Unavailable, "notes.purge.unavailable")
+	for _, tenant := range []scope.TenantID{0, 1} {
+		t.Run(fmt.Sprint(tenant), func(t *testing.T) {
+			w := newWorld()
+			out, err := run(t, w, func(d *Dependencies) {
+				d.Modules = append(d.Modules, purgingModule{Module: purgeDescriptor("notes"), work: func(_ context.Context, req module.PurgeRequest) ([]module.PurgeReport, error) {
+					if !req.Apply || req.Tenant != tenant {
+						return nil, nil
+					}
+					return []module.PurgeReport{{Key: "notes.saved", Label: "partial records", Rows: 7}}, failure
+				}})
+			}, Options{Apply: true, NoSnapshot: true, Confirm: "purge old"})
+			if !errors.Is(err, ErrIncomplete) || !errors.Is(err, cause) || !strings.Contains(out, "partial records deleted: 7") || !strings.Contains(out, failure.Code) || strings.Contains(out, cause.Error()) {
+				t.Fatalf("partial outcome or cause was lost: %v\n%s", err, out)
+			}
+			if slices.Contains(w.log, "drop central") || slices.Contains(w.log, "retire old") {
+				t.Fatalf("partial work was accepted as complete: %v", w.log)
+			}
+			if tenant != 0 && w.tenants[0].Rows["old_items"] != 5 {
+				t.Fatal("failed callback allowed the tenant's table rows to be deleted")
+			}
+		})
+	}
+}
+
+func TestPartialCountingReportsArePrintedBeforeFailure(t *testing.T) {
+	w := newWorld()
+	cause := errs.New(errs.Unavailable, "notes.count.unavailable", "")
+	out, err := run(t, w, func(d *Dependencies) {
+		d.Modules = append(d.Modules, purgingModule{Module: purgeDescriptor("notes"), work: func(_ context.Context, req module.PurgeRequest) ([]module.PurgeReport, error) {
+			return []module.PurgeReport{{Key: "notes.saved", Label: "partially counted", Rows: 9}}, cause
+		}})
+	}, Options{Apply: true, NoSnapshot: true, Confirm: "purge old"})
+	if !errors.Is(err, ErrIncomplete) || !errors.Is(err, cause) || !strings.Contains(out, "partially counted") || !strings.Contains(out, "9") || len(w.log) != 0 {
+		t.Fatalf("partial count was suppressed or used for deletion: %v, %v\n%s", err, w.log, out)
+	}
+}
+
+type failedStore struct {
+	*world
+	failure *errs.Error
+}
+
+func (f failedStore) Purge(ctx context.Context, req tenancy.StorePurge, each func(context.Context, scope.TenantID) error) (tenancy.StorePurgeReport, error) {
+	report, err := f.world.Purge(ctx, req, each)
+	report.Stores = append(report.Stores, tenancy.PurgedStore{Connection: "reachable", Failed: f.failure})
+	report.Complete = false
+	return report, err
+}
+
+func TestAnOpenedFailedStoreCannotBeAcknowledged(t *testing.T) {
+	w := newWorld()
+	cause := errors.New("private driver text")
+	failure := errs.Wrap(cause, errs.Unavailable, "tenancy.purge.store_failed")
+	out, err := run(t, w, func(d *Dependencies) { d.Tenants = failedStore{w, failure} }, Options{
+		Apply: true, NoSnapshot: true, Confirm: "purge old", AcceptUninspected: []string{"reachable"},
+	})
+	if !errors.Is(err, ErrIncomplete) || !errors.Is(err, cause) || slices.Contains(w.log, "drop central") || slices.Contains(w.log, "retire old") ||
+		strings.Contains(out, "not inspected, as acknowledged") || strings.Contains(out, cause.Error()) || !strings.Contains(out, failure.Code) {
+		t.Fatalf("reachable failure was acknowledged or exposed: %v, %v\n%s", err, w.log, out)
+	}
+}
+
+func TestNoStoreOwnerPurgesBothDeclarationsInTheDefaultStore(t *testing.T) {
+	w := newWorld()
+	w.landlordRows["old_lists"], w.landlordRows["old_items"] = 2, 5
+	out, err := run(t, w, func(d *Dependencies) { d.Tenants = nil }, Options{Apply: true, NoSnapshot: true, Confirm: "purge old"})
+	if err != nil || len(w.landlordRows) != 0 || !slices.Contains(w.log, "retire old") || !strings.Contains(out, "dropped old_items, old_lists, old_rollups") {
+		t.Fatalf("default store skipped scoped tables: %v, %v\n%s", err, w.log, out)
+	}
+}
+
+func TestPurgersReceiveIndependentNamesAndExactTenantScope(t *testing.T) {
+	w := newWorld()
+	var seen []scope.TenantID
+	out, err := run(t, w, func(d *Dependencies) {
+		target := d.Target
+		d.Target = func(key string) (Target, bool, error) {
+			result, found, err := target(key)
+			result.Names = []string{"outside.saved"}
+			return result, found, err
+		}
+		d.Modules = []module.Module{
+			purgingModule{Module: purgeDescriptor("first"), work: func(_ context.Context, req module.PurgeRequest) ([]module.PurgeReport, error) {
+				req.Names[0] = "mutated"
+				return nil, nil
+			}},
+			purgingModule{Module: purgeDescriptor("second"), work: func(ctx context.Context, req module.PurgeRequest) ([]module.PurgeReport, error) {
+				if req.Module != "old" || !slices.Equal(req.Names, []string{"outside.saved"}) || scope.From(ctx).Tenant != req.Tenant {
+					t.Fatalf("incorrect purge authority: %+v", req)
+				}
+				seen = append(seen, req.Tenant)
+				return nil, nil
+			}},
+		}
+	}, Options{})
+	if err != nil || !slices.Equal(seen, []scope.TenantID{0, 1, 2, 3}) {
+		t.Fatalf("scoped callbacks: %v, %v\n%s", seen, err, out)
+	}
+}
+
+func TestCentralCleanupKeepsPartialReportsAndContinuesOtherOwners(t *testing.T) {
+	w := newWorld()
+	var applied []string
+	cause := errs.New(errs.Unavailable, "notes.purge.unavailable", "")
+	out, err := run(t, w, func(d *Dependencies) {
+		for _, owner := range []string{"first", "second"} {
+			d.Modules = append(d.Modules, purgingModule{Module: purgeDescriptor(owner), work: func(_ context.Context, req module.PurgeRequest) ([]module.PurgeReport, error) {
+				if !req.Apply || req.Tenant != 0 {
+					return nil, nil
+				}
+				applied = append(applied, owner)
+				reports := []module.PurgeReport{{Key: owner + ".rows", Label: owner, Rows: 2}}
+				if owner == "first" {
+					return reports, cause
+				}
+				return reports, nil
+			}})
+		}
+	}, Options{Apply: true, NoSnapshot: true, Confirm: "purge old"})
+	if !errors.Is(err, ErrIncomplete) || !errors.Is(err, cause) || !slices.Equal(applied, []string{"first", "second"}) || !strings.Contains(out, "central second deleted: 2") || slices.Contains(w.log, "drop central") {
+		t.Fatalf("central continuation lost its safe boundary: %v, %v, %v\n%s", err, applied, w.log, out)
+	}
+}
+
+type mutatingInspection struct {
+	*world
+	purged tenancy.StorePurge
+}
+
+func (p *mutatingInspection) Inspect(ctx context.Context, req tenancy.StorePurge, each func(context.Context, scope.TenantID) error) (tenancy.StorePurgeReport, error) {
+	req.Tables[0], req.Migrations[0], req.AcceptUninspected[0] = "changed_table", "changed_migration", "changed_store"
+	return p.world.Inspect(ctx, req, each)
+}
+
+func (p *mutatingInspection) Purge(ctx context.Context, req tenancy.StorePurge, each func(context.Context, scope.TenantID) error) (tenancy.StorePurgeReport, error) {
+	p.purged = req
+	return p.world.Purge(ctx, req, each)
+}
+
+func TestInspectionCannotMutateTheFollowingPurgeRequest(t *testing.T) {
+	w := newWorld()
+	port := &mutatingInspection{world: w}
+	out, err := run(t, w, func(d *Dependencies) { d.Tenants = port }, Options{Apply: true, NoSnapshot: true, Confirm: "purge old", AcceptUninspected: []string{"unopened"}})
+	if err != nil || !slices.Equal(port.purged.Tables, []string{"old_lists", "old_items"}) || !slices.Equal(port.purged.Migrations, []string{"create_old_tables"}) || !slices.Equal(port.purged.AcceptUninspected, []string{"unopened"}) {
+		t.Fatalf("inspection replaced selected authority: %+v, %v\n%s", port.purged, err, out)
 	}
 }

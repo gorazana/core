@@ -23,12 +23,13 @@ import (
 	"github.com/gorazana/core/console/moduletools/catalogue"
 	"github.com/gorazana/core/internal/corecompat"
 	"github.com/gorazana/core/internal/corepublication"
+	"github.com/gorazana/core/module"
 )
 
 const (
 	goravelModulePath     = "github.com/goravel/framework"
 	supportedGoravelMinor = "1.18"
-	localCoreVersion      = corecompat.DevelopmentVersion
+	localCoreVersion      = "v" + module.CoreVersion
 )
 
 // Options select the target application and how the core is required.

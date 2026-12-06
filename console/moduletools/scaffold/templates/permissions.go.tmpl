@@ -1,6 +1,8 @@
 package {{.Name}}module
-import "{{.CorePath}}/contracts"
-func Permissions() []contracts.PermissionDefinition {return []contracts.PermissionDefinition{
- {Name:"{{.Name}}.items.view",Module:"{{.Name}}",Description:"View {{.Name}} items"},
- {Name:"{{.Name}}.items.edit",Module:"{{.Name}}",Description:"Edit {{.Name}} items"},
-}}
+
+import "{{.CorePath}}/contracts/security"
+
+func Permissions() []security.Permission { return []security.Permission{
+ {Name: "{{.Name}}.items.view", Label: "{{.Name}}.permissions.view", Available: security.{{if .Plain}}InstallationOnly{{else}}TenantOnly{{end}}},
+ {Name: "{{.Name}}.items.edit", Label: "{{.Name}}.permissions.edit", Available: security.{{if .Plain}}InstallationOnly{{else}}TenantOnly{{end}}},
+} }

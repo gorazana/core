@@ -39,6 +39,7 @@ func (a *audit) checkPackage() {
 		}
 		a.packageCalls(f, s)
 		a.packageScopedModels(f, s)
+		a.packageConfigWrites(f)
 	}
 	a.packageProviderChecks(s)
 	a.packageParity(s)
@@ -271,7 +272,12 @@ func (a *audit) packageCalls(f *sourceFile, s *packageEvidence) {
 		}
 		if sel.Sel.Name == "Create" && strings.Contains(f.path, "migrations/") && len(call.Args) > 0 {
 			if value, ok := packageString(f, call.Args[0]); ok {
-				a.packageOwned(f, call, value, true)
+				// Declared tables have one canonical P-3 finding in module.json;
+				// their historical baseline must survive source moves. A write to
+				// an undeclared name still carries its own source finding.
+				if !s.manifest.installation[value] && !s.manifest.scoped[value] {
+					a.packageOwned(f, call, value, true)
+				}
 			} else {
 				a.add("P-4", f, call, "computed migration table name needs an observed migration contract test")
 			}
@@ -522,4 +528,36 @@ func packageCallOrigin(f *sourceFile, expr ast.Expr) string {
 		}
 	}
 	return ""
+}
+
+// R29.2 records a historical table at its manifest declaration, independently
+// of the source files that create it. Unlike ordinary fixed architecture debt,
+// an absent or repeated table record is stale and cannot authorize a new name.
+func stalePackageTableBaselines(current, baseline []finding) []finding {
+	isTable := func(item finding) bool {
+		// A Go receiver can also be called storage. Its source findings retain
+		// normal baseline behavior; only manifest records authorize tables.
+		return item.Rule == "P-3" && path.Base(strings.ReplaceAll(item.Path, `\`, "/")) == "module.json" && strings.HasPrefix(item.Symbol, "storage.")
+	}
+	counts := map[string]int{}
+	for _, item := range current {
+		if isTable(item) {
+			counts[identity(item)]++
+		}
+	}
+	var stale []finding
+	for _, item := range baseline {
+		if !isTable(item) {
+			continue
+		}
+		key := identity(item)
+		if counts[key] > 0 {
+			counts[key]--
+			continue
+		}
+		item.Detail = "stale table baseline: " + item.Detail
+		item.Line, item.Warning = 0, false
+		stale = append(stale, item)
+	}
+	return stale
 }

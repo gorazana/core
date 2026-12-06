@@ -118,15 +118,15 @@ func TestUnavailableIdentityOutranksJoinedAuthenticationAndDenial(t *testing.T) 
 
 func TestPublicPolicyFailureRetainsItsCause(t *testing.T) {
 	cause := errors.New("private policy evaluation failure")
-	cfg, registry := fixture(t, ui.Policy{PublicPolicy: "access.members.public"})
+	cfg, app := fixture(t, ui.Policy{PublicPolicy: "access.members.public"})
 	cfg.PublicPolicies = []PublicPolicy{{ID: "access.members.public", Page: "access.members.index", Route: "access.members.index", Method: "GET", Authorize: func(contractshttp.Context, PublicEndpoint) (bool, error) {
 		return false, cause
 	}}}
-	a, err := New(cfg)
+	a, err := New(app, cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := a.Compile(registry); err != nil {
+	if err := a.Compile(); err != nil {
 		t.Fatal(err)
 	}
 	a.access.enabled = func(context.Context, string) bool { return true }

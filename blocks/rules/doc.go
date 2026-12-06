@@ -1,11 +1,11 @@
 // Package rules is a shared building block: conditions over named facts.
 //
 // Type  Used by
-// Fact       modules registering facts (core/module RuleFacts), core/blocks/fields
-// Registry   core/module (the boot-time fact catalogue), consumers validating conditions
+// Fact       owners declaring facts, core/blocks/fields
+// Registry   owners building fact catalogues, consumers validating conditions
 // Rule       pipelines (stage and offer conditions), core/blocks/fields (ShowWhen)
-// Facts      core/contracts/facts RuleFacts providers
-// Evaluate   pipelines, core/module RuleFactReader, core/blocks/fields
+// Facts      owner-defined fact providers
+// Evaluate   condition evaluators, core/blocks/fields
 //
 // A fact is a typed, named value about a subject ("receivables.item.paid"
 // about a pipelines entry). A Rule is a versioned JSON document of AND/OR

@@ -1,8 +1,7 @@
 import React from 'react'
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import { afterEach, describe, it, expect, vi } from 'vitest'
 import Status from './Status'
-import { HelpProvider, useHelp } from '@core/components/Help'
 
 afterEach(() => vi.restoreAllMocks())
 
@@ -92,51 +91,13 @@ describe('Status page spike', () => {
 })
 
 
-it.each(['revoked', 'disabled', 'failed'])('keeps recovery reachable while a %s authorization refresh is pending or unusable', async outcome => {
-  let resolve!: (response: Response) => void
-  const snapshot = { audience: 'member', tasks: [], guides: [], progress: [], articles: ['access.profile'] }
-  vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(new Response(JSON.stringify(snapshot)))
-    .mockImplementationOnce(() => new Promise(done => { resolve = done }))
+it('keeps recovery linked to the Help centre without reading private progress or cached grants', () => {
+  const fetcher = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('No Help catalogue request allowed'))
   const shell = { canViewHome: true } as NonNullable<Parameters<typeof Status>[0]['shell']>
-  render(<HelpProvider scope="status"><Status code={500} csrf_token="" shell={shell} crumbs={[]} notice={null} errors={{}} message="" old={{}} title="Error" /></HelpProvider>)
-  await waitFor(() => expect(screen.getByRole('link', { name: 'Get help' })).toHaveAttribute('href', '/help/access.profile'))
-  fireEvent(document, new CustomEvent('inertia:navigate'))
+  render(<Status code={403} csrf_token="" shell={shell} crumbs={[]} notice={null} errors={{}}
+    message="" old={{}} title="Forbidden" />)
   expect(screen.getByRole('link', { name: 'Get help' })).toHaveAttribute('href', '/help')
-  expect(screen.queryByRole('link', { name: 'Get help' })).not.toHaveAttribute('href', '/help/access.profile')
-  await act(async () => { resolve(outcome === 'revoked' ? new Response(JSON.stringify({ ...snapshot, articles: [] })) : new Response('{}', { status: outcome === 'disabled' ? 404 : 503 })) })
-  expect(screen.getByRole('link', { name: 'Get help' })).toHaveAttribute('href', '/help')
-  expect(screen.getByRole('link', { name: 'Go to home' })).toHaveAttribute('href', '/dashboard')
-})
-
-it('does not name an article from a cached snapshot before this status page re-reads authorization', async () => {
-  let resolve!: (response: Response) => void
-  const snapshot = { audience: 'member', tasks: [], guides: [], progress: [], articles: ['access.profile'] }
-  vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(new Response(JSON.stringify(snapshot)))
-    .mockImplementationOnce(() => new Promise(done => { resolve = done }))
-  const shell = { canViewHome: true } as NonNullable<Parameters<typeof Status>[0]['shell']>
-  function Warm({ children }: { children: React.ReactNode }) {
-    const refresh = useHelp()!.refresh
-    const [ready, setReady] = React.useState(false)
-    React.useEffect(() => { void refresh().then(() => setReady(true)) }, [refresh])
-    return ready ? <>{children}</> : null
-  }
-  // Layout effects run in the same commit as Status's DOM, before its passive
-  // refresh effect, so this records the very first frame of every commit.
-  const hrefs: (string | null)[] = []
-  function Frames() {
-    React.useLayoutEffect(() => { const link = screen.queryByRole('link', { name: 'Get help' }); if (link) hrefs.push(link.getAttribute('href')) })
-    return null
-  }
-  render(<HelpProvider scope="status-cached"><Warm><Status code={403} csrf_token="" shell={shell} crumbs={[]} notice={null} errors={{}} message="" old={{}} title="Forbidden" /><Frames /></Warm></HelpProvider>)
-  await waitFor(() => expect(hrefs.length).toBeGreaterThan(0))
-  // The cached snapshot names access.profile, yet the first frame and every
-  // frame while this page's refresh is pending link the Help centre only.
-  expect(hrefs[0]).toBe('/help')
-  expect(screen.getByRole('link', { name: 'Get help' })).toHaveAttribute('href', '/help')
-  await waitFor(() => expect(typeof resolve).toBe('function'))
-  await act(async () => { resolve(new Response(JSON.stringify({ ...snapshot, articles: [] }))) })
-  expect(screen.getByRole('link', { name: 'Get help' })).toHaveAttribute('href', '/help')
-  expect(hrefs).not.toContain('/help/access.profile')
+  expect(fetcher).not.toHaveBeenCalled()
 })
 
 it('offers safe GET recovery and a support reference for service failure', () => {

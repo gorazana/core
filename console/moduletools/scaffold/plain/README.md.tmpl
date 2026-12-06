@@ -13,7 +13,7 @@ gorazana testbench test .
 ```
 
 The package requires the neutral identity/permission contracts, not tenancy.
-Its own migration creates the `{{.Name}}_items` table; `db:seed` installs
+Its own migration creates the `{{.Name}}_items` table; `modules:apply` installs
 its permission catalogue. Assign the view and edit permissions through the
 chosen identity provider. The package does not silently grant production access.
 
@@ -59,8 +59,8 @@ Tenancy provides tenant hosts, migrations and scope. The last command runs
 the package tests against the composed application. Run the Artisan and npm
 commands below from that app's directory (`.testbench/app` by default).
 
-{{else}}Generation already added the module to `bootstrap/modules.go`, exported its
-live `module.json` and recorded it as a local module in `modules.lock.json`.
+{{else}}Generation already added the module to `bootstrap/modules.go`, verified its
+embedded schema-2 `module.json` and recorded it as a local module in `modules.lock.json`.
 Then:
 
 ```bash
@@ -100,7 +100,7 @@ The launcher shows the app to users who hold `{{.Name}}.items.view`.
 | `{{.Name}}.items.view` | View {{.Name}} items |
 | `{{.Name}}.items.edit` | Edit {{.Name}} items |
 
-The provider registers this catalogue with `module.TenantPermissions`:
+The provider registers this catalogue with `security.Declarations`:
 
 - New tenants install it and grant it to their owner.
 - `tenant:migrate --all` installs it in existing tenants without granting it.
@@ -125,10 +125,13 @@ descriptor in `bootstrap/modules.go`.
 
 - The provider registers migrations, routes, commands, Gate abilities and the
   launcher app.
-- The descriptor's `Catalogue` declares portable metadata and launcher
-  ownership. After changing registrations, review a fresh manifest with
-  `go run . artisan module:describe {{.Name}} --json`; this command prints
-  the live description and does not rewrite `module.json`.
+- The descriptor embeds `module.json` and passes it to `module.New`. Keep its
+  versioned capabilities, storage ownership and UI declarations aligned with
+  the package. Review the compiled declaration with
+  `go run . artisan module:describe {{.Name}} --json`; this command does not
+  infer runtime observations or rewrite `module.json`.
+- The provider contributes through `module.For(app, "{{.Name}}")`. Routes receive
+  the owning app and router; migration callbacks receive the selected schema.
 - Name each new route with the `{{.Name}}` owner prefix.
 - `npm run types` generates page props and
   `resources/js/routes.generated.ts`. Use this module's own helpers, for example

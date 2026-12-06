@@ -24,6 +24,9 @@ Implementing lanes: **B4** registry, runtime and the defender, tenancy and nativ
 | R25 | Generated output of a linked package | C3 |
 | R26 | G-2 inside one unreleased cohort | C3 |
 | R27 | Remaining ledger items | see each item |
+| R30 | Module order: only required capabilities create ordering edges | B5 (planner), C4 (paired acceptance) |
+| R29 | Follow-up rulings: test-bench stand-in inputs, existing table names | C4 |
+| R28 | Follow-up rulings: adoption replay, job permission re-check, passive tenancy configuration, authentication entries | B5 (tenancy, defender) |
 
 ---
 
@@ -114,7 +117,19 @@ func NameRules() Names // an independent copy
   - rejected: `key: "core"` with any other `package`; `package: CorePackage` with any key other than `core`; every other reserved key (for example `config`, `modules`) with any `package`, `CorePackage` included; `CheckKey("core")` returns an error.
 - `cmd/internal/exportmodulenames` generates `stubs/scripts/module-names.json` from `manifest.NameRules()`.
 - **Rule for every other shared helper** (#54 comment 7373753051, #80): code that both an in-application command (`console/*`, L4) and the CLI need must be pure and live in L0–L2. Code that touches the application's files (directory discovery, publication, ownership, target file planning) lives in `internal/*` and is reached by L4 only through explicit inputs: the generated `bootstrap.PackageSources()` and `bootstrap.PublicationDirectories()` maps and command arguments. `console/moduletools/scaffold` therefore imports `module/manifest` (R13) and `module` (R12, R14) and neither `internal/modulelayout` nor `internal/corecompat`. No layer mapping, baseline or allow-list changes. The two existing baselined `console/moduletools → internal` imports leave with step 23.
-- Target destination rules are already part of `manifest.Validate`; `internal/modulelayout.ValidateTargetDestination` is deleted in favour of it if the rules are equal, otherwise it stays internal with its `internal` callers.
+- **Target destinations (amended, PR #98 comment 7387408455).** The rules are equal today, so there is one implementation, in `module/manifest`, and it is exported for callers that hold a path but no manifest (the persisted ownership maps read by `internal/packageownership` and `internal/apppackages`):
+
+  ```go
+  package manifest
+
+  // CheckTargetDestination reports whether path is a valid target file
+  // destination: the rule Validate applies to target.files[].destination.
+  func CheckTargetDestination(path string) error
+  ```
+
+  `Validate` calls this same function. `internal/modulelayout.ValidateTargetDestination` is deleted and its callers call `manifest.CheckTargetDestination`; no manifest is fabricated to reach the rule. `TargetPathsOverlap` compares two application paths and stays in `internal/modulelayout`.
+
+  Tests (C4): the deleted function's whole test table moves to `module/manifest` unchanged; for every row, `Validate` of a `kind: "target"` manifest with that destination fails exactly when `CheckTargetDestination` fails; the ownership-map readers reject the same persisted paths as before.
 
 ## R14 — Static manifest check and the core version
 
@@ -132,6 +147,7 @@ const CoreVersion = "0.8.0"
 // the version of the manifest whose key is "core", conflicts, and for every
 // non-optional requirement a providing module with a version in range.
 // selection is "core.capabilities" (ADR-21 R11.1); nil means none.
+// It also reports a storage table declared by more than one manifest (R29.2).
 // It returns nil or the joined *errs.Error values, with the codes of ADR-21
 // R11.4 and "core.module.*". It reads no file, provider or configuration.
 func CheckManifests(manifests []manifest.Manifest, selection map[string]string) error
@@ -254,7 +270,7 @@ Claim rule for `Add(key, …)` by module `owner` (keys compared in lower case, a
 
 1. `owner == "core"` (core's own providers): allowed unless the first element is the key of another installed module. The claim is the first element.
 2. first element `== owner`: allowed; the claim is the first element.
-3. `database.connections.<name>…` and `auth.guards.<name>…`: allowed; the claim is the three-element path, and the first writer owns it.
+3. `database.connections.<name>…`, `auth.guards.<name>…`, `auth.providers.<name>…` and `auth.defaults.<name>…`: allowed; the claim is the three-element path, and the first writer owns it (amended by R28.4).
 4. `http.clients.<name>…`: allowed when `<name> == owner`; the claim is the three-element path.
 5. anything else is refused: another module's root, or a framework root (`app`, `logging`, `session`, …), which belongs to the application.
 
@@ -460,7 +476,7 @@ type Permission struct {
 
 Exact rule for `hasUpgradeRecord` (C3, `testing/archtest/rules_surface.go`): a breaking change found against the base is covered when the release's table (`internal/upgradepkg/rules/<policy.Release>.json`) contains a rule whose `Change` equals the change text, and
 
-1. `policy.Release` has no tag (the release is unreleased);
+1. no tag named `policy.Release` points at a commit other than the candidate commit (`HEAD`): the release is unreleased, or this is its own tag-triggered verification run (amended, PR #98 comment 7386632038; see below);
 2. the rule's id and its meaning occur in no **published** table (the tables of tagged releases, which `preservePublishedUpgradeTables` already loads);
 3. `CHANGELOG.md` has a Breaking line for the change that is not in the changelog at the latest published tag.
 
@@ -468,6 +484,10 @@ It no longer matters whether the rule or the line was added in this pull request
 
 - A declaration that the cohort itself introduced and then changed (for example `manifest.Capability.Version`, `security.Permission`, `providers.Module`) needs its rule only if the declaration existed at the latest published tag. If it did not, there is nothing for a third party to upgrade from: the checker reports no G-2 finding for a change to a declaration that is absent from the API snapshot at that tag, and C3 removes a rule prepared for such a change before release.
 - The authoritative gate is unchanged: the release pull request (#54, `release/v0.8` → `main`) is checked against `main`, where the cohort is one diff.
+
+**Tag run.** The tag-triggered verification of a release checks the tagged commit itself, with `GITHUB_REF=refs/tags/<policy.Release>`. That tag on `HEAD` is the release being verified, not an earlier publication, so it satisfies condition 1. "Published" in conditions 2 and 3 keeps meaning the latest release tag reachable from the **base**, which never includes the candidate's own tag; the existing gate already chooses history that way and already rejects a `GITHUB_REF` tag that differs from `policy.Release`. No separate post-publication path is added. Once the tag exists on an ancestor, any later commit fails condition 1 until `policy.Release` moves to the next minor.
+
+Required controls (C4), in addition to those below: candidate tagged `policy.Release` on `HEAD`, matching `GITHUB_REF`, previous published base, fresh rule and Breaking line → passes; the same tag on an ancestor of `HEAD` → fails; `GITHUB_REF` naming another tag → fails (existing); a tag run whose rule id occurs in a published table → fails.
 
 Required controls (C3): a rule prepared in an earlier cohort PR passes; a rule copied from a published table fails; a missing Breaking line fails; a change to a published declaration with no rule fails; a change to a cohort-only declaration passes without a rule.
 
@@ -491,7 +511,7 @@ type StorePurge struct {
 	Module            string
 	Tables            []string // scoped tables, parents before children
 	Migrations        []string // scoped migration signatures
-	AcceptUninspected bool     // today's acknowledgement, unchanged
+	AcceptUninspected []string // names from StorePurgeReport.Uninspected the operator acknowledges, one by one
 }
 
 type StorePurges interface {
@@ -500,7 +520,55 @@ type StorePurges interface {
 }
 ```
 
-`PurgedTenant`, `PurgedStore` and `StorePurgeReport` are as ADR-20 R3 lists them. Semantics, locking and completeness are today's. `Names` and `ExactNames` are not in this request: core passes them to each `module.Purger` inside `each`. Deleted in step 5: `contracts.ModulePurge`, `TenantModulePurges`, `TenantPurgeTenant`, `TenantPurgeStore`, `TenantPurgeReport`. Tenancy provides `tenancy.purges` 1.0 in its step-5 manifest. Step 15 adds `Stores` and `Tenants` to the same package and does not touch this port.
+The report types, complete (amendment, PR #54 comment 7387826861; this replaces the field lists in ADR-20 R3):
+
+```go
+type PurgedTenant struct {
+	Tenant     scope.TenantID
+	Name       string
+	Status     string
+	Connection string
+	Shared     bool
+	Rows       map[string]int64
+	Blocked    string      // placement reason (unfinished move or restore); rows untouched; never an error
+	Failed     *errs.Error // what stopped this tenant's purge at run time; nil when it was not stopped
+}
+
+type PurgedStore struct {
+	Connection string
+	Shared     bool
+	Rows       map[string]int64
+	Copies     []string
+	Dropped    []string
+	Failed     *errs.Error // what stopped this store's cleanup
+}
+
+type StorePurgeReport struct {
+	Tenants     []PurgedTenant
+	Stores      []PurgedStore
+	Uninspected []string // configured stores no tenant uses now and that could not be opened
+	Complete    bool
+}
+```
+
+- **Acknowledgement is per store name**, as today. `Complete` requires every name in `Uninspected` to be in `AcceptUninspected`. A name in `AcceptUninspected` that is not in `Uninspected` has no effect. A store that opened and then failed is a `PurgedStore` with `Failed`, never an uninspected one, and cannot be acknowledged.
+- **Tenant failure.** `PurgedTenant.Failed` carries every failure today's `TenantPurgeTenant.Failed` carries: row counting, taking the operation lock, tenant lookup or restore check, and an error returned by `each`. `Blocked` and `Failed` are different facts and may not be merged. A tenant with `Failed` keeps its rows, its stores are not dropped, the other tenants continue, and `Complete` is false; a later run can finish.
+- **Error value.** An `*errs.Error` from the cause is stored as it is. Any other error is stored as `errs.Wrap(cause, errs.Internal, "tenancy.purge.tenant_failed")` (for a store: `"tenancy.purge.store_failed"`), so `errors.Is` and `errors.As` still reach the cause through `Unwrap`, and no driver text is printed.
+- `Complete` is true only when no tenant is `Blocked` or `Failed`, no store is `Failed`, no inspected store still holds a module table, and every uninspected store is acknowledged.
+
+How the existing tests map (assertions unchanged; only type and field names change):
+
+| Existing test (tenancy `usecases/purge_test.go`) | On the final shapes |
+|---|---|
+| `TestPurgeCoversStoresNoOrganisationUsesNow`: acknowledging `elsewhere` does not cover `unreachable` | `AcceptUninspected: []string{"elsewhere"}` with `Uninspected: ["unreachable"]` → `Complete == false` |
+| same test: acknowledging `unreachable` completes once other work is done | `AcceptUninspected: []string{"unreachable"}` → `Complete == true` |
+| same test: a reachable store whose query failed cannot be acknowledged | that store is in `Stores` with `Failed != nil`; naming it in `AcceptUninspected` leaves `Complete == false` |
+| `TestPurgeLeavesBlockedAndFailedOrganisationsRecoverable`: callback failure is discoverable | `errors.Is(report.Tenants[2].Failed, failed)` holds through `Unwrap`; that tenant's rows remain; `Complete == false`; other tenants are purged; a second run completes |
+| same test: blocked tenant | `Blocked != ""`, `Failed == nil`, rows untouched |
+
+Added controls (B4, tenancy #2): a plain `error` from `each` is wrapped with code `tenancy.purge.tenant_failed` and stays reachable by `errors.Is`; an `*errs.Error` from `each` is stored with its own code; a tenant with both a placement block and no attempt has `Failed == nil`; an empty or nil `AcceptUninspected` acknowledges nothing.
+
+Semantics, locking and completeness are today's. `Names` and `ExactNames` are not in this request: core passes them to each `module.Purger` inside `each`. Deleted in step 5: `contracts.ModulePurge`, `TenantModulePurges`, `TenantPurgeTenant`, `TenantPurgeStore`, `TenantPurgeReport`. Tenancy provides `tenancy.purges` 1.0 in its step-5 manifest. Step 15 adds `Stores` and `Tenants` to the same package and does not touch this port.
 
 ### R27.4 Help (ledger 7) — B4
 `ui.HelpItem{Key, Title, Body, Route}` is content only.
@@ -528,7 +596,7 @@ Backoff time.Duration // wait before each retry; 0 = retry at once
 | `JobRun.Stage` (progress) | no core sink. A handler that reports progress writes its own record (tenancy: the transfer's `moving`/`moved` state); an error of that write is the handler's error. Session pruning reports through its return value |
 | `JobRun.Payload` | the typed payload; an empty struct for pruning |
 | `JobRun.RequestedBy` | `scope.From(ctx).Actor` |
-| `Ability` re-check | the first statement of the handler checks the permission for the actor in scope and returns `errs.Forbidden`, which is not retried |
+| `Ability` re-check | the first statement of the handler checks the permission for the actor in scope through the permission-checker port, not the Gate, and returns `errs.Forbidden`, which is not retried (exact rule: R28.2) |
 | `Backoff` | `Definition.Backoff` |
 | `Concurrency: type` | `Unique: true`, dispatched with a constant `Options.Key` |
 
@@ -536,6 +604,47 @@ Until step 9 deletes it, the existing runner port is the reader of `jobs.Jobs`; 
 
 ### R27.8 Settings: canonical text and operator-only editing (ledger 16) — B4
 - **No `Normalise`.** A value is validated on write and brought to canonical form on read. The owner keeps its normalising function unexported: `Definition.Validate` calls it and returns only the error; the owner's reader calls it on the stored text. Stored text may therefore differ in spelling from the canonical form, and no stored value is migrated. Assertions on the canonical result move to the owner's function and reader.
+- **String length bounds (amendment, PR #54 comment 7389265554).** The removed `Min`/`Max` fields were enforced by the settings module's writer, not by core: `Normalise` in `modules/platform/settings/domain/setting.go` of the starter (commit `d1e7d9d1`). For a string setting without its own normaliser it did exactly this, and the final rule is the same:
+
+  1. remove surrounding white space with `strings.TrimSpace`;
+  2. count **Unicode code points** of the trimmed text with `utf8.RuneCountInString` (not bytes, not grapheme clusters; an invalid UTF-8 byte counts as one);
+  3. accept when `min <= n <= max`. A removed `Max` of 0 meant 500; a removed `Min` of 0 meant no minimum.
+
+  ```go
+  package settings // contracts/settings
+
+  // Length returns a Validate function for a TypeString setting: the value,
+  // after strings.TrimSpace, has between min and max Unicode code points.
+  // A value that is not a string fails with "core.settings.type_mismatch";
+  // a length outside the bounds fails with "core.settings.length" (kind Invalid).
+  // max must be between 1 and 2000 and min between 0 and max; otherwise every
+  // value fails with "core.settings.invalid_bound", so a wrong declaration shows at once.
+  func Length(min, max int) func(value any) error
+  ```
+
+  - Conversions: the two tenant-label settings (old `Min: 1, Max: 40`) use `Validate: settings.Length(1, 40)`; `access.security.mfa_roles` (old `Max: 500`) uses `Validate: settings.Length(0, 500)`. Any other string setting that had no bound uses `settings.Length(0, 500)`, the old default.
+  - **Trimming and storage.** The old writer stored the trimmed text. `Validate` cannot change a value, so, as for every canonical form in this ruling, the owner's reader applies `strings.TrimSpace` to the stored text. The value a consumer sees is the same as before; stored text may keep surrounding white space, and nothing is migrated.
+  - C-3 gains this one exact signature in its exception list (C3).
+
+  Required tests (B4, `contracts/settings`; the same table for both bounds):
+
+  | Input | `Length(1, 40)` | `Length(0, 500)` |
+  |---|---|---|
+  | 40 ASCII letters | accepted | accepted |
+  | 41 ASCII letters | rejected | accepted |
+  | 40 × `é` (80 bytes) | accepted | accepted |
+  | 41 × `é` | rejected | accepted |
+  | 40 × a four-byte character (160 bytes) | accepted | accepted |
+  | `e` + combining acute (U+0301) repeated 20 times (40 code points, 20 visible characters) | accepted | accepted |
+  | the same repeated 21 times (42 code points) | rejected | accepted |
+  | two spaces + 40 letters + a tab and a newline | accepted (trimmed length 40) | accepted |
+  | 39 letters with one space in the middle (40 code points) | accepted | accepted |
+  | 40 letters with one space in the middle (41 code points) | rejected (inner space counts) | accepted |
+  | `""` and `"   "` | rejected (trimmed length 0) | accepted |
+  | 500 letters / 501 letters | rejected / rejected | accepted / rejected |
+  | a non-string value (`42`) | `core.settings.type_mismatch` | `core.settings.type_mismatch` |
+
+  And for the owners: a reader test that a stored `"  Acme  "` is read as `"Acme"`.
 - **Operator-only editing** is `Definition.Edit` naming a permission whose availability is `security.InstallationOnly` (R24): only an installation operator can hold it. A product that lets organisations edit declares that permission as `security.Everywhere`. No `Operator` field and no second mechanism.
 
 ### R27.9 Demo seeding (ledger 17) — B4
@@ -576,6 +685,191 @@ A package's own contract that other packages may require must be in `provides`; 
 
 ### R27.11 Items already settled
 Ledger 1 (ADR-21); 2 (R15); 11 (R14); 12 (R18); 13 (R16); 14 (R13); 15 (R22, R23); 18 (R19); 19 (R20); 20 (R26); 6 (R24).
+
+---
+
+## R30 — Module order and optional requirements (PR #54 comment 7408154158) — B5 (planner), C4 (paired acceptance)
+
+**Decision.** Only **required** capabilities order modules. An optional requirement never creates an ordering edge and never takes part in cycle detection, whether its capability is present or not. No companion changes its declarations: defender keeps its optional `tenancy.*` requirements (ADR-21 needs them for its integrations) and tenancy keeps its required `security.*` ones.
+
+**Reason.** An optional requirement says "I work without it", so the module cannot need its partner to come first. Before step 5 the registry derived no module order from dependencies at all, and this pair booted; the cycle is an artefact of counting optional edges. What does need ordering between the two, an integration provider running after the capability it integrates, is ordered per provider by Goravel from `Relationship()`, where there is no cycle.
+
+**Planner rule** (`orderModules`, shared by `Registry.Providers` and `module.CheckManifests`):
+
+1. Edge `M → N` exists exactly when `M`'s manifest has a `requires` entry without `"optional": true` whose capability is supplied by module `N` (the winner after selection, ADR-21 R11.3 step 2), and `N != M`.
+2. The order is a topological order of those edges with `core` first. Among modules that are ready at the same time, the order of the input (`Modules()`) decides. The result is therefore the same on every run.
+3. `core.module.dependency_cycle` is reported only for a cycle of such edges. Its message lists the module keys of the cycle, sorted.
+4. Everything else about an optional requirement is unchanged: when its capability is present its version must be in range (`core.capability.version`), it gates `Integration` providers (ADR-21 step 5), and it must be declared (P-4).
+
+No Go shape changes; this is the definition of "module dependency order" wherever ADR-19 and ADR-21 use the term.
+
+**What may rely on the order.** Contributions are read in module order, then registration order. A module's contributions may rely on coming after the modules it *requires*. They may not rely on coming before or after a module it only optionally requires; in particular a migration contributed by an `Integration` provider must not assume its partner's migrations already ran in the same pass (it references the partner by subject reference, or creates its own table only).
+
+Tests (B5, `module`, real `NewRegistry`; the same cases through `CheckManifests`):
+1. **The real pair:** manifests equal to defender's and tenancy's (defender optionally requires `tenancy.database`, `tenancy.operations`, `tenancy.urls`; tenancy requires `security.current_identity`, `security.landlord_accounts`, `security.permission_checker`, `security.tenant_accounts`) → no error; order is core, defender, tenancy for either input order; defender's integration providers run.
+2. **Required cycle:** A requires a capability of B and B requires one of A, both non-optional → `core.module.dependency_cycle` naming `a, b`; no provider is returned.
+3. **Optional-only cycle:** A optionally requires B's capability and B optionally requires A's → no error; the order is the input order; reversing the input reverses it.
+4. **Mixed longer chain:** A requires B, B requires C, C optionally requires A → no error; the order is C, B, A. With that last edge made required → cycle naming `a, b, c`.
+5. **Present optional, wrong version:** defender optionally requires `tenancy.database ^2` and tenancy provides 1.0 → `core.capability.version`, and no cycle error.
+6. **Determinism:** two runs give identical module, provider and contribution order; two registries with different input orders are independent.
+
+C4: `TestGeneratedPackageAcceptsEitherSecurityProvider` passes with the real declarations; the original fixture stays as a negative control only after one of its optional edges is made required.
+
+## R29 — Follow-up rulings (questions from C4)
+
+### R29.1 Inputs of the automatic test-bench stand-in (PR #85 comment 7387901696) — C4
+
+**Decision.** The stand-in becomes a passive module built from **explicit static inputs that the bench writes into the generated `bootstrap/modules.go`**. `.gorazana-testbench-standins.json` and the file read in `standins.Module()` are deleted. Grants and tenant routes are no longer copied from manifest fields (schema 2 has none); they are **read from the application's registry**, for a static list of package keys.
+
+```go
+package standins
+
+type Config struct {
+	Capabilities   []string // capabilities the stand-in provides, each at version 1.0
+	Packages       []string // keys of the real packages under test
+	TenantPackages []string // subset of Packages whose routes run in the fixed tenant scope
+}
+
+// Module only builds values: the manifest is rendered in memory from c.
+// It opens no file and reads no environment (R21).
+func Module(c Config) module.Module
+```
+
+Generated call (bench): `standins.Module(standins.Config{Capabilities: []string{…}, Packages: []string{…}, TenantPackages: []string{…}})`, with sorted literal values.
+
+How the bench computes the three lists, from schema-2 manifests only (the same projection as today, field for field):
+
+| Input | Today (schema 1) | Now |
+|---|---|---|
+| `Capabilities` | required bindings no real package provides and the stand-in supports | every non-optional `requires` capability of a real package that no real package `provides` and `standins.Supports` accepts |
+| `Packages` | the packages whose manifest `permissions` were granted | the keys of the real packages in the bench (never `core`, never the stand-in) |
+| `TenantPackages` | the packages requiring a tenant-store binding, whose route prefixes were scoped | the keys of the real packages whose `requires` name a tenant-store capability the stand-in provides |
+
+If `Capabilities` is empty, no stand-in is generated, as today.
+
+At run time:
+
+- **Grants.** The single test user holds exactly the permissions declared through `security.Declarations` by the modules in `Packages` (`Declarations.ByOwner(registry, key)`), read once after `Finalize`. This equals the old rule ("only manifest-declared permissions are granted"), because the manifest list had to equal the registrations. Permissions of core, of the stand-in or of any other module are not granted; `InstallRegistered` and seeding still add no grant; R24's filters apply to the catalogues as ruled.
+- **Tenant routes.** A request is given the fixed tenant scope when the registry's owner of its route (`(*Registry).RouteOwner`, the reader the HTTP pipeline uses) is in `TenantPackages`. No path prefix is stored or inferred. An unknown owner is not scoped; core's own fail-closed answer for an unowned route stays.
+- **Checks.** `Configure` validates `Config` (supported, unrepeated capabilities; valid keys by `manifest.CheckKey`; `TenantPackages ⊆ Packages`) and the existing marker and environment conditions, and returns an error; nothing registers when it fails. The production refusal is unchanged.
+
+Tests (C4): existing grant, prune and production-refusal assertions stay. Added: `Module(c)` in a directory without marker or file neither panics nor reads the file system, and the error appears at `Configure`; a permission declared by a module outside `Packages`, and one declared by core, are not granted; installing more definitions adds no grant; a route of a `TenantPackages` module gets the scope and a route of another module does not; the bench's projection for a fixture with two real packages produces the three sorted lists and no JSON file.
+
+### R29.2 Existing physical table names (PR #54 comment 7388359090) — C4, B5 for companion baselines
+
+**Decision.** Existing tables **keep their names**. Nothing is renamed, prefixed or mapped in step 5, and `legacyNames` does not return. The two things the old check mixed are separated:
+
+1. **Ownership is enforced by the host, for every table, old or new.** A table belongs to the one installed module whose manifest `storage` declares it. `module.CheckManifests` (R14) reports a name declared by two manifests as `core.storage.duplicate_table` (kind `Invalid`, fields `table`, `modules`); R18's `core.storage.retained_conflict` covers retained data. The host preflight no longer checks how a table name is spelled.
+2. **The `<key>_` prefix is rule P-3, checked where the package is developed**, by `archtest.Package`, and it applies to every table that is not already recorded. Tables published before v0.8.0 without the prefix are **P-3 baseline records** in the package's own baseline directory (`archtest.Options.BaselineDir`), the mechanism the architecture tests already use for known violations. A baseline record that no longer matches a `storage` table fails as stale; a new unprefixed table is not in the baseline and fails.
+
+- Defender's `users`, `roles`, `member_users` and the others, and tenancy's, are written to their baselines once, in their step-5 PRs, from their v0.7 manifests' table lists. Core's own unprefixed tables stay in core's baseline until their planned migration (step 20).
+- The schema 1 → 2 conversion of `gorazana upgrade-package` writes the same baseline for a third-party package from its schema-1 `tables`, so an upgraded package passes without renaming anything. A package created with `new-package` has an empty baseline.
+- Renaming a published table is the owning package's own decision and its own migration; core does not ask for it. A package that never renames keeps its baseline records (the "baselines must be empty at the end state" rule is about core's baselines).
+
+Tests (C4): host preflight on defender #2's real manifest passes; two manifests declaring `users` fail with `core.storage.duplicate_table` naming both; `archtest.Package` on a package with a new table `orders` (key `invoices`) fails P-3, with `invoices_orders` passes, with `orders` in the baseline passes, and with a baseline entry absent from `storage` fails as stale.
+
+## R28 — Follow-up rulings (questions from B5, PR #54)
+
+### R28.1 Which recorded migrations replay when a data-only copy is adopted (comment 7388010476) — B5 (tenancy)
+
+**Decision.** Replay is **per owning module**. When a store adopts a data-only copy of table `t`, the store owner runs again, in registration order, every `database.ScopedMigration` contributed by the module that owns `t`, including those the store already records. Migrations of other modules are not replayed. No table list is added to `ScopedMigration` and none is derived from its `Up`.
+
+- Owner of a table: the installed module whose manifest `storage.scoped` lists it. Migrations of a module: `database.ScopedMigrations.ByOwner(source, module)`.
+- **This asks nothing new of a migration.** `Up` is already required to be idempotent, because a run can stop after `Up` succeeded and before its signature was recorded, and the next run executes it again on the finished schema. A replay on a store that records the signature is that same situation. The contract text of `ScopedMigration.Up` now says it in full: *"`Up` may run again on a store where it already ran to the end; it must then change neither schema nor rows."* A package whose migration cannot meet this was already wrong.
+- Everything else in the adoption is unchanged: copies are set aside first, the real tables are built by the replay, rows move back parents first in one transaction, a failure leaves the rows in the aside copy, and every step can be run again. A replayed signature is not recorded twice. If an adopted table does not exist after the replay, adoption fails as today (registry verification).
+
+Tests (tenancy `database/storage`): `TestMigrateRebuildsADataOnlyCopyAsTheRealTable`, `TestMigrationsStayOnSelectedConnectionAndAreIdempotent`, the failure/retry and PostgreSQL adoption cases keep their assertions. Added:
+1. module A has migration 1 (creates `a_one`) and migration 2 (creates `a_two`, adds an index to `a_one`); the store records both and holds a copy of `a_one` only → both replay; `a_two`'s rows and schema are identical before and after; `a_one` is the real table with its rows.
+2. module B's recorded migrations are not run (a counter on its `Up` stays at its value).
+3. no signature appears twice in the store's history after adoption.
+4. a store with nothing to adopt replays nothing (today's skip of recorded migrations is unchanged).
+
+### R28.2 How a job re-checks its requester's permission (comment 7390939424) — B5 (tenancy)
+
+**Decision.** A job does **not** authenticate, and it does not go through the Gate. The handler asks the permission-checker port directly, as the job worker did before step 5 (`Permissions.Allows(ctx, requestedBy, ability)` in the worker's attempt). The Gate's identity callback proves who sent a request (session or bearer credential); a job attempt has no credential, and none is made up for it. R27.7's "checks the permission" means this:
+
+```go
+// first statements of a handler that had an Ability
+actor := scope.From(ctx).Actor
+if actor.Kind != scope.System {
+	if actor.ID == 0 {
+		return errs.New(errs.Forbidden, "tenancy.transfer.permission_revoked", "")
+	}
+	allowed, err := checker.Allows(ctx, uint(actor.ID), "tenancy.databases.transfer")
+	if err != nil {
+		return err // a store failure: retried by the job's policy
+	}
+	if !allowed {
+		return errs.New(errs.Forbidden, "tenancy.transfer.permission_revoked", "")
+	}
+}
+```
+
+`checker` is the `contracts.PermissionChecker` bound at `security.permission_checker`, resolved by the provider and given to the handler when it is built (step 14 replaces it with `security.Permissions`). `errs.Forbidden` is permanent: the attempt is not retried.
+
+**Trust boundary.**
+- The actor in a job's context is trusted because of who put it there: only the runner calls a handler, and it restores the actor from the execution record that was written at dispatch, after the dispatching request passed the real Gate. The handler is not reachable from a route.
+- `scope.System` is set only by the runner for work it started itself (schedule, relay); it corresponds to the old `System` flag and skips the re-check. An actor of any other kind with ID 0 is refused, as before.
+- Request code is unchanged: it keeps using the Gate, where scope alone is never identity proof. No `CurrentIdentity` fallback, synthetic session or new port is added.
+- What the Gate adds on top of the checker (module enablement, `Before` hooks) was not part of the job re-check before and is not now.
+
+Tests (tenancy): the proposed assertion that the application Gate allows a bare restored actor is **not** adopted: the Gate must keep denying it. Instead, in the existing transfer feature test, after the authenticated dispatch:
+1. the handler run with the restored operator actor and the real bound checker proceeds;
+2. the grant is removed between dispatch and attempt → `errs.Forbidden`, the transfer does not start, the attempt is not retried;
+3. actor ID 0 with kind `User` → `errs.Forbidden`; kind `System` → proceeds without calling the checker;
+4. the checker returns an error → that error is returned and the attempt is retried by policy;
+5. `app.MakeGate().WithContext(ctx).Allows("tenancy.databases.transfer", nil)` with the same bare context stays false.
+
+### R28.3 Where passive tenancy inspection gets its configuration (comment 7392109815, question 1) — B5 (tenancy)
+
+**Decision.** From the application's initialized configuration, read at `InspectTables` time, plus tenancy's own **pure resolver**. Nothing is written to configuration during a diagnostic, so R19 is not involved, and core gains no API. The generated diagnostics bootstrap loads application configuration and runs no module hook (ADR-20 R2, R21); that stays.
+
+Tenancy splits its `config.Register` in two (names are tenancy's):
+
+```go
+package config // gorazana/tenancy/config
+
+// Placement is tenancy's resolved store configuration.
+type Placement struct {
+	SharedConnection string
+	Servers          []map[string]string       // the value written to "tenancy.servers"
+	Connections      map[string]map[string]any // "tsrv_<key>" → profile written to "database.connections.<name>"
+}
+
+// Resolve computes Placement from cfg (its values and Env). It only reads.
+func Resolve(cfg config.Config) (Placement, error)
+
+// Apply writes p. It is called only from the provider's Configure, with the
+// owner-bound view (R19).
+func Apply(cfg config.Config, p Placement)
+```
+
+- `Configure(cfg)` is `Resolve` then `Apply`. The inspector calls `Resolve(facades.Config())` and builds its options from the returned value merged in memory with the connections the application configured; it never calls `Apply`, `Configure`, `ConfigFor` or a registry.
+- `Resolve` is the single place that knows the environment names and defaults, so the diagnostic and the running application cannot disagree.
+
+Test mapping: `TestRetainedDiagnosticInspectionReadsConfiguredServerWithoutConnecting` keeps `TENANT_DATABASE_SERVERS=extra`, the `tsrv_extra` diagnostic profile and the no-driver/no-files assertions. Added: after `InspectTables`, the application configuration has no `tenancy.*` key and no `database.connections.tsrv_extra` (nothing was written); `Resolve` followed by `Apply` on a fresh configuration produces exactly the keys and values the old `Register` produced.
+
+### R28.4 Authentication defaults and providers (comment 7392109815, question 2) — B5 (defender), B4/C3 for the claim rule
+
+**Decision.** No application-owned file supplies these entries today: there is no `config/auth.go` in the application, and before step 5 the identity module owned the whole `auth` root through its manifest's legacy name. That special case is gone, and it is not replaced by another. Instead R19's rule for named framework entries is completed: Goravel's authentication configuration consists of the named entries `guards.<name>`, `providers.<name>` and `defaults.<name>`, and each is claimed like a database connection. R19 rule 3 is amended accordingly (above). Writing the `auth` root, or `auth.guards`, `auth.providers` or `auth.defaults` as a whole map, stays refused.
+
+Defender's `Configure` therefore writes five entries, one `Add` each, plus its own key:
+
+```go
+cfg.Add("access.registration_enabled", cfg.Env("AUTH_REGISTRATION_ENABLED", false))
+cfg.Add("auth.guards.tenant", map[string]any{"driver": "tenant-session", "provider": "tenant"})
+cfg.Add("auth.guards.user", map[string]any{"driver": "session", "provider": "user"})
+cfg.Add("auth.providers.tenant", map[string]any{"driver": "tenant"})
+cfg.Add("auth.providers.user", map[string]any{"driver": "orm"})
+if cfg.Get("auth.defaults.guard") == nil {
+	cfg.Add("auth.defaults.guard", "user")
+}
+```
+
+- The default guard is one value for the whole application. A value the application configured belongs to the application (R19, pre-existing values), so the module sets it only when it is unset; otherwise the first module to set it owns it.
+- This is the neutral rule, with no module name in core: any identity module gets its entries the same way, and two modules cannot both define `auth.guards.user`.
+
+Tests: (defender) after `Configure` on an empty configuration the `auth` root is deeply equal to the map the old `Register` wrote; with `auth.defaults.guard` preset by the application it is left as it is and no error is recorded; the existing guarded-write assertions stay. (core `module`, added to R19's list) `auth.providers.<name>` and `auth.defaults.<name>` allowed and first-writer-owned; a second module writing the same entry → `core.config.foreign_write`; a write to `auth`, `auth.guards`, `auth.providers` or `auth.defaults` as a whole → refused.
 
 ---
 

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"os"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -55,6 +56,55 @@ func TestPlanManifestCapabilityAuthority(t *testing.T) {
 			m, err := manifest.Decode(bytes.NewReader(plan.Edits[0].After))
 			if err != nil || len(m.Requires) != 1 || m.Requires[0].Capability != test.capability || m.Requires[0].Range != test.version {
 				t.Fatalf("resolved = %#v, %v", m.Requires, err)
+			}
+		})
+	}
+}
+
+func TestPlanManifestTypedProviderVersions(t *testing.T) {
+	maximum := strconv.Itoa(int(^uint(0) >> 1))
+	for _, test := range []struct{ name, version, want string }{
+		{"zero major", `"0.19"`, "^0"},
+		{"multiple digits", `"17.42"`, "^17"},
+		{"largest components", strconv.Quote(maximum + "." + maximum), "^" + maximum},
+		{"overflow major", strconv.Quote(maximum + "0.1"), ""},
+		{"overflow minor", strconv.Quote("1." + maximum + "0"), ""},
+		{"object is not wire version", `{"Major":17,"Minor":42}`, ""},
+		{"number is not wire version", `17.42`, ""},
+		{"null is not wire version", `null`, ""},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			source := Source{File: "module.json", Data: []byte(strings.Replace(historicalManifestFixture, "security.current_identity", "directory.people", 1))}
+			provider := Source{File: "cache/directory/module.json", Data: []byte(`{"schema":2,"key":"directory","package":"example.test/directory","version":"31.9.0","core":"^0.8","title":"Directory","summary":"Provider","provides":[{"capability":"directory.people","version":` + test.version + `}]}`)}
+			beforeSource, beforeProvider := bytes.Clone(source.Data), bytes.Clone(provider.Data)
+			opts := ManifestOptions{Release: "v0.8.0", Package: "example.test/sample", Providers: []ManifestProvider{{Package: "example.test/directory", Source: provider}}}
+			plan, err := PlanManifest(source, opts)
+			if !bytes.Equal(source.Data, beforeSource) || !bytes.Equal(provider.Data, beforeProvider) {
+				t.Fatal("planning changed source or provider bytes")
+			}
+			if test.want == "" {
+				if err == nil || len(plan.Edits) != 0 || len(plan.Diagnostics) != 0 {
+					t.Fatalf("invalid provider version accepted: %#v, %v", plan, err)
+				}
+				return
+			}
+			if err != nil || len(plan.Edits) != 1 || len(plan.Diagnostics) != 0 {
+				t.Fatalf("plan = %#v, %v", plan, err)
+			}
+			got, err := manifest.Decode(bytes.NewReader(plan.Edits[0].After))
+			if err != nil || len(got.Requires) != 1 || got.Requires[0].Capability != "directory.people" || got.Requires[0].Range != test.want {
+				t.Fatalf("provider interface range = %#v, %v; want %q", got.Requires, err, test.want)
+			}
+			if len(got.Provides) != 1 || got.Provides[0].Version != (manifest.APIVersion{Major: 1}) {
+				t.Fatalf("own contract version = %#v; want first schema-2 version 1.0", got.Provides)
+			}
+			var wire struct {
+				Provides []struct {
+					Version json.RawMessage `json:"version"`
+				} `json:"provides"`
+			}
+			if err := json.Unmarshal(plan.Edits[0].After, &wire); err != nil || len(wire.Provides) != 1 || string(wire.Provides[0].Version) != `"1.0"` {
+				t.Fatalf("provided version changed JSON representation: %#v, %v", wire, err)
 			}
 		})
 	}

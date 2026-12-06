@@ -7,8 +7,6 @@ import (
 	"slices"
 	"sort"
 	"strings"
-
-	"github.com/gorazana/core/module"
 )
 
 // ---- Step 3: modules ------------------------------------------------------
@@ -24,12 +22,6 @@ func (w *Wizard) loadSelection() error {
 	}
 	renamed := w.facts.Module != "" && w.facts.Module != OriginalModule
 	sel := NewSelection(c, renamed)
-	if !renamed {
-		// A record left by an abandoned run never applies to a fresh tree.
-		if err := w.Host.ClearIntent(); err != nil {
-			return err
-		}
-	}
 	if renamed {
 		intent, err := w.Host.LoadIntent()
 		if err != nil {
@@ -152,21 +144,7 @@ func (w *Wizard) chooseProfile(sel *Selection) error {
 }
 
 func (w *Wizard) checklist(sel *Selection) error {
-	offers := append([]ModuleOffer(nil), sel.Catalogue.Offers...)
-	sort.Slice(offers, func(i, j int) bool {
-		if offers[i].Area != offers[j].Area {
-			return offers[i].Area < offers[j].Area
-		}
-		return offers[i].Key < offers[j].Key
-	})
-	var options []Option
-	for _, o := range offers {
-		label := fmt.Sprintf("%s · %s — %s", o.Area, o.Key, o.Title)
-		if mark, _ := sel.Mark(o.Key); mark != "" {
-			label += " (" + mark + ")"
-		}
-		options = append(options, Option{label, o.Key})
-	}
+	options := moduleChoices(sel)
 	if len(options) == 0 {
 		return nil
 	}
@@ -178,16 +156,31 @@ func (w *Wizard) checklist(sel *Selection) error {
 	for _, line := range SelectionSummary(sel, picked) {
 		w.Console.Say(Plain, line)
 	}
-	if sel.Demo && len(sel.Plan().Demo) == 0 {
-		w.Console.Say(Comment, text("mod.demo.none"))
-	}
 	return nil
+}
+
+func moduleChoices(sel *Selection) []Option {
+	offers := append([]ModuleOffer(nil), sel.Catalogue.Offers...)
+	sort.Slice(offers, func(i, j int) bool {
+		return offers[i].Key < offers[j].Key
+	})
+	var options []Option
+	for _, o := range offers {
+		label := fmt.Sprintf("%s — %s", o.Key, o.Title)
+		if o.Summary != "" {
+			label += ": " + o.Summary
+		}
+		if mark, _ := sel.Mark(o.Key); mark != "" {
+			label += " (" + mark + ")"
+		}
+		options = append(options, Option{label, o.Key})
+	}
+	return options
 }
 
 // SelectionSummary is printed once after the checklist: how many modules
 // are chosen and which, then only the modules the selection holds although
-// they were not picked, each with the reason (another module needs it, or
-// the profile requires it). Base modules are never listed.
+// they were not picked because the profile requires them.
 func SelectionSummary(sel *Selection, picked []string) []string {
 	keys := sel.Keys()
 	lines := []string{"✓ " + text("mod.chosen", len(keys), strings.Join(keys, ", "))}
@@ -200,8 +193,6 @@ func SelectionSummary(sel *Selection, picked []string) []string {
 		}
 		if reason := sel.Locked(key); reason != "" {
 			lines = append(lines, "  "+text("mod.kept.by", key, reason))
-		} else if dependents := sel.Dependents(key); len(dependents) > 0 {
-			lines = append(lines, "  "+text("mod.added.by", key, strings.Join(dependents, ", ")))
 		}
 	}
 	return lines
@@ -216,8 +207,7 @@ func (w *Wizard) regroup(sel *Selection) error {
 		return err
 	}
 	for _, key := range sel.Keys() {
-		offer, _ := sel.Catalogue.offer(key)
-		if _, err := w.ask(Prompt{Question: text("mod.group", key), Description: text("mod.group.desc", offer.DefaultGroup), Default: sel.Group(key),
+		if _, err := w.ask(Prompt{Question: text("mod.group", key), Description: text("mod.group.desc"), Default: sel.Group(key),
 			Validate: func(group string) error { return sel.SetGroup(key, group) }}, false); err != nil {
 			return err
 		}
@@ -257,7 +247,10 @@ func (w *Wizard) moduleSummary() []string {
 	if len(moves) > 0 {
 		w.Console.Detail(text("rev.mod.moves"), strings.Join(moves, ", "))
 	}
-	problems := w.Host.CheckModules(plan)
+	problems, advice := w.Host.CheckModules(plan)
+	for _, note := range advice {
+		w.Console.Say(Warning, note)
+	}
 	if err := w.Host.CheckModuleDatabase(context.Background(), plan); err != nil {
 		problems = append(problems, w.redact(err.Error()))
 	}
@@ -328,20 +321,5 @@ func SelectModules(c ModuleCatalogue, preset ModulePreset, renamed bool, intent 
 	}
 	sel.Demo = preset.Demo
 	plan := sel.Plan()
-	if preset.Demo && len(plan.Demo) == 0 {
-		notes = append(notes, text("mod.demo.none"))
-	}
 	return plan, notes, nil
-}
-
-// BaseKeys lists installed base modules among keys, for the catalogue.
-func BaseKeys(keys []string) []string {
-	var out []string
-	for _, key := range keys {
-		if module.Base(key) {
-			out = append(out, key)
-		}
-	}
-	sort.Strings(out)
-	return out
 }

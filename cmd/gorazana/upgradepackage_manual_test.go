@@ -21,7 +21,7 @@ func TestUpgradePackageAdvisoryRunsRealVerification(t *testing.T) {
 	const adapted = "package inventory\nimport \"github.com/gorazana/core/module/manifest\"\nvar capability = manifest.Capability{Capability: \"inventory.items\", Version: manifest.APIVersion{Major: 1, Minor: 0}}\n"
 	rule := upgradepkg.Rule{
 		ID: "v0.8.0-step5-capability-api-version", Kind: "manual", Package: "github.com/gorazana/core/module/manifest", Symbol: "Capability.Version",
-		Change: "./module/manifest.Capability.Version: changed from string to APIVersion", Replacement: "Use manifest.APIVersion with the existing major/minor values (for example, manifest.APIVersion{Major: 1, Minor: 0}); decode JSON input into manifest.APIVersion. The JSON major.minor string is unchanged.",
+		Change: "./module/manifest.Capability.Version: changed from string to APIVersion", Replacement: "Construct manifest.APIVersion with the existing Major and Minor values (for example, manifest.APIVersion{Major: 1, Minor: 0}); replace string splitting with direct Version.Major and Version.Minor reads. Form provider requirements with fmt.Sprintf(\"^%d\", provider.Version.Major). Decode textual JSON versions with json.Unmarshal into manifest.APIVersion; no exported parser or String helper exists. The JSON major.minor string and interface-version authorities are unchanged.",
 		Guide: "docs/guide/upgrade-v0.8.0.md#capability-api-version", Step: 5,
 	}
 	for _, stage := range []string{"complete", "build", "vet", "test"} {
@@ -47,7 +47,7 @@ func TestUpgradePackageAdvisoryRunsRealVerification(t *testing.T) {
 			clioutput.Configure(&clioutput.Settings{Out: &out, Err: &diagnostic, NoColor: true})
 			defer clioutput.Configure(nil)
 			sets := []upgradepkg.RuleSet{{Release: "v0.8.0", Rules: []upgradepkg.Rule{rule}}}
-			err := migratePackageRelease(root, "v0.8.0", sets)
+			err := migratePackageRelease(root, "v0.8.0", "", sets)
 			if stage == "complete" {
 				if err != nil || !strings.Contains(out.String(), "Package migrated") {
 					t.Fatalf("advisory blocked a verified caller: %v\n%s", err, &out)
@@ -76,7 +76,7 @@ func TestUpgradePackageAdvisoryRunsRealVerification(t *testing.T) {
 				// imports the changed package and must be able to finish a retry.
 				writeReleaseTestFile(t, filepath.Join(root, "version.go"), adapted)
 				out.Reset()
-				if err := migratePackageRelease(root, "v0.8.0", sets); err != nil || !strings.Contains(out.String(), "advisory") || !strings.Contains(out.String(), "Package migrated") {
+				if err := migratePackageRelease(root, "v0.8.0", "", sets); err != nil || !strings.Contains(out.String(), "advisory") || !strings.Contains(out.String(), "Package migrated") {
 					t.Fatalf("fixed caller could not finish retry: %v\n%s", err, &out)
 				}
 			}
@@ -94,7 +94,7 @@ func manualRuleGoEnvironment(t *testing.T) {
 	for key, value := range map[string]string{
 		"GOENV": "off", "GOWORK": "off", "GOTOOLCHAIN": "local", "GOFLAGS": "-modcacherw -p=2",
 		"GOSUMDB": "off", "GOPRIVATE": "", "GONOPROXY": "", "GONOSUMDB": "", "GOINSECURE": "", "GOVCS": "*:off",
-		"GOPROXY": (&url.URL{Scheme: "file", Path: filepath.ToSlash(proxy)}).String(), "GOMODCACHE": cache, "GOPATH": t.TempDir(),
+		"GOPROXY": (&url.URL{Scheme: "file", Path: "/" + strings.TrimPrefix(filepath.ToSlash(proxy), "/")}).String(), "GOMODCACHE": cache, "GOPATH": t.TempDir(),
 	} {
 		t.Setenv(key, value)
 	}

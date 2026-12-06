@@ -2,6 +2,9 @@ package module
 
 import (
 	"context"
+	"regexp"
+	"strings"
+	"unicode"
 
 	"github.com/gorazana/core/kernel/errs"
 	"github.com/gorazana/core/kernel/scope"
@@ -51,4 +54,25 @@ type TableObservation struct {
 	Missing      []string
 	Recorded     []string
 	Err          *errs.Error // Store not inspectable; result lists are empty and the message is sanitized.
+}
+
+// ValidInspectionConnectionName reports whether a connection label is safe to
+// include in an inspection observation, never a DSN or credential.
+func ValidInspectionConnectionName(name string) bool {
+	return inspectionConnectionName.MatchString(name)
+}
+
+var inspectionConnectionName = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_-]*$`)
+
+// ValidInspectionNames validates logical names and signatures at both the
+// diagnostic wire boundary and the store inspection boundary.
+func ValidInspectionNames(names []string) bool {
+	seen := map[string]bool{}
+	for _, name := range names {
+		if name == "" || strings.TrimSpace(name) != name || strings.IndexFunc(name, unicode.IsControl) >= 0 || seen[name] {
+			return false
+		}
+		seen[name] = true
+	}
+	return true
 }

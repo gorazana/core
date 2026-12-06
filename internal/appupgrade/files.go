@@ -60,7 +60,7 @@ func read(root, name string) (appFile, error) {
 }
 func identical(a, b []byte) bool { return (a == nil) == (b == nil) && bytes.Equal(a, b) }
 
-func prepare(ctx context.Context, root string, baseline corepublication.Baseline, old, next map[string][]byte, recorded map[string]bool) (plan, error) {
+func prepare(ctx context.Context, root string, baseline corepublication.Baseline, old, next map[string][]byte, recorded map[string]bool, retained retainedComparison) (plan, error) {
 	var p plan
 	names := map[string]bool{}
 	for name := range next {
@@ -91,6 +91,9 @@ func prepare(ctx context.Context, root string, baseline corepublication.Baseline
 				return p, err
 			}
 			if reject.data == nil {
+				if name == retained.path && !identical(local.data, next[name]) {
+					return p, fmt.Errorf("%s must match the retained and purged records in modules.lock.json; restore its incoming .rej or regenerate it before retrying", name)
+				}
 				p.merged = append(p.merged, name)
 			} else {
 				p.conflicts = append(p.conflicts, name)
@@ -119,12 +122,12 @@ func prepare(ctx context.Context, root string, baseline corepublication.Baseline
 			continue
 		}
 		change := edit{name, local, appFile{up, local.mode}}
-		if known && identical(base, local.data) {
+		if known && (identical(base, local.data) || retained.matchesPrevious(name, local.data)) {
 			p.updated = append(p.updated, name)
 			p.edits = append(p.edits, change)
 			continue
 		}
-		if known && base != nil && up != nil && local.data != nil && bytes.IndexByte(base, 0) < 0 && bytes.IndexByte(up, 0) < 0 && bytes.IndexByte(local.data, 0) < 0 {
+		if name != retained.path && known && base != nil && up != nil && local.data != nil && bytes.IndexByte(base, 0) < 0 && bytes.IndexByte(up, 0) < 0 && bytes.IndexByte(local.data, 0) < 0 {
 			merged, conflict, err := filemerge.Text(ctx, base, local.data, up, [3]string{"app", "previous core", "new core"})
 			if err != nil {
 				return p, fmt.Errorf("merge %s: %w", name, err)

@@ -1,7 +1,11 @@
 package github.com/gorazana/core/contracts/security
-field Permission.Installation bool
+const Everywhere github.com/gorazana/core/contracts/security.Availability = 2
+const InstallationOnly github.com/gorazana/core/contracts/security.Availability = 1
+const TenantOnly github.com/gorazana/core/contracts/security.Availability = 0
+field Permission.Available github.com/gorazana/core/contracts/security.Availability
 field Permission.Label string
 field Permission.Name string
-field-order Permission: Name, Label, Installation
+field-order Permission: Name, Label, Available
+type Availability uint8
 type Permission struct
 var Declarations *github.com/gorazana/core/kernel/extension.Point[github.com/gorazana/core/contracts/security.Permission]

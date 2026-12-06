@@ -15,19 +15,9 @@ import (
 
 	"github.com/gorazana/core/console/moduletools/catalogue"
 	"github.com/gorazana/core/console/moduletools/scaffold"
-	"github.com/gorazana/core/module"
+	"github.com/gorazana/core/kernel/errs"
+	"github.com/gorazana/core/module/manifest"
 )
-
-// LiveModule is what the running application registered for one installed
-// module. module:remove records it while the module is still compiled: the
-// lock is then the only place that knows its tables and names.
-type LiveModule struct {
-	Key        string
-	Requires   []string // hard module requirements
-	Tables     catalogue.ScopedNames
-	Migrations catalogue.ScopedNames
-	Names      []string // every registry name, whatever its namespace (P4)
-}
 
 // Data choices for module:remove (owner decision 5: always asked).
 const (
@@ -56,14 +46,14 @@ type RemoveOptions struct {
 // RemoveDeps are the ports module:remove works through.
 type RemoveDeps struct {
 	Root  string
-	Live  func() (map[string]LiveModule, error)
 	Ask   func(question string) (string, error) // nil without a terminal
 	Tools Toolchain
+	// ForgetApplied deletes the completed lifecycle records after source verification.
+	ForgetApplied func(context.Context, []string) error
 }
 
 type removal struct {
 	entry  catalogue.InventoryEntry
-	live   LiveModule
 	reason string
 }
 
@@ -71,8 +61,8 @@ type removal struct {
 // Cascade, of everything that requires it.
 func Remove(ctx context.Context, deps RemoveDeps, options RemoveOptions) (*Report, error) {
 	report := newReport("module:remove")
-	if deps.Live == nil || deps.Tools == nil {
-		return report, errors.New("module:remove needs the running application's registry and the toolchain")
+	if deps.Tools == nil {
+		return report, errors.New("module:remove needs the verification toolchain")
 	}
 	if options.Data != "" && options.Data != KeepData && options.Data != DeleteData {
 		return report, fmt.Errorf("unknown data choice %q", options.Data)
@@ -100,68 +90,48 @@ func Remove(ctx context.Context, deps RemoveDeps, options RemoveOptions) (*Repor
 		}
 		return report, fmt.Errorf("module %q is not installed", options.Key)
 	}
-	if module.Base(options.Key) {
-		return report, fmt.Errorf("%s is a base module: base modules are always installed and are never removed", options.Key)
+	checkOptions, problems := catalogue.SourceCheckOptions(ctx, deps.Root, nil)
+	if len(problems) > 0 {
+		return report, fmt.Errorf("cannot verify installed requirements: %s", problems[0].Message)
 	}
-	live, err := deps.Live()
-	if err != nil {
-		return report, fmt.Errorf("read the running registry: %w", err)
-	}
-
-	requires := func(key string) []string {
-		var out []string
-		if entry := installed[key]; entry.Manifest != nil {
-			out = append(out, entry.Manifest.Requires.Modules...)
+	var before []manifest.Manifest
+	for _, entry := range inventory.Installed {
+		if entry.Manifest == nil {
+			return report, fmt.Errorf("module %q has no valid installed declaration", entry.Key)
 		}
-		out = append(out, live[key].Requires...)
-		slices.Sort(out)
-		return slices.Compact(out)
+		before = append(before, *entry.Manifest)
 	}
-	// Dependents, and glue modules whose partner goes, join the removal.
+	for _, problem := range catalogue.CheckManifests(before, checkOptions) {
+		if problem.Code == "core.capability.missing" || problem.Code == "core.capability.version" {
+			return report, fmt.Errorf("the existing selection already has an unsatisfied requirement: %s", problem.Message)
+		}
+	}
 	selected := map[string]string{options.Key: "requested"}
-	for changed := true; changed; {
-		changed = false
+	for {
+		remaining := make([]manifest.Manifest, 0, len(installed))
 		for _, key := range slices.Sorted(maps.Keys(installed)) {
+			m := installed[key].Manifest
 			if selected[key] != "" {
+				if m.Protected {
+					return report, fmt.Errorf("%s is protected and cannot be removed", key)
+				}
 				continue
 			}
-			for _, required := range requires(key) {
-				if selected[required] != "" {
-					selected[key] = "requires " + required
-					changed = true
-					break
-				}
-			}
-			if manifest := installed[key].Manifest; selected[key] == "" && manifest != nil && manifest.Kind == "glue" {
-				for _, partner := range manifest.AutoWith {
-					if selected[partner] != "" {
-						selected[key] = "glue for " + partner
-						changed = true
-						break
-					}
-				}
-			}
+			remaining = append(remaining, *m)
 		}
-	}
-	var dependents []string
-	for key, reason := range selected {
-		if key != options.Key && !strings.HasPrefix(reason, "glue") {
-			dependents = append(dependents, key+" ("+reason+")")
-		}
-	}
-	slices.Sort(dependents)
-	if len(dependents) > 0 && !options.Cascade {
-		return report, fmt.Errorf("%s is required by %s (use --cascade to remove them too)", options.Key, strings.Join(dependents, ", "))
-	}
-	for key := range selected {
-		if module.Base(key) {
-			if key == options.Key {
-				return report, fmt.Errorf("%s is a base module: base modules are always installed and are never removed", key)
+		changed := false
+		for _, problem := range catalogue.CheckManifests(remaining, checkOptions) {
+			if problem.Code != "core.capability.missing" && problem.Code != "core.capability.version" {
+				continue
 			}
-			return report, fmt.Errorf("--cascade would remove %s, a base module; base modules are never removed", key)
+			if !options.Cascade || installed[problem.Module].Manifest == nil {
+				return report, fmt.Errorf("removal leaves an unsatisfied requirement: %s (use --cascade to include dependent modules)", problem.Message)
+			}
+			selected[problem.Module] = problem.Message
+			changed = true
 		}
-		if _, ok := live[key]; !ok {
-			return report, fmt.Errorf("%s is not in the running registry; run the command from the application that has it installed", key)
+		if !changed {
+			break
 		}
 	}
 	// Removal order: dependents first (the reverse of composition order).
@@ -169,42 +139,38 @@ func Remove(ctx context.Context, deps RemoveDeps, options RemoveOptions) (*Repor
 	for i := len(inventory.Activation) - 1; i >= 0; i-- {
 		key := inventory.Activation[i].Key
 		if selected[key] != "" {
-			order = append(order, removal{entry: installed[key], live: live[key], reason: selected[key]})
+			order = append(order, removal{entry: installed[key], reason: selected[key]})
 		}
 	}
 	if len(order) != len(selected) {
 		return report, errors.New("bootstrap/modules.go does not activate every module to remove; run module:doctor")
 	}
 	for _, item := range order {
+		if pending, err := readPending(deps.Root, item.entry.Key); err != nil {
+			return report, err
+		} else if pending != nil {
+			return report, fmt.Errorf("finish the pending update of %s before removing it", item.entry.Key)
+		}
 		report.Modules = append(report.Modules, item.entry.Key)
 	}
 
-	// Modules that only enhance a removed module lose that integration.
 	for _, key := range slices.Sorted(maps.Keys(installed)) {
-		manifest := installed[key].Manifest
-		if selected[key] != "" || manifest == nil {
+		if selected[key] != "" {
 			continue
 		}
-		for _, item := range order {
-			if !slices.Contains(manifest.Enhances.Modules, item.entry.Key) {
+		for _, requirement := range installed[key].Manifest.Requires {
+			if !requirement.Optional {
 				continue
 			}
-			lost := []string{}
-			if provider := item.entry.Manifest; provider != nil {
-				for _, binding := range manifest.Enhances.Bindings {
-					if slices.Contains(provider.Provides.Bindings, binding) {
-						lost = append(lost, binding)
+			for _, item := range order {
+				for _, capability := range item.entry.Manifest.Provides {
+					if capability.Capability == requirement.Capability {
+						report.warn("%s: removed module %s provides its optional capability %s", key, item.entry.Key, requirement.Capability)
 					}
 				}
 			}
-			detail := "its optional integration"
-			if len(lost) > 0 {
-				detail = strings.Join(lost, ", ")
-			}
-			report.warn("%s will degrade: it loses %s from %s", key, detail, item.entry.Key)
 		}
 	}
-
 	folders := map[string]string{}
 	for _, item := range order {
 		folders[item.entry.Key] = item.entry.Path
@@ -262,12 +228,12 @@ func Remove(ctx context.Context, deps RemoveDeps, options RemoveOptions) (*Repor
 	}
 	for _, item := range order {
 		key := item.entry.Key
-		tables := len(item.live.Tables.Landlord) + len(item.live.Tables.Tenant)
+		tables := len(item.entry.Manifest.Storage.Installation) + len(item.entry.Manifest.Storage.Scoped)
 		switch data {
 		case DeleteData:
 			report.step("%s: module:purge %s --apply --purge-files deletes its data (%d table(s), its permissions, settings and other rows; a snapshot first unless --no-snapshot)", key, key, tables)
 		case KeepData:
-			report.step("%s: keep its %d table(s) and record them, its migrations and %d registered name(s) in modules.lock.json \"retired\"", key, tables, len(item.live.Names))
+			report.step("%s: keep its %d table(s) and record them, its observed migrations and registered names in modules.lock.json \"retired\"", key, tables)
 		default:
 			report.step("%s: data of %d table(s) needs a choice: --keep-data retains it, --purge-data deletes it (asked on a terminal)", key, tables)
 		}
@@ -291,6 +257,9 @@ func Remove(ctx context.Context, deps RemoveDeps, options RemoveOptions) (*Repor
 		return report, nil
 	}
 
+	if deps.ForgetApplied == nil {
+		return report, errs.New(errs.Invalid, "core.module.invalid_module", "module:remove needs the applied-version store")
+	}
 	beforeLock()
 	s, err := begin(deps.Root)
 	if err != nil {
@@ -318,6 +287,10 @@ func Remove(ctx context.Context, deps RemoveDeps, options RemoveOptions) (*Repor
 		}
 		return report, err
 	}
+	lock, err = captureMissing(ctx, deps.Tools, deps.Root, lock, report.Modules)
+	if err != nil {
+		return fail(err)
+	}
 	for _, item := range order {
 		key := item.entry.Key
 		if err := ctx.Err(); err != nil {
@@ -341,7 +314,7 @@ func Remove(ctx context.Context, deps RemoveDeps, options RemoveOptions) (*Repor
 			if err := s.save(); err != nil {
 				return fail(err)
 			}
-			tenant := slices.Clone(item.live.Tables.Tenant)
+			tenant := slices.Clone(item.entry.Manifest.Storage.Scoped)
 			if earlier, ok := lock.Retired[key]; ok {
 				// The purge of the installed module took its leftovers too.
 				tenant = append(tenant, earlier.Tables.Tenant...)
@@ -363,17 +336,7 @@ func Remove(ctx context.Context, deps RemoveDeps, options RemoveOptions) (*Repor
 			}
 		} else {
 			lock.Retired = cloneRetired(lock.Retired)
-			record := catalogue.RetiredModule{
-				RemovedAt:  options.Today,
-				Tables:     scoped(item.live.Tables),
-				Migrations: scoped(item.live.Migrations),
-				Names:      recordedNames(item),
-			}
-			// What an earlier version left stays retained with the rest.
-			if earlier, ok := lock.Retired[key]; ok {
-				record = mergeRetired(earlier, record)
-			}
-			lock.Retired[key] = record
+			lock.Retired[key] = lock.Retired[key].WithRemoved(*item.entry.Manifest, *lock.Modules[key].Observed, options.Today)
 		}
 		modules := cloneModules(lock.Modules)
 		delete(modules, key)
@@ -440,6 +403,9 @@ func Remove(ctx context.Context, deps RemoveDeps, options RemoveOptions) (*Repor
 	if err := guarded(ctx, func() error { return deps.Tools.Verify(ctx, deps.Root, nil) }); err != nil {
 		return fail(fmt.Errorf("verification failed; the removal was rolled back: %w", err))
 	}
+	if err := deps.ForgetApplied(ctx, report.Modules); err != nil {
+		return fail(fmt.Errorf("forget applied module versions: %w", err))
+	}
 	if err := s.close(); err != nil {
 		report.warn("cleanup: %v", err)
 	}
@@ -452,20 +418,9 @@ func Remove(ctx context.Context, deps RemoveDeps, options RemoveOptions) (*Repor
 	return report, nil
 }
 
-func regexpKey(key string) bool { return module.ValidateKey(key) == nil }
+func regexpKey(key string) bool { return manifest.CheckKey(key) == nil }
 
-func scoped(names catalogue.ScopedNames) catalogue.ScopedNames {
-	out := catalogue.ScopedNames{Landlord: slices.Clone(names.Landlord), Tenant: slices.Clone(names.Tenant)}
-	if out.Landlord == nil {
-		out.Landlord = []string{}
-	}
-	if out.Tenant == nil {
-		out.Tenant = []string{}
-	}
-	return out
-}
-
-func envNames(manifest catalogue.Manifest) []string {
+func envNames(manifest manifest.Manifest) []string {
 	names := make([]string, 0, len(manifest.Env))
 	for _, env := range manifest.Env {
 		names = append(names, env.Name)
@@ -487,34 +442,4 @@ func cloneModules(in map[string]catalogue.LockedModule) map[string]catalogue.Loc
 		out[key] = value
 	}
 	return out
-}
-
-// recordedNames is every registry name of the module plus its launcher app
-// keys (workspace pins and visits are stored under them).
-func recordedNames(item removal) []string {
-	names := slices.Clone(item.live.Names)
-	if item.entry.Manifest != nil {
-		names = append(names, item.entry.Manifest.Launcher...)
-	}
-	slices.Sort(names)
-	return slices.Compact(names)
-}
-
-// mergeRetired adds an earlier leftover record to a new retired record.
-func mergeRetired(earlier, record catalogue.RetiredModule) catalogue.RetiredModule {
-	union := func(a, b []string) []string {
-		out := slices.Clone(b)
-		for _, name := range a {
-			if !slices.Contains(out, name) {
-				out = append(out, name)
-			}
-		}
-		return out
-	}
-	record.Tables = catalogue.ScopedNames{Landlord: union(earlier.Tables.Landlord, record.Tables.Landlord), Tenant: union(earlier.Tables.Tenant, record.Tables.Tenant)}
-	record.Migrations = catalogue.ScopedNames{Landlord: union(earlier.Migrations.Landlord, record.Migrations.Landlord), Tenant: union(earlier.Migrations.Tenant, record.Migrations.Tenant)}
-	record.Names = union(earlier.Names, record.Names)
-	slices.Sort(record.Names)
-	record.Leftover = false
-	return record
 }

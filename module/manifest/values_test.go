@@ -14,7 +14,7 @@ func TestModuleKeyBoundaries(t *testing.T) {
 		valid bool
 	}{
 		{"a", false}, {"ab", true}, {strings.Repeat("a", 32), true}, {strings.Repeat("a", 33), false},
-		{"core", true}, {"sample_2", true}, {"Sample", false}, {"2sample", false},
+		{"core", false}, {"sample_2", true}, {"Sample", false}, {"2sample", false},
 		{"sample-key", false}, {"sample.key", false}, {"sample/other", false}, {" sample", false},
 	} {
 		t.Run(tc.key, func(t *testing.T) {
@@ -60,7 +60,7 @@ func TestPackageVersionAndRanges(t *testing.T) {
 		value string
 		valid bool
 	}{
-		{"0.0.0", true}, {"1.2.3-rc.1+build.02", true}, {"1.2.3+001", true},
+		{"0.0.0", true}, {"1.2.3-rc.1", true}, {"1.2.3-rc.1+build.02", false}, {"1.2.3+001", false},
 		{"1", false}, {"1.2", false}, {"v1.2.3", false}, {"01.2.3", false},
 		{"1.2.3-01", false}, {"1.2.3-", false}, {"1.2.3+", false},
 	} {

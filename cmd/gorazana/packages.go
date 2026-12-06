@@ -10,7 +10,7 @@ import (
 	"github.com/gorazana/core/internal/privateaccess"
 )
 
-const packageUsage = "gorazana add <package>... [--dir .]\n  gorazana remove <key|package>... [--dir .]"
+const packageUsage = "gorazana add <package>... [--group <group>] [--dir .]\n  gorazana remove <key|package>... [--dir .]"
 
 func packageCommand(command string, args []string) error {
 	options, packages, err := parsePackageArguments(args)
@@ -29,6 +29,9 @@ func packageCommand(command string, args []string) error {
 		}
 		return apppackages.Add(options, packages)
 	case "remove":
+		if options.Group != "" {
+			return fmt.Errorf("--group is only available for gorazana add")
+		}
 		return apppackages.Remove(options, packages)
 	default:
 		return fmt.Errorf("unknown package command %q", command)
@@ -54,6 +57,17 @@ func parsePackageArguments(args []string) (apppackages.Options, []string, error)
 			options.Dir = strings.TrimPrefix(arg, "--dir=")
 			if options.Dir == "" {
 				return options, nil, fmt.Errorf("--dir requires an application directory")
+			}
+		case arg == "--group":
+			index++
+			if index == len(args) || args[index] == "" || strings.HasPrefix(args[index], "-") {
+				return options, nil, fmt.Errorf("--group requires a group name")
+			}
+			options.Group = args[index]
+		case strings.HasPrefix(arg, "--group="):
+			options.Group = strings.TrimPrefix(arg, "--group=")
+			if options.Group == "" {
+				return options, nil, fmt.Errorf("--group requires a group name")
 			}
 		case strings.HasPrefix(arg, "-"):
 			return options, nil, fmt.Errorf("unknown package option %s; usage: %s", arg, packageUsage)

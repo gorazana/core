@@ -4,27 +4,16 @@ import (
 	"fmt"
 	"net/url"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 
 	contractshttp "github.com/goravel/framework/contracts/http"
-	"github.com/goravel/framework/contracts/route"
+
+	"github.com/gorazana/core/kernel/errs"
 )
 
-// Named routes (RS-01). A module names a route with Goravel's own
-// Action.Name, using its module key as the first segment:
-//
-//	r.Get("/numbering/sequences/{key}", c.Show).Name("numbering.sequences.show")
-//
-// RegisterRoutes collects every named route once all owners have registered,
-// validates it and keeps name, owner, method, path pattern and parameters.
-// URL builds a path from a name on the server; `artisan routes:generate`
-// writes the same table as typed functions for the owner's React code
-// (resources/js/routes.generated.ts). Unnamed routes keep working and are
-// simply not generated. Route names are keys like permission names: renaming
-// one is a breaking change for the module's pages.
-
-// NamedRoute is one route a module named.
+// NamedRoute is one named route and its actual contributing owner.
 type NamedRoute struct {
 	Name   string   `json:"name"`
 	Owner  string   `json:"owner"`
@@ -33,166 +22,119 @@ type NamedRoute struct {
 	Params []string `json:"params"`
 }
 
-// Params are the path parameters of URL.
+// Params supplies path parameter values for a named route.
 type Params map[string]string
 
 var (
 	routeNamePart  = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
 	routePath      = regexp.MustCompile(`^/[A-Za-z0-9._~{}/-]*$`)
 	routeParameter = regexp.MustCompile(`\{([^{}/]+)\}`)
-	routeParamName = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
-	namedMethods   = map[string]string{
-		contractshttp.MethodGet + "|" + contractshttp.MethodHead: "GET",
-		contractshttp.MethodGet:                                  "GET",
-		contractshttp.MethodPost:                                 "POST",
-		contractshttp.MethodPut:                                  "PUT",
-		contractshttp.MethodPatch:                                "PATCH",
-		contractshttp.MethodDelete:                               "DELETE",
-	}
 )
 
-// namedRoute validates one framework route record.
-func namedRoute(info contractshttp.Info) (NamedRoute, error) {
-	parts := strings.Split(info.Name, ".")
-	if len(parts) < 2 {
-		return NamedRoute{}, fmt.Errorf("route name %q needs <module>.<name>", info.Name)
-	}
-	for _, part := range parts {
-		if !routeNamePart.MatchString(part) {
-			return NamedRoute{}, fmt.Errorf("route name %q: segments are lowercase letters, digits and underscores", info.Name)
-		}
-	}
-	method, ok := namedMethods[info.Method]
-	if !ok {
-		return NamedRoute{}, fmt.Errorf("route %q: method %s cannot be named", info.Name, info.Method)
-	}
-	out := NamedRoute{Name: info.Name, Owner: parts[0], Method: method, Path: info.Path, Params: []string{}}
-	if !routePath.MatchString(info.Path) {
-		return NamedRoute{}, fmt.Errorf("route %q: path %q is not a plain pattern", info.Name, info.Path)
-	}
-	seen := map[string]bool{}
-	for _, match := range routeParameter.FindAllStringSubmatch(info.Path, -1) {
-		name := match[1]
-		if !routeParamName.MatchString(name) || seen[name] {
-			return NamedRoute{}, fmt.Errorf("route %q: invalid or repeated parameter {%s}", info.Name, name)
-		}
-		seen[name] = true
-		out.Params = append(out.Params, name)
-	}
-	return out, nil
-}
-
-// collectNamedRoutes reads the router's named routes after every owner has
-// registered. A name's first segment must be a registered owner and, when
-// the route's owner was recorded, that owner: a module names only its own
-// routes.
-func (r *Registry) collectNamedRoutes(router route.Route) error {
-	r.named = map[string]NamedRoute{}
-	if router == nil {
-		return nil
-	}
-	var errs []string
-	for _, info := range router.GetRoutes() {
+func (r *Registry) collectNamedRoutes(infos []contractshttp.Info) {
+	for _, info := range infos {
 		if info.Name == "" {
 			continue
 		}
-		named, err := namedRoute(info)
-		if err != nil {
-			errs = append(errs, err.Error())
+		method := strings.ToUpper(info.Method)
+		if method == "GET|HEAD" {
+			method = "GET"
+		}
+		key := routeKey(method, info.Path)
+		owned, known := r.boot.routes[key]
+		parts := strings.Split(info.Name, ".")
+		if !known || len(parts) < 2 || parts[0] != owned.owner {
+			r.boot.problems = append(r.boot.problems, bootProblem("core.routes.foreign_name", fmt.Sprintf("route %q has no matching registered owner", info.Name), nil))
 			continue
 		}
-		if _, known := r.owners[named.Owner]; !known {
-			errs = append(errs, fmt.Sprintf("route %q: unknown owner %q", named.Name, named.Owner))
+		valid := true
+		for _, part := range parts {
+			valid = valid && routeNamePart.MatchString(part)
+		}
+		switch method {
+		case "GET", "POST", "PUT", "PATCH", "DELETE":
+		default:
+			valid = false
+		}
+		pattern := canonicalRoutePath(info.Path)
+		valid = valid && routePath.MatchString(pattern) && !strings.ContainsAny(routeParameter.ReplaceAllString(pattern, ""), "{}")
+		named := NamedRoute{Name: info.Name, Owner: owned.owner, Method: method, Path: pattern, Params: []string{}}
+		for _, match := range routeParameter.FindAllStringSubmatch(pattern, -1) {
+			if !routeNamePart.MatchString(match[1]) || slices.Contains(named.Params, match[1]) {
+				valid = false
+			}
+			named.Params = append(named.Params, match[1])
+		}
+		if !valid {
+			r.boot.problems = append(r.boot.problems, bootProblem("core.routes.invalid_name", fmt.Sprintf("route %q has invalid name, method or parameters", info.Name), nil))
 			continue
 		}
-		if recorded := r.routeOwners[named.Path]; recorded != "" && recorded != named.Owner {
-			errs = append(errs, fmt.Sprintf("route %q is registered by %s", named.Name, recorded))
+		if previous, exists := r.boot.named[info.Name]; exists && (previous.Method != named.Method || previous.Path != named.Path || previous.Owner != named.Owner) {
+			r.boot.problems = append(r.boot.problems, bootProblem("core.routes.duplicate_name", fmt.Sprintf("duplicate route name %q", info.Name), nil))
 			continue
 		}
-		if previous, duplicate := r.named[named.Name]; duplicate && (previous.Method != named.Method || previous.Path != named.Path) {
-			errs = append(errs, fmt.Sprintf("duplicate route name %q", named.Name))
-			continue
-		}
-		r.named[named.Name] = named
+		r.boot.named[info.Name] = named
 	}
-	if len(errs) > 0 {
-		sort.Strings(errs)
-		return fmt.Errorf("named routes: %s", strings.Join(errs, "; "))
-	}
-	return r.resolveUIRoutes()
 }
 
-// NamedRoutes lists the named routes by name.
-func (r *Registry) NamedRoutes() []NamedRoute {
-	out := make([]NamedRoute, 0, len(r.named))
-	for _, n := range r.named {
-		n.Params = append([]string{}, n.Params...)
-		out = append(out, n)
+// NamedRoutes returns independent route metadata sorted by name. Callers that
+// publish client routes select only the names declared through ui.RouteKeys.
+func (r *Registry) NamedRoutes() ([]NamedRoute, error) {
+	if r == nil {
+		return nil, unavailable()
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
-	return out
+	s := r.frozen.Load()
+	if s == nil || r.Err() != nil {
+		return nil, unavailable()
+	}
+	named := make([]NamedRoute, 0, len(s.named))
+	for _, route := range s.named {
+		route.Params = slices.Clone(route.Params)
+		named = append(named, route)
+	}
+	sort.Slice(named, func(i, j int) bool { return named[i].Name < named[j].Name })
+	return named, nil
 }
 
-// NamedRoute returns one named route.
-func (r *Registry) NamedRoute(name string) (NamedRoute, bool) {
-	n, ok := r.named[name]
-	return n, ok
+// NamedRoute resolves one named route without exposing the registry's slices.
+func (r *Registry) NamedRoute(name string) (NamedRoute, error) {
+	if r == nil {
+		return NamedRoute{}, unavailable()
+	}
+	s := r.frozen.Load()
+	if s == nil || r.Err() != nil {
+		return NamedRoute{}, unavailable()
+	}
+	named, ok := s.named[name]
+	if !ok {
+		return NamedRoute{}, errs.New(errs.NotFound, "core.routes.unknown_name", "core.routes.unknown_name")
+	}
+	named.Params = slices.Clone(named.Params)
+	return named, nil
 }
 
-// Build fills the pattern's parameters (path-escaped) and appends the
-// encoded query. Every parameter is required; unknown ones are refused.
+// Build substitutes every required path parameter with its escaped value and
+// appends an encoded query. Missing or unknown parameters return Invalid.
 func (n NamedRoute) Build(params Params, query url.Values) (string, error) {
 	for key := range params {
-		if !containsString(n.Params, key) {
-			return "", fmt.Errorf("route %q has no parameter %q", n.Name, key)
+		if !slices.Contains(n.Params, key) {
+			return "", errs.New(errs.Invalid, "core.routes.invalid_parameters", "core.routes.invalid_parameters")
 		}
 	}
-	var missing error
-	path := routeParameter.ReplaceAllStringFunc(n.Path, func(token string) string {
-		key := token[1 : len(token)-1]
-		value, ok := params[key]
+	missing := false
+	pattern := routeParameter.ReplaceAllStringFunc(n.Path, func(token string) string {
+		value, ok := params[token[1:len(token)-1]]
 		if !ok || value == "" {
-			missing = fmt.Errorf("route %q needs parameter %q", n.Name, key)
+			missing = true
 			return token
 		}
 		return url.PathEscape(value)
 	})
-	if missing != nil {
-		return "", missing
+	if missing {
+		return "", errs.New(errs.Invalid, "core.routes.invalid_parameters", "core.routes.invalid_parameters")
 	}
 	if encoded := query.Encode(); encoded != "" {
-		path += "?" + encoded
+		pattern += "?" + encoded
 	}
-	return path, nil
+	return pattern, nil
 }
-
-func containsString(items []string, value string) bool {
-	for _, item := range items {
-		if item == value {
-			return true
-		}
-	}
-	return false
-}
-
-// URL is the path of a named route. An unknown name or a missing parameter
-// is a programming error and panics, like a missing binding.
-func URL(name string, params Params) string {
-	return URLWithQuery(name, params, nil)
-}
-
-// URLWithQuery is URL with a query string.
-func URLWithQuery(name string, params Params, query url.Values) string {
-	n, ok := current.NamedRoute(name)
-	if !ok {
-		panic(fmt.Sprintf("unknown route name %q", name))
-	}
-	path, err := n.Build(params, query)
-	if err != nil {
-		panic(err)
-	}
-	return path
-}
-
-// NamedRoutes lists the application's named routes (after RegisterRoutes).
-func NamedRoutes() []NamedRoute { return current.NamedRoutes() }

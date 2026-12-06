@@ -11,6 +11,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/gorazana/core/module/manifest"
 )
 
 // ModulesDocPath is the generated page that lists a product's installed
@@ -32,7 +34,7 @@ func ModulePath(key string, item LockedModule) string {
 // module.json of each locked module. A module whose manifest cannot be read
 // is still listed, without its title and licences.
 func ModulesDoc(root string) ([]byte, error) {
-	raw, err := os.ReadFile(filepath.Join(root, "modules.lock.json"))
+	raw, err := readInventoryFile(root, "modules.lock.json")
 	if err != nil {
 		return nil, err
 	}
@@ -40,15 +42,15 @@ func ModulesDoc(root string) ([]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("modules.lock.json: %w", err)
 	}
-	manifests := map[string]Manifest{}
+	manifests := map[string]manifest.Manifest{}
 	present := map[string]bool{}
 	for key, item := range lock.Modules {
 		folder := ModulePath(key, item)
-		if data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(folder), "module.json")); err == nil {
-			if manifest, err := DecodeManifest(bytes.NewReader(data)); err == nil {
+		if data, err := readInventoryFile(root, path.Join(folder, "module.json")); err == nil {
+			if manifest, err := manifest.Decode(bytes.NewReader(data)); err == nil {
 				manifests[key] = manifest
 				for _, licence := range manifest.Licences {
-					info, err := os.Lstat(filepath.Join(root, filepath.FromSlash(folder), filepath.FromSlash(licence)))
+					info, err := inventoryPathInfo(root, path.Join(folder, licence))
 					present[folder+"/"+licence] = err == nil && info.Mode().IsRegular()
 				}
 			}
@@ -63,7 +65,7 @@ func ModulesDoc(root string) ([]byte, error) {
 // byte. It leaves out what starter:init rewrites (the module path, file
 // hashes and the product's own source record), so creating a product does
 // not make it stale.
-func RenderModulesDoc(lock Lock, manifests map[string]Manifest, present map[string]bool) []byte {
+func RenderModulesDoc(lock Lock, manifests map[string]manifest.Manifest, present map[string]bool) []byte {
 	var b strings.Builder
 	b.WriteString("# Installed modules\n\n")
 	b.WriteString("<!-- Generated from modules.lock.json and each module's module.json. Do not edit:\n")
@@ -113,7 +115,7 @@ func RenderModulesDoc(lock Lock, manifests map[string]Manifest, present map[stri
 			if item.Leftover {
 				note = "left behind by an earlier version of the installed module; `module:purge " + key + "` deletes it"
 			}
-			fmt.Fprintf(&b, "| %s | %s | %s | %s | %s |\n", cell(key), orDash(item.RemovedAt), names(item.Tables.Landlord), names(item.Tables.Tenant), note)
+			fmt.Fprintf(&b, "| %s | %s | %s | %s | %s |\n", cell(key), orDash(item.RemovedAt), names(item.Tables.Installation), names(item.Tables.Tenant), note)
 		}
 		b.WriteString("\n")
 	}

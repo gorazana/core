@@ -6,7 +6,7 @@ const GroupOversight untyped string = "oversight"
 const GroupPlatform untyped string = "platform"
 const GroupWork untyped string = "work"
 const MaxDecimals untyped int = 6
-const PlaceholderAbility untyped string = "access.dashboard.view"
+const PlaceholderAbility untyped string = "core.home.view"
 const SectionPrimary untyped string = "primary"
 field-order Registry:
 func Compare(float64, float64, int) *github.com/gorazana/core/contracts.WorkspaceComparison

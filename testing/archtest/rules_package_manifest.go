@@ -19,8 +19,8 @@ import (
 type packageNames map[string]bool
 
 type packageManifestData struct {
-	Key                                  string
-	provided, required, optional, scoped packageNames
+	Key                                                string
+	provided, required, optional, scoped, installation packageNames
 }
 
 type packageEvent struct {
@@ -66,7 +66,7 @@ func newPackageEvidence(m packageManifestData) *packageEvidence {
 }
 
 func (a *audit) packageManifest() packageManifestData {
-	m := packageManifestData{provided: packageNames{}, required: packageNames{}, optional: packageNames{}, scoped: packageNames{}}
+	m := packageManifestData{provided: packageNames{}, required: packageNames{}, optional: packageNames{}, scoped: packageNames{}, installation: packageNames{}}
 	raw, err := os.ReadFile(filepath.Join(a.root, "module.json"))
 	if err != nil {
 		a.report("P-4", "module.json", "manifest", "package manifest cannot be read: "+err.Error())
@@ -90,6 +90,9 @@ func (a *audit) packageManifest() packageManifestData {
 	}
 	for _, name := range file.Storage.Scoped {
 		m.scoped[name] = true
+	}
+	for _, name := range file.Storage.Installation {
+		m.installation[name] = true
 	}
 	key := a.opts.Key
 	if key == "" {

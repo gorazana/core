@@ -6,12 +6,13 @@ import (
 	"fmt"
 	"go/ast"
 	"go/token"
+	"go/types"
 	"io/fs"
 	"path"
 	"sort"
 	"strings"
 
-	"github.com/gorazana/core/internal/corecompat"
+	coremodule "github.com/gorazana/core/module"
 	"golang.org/x/mod/module"
 	"golang.org/x/mod/semver"
 )
@@ -111,10 +112,67 @@ func (r Rule) validate() error {
 		if strings.HasSuffix(strings.TrimSpace(r.Change), ": removed") {
 			return fmt.Errorf("rule %q must use a removal rule for a removed API", r.ID)
 		}
+	case integrationRuleKind:
+		if r.Package != integrationPackage || r.Symbol != integrationTypeBefore ||
+			r.Change != "./module."+integrationTypeBefore+": removed" ||
+			r.Replacement != integrationReplacement || r.Step != 5 {
+			return fmt.Errorf("rule %q requires an unsupported interface rename", r.ID)
+		}
 	default:
 		return fmt.Errorf("rule %q has unsupported kind %q; update the CLI", r.ID, r.Kind)
 	}
 	return nil
+}
+
+// These release-specific analysis shapes are historical migration data. They
+// identify source bindings even when a retry already depends on the final API;
+// they are never linked into a package being upgraded or exposed at runtime.
+const (
+	integrationRuleKind     = "interface-rename"
+	integrationPackage      = "github.com/gorazana/core/module"
+	integrationTypeBefore   = "OptionalProvider"
+	integrationTypeAfter    = "Integration"
+	integrationMethodBefore = "EnabledWithBindings"
+	integrationMethodAfter  = "Integrates"
+	integrationReplacement  = "Use module.Integration and Integrates() []string; declare every listed capability in the owning manifest requires with optional: true."
+	providerPackage         = "github.com/goravel/framework/contracts/foundation"
+)
+
+func integrationAnalysisImports(pkg *types.Package, rules []Rule) {
+	active := false
+	for _, rule := range rules {
+		active = active || rule.Kind == integrationRuleKind
+	}
+	if !active {
+		return
+	}
+	add := func(name string, methods []*types.Func) {
+		object := types.NewTypeName(token.NoPos, pkg, name, nil)
+		types.NewNamed(object, types.NewInterfaceType(methods, nil).Complete(), nil)
+		pkg.Scope().Insert(object)
+	}
+	switch pkg.Path() {
+	case integrationPackage:
+		for _, shape := range []struct{ name, method string }{
+			{integrationTypeBefore, integrationMethodBefore},
+			{integrationTypeAfter, integrationMethodAfter},
+		} {
+			result := types.NewTuple(types.NewVar(token.NoPos, pkg, "", types.NewSlice(types.Typ[types.String])))
+			method := types.NewFunc(token.NoPos, pkg, shape.method, types.NewSignatureType(nil, nil, nil, nil, result, false))
+			add(shape.name, []*types.Func{method})
+		}
+	case providerPackage:
+		// The named Application identity suffices for exact method-signature
+		// equality. This is not a complete model for assignability or bodies.
+		add("Application", nil)
+		app := pkg.Scope().Lookup("Application").Type()
+		var methods []*types.Func
+		for _, name := range []string{"Register", "Boot"} {
+			param := types.NewTuple(types.NewVar(token.NoPos, pkg, "", app))
+			methods = append(methods, types.NewFunc(token.NoPos, pkg, name, types.NewSignatureType(nil, nil, nil, param, nil, false)))
+		}
+		add("ServiceProvider", methods)
+	}
 }
 
 func stableZeroVersion(version string) bool {
@@ -129,7 +187,7 @@ func Select(sets []RuleSet, current, target string) ([]RuleSet, error) {
 	}
 	// The current go.mod pin is not evidence that this CLI knows that release:
 	// a failed attempt or a manual edit may already have advanced it.
-	latest := corecompat.DevelopmentVersion
+	latest := "v" + coremodule.CoreVersion
 	var selected []RuleSet
 	for _, set := range sets {
 		if semver.Compare(set.Release, latest) > 0 {

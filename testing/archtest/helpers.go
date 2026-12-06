@@ -220,22 +220,6 @@ func typeString(t types.Type) string {
 	return types.TypeString(t, func(p *types.Package) string { return p.Path() })
 }
 
-func (a *audit) exempt(item finding) bool {
-	for _, e := range a.allow {
-		if e.Rule != item.Rule {
-			continue
-		}
-		matches, _ := path.Match(e.Path, item.Path)
-		if !matches && strings.HasSuffix(e.Path, "/**") {
-			matches = strings.HasPrefix(item.Path, strings.TrimSuffix(e.Path, "**"))
-		}
-		if matches && (e.Symbol == "" || e.Symbol == item.Symbol) {
-			return true
-		}
-	}
-	return false
-}
-
 func identity(item finding) string {
 	if item.Rule == "A-5" {
 		// The diagnostic contains the canonical directed top-level pair. Paths,
@@ -283,7 +267,7 @@ func ruleIDs() []string {
 	for _, group := range []struct {
 		name string
 		n    int
-	}{{"A", 8}, {"B", 7}, {"C", 7}, {"D", 9}, {"E", 5}, {"F", 8}, {"G", 5}, {"H", 6}, {"P", 9}} {
+	}{{"A", 8}, {"B", 7}, {"C", 7}, {"D", 9}, {"E", 5}, {"F", 8}, {"G", 5}, {"H", 6}, {"P", 10}} {
 		for i := 1; i <= group.n; i++ {
 			result = append(result, fmt.Sprintf("%s-%d", group.name, i))
 		}
@@ -298,22 +282,6 @@ func validRule(rule string) bool {
 		}
 	}
 	return false
-}
-
-func validateException(e exception) error {
-	if !validRule(e.Rule) || e.Path == "" || strings.TrimSpace(e.Reason) == "" || strings.TrimSpace(e.Owner) == "" || strings.TrimSpace(e.RemovalStep) == "" {
-		return fmt.Errorf("exception %s %s requires a known rule, path, reason, owner and removal step", e.Rule, e.Path)
-	}
-	if filepath.IsAbs(e.Path) || strings.Contains(e.Path, "..") {
-		return fmt.Errorf("exception path must be module-relative: %s", e.Path)
-	}
-	if _, err := path.Match(e.Path, "test"); err != nil {
-		return fmt.Errorf("exception path: %w", err)
-	}
-	if e.Rule == "E-5" && !strings.HasPrefix(e.Upstream, "https://") {
-		return fmt.Errorf("shim exception %s needs an upstream issue URL", e.Path)
-	}
-	return nil
 }
 
 func readBaselines(dir string) ([]finding, error) {
@@ -451,7 +419,7 @@ func (a *audit) portSettingsBoundaryField(f *sourceFile, ts *ast.TypeSpec, field
 }
 
 func (a *audit) portSettingsBoundaryMethod(f *sourceFile, decl *ast.FuncDecl) bool {
-	if f.pkg.PkgPath != a.modulePath+"/contracts/settings" || f.pkg.TypesInfo == nil || decl.Name.Name != "Decode" {
+	if f.pkg.PkgPath != a.modulePath+"/contracts/settings" || f.pkg.TypesInfo == nil || (decl.Name.Name != "Decode" && decl.Name.Name != "Length") {
 		return false
 	}
 	fn, ok := f.pkg.TypesInfo.Defs[decl.Name].(*types.Func)
@@ -459,6 +427,13 @@ func (a *audit) portSettingsBoundaryMethod(f *sourceFile, decl *ast.FuncDecl) bo
 		return false
 	}
 	sig := fn.Type().(*types.Signature)
+	if decl.Name.Name == "Length" {
+		// ADR-22 R27.8 admits only the declared pure string-bound validator.
+		return sig.Recv() == nil && sig.TypeParams().Len() == 0 && !sig.Variadic() &&
+			sig.Params().Len() == 2 && types.Identical(sig.Params().At(0).Type(), types.Typ[types.Int]) &&
+			types.Identical(sig.Params().At(1).Type(), types.Typ[types.Int]) && sig.Results().Len() == 1 &&
+			portBoundarySignature(sig.Results().At(0).Type(), []types.Type{types.Universe.Lookup("any").Type()}, types.Universe.Lookup("error").Type())
+	}
 	if sig.Recv() == nil || sig.TypeParams().Len() != 0 || sig.RecvTypeParams().Len() != 0 {
 		return false
 	}
@@ -468,4 +443,116 @@ func (a *audit) portSettingsBoundaryMethod(f *sourceFile, decl *ast.FuncDecl) bo
 	}
 	_, ok = value.Underlying().(*types.Struct)
 	return ok && portBoundarySignature(sig, []types.Type{types.Universe.Lookup("any").Type()}, types.Universe.Lookup("error").Type())
+}
+
+func (a *audit) mechanismRuntimeCalls() map[string]bool {
+	graph := map[string][]string{}
+	reached := map[string]bool{}
+	providerMethods := map[string]bool{}
+	for _, f := range a.files {
+		if !f.production || a.layer(f.pkg.PkgPath) == -3 {
+			continue
+		}
+		for _, decl := range f.ast.Decls {
+			if fn, ok := decl.(*ast.FuncDecl); ok && mechanismProviderMethod(f, fn) {
+				providerMethods[strings.TrimPrefix(mechanismFunctionKey(f, fn), "*")] = true
+			}
+		}
+	}
+	for _, f := range a.files {
+		if !f.production || a.layer(f.pkg.PkgPath) == -3 {
+			continue
+		}
+		for _, decl := range f.ast.Decls {
+			fn, ok := decl.(*ast.FuncDecl)
+			if !ok || fn.Body == nil {
+				continue
+			}
+			key := mechanismFunctionKey(f, fn)
+			name := strings.ToLower(fn.Name.Name)
+			// ADR-19 permits Must helpers during bootstrap or a provider's
+			// Boot. Keep those exact entrypoints out of the runtime roots;
+			// a runtime caller still reaches them through the graph below.
+			providerKey := strings.TrimPrefix(key, "*")
+			boot := fn.Name.Name == "Boot" && (fn.Recv == nil && f.pkg.PkgPath == a.modulePath+"/bootstrap" ||
+				fn.Recv != nil && providerMethods[providerKey] && providerMethods[strings.TrimSuffix(providerKey, ".Boot")+".Register"])
+			for _, prefix := range []string{"boot", "handle", "run", "serve", "start", "dispatch", "process", "deliver"} {
+				if strings.HasPrefix(name, prefix) && !boot {
+					reached[key] = true
+				}
+			}
+			ast.Inspect(fn.Body, func(n ast.Node) bool {
+				if call, ok := n.(*ast.CallExpr); ok {
+					callee := callName(f, call)
+					if !strings.Contains(callee, ".") {
+						callee = f.pkg.PkgPath + "." + callee
+					}
+					graph[key] = append(graph[key], callee)
+				}
+				return true
+			})
+		}
+	}
+	changed := true
+	for changed {
+		changed = false
+		for from, targets := range graph {
+			if !reached[from] {
+				continue
+			}
+			for _, to := range targets {
+				if !reached[to] {
+					reached[to] = true
+					changed = true
+				}
+			}
+		}
+	}
+	return reached
+}
+
+// The same typed identity is used for declarations, calls and panic lookups.
+// In particular, receiver methods must not share a package-level name or lose
+// the edge from a runtime handler to a provider's Boot method.
+func mechanismFunctionKey(f *sourceFile, fn *ast.FuncDecl) string {
+	key := callName(f, &ast.CallExpr{Fun: fn.Name})
+	if !strings.Contains(key, ".") {
+		key = f.pkg.PkgPath + "." + key
+	}
+	return key
+}
+
+func mechanismProviderMethod(f *sourceFile, fn *ast.FuncDecl) bool {
+	if fn.Recv == nil || (fn.Name.Name != "Boot" && fn.Name.Name != "Register") ||
+		fn.Type.Params == nil || len(fn.Type.Params.List) != 1 ||
+		fn.Type.Results != nil && len(fn.Type.Results.List) != 0 {
+		return false
+	}
+	// A typed receiver identity is necessary to distinguish the provider from
+	// unrelated methods in the same package. Without it, keep Boot a runtime
+	// root rather than letting an unverified method suppress a panic finding.
+	if f.pkg.TypesInfo == nil {
+		return false
+	}
+	object, ok := f.pkg.TypesInfo.ObjectOf(fn.Name).(*types.Func)
+	if !ok {
+		return false
+	}
+	signature, ok := object.Type().(*types.Signature)
+	if !ok || signature.Recv() == nil {
+		return false
+	}
+	param := fn.Type.Params.List[0]
+	if len(param.Names) > 1 {
+		return false
+	}
+	const application = "github.com/goravel/framework/contracts/foundation.Application"
+	if f.pkg.TypesInfo != nil {
+		if typ := f.pkg.TypesInfo.TypeOf(param.Type); typ != nil && typeString(types.Unalias(typ)) == application {
+			return true
+		}
+	}
+	// Syntax-only fixtures retain the exact imported Application identity;
+	// a similarly named local parameter type does not establish a provider.
+	return callName(f, &ast.CallExpr{Fun: param.Type}) == application
 }

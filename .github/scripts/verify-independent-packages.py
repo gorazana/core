@@ -45,28 +45,90 @@ def prohibit_module(app, env, module):
           f"unexpected imported package from {module}")
 
 
-def fixture(app):
-    return json.loads((app / ".gorazana-testbench-standins.json").read_text())
+def generated_manifest(package, key, storage, core_version):
+    manifest = json.loads((package / "module.json").read_text())
+    check(type(manifest.get("schema")) is int and manifest["schema"] == 2 and manifest.get("key") == key
+          and manifest.get("package") == "github.com/gorazana/" + key
+          and manifest.get("core") == "^" + core_version,
+          "generated package has the wrong schema or identity")
+    check(not {"tables", "migrations", "permissions", "defaultGroup"} & manifest.keys(),
+          "generated package retained schema-1 or runtime metadata")
+    expected = {"security.current_identity", "security.permission_checker",
+                "workspace.registry", "workspace.actors"}
+    if storage == "tenant":
+        expected.update({"tenancy.database", "tenancy.operations", "security.tenant_permissions"})
+    requirements = manifest.get("requires")
+    check(isinstance(requirements, list)
+          and all(isinstance(item, dict) and isinstance(item.get("capability"), str)
+                  and item.get("range") == "^1" and item.get("optional", False) is False
+                  for item in requirements), "generated package needs required versioned capabilities")
+    capabilities = [item["capability"] for item in requirements]
+    check(len(capabilities) == len(expected) and set(capabilities) == expected,
+          "generated package hard-wires a provider or changed its neutral requirements")
+    scope = "scoped" if storage == "tenant" else "installation"
+    check(manifest.get("storage") == {scope: [key + "_items"]}, "wrong storage realm")
+    check(manifest.get("ui") == {"pages": True}, "generated package lost its page declaration")
+    return manifest
+
+
+def standin_expectations(core_manifest, manifests):
+    supplied = {item["capability"] for declaration in [core_manifest, *manifests]
+                for item in declaration.get("provides", [])}
+    missing = {item["capability"] for declaration in manifests
+               for item in declaration["requires"]
+               if not item.get("optional", False) and item["capability"] not in supplied}
+    tenant_ports = missing & {"tenancy.database", "tenancy.operations"}
+    return {
+        "Capabilities": sorted(missing),
+        "Packages": sorted(declaration["key"] for declaration in manifests),
+        "TenantPackages": sorted(declaration["key"] for declaration in manifests
+                                 if any(item["capability"] in tenant_ports
+                                        for item in declaration["requires"])),
+    }
+
+
+def require_test_pass(events, package, name):
+    selected = [event for event in map(json.loads, events.splitlines())
+                if event.get("Package") == package and event.get("Test") == name]
+    check(any(event["Action"] == "pass" for event in selected)
+          and not any(event["Action"] in {"fail", "skip"} for event in selected),
+          name + " did not pass in " + package)
+
+
+def verify_standins(core, app, core_manifest, manifests, env):
+    check(not (app / ".gorazana-testbench-standins.json").exists(),
+          "bench recreated the removed JSON configuration")
+    identity = json.loads(run("go", "mod", "edit", "-json", cwd=app, env=env, capture=True))
+    app_module = identity["Module"]["Path"]
+    source = (core / ".github/scripts/independent-bench_test.go.tmpl").read_text()
+    source = source.replace('"independent-probe/bootstrap"', json.dumps(app_module + "/bootstrap"))
+    directory = app / "tests/independent"
+    directory.mkdir(parents=True, exist_ok=True)
+    (directory / "composition_test.go").write_text(source)
+    name = "TestIndependentBenchComposition"
+    expected = {"Root": str(app), "Config": standin_expectations(core_manifest, manifests)}
+    events = run("go", "test", "-json", "-count=1", "-run", "^" + name + "$",
+                 "./tests/independent", cwd=app,
+                 env={**env, "GORAZANA_TESTBENCH": "1", "APP_ENV": "testing",
+                      "GORAZANA_INDEPENDENT_EXPECTATIONS": json.dumps(expected)}, capture=True)
+    require_test_pass(events, app_module + "/tests/independent", name)
 
 
 def generated(core, companions, work, cli, env):
     packages = {}
+    manifests = {}
+    core_manifest = json.loads((core / "providers/module.json").read_text())
     for name, storage in (("invoices", "plain"), ("projects", "tenant")):
         options = [] if storage == "plain" else ["--storage", storage]
-        run(cli, "new-package", name, "--group", "records", *options, cwd=work, env=env)
+        run(cli, "new-package", name, *options, cwd=work, env=env)
         package = packages[storage] = work / name
-        manifest = json.loads((package / "module.json").read_text())
-        check(manifest["requires"]["modules"] == [], "generated package hard-wires a provider")
-        check(bool(manifest["tables"]["tenant"]) == (storage == "tenant"), "wrong storage realm")
+        manifest = manifests[storage] = generated_manifest(package, name, storage, core_manifest["version"])
         # Use the author's normal nested bench. This also exercises test
         # discovery when the application is inside the linked checkout.
         run(cli, "testbench", "init", "--core", core, cwd=package, env=env)
         run(cli, "testbench", "add", ".", cwd=package, env=env)
         app = package / ".testbench/app"
-        cfg = fixture(app)
-        check("security.current_identity" in cfg["bindings"], "missing standalone identity")
-        check(("tenancy.database" in cfg["bindings"]) == (storage == "tenant"), "unexpected tenant provider")
-        check(set(cfg["permissions"]) == set(manifest["permissions"]), "fixture grants differ from package")
+        verify_standins(core, app, core_manifest, [manifest], env)
         graph = module_graph(app, env)
         check(not {"github.com/gorazana/defender", "github.com/gorazana/tenancy"} & graph,
               "standalone package selected a concrete provider")
@@ -75,7 +137,7 @@ def generated(core, companions, work, cli, env):
     plain, tenant = packages["plain"], packages["tenant"]
     app = tenant / ".testbench/app"
     run(cli, "testbench", "add", plain, cwd=tenant, env=env)
-    check(fixture(app)["tenantRoutes"] == ["/projects"], "plain page entered the tenant realm")
+    verify_standins(core, app, core_manifest, [manifests["plain"], manifests["tenant"]], env)
     # Both real HTTP feature tests must boot the *same* mixed composition.
     for package in (plain, tenant):
         run(cli, "testbench", "test", package, cwd=tenant, env=env)
@@ -103,6 +165,31 @@ def defender_signin(core, companions, work, cli, env):
         print("::add-mask::" + password, flush=True)
     run("go", "run", ".", "artisan", "db:seed", cwd=app,
         env={**env, "AUTH_SEED_EMAIL": email, "AUTH_SEED_PASSWORD": password})
+    # Read the real isolated generated database, rather than assuming a
+    # successful seed command installed or granted the permission.
+    ungranted_email = "ungranted@example.test"
+    with sqlite3.connect(app / "storage/database.sqlite") as db:
+        row = db.execute("SELECT id FROM permissions WHERE name = ? AND module = ?",
+                         ("core.home.view", "core")).fetchall()
+        check(len(row) == 1, "Core Home catalogue row missing or duplicated")
+        permission = row[0][0]
+        admin_grants = db.execute("""SELECT count(*) FROM permission_role pr
+            JOIN roles r ON r.id = pr.role_id
+            WHERE pr.permission_id = ? AND r.name = 'administrator'""", (permission,)).fetchone()[0]
+        seeded_grants = db.execute("""SELECT count(*) FROM permission_role pr
+            JOIN role_user ru ON ru.role_id = pr.role_id
+            JOIN users u ON u.id = ru.user_id
+            WHERE pr.permission_id = ? AND u.email = ?""", (permission, email)).fetchone()[0]
+        print(json.dumps({"homeCatalogueRows": len(row), "administratorRoleGrants": admin_grants,
+                          "seededUserRoleGrants": seeded_grants}), flush=True)
+        check(admin_grants == seeded_grants == 1, "seeded administrator lacks the explicit Home role grant")
+        # The probe lives only in this generated test application. Give the
+        # second account valid credentials but no roles or direct grants.
+        db.execute("""INSERT INTO users(name,email,password,status,created_at,updated_at)
+            SELECT 'Ungranted', ?, password, 'active', created_at, updated_at
+            FROM users WHERE email = ?""", (ungranted_email, email))
+        check(db.execute("SELECT count(*) FROM users WHERE email = ?", (ungranted_email,)).fetchone()[0] == 1,
+              "could not create the ungranted test account")
     if env.get("TESTBENCH_CHROMIUM_EXECUTABLE"):
         browser = Path(env["TESTBENCH_CHROMIUM_EXECUTABLE"])
         check(browser.is_absolute() and browser.is_file() and os.access(browser, os.X_OK),
@@ -130,7 +217,8 @@ def defender_signin(core, companions, work, cli, env):
             raise RuntimeError("Defender-only app did not serve /login")
         run("node", core / "testbench/login-smoke.mjs", cwd=app,
             env={**env, "TESTBENCH_APP": str(app), "TESTBENCH_URL": base,
-                 "TESTBENCH_EMAIL": email, "TESTBENCH_PASSWORD": password})
+                 "TESTBENCH_EMAIL": email, "TESTBENCH_PASSWORD": password,
+                 "TESTBENCH_HOME_UNGRANTED_EMAIL": ungranted_email})
     finally:
         server.terminate()
         try:
@@ -156,8 +244,8 @@ def fakeauth_tenancy(core, companions, work, cli, env):
     events = run("go", "test", "-json", "-count=1", "-run", "^" + name + "$",
                  "./tests/packages/tenancy/feature/identity", cwd=app,
                  env={**env, "GORAZANA_TESTBENCH": "1"}, capture=True)
-    check(any(e.get("Test") == name and e["Action"] == "pass"
-              for e in map(json.loads, events.splitlines())), name + " did not pass")
+    app_module = json.loads(run("go", "mod", "edit", "-json", cwd=app, env=env, capture=True))["Module"]["Path"]
+    require_test_pass(events, app_module + "/tests/packages/tenancy/feature/identity", name)
     with sqlite3.connect((app / "storage/database.sqlite").as_uri() + "?mode=ro", uri=True) as db:
         tables = {row[0] for row in db.execute("select name from sqlite_master where type='table'")}
         forbidden = {"users", "roles", "permissions", "member_users", "member_roles", "member_permissions"}
@@ -183,6 +271,8 @@ def main():
     env = {**os.environ, "GOWORK": "off", "GOTOOLCHAIN": "local", "APP_ENV": "local"}
     for key in ("GORAZANA_TESTBENCH", "FAKEAUTH_TEST_ONLY", "AUTH_SEED_EMAIL", "AUTH_SEED_PASSWORD"):
         env.pop(key, None)
+    run(sys.executable, "-B", "-m", "unittest", "discover", "-s", core / ".github/scripts",
+        "-p", "test_verify_independent_packages.py", "-v", cwd=core, env=env)
     check(run("go", "env", "GOVERSION", cwd=core, env=env, capture=True).strip() == "go1.26.11",
           "independent package gates require Go 1.26.11")
     check(run("node", "--version", cwd=core, env=env, capture=True).startswith("v22."),

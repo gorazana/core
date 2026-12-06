@@ -3,7 +3,7 @@ const CorrelationHeader untyped string = "X-Request-ID"
 const ErrorComponent untyped string = "core/workspace/Status"
 const FieldsNotice untyped string = "core.fields_notice"
 const FrontendNoticeFunc untyped string = "frontendNotice"
-const HomeAbility untyped string = "access.dashboard.view"
+const HomeAbility untyped string = "core.home.view"
 const HomeUpdateLimit untyped int = 5
 const PublicFormAccepted untyped string = "accepted"
 const PublicFormCSRF untyped string = "csrf"
@@ -40,49 +40,20 @@ field FrontendAssets.BuildDir string
 field FrontendAssets.DevURL string
 field FrontendAssets.HotFile string
 field FrontendAssets.PublicPath string
-field HelpArticleView.Feedback *bool `json:"feedback" tstype:"boolean | null,required"`
-field HelpArticleView.Guides []github.com/gorazana/core/http.HelpGuideView `json:"guides"`
 field HelpArticleView.HTML string `json:"html"`
 field HelpArticleView.Key string `json:"key"`
-field HelpArticleView.Summary string `json:"summary"`
 field HelpArticleView.TOC []github.com/gorazana/core/http.HelpHeadingView `json:"toc"`
 field HelpArticleView.Title string `json:"title"`
-field HelpChecklistView.Articles []string `json:"articles,omitempty"`
-field HelpChecklistView.Audience string `json:"audience"`
-field HelpChecklistView.Guides []github.com/gorazana/core/http.HelpGuideView `json:"guides"`
-field HelpChecklistView.Progress []github.com/gorazana/core/http.HelpProgressView `json:"progress"`
-field HelpChecklistView.Tasks []github.com/gorazana/core/http.HelpTaskView `json:"tasks"`
-field HelpGuideView.Key string `json:"key"`
-field HelpGuideView.Steps []github.com/gorazana/core/http.HelpStepView `json:"steps"`
-field HelpGuideView.Title string `json:"title"`
 field HelpHeadingView.ID string `json:"id"`
 field HelpHeadingView.Level int `json:"level"`
 field HelpHeadingView.Text string `json:"text"`
-field HelpProgressView.Feedback *bool `json:"feedback,omitempty"`
-field HelpProgressView.Key string `json:"key"`
-field HelpProgressView.Kind string `json:"kind"`
-field HelpProgressView.State string `json:"state"`
-field HelpProgressView.Step string `json:"step"`
-field HelpProgressView.UpdatedAt string `json:"updatedAt"`
+field HelpItemView.Key string `json:"key"`
+field HelpItemView.Route string `json:"route"`
+field HelpItemView.Title string `json:"title"`
 field HelpSearchResult.Href string `json:"href"`
 field HelpSearchResult.Key string `json:"key"`
-field HelpSearchResult.Summary string `json:"summary"`
 field HelpSearchResult.Title string `json:"title"`
 field HelpSearchView.Results []github.com/gorazana/core/http.HelpSearchResult `json:"results"`
-field HelpStepView.Advance string `json:"advance"`
-field HelpStepView.Body string `json:"body"`
-field HelpStepView.Key string `json:"key"`
-field HelpStepView.Path string `json:"path"`
-field HelpStepView.Placement string `json:"placement"`
-field HelpStepView.Title string `json:"title"`
-field HelpTaskView.Body string `json:"body"`
-field HelpTaskView.Done bool `json:"done"`
-field HelpTaskView.Error string `json:"error"`
-field HelpTaskView.Guide string `json:"guide"`
-field HelpTaskView.Href string `json:"href"`
-field HelpTaskView.Key string `json:"key"`
-field HelpTaskView.Order int `json:"order"`
-field HelpTaskView.Title string `json:"title"`
 field HostTenantView.LogoURL string `json:"logoUrl,omitempty"`
 field HostTenantView.Name string `json:"name"`
 field I18nView.DateFormat string `json:"dateFormat"`
@@ -262,6 +233,7 @@ field WorkspaceAppGroupView.Name string `json:"name"`
 field WorkspaceAppPreviewProps.App github.com/gorazana/core/http.WorkspaceTileView `json:"app"`
 field WorkspaceAppPreviewProps.Related []github.com/gorazana/core/http.WorkspaceTileView `json:"related"`
 field WorkspaceAppsProps.Groups []github.com/gorazana/core/http.WorkspaceAppGroupView `json:"groups"`
+field WorkspaceHelpProps.Items []github.com/gorazana/core/http.HelpItemView `json:"items"`
 field WorkspaceHomeProps.Arranging bool `json:"arranging"`
 field WorkspaceHomeProps.Inbox *github.com/gorazana/core/http.ShellInbox `json:"inbox,omitempty"`
 field WorkspaceHomeProps.Metrics []github.com/gorazana/core/http.WorkspaceMetricView `json:"metrics"`
@@ -371,15 +343,11 @@ field-order Crumb: Label, Href, Glyph
 field-order FormState: Message, Errors, Old
 field-order Frame: Title, Shell, Crumbs, Form
 field-order FrontendAssets: PublicPath, BuildDir, HotFile, DevURL
-field-order HelpArticleView: Feedback, Key, Title, Summary, HTML, TOC, Guides
-field-order HelpChecklistView: Articles, Audience, Tasks, Guides, Progress
-field-order HelpGuideView: Key, Title, Steps
+field-order HelpArticleView: Key, Title, HTML, TOC
 field-order HelpHeadingView: ID, Text, Level
-field-order HelpProgressView: Kind, Key, State, Step, Feedback, UpdatedAt
-field-order HelpSearchResult: Key, Title, Summary, Href
+field-order HelpItemView: Key, Title, Route
+field-order HelpSearchResult: Key, Title, Href
 field-order HelpSearchView: Results
-field-order HelpStepView: Key, Path, Title, Body, Placement, Advance
-field-order HelpTaskView: Key, Title, Body, Href, Guide, Order, Done, Error
 field-order HostTenantView: Name, LogoURL
 field-order I18nView: Locale, TimeZone, DateFormat, NumberFormat, WeekStart, Locales, Messages
 field-order LabelForms: One, Other
@@ -412,6 +380,7 @@ field-order ShellView: Actor, Realm, Tenants, Tenant, CanSwitch, CanViewHome, Ac
 field-order WorkspaceAppGroupView: Key, Name, Apps
 field-order WorkspaceAppPreviewProps: App, Related
 field-order WorkspaceAppsProps: Groups
+field-order WorkspaceHelpProps: Items
 field-order WorkspaceHomeProps: Arranging, Tiles, MoreApps, Metrics, Periods, Period, Updates, Visits, Inbox
 field-order WorkspaceMetricView: Label, Value, Hint, Icon, Href, Change, Trend, Tone
 field-order WorkspacePageOptions: Title, Active, Section, RecordVisit
@@ -434,19 +403,20 @@ func Audit(context.Context, github.com/gorazana/core/contracts.AuditEvent)
 func Authorize(github.com/goravel/framework/contracts/http.Context) github.com/gorazana/core/workspace/usecases.Authorizer
 func BackWithNotice(github.com/goravel/framework/contracts/http.Context, string, string) bool
 func BaselineSecurityHeaders() github.com/goravel/framework/contracts/http.Middleware
-func BearerCSRF(github.com/goravel/framework/contracts/http.Middleware) github.com/goravel/framework/contracts/http.Middleware
+func BearerCSRF(github.com/goravel/framework/contracts/foundation.Application, github.com/goravel/framework/contracts/http.Middleware, func(method string, pattern string) (public bool, permission string, anyActor bool, found bool, err error)) github.com/goravel/framework/contracts/http.Middleware
 func BearerEligible(string, string, bool) bool
 func BearerIdentity(context.Context) (github.com/gorazana/core/contracts.APIActor, bool, error)
 func BearerPermission(context.Context, uint, string) (bool, bool, error)
-func BrandIconFS(string, []string) (net/http.FileSystem, error)
-func BrandIconFSWithResources(string, string, []string) (net/http.FileSystem, error)
-func BrandIconFiles(string, []string) (map[string][]byte, error)
+func BrandIconFS(string, []string, map[string]string) (net/http.FileSystem, error)
+func BrandIconFSWithResources(string, string, []string, map[string]string) (net/http.FileSystem, error)
+func BrandIconFiles(string, []string, map[string]string) (map[string][]byte, error)
 func BuildShellView(*github.com/gorazana/core/http.WorkspaceShell) *github.com/gorazana/core/http.ShellView
 func CSRFToken(github.com/goravel/framework/contracts/http.Context) string
 func CSVResponse(github.com/goravel/framework/contracts/http.Context, string, [][]string) github.com/goravel/framework/contracts/http.Response
 func CSVSafe(string) string
 func CalendarSetupURL(context.Context, bool) string
 func ClearHistoryAfterRedirect(github.com/goravel/framework/contracts/http.Context)
+func ClientRoutes(github.com/goravel/framework/contracts/foundation.Application) (map[string]github.com/gorazana/core/module.NamedRoute, error)
 func Correlation() github.com/goravel/framework/contracts/http.Middleware
 func CreatedResponse(github.com/goravel/framework/contracts/http.Context, any, ...github.com/gorazana/core/http.ResponseOptions) github.com/goravel/framework/contracts/http.Response
 func CurrentApp(context.Context) github.com/gorazana/core/http.ProductView
@@ -490,7 +460,7 @@ func MarkUnavailable(context.Context, error)
 func MaxBodyBytes(map[string]int64) github.com/goravel/framework/contracts/http.Middleware
 func MergeUpdates([]github.com/gorazana/core/contracts.InboxItem, []github.com/gorazana/core/workspace/usecases.Update, int) []github.com/gorazana/core/http.WorkspaceUpdateView
 func ModuleLabel(context.Context, string) string
-func ModuleRoutes() github.com/goravel/framework/contracts/http.Middleware
+func ModuleRoutes(github.com/goravel/framework/contracts/foundation.Application) github.com/goravel/framework/contracts/http.Middleware
 func NewNotice(string, string) *github.com/gorazana/core/http.NoticeView
 func NoContentResponse(github.com/goravel/framework/contracts/http.Context) github.com/goravel/framework/contracts/http.Response
 func NotFoundResponse(github.com/goravel/framework/contracts/http.Context, ...github.com/gorazana/core/http.ResponseOptions) github.com/goravel/framework/contracts/http.Response
@@ -517,14 +487,14 @@ func RegisterValues(map[string]string, map[string]string) map[string]string
 func ReportFailure(context.Context, string, error) bool
 func RequestScope() github.com/goravel/framework/contracts/http.Middleware
 func RequestTimeoutSeconds(any) int
-func RequireFeature(string) github.com/goravel/framework/contracts/http.Middleware
+func RequireFeature(github.com/goravel/framework/contracts/foundation.Application, string) github.com/goravel/framework/contracts/http.Middleware
 func Respond(github.com/goravel/framework/contracts/http.Context, int, any, string, ...github.com/gorazana/core/http.ResponseOptions) github.com/goravel/framework/contracts/http.Response
 func SanitizeSessionCookie() github.com/goravel/framework/contracts/http.Middleware
 func SecurityHeaders() github.com/goravel/framework/contracts/http.Middleware
 func Sentence(string) string
 func SessionAuthorizationContext(context.Context) context.Context
 func SessionUnavailable() github.com/goravel/framework/contracts/http.Middleware
-func ShowHostTenantOn(...string)
+func ShowHostTenantOn(github.com/goravel/framework/contracts/foundation.Application, ...string) error
 func SignPublicFormLink([]byte, github.com/gorazana/core/http.PublicFormLink, time.Time) (string, error)
 func StatementFailureLog() github.com/gorazana/core/database.FailureLog
 func SuccessResponse(github.com/goravel/framework/contracts/http.Context, any, ...github.com/gorazana/core/http.ResponseOptions) github.com/goravel/framework/contracts/http.Response
@@ -565,14 +535,10 @@ type FormState struct
 type Frame struct
 type FrontendAssets struct
 type HelpArticleView struct
-type HelpChecklistView struct
-type HelpGuideView struct
 type HelpHeadingView struct
-type HelpProgressView struct
+type HelpItemView struct
 type HelpSearchResult struct
 type HelpSearchView struct
-type HelpStepView struct
-type HelpTaskView struct
 type HostTenantView struct
 type I18nView struct
 type LabelForms struct
@@ -606,6 +572,7 @@ type ShellView struct
 type WorkspaceAppGroupView struct
 type WorkspaceAppPreviewProps struct
 type WorkspaceAppsProps struct
+type WorkspaceHelpProps struct
 type WorkspaceHomeProps struct
 type WorkspaceMetricView struct
 type WorkspacePageOptions struct

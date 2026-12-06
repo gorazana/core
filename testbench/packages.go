@@ -2,11 +2,9 @@ package testbench
 
 import (
 	"bytes"
-	"encoding/json"
+	"context"
 	"errors"
 	"fmt"
-	"go/parser"
-	"go/token"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -15,30 +13,12 @@ import (
 	metadata "github.com/gorazana/core/console/moduletools/catalogue"
 	"github.com/gorazana/core/internal/appinit"
 	"github.com/gorazana/core/internal/apppackages"
-	"github.com/gorazana/core/internal/corecompat"
+	"github.com/gorazana/core/internal/goenv"
 	"github.com/gorazana/core/internal/modulelayout"
-	"github.com/gorazana/core/testbench/standins"
+	"github.com/gorazana/core/module/manifest"
 	"golang.org/x/mod/modfile"
 	"golang.org/x/mod/module"
 )
-
-type localPackage struct {
-	Core            string                `json:"core,omitempty"`
-	Key             string                `json:"key"`
-	Group           string                `json:"defaultGroup"`
-	Requires        metadata.Dependencies `json:"requires"`
-	RuntimeRequires []string              `json:"runtimeRequires"`
-	Routes          metadata.Routes       `json:"routes"`
-	LegacyNames     []string              `json:"legacyNames"`
-	tenantRoutes    []string
-	Provides        metadata.Provides   `json:"provides"`
-	UI              map[string][]string `json:"-"`
-	Permissions     []string            `json:"permissions"`
-	fixture         bool
-	Kind            string          `json:"kind"`
-	Target          metadata.Target `json:"target"`
-	dir, mod, name  string
-}
 
 func modulePath(dir string) (string, error) {
 	name := filepath.Join(dir, "go.mod")
@@ -54,65 +34,6 @@ func modulePath(dir string) (string, error) {
 		return "", fmt.Errorf("%s: missing module directive", name)
 	}
 	return f.Module.Mod.Path, nil
-}
-
-func readPackage(dir string) (localPackage, error) {
-	var p localPackage
-	var err error
-	p.dir, err = resolveCheckout(dir)
-	if err != nil {
-		return p, err
-	}
-	raw, err := os.ReadFile(filepath.Join(p.dir, "module.json"))
-	if err != nil {
-		return p, err
-	}
-	if err = json.Unmarshal(raw, &p); err != nil {
-		return p, fmt.Errorf("%s/module.json: %w", p.dir, err)
-	}
-	var fields map[string]json.RawMessage
-	if err := json.Unmarshal(raw, &fields); err != nil {
-		return p, err
-	}
-	if value, present := fields["core"]; present {
-		if err := json.Unmarshal(value, &p.Core); err != nil || strings.TrimSpace(p.Core) == "" {
-			return p, fmt.Errorf("%s/module.json: core must be a non-empty version range", p.dir)
-		}
-		if err := corecompat.Validate(p.Core); err != nil {
-			return p, fmt.Errorf("%s/module.json: %w", p.dir, err)
-		}
-	}
-	p.UI, err = metadata.DecodeManifestUI(bytes.NewReader(raw))
-	if err != nil {
-		return p, fmt.Errorf("%s/module.json: %w", p.dir, err)
-	}
-	if err := metadata.ValidateTarget(p.Kind, p.Target); err != nil {
-		return p, fmt.Errorf("%s/module.json: %w", p.dir, err)
-	}
-	if err = modulelayout.ValidateKey(p.Key); err != nil {
-		return p, fmt.Errorf("%s/module.json: %w", p.dir, err)
-	}
-	if err = modulelayout.ValidateGroup(p.Group); err != nil {
-		return p, fmt.Errorf("%s/module.json: %w", p.dir, err)
-	}
-	for _, key := range p.Requires.Modules {
-		if err = modulelayout.ValidateKey(key); err != nil {
-			return p, fmt.Errorf("%s/module.json requires.modules: %w", p.dir, err)
-		}
-	}
-	p.mod, err = modulePath(p.dir)
-	if err != nil {
-		return p, err
-	}
-	if err = module.CheckPath(p.mod); err != nil {
-		return p, err
-	}
-	f, err := parser.ParseFile(token.NewFileSet(), filepath.Join(p.dir, "module.go"), nil, parser.PackageClauseOnly)
-	if err != nil {
-		return p, err
-	}
-	p.name = f.Name.Name
-	return p, nil
 }
 
 // The bench owns these directories. Never traverse a symlink into a checkout
@@ -143,19 +64,19 @@ func linkPackage(app string, p localPackage) error {
 	if err != nil {
 		return err
 	}
-	groupDir := filepath.Join(app, "modules", p.Group)
+	groupDir := filepath.Join(app, "modules", p.localGroup)
 	if prev, ok := dirs[p.Key]; ok && prev != filepath.Join(groupDir, p.Key) {
 		return fmt.Errorf("module key %q already belongs to %s", p.Key, prev)
 	}
-	if _, found := dirs[p.Group]; found || p.Group == p.Key {
-		return fmt.Errorf("group %q conflicts with a module key", p.Group)
+	if _, found := dirs[p.localGroup]; found || p.localGroup == p.Key {
+		return fmt.Errorf("group %q conflicts with a module key", p.localGroup)
 	}
 	for _, path := range dirs {
 		if filepath.Dir(path) == filepath.Join(app, "modules", p.Key) {
 			return fmt.Errorf("module key %q conflicts with a group", p.Key)
 		}
 	}
-	group, err := appDirectory(app, "modules", p.Group)
+	group, err := appDirectory(app, "modules", p.localGroup)
 	if err != nil {
 		return err
 	}
@@ -235,28 +156,47 @@ func addPackages(app string, dirs []string, execute executor) (err error) {
 		return err
 	}
 	defer func() { file.Close(); os.Remove(guard) }()
-	selected, ordered, err := selectPackages(app, dirs)
+	appModule, err := modulePath(app)
 	if err != nil {
 		return err
 	}
-	for _, p := range ordered {
-		if p.Core != "" {
-			version, err := corecompat.AppVersion(app)
-			if err != nil {
-				return err
-			}
-			if err = corecompat.Check(p.Key, p.Core, version); err != nil {
-				return err
-			}
-		}
+	linkedLock, err := readBenchLinkedLock(app, appModule)
+	if err != nil {
+		return err
+	}
+	selected, ordered, err := selectPackages(app, dirs, linkedLock.lock)
+	if err != nil {
+		return err
+	}
+	if err := linkedLock.check(app, selected); err != nil {
+		return err
 	}
 	for _, p := range ordered {
 		if p.fixture {
 			continue
 		}
-		if _, err := metadata.CheckUIFiles(p.dir, p.UI, metadata.DefaultUIKit); err != nil {
+		if _, err := metadata.CheckUIFiles(p.dir, p.UI.Special, metadata.DefaultUIKit); err != nil {
 			return fmt.Errorf("module %s UI preflight: %w", p.Key, err)
 		}
+	}
+	execute, err = appinit.TestbenchExecutor(app, execute)
+	if err != nil {
+		return err
+	}
+	coreSource, err := goenv.LookupModule(context.Background(), app, manifest.CorePackage, execute)
+	if err != nil {
+		return err
+	}
+	coreDeclaration, err := metadata.ReadCoreManifest(coreSource.Dir)
+	if err != nil {
+		return err
+	}
+	sources := make([]packageSource, 0, len(ordered))
+	for _, p := range ordered {
+		sources = append(sources, p.packageSource)
+	}
+	if err := checkSourceSelection(coreDeclaration, sources, os.Stdout); err != nil {
+		return fmt.Errorf("testbench package preflight: %w", err)
 	}
 	modules := filepath.Join(app, "bootstrap", "modules.go")
 	src, err := os.ReadFile(modules)
@@ -267,18 +207,14 @@ func addPackages(app string, dirs []string, execute executor) (err error) {
 	if err != nil {
 		return err
 	}
-	appModule, err := modulePath(app)
-	if err != nil {
-		return err
-	}
 	targetPackages := make([]apppackages.TargetPackage, 0, len(ordered))
 	for _, p := range ordered {
 		if p.fixture {
 			continue
 		}
-		targetPackages = append(targetPackages, apppackages.TargetPackage{Key: p.Key, Dir: p.dir, Kind: p.Kind, Target: p.Target})
+		targetPackages = append(targetPackages, apppackages.TargetPackage{Dir: p.dir, Manifest: p.Manifest})
 	}
-	finishFiles, err := apppackages.WatchBenchFiles(app, "go.mod", "go.sum", "bootstrap/modules.go", standins.ConfigName, "tygo.yaml", "tsconfig.json", "core/resources", "public/build", "public/site.webmanifest", "vitest.setup.ts")
+	finishFiles, err := apppackages.WatchBenchFiles(app, "go.mod", "go.sum", "modules.lock.json", "bootstrap/modules.go", "bootstrap/package_paths.generated.go", "tygo.yaml", "tsconfig.json", "core/resources", "public/build", "public/site.webmanifest", "vitest.setup.ts")
 	if err != nil {
 		return err
 	}
@@ -288,22 +224,24 @@ func addPackages(app string, dirs []string, execute executor) (err error) {
 		return err
 	}
 	defer func() { err = errors.Join(err, finishTargets(err == nil)) }()
-	execute, err = appinit.TestbenchExecutor(app, execute)
-	if err != nil {
-		return err
-	}
 	var links benchLinks
 	defer func() {
 		if err != nil {
 			err = errors.Join(err, links.restore())
 		}
 	}()
-	tenantFixture, err := publishFixtures(app, ordered)
-	if err != nil {
-		return err
+	var newlyInstalled []string
+	for _, p := range selected {
+		if _, exists := linkedLock.lock.Modules[p.Key]; !exists && !p.fixture {
+			newlyInstalled = append(newlyInstalled, p.Key)
+		}
 	}
+	tenantFixture := reportFixtures(ordered)
 	for _, p := range selected {
 		if err = links.install(app, p); err != nil {
+			return err
+		}
+		if err = linkedLock.record(app, p); err != nil {
 			return err
 		}
 		version := "v0.0.0"
@@ -313,7 +251,10 @@ func addPackages(app string, dirs []string, execute executor) (err error) {
 		if err = run(execute, app, "go", "mod", "edit", "-require="+p.mod+"@"+version, "-replace="+p.mod+"="+p.dir); err != nil {
 			return err
 		}
-		fmt.Printf("Linked %s as modules/%s/%s\n", p.mod, p.Group, p.Key)
+		fmt.Printf("Linked %s as %s\n", p.mod, filepath.ToSlash(filepath.Join("modules", p.localGroup, p.Key)))
+	}
+	if err = linkedLock.write(); err != nil {
+		return err
 	}
 	if !bytes.Equal(src, updated) {
 		if err = writeModules(modules, updated); err != nil {
@@ -330,6 +271,18 @@ func addPackages(app string, dirs []string, execute executor) (err error) {
 		{"go", "build", "-o", os.DevNull, "."}, {"go", "run", ".", "artisan", "migrate"},
 	} {
 		if err := run(execute, app, args[0], args[1:]...); err != nil {
+			return err
+		}
+	}
+	apply := []string{"go", "run", ".", "artisan", "modules:apply"}
+	if len(newlyInstalled) > 0 {
+		apply = append(apply, "--installed="+strings.Join(newlyInstalled, ","))
+	}
+	if err := run(execute, app, apply[0], apply[1:]...); err != nil {
+		return err
+	}
+	if len(newlyInstalled) > 0 {
+		if err := run(execute, app, "go", "run", ".", "artisan", "db:seed"); err != nil {
 			return err
 		}
 	}
@@ -369,11 +322,27 @@ func writeAtomic(name string, data []byte, mode os.FileMode) error {
 }
 
 func testPackage(app, dir string, execute executor) error {
-	p, err := readPackage(dir)
+	source, err := readPackageSource(dir)
 	if err != nil {
 		return err
 	}
-	linked := filepath.Join("modules", p.Group, p.Key)
+	appModule, err := modulePath(app)
+	if err != nil {
+		return err
+	}
+	linkedLock, err := readBenchLinkedLock(app, appModule)
+	if err != nil {
+		return err
+	}
+	placement, installed, err := packagePlacement(app, source.Key, linkedLock.lock)
+	if err != nil {
+		return err
+	}
+	if !installed {
+		return fmt.Errorf("%s has no installed placement; run testbench add first", source.Key)
+	}
+	p := localPackage{packageSource: source, localGroup: placement}
+	linked := filepath.Join("modules", p.localGroup, p.Key)
 	if err = validateInstallation(app, p); err != nil {
 		return err
 	}
@@ -424,7 +393,7 @@ func testPackage(app, dir string, execute executor) error {
 	args := []string{"vitest", "run", filepath.ToSlash(linked), "--exclude", "**/.testbench/**", "--maxWorkers=" + workers, "--minWorkers=1"}
 	// A target can provide only Go entry points/build files. Preserve ordinary
 	// module test behavior while allowing that explicit target-only case.
-	if p.Kind == "target" && len(p.UI[metadata.DefaultUIKit]) == 0 {
+	if p.Kind == "target" && len(p.UI.Special[metadata.DefaultUIKit]) == 0 {
 		args = append(args, "--passWithNoTests")
 	}
 	return run(execute, app, "npx", args...)

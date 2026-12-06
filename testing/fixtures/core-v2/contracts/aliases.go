@@ -3,7 +3,6 @@ package contracts
 
 import core "github.com/gorazana/core/contracts"
 
-type PermissionDefinition = core.PermissionDefinition
 type CurrentIdentity = core.CurrentIdentity
 type PermissionChecker = core.PermissionChecker
 type WorkspaceApp = core.WorkspaceApp

@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"io/fs"
 	"maps"
 	"path"
 	"reflect"
@@ -16,7 +15,7 @@ import (
 	"unicode"
 
 	"github.com/gorazana/core/internal/corepublication"
-	"github.com/gorazana/core/module"
+	"github.com/gorazana/core/module/manifest"
 	"golang.org/x/mod/semver"
 )
 
@@ -98,8 +97,9 @@ type LockSource struct {
 }
 
 // LockedModule separates current placement (Group) from source provenance
-// (From). From's final component is the module key, but its source group can
-// differ after installing in a chosen group or moving an installed module.
+// (From). Copied source paths end in the module key. A linked origin records
+// the checkout path, absolute or relative to the application, without a copied
+// source baseline or release version.
 type LockedModule struct {
 	Origin      string            `json:"origin"`
 	Version     string            `json:"version,omitempty"`
@@ -111,7 +111,31 @@ type LockedModule struct {
 	// the ref asked for and the commit it resolved to. Absent for a module
 	// copied from a local folder or this repository's catalogue/.
 	Source LockSource `json:"source,omitzero"`
+	// Observed records one successful boot under the application's selection.
+	// Nil means no capture yet; an empty observation has explicit empty lists.
+	Observed *ObservedModule `json:"observed,omitempty"`
 }
+
+// ObservedModule records contributed names and migration signatures. Tables
+// remain owned by the installed manifest's storage declaration.
+type ObservedModule struct {
+	Names      []string    `json:"names"`
+	Migrations ScopedNames `json:"migrations"`
+}
+
+// ScopedNames is the retained lock-file wire shape. It is not a package manifest
+// declaration; observed retirement records remain separate from schema 2.
+type ScopedNames struct {
+	Installation []string `json:"landlord"`
+	Tenant       []string `json:"tenant"`
+}
+
+type namedList struct {
+	name   string
+	values []string
+}
+
+var versionPattern = regexp.MustCompile(`^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-((0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(\.(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*))?(\+[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$`)
 
 // RetiredModule records retained data without installing or dropping anything.
 // Tenant tables keep their registration order (parents before children):
@@ -204,7 +228,7 @@ func (lock Lock) validateValues() error {
 	for _, key := range slices.Sorted(maps.Keys(lock.Modules)) {
 		item := lock.Modules[key]
 		location := fmt.Sprintf("lock.modules[%q]", key)
-		if err := module.ValidateKey(key); err != nil {
+		if err := manifest.CheckKey(key); err != nil {
 			return fmt.Errorf("%s: %w", location, err)
 		}
 		switch item.Origin {
@@ -213,21 +237,25 @@ func (lock Lock) validateValues() error {
 				return fmt.Errorf("%s requires version and from for origin %q", location, item.Origin)
 			}
 		case "local":
+		case "linked":
+			if !linkedSourcePath(item.From) || item.Version != "" || item.Files != nil || item.Source != (LockSource{}) {
+				return fmt.Errorf("%s requires a clean checkout from path and no version, files or source for origin linked", location)
+			}
 		default:
-			return fmt.Errorf("%s.origin must be base, catalogue or local", location)
+			return fmt.Errorf("%s.origin must be base, catalogue, local or linked", location)
 		}
 		if item.Version != "" && !versionPattern.MatchString(item.Version) {
 			return fmt.Errorf("%s.version must be a semantic version with major, minor and patch numbers", location)
 		}
 		if item.Group != "" {
-			if err := module.ValidateGroup(item.Group); err != nil {
+			if err := manifest.CheckGroup(item.Group); err != nil {
 				return fmt.Errorf("%s.group: %w", location, err)
 			}
 			if _, occupied := lock.Modules[item.Group]; occupied {
 				return fmt.Errorf("%s.group %q is an installed module key", location, item.Group)
 			}
 		}
-		if item.From != "" && (!portableRelativePath(item.From) || path.Base(item.From) != key) {
+		if item.Origin != "linked" && item.From != "" && (!portableRelativePath(item.From) || path.Base(item.From) != key) {
 			return fmt.Errorf("%s.from must be a relative source path ending in %q", location, key)
 		}
 		if item.Source != (LockSource{}) && (item.Source.URL == "" || item.Source.Ref == "" || item.Source.Commit != "" && !commitPattern.MatchString(item.Source.Commit)) {
@@ -245,16 +273,21 @@ func (lock Lock) validateValues() error {
 				return fmt.Errorf("%s.files[%q] must be sha256: followed by 64 lowercase hexadecimal digits", location, name)
 			}
 		}
+		if item.Observed != nil {
+			if err := validateNamedLists(location+".observed", namedList{"names", item.Observed.Names}); err != nil {
+				return err
+			}
+			if err := validateScopedNames(location+".observed.migrations", item.Observed.Migrations); err != nil {
+				return err
+			}
+		}
 	}
 	retiredTables := map[string]string{}
 	for _, key := range slices.Sorted(maps.Keys(lock.Retired)) {
 		item := lock.Retired[key]
 		location := fmt.Sprintf("lock.retired[%q]", key)
-		if err := module.ValidateKey(key); err != nil {
+		if err := manifest.CheckKey(key); err != nil {
 			return fmt.Errorf("%s: %w", location, err)
-		}
-		if module.Base(key) {
-			return fmt.Errorf("%s: %s is a base module, and base modules are never removed or retired", location, key)
 		}
 		if _, installed := lock.Modules[key]; installed != item.Leftover {
 			if installed {
@@ -265,24 +298,17 @@ func (lock Lock) validateValues() error {
 		if !validLockDate(item.RemovedAt) {
 			return fmt.Errorf("%s.removedAt must be a calendar date in YYYY-MM-DD form", location)
 		}
-		for _, list := range []namedList{
-			{"tables.landlord", item.Tables.Landlord}, {"tables.tenant", item.Tables.Tenant},
-			{"migrations.landlord", item.Migrations.Landlord}, {"migrations.tenant", item.Migrations.Tenant},
-			{"names", item.Names},
-		} {
-			seen := map[string]bool{}
-			for _, name := range list.values {
-				if seen[name] {
-					return fmt.Errorf("%s.%s repeats %q", location, list.name, name)
-				}
-				if name == "" || strings.TrimSpace(name) != name || strings.IndexFunc(name, unicode.IsControl) >= 0 {
-					return fmt.Errorf("%s.%s has an empty or padded name %q", location, list.name, name)
-				}
-				seen[name] = true
-			}
+		if err := validateScopedNames(location+".tables", item.Tables); err != nil {
+			return err
+		}
+		if err := validateScopedNames(location+".migrations", item.Migrations); err != nil {
+			return err
+		}
+		if err := validateNamedLists(location, namedList{"names", item.Names}); err != nil {
+			return err
 		}
 		// A table is retained in exactly one realm, by exactly one module.
-		for _, table := range append(slices.Clone(item.Tables.Landlord), item.Tables.Tenant...) {
+		for _, table := range append(slices.Clone(item.Tables.Installation), item.Tables.Tenant...) {
 			if !retiredTablePattern.MatchString(table) {
 				return fmt.Errorf("%s.tables names invalid table %q", location, table)
 			}
@@ -295,11 +321,8 @@ func (lock Lock) validateValues() error {
 	for _, key := range slices.Sorted(maps.Keys(lock.Purged)) {
 		item := lock.Purged[key]
 		location := fmt.Sprintf("lock.purged[%q]", key)
-		if err := module.ValidateKey(key); err != nil {
+		if err := manifest.CheckKey(key); err != nil {
 			return fmt.Errorf("%s: %w", location, err)
-		}
-		if module.Base(key) {
-			return fmt.Errorf("%s: %s is a base module, and base modules are never purged", location, key)
 		}
 		if !validLockDate(item.PurgedAt) {
 			return fmt.Errorf("%s.purgedAt must be a calendar date in YYYY-MM-DD form", location)
@@ -316,7 +339,7 @@ func (lock Lock) validateValues() error {
 		}
 	}
 	if lock.Profile.Key != "" || lock.Profile.Variant != "" || lock.Profile.Labels != nil || lock.Profile.Packs != nil {
-		if module.ValidateKey(lock.Profile.Key) != nil || module.ValidateKey(lock.Profile.Variant) != nil {
+		if manifest.CheckKey(lock.Profile.Key) != nil || manifest.CheckKey(lock.Profile.Variant) != nil {
 			return fmt.Errorf("lock.profile needs a valid key and variant")
 		}
 		for setting, value := range lock.Profile.Labels {
@@ -333,18 +356,31 @@ func (lock Lock) validateValues() error {
 	return nil
 }
 
+func validateScopedNames(location string, names ScopedNames) error {
+	return validateNamedLists(location,
+		namedList{"landlord", names.Installation}, namedList{"tenant", names.Tenant})
+}
+
+func validateNamedLists(location string, lists ...namedList) error {
+	for _, list := range lists {
+		seen := map[string]bool{}
+		for _, name := range list.values {
+			if seen[name] {
+				return fmt.Errorf("%s.%s repeats %q", location, list.name, name)
+			}
+			if name == "" || strings.TrimSpace(name) != name || strings.IndexFunc(name, unicode.IsControl) >= 0 {
+				return fmt.Errorf("%s.%s has an empty or padded name %q", location, list.name, name)
+			}
+			seen[name] = true
+		}
+	}
+	return nil
+}
+
 func validLockDate(value string) bool {
 	if !lockDatePattern.MatchString(value) {
 		return false
 	}
 	date, err := time.Parse("2006-01-02", value)
 	return err == nil && date.Year() > 0
-}
-
-func portableRelativePath(name string) bool {
-	return name != "." && fs.ValidPath(name) && !strings.ContainsAny(name, `\:`) && strings.IndexFunc(name, unicode.IsControl) < 0
-}
-
-func generatedTypeScript(name string) bool {
-	return strings.HasSuffix(name, ".generated.ts")
 }

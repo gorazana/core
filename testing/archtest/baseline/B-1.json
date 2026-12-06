@@ -615,18 +615,6 @@
     "rule": "B-1",
     "path": "console/moduletools/catalogue/doctor_result.go",
     "symbol": "*doctorDatabaseResult.observe",
-    "detail": "module-specific identifier: Landlord"
-  },
-  {
-    "rule": "B-1",
-    "path": "console/moduletools/catalogue/doctor_result.go",
-    "symbol": "*doctorDatabaseResult.observe",
-    "detail": "module-specific identifier: Landlord"
-  },
-  {
-    "rule": "B-1",
-    "path": "console/moduletools/catalogue/doctor_result.go",
-    "symbol": "*doctorDatabaseResult.observe",
     "detail": "module-specific identifier: seenLandlord"
   },
   {
@@ -670,30 +658,6 @@
     "path": "console/moduletools/catalogue/doctor_result.go",
     "symbol": "compareDoctorObservations",
     "detail": "module-specific literal word: landlord"
-  },
-  {
-    "rule": "B-1",
-    "path": "console/moduletools/catalogue/doctor_result.go",
-    "symbol": "doctorRetiredRequest",
-    "detail": "module-specific identifier: Landlord"
-  },
-  {
-    "rule": "B-1",
-    "path": "console/moduletools/catalogue/doctor_result.go",
-    "symbol": "doctorRetiredRequest",
-    "detail": "module-specific identifier: Landlord"
-  },
-  {
-    "rule": "B-1",
-    "path": "console/moduletools/catalogue/doctor_result.go",
-    "symbol": "doctorRetiredRequest",
-    "detail": "module-specific identifier: Landlord"
-  },
-  {
-    "rule": "B-1",
-    "path": "console/moduletools/catalogue/doctor_result.go",
-    "symbol": "doctorRetiredRequest",
-    "detail": "module-specific identifier: Landlord"
   },
   {
     "rule": "B-1",
@@ -824,49 +788,31 @@
   {
     "rule": "B-1",
     "path": "console/moduletools/catalogue/live.go",
-    "symbol": "DescribeLive",
+    "symbol": "describeLive",
     "detail": "module-specific literal word: starter"
   },
   {
     "rule": "B-1",
     "path": "console/moduletools/catalogue/live.go",
-    "symbol": "DescribeLive",
+    "symbol": "describeLive",
     "detail": "module-specific literal word: starter"
   },
   {
     "rule": "B-1",
     "path": "console/moduletools/catalogue/live.go",
-    "symbol": "DescribeLive",
+    "symbol": "describeLive",
     "detail": "module-specific literal word: starter"
   },
   {
     "rule": "B-1",
     "path": "console/moduletools/catalogue/lock.go",
-    "symbol": "Lock.validateValues",
-    "detail": "module-specific identifier: Landlord"
-  },
-  {
-    "rule": "B-1",
-    "path": "console/moduletools/catalogue/lock.go",
-    "symbol": "Lock.validateValues",
-    "detail": "module-specific identifier: Landlord"
-  },
-  {
-    "rule": "B-1",
-    "path": "console/moduletools/catalogue/lock.go",
-    "symbol": "Lock.validateValues",
-    "detail": "module-specific identifier: Landlord"
-  },
-  {
-    "rule": "B-1",
-    "path": "console/moduletools/catalogue/lock.go",
-    "symbol": "Lock.validateValues",
+    "symbol": "ScopedNames",
     "detail": "module-specific literal word: landlord"
   },
   {
     "rule": "B-1",
     "path": "console/moduletools/catalogue/lock.go",
-    "symbol": "Lock.validateValues",
+    "symbol": "validateScopedNames",
     "detail": "module-specific literal word: landlord"
   },
   {
@@ -904,24 +850,6 @@
     "path": "console/moduletools/catalogue/manifest.go",
     "symbol": "Manifest.validateValues",
     "detail": "module-specific literal word: landlord"
-  },
-  {
-    "rule": "B-1",
-    "path": "console/moduletools/catalogue/manifest.go",
-    "symbol": "ScopedNames",
-    "detail": "module-specific identifier: Landlord"
-  },
-  {
-    "rule": "B-1",
-    "path": "console/moduletools/catalogue/manifest.go",
-    "symbol": "ScopedNames",
-    "detail": "module-specific literal word: landlord"
-  },
-  {
-    "rule": "B-1",
-    "path": "console/moduletools/catalogue/modules_doc.go",
-    "symbol": "RenderModulesDoc",
-    "detail": "module-specific identifier: Landlord"
   },
   {
     "rule": "B-1",
@@ -964,30 +892,6 @@
     "path": "console/moduletools/catalogue/retired.go",
     "symbol": "RemoveRetired",
     "detail": "module-specific literal word: starter"
-  },
-  {
-    "rule": "B-1",
-    "path": "console/moduletools/catalogue/retired.go",
-    "symbol": "RenderRetired",
-    "detail": "module-specific identifier: Landlord"
-  },
-  {
-    "rule": "B-1",
-    "path": "console/moduletools/catalogue/retired.go",
-    "symbol": "RenderRetired",
-    "detail": "module-specific identifier: Landlord"
-  },
-  {
-    "rule": "B-1",
-    "path": "console/moduletools/catalogue/retired.go",
-    "symbol": "RenderRetired",
-    "detail": "module-specific literal word: landlord"
-  },
-  {
-    "rule": "B-1",
-    "path": "console/moduletools/catalogue/retired.go",
-    "symbol": "RenderRetired",
-    "detail": "module-specific literal word: landlord"
   },
   {
     "rule": "B-1",
@@ -1227,12 +1131,6 @@
     "rule": "B-1",
     "path": "console/moduletools/moduleops/upgrade.go",
     "symbol": "*StatusReport.Write",
-    "detail": "module-specific identifier: Landlord"
-  },
-  {
-    "rule": "B-1",
-    "path": "console/moduletools/moduleops/upgrade.go",
-    "symbol": "*StatusReport.Write",
     "detail": "module-specific literal word: starter"
   },
   {
@@ -1245,12 +1143,6 @@
     "rule": "B-1",
     "path": "console/moduletools/moduleops/upgrade.go",
     "symbol": "Update",
-    "detail": "module-specific identifier: Landlord"
-  },
-  {
-    "rule": "B-1",
-    "path": "console/moduletools/moduleops/upgrade.go",
-    "symbol": "Update",
     "detail": "module-specific literal word: starter"
   },
   {
@@ -1258,66 +1150,6 @@
     "path": "console/moduletools/moduleops/upgrade.go",
     "symbol": "Update",
     "detail": "module-specific literal word: starter"
-  },
-  {
-    "rule": "B-1",
-    "path": "console/moduletools/moduleops/upgrade.go",
-    "symbol": "updateLeftover",
-    "detail": "module-specific identifier: Landlord"
-  },
-  {
-    "rule": "B-1",
-    "path": "console/moduletools/moduleops/upgrade.go",
-    "symbol": "updateLeftover",
-    "detail": "module-specific identifier: Landlord"
-  },
-  {
-    "rule": "B-1",
-    "path": "console/moduletools/moduleops/upgrade.go",
-    "symbol": "updateLeftover",
-    "detail": "module-specific identifier: Landlord"
-  },
-  {
-    "rule": "B-1",
-    "path": "console/moduletools/moduleops/upgrade.go",
-    "symbol": "updateLeftover",
-    "detail": "module-specific identifier: Landlord"
-  },
-  {
-    "rule": "B-1",
-    "path": "console/moduletools/moduleops/upgrade.go",
-    "symbol": "updateLeftover",
-    "detail": "module-specific identifier: Landlord"
-  },
-  {
-    "rule": "B-1",
-    "path": "console/moduletools/moduleops/upgrade.go",
-    "symbol": "updateLeftover",
-    "detail": "module-specific identifier: Landlord"
-  },
-  {
-    "rule": "B-1",
-    "path": "console/moduletools/moduleops/upgrade.go",
-    "symbol": "updateLeftover",
-    "detail": "module-specific identifier: Landlord"
-  },
-  {
-    "rule": "B-1",
-    "path": "console/moduletools/moduleops/upgrade.go",
-    "symbol": "updateLeftover",
-    "detail": "module-specific identifier: Landlord"
-  },
-  {
-    "rule": "B-1",
-    "path": "console/moduletools/moduleops/upgrade.go",
-    "symbol": "updateLeftover",
-    "detail": "module-specific identifier: Landlord"
-  },
-  {
-    "rule": "B-1",
-    "path": "console/moduletools/moduleops/upgrade.go",
-    "symbol": "updateLeftover",
-    "detail": "module-specific identifier: Landlord"
   },
   {
     "rule": "B-1",
@@ -1347,12 +1179,6 @@
     "rule": "B-1",
     "path": "console/moduletools/purge/purge.go",
     "symbol": "*runner.apply",
-    "detail": "module-specific identifier: LandlordMigrations"
-  },
-  {
-    "rule": "B-1",
-    "path": "console/moduletools/purge/purge.go",
-    "symbol": "*runner.apply",
     "detail": "module-specific identifier: LandlordPermissions"
   },
   {
@@ -1364,12 +1190,6 @@
   {
     "rule": "B-1",
     "path": "console/moduletools/purge/purge.go",
-    "symbol": "*runner.apply",
-    "detail": "module-specific identifier: LandlordTables"
-  },
-  {
-    "rule": "B-1",
-    "path": "console/moduletools/purge/purge.go",
     "symbol": "*runner.printPlan",
     "detail": "module-specific identifier: Landlord"
   },
@@ -1390,18 +1210,6 @@
     "path": "console/moduletools/purge/purge.go",
     "symbol": "*runner.printPlan",
     "detail": "module-specific identifier: Landlord"
-  },
-  {
-    "rule": "B-1",
-    "path": "console/moduletools/purge/purge.go",
-    "symbol": "*runner.printPlan",
-    "detail": "module-specific identifier: LandlordMigrations"
-  },
-  {
-    "rule": "B-1",
-    "path": "console/moduletools/purge/purge.go",
-    "symbol": "*runner.printPlan",
-    "detail": "module-specific identifier: LandlordMigrations"
   },
   {
     "rule": "B-1",
@@ -1414,30 +1222,6 @@
     "path": "console/moduletools/purge/purge.go",
     "symbol": "*runner.printPlan",
     "detail": "module-specific identifier: LandlordPermissions"
-  },
-  {
-    "rule": "B-1",
-    "path": "console/moduletools/purge/purge.go",
-    "symbol": "*runner.printPlan",
-    "detail": "module-specific identifier: LandlordTables"
-  },
-  {
-    "rule": "B-1",
-    "path": "console/moduletools/purge/purge.go",
-    "symbol": "*runner.printPlan",
-    "detail": "module-specific identifier: LandlordTables"
-  },
-  {
-    "rule": "B-1",
-    "path": "console/moduletools/purge/purge.go",
-    "symbol": "*runner.printPlan",
-    "detail": "module-specific identifier: LandlordTables"
-  },
-  {
-    "rule": "B-1",
-    "path": "console/moduletools/purge/purge.go",
-    "symbol": "*runner.printPlan",
-    "detail": "module-specific identifier: LandlordTables"
   },
   {
     "rule": "B-1",
@@ -1474,18 +1258,6 @@
     "path": "console/moduletools/purge/purge.go",
     "symbol": "Run",
     "detail": "module-specific identifier: LandlordPermissions"
-  },
-  {
-    "rule": "B-1",
-    "path": "console/moduletools/purge/purge.go",
-    "symbol": "Target",
-    "detail": "module-specific identifier: LandlordMigrations"
-  },
-  {
-    "rule": "B-1",
-    "path": "console/moduletools/purge/purge.go",
-    "symbol": "Target",
-    "detail": "module-specific identifier: LandlordTables"
   },
   {
     "rule": "B-1",
@@ -4246,6 +4018,18 @@
     "path": "internal/apppackages/testdata/manifests/defender.json",
     "symbol": "path",
     "detail": "module-specific word in path: defender"
+  },
+  {
+    "rule": "B-1",
+    "path": "internal/appupgrade/retained_v072.go",
+    "symbol": "previousRetainedV072",
+    "detail": "module-specific literal word: landlord"
+  },
+  {
+    "rule": "B-1",
+    "path": "internal/appupgrade/retained_v072.go",
+    "symbol": "previousRetainedV072",
+    "detail": "module-specific literal word: landlord"
   },
   {
     "rule": "B-1",

@@ -10,10 +10,10 @@ import (
 	"os/exec"
 	"strings"
 
-	corecontracts "github.com/gorazana/core/contracts"
+	"github.com/gorazana/core/module"
 )
 
-func inspectDoctorDatabase(ctx context.Context, root string, request corecontracts.RetainedTableRequest) ([]corecontracts.RetainedTableResult, error) {
+func inspectDoctorDatabase(ctx context.Context, root string, request module.TableRequest) ([]module.TableObservation, error) {
 	cmd, err := databaseDoctorCommand(ctx, root, request)
 	if err != nil {
 		return nil, err
@@ -33,15 +33,15 @@ func inspectDoctorDatabase(ctx context.Context, root string, request corecontrac
 	return results, inspectionErr
 }
 
-func databaseDoctorCommand(ctx context.Context, root string, request corecontracts.RetainedTableRequest) (*exec.Cmd, error) {
+func databaseDoctorCommand(ctx context.Context, root string, request module.TableRequest) (*exec.Cmd, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	if !validDoctorNames(request.Landlord) || !validDoctorNames(request.Tenant) || !validDoctorNames(request.TenantMigrations) {
+	if !module.ValidInspectionNames(request.Installation) || !module.ValidInspectionNames(request.Scoped) || !module.ValidInspectionNames(request.ScopedMigrations) {
 		return nil, errors.New("database diagnostic request has invalid table or migration names")
 	}
-	input, err := json.Marshal(databaseDoctorRequest{Landlord: append([]string{}, request.Landlord...), Tenant: append([]string{}, request.Tenant...),
-		TenantMigrations: append([]string{}, request.TenantMigrations...)})
+	input, err := json.Marshal(databaseDoctorRequest{Installation: append([]string{}, request.Installation...), Scoped: append([]string{}, request.Scoped...),
+		ScopedMigrations: append([]string{}, request.ScopedMigrations...)})
 	if err != nil {
 		return nil, errors.New("database diagnostic request could not be encoded")
 	}

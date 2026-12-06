@@ -5,111 +5,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"go/format"
-	"maps"
 	"os"
 	"path/filepath"
 	"slices"
-	"strconv"
-
-	"github.com/gorazana/core/module"
 )
-
-// RetiredSourcePath is the generated composition file that registers the
-// lock's retired entries with core/module at boot.
-const RetiredSourcePath = "bootstrap/retired.go"
-
-// RetiredModules converts the lock's retired entries to registry records in
-// key order. The lock stays the reviewed record; the registry is its
-// compiled copy, so a built binary needs no source tree.
-func RetiredModules(lock Lock) []module.RetiredModule {
-	// An empty list is nil, as the rendered source writes it and as the
-	// registry returns it: the three must compare equal.
-	names := func(in []string) []string {
-		if len(in) == 0 {
-			return nil
-		}
-		return slices.Clone(in)
-	}
-	out := make([]module.RetiredModule, 0, len(lock.Retired))
-	for _, key := range slices.Sorted(maps.Keys(lock.Retired)) {
-		item := lock.Retired[key]
-		out = append(out, module.RetiredModule{
-			Key:        key,
-			Tables:     module.RetiredNames{Landlord: names(item.Tables.Landlord), Tenant: names(item.Tables.Tenant)},
-			Migrations: module.RetiredNames{Landlord: names(item.Migrations.Landlord), Tenant: names(item.Migrations.Tenant)},
-			Names:      names(item.Names),
-			Leftover:   item.Leftover,
-		})
-	}
-	return out
-}
-
-// PurgedTables lists the lock's purged tenant tables in key order.
-func PurgedTables(lock Lock) []string {
-	var out []string
-	for _, key := range slices.Sorted(maps.Keys(lock.Purged)) {
-		out = append(out, lock.Purged[key].Tables...)
-	}
-	return out
-}
-
-// RenderRetired returns the exact gofmt-formatted bootstrap/retired.go for a
-// lock. The file is deterministic, so tooling and tests compare bytes. It can
-// also be written by hand: it holds nothing the lock does not record.
-func RenderRetired(lock Lock) ([]byte, error) {
-	if err := lock.Validate(); err != nil {
-		return nil, err
-	}
-	var b bytes.Buffer
-	b.WriteString("// Code generated from the \"retired\" entry of modules.lock.json. DO NOT EDIT.\n")
-	b.WriteString("// Regenerate it whenever that entry changes (module:remove and module:purge do).\n\n")
-	b.WriteString("package bootstrap\n\n")
-	fmt.Fprintf(&b, "import %s\n\n", strconv.Quote(lock.ModulePath+"/core/module"))
-	b.WriteString("// RetiredModules lists removed modules whose tables are still retained. The\n")
-	b.WriteString("// tenant store accepts and carries those tables until module:purge drops\n")
-	b.WriteString("// them; nothing here creates or migrates a table.\n")
-	b.WriteString("func RetiredModules() []module.RetiredModule {\n")
-	retired := RetiredModules(lock)
-	list := func(names []string) string {
-		if len(names) == 0 {
-			return "nil"
-		}
-		var out bytes.Buffer
-		out.WriteString("[]string{")
-		for i, name := range names {
-			if i > 0 {
-				out.WriteString(", ")
-			}
-			out.WriteString(strconv.Quote(name))
-		}
-		out.WriteString("}")
-		return out.String()
-	}
-	if len(retired) == 0 {
-		b.WriteString("return nil\n}\n")
-	} else {
-		b.WriteString("return []module.RetiredModule{\n")
-		for _, item := range retired {
-			fmt.Fprintf(&b, "{\nKey: %s,\n", strconv.Quote(item.Key))
-			fmt.Fprintf(&b, "Tables: module.RetiredNames{Landlord: %s, Tenant: %s},\n", list(item.Tables.Landlord), list(item.Tables.Tenant))
-			fmt.Fprintf(&b, "Migrations: module.RetiredNames{Landlord: %s, Tenant: %s},\n", list(item.Migrations.Landlord), list(item.Migrations.Tenant))
-			if len(item.Names) > 0 {
-				fmt.Fprintf(&b, "Names: %s,\n", list(item.Names))
-			}
-			if item.Leftover {
-				b.WriteString("Leftover: true,\n")
-			}
-			b.WriteString("},\n")
-		}
-		b.WriteString("}\n}\n")
-	}
-	b.WriteString("\n// PurgedTables lists tenant tables module:purge removed. A backup taken\n")
-	b.WriteString("// before the purge still lists them; restore accepts it and skips them.\n")
-	b.WriteString("func PurgedTables() []string {\n")
-	fmt.Fprintf(&b, "return %s\n}\n", list(PurgedTables(lock)))
-	return format.Source(b.Bytes())
-}
 
 // CheckRetiredSource compares bootstrap/retired.go with the lock without
 // executing it. A missing file is a problem only when the lock retains data:
@@ -121,16 +20,16 @@ func CheckRetiredSource(root string, lock Lock) error {
 	}
 	got, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(RetiredSourcePath)))
 	if errors.Is(err, os.ErrNotExist) {
-		if len(lock.Retired) == 0 {
+		if len(lock.Retired)+len(lock.Purged) == 0 {
 			return nil
 		}
-		return fmt.Errorf("%s is missing although modules.lock.json retains %d retired module(s)", RetiredSourcePath, len(lock.Retired))
+		return fmt.Errorf("%s is missing although modules.lock.json records %d retained or purged module(s)", RetiredSourcePath, len(lock.Retired)+len(lock.Purged))
 	}
 	if err != nil {
 		return fmt.Errorf("read %s: %w", RetiredSourcePath, err)
 	}
 	if !bytes.Equal(got, want) {
-		return fmt.Errorf("%s differs from the retired entry of modules.lock.json; regenerate it", RetiredSourcePath)
+		return fmt.Errorf("%s differs from the retired and purged entries of modules.lock.json; regenerate it", RetiredSourcePath)
 	}
 	return nil
 }

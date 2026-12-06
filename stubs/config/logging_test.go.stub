@@ -15,7 +15,7 @@ var contextKey = regexp.MustCompile(`"github\.com/gorazana/core/([a-z0-9_/]+)\.(
 // path. The built-in keys belong to the core dependency, independently of
 // the application's module name. Resolve the selected core version (or local
 // replacement) and check its source without importing config, whose init
-// needs the booted application. Modules supply their own keys via descriptors.
+// needs the booted application. Selected providers declare their private key types before any provider can log.
 func TestLoggingContextExclusionsNameExistingKeys(t *testing.T) {
 	source, err := os.ReadFile("logging.go")
 	if err != nil {

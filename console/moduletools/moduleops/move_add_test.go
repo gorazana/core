@@ -86,23 +86,23 @@ func TestMoveRollsBackAndRefuses(t *testing.T) {
 }
 
 // The source is another checkout under another Go module path: module:add
-// copies the module and what it requires, rewrites imports and paths, drops
+// copies the explicit modules, rewrites imports and paths, drops
 // the key's retired and purged records and records local provenance.
 func TestAddFromAnotherCheckout(t *testing.T) {
 	source := newProduct(t, "example.test/source", fixtureModules...)
 	root := newProduct(t, productPath, fixtureModules[0], fixtureModules[3])
 	lock := readLock(t, root)
 	lock.Retired["journal"] = catalogue.RetiredModule{RemovedAt: "2027-01-01",
-		Tables:     catalogue.ScopedNames{Landlord: []string{}, Tenant: []string{"journal_pages"}},
-		Migrations: catalogue.ScopedNames{Landlord: []string{}, Tenant: []string{"20270102000000_create_journal_pages"}}, Names: []string{"journal.pages.view"}}
+		Tables:     catalogue.ScopedNames{Installation: []string{}, Tenant: []string{"journal_pages"}},
+		Migrations: catalogue.ScopedNames{Installation: []string{}, Tenant: []string{"20270102000000_create_journal_pages"}}, Names: []string{"journal.pages.view"}}
 	lock.Purged = map[string]catalogue.PurgedModule{"ledger": {PurgedAt: "2027-01-15", Tables: []string{"ledger_accounts"}}}
 	writeLock(t, root, lock)
 	writeFile(t, root, ".env.example", []byte("APP_NAME=Product\n"))
 	before := snapshotTree(t, root)
 
-	from := filepath.Join(source, "modules/records/journal")
+	keys := []string{"ledger", "journal"}
 	tools := &fakeTools{}
-	report, err := Add(context.Background(), AddDeps{Root: root, Tools: tools}, AddOptions{From: from, Today: "2027-02-01"})
+	report, err := Add(context.Background(), AddDeps{Root: root, Tools: tools}, AddOptions{From: source, Keys: keys, Today: "2027-02-01"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -111,23 +111,23 @@ func TestAddFromAnotherCheckout(t *testing.T) {
 	}
 	sameTree(t, before, snapshotTree(t, root))
 
-	report, err = Add(context.Background(), AddDeps{Root: root, Tools: tools}, AddOptions{From: from, Group: "books", Today: "2027-02-01"})
+	report, err = Add(context.Background(), AddDeps{Root: root, Tools: tools}, AddOptions{From: source, Keys: keys, Group: "books", Today: "2027-02-01"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	report.Applied = false
-	report, err = Add(context.Background(), AddDeps{Root: root, Tools: tools}, AddOptions{From: from, Group: "books", Apply: true, Today: "2027-02-01"})
+	report, err = Add(context.Background(), AddDeps{Root: root, Tools: tools}, AddOptions{From: source, Keys: keys, Group: "books", Apply: true, Today: "2027-02-01"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(tools.calls, []string{"types", "verify ./modules/records/ledger/... ./modules/books/journal/..."}) {
+	if !slices.Equal(tools.calls, []string{"types", "verify ./modules/books/ledger/... ./modules/books/journal/..."}) {
 		t.Fatalf("calls = %v", tools.calls)
 	}
-	if !strings.Contains(strings.Join(report.Warnings, "\n"), "not its default group records") {
-		t.Fatalf("warnings = %v", report.Warnings)
+	if strings.Contains(strings.Join(report.Warnings, "\n"), "default group") {
+		t.Fatalf("invented group advice: %v", report.Warnings)
 	}
 	journal, err := os.ReadFile(filepath.Join(root, "modules/books/journal/module.go"))
-	if err != nil || !strings.Contains(string(journal), `"example.test/product/core/module"`) || !strings.Contains(string(journal), `"example.test/product/modules/books/journal/contracts"`) || strings.Contains(string(journal), "example.test/source") {
+	if err != nil || !strings.Contains(string(journal), `"github.com/gorazana/core/module"`) || !strings.Contains(string(journal), `"example.test/product/modules/books/journal/contracts"`) || strings.Contains(string(journal), "example.test/source") {
 		t.Fatalf("imports not rewritten: %v\n%s", err, journal)
 	}
 	readme, _ := os.ReadFile(filepath.Join(root, "modules/books/journal/README.md"))
@@ -162,7 +162,7 @@ func TestAddRefusesAndRollsBack(t *testing.T) {
 	root := newProduct(t, productPath, fixtureModules[0], fixtureModules[3])
 	before := snapshotTree(t, root)
 	from := filepath.Join(source, "modules/records/journal")
-	if _, err := Add(context.Background(), AddDeps{Root: root, Tools: &fakeTools{failVerify: true}}, AddOptions{From: from, Apply: true, Today: "2027-02-01"}); err == nil || !strings.Contains(err.Error(), "rolled back") {
+	if _, err := Add(context.Background(), AddDeps{Root: root, Tools: &fakeTools{failVerify: true}}, AddOptions{From: source, Keys: []string{"ledger", "journal"}, Apply: true, Today: "2027-02-01"}); err == nil || !strings.Contains(err.Error(), "rolled back") {
 		t.Fatalf("failure not reported: %v", err)
 	}
 	sameTree(t, before, snapshotTree(t, root))
@@ -170,7 +170,7 @@ func TestAddRefusesAndRollsBack(t *testing.T) {
 	if err := os.RemoveAll(filepath.Join(source, "modules/records/ledger")); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Add(context.Background(), AddDeps{Root: root, Tools: &fakeTools{}}, AddOptions{From: from, Apply: true}); err == nil || !strings.Contains(err.Error(), "ledger, which journal requires it") {
+	if _, err := Add(context.Background(), AddDeps{Root: root, Tools: &fakeTools{}}, AddOptions{From: from, Apply: true}); err == nil || !strings.Contains(err.Error(), "ledger.service") {
 		t.Fatalf("missing requirement accepted: %v", err)
 	}
 	// Already installed.
@@ -224,8 +224,8 @@ func TestAddKeepsWhatTheNewVersionNoLongerRegisters(t *testing.T) {
 	root := newProduct(t, productPath, fixtureModules[0], fixtureModules[1], fixtureModules[3])
 	lock := readLock(t, root)
 	lock.Retired["journal"] = catalogue.RetiredModule{RemovedAt: "2027-01-01",
-		Tables:     catalogue.ScopedNames{Landlord: []string{}, Tenant: []string{"journal_pages", "journal_drafts"}},
-		Migrations: catalogue.ScopedNames{Landlord: []string{}, Tenant: []string{"20270102000000_create_journal_pages", "20270103000000_create_journal_drafts"}},
+		Tables:     catalogue.ScopedNames{Installation: []string{}, Tenant: []string{"journal_pages", "journal_drafts"}},
+		Migrations: catalogue.ScopedNames{Installation: []string{}, Tenant: []string{"20270102000000_create_journal_pages", "20270103000000_create_journal_drafts"}},
 		Names:      []string{"journal.pages.view", "notify.journal_digest"}}
 	lock.Purged = map[string]catalogue.PurgedModule{"journal": {PurgedAt: "2027-01-02", Tables: []string{"journal_archive"}}}
 	writeLock(t, root, lock)
@@ -242,16 +242,12 @@ func TestAddKeepsWhatTheNewVersionNoLongerRegisters(t *testing.T) {
 		t.Fatalf("lock = %+v %+v", after.Modules["journal"], after.Purged)
 	}
 	registry, _ := os.ReadFile(filepath.Join(root, "bootstrap/retired.go"))
-	if !strings.Contains(string(registry), `"journal_drafts"`) || !strings.Contains(string(registry), "Leftover:   true") || strings.Contains(string(registry), `"journal_pages"`) {
+	if !strings.Contains(string(registry), `"journal_drafts"`) || !strings.Contains(string(registry), `"journal"`) || strings.Contains(string(registry), `"journal_pages"`) {
 		t.Fatalf("retired registry:\n%s", registry)
 	}
 
 	// Removed again: the leftover joins the new retired record.
-	live := func() (map[string]LiveModule, error) {
-		all, _ := liveFixture()
-		return all, nil
-	}
-	if _, err := Remove(context.Background(), RemoveDeps{Root: root, Live: live, Tools: &fakeTools{}}, RemoveOptions{Key: "journal", Data: KeepData, Apply: true, Today: "2027-03-01"}); err != nil {
+	if _, err := Remove(context.Background(), removeDeps(root, &fakeTools{}), RemoveOptions{Key: "journal", Data: KeepData, Apply: true, Today: "2027-03-01"}); err != nil {
 		t.Fatal(err)
 	}
 	merged := readLock(t, root).Retired["journal"]

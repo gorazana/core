@@ -100,8 +100,8 @@ func TestPruneRefusesUnsafeSelections(t *testing.T) {
 		options PruneOptions
 		want    string
 	}{
-		"base":       {PruneOptions{Remove: []string{"access"}}, "base module"},
-		"dependent":  {PruneOptions{Remove: []string{"ledger"}}, "journal needs ledger"},
+		"base":       {PruneOptions{Remove: []string{"access"}}, "protected module"},
+		"dependent":  {PruneOptions{Remove: []string{"ledger"}}, "ledger.service"},
 		"unknown":    {PruneOptions{Remove: []string{"payroll"}}, "not installed"},
 		"move gone":  {PruneOptions{Remove: []string{"notes"}, Moves: map[string]string{"notes": "work"}}, "not kept"},
 		"move base":  {PruneOptions{Moves: map[string]string{"access": "work"}}, "keep their group"},
@@ -120,8 +120,8 @@ func TestPruneRefusesUnsafeSelections(t *testing.T) {
 
 	// A product that has removed modules before has data history: refused.
 	lock := readLock(t, root)
-	lock.Retired = map[string]catalogue.RetiredModule{"old": {RemovedAt: "2026-11-01", Tables: catalogue.ScopedNames{Landlord: []string{}, Tenant: []string{"old_rows"}},
-		Migrations: catalogue.ScopedNames{Landlord: []string{}, Tenant: []string{}}}}
+	lock.Retired = map[string]catalogue.RetiredModule{"old": {RemovedAt: "2026-11-01", Tables: catalogue.ScopedNames{Installation: []string{}, Tenant: []string{"old_rows"}},
+		Migrations: catalogue.ScopedNames{Installation: []string{}, Tenant: []string{}}}}
 	writeLock(t, root, lock)
 	if _, err := Prune(context.Background(), pruneDeps(root, &calls, nil), PruneOptions{Remove: []string{"notes"}}); err == nil || !strings.Contains(err.Error(), "use module:remove") {
 		t.Fatalf("history accepted: %v", err)

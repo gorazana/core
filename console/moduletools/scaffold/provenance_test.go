@@ -49,7 +49,7 @@ func TestGenerateRejectsUnusableProvenanceBeforeMutation(t *testing.T) {
 			}
 			before := scaffoldTree(t, root)
 			synced := false
-			err := Generate(t.Context(), root, "inventory", "stock", func(context.Context, string) error {
+			err := Generate(t.Context(), root, map[string]string{}, "inventory", "stock", func(context.Context, string) error {
 				synced = true
 				return nil
 			})
@@ -78,7 +78,7 @@ func TestGenerateRefusesProvenanceSymlink(t *testing.T) {
 	}
 	before, external := scaffoldTree(t, root), scaffoldTree(t, outside)
 	synced := false
-	err := Generate(t.Context(), root, "inventory", "stock", func(context.Context, string) error {
+	err := Generate(t.Context(), root, map[string]string{}, "inventory", "stock", func(context.Context, string) error {
 		synced = true
 		return nil
 	})
@@ -102,7 +102,7 @@ func TestGenerateSyncFailureRestoresProvenance(t *testing.T) {
 	}
 	before := scaffoldTree(t, root)
 	failure := errors.New("synthetic configuration sync failure")
-	err := Generate(t.Context(), root, "inventory", "stock", func(_ context.Context, root string) error {
+	err := Generate(t.Context(), root, map[string]string{}, "inventory", "stock", func(_ context.Context, root string) error {
 		for _, name := range []string{"modules.lock.json", "tsconfig.json", "tygo.yaml"} {
 			if err := os.Remove(filepath.Join(root, name)); err != nil {
 				t.Fatal(err)

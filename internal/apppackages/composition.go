@@ -19,6 +19,7 @@ import (
 
 const compositionCorePath = "github.com/gorazana/core/module"
 const compositionCoreProvidersPath = "github.com/gorazana/core/providers"
+const compositionStandinsPath = "github.com/gorazana/core/testbench/standins"
 
 // Activation identifies one explicit descriptor in its application boot order.
 type Activation struct {
@@ -156,11 +157,15 @@ func parseComposition(source []byte, packageNames map[string]string) (compositio
 		seen[importPath] = true
 		if importPath == compositionCoreProvidersPath {
 			if !compositionCoreInputs(call, file, aliases) {
-				return out, fmt.Errorf("bootstrap/modules.go Core descriptor must call Module(PackageSources(), PublicationDirectories())")
+				return out, fmt.Errorf("bootstrap/modules.go Core descriptor must call Module(Inputs{Sources: PackageSources(), Publications: PublicationDirectories(), Retained: Retained()})")
 			}
 			continue // Core is composed explicitly, not managed as an installed package.
 		}
-		if len(call.Args) != 0 {
+		if importPath == compositionStandinsPath {
+			if !compositionStandinInputs(call, alias.Name) {
+				return out, fmt.Errorf("bootstrap/modules.go testbench descriptor must call Module(Config{Capabilities: []string{...}, Packages: []string{...}, TenantPackages: []string{...}}) with literal strings")
+			}
+		} else if len(call.Args) != 0 {
 			return out, fmt.Errorf("bootstrap/modules.go descriptor %d must be an imported package's Module() call", index+1)
 		}
 		out.descriptors[importPath] = call
@@ -169,12 +174,82 @@ func parseComposition(source []byte, packageNames map[string]string) (compositio
 	return out, nil
 }
 
-func compositionCoreInputs(call *ast.CallExpr, file *ast.File, imports map[string]string) bool {
-	if len(call.Args) != 2 {
+func compositionStandinInputs(call *ast.CallExpr, alias string) bool {
+	if len(call.Args) != 1 {
 		return false
 	}
-	for i, name := range []string{"PackageSources", "PublicationDirectories"} {
-		accessor, ok := call.Args[i].(*ast.CallExpr)
+	inputs, ok := call.Args[0].(*ast.CompositeLit)
+	if !ok || !compositionSelector(inputs.Type, alias, "Config") || len(inputs.Elts) != 3 {
+		return false
+	}
+	expected := map[string]bool{"Capabilities": true, "Packages": true, "TenantPackages": true}
+	for _, item := range inputs.Elts {
+		field, ok := item.(*ast.KeyValueExpr)
+		if !ok {
+			return false
+		}
+		key, ok := field.Key.(*ast.Ident)
+		if !ok || !expected[key.Name] {
+			return false
+		}
+		delete(expected, key.Name)
+		values, ok := field.Value.(*ast.CompositeLit)
+		if !ok {
+			return false
+		}
+		array, ok := values.Type.(*ast.ArrayType)
+		if !ok || array.Len != nil {
+			return false
+		}
+		typ, ok := array.Elt.(*ast.Ident)
+		if !ok || typ.Name != "string" {
+			return false
+		}
+		for _, value := range values.Elts {
+			literal, ok := value.(*ast.BasicLit)
+			if !ok || literal.Kind != token.STRING {
+				return false
+			}
+			if _, err := strconv.Unquote(literal.Value); err != nil {
+				return false
+			}
+		}
+	}
+	return len(expected) == 0
+}
+
+func compositionCoreInputs(call *ast.CallExpr, file *ast.File, imports map[string]string) bool {
+	if len(call.Args) != 1 {
+		return false
+	}
+	inputs, ok := call.Args[0].(*ast.CompositeLit)
+	if !ok || len(inputs.Elts) != 3 {
+		return false
+	}
+	typ, ok := inputs.Type.(*ast.SelectorExpr)
+	if !ok || typ.Sel.Name != "Inputs" {
+		return false
+	}
+	qualifier, ok := typ.X.(*ast.Ident)
+	if !ok || imports[qualifier.Name] != compositionCoreProvidersPath {
+		return false
+	}
+	expected := map[string]string{"Sources": "PackageSources", "Publications": "PublicationDirectories", "Retained": "Retained"}
+	for _, item := range inputs.Elts {
+		field, ok := item.(*ast.KeyValueExpr)
+		if !ok {
+			return false
+		}
+		key, ok := field.Key.(*ast.Ident)
+		if !ok {
+			return false
+		}
+		name := expected[key.Name]
+		if name == "" {
+			return false
+		}
+		delete(expected, key.Name)
+		accessor, ok := field.Value.(*ast.CallExpr)
 		if !ok || len(accessor.Args) != 0 || accessor.Ellipsis.IsValid() {
 			return false
 		}
@@ -186,7 +261,7 @@ func compositionCoreInputs(call *ast.CallExpr, file *ast.File, imports map[strin
 			return false
 		}
 	}
-	return true
+	return len(expected) == 0
 }
 
 // ReadComposition reads installed-package descriptors from an explicit Modules
@@ -218,6 +293,37 @@ func editComposition(source []byte, edits []compositionEdit) ([]byte, error) {
 // Repeating the same registration is a no-op. An existing implicit import with
 // a package name different from its path receives an explicit alias once.
 func Register(source []byte, importPath, key, pkgName string) ([]byte, error) {
+	if importPath == compositionStandinsPath {
+		return nil, fmt.Errorf("bootstrap/modules.go testbench descriptor requires explicit static inputs")
+	}
+	return registerComposition(source, importPath, key, pkgName, nil)
+}
+
+// RegisterStandins writes the disposable bench's static input lists, preserving
+// the same explicit composition, import, and ModuleKeys rules as Register.
+func RegisterStandins(source []byte, capabilities, packages, tenantPackages []string) ([]byte, error) {
+	literal := func(values []string) string {
+		values = slices.Clone(values)
+		slices.Sort(values)
+		for i, value := range values {
+			values[i] = strconv.Quote(value)
+		}
+		return "[]string{" + strings.Join(values, ", ") + "}"
+	}
+	arguments := func(alias string) string {
+		return alias + ".Config{\nCapabilities: " + literal(capabilities) + ",\nPackages: " + literal(packages) + ",\nTenantPackages: " + literal(tenantPackages) + ",\n}"
+	}
+	return registerComposition(source, compositionStandinsPath, "testbench", "standins", arguments)
+}
+
+func registerComposition(source []byte, importPath, key, pkgName string, arguments func(string) string) ([]byte, error) {
+	return registerCompositionVersion(source, importPath, key, pkgName, arguments, true)
+}
+
+// Historical application publications did not have ModuleKeys. This is only
+// used to verify the exact generated pre-Step-5 composition during upgrade.
+func registerCompositionVersion(source []byte, importPath, key, pkgName string, arguments func(string) string, withKeys bool) ([]byte, error) {
+
 	if err := module.CheckImportPath(importPath); err != nil {
 		return nil, err
 	}
@@ -228,19 +334,29 @@ func Register(source []byte, importPath, key, pkgName string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	var edits []compositionEdit
+	if withKeys {
+		edits, err = registerCompositionKeys(source, parsed, importPath, key)
+		if err != nil {
+			return nil, err
+		}
+	}
 	entry, imported := parsed.imports[importPath]
 	alias := entry.name
 	if alias == "." || alias == "_" {
 		return nil, fmt.Errorf("bootstrap/modules.go needs a named import for %s", importPath)
 	}
 	positions := parsed.fset.File(parsed.file.Pos())
-	edits := []compositionEdit{}
 	if imported && entry.spec.Name == nil && pkgName != path.Base(importPath) {
 		at := positions.Offset(entry.spec.Path.Pos())
 		edits = append(edits, compositionEdit{start: at, end: at, insert: []byte(alias + " ")})
 	}
 	for _, activation := range parsed.activations {
 		if activation.ImportPath == importPath {
+			if arguments != nil {
+				call := parsed.descriptors[importPath]
+				edits = append(edits, compositionEdit{start: positions.Offset(call.Lparen) + 1, end: positions.Offset(call.Rparen), insert: []byte(arguments(alias))})
+			}
 			if len(edits) == 0 {
 				return source, nil
 			}
@@ -256,6 +372,9 @@ func Register(source []byte, importPath, key, pkgName string) ([]byte, error) {
 			reserved[identifier.Name] = true
 		}
 		base := strings.ReplaceAll(key, "-", "_") + "module"
+		if importPath == compositionStandinsPath {
+			base = "standins"
+		}
 		if !token.IsIdentifier(base) {
 			base = "pkgmodule"
 		}
@@ -265,7 +384,11 @@ func Register(source []byte, importPath, key, pkgName string) ([]byte, error) {
 		}
 	}
 	closing := positions.Offset(parsed.list.Rbrace)
-	edits = append(edits, compositionEdit{start: closing, end: closing, insert: []byte("\n" + alias + ".Module(),\n")})
+	inputs := ""
+	if arguments != nil {
+		inputs = arguments(alias)
+	}
+	edits = append(edits, compositionEdit{start: closing, end: closing, insert: []byte("\n" + alias + ".Module(" + inputs + "),\n")})
 	// Read tokens rather than looking for a comma inside a trailing comment.
 	if len(parsed.list.Elts) > 0 {
 		last := positions.Offset(parsed.list.Elts[len(parsed.list.Elts)-1].End())
@@ -324,15 +447,22 @@ func Unregister(source []byte, importPath string) ([]byte, error) {
 	if !found {
 		return nil, fmt.Errorf("bootstrap/modules.go does not activate %s", importPath)
 	}
+	keyEdits, err := unregisterCompositionKeys(source, parsed, importPath)
+	if err != nil {
+		return nil, err
+	}
 	entry := parsed.imports[importPath]
 	uses := 0
 	ast.Inspect(parsed.file, func(node ast.Node) bool {
+		if node == descriptor {
+			return false // Includes the stand-in's already-validated Config literal.
+		}
 		if id, ok := node.(*ast.Ident); ok && id.Name == entry.name {
 			uses++
 		}
 		return true
 	})
-	expected := 1
+	expected := 0
 	if entry.spec.Name != nil {
 		expected++
 	}
@@ -343,7 +473,7 @@ func Unregister(source []byte, importPath string) ([]byte, error) {
 	if !ok {
 		return nil, fmt.Errorf("bootstrap/modules.go: %s.Module() shares its line; keep one descriptor per line", entry.name)
 	}
-	edits := []compositionEdit{{start: start, end: end}}
+	edits := append(keyEdits, compositionEdit{start: start, end: end})
 	from, to := entry.spec.Pos(), entry.spec.End()
 	if !entry.decl.Lparen.IsValid() || len(entry.decl.Specs) == 1 {
 		from, to = entry.decl.Pos(), entry.decl.End()

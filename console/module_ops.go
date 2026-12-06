@@ -14,10 +14,18 @@ import (
 
 	"github.com/goravel/framework/contracts/console"
 	"github.com/goravel/framework/contracts/console/command"
+	"github.com/goravel/framework/contracts/database/orm"
+	"github.com/goravel/framework/contracts/foundation"
+	frameworkfoundation "github.com/goravel/framework/foundation"
 	"github.com/goravel/framework/support/path"
 
+	"github.com/gorazana/core/authz"
 	"github.com/gorazana/core/console/moduletools/catalogue"
 	"github.com/gorazana/core/console/moduletools/moduleops"
+	"github.com/gorazana/core/contracts"
+	"github.com/gorazana/core/contracts/security"
+	"github.com/gorazana/core/database"
+	"github.com/gorazana/core/kernel/errs"
 	"github.com/gorazana/core/module"
 )
 
@@ -26,8 +34,8 @@ import (
 // print a plan unless --apply is given, module:recover, and the source
 // inspections module:status and module:diff. None is on the production
 // command allowlist (commands_filter.go): a deployed binary has no source.
-func ModuleOpsCommands() []console.Command {
-	return []console.Command{&ModuleAdd{}, &ModuleRemove{}, &ModuleMove{}, &ModuleRecover{},
+func ModuleOpsCommands(app foundation.Application) []console.Command {
+	return []console.Command{&ModuleAdd{}, &ModuleRemove{App: app}, &ModuleMove{}, &ModuleRecover{},
 		&ModuleStatus{}, &ModuleDiff{}, &ModuleUpdate{}, &ModuleDocs{}}
 }
 
@@ -124,7 +132,10 @@ func writeOpsReport(ctx console.Context, report *moduleops.Report, err error) er
 }
 
 // ModuleRemove is module:remove.
-type ModuleRemove struct{ interruptible }
+type ModuleRemove struct {
+	interruptible
+	App foundation.Application
+}
 
 func (*ModuleRemove) Signature() string { return "module:remove" }
 func (*ModuleRemove) Description() string {
@@ -172,7 +183,7 @@ func (c *ModuleRemove) Handle(ctx console.Context) error {
 	if ctx.Instance().IsSet("accept-uninspected-stores") {
 		purgeArgs = append(purgeArgs, "--accept-uninspected-stores="+ctx.Option("accept-uninspected-stores"))
 	}
-	deps := moduleops.RemoveDeps{Root: path.Base(), Live: liveModules, Tools: tools}
+	deps := moduleops.RemoveDeps{Root: path.Base(), Tools: tools, ForgetApplied: c.forgetApplied}
 	if ctx.OptionBool("no-interaction") {
 		purgeArgs = append(purgeArgs, "--no-interaction")
 	} else if terminal() {
@@ -183,49 +194,6 @@ func (c *ModuleRemove) Handle(ctx console.Context) error {
 		Data: data, PurgeArgs: purgeArgs, Confirm: ctx.Option("confirm"), Today: today(),
 	})
 	return writeOpsReport(ctx, report, err)
-}
-
-// liveModules reads what the running application registered for every
-// installed module: tables and migrations per realm, every registry name
-// and hard requirements.
-func liveModules() (map[string]moduleops.LiveModule, error) {
-	registry := module.Current()
-	snapshot, err := registry.Snapshot()
-	if err != nil {
-		return nil, err
-	}
-	requires := map[string][]string{}
-	for _, info := range registry.ModuleList() {
-		requires[info.Key] = slices.Clone(info.Requires)
-	}
-	out := map[string]moduleops.LiveModule{}
-	for _, item := range snapshot {
-		if item.Key == "core" {
-			continue
-		}
-		live := moduleops.LiveModule{Key: item.Key, Requires: requires[item.Key],
-			Tables:     catalogue.ScopedNames{Landlord: slices.Clone(item.Metadata.LandlordTables), Tenant: []string{}},
-			Migrations: catalogue.ScopedNames{Landlord: []string{}, Tenant: []string{}}}
-		if live.Tables.Landlord == nil {
-			live.Tables.Landlord = []string{}
-		}
-		for _, migration := range item.Migrations {
-			live.Migrations.Landlord = append(live.Migrations.Landlord, migration.Signature)
-		}
-		for _, migration := range item.TenantMigrations {
-			live.Migrations.Tenant = append(live.Migrations.Tenant, migration.Signature)
-			for _, table := range migration.Tables {
-				if !slices.Contains(live.Tables.Tenant, table.Name) {
-					live.Tables.Tenant = append(live.Tables.Tenant, table.Name)
-				}
-			}
-		}
-		if live.Names, err = registry.RegisteredNames(item.Key); err != nil {
-			return nil, err
-		}
-		out[item.Key] = live
-	}
-	return out, nil
 }
 
 // ModuleMove is module:move.
@@ -260,13 +228,12 @@ type ModuleAdd struct{ interruptible }
 
 func (*ModuleAdd) Signature() string { return "module:add" }
 func (*ModuleAdd) Description() string {
-	return "Add catalogue modules, or a module from a local folder, with the modules they require (plan unless --apply)"
+	return "Add explicitly selected catalogue modules or a local module folder (plan unless --apply)"
 }
 func (*ModuleAdd) Extend() command.Extend {
 	return command.Extend{Category: "starter", ArgsUsage: "[key...]", Flags: append(commonOpsFlags(),
 		&command.StringFlag{Name: "from", Usage: "A module folder to copy, a starter checkout, or <git url>#<ref>; the catalogue otherwise (catalogue/ here, else the release modules.lock.json records)"},
-		&command.StringFlag{Name: "group", Usage: "Group folder for the module; its default group otherwise"},
-		&command.BoolFlag{Name: "with-enhancements", Usage: "Also add the modules it enhances"},
+		&command.StringFlag{Name: "group", Usage: "Group folder for each added module; modules/<key> otherwise"},
 		&command.BoolFlag{Name: "migrate", Usage: "Then run migrate, tenant:migrate --all and its database seeder"},
 		&command.StringFlag{Name: "profile", Usage: "Add the modules an industry profile suggests, from the catalogue, after you confirm the ticked list"},
 		&command.StringFlag{Name: "variant", Usage: "With --profile: the profile variant (its default otherwise)"},
@@ -295,7 +262,7 @@ func (c *ModuleAdd) Handle(ctx console.Context) error {
 	}
 	report, err := moduleops.Add(ctx, moduleops.AddDeps{Root: path.Base(), Tools: tools}, moduleops.AddOptions{
 		Key: options.Key, Keys: options.Keys, From: options.From, Group: ctx.Option("group"), Apply: ctx.OptionBool("apply"),
-		WithEnhancements: ctx.OptionBool("with-enhancements"), Migrate: ctx.OptionBool("migrate"), Today: today(),
+		Migrate: ctx.OptionBool("migrate"), Today: today(),
 	})
 	return writeOpsReport(ctx, report, err)
 }
@@ -305,8 +272,8 @@ func (c *ModuleAdd) Handle(ctx console.Context) error {
 // adds only the list the developer confirms. Without a terminal it needs
 // --accept-profile, which accepts the ticked list as shown.
 func addProfile(ctx console.Context) error {
-	if ctx.Argument(0) != "" || ctx.Option("group") != "" {
-		return errors.New("usage: module:add --profile <name> [--variant <name>] [--from <starter checkout|git url#ref>] [--apply] [--accept-profile]")
+	if ctx.Argument(0) != "" {
+		return errors.New("usage: module:add --profile <name> [--variant <name>] [--from <starter checkout|git url#ref>] [--group <group>] [--apply] [--accept-profile]")
 	}
 	choice, err := moduleops.ChooseProfile(ctx, path.Base(), ctx.Option("from"), ctx.Option("profile"), ctx.Option("variant"))
 	if err != nil {
@@ -340,7 +307,7 @@ func addProfile(ctx console.Context) error {
 	if ctx.OptionBool("apply") {
 		switch {
 		case interactive:
-			if !ctx.Confirm("Add these "+strconv.Itoa(len(keys))+" modules and what they require?", console.ConfirmOption{Default: false, Affirmative: "Add", Negative: "Cancel"}) {
+			if !ctx.Confirm("Add these "+strconv.Itoa(len(keys))+" selected modules?", console.ConfirmOption{Default: false, Affirmative: "Add", Negative: "Cancel"}) {
 				return errors.New("cancelled: nothing was added")
 			}
 		case !ctx.OptionBool("accept-profile"):
@@ -352,7 +319,7 @@ func addProfile(ctx console.Context) error {
 		return err
 	}
 	report, err := moduleops.Add(ctx, moduleops.AddDeps{Root: path.Base(), Tools: tools}, moduleops.AddOptions{
-		Keys: keys, Profile: true, From: ctx.Option("from"), Apply: ctx.OptionBool("apply"), Migrate: ctx.OptionBool("migrate"), Today: today(),
+		Keys: keys, Group: ctx.Option("group"), Profile: true, From: ctx.Option("from"), Apply: ctx.OptionBool("apply"), Migrate: ctx.OptionBool("migrate"), Today: today(),
 		ProfileLabels: catalogue.LockProfile{Key: choice.Profile.Key, Variant: choice.Variant, Labels: choice.Profile.LabelsFor(choice.Variant), Packs: choice.Profile.PackKeys(false)},
 	})
 	return writeOpsReport(ctx, report, err)
@@ -380,5 +347,151 @@ func (*ModuleRecover) Handle(ctx console.Context) error {
 	if err == nil && len(notes) == 0 {
 		ctx.Info("No interrupted module command was found.")
 	}
+	return err
+}
+
+// ModulesApply applies installed modules' lifecycle hooks after migrations.
+type ModulesApply struct{ App foundation.Application }
+
+func (*ModulesApply) Signature() string   { return "modules:apply" }
+func (*ModulesApply) Description() string { return "Apply installed module lifecycle hooks" }
+func (*ModulesApply) Extend() command.Extend {
+	return command.Extend{Category: "modules", Flags: []command.Flag{
+		&command.StringFlag{Name: "installed", Usage: "Comma-separated keys of newly installed modules"},
+	}}
+}
+
+func (c *ModulesApply) Handle(ctx console.Context) error {
+	registry, err := module.Of(c.App)
+	if err != nil {
+		return err
+	}
+	if err := registry.Err(); err != nil {
+		return err
+	}
+	selected := map[string]bool{}
+	if keys := ctx.Option("installed"); keys != "" {
+		for _, key := range strings.Split(keys, ",") {
+			if _, ok := registry.Module(key); !ok {
+				return errs.New(errs.Invalid, "core.module.invalid_module", "module is not installed")
+			}
+			selected[key] = true
+		}
+	}
+	modules := registry.Modules()
+	store := database.SafeOrm(c.App.MakeOrm())
+	if err := pruneAppliedModuleVersions(ctx, modules, store); err != nil {
+		return err
+	}
+	if err := materializeInstallationCatalogue(c.App, registry, modules); err != nil {
+		return err
+	}
+	return applyModuleVersions(ctx, modules, selected, store)
+}
+
+func pruneAppliedModuleVersions(ctx context.Context, modules []module.Module, store orm.Orm) error {
+	keys := make([]string, 0, len(modules))
+	for _, installed := range modules {
+		keys = append(keys, installed.Manifest().Key)
+	}
+	if len(keys) == 0 {
+		return errs.New(errs.Invalid, "core.module.invalid_module", "no installed modules")
+	}
+	_, err := store.WithContext(ctx).Query().Exec("DELETE FROM core_module_versions WHERE module NOT IN ?", keys)
+	return err
+}
+
+func materializeInstallationCatalogue(app foundation.Application, registry *module.Registry, modules []module.Module) error {
+	value, err := app.Make(contracts.PermissionCheckerBinding)
+	if err != nil {
+		var missing *frameworkfoundation.BindingNotFoundError
+		if errors.As(err, &missing) && missing.Key == contracts.PermissionCheckerBinding {
+			return nil
+		}
+		return err
+	}
+	if _, ok := value.(contracts.PermissionChecker); !ok {
+		return errs.New(errs.Invalid, "core.authz.invalid_permission_registration", "core.errors.invalid")
+	}
+	for _, installed := range modules {
+		owner := installed.Manifest().Key
+		definitions := slices.DeleteFunc(security.Declarations.ByOwner(registry, owner), func(p security.Permission) bool { return p.Available == security.TenantOnly })
+		if len(definitions) == 0 {
+			continue
+		}
+		if err := authz.SeedPermissions(owner, definitions); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+type appliedModuleVersion struct{ Version string }
+
+func applyModuleVersions(ctx context.Context, modules []module.Module, selected map[string]bool, store orm.Orm) error {
+	for _, installed := range modules {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		metadata := installed.Manifest()
+		target, err := module.ParseVersion(metadata.Version)
+		if err != nil {
+			return err
+		}
+		var rows []appliedModuleVersion
+		if err := store.WithContext(ctx).Query().Table("core_module_versions").Where("module = ?", metadata.Key).Limit(1).Get(&rows); err != nil {
+			return err
+		}
+		from := module.Version{}
+		if len(rows) != 0 {
+			from, err = module.ParseVersion(rows[0].Version)
+			if err != nil {
+				return err
+			}
+			switch from.Compare(target) {
+			case 1:
+				failure := errs.New(errs.Invalid, "core.module.downgrade", "")
+				failure.Params = map[string]string{"module": metadata.Key, "from": from.String(), "to": target.String()}
+				return failure
+			case 0:
+				// An earlier attempt already completed this module.
+				continue
+			}
+		}
+		if selected[metadata.Key] {
+			if hook, ok := installed.(module.Installer); ok {
+				if err := hook.Install(ctx); err != nil {
+					return err
+				}
+			}
+		} else if hook, ok := installed.(module.Upgrader); ok {
+			if err := hook.Upgrade(ctx, from, target); err != nil {
+				return err
+			}
+		}
+		// Each successful hook is followed by one statement. A retry reads only completed records.
+		query := store.WithContext(ctx).Query()
+		applied := time.Now().UTC()
+		if len(rows) == 0 {
+			if _, err := query.Exec("INSERT INTO core_module_versions (module, version, applied_at) VALUES (?, ?, ?)", metadata.Key, target.String(), applied); err != nil {
+				return err
+			}
+		} else {
+			if _, err := query.Exec("UPDATE core_module_versions SET version = ?, applied_at = ? WHERE module = ?", target.String(), applied, metadata.Key); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// forgetApplied removes the applied-version rows only after source verification.
+// A never-migrated installation has no table and therefore no rows to forget.
+func (c *ModuleRemove) forgetApplied(ctx context.Context, keys []string) error {
+	if !c.App.MakeSchema().HasTable("core_module_versions") {
+		return nil
+	}
+	query := database.SafeOrm(c.App.MakeOrm()).WithContext(ctx).Query()
+	_, err := query.Exec("DELETE FROM core_module_versions WHERE module IN ?", keys)
 	return err
 }

@@ -1,10 +1,11 @@
 package github.com/gorazana/core/workspace/http/controllers
 field-order WorkspaceController:
-func NewWorkspaceController(*github.com/gorazana/core/workspace/usecases.Workspace) *github.com/gorazana/core/workspace/http/controllers.WorkspaceController
+func NewWorkspaceController(github.com/goravel/framework/contracts/foundation.Application, *github.com/gorazana/core/workspace/usecases.Workspace) *github.com/gorazana/core/workspace/http/controllers.WorkspaceController
 method *WorkspaceController.App(github.com/goravel/framework/contracts/http.Context) github.com/goravel/framework/contracts/http.Response
 method *WorkspaceController.Apps(github.com/goravel/framework/contracts/http.Context) github.com/goravel/framework/contracts/http.Response
 method *WorkspaceController.Arrange(github.com/goravel/framework/contracts/http.Context) github.com/goravel/framework/contracts/http.Response
 method *WorkspaceController.Help(github.com/goravel/framework/contracts/http.Context) github.com/goravel/framework/contracts/http.Response
+method *WorkspaceController.HelpArticle(github.com/goravel/framework/contracts/http.Context) github.com/goravel/framework/contracts/http.Response
 method *WorkspaceController.Home(github.com/goravel/framework/contracts/http.Context) github.com/goravel/framework/contracts/http.Response
 method *WorkspaceController.HomeApp(github.com/goravel/framework/contracts/http.Context) github.com/goravel/framework/contracts/http.Response
 method *WorkspaceController.Pin(github.com/goravel/framework/contracts/http.Context) github.com/goravel/framework/contracts/http.Response
