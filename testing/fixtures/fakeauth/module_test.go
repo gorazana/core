@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	frameworkconfig "github.com/goravel/framework/config"
@@ -41,7 +42,7 @@ func (testConfig) UnmarshalKey(string, any) error { return nil }
 // declared services. SQL, authentication and routing remain unavailable.
 func testApplication(t *testing.T, environment string) foundation.Application {
 	t.Helper()
-	app := fakes.App(t)
+	app := fakes.App(t, fakes.Open())
 	app.Instance(binding.Config, testConfig{Config: frameworkconfig.NewApplication(filepath.Join(t.TempDir(), "missing.env")), environment: environment})
 	return app
 }
@@ -101,7 +102,7 @@ func TestProviderAndPortableManifestAgree(t *testing.T) {
 		if err != nil || service != provider.Fixture {
 			t.Fatalf("binding %q: %T %v", key, service, err)
 		}
-		if key != fakeauth.FixtureBinding && key != contracts.WorkspaceActorsBinding && !contracts.IsSecurityBinding(key) {
+		if key != fakeauth.FixtureBinding && key != contracts.WorkspaceActorsBinding && !strings.HasPrefix(key, "security.") {
 			t.Fatalf("provider-specific identity contract: %q", key)
 		}
 	}

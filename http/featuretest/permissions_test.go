@@ -16,7 +16,7 @@ import (
 )
 
 func permissionCatalogue(app foundation.Application, key string, permissions ...security.Permission) *module.Registry {
-	descriptor := module.New([]byte(fmt.Sprintf(`{"schema":2,"key":%q,"package":"example.test/fixture","version":"0.5.0","core":"^0.8.0","title":"Fixture","summary":"Permission catalogue fixture"}`, key)))
+	descriptor := module.New([]byte(fmt.Sprintf(`{"schema":2,"key":%q,"package":"example.test/fixture","version":"0.5.0","core":"^0.9.0","title":"Fixture","summary":"Permission catalogue fixture"}`, key)))
 	registry := module.NewRegistry(featureCoreModule(), descriptor)
 	module.Bind(app, registry)
 	security.Declarations.Add(module.For(app, key), permissions...)

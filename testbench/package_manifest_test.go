@@ -20,7 +20,7 @@ func sourceCheckout(t *testing.T) string {
 	files := map[string]string{
 		"go.mod":      "module example.test/notes\n\ngo 1.26.11\n",
 		"module.go":   "package notes\n\nfunc unexpectedExecution() { panic(\"metadata must stay passive\") }\n",
-		"module.json": `{"schema":2,"key":"notes","package":"example.test/notes","version":"1.2.3","core":"^0.8.0","title":"Notes","summary":"A source checkout","provides":[{"capability":"notes.search","version":"1.2"}],"requires":[{"capability":"security.current_identity","range":"^1.0"}],"ui":{"special":{"react":["admin/Designer"]}}}`,
+		"module.json": `{"schema":2,"key":"notes","package":"example.test/notes","version":"1.2.3","core":"^0.9.0","title":"Notes","summary":"A source checkout","provides":[{"capability":"notes.search","version":"1.2"}],"requires":[{"capability":"security.current_identity","range":"^1.0"}],"ui":{"special":{"react":["admin/Designer"]}}}`,
 	}
 	for name, content := range files {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o640); err != nil {

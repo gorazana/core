@@ -81,7 +81,7 @@ func capabilityManifest(t *testing.T, key, fields string) manifest.Manifest {
 	if fields != "" {
 		fields = "," + fields
 	}
-	m, err := manifest.Decode(strings.NewReader(`{"schema":2,"key":"` + key + `","package":"` + packagePath + `","version":"0.8.0","core":"^0.8","title":"` + key + `","summary":"Synthetic package"` + fields + `}`))
+	m, err := manifest.Decode(strings.NewReader(`{"schema":2,"key":"` + key + `","package":"` + packagePath + `","version":"0.9.0","core":"^0.9.0","title":"` + key + `","summary":"Synthetic package"` + fields + `}`))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -90,7 +90,7 @@ func demoApplication(t *testing.T) (foundation.Application, *module.Registry, *d
 		if key == "core" {
 			pkg = "github.com/gorazana/core"
 		}
-		raw, err := json.Marshal(map[string]any{"schema": 2, "key": key, "package": pkg, "version": "0.8.0", "core": "^0.8", "title": key, "summary": "Demo command fixture"})
+		raw, err := json.Marshal(map[string]any{"schema": 2, "key": key, "package": pkg, "version":"0.9.0", "core":"^0.9.0", "title": key, "summary": "Demo command fixture"})
 		if err != nil {
 			t.Fatal(err)
 		}

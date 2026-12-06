@@ -43,7 +43,7 @@ func TestUsePreservesCompatibleCorePatch(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		writeFixture(t, root, name, strings.ReplaceAll(string(raw), "v0.8.0", "v0.8.1"))
+		writeFixture(t, root, name, strings.ReplaceAll(string(raw), "v0.8.0", "v0.9.0"))
 	}
 	var calls []string
 	if _, err := Use(context.Background(), Options{Dir: root, Kit: "react", Run: fixtureRunner(t, "npm", &calls, ""), Output: io.Discard}); err != nil {
@@ -53,7 +53,7 @@ func TestUsePreservesCompatibleCorePatch(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := requiredVersion(f, "github.com/gorazana/core"); got != "v0.8.1" {
+	if got := requiredVersion(f, "github.com/gorazana/core"); got != "v0.9.0" {
 		t.Fatalf("changed compatible Core pin: %s", got)
 	}
 }
@@ -84,7 +84,7 @@ func TestUseNormalizesOnlyLocalCorePlaceholder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := requiredVersion(after, "github.com/gorazana/core"); got != "v0.8.1" {
+	if got := requiredVersion(after, "github.com/gorazana/core"); got != "v0.9.0" {
 		t.Fatalf("local placeholder did not normalize to selected Core source: %s", got)
 	}
 	if replacementIdentity(after)["github.com/gorazana/core@"] != checkout+"@" {
@@ -205,7 +205,7 @@ func TestPublishedNodeValidationAndActiveModules(t *testing.T) {
 		t.Fatal(err)
 	}
 	writeFixture(t, root, "modules/fixtures/described_fixture/module.json", string(declaration))
-	writeFixture(t, root, "modules/legacy/module.json", `{"schema":2,"key":"legacy","package":"example.test/legacy","version":"1.0.0","core":"^0.8.0","title":"Non-UI module"}`)
+	writeFixture(t, root, "modules/legacy/module.json", `{"schema":2,"key":"legacy","package":"example.test/legacy","version":"1.0.0","core":"^0.9.0","title":"Non-UI module"}`)
 	for _, name := range []string{"gorazana-ui-modules.mjs", "gorazana-ui-contracts.mjs"} {
 		cmd := exec.Command(node, "--check", filepath.Join(root, "scripts", name))
 		if raw, err := cmd.CombinedOutput(); err != nil {

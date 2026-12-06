@@ -16,7 +16,7 @@ func fixtureModules(t *testing.T, app foundation.Application, keys ...string) {
 	t.Helper()
 	modules := []module.Module{featureCoreModule()}
 	for _, key := range keys {
-		modules = append(modules, module.New([]byte(fmt.Sprintf(`{"schema":2,"key":%q,"package":"example.test/fixture","version":"0.5.0","core":"^0.8.0","title":"Fixture","summary":"Installed module fixture"}`, key))))
+		modules = append(modules, module.New([]byte(fmt.Sprintf(`{"schema":2,"key":%q,"package":"example.test/fixture","version":"0.5.0","core":"^0.9.0","title":"Fixture","summary":"Installed module fixture"}`, key))))
 	}
 	registry := module.NewRegistry(modules...)
 	module.Bind(app, registry)
@@ -26,7 +26,7 @@ func fixtureModules(t *testing.T, app foundation.Application, keys ...string) {
 }
 
 func featureCoreModule() module.Module {
-	return module.New([]byte(fmt.Sprintf(`{"schema":2,"key":"core","package":"github.com/gorazana/core","version":%q,"core":"^0.8.0","title":"Core","summary":"Selected Core fixture"}`, module.CoreVersion)))
+	return module.New([]byte(fmt.Sprintf(`{"schema":2,"key":"core","package":"github.com/gorazana/core","version":%q,"core":"^0.9.0","title":"Core","summary":"Selected Core fixture"}`, module.CoreVersion)))
 }
 
 func TestModuleInstalledUsesOwningApplicationAndExplicitRebind(t *testing.T) {
@@ -71,7 +71,7 @@ func TestModuleInstalledFailsClosedForUnavailableOrInvalidRegistry(t *testing.T)
 					panic("synthetic private container failure")
 				})
 			case "invalid_registry":
-				declaration := module.New([]byte(`{"schema":2,"key":"alpha","package":"example.test/fixture","version":"0.5.0","core":"^0.8.0","title":"Fixture","summary":"Invalid duplicate fixture"}`))
+				declaration := module.New([]byte(`{"schema":2,"key":"alpha","package":"example.test/fixture","version":"0.5.0","core":"^0.9.0","title":"Fixture","summary":"Invalid duplicate fixture"}`))
 				registry := module.NewRegistry(featureCoreModule(), declaration, declaration)
 				module.Bind(app, registry)
 				if registry.Finalize() == nil {

@@ -31,22 +31,21 @@ go run ./cmd/gorazana testbench test ../tenancy
 ```
 
 The module key is `fakeauth`, and `Module()` returns a `module.New` descriptor.
-Its schema-2 manifest requires core `^0.8.0`, declares no UI pages, and advertises
+Its schema-2 manifest requires core `^0.9.0`, declares no UI pages, and advertises
 the following capabilities at interface version `1.0`:
 
 | Binding | Fixture capability |
 | --- | --- |
-| `security.landlord_accounts` | `LandlordAccounts` and `LandlordAccountDirectory` |
-| `security.tenant_accounts` | `TenantAccounts` |
-| `security.current_identity` | `CurrentIdentity` |
-| `security.permission_checker` | `PermissionChecker` and `LandlordPermissionCatalogue` |
-| `security.tenant_permissions` | `TenantPermissionInstaller` |
+| `security.identity` | `security.Identity`: the claim `WithIdentity` attached to the context |
+| `security.permissions` | `security.Permissions`: direct grants, whole tenant only |
+| `security.catalogue` | `security.Catalogue`: one catalogue per realm |
+| `security.accounts` | `security.Accounts` (`Fixture.Accounts()`): landlord accounts and one owner per tenant |
 | `workspace.actors` | `WorkspaceActors`, for core's signed-in shell |
 | `fakeauth.fixture` | The same `*Fixture`, for controlled test setup |
 
 Resolve `fakeauth.fixture` after boot to prepare a scenario. A manually composed
 test can instead use `&fakeauth.Provider{Fixture: fakeauth.New()}`. Every binding
-resolves the same fixture instance. Installing multiple identity providers in
+resolves the same fixture instance (`security.accounts` its `Accounts()` view). Installing multiple identity providers in
 one application remains a duplicate-binding error.
 
 `workspace.actors` is the established public core presentation contract. Its
@@ -58,10 +57,8 @@ labels confer no permission. `FindByEmail` uses the same realm boundary.
 
 `New()` supplies two active, synthetic landlord accounts: `OperatorID` (41,
 `operator@fakeauth.test`) and `SecondID` (42, `second@fakeauth.test`). Neither has
-permission grants. `PutLandlord` changes account data, and `DeleteLandlord`
-simulates deletion. The directory returns requested existing accounts with
-their exact status; it omits zero, missing, and deleted IDs. Only the explicit
-status `active` authenticates or authorizes an account. Updating or deleting an
+permission grants. `PutLandlord` changes account data; `Accounts().Find` omits
+unknown IDs. Only an `Active` account authenticates or authorizes. Updating an
 account invalidates already issued identity claims.
 
 For a direct contract or use-case test:
@@ -95,8 +92,7 @@ gets its own synthetic owner with ID 1, making accidental cross-tenant grants
 observable. `WithIdentity` uses the scope already present in its context;
 `WithTenantIdentity(ctx, tenantID, ownerID)` prepares an HTTP claim before
 Tenancy's host middleware supplies the actual scope. The helper never installs
-a scope. Identity resolution refuses a mismatched tenant. Resetting an owner
-password invalidates its earlier identity claims.
+a scope. Identity resolution refuses a mismatched tenant.
 
 ## Permission catalogues
 
@@ -106,24 +102,13 @@ provider registration, so the registry installs the log exclusion before any
 fixture or application provider can log with context. The declaration resolves
 no service and reads no configuration.
 
-Landlord seeding takes an explicit owner and final `security.Permission` items,
-validates the complete batch, and records definitions without authorizing anyone. Tests grant
-individual named abilities with `Grant`; there is no allow-all administrator.
-The landlord catalogue capability lets normal core permission seeders and the
-workspace shell run without an identity provider's SQL schema.
-
-Tenant installation accepts only names and owners declared in the registered
-tenant catalogue. The provider binds its owning application before use;
-`InstallRegistered` reads that application's `module.Of(app)` registry through
-`security.Declarations` by default. `TenantOnly` (the zero value) and `Everywhere`
-enter the tenant catalogue; `InstallationOnly` does not. Missing or invalid
-registries return an error without installing or granting permissions. A unit
-test can set `Fixture.Registered` before concurrent use.
-Installation is idempotent; `grantOwner=true` grants only that tenant's owner.
-Pruning removes the selected module's definitions and grants in one realm.
-The `fakeauth`, `access`, and `tenancy` catalogues are protected from pruning.
-The fixture models direct grants, so prune counts use `UserGrants`; it has no
-role schema.
+`Sync` validates the module's names with the `security.Declarations` rule and
+records definitions without authorizing anyone. Tests grant individual named
+abilities with `Grant`; there is no allow-all administrator. A tenant owner,
+created with `Accounts().Invite` and `Owner: true`, holds every permission of
+that tenant's catalogue, including those synced later. `Prune` removes the
+selected module's definitions and their direct grants in one realm; with
+`apply` false it only counts.
 
 Tenancy's provider-independent scenarios use these contracts. Tests of an
 actual provider's login, password-change pages, session persistence, or database

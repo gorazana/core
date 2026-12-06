@@ -31,7 +31,7 @@ func retainedFixtureModule(t *testing.T, key string, installation, scoped []stri
 	}
 	data, err := json.Marshal(map[string]any{
 		"schema": 2, "key": key, "package": "example.test/" + key,
-		"version": "0.8.0", "core": "^0.8", "title": key, "summary": "Retained fixture",
+		"version":"0.9.0", "core":"^0.9.0", "title": key, "summary": "Retained fixture",
 		"storage": storage,
 	})
 	if err != nil {
@@ -45,7 +45,7 @@ func retainedFixtureModule(t *testing.T, key string, installation, scoped []stri
 }
 
 func retainedRegistry(modules ...module.Module) *module.Registry {
-	core := module.New([]byte(`{"schema":2,"key":"core","package":"github.com/gorazana/core","version":"0.8.0","core":"^0.8","title":"Core","summary":"Retained boot fixture"}`))
+	core := module.New([]byte(`{"schema":2,"key":"core","package":"github.com/gorazana/core","version":"0.9.0","core":"^0.9.0","title":"Core","summary":"Retained boot fixture"}`))
 	return module.NewRegistry(append([]module.Module{core}, modules...)...)
 }
 

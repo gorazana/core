@@ -299,7 +299,7 @@ func routeGenerationApp(t *testing.T, owner, routePath string) foundation.Applic
 	app := fakes.App(t)
 	table := &generatedRouteTable{}
 	app.Instance(binding.Route, table)
-	metadata := []byte(fmt.Sprintf(`{"schema":2,"key":%q,"package":"example.test/routes","version":"1.0.0","core":"^0.8.0","title":"Routes","summary":"Generation fixture"}`, owner))
+	metadata := []byte(fmt.Sprintf(`{"schema":2,"key":%q,"package":"example.test/routes","version":"1.0.0","core":"^0.9.0","title":"Routes","summary":"Generation fixture"}`, owner))
 	registry := unfinishedConsoleRegistry(t, app, module.New(metadata))
 	pipeline.Routes.Add(module.For(app, owner), func(route.Router) {
 		table.routes = append(table.routes, contractshttp.Info{Method: "GET", Path: routePath, Name: owner + ".index"})

@@ -61,5 +61,5 @@ func (a *standinApplication) Bindings() []any {
 }
 
 func standinPermissionModule(owner string) module.Module {
-	return module.New([]byte(fmt.Sprintf(`{"schema":2,"key":%q,"package":%q,"version":"1.0.0","core":"^0.8.0","title":"Permission owner","summary":"Permission owner fixture"}`, owner, "example.test/"+owner)))
+	return module.New([]byte(fmt.Sprintf(`{"schema":2,"key":%q,"package":%q,"version":"1.0.0","core":"^0.9.0","title":"Permission owner","summary":"Permission owner fixture"}`, owner, "example.test/"+owner)))
 }

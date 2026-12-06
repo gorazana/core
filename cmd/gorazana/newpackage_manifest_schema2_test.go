@@ -33,17 +33,17 @@ func TestPackageManifestSchema2(t *testing.T) {
 			if err != nil {
 				t.Fatalf("generated manifest is not valid schema 2: %v\n%s", err, raw)
 			}
-			if m.Schema != 2 || m.Key != "inventory" || m.Package != "github.com/example/inventory" || m.Version != "0.1.0" || m.Core != "^0.8.1" || m.Title != "Inventory" {
+			if m.Schema != 2 || m.Key != "inventory" || m.Package != "github.com/example/inventory" || m.Version != "0.1.0" || m.Core != "^0.9.0" || m.Title != "Inventory" {
 				t.Fatalf("generated identity and release metadata = %#v", m)
 			}
 			wantProvides := []manifest.Capability{{Capability: "inventory.controller", Version: manifest.APIVersion{Major: 1}}}
 			if !reflect.DeepEqual(m.Provides, wantProvides) {
 				t.Fatalf("provided controller capability = %#v, want %#v", m.Provides, wantProvides)
 			}
-			wantRequirements := []string{"security.current_identity", "security.permission_checker", "workspace.actors", "workspace.registry"}
+			wantRequirements := []string{"security.identity", "security.permissions", "workspace.actors", "workspace.registry"}
 			wantSummary := "Application-owned items."
 			if storage == "tenant" {
-				wantRequirements = append(wantRequirements, "security.tenant_permissions", "tenancy.database", "tenancy.operations")
+				wantRequirements = append(wantRequirements, "tenancy.database", "tenancy.operations")
 				wantSummary = "Tenant-owned items."
 			}
 			slices.Sort(wantRequirements)

@@ -2,8 +2,8 @@
   "schema": 2,
   "key": "fakeauth",
   "package": "github.com/gorazana/core/testdata/fakeauth",
-  "version": "0.8.0",
-  "core": "^0.8.0",
+  "version": "0.9.0",
+  "core": "^0.9.0",
   "title": "Synthetic identity fixture",
   "summary": "Synthetic in-memory identity fixture for disposable testbench applications.",
   "provides": [
@@ -12,23 +12,19 @@
       "version": "1.0"
     },
     {
-      "capability": "security.current_identity",
+      "capability": "security.accounts",
       "version": "1.0"
     },
     {
-      "capability": "security.landlord_accounts",
+      "capability": "security.catalogue",
       "version": "1.0"
     },
     {
-      "capability": "security.permission_checker",
+      "capability": "security.identity",
       "version": "1.0"
     },
     {
-      "capability": "security.tenant_accounts",
-      "version": "1.0"
-    },
-    {
-      "capability": "security.tenant_permissions",
+      "capability": "security.permissions",
       "version": "1.0"
     },
     {

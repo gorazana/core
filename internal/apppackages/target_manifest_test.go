@@ -15,7 +15,7 @@ import (
 func schema2TargetFixture(t *testing.T) TargetPackage {
 	t.Helper()
 	raw := `{
-		"schema":2,"key":"native","package":"example.com/acme/native","version":"0.4.0","core":"^0.8.0",
+		"schema":2,"key":"native","package":"example.com/acme/native","version":"0.4.0","core":"^0.9.0",
 		"title":"Native","summary":"Native target","kind":"target",
 		"target":{
 			"files":[
@@ -172,7 +172,7 @@ func TestSchema2TargetValidatesWholeManifestBeforeOpeningSources(t *testing.T) {
 			}
 		})
 	}
-	ordinary, err := manifest.Decode(strings.NewReader(`{"schema":2,"key":"orders","package":"example.com/orders","version":"0.1.0","core":"^0.8.0","title":"Orders","summary":"Orders module"}`))
+	ordinary, err := manifest.Decode(strings.NewReader(`{"schema":2,"key":"orders","package":"example.com/orders","version":"0.1.0","core":"^0.9.0","title":"Orders","summary":"Orders module"}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -219,7 +219,7 @@ func TestTargetAppDataIdentityIsStableBoundedAndDistinguishesModules(t *testing.
 	if err := os.WriteFile(filepath.Join(dir, "id.stub"), []byte("{{.AppID}}"), 0644); err != nil {
 		t.Fatal(err)
 	}
-	metadata, err := manifest.Decode(strings.NewReader(`{"schema":2,"key":"native","package":"example.com/acme/native","version":"0.4.0","core":"^0.8.0","title":"Native","summary":"Native target","kind":"target","target":{"files":[{"source":"id.stub","destination":"build/native/id","template":true}],"modes":[{"name":"client","capabilities":["device"]}]}}`))
+	metadata, err := manifest.Decode(strings.NewReader(`{"schema":2,"key":"native","package":"example.com/acme/native","version":"0.4.0","core":"^0.9.0","title":"Native","summary":"Native target","kind":"target","target":{"files":[{"source":"id.stub","destination":"build/native/id","template":true}],"modes":[{"name":"client","capabilities":["device"]}]}}`))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -13,15 +13,15 @@ func TestRegistryFinalCoreCompatibilityUsesPackageSemver(t *testing.T) {
 		constraint string
 		ok         bool
 	}{
-		{"^0.8", true}, {"^0.7", false}, {"^1", false},
-		{"~0.8", true}, {"~0.7", false}, {"=0.8.0", false}, {"=0.8.1", true},
-		{">=0.8.1 <0.9", true}, {">=0.8.2 <0.9", false}, {">=0.7 <0.9", true},
-		{">=v0.8.0+build.1 <0.9", true}, {"^0.7 || ^0.8", true},
+		{"^0.9", true}, {"^0.8", false}, {"^1", false},
+		{"~0.9", true}, {"~0.8", false}, {"=0.8.1", false}, {"=0.9.0", true},
+		{">=0.9.0 <0.10", true}, {">=0.9.1 <0.10", false}, {">=0.7 <0.10", true},
+		{">=v0.9.0+build.1 <0.10", true}, {"^0.8 || ^0.9", true},
 		{"^0", true}, {"^0.0", false}, {"~0", true},
-		{">=0.8.0-rc.1 <0.9", true}, {"<999999999999999999999999999999", true},
+		{">=0.9.0-rc.1 <0.10", true}, {"<999999999999999999999999999999", true},
 	} {
 		t.Run(tc.constraint, func(t *testing.T) {
-			raw := strings.Replace(string(finalManifest("alpha", "")), `"core":"^0.8"`, `"core":"`+tc.constraint+`"`, 1)
+			raw := strings.Replace(string(finalManifest("alpha", "")), `"core":"^0.9.0"`, `"core":"`+tc.constraint+`"`, 1)
 			r := finalRegistry(New([]byte(raw)))
 			if (r.Err() == nil) != tc.ok {
 				t.Fatalf("core constraint %s: %v", tc.constraint, r.Err())

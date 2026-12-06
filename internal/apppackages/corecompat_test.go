@@ -55,7 +55,7 @@ func TestAddCoreCompatibilityBeforePublication(t *testing.T) {
 		return err
 	}
 	err = Add(options, []string{path})
-	for _, msg := range []string{"inventory", "^0.6", "0.8.0", "core.module.incompatible_core"} {
+	for _, msg := range []string{"inventory", "^0.6", "0.9.0", "core.module.incompatible_core"} {
 		if err == nil || !strings.Contains(err.Error(), msg) {
 			t.Fatalf("compatibility error: %v", err)
 		}

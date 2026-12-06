@@ -19,7 +19,7 @@ import (
 )
 
 func finalManifest(key, extra string) []byte {
-	return []byte(fmt.Sprintf(`{"schema":2,"key":%q,"package":%q,"version":"1.2.3","core":"^0.8","title":%q,"summary":%q%s}`, key, "example.test/"+key, key+".title", key+".summary", extra))
+	return []byte(fmt.Sprintf(`{"schema":2,"key":%q,"package":%q,"version":"1.2.3","core":"^0.9.0","title":%q,"summary":%q%s}`, key, "example.test/"+key, key+".title", key+".summary", extra))
 }
 
 func finalModule(key string) Module { return New(finalManifest(key, "")) }

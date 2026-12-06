@@ -17,7 +17,7 @@ func TestAddRestoresSelectionBeforeAndAfterCompositionChange(t *testing.T) {
 	for _, failure := range []string{"go mod edit", "go mod tidy", "go build"} {
 		t.Run(failure, func(t *testing.T) {
 			app := fixtureBench(t)
-			consumer := benchSourceFixture(t, "billing", nil, requiredCapabilities("security.current_identity"))
+			consumer := benchSourceFixture(t, "billing", nil, requiredCapabilities("security.identity"))
 			benchInstallFixture(t, app, consumer, "finance")
 			if err := addPackages(app, []string{consumer}, benchExecutor(t, nil)); err != nil {
 				t.Fatal(err)
@@ -25,7 +25,7 @@ func TestAddRestoresSelectionBeforeAndAfterCompositionChange(t *testing.T) {
 			generatedStandinConfig(t, app)
 			composition := get(t, app, "bootstrap/modules.go")
 			gm := get(t, app, "go.mod")
-			real := benchSourceFixture(t, "identityprovider", providedCapabilities("security.current_identity"), nil)
+			real := benchSourceFixture(t, "identityprovider", providedCapabilities("security.identity"), nil)
 			err := addPackages(app, []string{real}, benchExecutor(t, func(c *exec.Cmd) error {
 				cmd := strings.Join(c.Args, " ")
 				if strings.HasPrefix(cmd, "go mod edit") {

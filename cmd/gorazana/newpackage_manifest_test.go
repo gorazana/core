@@ -35,7 +35,7 @@ func TestStandalonePackageManifestDescribesItsDependenciesAndData(t *testing.T) 
 	for _, requirement := range declaration.Requires {
 		dependencies = append(dependencies, requirement.Capability)
 	}
-	want := []string{"security.current_identity", "security.permission_checker", "security.tenant_permissions", "tenancy.database", "tenancy.operations", "workspace.actors", "workspace.registry"}
+	want := []string{"security.identity", "security.permissions", "tenancy.database", "tenancy.operations", "workspace.actors", "workspace.registry"}
 	slices.Sort(dependencies)
 	if !reflect.DeepEqual(dependencies, want) {
 		t.Fatalf("runtime capability dependencies: %v", dependencies)
@@ -95,7 +95,10 @@ func TestGeneratedPackageAcceptsEitherSecurityProvider(t *testing.T) {
 	if fakeauth.Package != fixtureModule.Module.Mod.Path {
 		t.Fatalf("fixture descriptor identity differs from its actual go.mod: %s", fakeauth.Package)
 	}
-	defender := read("../../internal/apppackages/testdata/manifests/security-provider-r29.json")
+	// The R29 captures predate the security ports (ADR-23 R39): the
+	// providers' v0.9.0 shape renames their security capabilities.
+	defender := securityPorts(read("../../internal/apppackages/testdata/manifests/security-provider-r29.json"))
+	tenancy = securityPorts(tenancy)
 	tenantConfig := standins.Config{
 		Capabilities:   []string{"tenancy.database", "tenancy.operations"},
 		Packages:       []string{generated.Key},
@@ -126,7 +129,7 @@ func TestGeneratedPackageAcceptsEitherSecurityProvider(t *testing.T) {
 	}
 	t.Run("required back-edge remains a cycle", func(t *testing.T) {
 		// Keep the original captured fixture as the ruled negative control.
-		required := read("../../internal/apppackages/testdata/manifests/defender.json")
+		required := securityPorts(read("../../internal/apppackages/testdata/manifests/defender.json"))
 		changed := false
 		for i := range required.Requires {
 			if required.Requires[i].Capability == "tenancy.database" && required.Requires[i].Optional {
@@ -141,4 +144,35 @@ func TestGeneratedPackageAcceptsEitherSecurityProvider(t *testing.T) {
 			t.Fatalf("required dependency cycle was not rejected: %v", err)
 		}
 	})
+}
+
+// securityPorts renames a captured manifest's security capabilities to the
+// four ports, as the companions' v0.9.0 releases do.
+func securityPorts(m manifest.Manifest) manifest.Manifest {
+	renamed := map[string]string{"security.current_identity": "security.identity", "security.permission_checker": "security.permissions",
+		"security.tenant_permissions": "security.catalogue", "security.tenant_accounts": "security.accounts", "security.landlord_accounts": "security.accounts"}
+	seen := map[string]bool{}
+	provides := []manifest.Capability{}
+	for _, capability := range m.Provides {
+		if name, ok := renamed[capability.Capability]; ok {
+			capability.Capability = name
+		}
+		if !seen[capability.Capability] {
+			seen[capability.Capability] = true
+			provides = append(provides, capability)
+		}
+	}
+	seen = map[string]bool{}
+	requires := []manifest.Requirement{}
+	for _, requirement := range m.Requires {
+		if name, ok := renamed[requirement.Capability]; ok {
+			requirement.Capability = name
+		}
+		if !seen[requirement.Capability] {
+			seen[requirement.Capability] = true
+			requires = append(requires, requirement)
+		}
+	}
+	m.Provides, m.Requires, m.Core = provides, requires, "^"+module.CoreVersion
+	return m
 }

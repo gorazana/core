@@ -30,7 +30,7 @@ func Module(c Config) module.Module {
 	c.Packages = slices.Clone(c.Packages)
 	c.TenantPackages = slices.Clone(c.TenantPackages)
 	provider := &Provider{config: c, bench: NewBench(c.Packages)}
-	d := manifest.Manifest{Schema: 2, Key: Key, Package: ImportPath, Version: "0.6.0", Core: "^0.8.0", Title: "Testbench stand-ins", Summary: "Disposable contract stand-ins"}
+	d := manifest.Manifest{Schema: 2, Key: Key, Package: ImportPath, Version: "0.7.0", Core: "^0.9.0", Title: "Testbench stand-ins", Summary: "Disposable contract stand-ins"}
 	// The security ports and the retained neutral ports are version 1.0.
 	for _, name := range c.Capabilities {
 		d.Provides = append(d.Provides, manifest.Capability{Capability: name, Version: manifest.APIVersion{Major: 1}})

@@ -156,7 +156,7 @@ func newExplicitSelectionFixture(t *testing.T) *explicitSelectionFixture {
 	f := &explicitSelectionFixture{t: t, root: root, core: goModule{Path: corePath, Version: "v0.1.0", Dir: core}, available: map[string]goModule{}, selected: map[string]goModule{}}
 	f.selected[corePath], f.selected[frameworkPath] = f.core, goModule{Path: frameworkPath, Version: frameworkVersion}
 	selectionWrite(t, core, "go.mod", "module github.com/gorazana/core\n\ngo 1.26.11\n")
-	selectionWrite(t, core, "providers/module.json", `{"schema":2,"key":"core","package":"github.com/gorazana/core","version":"0.8.0","core":"^0.8","title":"Core","summary":"Selected synthetic source"}`)
+	selectionWrite(t, core, "providers/module.json", `{"schema":2,"key":"core","package":"github.com/gorazana/core","version":"0.9.0","core":"^0.9.0","title":"Core","summary":"Selected synthetic source"}`)
 	selectionWrite(t, root, "go.mod", "module example.test/application\n\ngo 1.26.11\n\nrequire (\n github.com/gorazana/core v0.1.0\n github.com/goravel/framework v1.18.0\n)\n")
 	selectionWrite(t, root, "go.sum", "original sums\n")
 	selectionWrite(t, root, "package.json", `{"dependencies":{},"devDependencies":{}}`)
@@ -173,7 +173,7 @@ func (f *explicitSelectionFixture) source(key, fields string) goModule {
 	selected := goModule{Path: "example.test/" + key, Version: "v0.1.0", Dir: f.t.TempDir()}
 	selectionWrite(f.t, selected.Dir, "go.mod", "module "+selected.Path+"\n\ngo 1.26.11\n")
 	selectionWrite(f.t, selected.Dir, "module.go", "package "+key+"\n")
-	selectionWrite(f.t, selected.Dir, "module.json", fmt.Sprintf(`{ "schema":2, "key":%q, "package":%q, "version":"0.1.0", "core":"^0.8", "title":%q, "summary":"Explicit selection fixture"%s }`, key, selected.Path, key, fields)+"\n")
+	selectionWrite(f.t, selected.Dir, "module.json", fmt.Sprintf(`{ "schema":2, "key":%q, "package":%q, "version":"0.1.0", "core":"^0.9.0", "title":%q, "summary":"Explicit selection fixture"%s }`, key, selected.Path, key, fields)+"\n")
 	f.available[selected.Path] = selected
 	return selected
 }

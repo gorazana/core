@@ -39,7 +39,7 @@ func (f *Fixture) FindByEmail(ctx context.Context, email string) (*contracts.Wor
 	if tenant {
 		owner := f.owners[uint(scope.Tenant)]
 		if strings.EqualFold(owner.Email, email) {
-			return f.actor(principal{uint(scope.Tenant), owner.ID}), nil
+			return f.actor(principal{uint(scope.Tenant), uint(owner.ID)}), nil
 		}
 		return nil, nil
 	}

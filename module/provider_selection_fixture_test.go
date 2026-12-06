@@ -91,7 +91,7 @@ func selectionModule(t *testing.T, key string, provides map[string]string, requi
 	t.Helper()
 	declaration := map[string]any{
 		"schema": 2, "key": key, "package": "example.test/" + key,
-		"version": "1.0.0", "core": "^0.8", "title": key + ".title", "summary": key + ".summary",
+		"version": "1.0.0", "core": "^0.9.0", "title": key + ".title", "summary": key + ".summary",
 	}
 	if key == "core" {
 		declaration["package"] = manifest.CorePackage

@@ -25,7 +25,7 @@ func TestReadPurgeInputsRejectsMissingApplication(t *testing.T) {
 }
 
 func purgeManifest(key string) manifest.Manifest {
-	m := manifest.Manifest{Schema: 2, Key: key, Package: "example.test/" + key, Title: key, Summary: "Purge fixture", Version: "0.8.0", Core: "^0.8"}
+	m := manifest.Manifest{Schema: 2, Key: key, Package: "example.test/" + key, Title: key, Summary: "Purge fixture", Version: "0.9.0", Core: "^0.9.0"}
 	if key == "core" {
 		m.Package = manifest.CorePackage
 	}

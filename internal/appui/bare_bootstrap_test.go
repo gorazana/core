@@ -152,7 +152,7 @@ import (
  "github.com/gorazana/core/ui"
 )
 func bareDescriptionModule() module.Module {
- return module.New([]byte(` + "`" + `{"schema":2,"key":"described","package":"example.test/described","version":"1.0.0","core":"^0.8","title":"described.title","summary":"described.summary","ui":{"pages":true}}` + "`" + `), bareDescriptionProvider{})
+ return module.New([]byte(` + "`" + `{"schema":2,"key":"described","package":"example.test/described","version":"1.0.0","core":"^0.9.0","title":"described.title","summary":"described.summary","ui":{"pages":true}}` + "`" + `), bareDescriptionProvider{})
 }
 type bareDescriptionProvider struct{}
 func (bareDescriptionProvider) Register(app foundation.Application) {

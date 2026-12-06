@@ -395,7 +395,7 @@ func newPackageFixture(t *testing.T) *packageFixture {
 		frameworkPath: {Path: frameworkPath, Version: frameworkVersion},
 	}}
 	writeTestFile(t, core, "go.mod", "module github.com/gorazana/core\n\ngo 1.26.11\n")
-	writeTestFile(t, core, "providers/module.json", `{"schema":2,"key":"core","package":"github.com/gorazana/core","version":"0.8.0","core":"^0.8","title":"Core","summary":"Synthetic selected source","provides":[{"capability":"workspace.registry","version":"1.0"}]}`)
+	writeTestFile(t, core, "providers/module.json", `{"schema":2,"key":"core","package":"github.com/gorazana/core","version":"0.9.0","core":"^0.9.0","title":"Core","summary":"Synthetic selected source","provides":[{"capability":"workspace.registry","version":"1.0"}]}`)
 
 	lock := catalogue.Lock{Schema: 1, Source: catalogue.LockSource{URL: "https://github.com/gorazana/core", Ref: "v0.1.0"}, ModulePath: "myapp", Modules: map[string]catalogue.LockedModule{}, Retired: map[string]catalogue.RetiredModule{}}
 	raw, _ := json.MarshalIndent(lock, "", "  ")
@@ -543,7 +543,7 @@ func (f *packageFixture) lock() catalogue.Lock {
 
 func testPackageManifest(key, _ string, requires ...string) manifest.Manifest {
 	declaration := manifest.Manifest{
-		Schema: 2, Key: key, Package: "github.com/acme/" + key, Version: "0.1.0", Core: "^0.8",
+		Schema: 2, Key: key, Package: "github.com/acme/" + key, Version: "0.1.0", Core: "^0.9.0",
 		Title: key, Summary: key + " package", Protected: key == "access" || key == "tenancy",
 		Provides: []manifest.Capability{{Capability: key + ".service", Version: manifest.APIVersion{Major: 1}}},
 	}

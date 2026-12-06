@@ -5,7 +5,7 @@ import core "github.com/gorazana/core/http"
 
 var ErrorResponse = core.ErrorResponse
 var ForbiddenResponse = core.ForbiddenResponse
-var LandlordUserID = core.LandlordUserID
+var ErrUnauthenticated = core.ErrUnauthenticated
 var Page = core.Page
 var SecurityHeaders = core.SecurityHeaders
 var WorkspaceFailure = core.WorkspaceFailure

@@ -18,7 +18,7 @@ func TestPortableManifestUsesFinalCapabilityContract(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if declared.Key != "fakeauth" || declared.Package != "github.com/gorazana/core/testdata/fakeauth" || declared.Core != "^0.8.0" {
+	if declared.Key != "fakeauth" || declared.Package != "github.com/gorazana/core/testdata/fakeauth" || declared.Core != "^0.9.0" {
 		t.Fatalf("unexpected fixture identity: %+v", declared)
 	}
 	var provided []string
@@ -29,7 +29,7 @@ func TestPortableManifestUsesFinalCapabilityContract(t *testing.T) {
 		provided = append(provided, capability.Capability)
 	}
 	slices.Sort(provided)
-	want := []string{"fakeauth.fixture", "security.current_identity", "security.landlord_accounts", "security.permission_checker", "security.tenant_accounts", "security.tenant_permissions", "workspace.actors"}
+	want := []string{"fakeauth.fixture", "security.accounts", "security.catalogue", "security.identity", "security.permissions", "workspace.actors"}
 	if !slices.Equal(provided, want) {
 		t.Fatalf("fixture capability contract changed: %v", provided)
 	}

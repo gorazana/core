@@ -190,7 +190,7 @@ func (m purgingModule) Purge(ctx context.Context, req module.PurgeRequest) ([]mo
 }
 
 func purgeDescriptor(key string) module.Module {
-	return module.New([]byte(fmt.Sprintf(`{"schema":2,"key":%q,"package":%q,"title":%q,"summary":"Purge fixture","kind":"feature","version":"1.0.0","core":"^0.8.0"}`, key, "example.com/"+key, key)))
+	return module.New([]byte(fmt.Sprintf(`{"schema":2,"key":%q,"package":%q,"title":%q,"summary":"Purge fixture","kind":"feature","version":"1.0.0","core":"^0.9.0"}`, key, "example.com/"+key, key)))
 }
 
 func (w *world) organisation(ctx context.Context) scope.TenantID {

@@ -438,7 +438,7 @@ func TestSetupChecksSelectedDescriptorsAndKeepsProviderChoiceExplicit(t *testing
 		t.Helper()
 		key := filepath.Base(dir)
 		write(dir+"/module.go", "package "+key+"\n")
-		write(dir+"/module.json", `{"schema":2,"key":"`+key+`","package":"example.test/`+key+`","version":"1.0.0","core":"^0.8.0","title":"Fixture","summary":"Test fixture",`+fields+`}`)
+		write(dir+"/module.json", `{"schema":2,"key":"`+key+`","package":"example.test/`+key+`","version":"1.0.0","core":"^0.9.0","title":"Fixture","summary":"Test fixture",`+fields+`}`)
 	}
 	module("modules/records/payroll", `"requires":[{"capability":"fixtures.lookup","range":"^1"},{"capability":"notes.extra","range":"^1","optional":true}]`)
 	module("modules/keeper", `"protected":true,"provides":[{"capability":"keeper.read","version":"1.0"}]`)

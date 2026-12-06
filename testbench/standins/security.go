@@ -16,7 +16,7 @@ import (
 )
 
 // Bench is the security of a disposable bench: one signed-in developer
-// (UserID) in the installation and the fixed organisation. Permissions,
+// (UserID) in every realm. Permissions,
 // catalogue and accounts are the security fakes; the developer holds exactly
 // the finalized declarations of the configured real packages, taken once
 // after boot so that pruning never restores a grant.
@@ -25,12 +25,12 @@ type Bench struct {
 	app      foundation.Application
 	store    *securityfake.Store
 	packages []string
-	loaded   bool
+	loaded   map[kernelscope.TenantID]bool
 }
 
 // NewBench returns the bench security for packages' declarations.
 func NewBench(packages []string) *Bench {
-	return &Bench{store: securityfake.NewStore(), packages: packages}
+	return &Bench{store: securityfake.NewStore(), packages: packages, loaded: map[kernelscope.TenantID]bool{}}
 }
 
 var (
@@ -50,18 +50,19 @@ func (b *Bench) Authenticate(ctx context.Context, _ security.Request) (kernelsco
 	if err := contextError(ctx); err != nil {
 		return kernelscope.Actor{}, err
 	}
-	if err := b.load(); err != nil {
+	if err := b.load(ctx); err != nil {
 		return kernelscope.Actor{}, err
 	}
 	return kernelscope.Actor{ID: kernelscope.ActorID(UserID), Kind: kernelscope.User}, nil
 }
 
-// load grants the configured packages' declarations once the registry has
-// finalized successfully. A failed early read can retry after boot.
-func (b *Bench) load() error {
+// load grants the configured packages' declarations in the realm of ctx once
+// the registry has finalized successfully. A failed early read can retry.
+func (b *Bench) load(ctx context.Context) error {
+	realm := kernelscope.From(ctx).Tenant
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	if b.loaded {
+	if b.loaded[realm] {
 		return nil
 	}
 	registry, err := module.Of(b.app)
@@ -73,12 +74,10 @@ func (b *Bench) load() error {
 	}
 	for _, key := range b.packages {
 		for _, permission := range security.Declarations.ByOwner(registry, key) {
-			for _, realm := range []kernelscope.TenantID{0, kernelscope.TenantID(OrganisationID)} {
-				b.store.Grant(realm, kernelscope.ActorID(UserID), permission.Name)
-			}
+			b.store.Grant(realm, kernelscope.ActorID(UserID), permission.Name)
 		}
 	}
-	b.loaded = true
+	b.loaded[realm] = true
 	return nil
 }
 
@@ -89,21 +88,21 @@ type permissions struct {
 }
 
 func (p permissions) Allows(ctx context.Context, permission string, refs ...subject.Ref) (bool, error) {
-	if err := p.bench.load(); err != nil {
+	if err := p.bench.load(ctx); err != nil {
 		return false, err
 	}
 	return p.inner.Allows(ctx, permission, refs...)
 }
 
 func (p permissions) AllowsEach(ctx context.Context, names []string) (map[string]bool, error) {
-	if err := p.bench.load(); err != nil {
+	if err := p.bench.load(ctx); err != nil {
 		return nil, err
 	}
 	return p.inner.AllowsEach(ctx, names)
 }
 
 func (p permissions) Where(ctx context.Context, permission string) ([]string, bool, error) {
-	if err := p.bench.load(); err != nil {
+	if err := p.bench.load(ctx); err != nil {
 		return nil, false, err
 	}
 	return p.inner.Where(ctx, permission)
@@ -117,14 +116,14 @@ type catalogue struct {
 }
 
 func (c catalogue) Sync(ctx context.Context, module string, declared []security.Permission) (int, error) {
-	if err := c.bench.load(); err != nil {
+	if err := c.bench.load(ctx); err != nil {
 		return 0, err
 	}
 	return c.inner.Sync(ctx, module, declared)
 }
 
 func (c catalogue) Prune(ctx context.Context, module string, keep []string, apply bool) (security.Pruned, error) {
-	if err := c.bench.load(); err != nil {
+	if err := c.bench.load(ctx); err != nil {
 		return security.Pruned{}, err
 	}
 	return c.inner.Prune(ctx, module, keep, apply)

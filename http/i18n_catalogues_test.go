@@ -65,7 +65,7 @@ func catalogueTestApp(t *testing.T, translator contracts.Translator, resolver co
 	app := &catalogueApp{Application: fakes.App(t)}
 	installed := []module.Module{module.New([]byte(`{"schema":2,"key":"core","package":"github.com/gorazana/core","version":"` + module.CoreVersion + `","core":"^` + module.CoreVersion + `","title":"Core","summary":"Core fixture"}`))}
 	for _, key := range []string{"access", "other", "late"} {
-		installed = append(installed, module.New([]byte(`{"schema":2,"key":"`+key+`","package":"example.test/`+key+`","version":"1.0.0","core":"^0.8.0","title":"`+key+`.title","summary":"`+key+`.summary"}`)))
+		installed = append(installed, module.New([]byte(`{"schema":2,"key":"`+key+`","package":"example.test/`+key+`","version":"1.0.0","core":"^0.9.0","title":"`+key+`.title","summary":"`+key+`.summary"}`)))
 	}
 	r := module.NewRegistry(installed...)
 	module.Bind(app.Application, r)

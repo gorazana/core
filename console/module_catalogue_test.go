@@ -157,7 +157,7 @@ func catalogueAdapterFixture(t *testing.T) string {
 	if err := os.WriteFile(filepath.Join(core, "go.mod"), []byte("module github.com/gorazana/core\ngo 1.26.11\n"), 0644); err != nil {
 		t.Fatal(err)
 	}
-	coreManifest := `{"schema":2,"key":"core","package":"github.com/gorazana/core","title":"Core","summary":"Selected Core fixture","version":"0.8.0","core":"^0.8.0"}`
+	coreManifest := `{"schema":2,"key":"core","package":"github.com/gorazana/core","title":"Core","summary":"Selected Core fixture","version":"0.9.0","core":"^0.9.0"}`
 	if err := os.WriteFile(filepath.Join(core, "providers", "module.json"), []byte(coreManifest), 0644); err != nil {
 		t.Fatal(err)
 	}

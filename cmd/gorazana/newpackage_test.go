@@ -41,7 +41,7 @@ func TestNewPackageRunsOnCoreTestbench(t *testing.T) {
 		}
 		if requirement.Mod.Path == "github.com/gorazana/core" {
 			foundCore = true
-			if requirement.Mod.Version != "v0.8.1" {
+			if requirement.Mod.Version != "v0.9.0" {
 				t.Fatalf("development generator must require core with its schema-2 module API: %s", requirement.Mod.Version)
 			}
 		}
@@ -92,13 +92,13 @@ func TestNewPackageRunsOnCoreTestbench(t *testing.T) {
 	if len(commands) != 3 {
 		t.Fatalf("want init, add, test through core CLI; got %v", commands)
 	}
-	cli := "go run github.com/gorazana/core/cmd/gorazana@v0.8.1 testbench "
+	cli := "go run github.com/gorazana/core/cmd/gorazana@v0.9.0 testbench "
 	for i, operation := range []string{"init", "add", "test"} {
 		if !strings.HasPrefix(commands[i], cli+operation) {
 			t.Errorf("step %d: %s", i, commands[i])
 		}
 	}
-	if commands[0] != cli+"init --version v0.8.1" {
+	if commands[0] != cli+"init --version v0.9.0" {
 		t.Errorf("CI must install the same released core as its tool: %s", commands[0])
 	}
 	if commands[1] != cli+"add package" {
@@ -111,7 +111,7 @@ func TestNewPackageRunsOnCoreTestbench(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(readme), "\ngorazana testbench init --version v0.8.1\n") {
+	if !strings.Contains(string(readme), "\ngorazana testbench init --version v0.9.0\n") {
 		t.Error("development generator README must install the same compatible core")
 	}
 }

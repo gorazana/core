@@ -13,7 +13,7 @@ func TestBenchTargetUsesAppModuleAndRestoresTargetsOnFailure(t *testing.T) {
 	for _, fail := range []bool{false, true} {
 		app := benchApplicationFixture(t, "example.com/myapp")
 		dir := benchSourceFixture(t, "native", nil, nil)
-		put(t, dir, "module.json", `{"schema":2,"key":"native","package":"example.com/native","version":"1.0.0","core":"^0.8.0","title":"Native","summary":"Native target","kind":"target","ui":{"special":{"react":[]}},"target":{"modes":[{"name":"local","capabilities":["store.local","app.embedded"]}],"files":[{"source":"main.stub","destination":"cmd/native/main.go","template":true}]}}`)
+		put(t, dir, "module.json", `{"schema":2,"key":"native","package":"example.com/native","version":"1.0.0","core":"^0.9.0","title":"Native","summary":"Native target","kind":"target","ui":{"special":{"react":[]}},"target":{"modes":[{"name":"local","capabilities":["store.local","app.embedded"]}],"files":[{"source":"main.stub","destination":"cmd/native/main.go","template":true}]}}`)
 		put(t, dir, "main.stub", "package main\nimport _ \"{{.AppModule}}/bootstrap\"\n")
 		err := addPackages(app, []string{dir}, benchExecutor(t, func(cmd *exec.Cmd) error {
 			if fail && len(cmd.Args) > 1 && cmd.Args[1] == "build" {

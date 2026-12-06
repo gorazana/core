@@ -12,7 +12,7 @@ func TestEducationProfilePins(t *testing.T) {
 	created := false
 	create := func(o appinit.Options) error {
 		created = true
-		if o.Version != "v0.8.1" || o.Dir != "school" {
+		if o.Version != "v0.9.0" || o.Dir != "school" {
 			t.Fatalf("profile options %+v", o)
 		}
 		return nil

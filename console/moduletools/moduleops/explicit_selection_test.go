@@ -70,7 +70,7 @@ func explicitModuleFixture(t *testing.T, key, fields string) manifest.Manifest {
 	if fields != "" {
 		fields = "," + fields
 	}
-	declaration, err := manifest.Decode(strings.NewReader(`{"schema":2,"key":"` + key + `","package":"example.test/` + key + `","version":"1.0.0","core":"^0.8","title":"` + key + `","summary":"Synthetic explicit source"` + fields + `}`))
+	declaration, err := manifest.Decode(strings.NewReader(`{"schema":2,"key":"` + key + `","package":"example.test/` + key + `","version":"1.0.0","core":"^0.9.0","title":"` + key + `","summary":"Synthetic explicit source"` + fields + `}`))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -15,7 +15,7 @@ import (
 )
 
 func observationCore(providers ...foundation.ServiceProvider) module.Module {
-	return module.New([]byte(`{"schema":2,"key":"core","package":"github.com/gorazana/core","version":"0.8.0","core":"^0.8","title":"Core","summary":"Core observation fixture"}`), providers...)
+	return module.New([]byte(`{"schema":2,"key":"core","package":"github.com/gorazana/core","version":"0.9.0","core":"^0.9.0","title":"Core","summary":"Core observation fixture"}`), providers...)
 }
 
 func TestObserveRequiresSuccessfulFinalization(t *testing.T) {

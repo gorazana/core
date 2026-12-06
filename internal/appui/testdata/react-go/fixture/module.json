@@ -3,7 +3,7 @@
   "key": "described_fixture",
   "package": "github.com/gorazana/ui-react/fixtures/described-module",
   "version": "0.1.0",
-  "core": "^0.8.0",
+  "core": "^0.9.0",
   "title": "Described fixture",
   "summary": "Synthetic records list for testing a described React application.",
   "ui": {

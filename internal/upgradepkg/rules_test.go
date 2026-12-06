@@ -35,7 +35,7 @@ func TestReleaseSelectionOrdersStagesAndRechecksCurrentMinor(t *testing.T) {
 			t.Errorf("accepted unsupported target %s", target)
 		}
 	}
-	if _, err := Select(nil, "v0.9.0", "v0.9.0"); err == nil {
+	if _, err := Select(nil, "v0.10.0", "v0.10.0"); err == nil {
 		t.Fatal("unsupported current==target skipped missing catalog coverage")
 	}
 }

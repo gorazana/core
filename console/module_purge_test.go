@@ -44,7 +44,7 @@ func TestAcceptedStoresParsesTheOperatorsList(t *testing.T) {
 
 func purgeCommandApp(t *testing.T, environment string) (contractsfoundation.Application, *gormio.DB) {
 	t.Helper()
-	app := fakes.App(t)
+	app := fakes.App(t, fakes.Open())
 	app.MakeConfig().Add("app.env", environment)
 	notes := purgeManifest("notes")
 	notes.Storage.Installation = []string{"notes_rows"}

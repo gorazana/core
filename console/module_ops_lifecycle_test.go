@@ -38,7 +38,7 @@ func lifecycleDescriptor(key, version string) module.Module {
 	if key == "core" {
 		pkg = "github.com/gorazana/core"
 	}
-	return module.New([]byte(fmt.Sprintf(`{"schema":2,"key":%q,"package":%q,"version":%q,"core":"^0.8","title":%q,"summary":"Lifecycle fixture"}`, key, pkg, version, key)))
+	return module.New([]byte(fmt.Sprintf(`{"schema":2,"key":%q,"package":%q,"version":%q,"core":"^0.9.0","title":%q,"summary":"Lifecycle fixture"}`, key, pkg, version, key)))
 }
 
 func lifecycleRegistry(t *testing.T, app contractsfoundation.Application, descriptors ...module.Module) {
@@ -83,7 +83,7 @@ func TestModulesApplyResumeAndVersionAuthority(t *testing.T) {
 	t.Cleanup(func() { foundation.App = previous })
 	store := securityfake.NewStore()
 	app.Instance(security.CatalogueBinding, securityfake.NewCatalogue(store))
-	core := lifecycleDescriptor("core", "0.8.0")
+	core := lifecycleDescriptor("core", "0.9.0")
 	first := &lifecycleHook{Module: lifecycleDescriptor("first", "1.0.0"), events: &events}
 	broken := &lifecycleHook{Module: lifecycleDescriptor("broken", "1.1.0"), events: &events, fail: errs.New(errs.Unavailable, "core.test.failure", "")}
 	last := &lifecycleHook{Module: lifecycleDescriptor("last", "2.0.0"), events: &events}
@@ -96,7 +96,7 @@ func TestModulesApplyResumeAndVersionAuthority(t *testing.T) {
 	if want := []string{"first:install", "broken:install"}; !reflect.DeepEqual(events, want) {
 		t.Fatalf("events = %v, want %v", events, want)
 	}
-	if want := map[string]string{"core": "0.8.0", "first": "1.0.0"}; !reflect.DeepEqual(lifecycleRows(t, db), want) {
+	if want := map[string]string{"core": "0.9.0", "first": "1.0.0"}; !reflect.DeepEqual(lifecycleRows(t, db), want) {
 		t.Fatalf("rows = %v, want %v", lifecycleRows(t, db), want)
 	}
 	installation := store.Catalogue(0)
@@ -124,7 +124,7 @@ func TestModulesApplyResumeAndVersionAuthority(t *testing.T) {
 	if store.Writes() != writes {
 		t.Fatal("a repeated apply rewrote the unchanged catalogue")
 	}
-	if want := map[string]string{"core": "0.8.0", "first": "1.0.0", "broken": "1.1.0", "last": "2.0.0"}; !reflect.DeepEqual(lifecycleRows(t, db), want) {
+	if want := map[string]string{"core": "0.9.0", "first": "1.0.0", "broken": "1.1.0", "last": "2.0.0"}; !reflect.DeepEqual(lifecycleRows(t, db), want) {
 		t.Fatalf("rows = %v, want %v", lifecycleRows(t, db), want)
 	}
 	events = nil
@@ -188,7 +188,7 @@ func TestModulesApplyResumeAndVersionAuthority(t *testing.T) {
 	if err := (&ModuleRemove{App: app}).forgetApplied(t.Context(), []string{"first", "broken"}); err != nil {
 		t.Fatal(err)
 	}
-	if want := map[string]string{"core": "0.8.0", "last": "2.0.0"}; !reflect.DeepEqual(lifecycleRows(t, db), want) {
+	if want := map[string]string{"core": "0.9.0", "last": "2.0.0"}; !reflect.DeepEqual(lifecycleRows(t, db), want) {
 		t.Fatalf("removed rows: %v", lifecycleRows(t, db))
 	}
 	app.Instance(security.CatalogueBinding, securityfake.NewCatalogue(store))
@@ -207,20 +207,20 @@ func TestModulesApplyBareSkipsOnlyMissingCatalogue(t *testing.T) {
 	if err := db.Exec("CREATE TABLE core_module_versions (module VARCHAR(32) PRIMARY KEY, version VARCHAR(64) NOT NULL, applied_at TIMESTAMP NOT NULL)").Error; err != nil {
 		t.Fatal(err)
 	}
-	lifecycleRegistry(t, app, lifecycleDescriptor("core", "0.8.0"))
+	lifecycleRegistry(t, app, lifecycleDescriptor("core", "0.9.0"))
 	cmd := &ModulesApply{App: app}
 	ctx := &demoCommandContext{ctx: t.Context()}
 	if err := cmd.Handle(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(lifecycleRows(t, db), map[string]string{"core": "0.8.0"}) {
+	if !reflect.DeepEqual(lifecycleRows(t, db), map[string]string{"core": "0.9.0"}) {
 		t.Fatalf("bare records: %v", lifecycleRows(t, db))
 	}
 	failureBinding := foundation.NewBindingNotFoundError("other.store")
 	app.Bind(security.CatalogueBinding, func(contractsfoundation.Application) (any, error) { return nil, failureBinding })
 	var events []string
 	candidate := &lifecycleHook{Module: lifecycleDescriptor("newmodule", "1.0.0"), events: &events}
-	lifecycleRegistry(t, app, lifecycleDescriptor("core", "0.8.0"), candidate)
+	lifecycleRegistry(t, app, lifecycleDescriptor("core", "0.9.0"), candidate)
 	ctx.options = map[string]string{"installed": "newmodule"}
 	if err := cmd.Handle(ctx); !errors.Is(err, failureBinding) {
 		t.Fatalf("different binding error hidden: %v", err)
@@ -228,7 +228,7 @@ func TestModulesApplyBareSkipsOnlyMissingCatalogue(t *testing.T) {
 	if len(events) != 0 {
 		t.Fatalf("hook ran after catalogue failure: %v", events)
 	}
-	if !reflect.DeepEqual(lifecycleRows(t, db), map[string]string{"core": "0.8.0"}) {
+	if !reflect.DeepEqual(lifecycleRows(t, db), map[string]string{"core": "0.9.0"}) {
 		t.Fatalf("recorded failed hook: %v", lifecycleRows(t, db))
 	}
 

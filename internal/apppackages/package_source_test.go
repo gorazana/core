@@ -59,7 +59,7 @@ func TestReadPackageAcceptsPublishedSchema2Manifests(t *testing.T) {
 
 func TestReadPackageSchema2KeepsStrictValidation(t *testing.T) {
 	const path = "example.com/acme/orders"
-	const raw = `{"schema":2,"key":"orders","package":"example.com/acme/orders","version":"0.5.0","core":"^0.8.0","title":"Orders","summary":"Orders module","provides":[{"capability":"orders.repository","version":"3.7"}]}`
+	const raw = `{"schema":2,"key":"orders","package":"example.com/acme/orders","version":"0.5.0","core":"^0.9.0","title":"Orders","summary":"Orders module","provides":[{"capability":"orders.repository","version":"3.7"}]}`
 	prefix := func(fields string) string { return "{" + fields + "," + raw[1:] }
 	for name, invalid := range map[string]string{
 		"schema1 is historical":        strings.Replace(raw, `"schema":2`, `"schema":1`, 1),
@@ -174,7 +174,7 @@ func TestSchema2SourcePublicationPreservesManifestBytesHashesAndRollback(t *test
 
 func TestReadPackagePreservesScalarDefaultsAndLegalEscapedKeys(t *testing.T) {
 	const path = "example.com/acme/orders"
-	raw := []byte(`{"schema":2,"key":"orders","pack\u0061ge":"example.com/acme/orders","version":"0.5.0","core":"^0.8.0","title":"Orders","summary":"Orders module","env":[{"name":"ABSENT"},{"name":"NULL","default":null},{"name":"FALSE","default":false},{"name":"ZERO","default":0},{"name":"EMPTY","default":""},{"name":"LARGE","default":9007199254740993},{"name":"DECIMAL","default":1.2300}]}` + "\n")
+	raw := []byte(`{"schema":2,"key":"orders","pack\u0061ge":"example.com/acme/orders","version":"0.5.0","core":"^0.9.0","title":"Orders","summary":"Orders module","env":[{"name":"ABSENT"},{"name":"NULL","default":null},{"name":"FALSE","default":false},{"name":"ZERO","default":0},{"name":"EMPTY","default":""},{"name":"LARGE","default":9007199254740993},{"name":"DECIMAL","default":1.2300}]}` + "\n")
 	dir := manifestPackageDirectory(t, raw, path, "orders")
 	pkg, err := readPackage(goModule{Path: path, Dir: dir})
 	if err != nil {
@@ -209,7 +209,7 @@ func TestReadPackagePreservesScalarDefaultsAndLegalEscapedKeys(t *testing.T) {
 
 func TestReadPackageKeepsSelectedAndEffectiveSourceIdentitiesSeparate(t *testing.T) {
 	const selectedPath = "example.com/acme/orders"
-	const raw = `{"schema":2,"key":"orders","package":"example.com/acme/orders","version":"0.5.0","core":"^0.8.0","title":"Orders","summary":"Orders module"}`
+	const raw = `{"schema":2,"key":"orders","package":"example.com/acme/orders","version":"0.5.0","core":"^0.9.0","title":"Orders","summary":"Orders module"}`
 	for _, version := range []string{"", "v4.3.2"} {
 		t.Run("replacement="+version, func(t *testing.T) {
 			dir := manifestPackageDirectory(t, []byte(raw), selectedPath, "orders")
@@ -249,7 +249,7 @@ func TestReadPackageKeepsSelectedAndEffectiveSourceIdentitiesSeparate(t *testing
 
 func TestReadPackageRejectsLinkedMetadataAndPreservesSourceBytes(t *testing.T) {
 	const path = "example.com/acme/orders"
-	raw := []byte(`{"schema":2,"key":"orders","package":"example.com/acme/orders","version":"0.5.0","core":"^0.8.0","title":"Orders","summary":"Orders module"}` + "\n")
+	raw := []byte(`{"schema":2,"key":"orders","package":"example.com/acme/orders","version":"0.5.0","core":"^0.9.0","title":"Orders","summary":"Orders module"}` + "\n")
 	for _, leaf := range []string{"module.json", "go.mod", "module.go"} {
 		t.Run(leaf, func(t *testing.T) {
 			dir := manifestPackageDirectory(t, raw, path, "orders")

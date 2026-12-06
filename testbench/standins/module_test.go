@@ -83,7 +83,7 @@ func standinConfiguredApplication(t *testing.T, environment string) *standinAppl
 }
 
 func standinCoreModule() module.Module {
-	return module.New([]byte(`{"schema":2,"key":"core","package":"github.com/gorazana/core","version":"0.8.0","core":"^0.8.0","title":"Isolated Core","summary":"Explicit Core for standin lifecycle tests"}`))
+	return module.New([]byte(`{"schema":2,"key":"core","package":"github.com/gorazana/core","version":"0.9.0","core":"^0.9.0","title":"Isolated Core","summary":"Explicit Core for standin lifecycle tests"}`))
 }
 
 func TestStandinModuleDeclaresAndRegistersExactlyItsConfiguredCapabilities(t *testing.T) {
@@ -109,7 +109,7 @@ func TestStandinModuleDeclaresAndRegistersExactlyItsConfiguredCapabilities(t *te
 			markedStandinBench(t)
 			descriptor := Module(Config{Capabilities: tc.bindings, Packages: []string{"invoices"}, TenantPackages: []string{"invoices"}})
 			metadata := descriptor.Manifest()
-			if metadata.Schema != 2 || metadata.Key != Key || metadata.Package != ImportPath || metadata.Version != "0.6.0" || metadata.Core != "^0.8.0" {
+			if metadata.Schema != 2 || metadata.Key != Key || metadata.Package != ImportPath || metadata.Version != "0.7.0" || metadata.Core != "^0.9.0" {
 				t.Fatalf("standin identity changed: %+v", metadata)
 			}
 			if err := manifest.Validate(metadata); err != nil {
