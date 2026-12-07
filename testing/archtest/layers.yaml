@@ -70,12 +70,15 @@ peers:
   blocks/fields: [blocks/rules]
   module: [module/manifest]
   console/moduletools/catalogue: [module, module/manifest]
+  # ADR-23 R47: Scoped detaches the request context and memoises the store per request.
+  database: [requestcontext, requestmemo]
   database/inspection: [database]   # shared synchronised profile reader; never the reverse (ADR-22 R31.4)
   console: [console/moduletools/purge, http/pipeline]
   uihttp: [http/pipeline]
   # until step 20 (workspace is deleted):
   providers: [workspace/providers]
   workspace/database/migrations/tenant: [database]
+  workspace/database/migrations: [workspace/database/migrations/tenant] # the account-key helper left core/database (ADR-23 R47)
   workspace/http/controllers: [http, http/pipeline]
 top_level:
   - .github

@@ -22,8 +22,13 @@ owns no business tables.
   connection-wait limit to every connection. SQLite uses a three-second native busy
   timeout per physical connection (rather than the driver default of one minute).
   This retries transient locks at the native busy handler without replaying writes.
-- **Tenant data** (`tenant.go`): `TenantColumn` and `TenantDB` confine every
-  query to the tenant in the context.
+- **Scoped data** (`scoped.go`, `units.go`): `Scoped`, `Owned`, `InUnit`,
+  `UnitFilter` and `Keyset` confine every query to the tenant in the
+  context, on the store `tenancy.stores` gives it (ADR-23 R47);
+  `Installation` is the default connection for installation data.
+- **Scoped migrations** (`scoped_migrations.go`): `MigrateScoped` and the
+  `migrate:scoped` command apply `ScopedMigrations` to each store once
+  (ADR-23 R48).
 - **Connection profiles** (`connections.go`, `orm.go`): lock-safe reads and
   writes of `database.connections.*` after boot.
 - **Availability** (`availability.go`, `acquire.go`, `statementlog.go`): tell
@@ -46,7 +51,7 @@ belong to the jobs package.
 
 ### Tenant entity and repository
 
-A tenant entity embeds `TenantColumn` first. It adds `tenant_id` to the
+A tenant entity embeds `Owned` first. It adds `tenant_id` to the
 primary key and the Goravel global scope `"tenant"`.
 
 ```go
@@ -55,7 +60,7 @@ package entities
 import coredatabase "github.com/gorazana/core/database"
 
 type Item struct {
-	coredatabase.TenantColumn
+	coredatabase.Owned
 	ID   string `gorm:"column:id;primaryKey"`
 	Name string `gorm:"column:name"`
 }
@@ -63,18 +68,19 @@ type Item struct {
 func (Item) TableName() string { return "items" }
 ```
 
-A repository opens the tenant's connection with `facades.TenantDB(ctx)`. The
-context must carry a nonzero `scope.From(ctx).Tenant`; without one the call fails.
-The tenant provider owns physical store selection. Selecting another physical
-store, even for the same tenant, installs fresh request and permission caches.
+A repository opens the tenant's store with `coredatabase.Scoped(ctx)`. The
+context must carry a nonzero `scope.From(ctx).Tenant`; without one the call
+fails with `errs.Forbidden` `core.scope.tenant_required`. The store owner
+(`tenancy.stores`, core's single store when nothing else provides it) owns
+physical store selection; callers are inside `tenancy.Tenants.Enter`.
 
 ```go
 func (Store) Search(ctx context.Context, search string, offset, limit int) ([]entities.Item, int, error) {
-	t, err := facades.TenantDB(ctx)
+	t, err := coredatabase.Scoped(ctx)
 	if err != nil {
 		return nil, 0, err
 	}
-	q := t.Model(&entities.Item{}) // constrained to t.TenantID by the "tenant" scope
+	q := t.Query().Model(&entities.Item{}) // constrained to t.Tenant() by the "tenant" scope
 	if search != "" {
 		q = q.Where("LOWER(name) LIKE ? "+coredatabase.LikeEscape, coredatabase.LikePattern(search))
 	}
@@ -108,8 +114,7 @@ Identity and permission adapters wrap unknown store errors with
 ### Idempotent migration helpers
 
 `items` is a tenant table, so its indexes come from a
-`database.ScopedMigration` that `tenant:migrate` runs with the tenant's
-schema. Use only the schema it passes in, never `facades.Schema()` (the
+`database.ScopedMigration` that `migrate:scoped` runs on each store. Use only the schema it passes in, never `facades.Schema()` (the
 installation default connection). Register the migration from the owning
 provider with `database.ScopedMigrations.Add(module.For(app, owner), migration)`.
 
@@ -145,23 +150,27 @@ is a real example. Landlord migrations take the same helpers with
 
 ## Concepts
 
-### Tenant handles
+### Scoped handles
 
-`TenantDB` is the only way repositories reach tenant data. Never keep one in a
-singleton.
+`Scoped(ctx)` is the only way repositories reach tenant data. Never keep the
+handle in a singleton.
 
 | Method | Behaviour |
 | --- | --- |
-| `Model(entity)` | Query on the entity's table; the `"tenant"` scope constrains it. Qualify `tenant_id` yourself in joins. |
-| `Table(name)` | Model-less query with `<table>.tenant_id = ?` added. |
-| `Name(table)` | The table name with the connection prefix, for subqueries. |
-| `Create`, `Save` | Refuse rows not stamped for `TenantID` with `ErrTenantMismatch`. |
+| `Query()` | Model queries; an entity embedding `Owned` is constrained by its `"tenant"` scope. Qualify `tenant_id` yourself in joins. |
+| `Table(name)` | Model-less query with `<prefixed table>.tenant_id = ?` added. |
+| `Name(table)` | The table name with the store prefix, for raw SQL and joins. |
+| `Create`, `Save` | Refuse rows not stamped for `Tenant()` with `errs.Forbidden` `core.database.tenant_mismatch`. |
 | `Raw`, `Exec` | Native SQL; it must constrain `tenant_id` and stamp inserts itself. |
-| `Transaction(fn)` | Runs `fn` with a `TenantDB` bound to one transaction; the scope stays. |
-| `WithContext(ctx)` | Rebinds to a per-call context. Returns `ErrScopeChanged` if `ctx` carries another tenant, or none. |
+| `Transaction(fn)` | Runs `fn` with a `Tx` bound to one transaction on the same store; the scope stays. |
 
 Queries made through the `"tenant"` scope match nothing when no tenant is in
-scope. `facades.Orm()` is never used for tenant data.
+scope. `facades.Orm()` and `Installation(ctx)` are never used for tenant data.
+
+A record that belongs to one unit embeds `InUnit` and lists through
+`UnitFilter(ctx, query, permission)`, which applies
+`security.Permissions.Where`. `Keyset(query, order, Page{After, Limit}, scan)`
+walks a query in ascending order without offsets.
 
 ### Driver wrappers
 
@@ -315,7 +324,7 @@ go test ./tests/architecture     # driver wrapper and connection-profile rules
 
 ## Limitations
 
-- `TenantDB.Raw` and `TenantDB.Exec` do not add the tenant condition; the SQL
+- `Tx.Raw` and `Tx.Exec` do not add the tenant condition; the SQL
   must constrain `tenant_id` itself.
 - `EnsurePostgresIndexes` uses `CREATE INDEX`, not `CONCURRENTLY`, so it
   blocks writes to the table while it builds. When the server does not offer

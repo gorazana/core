@@ -37,25 +37,6 @@ func PoolSetting(raw any, def, min int) int {
 	return value
 }
 
-// LandlordPool builds Goravel's database.pool block from DB_MAX_IDLE_CONNS,
-// DB_MAX_OPEN_CONNS, DB_CONN_MAX_IDLE_TIME and DB_CONN_MAX_LIFETIME. env is
-// the configuration's Env lookup (key, default).
-//
-//   - max_idle_conns: idle connections kept; 0 keeps none.
-//   - max_open_conns: open connections; at least 1, so never unlimited.
-//   - conn_max_idletime: seconds an idle connection is kept; 0 disables.
-//   - conn_max_lifetime: seconds a connection may be reused (default 1800);
-//     0 disables.
-func LandlordPool(env func(key string, def any) any) map[string]any {
-	setting := func(key string, def, min int) int { return PoolSetting(env(key, def), def, min) }
-	return map[string]any{
-		"max_idle_conns":    setting("DB_MAX_IDLE_CONNS", DefaultPoolMaxIdle, 0),
-		"max_open_conns":    setting("DB_MAX_OPEN_CONNS", DefaultPoolMaxOpen, 1),
-		"conn_max_idletime": setting("DB_CONN_MAX_IDLE_TIME", DefaultPoolIdleTime, 0),
-		"conn_max_lifetime": setting("DB_CONN_MAX_LIFETIME", DefaultPoolMaxLifetime, 0),
-	}
-}
-
 // Runtime connection settings (PERF-F2), read once at boot from the
 // environment by config/database.go and applied by the core/database driver
 // wrappers to every connection they build (landlord, tenant, transfer and

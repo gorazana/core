@@ -18,7 +18,8 @@ import (
 	"github.com/goravel/sqlite"
 	gormio "gorm.io/gorm"
 
-	"github.com/gorazana/core/contracts"
+	"github.com/gorazana/core/contracts/tenancy"
+	tenancyfake "github.com/gorazana/core/contracts/tenancy/fake"
 	"github.com/gorazana/core/workspace/domain"
 )
 
@@ -46,13 +47,6 @@ func preferenceQuery(ctx context.Context, db *gormio.DB) contractsorm.Query {
 	return goravelgorm.NewQuery(ctx, nil, contractsdatabase.Config{Driver: "sqlite"}, db, plainGrammar{sqlite.NewGrammar(nil, "")}, nil, nil, nil, nil)
 }
 
-type preferenceTenantProvider struct{}
-
-func (preferenceTenantProvider) TenantDatabase(ctx context.Context) (contracts.TenantDatabase, error) {
-	scope := kernelscope.From(ctx)
-	return contracts.TenantDatabase{TenantID: uint(scope.Tenant), Connection: "shared"}, nil
-}
-
 func isolatedPinPreferences(t *testing.T) (*gormio.DB, *WorkspacePreferences) {
 	t.Helper()
 	db, _, _ := preferencesDB(t)
@@ -61,7 +55,7 @@ func isolatedPinPreferences(t *testing.T) (*gormio.DB, *WorkspacePreferences) {
 	foundation.App = app
 	t.Cleanup(func() { foundation.App = original })
 	app.EXPECT().MakeOrm().Return(preferenceORM{db: db, ctx: t.Context()}).Maybe()
-	app.EXPECT().Make(contracts.TenantDatabaseProviderBinding).Return(preferenceTenantProvider{}, nil).Maybe()
+	app.EXPECT().Make(tenancy.StoresBinding).Return(tenancyfake.NewStores(tenancy.Store{Connection: "shared"}), nil).Maybe()
 	return db, NewWorkspacePreferences()
 }
 

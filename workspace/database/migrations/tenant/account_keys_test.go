@@ -1,4 +1,4 @@
-package database
+package tenant
 
 import (
 	"database/sql"
@@ -52,7 +52,7 @@ func TestDetachAccountForeignKeyPreservesReferencingViewsAndTriggers(t *testing.
 	}
 }
 
-func TestDetachAccountForeignKeysToleratesPreexistingOrphansAcrossTables(t *testing.T) {
+func TestDetachAccountKeysToleratesPreexistingOrphansAcrossTables(t *testing.T) {
 	pool := legacyMembershipFixture(t, "", "")
 	for _, statement := range []string{
 		"CREATE TABLE other_workspace (user_id INTEGER PRIMARY KEY, FOREIGN KEY(user_id) REFERENCES legacy_accounts(id))",
@@ -95,7 +95,7 @@ func TestDetachAccountForeignKeysToleratesPreexistingOrphansAcrossTables(t *test
 	}
 }
 
-func TestDetachAccountForeignKeysRejectsNewIncomingViolation(t *testing.T) {
+func TestDetachAccountKeysRejectsNewIncomingViolation(t *testing.T) {
 	// A stored generated value is recalculated when copied. Simulate an
 	// upgraded deterministic function producing a different referenced key.
 	// Existing incoming rows must not be stranded by that change.

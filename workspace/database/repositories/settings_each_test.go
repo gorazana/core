@@ -5,8 +5,6 @@ import (
 	"testing"
 	"time"
 
-	contractsorm "github.com/goravel/framework/contracts/database/orm"
-
 	"github.com/gorazana/core/database"
 	"github.com/gorazana/core/workspace/database/entities"
 	"github.com/gorazana/core/workspace/domain"
@@ -18,17 +16,17 @@ import (
 func TestSettingsEachEqualsSettings(t *testing.T) {
 	_, landlord, tenant := preferencesDB(t)
 	at := time.Date(2026, 11, 15, 9, 0, 0, 0, time.UTC)
-	other := database.NewTenantDB(4, "", landlord, func(fn func(contractsorm.Query) error) error { return fn(landlord) })
+	other := queryTx{tenant: 4, query: landlord}
 	stored := map[uint]string{
 		1: `{"language":"fr","time_zone":"Europe/Paris","order":["a","b"]}`,
 		2: `{"time_zone":"America/New_York"}`,
 	}
 	for id, value := range stored {
-		if err := upsertTenantSetting(tenant, entities.MemberWorkspaceSetting{TenantColumn: database.TenantColumn{TenantID: 3}, UserID: id, Settings: value, UpdatedAt: at.UnixMilli()}); err != nil {
+		if err := upsertTenantSetting(tenant, entities.MemberWorkspaceSetting{Owned: database.Owned{TenantID: 3}, UserID: id, Settings: value, UpdatedAt: at.UnixMilli()}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := upsertTenantSetting(other, entities.MemberWorkspaceSetting{TenantColumn: database.TenantColumn{TenantID: 4}, UserID: 3, Settings: `{"language":"de"}`, UpdatedAt: at.UnixMilli()}); err != nil {
+	if err := upsertTenantSetting(other, entities.MemberWorkspaceSetting{Owned: database.Owned{TenantID: 4}, UserID: 3, Settings: `{"language":"de"}`, UpdatedAt: at.UnixMilli()}); err != nil {
 		t.Fatal(err)
 	}
 	if err := upsertSetting(landlord, entities.WorkspaceSetting{UserID: 3, Settings: `{"language":"es"}`, UpdatedAt: at}); err != nil {
