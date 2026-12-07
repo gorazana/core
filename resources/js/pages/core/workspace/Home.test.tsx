@@ -1,6 +1,6 @@
 import React from 'react'
-import { render, screen, within } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Home from './Home'
 import { HelpProvider } from '@core/components/Help'
 import type { PageProps, SharedProps } from '@core/types/page'
@@ -180,6 +180,49 @@ describe('Home', () => {
       expect(screen.queryByRole('button', { name: /Get started/ })).toBeNull()
       expect(fetchMock).not.toHaveBeenCalled()
     } finally { fetchMock.mockRestore() }
+  })
+
+  describe('below 1024px', () => {
+    beforeEach(() => {
+      window.matchMedia = vi.fn((media: string) => ({ matches: false, media, addEventListener: vi.fn(), removeEventListener: vi.fn() }) as unknown as MediaQueryList)
+    })
+    afterEach(() => {
+      delete (window as { matchMedia?: unknown }).matchMedia
+    })
+
+    it('opens the rail cards in a drawer from the header Overview button', () => {
+      render(<Home {...props()} />)
+      expect(screen.queryByRole('complementary')).toBeNull()
+      expect(screen.queryByRole('region', { name: 'Updates' })).toBeNull()
+      const button = screen.getByRole('button', { name: 'Overview, 2 unread updates' })
+      expect(button.closest('.ui-ws-home-actions')).not.toBeNull()
+      expect(button).toHaveTextContent('Overview')
+      expect(button).toHaveAttribute('aria-expanded', 'false')
+      button.focus()
+      fireEvent.click(button)
+      const drawer = screen.getByRole('dialog', { name: 'Workspace summary' })
+      expect(button).toHaveAttribute('aria-controls', drawer.id)
+      expect(button).toHaveAttribute('aria-expanded', 'true')
+      for (const name of ['Overview', 'Updates', 'Recent visits']) expect(within(drawer).getByRole('region', { name })).toBeInTheDocument()
+      expect(drawer.contains(document.activeElement)).toBe(true)
+      fireEvent.keyDown(window, { key: 'Escape' })
+      expect(screen.queryByRole('dialog')).toBeNull()
+      expect(button).toHaveFocus()
+    })
+
+    it('has no Overview button when no card is shown', () => {
+      render(<Home {...props({ metrics: [], updates: [], visits: [] })} />)
+      expect(screen.queryByRole('button', { name: /Overview/ })).toBeNull()
+    })
+  })
+
+  it('keeps the rail beside the launcher from 1024px, with no Overview button', () => {
+    window.matchMedia = vi.fn((media: string) => ({ matches: true, media, addEventListener: vi.fn(), removeEventListener: vi.fn() }) as unknown as MediaQueryList)
+    try {
+      render(<Home {...props()} />)
+      expect(screen.getByRole('complementary', { name: 'Workspace summary' })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /Overview/ })).toBeNull()
+    } finally { delete (window as { matchMedia?: unknown }).matchMedia }
   })
 
 })

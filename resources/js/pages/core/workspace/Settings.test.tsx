@@ -196,6 +196,21 @@ describe('Settings Page', () => {
     expect(inertia.payloads.at(-1)).toMatchObject({density:'standard',text_size:'130',high_contrast:true})
   })
 
+  it('offers smaller and larger text sizes labelled with the resulting pixel size', () => {
+    render(<ConfirmProvider><Settings {...defaultProps} /></ConfirmProvider>)
+    fireEvent.click(screen.getByRole('tab', { name: 'Lists and motion' }))
+    const select = screen.getByLabelText('Text size') as HTMLSelectElement
+    expect(Array.from(select.options).map(option => option.value)).toEqual(['75','80','85','90','100','110','120','130','150'])
+    expect(select.value).toBe('100')
+    // The page's number format (French) formats both values.
+    expect(within(select).getByRole('option', { name: '85% · 13,6 px' })).toHaveValue('85')
+    expect(within(select).getByRole('option', { name: '150% · 24 px' })).toHaveValue('150')
+    fireEvent.change(select, { target: { value: '75' } })
+    expect(document.documentElement.dataset.uiTextSize).toBe('75')
+    fireEvent.click(screen.getByRole('button', { name: 'Save settings' }))
+    expect(inertia.payloads.at(-1)).toMatchObject({text_size:'75'})
+  })
+
   it('retains mounted fields and submits edits from every group together', () => {
     render(<ConfirmProvider><Settings {...defaultProps} /></ConfirmProvider>)
     fireEvent.click(screen.getByRole('radio', { name: 'Dark' }))

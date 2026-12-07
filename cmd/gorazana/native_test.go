@@ -84,7 +84,7 @@ func TestNativeCommandsRequirePinnedTools(t *testing.T) {
 				t.Setenv("GORAZANA_PROBE_GO", "go1.26.11")
 				t.Setenv("GORAZANA_PROBE_WAILS", "v3.0.0")
 				if tool == "go" {
-					t.Setenv("GORAZANA_PROBE_GO", "go1.26.12")
+					t.Setenv("GORAZANA_PROBE_GO", "go1.26.10")
 				} else {
 					t.Setenv("GORAZANA_PROBE_WAILS", "v3.0.0-alpha.1")
 				}
@@ -100,7 +100,7 @@ func TestNativeCommandsRequirePinnedTools(t *testing.T) {
 				args := append(append([]string(nil), command...), "--dir", dir, "--no-ansi", "-n")
 				out, err := executeCLI(t, "", false, args...)
 				if err == nil || !strings.Contains(err.Error(), "environment checks") {
-					t.Fatalf("unpinned %s was not rejected by native preflight: %v\n%s", tool, err, out)
+					t.Fatalf("unsupported %s was not rejected by native preflight: %v\n%s", tool, err, out)
 				}
 				if _, err := os.Stat(filepath.Join(dir, "native-invoked")); !os.IsNotExist(err) {
 					t.Fatalf("native task ran after a failed preflight: %v", err)

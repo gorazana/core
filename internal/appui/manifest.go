@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 
 	"github.com/gorazana/core/ui"
@@ -24,6 +25,13 @@ const (
 	ReactClientDigest = "39f4aa255e7edb2318e60af8ce3d6c50c930f6e313a029bed097ac8ce6b9139e"
 	LockName          = "gorazana.ui.lock.json"
 )
+
+// reactRecordedCommits are the immutable kit commits an application lock may
+// record. ReactCommit is the one new selections install. Kit 0.3.0 (Core
+// v0.9.0) changes the published client contract, so the v0.8.x selections
+// aa7bc52 and 1458b03 are not accepted; those applications reinstall the kit
+// as the v0.9.0 upgrade guide describes.
+var reactRecordedCommits = []string{ReactCommit}
 
 // Selection is an immutable, reviewed integration candidate, not a moving tag.
 type Selection struct{ ID, Package, GoModule, Repository, Commit string }
@@ -94,7 +102,17 @@ type Manifest struct {
 var expectedBase []byte
 
 func decodeManifest(raw, clientRaw []byte) (Manifest, error) {
+	return decodeRecordedManifest(raw, clientRaw, ReactCommit)
+}
+
+// decodeRecordedManifest verifies an installed manifest against the published
+// contract of the recorded kit commit, which must be in reactRecordedCommits.
+func decodeRecordedManifest(raw, clientRaw []byte, commit string) (Manifest, error) {
 	var result Manifest
+	if !slices.Contains(reactRecordedCommits, commit) {
+		//lint:ignore ST1005 React is the kit name; preserve the established diagnostic.
+		return result, fmt.Errorf("React kit commit %s is not a supported recorded selection", commit)
+	}
 	if err := ui.CheckJSON(raw); err != nil {
 		return result, fmt.Errorf("invalid React install manifest: %w", err)
 	}
@@ -136,7 +154,7 @@ func decodeManifest(raw, clientRaw []byte) (Manifest, error) {
 	}
 	if !reflect.DeepEqual(actual, expected) {
 		//lint:ignore ST1005 React is the kit name; preserve the established diagnostic.
-		return result, fmt.Errorf("React install manifest differs from the published schema-1 contract at %s; install the pinned package with its normal preparation policy", ReactCommit)
+		return result, fmt.Errorf("React install manifest differs from the published schema-1 contract at %s; install the pinned package with its normal preparation policy", commit)
 	}
 	if err := json.Unmarshal(raw, &result); err != nil {
 		return result, err

@@ -202,7 +202,7 @@ describe('Dock', () => {
     expect(stored()).toEqual({ v: 1, fx: 0, fy: 1 })
   })
 
-  it('keeps a drag on the canvas, left of a summary rail beside it, and re-clamps when the rail stacks', async () => {
+  it('keeps a drag on the canvas, left of a summary rail beside it, and re-clamps when the rail moves to the Overview drawer', async () => {
     document.body.insertAdjacentHTML('beforeend', '<main id="workspace-main"><div class="ui-ws-home"><aside class="ui-ws-rail"></aside></div></main>')
     // Wide screens: the rail is a 320px column at the right of the main region.
     railRect = rect(704, 60, 320, 708)
@@ -213,8 +213,9 @@ describe('Dock', () => {
     expect(vars(dockRegion)).toEqual(['296px', '650px'])
     fireEvent.pointerUp(grip, { clientX: 5000, clientY: 655 })
     expect(stored().fx).toBe(1)
-    // Laptops: the rail drops below the canvas, so the main region's right counts.
-    railRect = rect(272, 800, 752, 400)
+    // Tablets and phones: the rail opens in the Overview drawer instead, so no
+    // aside sits beside the canvas and the main region's right counts.
+    document.querySelector('aside.ui-ws-rail')!.remove()
     fireEvent(window, new Event('resize'))
     await waitFor(() => expect(vars(dockRegion)).toEqual(['616px', '650px']))
   })

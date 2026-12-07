@@ -112,3 +112,67 @@ func TestDependencyLockMustResolveExactKitCommit(t *testing.T) {
 		})
 	}
 }
+
+// Kit 0.3.0 changes the published client contract, so a lock or installed
+// manifest recording a v0.8.x kit commit is rejected; only the current
+// selection, with matching npm and Go identities, verifies.
+func TestLockAcceptsOnlyRecordedKitCommits(t *testing.T) {
+	raw, err := os.ReadFile("testdata/react/application-lock.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const previous = "1458b0386555aa820ef76649cd2d4c35fc2ca018"
+	for _, test := range []struct {
+		name, npm, goCommit string
+		ok                  bool
+	}{
+		{"current selection", ReactCommit, ReactCommit, true},
+		{"v0.8.2 selection", previous, previous, false},
+		{"v0.8.1 selection", "aa7bc52f5d3d0de323050cd37b2fba4c0257da8c", "aa7bc52f5d3d0de323050cd37b2fba4c0257da8c", false},
+		{"other commit", strings.Repeat("a", 40), strings.Repeat("a", 40), false},
+		{"diverged Go commit", previous, ReactCommit, false},
+		{"diverged npm commit", ReactCommit, previous, false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			data := strings.Replace(string(raw), `"commit": "`+ReactCommit+`"`, `"commit": "`+test.npm+`"`, 1)
+			data = strings.Replace(data, `"commit": "`+ReactCommit+`"`, `"commit": "`+test.goCommit+`"`, 1)
+			lock, err := decodeLock([]byte(data))
+			if test.ok != (err == nil) {
+				t.Fatalf("decodeLock accepted=%v, want %v: %v", err == nil, test.ok, err)
+			}
+			if test.ok && (lock.NPM.Commit != test.npm || lock.Go.Commit != test.goCommit) {
+				t.Fatalf("decoded identity %+v %+v", lock.NPM, lock.Go)
+			}
+		})
+	}
+}
+
+// The installed manifest verifies only against the current selection's
+// published contract and Core token source.
+func TestRecordedManifestMatchesItsCommitTokenSource(t *testing.T) {
+	raw, client := fixtureManifest(t)
+	legacy := strings.NewReplacer(
+		"086bdb7d46243e0d8d95efbfc52491d011617e44", "784c7511e1cb3638c576a001c7e727b19a134fb8",
+		"6dd085a91328bc89877bde0dcfdd835c1bd596b764f58b07bd7991236b6b455f", "4273913fc368ed00a84faffb83d235f5160418406a83556761d76b9a98b7c877",
+	).Replace(string(raw))
+	if legacy == string(raw) {
+		t.Fatal("fixture does not name the current token source")
+	}
+	for _, test := range []struct {
+		name, commit string
+		data         []byte
+		ok           bool
+	}{
+		{"current selection", ReactCommit, raw, true},
+		{"current selection with earlier tokens", ReactCommit, []byte(legacy), false},
+		{"v0.8.2 selection", "1458b0386555aa820ef76649cd2d4c35fc2ca018", raw, false},
+		{"v0.8.1 selection", "aa7bc52f5d3d0de323050cd37b2fba4c0257da8c", []byte(legacy), false},
+		{"unrecorded commit", strings.Repeat("a", 40), raw, false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			if _, err := decodeRecordedManifest(test.data, client, test.commit); test.ok != (err == nil) {
+				t.Fatalf("accepted=%v, want %v: %v", err == nil, test.ok, err)
+			}
+		})
+	}
+}

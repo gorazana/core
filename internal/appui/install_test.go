@@ -333,7 +333,7 @@ func TestUseRefusesIdentityChangedByBuildScript(t *testing.T) {
 			if err != nil {
 				return err
 			}
-			if err = file.AddRequire(ReactModule, "v0.2.1"); err != nil {
+			if err = file.AddRequire(ReactModule, "v0.2.2"); err != nil {
 				return err
 			}
 			raw, err := file.Format()

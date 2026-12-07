@@ -3,7 +3,7 @@ import { t, useI18n } from '@core/lib/i18n'
 import routes from '@core/routes.generated'
 import { Glyph } from '@core/components/Glyph'
 import { Button } from '@core/components/Button'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 
 export interface HomeHeaderProps {
   realm: string
@@ -14,13 +14,15 @@ export interface HomeHeaderProps {
   canArrange: boolean
   /** The Overview period chosen in the URL, kept when arranging starts or ends. */
   period?: string
+  /** The Overview button that opens the summary rail below 64rem. */
+  overview?: ReactNode
 }
 
 /**
  * Home's header (UXF-02): a product mark, concise greeting and localized
  * date/time, with the workspace actions kept in the same header.
  */
-export function HomeHeader({ realm, tenant, product, actorName, arranging, canArrange, period }: HomeHeaderProps) {
+export function HomeHeader({ realm, tenant, product, actorName, arranging, canArrange, period, overview }: HomeHeaderProps) {
   const i18n = useI18n()
   const [now, setNow] = useState(() => new Date())
   const platform = realm === 'platform'
@@ -37,6 +39,7 @@ export function HomeHeader({ realm, tenant, product, actorName, arranging, canAr
       description={<time dateTime={now.toISOString()}>{dateTime}</time>}
       context={platform ? product : tenant || product}
       actions={<>
+        {overview}
         {arranging ? (
           <Button href={routes.workspace.home.url({}, { query })} label={t('core.done')} emphasis="solid" glyph="check" size="small" />
         ) : (

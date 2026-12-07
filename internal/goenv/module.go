@@ -73,18 +73,21 @@ func LookupModule(ctx context.Context, root, modulePath string, execute func(*ex
 	if execute == nil {
 		execute = (*exec.Cmd).Run
 	}
+	// Honour the user's toolchain selection, pinned for every child.
+	toolchain := Toolchain(ctx, root)
 	query := func(limit int, flags *string, args ...string) ([]byte, error) {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
 		cmd := exec.CommandContext(ctx, "go", args...)
 		cmd.Dir = root
-		cmd.Env = append(os.Environ(), "GOWORK=off", "GOTOOLCHAIN=local", "GIT_TERMINAL_PROMPT=0")
+		cmd.Env = append(os.Environ(), "GOWORK=off", toolchain, "GIT_TERMINAL_PROMPT=0")
 		if flags != nil {
 			cmd.Env = append(cmd.Env, "GOFLAGS="+*flags)
 		}
 		output := moduleOutput{limit: limit}
-		cmd.Stdout, cmd.Stderr = &output, io.Discard
+		diagnostics := Tail{Limit: 64 << 10}
+		cmd.Stdout, cmd.Stderr = &output, &diagnostics
 		runErr := execute(cmd)
 		if err := ctx.Err(); err != nil {
 			return nil, err
@@ -93,7 +96,7 @@ func LookupModule(ctx context.Context, root, modulePath string, execute func(*ex
 			return nil, fmt.Errorf("selected module lookup output exceeds %d bytes; Go output is omitted", limit)
 		}
 		if runErr != nil {
-			return nil, fmt.Errorf("selected module lookup failed: %w; Go diagnostics are omitted", runErr)
+			return nil, lookupFailure("selected module lookup", modulePath, runErr, diagnostics.Bytes())
 		}
 		return output.data.Bytes(), nil
 	}
@@ -134,6 +137,15 @@ func LookupModule(ctx context.Context, root, modulePath string, execute func(*ex
 		return ModuleSource{}, fmt.Errorf("selected module has no available absolute source directory")
 	}
 	return source, nil
+}
+
+// lookupFailure explains a known Go failure without repeating Go's output,
+// which can quote private go.mod lines, GOFLAGS or proxy credentials.
+func lookupFailure(operation, modulePath string, err error, stderr []byte) error {
+	if explained := ExplainFailure(stderr); explained != "" {
+		return fmt.Errorf("%s failed: %w; %s", operation, err, explained)
+	}
+	return fmt.Errorf("%s failed: %w; Go diagnostics are omitted because they can quote configuration values or credentials; run go list -m %s in the application directory to see them", operation, err, modulePath)
 }
 
 func lookupApplication(root string) error {

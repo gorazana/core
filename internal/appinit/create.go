@@ -188,6 +188,9 @@ func create(o Options, execute func(*exec.Cmd) error) (result error) {
 			}
 		}
 	}
+	if err := writeReadme(app, manager); err != nil {
+		return fmt.Errorf("write application README: %w", err)
+	}
 	if !o.Testbench {
 		if err := writeFrontendCI(app, o.PackageManager); err != nil {
 			return err

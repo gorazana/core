@@ -121,9 +121,17 @@ func TestCLIDoctorDiagnostics(t *testing.T) {
 	if err := c.diagnose(run, "windows"); err != nil || strings.Count(out.String(), "✓") != 8 || strings.Contains(out.String(), "private response") {
 		t.Fatalf("healthy checks: %v\n%s", err, &out)
 	}
+	// Go and Node.js are minimums: newer releases on PATH are healthy.
+	for _, newer := range [][2]string{{"go1.26.12", "v22.0.0"}, {"go1.27.0", "v24.1.0"}} {
+		out.Reset()
+		values["go env GOVERSION"], values["node --version"] = newer[0], newer[1]
+		if err := c.diagnose(run, "windows"); err != nil || strings.Count(out.String(), "✓") != 8 {
+			t.Fatalf("newer Go %s and Node.js %s must pass: %v\n%s", newer[0], newer[1], err, &out)
+		}
+	}
 	out.Reset()
-	values["go env GOVERSION"] = "go1.26.12"
-	values["node --version"] = "v23.0.0"
+	values["go env GOVERSION"] = "go1.26.10"
+	values["node --version"] = "v20.19.0"
 	values["go env GOPRIVATE"] = "corp.invalid/*"
 	delete(values, "tygo")
 	delete(values, "git ls-remote --exit-code https://github.com/gorazana/core.git HEAD")
@@ -131,7 +139,7 @@ func TestCLIDoctorDiagnostics(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "4 environment checks") {
 		t.Fatalf("expected failures: %v\n%s", err, &out)
 	}
-	for _, fix := range []string{"Install Go 1.26.11", "Node.js 22", "go install github.com/gzuidhof/tygo@v0.2.21", `GOPRIVATE="corp.invalid/*,github.com/gorazana/*"`, "gh auth setup-git"} {
+	for _, fix := range []string{"Install Go 1.26.11 or newer", "Node.js 22 or newer", "go install github.com/gzuidhof/tygo@v0.2.21", `GOPRIVATE="corp.invalid/*,github.com/gorazana/*"`, "gh auth setup-git"} {
 		if !strings.Contains(out.String(), fix) {
 			t.Errorf("missing fix %q in %s", fix, &out)
 		}

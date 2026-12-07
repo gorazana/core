@@ -585,6 +585,7 @@
   "display_settings": "Display",
   "display_standard": "Standard",
   "display_text_size": "Text size",
+  "display_text_size_option": "{percent}% · {pixels} px",
   "display_high_contrast": "High contrast",
   "display_focus_outline": "Always show focus outline",
   "display_underline_links": "Underline links",
@@ -597,5 +598,7 @@
   "register_export_limit": "Narrow the filters before exporting this many records.",
   "search_load_more": "Load more results",
   "register_export_columns": "Choose at least one available column to export.",
-  "dismiss_highlight": "Dismiss notice"
+  "dismiss_highlight": "Dismiss notice",
+  "overview_unread.one": "Overview, {count} unread update",
+  "overview_unread.other": "Overview, {count} unread updates"
 }
