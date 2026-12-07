@@ -22,7 +22,7 @@ func TestCoreManifestPreservesPublishedInfrastructureOwnership(t *testing.T) {
 	if !reflect.DeepEqual(m.Storage.Scoped, []string{"core_scoped_migrations", "member_workspace_pins", "member_workspace_visits", "member_workspace_settings"}) {
 		t.Fatalf("scoped inventory = %#v", m.Storage.Scoped)
 	}
-	want := map[string]bool{"core.modules": true, "core.subjects": true, "read_sources.registry": true, "workspace.registry": true, "workspace.service": true, "workspace.preferences": true}
+	want := map[string]bool{"core.modules": true, "core.subjects": true, "read_sources.registry": true, "tenancy.stores": true, "tenancy.tenants": true, "workspace.registry": true, "workspace.service": true, "workspace.preferences": true}
 	for _, capability := range m.Provides {
 		if !want[capability.Capability] || capability.Version != (manifest.APIVersion{Major: 1}) {
 			t.Fatalf("unexpected capability = %#v", capability)

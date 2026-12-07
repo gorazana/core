@@ -170,8 +170,20 @@ func (p *providerPlan) chooseCapabilities(selection capabilitySelection) {
 			p.selected[capability] = candidates[0]
 			continue
 		}
-		owners := make([]string, 0, len(candidates))
+		// Core's defaults yield to exactly one other provider (ADR-23 R38,
+		// amending ADR-21 R11.3); with two or more others core is not named.
+		others := make([]capabilityProvider, 0, len(candidates))
 		for _, candidate := range candidates {
+			if candidate.owner != "core" {
+				others = append(others, candidate)
+			}
+		}
+		if len(others) == 1 {
+			p.selected[capability] = others[0]
+			continue
+		}
+		owners := make([]string, 0, len(others))
+		for _, candidate := range others {
 			owners = append(owners, candidate.owner)
 		}
 		p.issues = append(p.issues, capabilityIssue(owners[0], -1, capability, errs.New(errs.Invalid, "core.capability.ambiguous", "core.capability.ambiguous"),

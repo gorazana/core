@@ -11,6 +11,8 @@
     { "capability": "core.modules", "version": "1.0" },
     { "capability": "core.subjects", "version": "1.0" },
     { "capability": "read_sources.registry", "version": "1.0" },
+    { "capability": "tenancy.stores", "version": "1.0" },
+    { "capability": "tenancy.tenants", "version": "1.0" },
     { "capability": "workspace.registry", "version": "1.0" },
     { "capability": "workspace.service", "version": "1.0" },
     { "capability": "workspace.preferences", "version": "1.0" }
