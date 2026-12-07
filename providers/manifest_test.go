@@ -19,7 +19,7 @@ func TestCoreManifestPreservesPublishedInfrastructureOwnership(t *testing.T) {
 	if !reflect.DeepEqual(m.Storage.Installation, []string{"sessions", "core_module_versions", "workspace_pins", "workspace_visits", "workspace_settings"}) {
 		t.Fatalf("installation inventory = %#v", m.Storage.Installation)
 	}
-	if !reflect.DeepEqual(m.Storage.Scoped, []string{"member_workspace_pins", "member_workspace_visits", "member_workspace_settings"}) {
+	if !reflect.DeepEqual(m.Storage.Scoped, []string{"core_scoped_migrations", "member_workspace_pins", "member_workspace_visits", "member_workspace_settings"}) {
 		t.Fatalf("scoped inventory = %#v", m.Storage.Scoped)
 	}
 	want := map[string]bool{"core.modules": true, "core.subjects": true, "read_sources.registry": true, "workspace.registry": true, "workspace.service": true, "workspace.preferences": true}

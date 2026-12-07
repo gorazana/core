@@ -56,7 +56,7 @@ func completeCapture(ctx context.Context, tools Toolchain, s *session, lock cata
 	if newlyInstalled {
 		next = append(next, []string{"db:seed"})
 	}
-	next = append(next, []string{"tenant:migrate", "--all"})
+	next = append(next, []string{"migrate:scoped"})
 	for _, m := range declarations {
 		if old, ok := history[m.Key]; ok {
 			lock.Retired[m.Key] = old

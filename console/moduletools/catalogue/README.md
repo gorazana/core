@@ -374,7 +374,7 @@ catalogue move, Phase 6):
 5. `npm run types`, the file checks of the copied source (imports,
    catalogues, icons, vocabulary) and the verification; any failure rolls
    everything back.
-6. `--migrate` then runs `migrate`, `tenant:migrate --all` and the module's
+6. `--migrate` then runs `migrate`, `migrate:scoped` and the module's
    `*DatabaseSeeder`; otherwise it prints them.
 
 Retained tables are adopted by the module's own idempotent migrations. A
@@ -492,7 +492,7 @@ a rollback swaps the folder back, and the error names the copy. It adds new inpu
 records the new version, file hashes, source and date (`installedAt` is the
 date of the current baseline), regenerates `bootstrap/retired.go` and
 `docs/modules.md`, and prints (or with `--migrate` runs) `migrate`,
-`tenant:migrate --all` and the module's database seeder. New migrations are
+`migrate:scoped` and the module's database seeder. New migrations are
 additive. Tables, migrations and names the new version no longer registers
 are kept as a `leftover` retired record, as for `module:add` of such a
 version; `module:purge <key>` deletes them later. The new manifest goes
@@ -755,7 +755,7 @@ again once the cause is resolved.
 
 After purging an installed module its tables are gone while its code still
 registers them: snapshots, restores and transfers of the affected stores
-refuse until the module is removed or `migrate` and `tenant:migrate --all`
+refuse until the module is removed or `migrate` and `migrate:scoped`
 recreate the empty tables.
 
 A deployed binary has no source tree. It purges the data and then says

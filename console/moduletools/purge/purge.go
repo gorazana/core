@@ -430,7 +430,7 @@ func (r *runner) printPlan(ctx context.Context, plan *planned) error {
 		r.printf("Organisation backups do not contain the central database: back it up yourself before --apply.\n")
 	}
 	if r.target.Installed {
-		r.printf("%s is still installed: its tables are recreated empty by the next migrate and tenant:migrate --all.\n", r.target.Key)
+		r.printf("%s is still installed: its tables are recreated empty by the next migrate and migrate:scoped.\n", r.target.Key)
 	}
 	if len(r.target.Dependents) > 0 {
 		r.printf("%s is required by the installed module(s) %s: --apply is refused until they are purged or removed.\n", r.target.Key, strings.Join(r.target.Dependents, ", "))
@@ -674,7 +674,7 @@ func (r *runner) apply(ctx context.Context) error {
 	}
 
 	if r.target.Installed {
-		r.printf("\nThe data of %s is purged. The module is still installed: remove it, or run migrate, modules:apply, tenant:migrate --all and db:seed to recreate its empty tables and permissions.\n", r.target.Key)
+		r.printf("\nThe data of %s is purged. The module is still installed: remove it, or run migrate, modules:apply, migrate:scoped and db:seed to recreate its empty tables and permissions.\n", r.target.Key)
 		return nil
 	}
 	r.printf("\nThe data of %s is purged.\n", r.target.Key)

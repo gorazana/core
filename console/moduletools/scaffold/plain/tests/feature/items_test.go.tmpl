@@ -17,7 +17,7 @@ func TestPlainStorage(t *testing.T) {
 {{else}}package feature_test
 import (
  "bytes";"context";"encoding/json";"fmt";"io";"net/http";"net/http/httptest";"path/filepath";"testing"
- "{{.ModulePath}}/bootstrap";corecontracts "{{.CorePath}}/contracts";"{{.CorePath}}/contracts/security";"{{.CorePath}}/facades"
+ "{{.ModulePath}}/bootstrap";"{{.CorePath}}/contracts/tenancy";"{{.CorePath}}/kernel/scope";"{{.CorePath}}/contracts/security";"{{.CorePath}}/facades"
  "{{.Package}}/database/repositories";"{{.Package}}/domain";"{{.Package}}/usecases"
  "github.com/goravel/framework/contracts/route"
 )
@@ -109,7 +109,7 @@ func TestTwoTenantIsolation(t *testing.T){
  for key,value:=range settings{previous:=config.Get(key);config.Add(key,value);t.Cleanup(func(){config.Add(key,previous)})}
  app:=bootstrap.Boot();for _,command:=range []string{"migrate","modules:apply","db:seed"}{if err:=app.MakeArtisan().Call(command);err!=nil{t.Fatal(command,err)}}
  platform:=newClient(t,app.MakeRoute(),"localhost");platform.login("platform@example.test");platform.page("/{{.Name}}",404)
- operations,err:=facades.Resolve[corecontracts.TenantOperations](corecontracts.TenantOperationsBinding);if err!=nil{t.Fatal(err)}
+ tenants,err:=facades.Resolve[tenancy.Tenants](tenancy.TenantsBinding);if err!=nil{t.Fatal(err)}
  accounts,err:=facades.Resolve[security.Accounts](security.AccountsBinding);if err!=nil{t.Fatal(err)}
  service:=usecases.Items{Repository:repositories.Items{}}
  if _,err:=service.List(context.Background(),usecases.Actor{UserID:1,Allows:func(string)bool{return true}});err==nil{t.Fatal("unscoped persistence accepted")}
@@ -117,8 +117,8 @@ func TestTwoTenantIsolation(t *testing.T){
   slug:=fmt.Sprintf("tenant%d",n);host:=slug+".example.test";label:=fmt.Sprintf("Tenant %d",n)
   tenant:=id(platform.json("POST","/api/admin/tenants",map[string]any{"name":label,"slug":slug},201)["tenant"]);if tenant==0{t.Fatal("missing tenant")}
   platform.json("POST",fmt.Sprintf("/api/admin/tenants/%d/domains",tenant),map[string]any{"host":host},204)
-  if err:=app.MakeArtisan().Call(fmt.Sprintf("tenant:migrate --tenant=%d",tenant));err!=nil{t.Fatal(err)}
-  scoped,release,err:=operations.EnterTenant(t.Context(),tenant);if err!=nil{t.Fatal(err)}
+  if err:=app.MakeArtisan().Call("migrate:scoped");err!=nil{t.Fatal(err)}
+  scoped,release,err:=tenants.Enter(t.Context(),scope.TenantID(tenant));if err!=nil{t.Fatal(err)}
   email:=slug+"@example.test";owner,err:=accounts.Invite(scoped,security.Invitation{Name:label,Email:email,Owner:true});if err!=nil{release();t.Fatal(err)}
   if err:=service.Save(scoped,usecases.Actor{UserID:uint(owner),Allows:func(string)bool{return true}},domain.Item{ID:"shared",Name:label});err!=nil{release();t.Fatal(err)}
   items,err:=service.List(scoped,usecases.Actor{UserID:uint(owner),Allows:func(string)bool{return true}});release()

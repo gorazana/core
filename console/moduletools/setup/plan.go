@@ -135,7 +135,7 @@ func BuildPlan(a Answers, f Facts) []Action {
 	if a.OrganisationMode != "single" {
 		plan = append(plan, Action{Kind: ActionForgetSeed, Title: text("app.forget"), Env: forgetSeed, Rerun: wizard})
 	}
-	command(text("app.tmigrate"), true, "tenant:migrate", "--all")
+	command(text("app.tmigrate"), true, "migrate:scoped")
 	if a.Tenant {
 		command(text("app.tcreate", strings.ToLower(a.Identity.TenantLabel)), true, "tenant:create",
 			"--name="+a.TenantName, "--slug="+Slugify(a.TenantName), "--domain="+strings.ToLower(a.TenantDomain), "--owner-email="+a.AdminEmail)

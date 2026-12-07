@@ -12,8 +12,10 @@ import (
 	frameworkconsole "github.com/goravel/framework/contracts/console"
 	"github.com/goravel/framework/contracts/foundation"
 
-	"github.com/gorazana/core/contracts"
+	"github.com/gorazana/core/contracts/security"
+	"github.com/gorazana/core/contracts/tenancy"
 	"github.com/gorazana/core/database"
+	"github.com/gorazana/core/kernel/errs"
 	"github.com/gorazana/core/kernel/scope"
 	"github.com/gorazana/core/module"
 	"github.com/gorazana/core/testing/fakes"
@@ -34,49 +36,39 @@ func (c *demoCommandContext) Option(key string) string    { return c.options[key
 func (c *demoCommandContext) Info(value string)           { c.infos = append(c.infos, value) }
 func (c *demoCommandContext) Success(value string)        { c.successes = append(c.successes, value) }
 
+// demoOperations is the tenancy.Tenants of the demo fixture: tenant 1 at
+// demo.example.test, tenant 2 (suspended) at paused.example.test.
 type demoOperations struct {
-	contracts.TenantOperations
-	ids                               []uint
+	tenancy.Tenants
+	hosts                             map[string]scope.TenantID
 	tenantCalls, enterCalls, releases int
 	listErr, enterErr                 error
 	entered                           context.Context
 }
 
-func (o *demoOperations) Tenants(context.Context) ([]uint, error) {
+func (o *demoOperations) Resolve(_ context.Context, req security.Request) (scope.TenantID, error) {
 	o.tenantCalls++
-	return o.ids, o.listErr
+	if o.listErr != nil {
+		return 0, o.listErr
+	}
+	if id, ok := o.hosts[req.Host()]; ok {
+		return id, nil
+	}
+	return 0, errs.New(errs.NotFound, "fixture.tenancy.unknown_host", "")
 }
-func (o *demoOperations) EnterTenant(ctx context.Context, id uint) (context.Context, func(), error) {
+func (o *demoOperations) Enter(ctx context.Context, id scope.TenantID) (context.Context, func(), error) {
 	o.enterCalls++
 	if o.enterErr != nil {
 		return nil, nil, o.enterErr
 	}
-	o.entered = scope.WithTenant(ctx, scope.TenantID(id))
+	if id == 2 {
+		return nil, nil, errs.New(errs.Forbidden, "fixture.tenancy.suspended", "")
+	}
+	o.entered = scope.WithTenant(ctx, id)
 	return o.entered, func() { o.releases++ }, nil
 }
 
-type demoCommandDirectory struct {
-	contracts.TenantDirectory
-	rows  map[uint]contracts.TenantSummary
-	err   error
-	calls int
-}
-
-func (d *demoCommandDirectory) Tenants(_ context.Context, ids []uint) (map[uint]contracts.TenantSummary, error) {
-	d.calls++
-	if d.err != nil {
-		return nil, d.err
-	}
-	rows := map[uint]contracts.TenantSummary{}
-	for _, id := range ids {
-		if row, ok := d.rows[id]; ok {
-			rows[id] = row
-		}
-	}
-	return rows, nil
-}
-
-func demoApplication(t *testing.T) (foundation.Application, *module.Registry, *demoOperations, *demoCommandDirectory) {
+func demoApplication(t *testing.T) (foundation.Application, *module.Registry, *demoOperations) {
 	t.Helper()
 	t.Setenv("APP_KEY", "0123456789abcdef0123456789abcdef")
 	app := fakes.App(t)
@@ -102,14 +94,9 @@ func demoApplication(t *testing.T) (foundation.Application, *module.Registry, *d
 	if err := r.Err(); err != nil {
 		t.Fatal(err)
 	}
-	ops := &demoOperations{ids: []uint{1, 2}}
-	directory := &demoCommandDirectory{rows: map[uint]contracts.TenantSummary{
-		1: {ID: 1, Status: "active", Domains: []string{"demo.example.test"}},
-		2: {ID: 2, Status: "suspended", Domains: []string{"paused.example.test"}},
-	}}
-	app.Instance(contracts.TenantOperationsBinding, ops)
-	app.Instance(contracts.TenantDirectoryBinding, directory)
-	return app, r, ops, directory
+	ops := &demoOperations{hosts: map[string]scope.TenantID{"demo.example.test": 1, "paused.example.test": 2}}
+	app.Instance(tenancy.TenantsBinding, ops)
+	return app, r, ops
 }
 
 func demoContext(t *testing.T, selection, size string) *demoCommandContext {

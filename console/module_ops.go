@@ -231,7 +231,7 @@ func (*ModuleAdd) Extend() command.Extend {
 	return command.Extend{Category: "starter", ArgsUsage: "[key...]", Flags: append(commonOpsFlags(),
 		&command.StringFlag{Name: "from", Usage: "A module folder to copy, a starter checkout, or <git url>#<ref>; the catalogue otherwise (catalogue/ here, else the release modules.lock.json records)"},
 		&command.StringFlag{Name: "group", Usage: "Group folder for each added module; modules/<key> otherwise"},
-		&command.BoolFlag{Name: "migrate", Usage: "Then run migrate, tenant:migrate --all and its database seeder"},
+		&command.BoolFlag{Name: "migrate", Usage: "Then run migrate, migrate:scoped and its database seeder"},
 		&command.StringFlag{Name: "profile", Usage: "Add the modules an industry profile suggests, from the catalogue, after you confirm the ticked list"},
 		&command.StringFlag{Name: "variant", Usage: "With --profile: the profile variant (its default otherwise)"},
 		&command.BoolFlag{Name: "accept-profile", Usage: "With --profile and --no-interaction: accept the Required and Recommended modules as ticked"},
@@ -378,6 +378,15 @@ func (c *ModulesApply) Handle(ctx console.Context) error {
 	modules := registry.Modules()
 	store := database.SafeOrm(c.App.MakeOrm())
 	if err := pruneAppliedModuleVersions(ctx, modules, store); err != nil {
+		return err
+	}
+	// Scoped stores first: the catalogues and hooks below may write to them
+	// (ADR-23 R48).
+	migrated, err := migrateScopedStores(ctx, c.App)
+	for _, store := range migrated {
+		ctx.Info("Migrated store " + storeName(store))
+	}
+	if err != nil {
 		return err
 	}
 	if err := authz.SyncCatalogues(ctx, c.App); err != nil {

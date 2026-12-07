@@ -105,7 +105,7 @@ With Defender installed, set `AUTH_SEED_EMAIL` and `AUTH_SEED_PASSWORD` (optiona
 With Tenancy installed, prepare tenant stores and permission catalogues after seeding, and again whenever a package adds tenant tables or permissions:
 
 ```bash
-go run . artisan tenant:migrate --all
+go run . artisan migrate:scoped
 go run . artisan tenant:permissions --all --grant-owner
 ```
 

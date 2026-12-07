@@ -12,8 +12,9 @@ import (
  "github.com/goravel/framework/database/driver"
 
  "{{.ModulePath}}/bootstrap"
- {{if not .Plain}}"{{.CorePath}}/contracts"
- {{end}}"{{.CorePath}}/contracts/security"
+ "{{.CorePath}}/contracts/security"
+ {{if not .Plain}}"{{.CorePath}}/contracts/tenancy"
+ {{end}}"{{.CorePath}}/facades"
  "{{.CorePath}}/facades"
  "{{.CorePath}}/kernel/scope"
  "{{.CorePath}}/testbench/standins"
@@ -40,20 +41,18 @@ func TestItemsOnStandaloneBench(t *testing.T) {
  _,testIdentity:=identity.(*standins.Bench)
  testGrants:=testIdentity
  {{if not .Plain}}
- ops,err:=facades.Resolve[contracts.TenantOperations](contracts.TenantOperationsBinding);if err!=nil{t.Fatal(err)}
- db,err:=facades.Resolve[contracts.TenantDatabaseProvider](contracts.TenantDatabaseProviderBinding);if err!=nil{t.Fatal(err)}
- _,testDB:=db.(standins.Tenant)
- _,testOps:=ops.(standins.Tenant)
- if testDB{if err:=standins.Migrate(t.Context());err!=nil{t.Fatal(err)}}
+ tenants,err:=facades.Resolve[tenancy.Tenants](tenancy.TenantsBinding);if err!=nil{t.Fatal(err)}
+ if err:=app.MakeArtisan().Call("migrate:scoped");err!=nil{t.Fatal(err)}
+ single,testTenant:=tenants.Single()
  {{end}}
- if !testIdentity || !testGrants {{if not .Plain}}|| !testDB || !testOps{{end}}{
+ if !testIdentity || !testGrants {{if not .Plain}}|| !testTenant{{end}}{
   t.Log("Boot, required providers, migrations and permission boundary verified. The fixed-user CRUD scenario runs on the standalone fixture bench.")
   return
  }
  var ctx context.Context=t.Context()
  {{if not .Plain}}
- ctx,release,err:=ops.EnterTenant(ctx,standins.OrganisationID);if err!=nil{t.Fatal(err)};defer release()
- if _,_,err:=ops.EnterTenant(t.Context(),standins.OrganisationID+1);err==nil{t.Fatal("unknown organisation accepted")}
+ ctx,release,err:=tenants.Enter(ctx,single);if err!=nil{t.Fatal(err)};defer release()
+ if _,_,err:=tenants.Enter(t.Context(),single+1);err==nil{t.Fatal("unknown tenant accepted")}
  {{end}}
  signed,err:=identity.Authenticate(ctx,nil);if err!=nil||signed.ID!=scope.ActorID(standins.UserID){t.Fatalf("test identity %+v: %v",signed,err)}
  ctx=scope.WithActor(ctx,signed)

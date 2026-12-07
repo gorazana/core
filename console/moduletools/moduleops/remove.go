@@ -283,7 +283,7 @@ func Remove(ctx context.Context, deps RemoveDeps, options RemoveOptions) (*Repor
 		}
 		err := s.rollback(cause)
 		if purged {
-			err = errors.Join(err, errors.New("the purged data stays deleted; the module code was restored, so run migrate and tenant:migrate --all to recreate its empty tables, or run module:remove again"))
+			err = errors.Join(err, errors.New("the purged data stays deleted; the module code was restored, so run migrate and migrate:scoped to recreate its empty tables, or run module:remove again"))
 		}
 		return report, err
 	}

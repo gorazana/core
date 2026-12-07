@@ -7,6 +7,7 @@ import (
 
 	corecontracts "github.com/gorazana/core/contracts"
 	"github.com/gorazana/core/contracts/security"
+	"github.com/gorazana/core/contracts/tenancy"
 	"github.com/gorazana/core/module"
 	"github.com/gorazana/core/module/manifest"
 	"golang.org/x/mod/modfile"
@@ -39,7 +40,7 @@ func packageManifest(key, importPath, storage string, files map[string][]byte) (
 	if storage == "plain" {
 		summary = "Application-owned items."
 	} else {
-		capabilities = append(capabilities, corecontracts.TenantDatabaseProviderBinding, corecontracts.TenantOperationsBinding)
+		capabilities = append(capabilities, tenancy.StoresBinding, tenancy.TenantsBinding)
 	}
 	slices.Sort(capabilities)
 	m := manifest.Manifest{

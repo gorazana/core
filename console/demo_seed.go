@@ -1,7 +1,6 @@
 package console
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"reflect"
@@ -13,7 +12,7 @@ import (
 	"github.com/goravel/framework/contracts/console/command"
 	"github.com/goravel/framework/contracts/foundation"
 
-	"github.com/gorazana/core/contracts"
+	"github.com/gorazana/core/contracts/tenancy"
 	"github.com/gorazana/core/database"
 	"github.com/gorazana/core/kernel/errs"
 	"github.com/gorazana/core/module"
@@ -93,23 +92,20 @@ func (c *DemoSeed) Handle(ctx console.Context) (err error) {
 	if err != nil {
 		return err
 	}
-	ops, err := demoBinding[contracts.TenantOperations](c.App, contracts.TenantOperationsBinding)
+	tenants, err := demoBinding[tenancy.Tenants](c.App, tenancy.TenantsBinding)
 	if err != nil {
 		return err
 	}
-	directory, err := demoBinding[contracts.TenantDirectory](c.App, contracts.TenantDirectoryBinding)
+	// The domain resolves as a request for that host would (ADR-23 R45);
+	// Enter refuses a tenant that may not be used now.
+	tenant, err := tenants.Resolve(ctx, hostRequest(host))
 	if err != nil {
 		return err
 	}
-	ids, err := ops.Tenants(ctx)
-	if err != nil {
-		return err
+	if tenant == 0 {
+		return fmt.Errorf("organisation domain not found")
 	}
-	tenant, err := demoTenant(ctx, directory, ids, host)
-	if err != nil {
-		return err
-	}
-	scoped, release, err := ops.EnterTenant(ctx, tenant)
+	scoped, release, err := tenants.Enter(ctx, tenant)
 	if err != nil {
 		return err
 	}
@@ -190,27 +186,10 @@ func demoBinding[T any](app foundation.Application, key string) (service T, err 
 	return service, nil
 }
 
-func demoTenant(ctx context.Context, directory contracts.TenantDirectory, ids []uint, host string) (uint, error) {
-	var selected uint
-	for start := 0; start < len(ids); start += 100 {
-		end := min(start+100, len(ids))
-		rows, err := directory.Tenants(ctx, ids[start:end])
-		if err != nil {
-			return 0, err
-		}
-		for id, row := range rows {
-			for _, domain := range row.Domains {
-				if strings.EqualFold(domain, host) {
-					if row.Status != "active" || selected != 0 && selected != id {
-						return 0, fmt.Errorf("organisation unavailable or ambiguous")
-					}
-					selected = id
-				}
-			}
-		}
-	}
-	if selected == 0 {
-		return 0, fmt.Errorf("organisation domain not found")
-	}
-	return selected, nil
-}
+// hostRequest is a security.Request for a host and nothing else.
+type hostRequest string
+
+func (h hostRequest) Host() string        { return string(h) }
+func (hostRequest) Header(string) string  { return "" }
+func (hostRequest) Cookie(string) string  { return "" }
+func (hostRequest) Session(string) string { return "" }

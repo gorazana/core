@@ -58,7 +58,7 @@ npm ci && npm run types && npm run build
 go run . artisan migrate
 go run . artisan modules:apply
 go run . artisan db:seed
-go run . artisan tenant:migrate --all
+go run . artisan migrate:scoped
 ```
 
 ## Options
@@ -190,7 +190,7 @@ review.
    | Apply module lifecycle and installation catalogue | `go run . artisan modules:apply` |
    | Seed permissions, roles and the administrator | `go run . artisan db:seed` |
    | Remove the seed credentials | clears `AUTH_SEED_EMAIL` and `AUTH_SEED_PASSWORD` in `.env` |
-   | Migrate tenant stores | `go run . artisan tenant:migrate --all` |
+   | Migrate tenant stores | `go run . artisan migrate:scoped` |
    | Create the first tenant | `go run . artisan tenant:create --name=… --slug=… --domain=… --owner-email=<admin e-mail>` (if chosen) |
 
    With `--demo` and a first organisation, the wizard runs
@@ -538,7 +538,7 @@ as a backstop, the apply step) before anything is written:
   AUTH_SEED_PASSWORD .................................................... ••••
   Would run, in order:
   Run landlord migrations ........................... go run . artisan migrate
-  Migrate tenant stores ................ go run . artisan tenant:migrate --all
+  Migrate tenant stores ................ go run . artisan migrate:scoped
   ✓ Dry run complete. Nothing was written to disk or to a database.
 ```
 

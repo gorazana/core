@@ -5,8 +5,8 @@ package repositories
 import (
 	"context"
 
-	{{if .Plain}}contractsorm "github.com/goravel/framework/contracts/database/orm"{{else}}coredatabase "{{.CorePath}}/database"{{end}}
-	"{{.CorePath}}/facades"
+	{{if .Plain}}contractsorm "github.com/goravel/framework/contracts/database/orm"
+	"{{.CorePath}}/facades"{{else}}coredatabase "{{.CorePath}}/database"{{end}}
 	modulecontracts "{{.Package}}/contracts"
 	"{{.Package}}/database/entities"
 	"{{.Package}}/database/mappers"
@@ -18,12 +18,12 @@ type Items struct{}
 var _ modulecontracts.Repository = Items{}
 
 func (r Items) List(ctx context.Context) ([]domain.Item, error) {
-	{{if .Plain}}t := facades.Orm().WithContext(ctx).Query(){{else}}t, err := facades.TenantDB(ctx)
+	{{if .Plain}}t := facades.Orm().WithContext(ctx).Query(){{else}}t, err := coredatabase.Scoped(ctx)
 	if err != nil {
 		return nil, err
 	}{{end}}
 	var rows []entities.{{.Title}}Item
-	if err := t.Model(&entities.{{.Title}}Item{}).Order("id").Find(&rows); err != nil {
+	if err := {{if .Plain}}t{{else}}t.Query(){{end}}.Model(&entities.{{.Title}}Item{}).Order("id").Find(&rows); err != nil {
 		return nil, err
 	}
 	items := make([]domain.Item, 0, len(rows))
@@ -38,16 +38,16 @@ func (r Items) Save(ctx context.Context, item domain.Item) error {
 	if err := item.Validate(); err != nil {
 		return err
 	}
-	{{if .Plain}}t := facades.Orm().WithContext(ctx){{else}}t, err := facades.TenantDB(ctx)
+	{{if .Plain}}t := facades.Orm().WithContext(ctx){{else}}t, err := coredatabase.Scoped(ctx)
 	if err != nil {
 		return err
 	}{{end}}
-	return t.Transaction(func(tx {{if .Plain}}contractsorm.Query{{else}}coredatabase.TenantDB{{end}}) error {
-		res, err := tx.Model(&entities.{{.Title}}Item{}).Where("id = ?", item.ID).Update("name", item.Name)
+	return t.Transaction(func(tx {{if .Plain}}contractsorm.Query{{else}}coredatabase.Tx{{end}}) error {
+		res, err := {{if .Plain}}tx{{else}}tx.Query(){{end}}.Model(&entities.{{.Title}}Item{}).Where("id = ?", item.ID).Update("name", item.Name)
 		if err != nil || res.RowsAffected > 0 {
 			return err
 		}
-		row := mappers.ItemToEntity({{if not .Plain}}tx.TenantID, {{end}}item)
+		row := mappers.ItemToEntity({{if not .Plain}}tx.Tenant(), {{end}}item)
 		return tx.Create(&row)
 	})
 }

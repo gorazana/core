@@ -653,7 +653,7 @@ func TestInstalledModuleKeepsNoRetiredRecordAndIsToldWhatFollows(t *testing.T) {
 	if slices.Contains(w.log, "retire old") {
 		t.Fatal("an installed module has no retired record to remove")
 	}
-	if !strings.Contains(out, "module:purge old (installed)") || !strings.Contains(out, "still installed") || !strings.Contains(out, "tenant:migrate --all") {
+	if !strings.Contains(out, "module:purge old (installed)") || !strings.Contains(out, "still installed") || !strings.Contains(out, "migrate:scoped") {
 		t.Fatalf("the operator was not told what follows:\n%s", out)
 	}
 }

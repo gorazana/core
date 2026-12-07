@@ -13,7 +13,7 @@
 # tenancy/console/migrate.go, tenancy/usecases/migrate.go
 # tenancy/database/storage/manager.go
 #
-# tenant:migrate --all includes the shared store before any tenant is created.
+# migrate:scoped includes the shared store before any tenant is created.
 # The Items scaffold declares inventory_items(tenant_id, id, name), a composite
 # (tenant_id, id) primary key, and 00000000000000_create_inventory_items.
 set -Eeuo pipefail
@@ -276,7 +276,7 @@ check_selection
 run_logged "$app_dir" "lint the installed frontend" installed-lint npm run lint
 run_logged "$app_dir" "build the installed frontend" installed-build npm run build
 run_logged "$app_dir" "apply the real shared-store tenant migrations" tenant-migrate \
-  go run . artisan tenant:migrate --all
+  go run . artisan migrate:scoped
 
 current_phase="insert and snapshot a retained inventory record"
 python3 - "$app_dir/storage/database.sqlite" "$verification_root/retained-data.json" <<'PY'
@@ -339,7 +339,7 @@ PY
 # Boot and run tenancy again while inventory is absent. This catches an invalid
 # retired registry even when removal itself leaves SQLite bytes untouched.
 run_logged "$app_dir" "migrate with inventory retired" retired-tenant-migrate \
-  go run . artisan tenant:migrate --all
+  go run . artisan migrate:scoped
 check_retained_data
 run_logged "$app_dir" "lint after inventory removal" removed-lint npm run lint
 
@@ -350,7 +350,7 @@ run_logged "$app_dir" "restore the generated package's local source mapping" inv
 run_logged "$app_dir" "re-add inventory" re-add "$gorazana_bin" add "$inventory_module@v0.1.0" --group records
 check_selection
 run_logged "$app_dir" "migrate after inventory reactivation" reactivated-tenant-migrate \
-  go run . artisan tenant:migrate --all
+  go run . artisan migrate:scoped
 check_retained_data
 run_logged "$app_dir" "lint the reactivated frontend" reactivated-lint npm run lint
 run_logged "$app_dir" "build the reactivated frontend" reactivated-build npm run build

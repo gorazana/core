@@ -9,6 +9,7 @@ import (
  "github.com/goravel/framework/contracts/route"
  corecontracts "{{.CorePath}}/contracts"
  "{{.CorePath}}/contracts/security"
+ {{if not .Plain}}"{{.CorePath}}/contracts/tenancy"{{end}}
  coredatabase "{{.CorePath}}/database"
  "{{.CorePath}}/http/pipeline"
  "{{.CorePath}}/i18n"
@@ -34,7 +35,7 @@ type {{.Title}}Provider struct {
 func (*{{.Title}}Provider) Relationship() binding.Relationship {
  return binding.Relationship{
   Bindings: []string{ControllerBinding},
-  Dependencies: []string{binding.Route, binding.Gate, binding.Log, {{if .Plain}}binding.Orm, binding.Schema,{{else}}corecontracts.TenantDatabaseProviderBinding, corecontracts.TenantOperationsBinding,{{end}}security.IdentityBinding, security.PermissionsBinding, corecontracts.WorkspaceRegistryBinding},
+  Dependencies: []string{binding.Route, binding.Gate, binding.Log, {{if .Plain}}binding.Orm, binding.Schema,{{else}}tenancy.StoresBinding, tenancy.TenantsBinding,{{end}}security.IdentityBinding, security.PermissionsBinding, corecontracts.WorkspaceRegistryBinding},
  }
 }
 

@@ -251,7 +251,7 @@ func recoverHeld(root string, force bool) ([]string, error) {
 			note += " " + kept + "."
 		}
 		if len(j.Purged) > 0 {
-			note += " The data of " + strings.Join(j.Purged, ", ") + " was already purged and stays deleted: run migrate and tenant:migrate --all to recreate their empty tables, or remove them again."
+			note += " The data of " + strings.Join(j.Purged, ", ") + " was already purged and stays deleted: run migrate and migrate:scoped to recreate their empty tables, or remove them again."
 		}
 		if j.Purging != "" {
 			note += " The purge of " + j.Purging + " was running: its data may be partly deleted. Run module:purge " + j.Purging + " --apply again to finish it, or restore it from the snapshot the purge took."

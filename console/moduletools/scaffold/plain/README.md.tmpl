@@ -65,7 +65,7 @@ Then:
 
 ```bash
 npm run types                         # page props and route helpers
-go run . artisan tenant:migrate --all # create {{.Name}}_items and install the permissions in every tenant
+go run . artisan migrate:scoped # create {{.Name}}_items and install the permissions in every tenant
 ```
 
 {{end}}Sign in on a tenant host and open `/{{.Name}}`. The platform host returns 404.
@@ -78,7 +78,7 @@ go run . artisan tenant:migrate --all # create {{.Name}}_items and install the p
   `{{.Name}}.items.edit` on `Save` through a `usecases.Actor`.
 - **Persistence**: the `{{.Title}}Item` entity (`database/entities`, with
   `TableName()`) maps to the domain in `database/mappers`. The repository opens
-  Goravel's ORM per call with `facades.TenantDB(ctx)`, so every query is
+  Goravel's ORM per call with `database.Scoped(ctx)`, so every query is
   limited to the tenant in scope. The caller keeps the operation lock. Never use
   `facades.Orm()` for tenant data and never change the default connection.
 - **Table**: `{{.Name}}_items` (`tenant_id`, `id`, `name`) with the composite

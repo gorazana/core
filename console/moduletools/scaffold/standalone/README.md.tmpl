@@ -28,7 +28,7 @@ On Windows, Developer Mode enables directory symlinks without elevation. The CLI
 | `usecases/` | Application behavior and explicit permission checks |
 | `database/entities/` | ORM persistence records |
 | `database/mappers/` | Domain ↔ persistence conversion |
-| `database/repositories/` | Implements persistence ports {{if .Plain}}through the ordinary ORM{{else}}through core TenantDB with a trusted scope{{end}} |
+| `database/repositories/` | Implements persistence ports {{if .Plain}}through the ordinary ORM{{else}}through core database.Scoped with a trusted scope{{end}} |
 | `database/migrations/{{if not .Plain}}tenant/{{end}}` | {{if .Plain}}Application table migrations{{else}}Scoped table migrations with explicit columns and primary keys{{end}} |
 | `http/controllers/`, `http/props/` | HTTP boundary and concrete page DTOs |
 | `providers/`, `module.go` | Container bindings, typed extension contributions and a passive embedded descriptor |

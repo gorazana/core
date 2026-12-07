@@ -2,7 +2,8 @@
 package mappers
 
 import (
-	{{if not .Plain}}coredatabase "{{.CorePath}}/database"{{end}}
+	{{if not .Plain}}coredatabase "{{.CorePath}}/database"
+	"{{.CorePath}}/kernel/scope"{{end}}
 	"{{.Package}}/database/entities"
 	"{{.Package}}/domain"
 )
@@ -11,6 +12,6 @@ func ItemToDomain(e entities.{{.Title}}Item) domain.Item {
 	return domain.Item{ID: e.ID, Name: e.Name}
 }
 
-func ItemToEntity({{if not .Plain}}tenantID uint, {{end}}item domain.Item) entities.{{.Title}}Item {
-	return entities.{{.Title}}Item{ {{if not .Plain}}TenantColumn: coredatabase.TenantColumn{TenantID: tenantID},{{end}} ID: item.ID, Name: item.Name}
+func ItemToEntity({{if not .Plain}}tenantID scope.TenantID, {{end}}item domain.Item) entities.{{.Title}}Item {
+	return entities.{{.Title}}Item{ {{if not .Plain}}Owned: coredatabase.Owned{TenantID: tenantID},{{end}} ID: item.ID, Name: item.Name}
 }

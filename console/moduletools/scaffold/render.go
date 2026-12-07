@@ -16,6 +16,7 @@ import (
 
 	corecontracts "github.com/gorazana/core/contracts"
 	"github.com/gorazana/core/contracts/security"
+	"github.com/gorazana/core/contracts/tenancy"
 	"github.com/gorazana/core/kernel/errs"
 	"github.com/gorazana/core/module"
 	"github.com/gorazana/core/module/manifest"
@@ -245,7 +246,7 @@ func renderManifest(data Data, files map[string][]byte, standalone bool) ([]byte
 	summary := "Application-owned items."
 	if !data.Plain {
 		summary = "Tenant-owned items."
-		capabilities = append(capabilities, corecontracts.TenantDatabaseProviderBinding, corecontracts.TenantOperationsBinding)
+		capabilities = append(capabilities, tenancy.StoresBinding, tenancy.TenantsBinding)
 	}
 	slices.Sort(capabilities)
 	m := manifest.Manifest{
