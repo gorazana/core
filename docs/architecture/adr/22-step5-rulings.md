@@ -1140,6 +1140,8 @@ At run time:
 - **Tenant routes.** A request is given the fixed tenant scope when the registry's owner of its route (`(*Registry).RouteOwner`, the reader the HTTP pipeline uses) is in `TenantPackages`. No path prefix is stored or inferred. An unknown owner is not scoped; core's own fail-closed answer for an unowned route stays.
 - **Checks.** `Configure` validates `Config` (supported, unrepeated capabilities; valid keys by `manifest.CheckKey`; `TenantPackages ⊆ Packages`) and the existing marker and environment conditions, and returns an error; nothing registers when it fails. The production refusal is unchanged.
 
+**Amended in step 15 (ADR-23 R60.10):** `TenantPackages` is deleted; `Config` is `{Capabilities, Packages}` and every bench route runs in core's single tenant.
+
 Tests (C4): existing grant, prune and production-refusal assertions stay. Added: `Module(c)` in a directory without marker or file neither panics nor reads the file system, and the error appears at `Configure`; a permission declared by a module outside `Packages`, and one declared by core, are not granted; installing more definitions adds no grant; a route of a `TenantPackages` module gets the scope and a route of another module does not; the bench's projection for a fixture with two real packages produces the three sorted lists and no JSON file.
 
 ### R29.2 Existing physical table names (PR #54 comment 7388359090) — C4, B5 for companion baselines
