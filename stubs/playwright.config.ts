@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { defineConfig, devices } from '@playwright/test'
 import { moduleDirectories, projectRoot } from './scripts/module-discovery.mjs'
+import { browserSessions, sessionProjects } from './scripts/browser-sessions.mjs'
 
 // STARTER_E2E_PORT runs the browser server on another port (default 4173),
 // so several checkouts can run their suites side by side.
@@ -21,6 +22,12 @@ const moduleServers = modules.map((directory) => `${directory}/tests/browser`)
   .filter((directory) => existsSync(join(projectRoot, directory, 'server_test.go')))
 if (moduleServers.length > 1) throw new Error(`Multiple Playwright server fixtures: ${moduleServers.join(', ')}`)
 const server = moduleServers[0] ?? 'tests/browser'
+// ADR-23 R59.6: the session mode is fixed here, from the installed modules.
+// open: no identity provider; provider: its tests/e2e/sessions.setup.ts signs
+// the fixture accounts in once per run; anonymous: @actor specs are left out.
+const sessions = browserSessions()
+process.env.STARTER_E2E_SESSIONS = sessions.mode
+const chromium = { ...devices['Desktop Chrome'], viewport: { width: 1366, height: 900 }, launchOptions: { executablePath } }
 
 export default defineConfig({
   testDir: '.',
@@ -35,16 +42,12 @@ export default defineConfig({
     screenshot: 'only-on-failure',
     launchOptions: { executablePath },
   },
-  projects: [
+  projects: sessionProjects(sessions, [
     {
       name: 'chromium',
       testDir: './tests/e2e',
       testIgnore: ['audit/**', 'integration/**'],
-      use: {
-        ...devices['Desktop Chrome'],
-        viewport: { width: 1366, height: 900 },
-        launchOptions: { executablePath },
-      },
+      use: chromium,
     },
     // Module smoke specs, cross-module scenarios and the page crawl run in
     // the same four combinations of viewport and colour scheme.
@@ -58,10 +61,11 @@ export default defineConfig({
         use: { ...devices['Desktop Chrome'], viewport, colorScheme, launchOptions: { executablePath } },
       })),
     ),
-  ],
+  ], { viewport: chromium.viewport, colorScheme: 'light', launchOptions: { executablePath } }),
   webServer: {
     command: `go test ./${server} -run ^TestBrowserServer$ -count=1 -timeout=0`,
-    url: `http://127.0.0.1:${port}/login`,
+    // Playwright treats 2xx, 3xx and 401-403 as ready.
+    url: `http://127.0.0.1:${port}/`,
     reuseExistingServer: false,
     timeout: 180_000,
     env: {

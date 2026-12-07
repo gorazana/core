@@ -19,6 +19,7 @@ import (
 
 	"github.com/gorazana/core/console/moduletools/catalogue"
 	"github.com/gorazana/core/internal/appui"
+	"github.com/gorazana/core/internal/browserpackages"
 	"github.com/gorazana/core/internal/clioutput"
 	"github.com/gorazana/core/internal/goenv"
 	"github.com/gorazana/core/internal/packagemanager"
@@ -496,7 +497,7 @@ func (m *manager) change(action func(*workspace, *transaction) (bool, error)) (e
 			err = fmt.Errorf("%w; source changes restored", err)
 		}
 	}()
-	for _, relative := range append([]string{"go.mod", "go.sum", "bootstrap/modules.go", "bootstrap/retired.go", "modules.lock.json",
+	for _, relative := range append([]string{"go.mod", "go.sum", "bootstrap/modules.go", "bootstrap/retired.go", "modules.lock.json", browserpackages.Path,
 		packageownership.Path, "core/resources", "public/build", "gorazana.ui.lock.json", "ui/generated", "internal/uiassets/wire"}, generatedPackagePaths()...) {
 		if err := tx.Watch(relative); err != nil {
 			return err
@@ -671,7 +672,15 @@ func (m *manager) verifyApplication(core goModule, packages map[string]Package) 
 			return err
 		}
 	}
-	return m.command("Verifying Go application", "go", "build", "-o", os.DevNull, ".")
+	if err := m.command("Verifying Go application", "go", "build", "-o", os.DevNull, "."); err != nil {
+		return err
+	}
+	// The generated browser package list must compile against each
+	// package's testing/browsertest (ADR-23 R59.6).
+	if !browserpackages.Applies(m.root) {
+		return nil
+	}
+	return m.command("Verifying browser test packages", "go", "vet", "./tests/browser")
 }
 func (w *workspace) writeMetadata() error {
 	if err := w.lock.Validate(); err != nil {
@@ -690,7 +699,53 @@ func (w *workspace) writeMetadata() error {
 	if err := writeJSON(w.root, "modules.lock.json", w.lock); err != nil {
 		return err
 	}
+	if err := writeBrowserPackages(w.root, w.composition, w.packages); err != nil {
+		return err
+	}
 	return writeJSON(w.root, packageownership.Path, w.state)
+}
+
+// writeBrowserPackages rewrites tests/browser/packages_test.go from the
+// composition order (ADR-23 R59.6): every package whose source has
+// testing/browsertest, the security.identity provider last.
+func writeBrowserPackages(root string, composition []byte, packages map[string]Package) error {
+	if !browserpackages.Applies(root) {
+		return nil
+	}
+	if len(packages) == 0 {
+		return browserpackages.Write(root, nil)
+	}
+	activations, err := ReadComposition(composition)
+	if err != nil {
+		return err
+	}
+	byPath := map[string]string{}
+	for key, pkg := range packages {
+		byPath[pkg.ModulePath] = key
+	}
+	ordered := []browserpackages.Package{}
+	seen := map[string]bool{}
+	add := func(key string) {
+		pkg := packages[key]
+		seen[key] = true
+		identity := slices.ContainsFunc(pkg.Manifest.Provides, func(c manifest.Capability) bool { return c.Capability == browserpackages.IdentityCapability })
+		ordered = append(ordered, browserpackages.Package{Key: key, ModulePath: pkg.ModulePath, Dir: pkg.Dir, Identity: identity})
+	}
+	for _, activation := range activations {
+		if key, ok := byPath[activation.ImportPath]; ok && !seen[key] {
+			add(key)
+		}
+	}
+	for _, key := range sortedPackageKeys(packages) {
+		if !seen[key] {
+			add(key)
+		}
+	}
+	entries, err := browserpackages.Entries(ordered)
+	if err != nil {
+		return err
+	}
+	return browserpackages.Write(root, entries)
 }
 func (w *workspace) recordPublication() error {
 	for key, record := range w.state.Packages {

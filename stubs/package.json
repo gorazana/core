@@ -24,7 +24,8 @@
     "audit:triage": "node scripts/audit-triage.mjs",
     "modules:verify": "sh scripts/test-module-discovery.sh",
     "n25:audit": "node scripts/n25-page-audit.mjs --write",
-    "n25:test": "node --test scripts/n25-rules.test.mjs"
+    "n25:test": "node --test scripts/n25-rules.test.mjs",
+    "sessions:test": "node --test scripts/browser-sessions.test.mjs"
   },
   "dependencies": {
     "@inertiajs/react": "^3.3.1",

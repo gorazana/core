@@ -42,7 +42,7 @@ const lane = file => file.startsWith('catalogue/') && ['collaboration','content'
 const categories = {
   header:['PageHeader','DataHead','PanelHeader','DrawerSectionHeader','Breadcrumbs','Tabs'],
   lists:['DataTable','EditableDataTable','StaticDataTable','RecordList','DataToolbar','ToolbarGroup','ToolbarForm','FilterMenu','SearchField','Pagination','RowMenu','BulkBar','BulkActionMenu','RecordCellTitle','RecordMeta','HierarchyChart','HierarchyCard'],
-  forms:['Field','PasswordField','ChoiceInput','SwitchRow','FormStack','PanelForm','FormRow','FormActions','Select','Checkbox','Textarea','DateTimeField','FileInput','SearchPicker','RecordPicker','ManagedChoice','FormRenderer','RegionalFields','Wizard','Stepper','Button'],
+  forms:['Field','ChoiceInput','SwitchRow','FormStack','PanelForm','FormRow','FormActions','Select','Checkbox','Textarea','DateTimeField','FileInput','SearchPicker','RecordPicker','ManagedChoice','FormRenderer','RegionalFields','Wizard','Stepper','Button'],
   dialogs:['Drawer','DrawerSection','DrawerActions','Modal','ConfirmDialog','ConfirmProvider','useConfirm'],
   notices:['EmptyState','Callout','FormFeedback','InlineFeedback','AuthFeedback','Highlight','Skeleton','Toaster','Status','Badge','OneTimeSecret'],
   cards:['Stat','DescriptionList','HierarchyCard','Card','Panel','PanelText','RecordPanel','PreviewWorkspace'],

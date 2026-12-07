@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/gorazana/core/internal/appui"
+	"github.com/gorazana/core/internal/browserpackages"
 	"github.com/gorazana/core/internal/packageownership"
 )
 
@@ -55,7 +56,7 @@ func outsideReferences(root string, packages map[string]Package, state packageow
 		if entry.Type()&os.ModeSymlink != 0 {
 			return nil
 		}
-		if relative == "bootstrap/modules.go" || strings.HasSuffix(relative, ".generated.ts") || entry.Name() == "generated.ts" {
+		if relative == "bootstrap/modules.go" || relative == browserpackages.Path || strings.HasSuffix(relative, ".generated.ts") || entry.Name() == "generated.ts" {
 			return nil
 		}
 		if relative == "tools/loadtest/catalogue/modules.generated.go" {

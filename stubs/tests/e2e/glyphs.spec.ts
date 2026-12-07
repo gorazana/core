@@ -5,11 +5,10 @@ import { test, expect } from './fixtures'
 // text colour. The artwork is embedded as data: URIs (scripts/glyphs.mjs and
 // the mask-inlining rule in vite.config.ts), so with every SVG response held
 // back, every glyph is already masked and no mask is requested at all.
-// It reuses the run's signed-in operator session (fixtures): another
-// sign-in here pushed the operator over five sign-ins a minute, so the next
-// project's session fixture was refused (R3-BATCH).
+// It uses the run's operator page (fixtures), which needs an identity
+// provider's session or open mode (@actor, ADR-23 R59.6).
 
-test('glyphs are masked from the first paint and never wait on a mask request', async ({ landlord: page }) => {
+test('glyphs are masked from the first paint and never wait on a mask request @actor', async ({ landlord: page }) => {
   const problems: string[] = []
   await page.addInitScript(() => {
     document.addEventListener('securitypolicyviolation', (event) => {
@@ -27,7 +26,7 @@ test('glyphs are masked from the first paint and never wait on a mask request', 
     await route.continue()
   })
 
-  for (const path of ['/dashboard', '/apps', '/account']) {
+  for (const path of ['/dashboard', '/apps', '/workspace/settings']) {
     svg.length = 0
     await page.goto(path, { waitUntil: 'domcontentloaded' })
     await expect(page.locator('main').first()).toBeVisible()

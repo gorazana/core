@@ -46,16 +46,18 @@ docker run -d --name "$container" -v "$volume:/www/storage" \
   -e APP_KEY=0123456789abcdef0123456789abcdef \
   -e TENANT_LANDLORD_DOMAINS=127.0.0.1,localhost "$image" >/dev/null
 attempt=0
-until curl --fail --silent http://127.0.0.1:43173/login | grep -q 'data-page="app"'; do
+# A missing page renders in the application shell whatever identity package
+# is installed (or none), so it is the provider-neutral probe.
+until curl --silent http://127.0.0.1:43173/no-such-page | grep -q 'data-page="app"'; do
   attempt=$((attempt + 1))
   if [ "$attempt" -ge 30 ]; then docker logs "$container"; exit 1; fi
   sleep 1
 done
 # The page links its compiled script; the asset must be served without a session.
-script=$(curl --fail --silent http://127.0.0.1:43173/login | grep -o '/build/assets/app-[A-Za-z0-9_-]*\.js' | head -n 1)
+script=$(curl --silent http://127.0.0.1:43173/no-such-page | grep -o '/build/assets/app-[A-Za-z0-9_-]*\.js' | head -n 1)
 test -n "$script"
 curl --fail --silent --dump-header - --output /dev/null "http://127.0.0.1:43173$script" > /tmp/starter-smoke-headers.$$
 ! grep -qi '^set-cookie:' /tmp/starter-smoke-headers.$$
 grep -qi '^content-security-policy:' /tmp/starter-smoke-headers.$$
 rm -f /tmp/starter-smoke-headers.$$
-echo 'Non-root production image, static assets and native login smoke passed.'
+echo 'Non-root production image and static assets smoke passed.'

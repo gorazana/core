@@ -15,6 +15,8 @@ import (
 	"github.com/gorazana/core/facades"
 	"github.com/gorazana/core/http/featuretest"
 	"github.com/gorazana/core/module"
+
+	"example.test/uiapp/bootstrap"
 )
 
 type observedRunner struct {
@@ -55,7 +57,7 @@ func TestRegistryRunnerProcess(t *testing.T) {
 		facades.Config().Add("app.disabled_runners", []string{"fixture:*", "goravel:schedule"})
 	}
 	checked := false
-	app := fixture(t, func(builder foundation.ApplicationBuilder) foundation.ApplicationBuilder {
+	app := featuretest.BrowserFixture(t, bootstrap.Setup, func(builder foundation.ApplicationBuilder) foundation.ApplicationBuilder {
 		return builder.WithRunners(func() []foundation.Runner {
 			return []foundation.Runner{observedRunner{checked: &checked, app: facades.App()}}
 		})

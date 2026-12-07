@@ -87,8 +87,33 @@ func BrowserFixture(t *testing.T, setup func() foundation.ApplicationBuilder, co
 	return app
 }
 
-// BrowserTenantHost and BrowserOwnerEmail name the synthetic tenant the
-// browser stub creates through tenancy's routes (example.test only).
+// BrowserPackage is one installed package's browser test support, as listed in
+// the generated tests/browser/packages_test.go.
+type BrowserPackage struct {
+	Key       string
+	Configure func(foundation.ApplicationBuilder) foundation.ApplicationBuilder
+	Seed      func(*testing.T, foundation.Application)
+}
+
+// SeedBrowser runs each package's Seed in list order and fails the test on the
+// first failure. The generated list puts the package that provides
+// security.identity last, because it signs in accounts that other packages'
+// seeds created (ADR-23 R59.6).
+func SeedBrowser(t *testing.T, app foundation.Application, packages []BrowserPackage) {
+	t.Helper()
+	for _, pkg := range packages {
+		if pkg.Seed == nil {
+			continue
+		}
+		pkg.Seed(t, app)
+		if t.Failed() {
+			t.Fatalf("browser seed of %s failed", pkg.Key)
+		}
+	}
+}
+
+// BrowserTenantHost and BrowserOwnerEmail name the synthetic tenant that
+// tenancy's browser seed creates (example.test only).
 const (
 	BrowserTenantHost = "acme.example.test"
 	BrowserOwnerEmail = "owner@example.test"

@@ -17,7 +17,6 @@ import (
 
 func checkModuleRegistryBootAndMigrationLifecycle(t *testing.T, app foundation.Application) {
 	hasTenancy := featuretest.ModuleInstalled(app, "tenancy")
-	hasDefender := featuretest.ModuleInstalled(app, "access")
 	registry, err := module.Of(app)
 	if err != nil {
 		t.Fatal(err)
@@ -30,22 +29,19 @@ func checkModuleRegistryBootAndMigrationLifecycle(t *testing.T, app foundation.A
 		t.Fatal("infrastructure not first")
 	}
 	seen := map[string]bool{}
-	userAt, workspaceAt := -1, -1
+	workspaceAt := -1
 	for i, m := range registered {
 		if seen[m.Signature()] {
 			t.Fatal("duplicate migration")
 		}
 		seen[m.Signature()] = true
-		if strings.Contains(m.Signature(), "create_access_users") {
-			userAt = i
-		}
 		if strings.Contains(m.Signature(), "workspace_preferences") {
 			workspaceAt = i
 		}
 	}
-	// Core owns workspace state and no longer requires identity tables (Step 5).
-	if workspaceAt < 0 || hasDefender && (userAt < 0 || workspaceAt >= userAt) {
-		t.Fatal("workspace must be registered by Core before companion identity migrations")
+	// Core owns workspace state and requires no identity tables (Step 5).
+	if workspaceAt < 0 {
+		t.Fatal("workspace must be registered by Core")
 	}
 	for _, table := range []string{"workspace_pins", "workspace_visits", "workspace_settings"} {
 		keys, err := app.MakeSchema().GetForeignKeys(table)
@@ -69,25 +65,12 @@ func checkModuleRegistryBootAndMigrationLifecycle(t *testing.T, app foundation.A
 			t.Fatalf("obsolete catalogue seeder registered: %s", obsolete)
 		}
 	}
-	if hasDefender {
-		roleAt := slices.Index(names, "AccessRoleSeeder")
-		userAt := slices.Index(names, "AccessUserSeeder")
-		databaseAt := slices.Index(names, "AccessDatabaseSeeder")
-		if roleAt < 0 || userAt <= roleAt || databaseAt < 0 {
-			t.Fatalf("missing or misordered Defender seeders: %v", names)
-		}
-	}
 	actual := app.MakeSeeder().GetSeeders()
 	if len(actual) != len(seeders) {
 		t.Fatalf("registered seeders %d != %d", len(actual), len(seeders))
 	}
+	// Package-specific routes are checked by each package's own tests.
 	paths := []string{"/", "/__missing_module_route__"}
-	if hasDefender {
-		paths = append(paths, "/login", "/admin/users")
-	}
-	if hasTenancy {
-		paths = append(paths, "/admin/tenants")
-	}
 	for _, path := range paths {
 		res, err := app.MakeRoute().Test(httptest.NewRequest(http.MethodGet, "http://127.0.0.1"+path, nil))
 		if err != nil {
@@ -109,15 +92,6 @@ func checkModuleRegistryBootAndMigrationLifecycle(t *testing.T, app foundation.A
 		}
 	}
 	routeKeys := []string{"GET /"}
-	if hasDefender {
-		routeKeys = append(routeKeys, "GET /login", "GET /admin/users", "GET /dashboard")
-	}
-	if hasTenancy {
-		routeKeys = append(routeKeys, "GET /admin/tenants")
-	}
-	if featuretest.ModuleInstalled(app, "documentation") {
-		routeKeys = append(routeKeys, "GET /documentation/templates")
-	}
 	for _, key := range routeKeys {
 		if routeCount[key] != 1 {
 			t.Errorf("route %s registered %d times", key, routeCount[key])
@@ -150,7 +124,7 @@ func checkModuleRegistryBootAndMigrationLifecycle(t *testing.T, app foundation.A
 		t.Fatal(err)
 	}
 	// Artisan logs some migration errors without returning them: inspect state too.
-	if app.MakeSchema().HasTable("users") || app.MakeSchema().HasTable("workspace_pins") {
+	if app.MakeSchema().HasTable("workspace_pins") {
 		t.Fatal("rollback left dependent tables")
 	}
 	if err := app.MakeArtisan().Call("migrate"); err != nil {
@@ -160,11 +134,6 @@ func checkModuleRegistryBootAndMigrationLifecycle(t *testing.T, app foundation.A
 		t.Fatal("remigrate missing workspace")
 	}
 	indexes := map[string][]string{}
-	if hasDefender {
-		indexes["role_user"] = []string{"user_id"}
-		indexes["permission_user"] = []string{"user_id"}
-		indexes["permission_role"] = []string{"role_id"}
-	}
 	if hasTenancy {
 		indexes["tenant_domains"] = []string{"tenant_id"}
 		indexes["tenant_landlord_access"] = []string{"user_id"}
@@ -173,8 +142,8 @@ func checkModuleRegistryBootAndMigrationLifecycle(t *testing.T, app foundation.A
 	if err := app.MakeArtisan().Call("migrate:fresh"); err != nil {
 		t.Fatal(err)
 	}
-	if hasDefender && !app.MakeSchema().HasTable("users") {
-		t.Fatal("fresh missing identity")
+	if !app.MakeSchema().HasTable("workspace_pins") {
+		t.Fatal("fresh missing workspace")
 	}
 }
 
@@ -227,14 +196,7 @@ func checkTenantRegistryForeignKeyOrder(t *testing.T, app foundation.Application
 			seen[table] = true
 		}
 	}
-	if featuretest.ModuleInstalled(app, "access") && foreignKeys == 0 {
-		t.Fatal("no foreign key metadata inspected")
-	}
-	if featuretest.ModuleInstalled(app, "access") {
-		requireIndexes(t, app, map[string][]string{
-			"member_role_user": {"tenant_id", "user_id"}, "member_permission_user": {"tenant_id", "user_id"}, "member_permission_role": {"tenant_id", "role_id"},
-		})
-	}
+	_ = foreignKeys
 	copied := coredatabase.ScopedMigrations.All(registry)
 	if len(copied) != len(migrations) {
 		t.Fatal("registry changed")

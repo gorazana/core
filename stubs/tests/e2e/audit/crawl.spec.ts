@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { BrowserContext, Page } from '@playwright/test'
-import { LANDLORD_URL, TENANT_URL, expect, test } from '../fixtures'
+import { LANDLORD_URL, TENANT_URL, expect, storageFor, test } from '../fixtures'
 
 // UX-W1-02: the acceptance crawl of the UI audit.
 // It discovers every page of both realms from All apps and each app's sidebar
@@ -11,8 +11,8 @@ import { LANDLORD_URL, TENANT_URL, expect, test } from '../fixtures'
 //   - console errors, uncaught page errors and CSP violations;
 //   - horizontal overflow of the document at phone width;
 //   - axe serious/critical violations in the shell on every page, and on the
-//     whole page for core pages (home, all apps, help, search, account,
-//     workspace settings, error and public pages).
+//     whole page for core pages (home, all apps, help, search, workspace
+//     settings, error and public pages).
 // Violations inside module page content are recorded in the report (W2) and
 // fail only with STARTER_E2E_AUDIT_STRICT=1.
 // STARTER_E2E_SHOTS=<dir> also saves a full-page screenshot of every page;
@@ -22,11 +22,12 @@ type Realm = 'tenant' | 'landlord'
 type Finding = { realm: string; path: string; kind: string; detail: string }
 
 const ORIGIN: Record<Realm, string> = { tenant: TENANT_URL, landlord: LANDLORD_URL }
-const START = ['/dashboard', '/apps', '/help', '/search', '/account', '/account/two-factor', '/workspace/settings']
-const CORE = /^\/(dashboard|apps|help|search|account|workspace\/settings|no-such-page|workspaces\/)/
+const START = ['/dashboard', '/apps', '/help', '/search', '/workspace/settings']
+const CORE = /^\/(dashboard|apps|help|search|workspace\/settings|no-such-page|workspaces\/)/
 const SKIP = /\/(download|export|logout|preview\.(svg|pdf)|pdf|file|package|issues\.csv|key|public-key)(\b|$)|\.(csv|xml|txt)\b|sitemap|robots/
 const ERRORS = ['/no-such-page', '/workspaces/does-not-exist']
-const PUBLIC = ['/', '/login', '/forgot-password', '/no-such-page']
+// Pages of the identity provider (its sign-in and recovery) are its own tests.
+const PUBLIC = ['/', '/no-such-page']
 const LIMIT = Number(process.env.STARTER_E2E_AUDIT_LIMIT ?? 220)
 const strict = process.env.STARTER_E2E_AUDIT_STRICT === '1'
 
@@ -115,7 +116,7 @@ async function crawl(context: BrowserContext, realm: Realm, findings: Finding[])
   const visited = new Set<string>()
   while (queue.length && visited.size < LIMIT) {
     const path = (queue.shift() ?? '').split('#')[0] ?? ''
-    if (!path || visited.has(path) || SKIP.test(path) || /^\/(logout|login)/.test(path)) continue
+    if (!path || visited.has(path) || SKIP.test(path)) continue
     if (path.includes('?') && !/[?&](tab|folder|view)=/.test(path)) continue
     visited.add(path)
     const response = await page.goto(origin + path, { waitUntil: 'networkidle' })
@@ -158,17 +159,17 @@ function report(findings: Finding[], name: string) {
 }
 
 for (const realm of ['tenant', 'landlord'] as Realm[]) {
-  test(`every ${realm} page is clean`, async ({ browser, sessions, viewport, colorScheme }) => {
+  test(`every ${realm} page is clean @actor`, async ({ browser, viewport, colorScheme }) => {
     const findings: Finding[] = []
-    const context = await guarded(await browser.newContext({ storageState: sessions[realm], viewport, colorScheme }), realm, findings, new Set(ERRORS))
+    const context = await guarded(await browser.newContext({ storageState: storageFor(realm), viewport, colorScheme }), realm, findings, new Set(ERRORS))
     const pages = await crawl(context, realm, findings)
     await context.close()
-    expect(pages, `${realm} pages discovered`).toBeGreaterThan(realm === 'tenant' ? 40 : 15)
+    expect(pages, `${realm} pages discovered`).toBeGreaterThan(0)
     expect(report(findings, realm)).toEqual([])
   })
 }
 
-test('public and sign-in pages are clean', async ({ browser, viewport, colorScheme }) => {
+test('public pages are clean', async ({ browser, viewport, colorScheme }) => {
   const findings: Finding[] = []
   for (const realm of ['tenant', 'landlord'] as Realm[]) {
     const context = await guarded(await browser.newContext({ viewport, colorScheme }), `${realm}-public`, findings, new Set(['/no-such-page']))

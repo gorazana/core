@@ -76,7 +76,7 @@ async function openNewTask(page: Page, main: Locator) {
   return drawer
 }
 
-test('Shared UI: unsaved drawer edits survive browser Back and Forward until discarded', async ({ tenant }) => {
+test('Shared UI: unsaved drawer edits survive browser Back and Forward until discarded @actor', async ({ tenant }) => {
   test.setTimeout(90_000)
   const draft = unique('Half-written handover')
   const main = await visit(tenant, '/tasks', /^My tasks/)
@@ -195,7 +195,7 @@ test('Shared UI: unsaved drawer edits survive browser Back and Forward until dis
   await expect(main.getByRole('link', { name: draft, exact: true })).toHaveCount(0)
 })
 
-test('Shared UI: a validation toast leaves with the state that raised it', async ({ tenant }) => {
+test('Shared UI: a validation toast leaves with the state that raised it @actor', async ({ tenant }) => {
   test.setTimeout(90_000)
   const name = unique('Toast lifecycle')
   const main = await visit(tenant, '/tasks/projects', /^Projects/)
@@ -256,7 +256,7 @@ test('Shared UI: a validation toast leaves with the state that raised it', async
   await expectNoOverflow(tenant, 'projects after a corrected save')
 })
 
-test('Shared UI: a table wider than its region shows that columns continue sideways', async ({ tenant }) => {
+test('Shared UI: a table wider than its region shows that columns continue sideways @actor', async ({ tenant }) => {
   test.setTimeout(90_000)
   const projectName = unique('Overflow cue')
   const taskTitle = unique('Review the sideways cue')
@@ -371,7 +371,7 @@ test('Shared UI: a table wider than its region shows that columns continue sidew
   await finish()
 })
 
-test('Shared UI: the standard row-menu column stays at the inline end on phones', async ({ tenant }) => {
+test('Shared UI: the standard row-menu column stays at the inline end on phones @actor', async ({ tenant }) => {
   test.setTimeout(90_000)
   // Uses a project the shared account already has (the first page of its
   // project list is bounded, so this scenario creates none).
