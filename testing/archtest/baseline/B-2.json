@@ -25,12 +25,6 @@
   },
   {
     "rule": "B-2",
-    "path": "contracts/api.go",
-    "symbol": "APIPermissionCatalogueBinding",
-    "detail": "foreign binding, permission or route literal: access.api_permission_catalogue"
-  },
-  {
-    "rule": "B-2",
     "path": "http/inertia.go",
     "symbol": "Page",
     "detail": "foreign binding, permission or route literal: access/auth/Login"

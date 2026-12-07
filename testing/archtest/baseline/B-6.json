@@ -103,12 +103,6 @@
   },
   {
     "rule": "B-6",
-    "path": "contracts/numbering.go",
-    "symbol": "path",
-    "detail": "Go source remains at the contracts root"
-  },
-  {
-    "rule": "B-6",
     "path": "contracts/privacy.go",
     "symbol": "path",
     "detail": "Go source remains at the contracts root"
@@ -116,12 +110,6 @@
   {
     "rule": "B-6",
     "path": "contracts/read_sources.go",
-    "symbol": "path",
-    "detail": "Go source remains at the contracts root"
-  },
-  {
-    "rule": "B-6",
-    "path": "contracts/reference.go",
     "symbol": "path",
     "detail": "Go source remains at the contracts root"
   },

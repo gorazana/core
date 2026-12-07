@@ -22,6 +22,7 @@ func Tenant(context.Context) (github.com/gorazana/core/kernel/scope.TenantID, er
 func With(context.Context, github.com/gorazana/core/kernel/scope.Scope) context.Context
 func WithActor(context.Context, github.com/gorazana/core/kernel/scope.Actor) context.Context
 func WithTenant(context.Context, github.com/gorazana/core/kernel/scope.TenantID) context.Context
+method Actor.Account() (github.com/gorazana/core/kernel/scope.ActorID, bool)
 type Actor struct
 type ActorID uint64
 type ActorKind uint8

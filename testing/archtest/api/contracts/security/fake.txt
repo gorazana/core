@@ -28,6 +28,7 @@ method *Request.Cookie(string) string
 method *Request.Header(string) string
 method *Request.Host() string
 method *Request.Session(string) string
+method *Store.Accept(github.com/gorazana/core/kernel/scope.TenantID, github.com/gorazana/core/kernel/scope.ActorID)
 method *Store.Account(github.com/gorazana/core/kernel/scope.TenantID, string, string) github.com/gorazana/core/kernel/scope.Actor
 method *Store.Catalogue(github.com/gorazana/core/kernel/scope.TenantID) map[string]string
 method *Store.Claim(github.com/gorazana/core/kernel/scope.TenantID, string, string, string)
@@ -39,6 +40,7 @@ method *Store.GrantUnit(github.com/gorazana/core/kernel/scope.TenantID, github.c
 method *Store.Grants(github.com/gorazana/core/kernel/scope.TenantID, string) int64
 method *Store.Nest(string, string)
 method *Store.Place(github.com/gorazana/core/kernel/subject.Ref, string)
+method *Store.Put(github.com/gorazana/core/kernel/scope.TenantID, github.com/gorazana/core/contracts/security.Account)
 method *Store.SignIn(github.com/gorazana/core/kernel/scope.TenantID, github.com/gorazana/core/kernel/scope.ActorID) *github.com/gorazana/core/contracts/security/fake.Request
 method *Store.Writes() int
 type Accounts struct

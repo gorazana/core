@@ -1070,6 +1070,346 @@
       "replacement": "Create the tenant through Tenancy's routes and its owner with accounttest.Owner (or Accounts.Invite and featuretest.SignIn on the fake).",
       "guide": "docs/guide/upgrade-v0.9.0.md#tests",
       "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-apipermissioncatalogue",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "APIPermissionCatalogue",
+      "change": "./contracts.APIPermissionCatalogue: removed",
+      "replacement": "Moved to github.com/gorazana/defender/contracts (ADR-24 R86): Defender is its only user.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-contracts",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-apipermissioncataloguebinding",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "APIPermissionCatalogueBinding",
+      "change": "./contracts.APIPermissionCatalogueBinding: removed",
+      "replacement": "Moved to github.com/gorazana/defender/contracts (ADR-24 R86): Defender is its only user.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-contracts",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-businesscalendarcatalogue",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "BusinessCalendarCatalogue",
+      "change": "./contracts.BusinessCalendarCatalogue: removed",
+      "replacement": "Deleted unused (ADR-24 R86); the contract is staged at docs/contracts-staging/reference/ for the reference package.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#removed-unused-contracts",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-businesscalendars",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "BusinessCalendars",
+      "change": "./contracts.BusinessCalendars: removed",
+      "replacement": "Deleted unused (ADR-24 R86); the contract is staged at docs/contracts-staging/reference/ for the reference package.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#removed-unused-contracts",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-businesscalendarsbinding",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "BusinessCalendarsBinding",
+      "change": "./contracts.BusinessCalendarsBinding: removed",
+      "replacement": "Deleted unused (ADR-24 R86); the contract is staged at docs/contracts-staging/reference/ for the reference package.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#removed-unused-contracts",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-businessperiod",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "BusinessPeriod",
+      "change": "./contracts.BusinessPeriod: removed",
+      "replacement": "Deleted unused (ADR-24 R86); the contract is staged at docs/contracts-staging/reference/ for the reference package.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#removed-unused-contracts",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-businessperiodcatalogue",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "BusinessPeriodCatalogue",
+      "change": "./contracts.BusinessPeriodCatalogue: removed",
+      "replacement": "Deleted unused (ADR-24 R86); the contract is staged at docs/contracts-staging/reference/ for the reference package.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#removed-unused-contracts",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-calendarinfo",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "CalendarInfo",
+      "change": "./contracts.CalendarInfo: removed",
+      "replacement": "Deleted unused (ADR-24 R86); the contract is staged at docs/contracts-staging/reference/ for the reference package.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#removed-unused-contracts",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-errgaplessneedstransaction",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "ErrGaplessNeedsTransaction",
+      "change": "./contracts.ErrGaplessNeedsTransaction: removed",
+      "replacement": "Deleted unused (ADR-24 R86); the contract is staged at docs/contracts-staging/numbering/ for the numbering package.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#removed-unused-contracts",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-errreferenceinvalid",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "ErrReferenceInvalid",
+      "change": "./contracts.ErrReferenceInvalid: removed",
+      "replacement": "Deleted unused (ADR-24 R86); the contract is staged at docs/contracts-staging/reference/ for the reference package.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#removed-unused-contracts",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-errreferencenotfound",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "ErrReferenceNotFound",
+      "change": "./contracts.ErrReferenceNotFound: removed",
+      "replacement": "Deleted unused (ADR-24 R86); the contract is staged at docs/contracts-staging/reference/ for the reference package.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#removed-unused-contracts",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-errreservationstate",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "ErrReservationState",
+      "change": "./contracts.ErrReservationState: removed",
+      "replacement": "Deleted unused (ADR-24 R86); the contract is staged at docs/contracts-staging/numbering/ for the numbering package.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#removed-unused-contracts",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-errsequencerequest",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "ErrSequenceRequest",
+      "change": "./contracts.ErrSequenceRequest: removed",
+      "replacement": "Deleted unused (ADR-24 R86); the contract is staged at docs/contracts-staging/numbering/ for the numbering package.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#removed-unused-contracts",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-errsequenceunknown",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "ErrSequenceUnknown",
+      "change": "./contracts.ErrSequenceUnknown: removed",
+      "replacement": "Deleted unused (ADR-24 R86); the contract is staged at docs/contracts-staging/numbering/ for the numbering package.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#removed-unused-contracts",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-issuednumber",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "IssuedNumber",
+      "change": "./contracts.IssuedNumber: removed",
+      "replacement": "Deleted unused (ADR-24 R86); the contract is staged at docs/contracts-staging/numbering/ for the numbering package.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#removed-unused-contracts",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-numberrequest",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "NumberRequest",
+      "change": "./contracts.NumberRequest: removed",
+      "replacement": "Deleted unused (ADR-24 R86); the contract is staged at docs/contracts-staging/numbering/ for the numbering package.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#removed-unused-contracts",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-numbering",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "Numbering",
+      "change": "./contracts.Numbering: removed",
+      "replacement": "Deleted unused (ADR-24 R86); the contract is staged at docs/contracts-staging/numbering/ for the numbering package.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#removed-unused-contracts",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-numberingbinding",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "NumberingBinding",
+      "change": "./contracts.NumberingBinding: removed",
+      "replacement": "Deleted unused (ADR-24 R86); the contract is staged at docs/contracts-staging/numbering/ for the numbering package.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#removed-unused-contracts",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-referencedata",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "ReferenceData",
+      "change": "./contracts.ReferenceData: removed",
+      "replacement": "Deleted unused (ADR-24 R86); the contract is staged at docs/contracts-staging/reference/ for the reference package.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#removed-unused-contracts",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-referencedatabinding",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "ReferenceDataBinding",
+      "change": "./contracts.ReferenceDataBinding: removed",
+      "replacement": "Deleted unused (ADR-24 R86); the contract is staged at docs/contracts-staging/reference/ for the reference package.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#removed-unused-contracts",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-referenceitem",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "ReferenceItem",
+      "change": "./contracts.ReferenceItem: removed",
+      "replacement": "Deleted unused (ADR-24 R86); the contract is staged at docs/contracts-staging/reference/ for the reference package.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#removed-unused-contracts",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-referencelistcatalogue",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "ReferenceListCatalogue",
+      "change": "./contracts.ReferenceListCatalogue: removed",
+      "replacement": "Deleted unused (ADR-24 R86); the contract is staged at docs/contracts-staging/reference/ for the reference package.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#removed-unused-contracts",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-referencelistinfo",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "ReferenceListInfo",
+      "change": "./contracts.ReferenceListInfo: removed",
+      "replacement": "Deleted unused (ADR-24 R86); the contract is staged at docs/contracts-staging/reference/ for the reference package.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#removed-unused-contracts",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-sequencegapless",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "SequenceGapless",
+      "change": "./contracts.SequenceGapless: removed",
+      "replacement": "Deleted unused (ADR-24 R86); the contract is staged at docs/contracts-staging/numbering/ for the numbering package.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#removed-unused-contracts",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-sequencegapsallowed",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "SequenceGapsAllowed",
+      "change": "./contracts.SequenceGapsAllowed: removed",
+      "replacement": "Deleted unused (ADR-24 R86); the contract is staged at docs/contracts-staging/numbering/ for the numbering package.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#removed-unused-contracts",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-sequenceresetmonthly",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "SequenceResetMonthly",
+      "change": "./contracts.SequenceResetMonthly: removed",
+      "replacement": "Deleted unused (ADR-24 R86); the contract is staged at docs/contracts-staging/numbering/ for the numbering package.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#removed-unused-contracts",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-sequenceresetnone",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "SequenceResetNone",
+      "change": "./contracts.SequenceResetNone: removed",
+      "replacement": "Deleted unused (ADR-24 R86); the contract is staged at docs/contracts-staging/numbering/ for the numbering package.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#removed-unused-contracts",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-sequenceresetyearly",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "SequenceResetYearly",
+      "change": "./contracts.SequenceResetYearly: removed",
+      "replacement": "Deleted unused (ADR-24 R86); the contract is staged at docs/contracts-staging/numbering/ for the numbering package.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#removed-unused-contracts",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-sequencescopetenant",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "SequenceScopeTenant",
+      "change": "./contracts.SequenceScopeTenant: removed",
+      "replacement": "Deleted unused (ADR-24 R86); the contract is staged at docs/contracts-staging/numbering/ for the numbering package.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#removed-unused-contracts",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-sequencescopeunit",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "SequenceScopeUnit",
+      "change": "./contracts.SequenceScopeUnit: removed",
+      "replacement": "Deleted unused (ADR-24 R86); the contract is staged at docs/contracts-staging/numbering/ for the numbering package.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#removed-unused-contracts",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-supportactor-identityid",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "SupportActor.IdentityID",
+      "change": "./contracts.SupportActor.IdentityID: removed",
+      "replacement": "There is no synthetic support identity: a support request acts as scope.Actor{Kind: scope.Support, ID: SupportActor.OperatorID} (ADR-23 R59.7.2).",
+      "guide": "docs/guide/upgrade-v0.9.0.md#support-sessions",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-supportsessions-active",
+      "kind": "manual",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "SupportSessions.Active",
+      "change": "./contracts.SupportSessions.Active: added",
+      "replacement": "Implement Active(ctx, operator): the operator's active, unexpired session in the tenant in scope (ADR-23 R59.7.3).",
+      "guide": "docs/guide/upgrade-v0.9.0.md#support-sessions",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-contracts-supportsessions-current",
+      "kind": "manual",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "SupportSessions.Current",
+      "change": "./contracts.SupportSessions.Current: changed from func(context.Context) (SupportActor, bool) to func(context.Context, string) (SupportActor, bool)",
+      "replacement": "Current takes the opaque session id stored under contracts.SupportSessionKey and reports the active session with that id in the tenant in scope (ADR-23 R59.7.3).",
+      "guide": "docs/guide/upgrade-v0.9.0.md#support-sessions",
+      "step": 14
+    },
+    {
+      "id": "v0.9.0-step14-http-calendarsetupurl",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/http",
+      "symbol": "CalendarSetupURL",
+      "change": "./http.CalendarSetupURL: removed",
+      "replacement": "Deleted unused (ADR-24 R86); the contract is staged at docs/contracts-staging/reference/ for the reference package.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#removed-unused-contracts",
+      "step": 14
     }
   ]
 }

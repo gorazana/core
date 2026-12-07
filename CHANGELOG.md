@@ -23,6 +23,25 @@ exact API change.
   `fakes.Security(app)` and `featuretest.SignIn`.
 - `config/core.go` (`capabilities`, `security.open` from `CORE_SECURITY_OPEN`,
   read strictly: `core.security.invalid_open`); `gorazana upgrade` adds it.
+- Browser sign-in through the identity package (ADR-23 R59.6):
+  `featuretest.BrowserPackage`, `featuretest.SeedBrowser`, the generated
+  `tests/browser/packages_test.go` (written by `gorazana add`, `remove` and
+  `upgrade`), Playwright session modes `open`, `provider` and `anonymous`
+  (`scripts/browser-sessions.mjs`), `afterSignIn` and `sessionFile` in the
+  e2e fixtures. Specs that drive the identity provider's sign-in, account or
+  administration pages moved to Defender.
+- `scope.Actor.Account()`; `contracts.SupportSessionKey` and
+  `SupportSessions.Active` (ADR-23 R59.7.2, R59.7.3); `readsource.InScope`
+  (R59.8.4).
+- `authz` authorises the `System` actor itself and enforces each permission's
+  declared realm before open mode, `System` or the port (R59.7.4, R59.8.3);
+  the `core.identity` stage treats any provider result other than `User`,
+  `Service` or `Support` as anonymous (`core.security.invalid_actor_kind`).
+- Security contract suites: inactive accounts hold nothing
+  (`AccountsFixture.Accept`, `PermissionsFixture.Deactivate`), "System is not
+  an account", and `Catalogue.Sync` refuses a permission outside the realm in
+  scope (R59.7.1, R59.7.4, R59.8.3); the fake (`Store.Accept`, `Store.Put`)
+  and `testing/fixtures/fakeauth` follow them.
 
 ### Breaking
 
@@ -133,6 +152,40 @@ exact API change.
 - ./http/featuretest.BrowserPassword: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#tests).
 - ./http/featuretest.ChooseOwnPassword: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#tests).
 - ./http/featuretest.SeedBrowserTenant: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#tests).
+- ./contracts.APIPermissionCatalogue: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#moved-contracts).
+- ./contracts.APIPermissionCatalogueBinding: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#moved-contracts).
+- ./contracts.BusinessCalendarCatalogue: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#removed-unused-contracts).
+- ./contracts.BusinessCalendars: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#removed-unused-contracts).
+- ./contracts.BusinessCalendarsBinding: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#removed-unused-contracts).
+- ./contracts.BusinessPeriod: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#removed-unused-contracts).
+- ./contracts.BusinessPeriodCatalogue: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#removed-unused-contracts).
+- ./contracts.CalendarInfo: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#removed-unused-contracts).
+- ./contracts.ErrGaplessNeedsTransaction: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#removed-unused-contracts).
+- ./contracts.ErrReferenceInvalid: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#removed-unused-contracts).
+- ./contracts.ErrReferenceNotFound: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#removed-unused-contracts).
+- ./contracts.ErrReservationState: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#removed-unused-contracts).
+- ./contracts.ErrSequenceRequest: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#removed-unused-contracts).
+- ./contracts.ErrSequenceUnknown: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#removed-unused-contracts).
+- ./contracts.IssuedNumber: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#removed-unused-contracts).
+- ./contracts.NumberRequest: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#removed-unused-contracts).
+- ./contracts.Numbering: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#removed-unused-contracts).
+- ./contracts.NumberingBinding: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#removed-unused-contracts).
+- ./contracts.ReferenceData: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#removed-unused-contracts).
+- ./contracts.ReferenceDataBinding: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#removed-unused-contracts).
+- ./contracts.ReferenceItem: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#removed-unused-contracts).
+- ./contracts.ReferenceListCatalogue: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#removed-unused-contracts).
+- ./contracts.ReferenceListInfo: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#removed-unused-contracts).
+- ./contracts.SequenceGapless: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#removed-unused-contracts).
+- ./contracts.SequenceGapsAllowed: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#removed-unused-contracts).
+- ./contracts.SequenceResetMonthly: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#removed-unused-contracts).
+- ./contracts.SequenceResetNone: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#removed-unused-contracts).
+- ./contracts.SequenceResetYearly: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#removed-unused-contracts).
+- ./contracts.SequenceScopeTenant: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#removed-unused-contracts).
+- ./contracts.SequenceScopeUnit: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#removed-unused-contracts).
+- ./contracts.SupportActor.IdentityID: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#support-sessions).
+- ./contracts.SupportSessions.Active: added. [Migration guide](docs/guide/upgrade-v0.9.0.md#support-sessions).
+- ./contracts.SupportSessions.Current: changed from func(context.Context) (SupportActor, bool) to func(context.Context, string) (SupportActor, bool). [Migration guide](docs/guide/upgrade-v0.9.0.md#support-sessions).
+- ./http.CalendarSetupURL: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#removed-unused-contracts).
 - The `module:purge` report shows `Grants` instead of role and user grants. [Migration guide](docs/guide/upgrade-v0.9.0.md#permission-pruning).
 - Tenant owners are invited (`security.Invitation{Owner: true}`); no temporary password is returned or reset through core. [Migration guide](docs/guide/upgrade-v0.9.0.md#accounts-and-the-tenant-owner).
 

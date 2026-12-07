@@ -139,12 +139,6 @@
   },
   {
     "rule": "A-1",
-    "path": "http/calendar_setup.go",
-    "symbol": "imports",
-    "detail": "layer direction forbids import github.com/gorazana/core/facades"
-  },
-  {
-    "rule": "A-1",
     "path": "http/frontend.go",
     "symbol": "imports",
     "detail": "layer direction forbids import github.com/gorazana/core/facades"

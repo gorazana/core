@@ -1,4 +1,3 @@
-access.api_permission_catalogue
 api.credentials
 audit.reader
 audit.writer
@@ -30,13 +29,10 @@ notifications.content_rules
 notify.inbox
 notify.mailer
 notify.notifier
-numbering.service
 privacy.consents
 privacy.registry
 public.pages
 read_sources.registry
-reference.calendars
-reference.data
 search.index
 search.service
 security.accounts

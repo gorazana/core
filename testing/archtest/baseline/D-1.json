@@ -319,30 +319,6 @@
   },
   {
     "rule": "D-1",
-    "path": "contracts/numbering.go",
-    "symbol": "ErrGaplessNeedsTransaction",
-    "detail": "exported package variable is mutable"
-  },
-  {
-    "rule": "D-1",
-    "path": "contracts/numbering.go",
-    "symbol": "ErrReservationState",
-    "detail": "exported package variable is mutable"
-  },
-  {
-    "rule": "D-1",
-    "path": "contracts/numbering.go",
-    "symbol": "ErrSequenceRequest",
-    "detail": "exported package variable is mutable"
-  },
-  {
-    "rule": "D-1",
-    "path": "contracts/numbering.go",
-    "symbol": "ErrSequenceUnknown",
-    "detail": "exported package variable is mutable"
-  },
-  {
-    "rule": "D-1",
     "path": "contracts/privacy.go",
     "symbol": "ErrPersonalDataUnsupported",
     "detail": "exported package variable is mutable"
@@ -369,18 +345,6 @@
     "rule": "D-1",
     "path": "contracts/read_sources.go",
     "symbol": "ErrReadUnsupported",
-    "detail": "exported package variable is mutable"
-  },
-  {
-    "rule": "D-1",
-    "path": "contracts/reference.go",
-    "symbol": "ErrReferenceInvalid",
-    "detail": "exported package variable is mutable"
-  },
-  {
-    "rule": "D-1",
-    "path": "contracts/reference.go",
-    "symbol": "ErrReferenceNotFound",
     "detail": "exported package variable is mutable"
   },
   {

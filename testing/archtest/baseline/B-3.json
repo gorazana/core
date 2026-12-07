@@ -7,12 +7,6 @@
   },
   {
     "rule": "B-3",
-    "path": "contracts/api.go",
-    "symbol": "APIPermissionCatalogueBinding",
-    "detail": "binding has no reserved owner prefix: access.api_permission_catalogue"
-  },
-  {
-    "rule": "B-3",
     "path": "contracts/backup.go",
     "symbol": "BackupStatisticsBinding",
     "detail": "binding has no reserved owner prefix: backup.statistics"
@@ -127,12 +121,6 @@
   },
   {
     "rule": "B-3",
-    "path": "contracts/numbering.go",
-    "symbol": "NumberingBinding",
-    "detail": "binding has no reserved owner prefix: numbering.service"
-  },
-  {
-    "rule": "B-3",
     "path": "contracts/privacy.go",
     "symbol": "PrivacyConsentsBinding",
     "detail": "binding has no reserved owner prefix: privacy.consents"
@@ -148,18 +136,6 @@
     "path": "contracts/read_sources.go",
     "symbol": "ReadSourceRegistryBinding",
     "detail": "binding has no reserved owner prefix: read_sources.registry"
-  },
-  {
-    "rule": "B-3",
-    "path": "contracts/reference.go",
-    "symbol": "BusinessCalendarsBinding",
-    "detail": "binding has no reserved owner prefix: reference.calendars"
-  },
-  {
-    "rule": "B-3",
-    "path": "contracts/reference.go",
-    "symbol": "ReferenceDataBinding",
-    "detail": "binding has no reserved owner prefix: reference.data"
   },
   {
     "rule": "B-3",

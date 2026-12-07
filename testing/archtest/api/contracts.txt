@@ -1,6 +1,5 @@
 package github.com/gorazana/core/contracts
 const APICredentialsBinding untyped string = "api.credentials"
-const APIPermissionCatalogueBinding untyped string = "access.api_permission_catalogue"
 const AuditAnonymous untyped string = "anonymous"
 const AuditDenied untyped string = "denied"
 const AuditFailed untyped string = "failed"
@@ -15,7 +14,6 @@ const BackupStatisticsBinding untyped string = "backup.statistics"
 const BaseLocale untyped string = "en"
 const BetterDown untyped string = "down"
 const BetterUp untyped string = "up"
-const BusinessCalendarsBinding untyped string = "reference.calendars"
 const ChannelEmail untyped string = "email"
 const ChannelInApp untyped string = "in_app"
 const ChannelPush untyped string = "push"
@@ -120,7 +118,6 @@ const NoticeService untyped string = "service"
 const NotificationChannelsBinding untyped string = "notifications.channels"
 const NotificationContentRulesBinding untyped string = "notifications.content_rules"
 const NotifierBinding untyped string = "notify.notifier"
-const NumberingBinding untyped string = "numbering.service"
 const OrganisationCountrySetting untyped string = "settings.organisation.country"
 const OrganisationCurrencySetting untyped string = "settings.organisation.currency"
 const OrganisationLanguagesSetting untyped string = "settings.organisation.languages"
@@ -136,7 +133,6 @@ const PrivacyRegistryBinding untyped string = "privacy.registry"
 const PrivacySubjectAccount untyped string = "account"
 const QuantityUnlimited int64 = -1
 const ReadSourceRegistryBinding untyped string = "read_sources.registry"
-const ReferenceDataBinding untyped string = "reference.data"
 const SchedulePlatform untyped string = "platform"
 const ScheduleTenant untyped string = "tenant"
 const SearchAnyRealm untyped string = "any"
@@ -147,17 +143,11 @@ const SearchTenant untyped string = "tenant"
 const SecretProviderBinding untyped string = "settings.secrets"
 const SectionAction untyped string = "action"
 const SectionPage untyped string = "page"
-const SequenceGapless untyped string = "gapless"
-const SequenceGapsAllowed untyped string = "gaps_allowed"
-const SequenceResetMonthly untyped string = "monthly"
-const SequenceResetNone untyped string = "none"
-const SequenceResetYearly untyped string = "yearly"
-const SequenceScopeTenant untyped string = "tenant"
-const SequenceScopeUnit untyped string = "unit"
 const SettingPlatform untyped string = "platform"
 const SettingTenant untyped string = "tenant"
 const SettingUser untyped string = "user"
 const SettingsReaderBinding untyped string = "settings.reader"
+const SupportSessionKey untyped string = "support.session"
 const SupportSessionsBinding untyped string = "support.sessions"
 const TenantBackupsBinding untyped string = "backup.tenant_backups"
 const TenantDatabaseProviderBinding untyped string = "tenancy.database"
@@ -230,13 +220,6 @@ field BackupSummary.MissingTenants int
 field BackupSummary.StaleDays int
 field BackupSummary.StaleTenants int
 field BackupSummary.Tenants []github.com/gorazana/core/contracts.TenantBackupStatistics
-field BusinessPeriod.EndDate string
-field BusinessPeriod.ID string
-field BusinessPeriod.Name string
-field BusinessPeriod.StartDate string
-field BusinessPeriod.Status string
-field CalendarInfo.ID string
-field CalendarInfo.Name string
 field ConsentState.CurrentVersion int
 field ConsentState.Given bool
 field ConsentState.NoticeVersion int
@@ -552,12 +535,6 @@ field InboxItem.Href string
 field InboxItem.Meta string
 field InboxItem.Read bool
 field InboxItem.Title string
-field IssuedNumber.ID string
-field IssuedNumber.Number int64
-field IssuedNumber.Period string
-field IssuedNumber.Sequence string
-field IssuedNumber.Unit string
-field IssuedNumber.Value string
 field JobRequest.IdempotencyKey string
 field JobRequest.Payload any
 field JobRequest.RequestedBy uint
@@ -619,9 +596,6 @@ field NotificationEvidence.Revision int
 field NotificationProjection.DedupeKey string
 field NotificationProjection.Evidence github.com/gorazana/core/contracts.NotificationEvidence
 field NotificationProjection.Params map[string]string
-field NumberRequest.At time.Time
-field NumberRequest.Sequence string
-field NumberRequest.Unit string
 field OrganisationProfile.Country string
 field OrganisationProfile.Currency string
 field OrganisationProfile.Languages []string
@@ -677,14 +651,6 @@ field ReadSourceSchema.Filters []github.com/gorazana/core/contracts.ReadFilter
 field ReadSourceSchema.MaxBatch int
 field ReadSourceSchema.Owner string
 field ReadSourceSchema.SourceID string
-field ReferenceItem.ActiveFrom string
-field ReferenceItem.ActiveTo string
-field ReferenceItem.Code string
-field ReferenceItem.Labels map[string]string
-field ReferenceItem.ParentCode string
-field ReferenceItem.Position int
-field ReferenceListInfo.Key string
-field ReferenceListInfo.Labels map[string]string
 field Regional.DateFormat string `json:"dateFormat"`
 field Regional.Locale string `json:"locale"`
 field Regional.NumberFormat string `json:"numberFormat"`
@@ -762,7 +728,6 @@ field SettingValue.Revision int
 field SettingValue.Source string
 field SettingValue.Value string
 field SupportActor.ExpiresAt time.Time
-field SupportActor.IdentityID uint
 field SupportActor.OperatorID uint
 field SupportActor.OperatorLabel string
 field SupportActor.Permissions []string
@@ -887,8 +852,6 @@ field-order AuditEvent: ID, Type, Version, Module, Action, Outcome, ActorID, Act
 field-order AuditOnBehalfOf: ActorID, ActorRealm, ActorLabel, SupportSession
 field-order AuditQuery: Actor, Module, Action, Outcome, SubjectKind, SubjectID, Correlation, Types, From, Until, Before, Limit
 field-order BackupSummary: Tenants, StaleDays, AsOf, StaleTenants, MissingTenants
-field-order BusinessPeriod: ID, Name, StartDate, EndDate, Status
-field-order CalendarInfo: ID, Name
 field-order ConsentState: Purpose, Recorded, Given, NoticeVersion, CurrentVersion, Source, RecordedAt
 field-order DataActor: UserID
 field-order DataBinding: Version, TargetSchemaID, TargetSchemaVersion, SourceID, SourceSchemaID, SourceSchemaVersion, Fields
@@ -954,7 +917,6 @@ field-order ImportResult: Created, Updated, Skipped, Rejected, Plan
 field-order ImportRow: Line, Values
 field-order ImportSchema: ID, Version, Owner, Labels, Notes, Fields, CreateAbility, UpdateAbility, MaxRows
 field-order InboxItem: Title, Meta, Href, At, Read
-field-order IssuedNumber: ID, Sequence, Period, Unit, Number, Value
 field-order JobRequest: Type, Payload, IdempotencyKey, RunAfter, RequestedBy, System
 field-order LicenceChange: TierCode, Licence, StartsAt, EndsAt
 field-order LicensingTier: Code, Name, Active
@@ -969,7 +931,6 @@ field-order Notice: Evidence, Type, Recipients, Params, DedupeKey, Source, SendA
 field-order NotificationChannelResult: UserID, Channel, Status, Reason
 field-order NotificationEvidence: Membership, Resource, Revision, Occurrence
 field-order NotificationProjection: Evidence, Params, DedupeKey
-field-order NumberRequest: Sequence, At, Unit
 field-order OrganisationProfile: Country, Currency, Languages, Locale, TimeZone, RegionalChosen
 field-order OutboxEvent: Type, Version, Payload
 field-order PersonalDataFile: Name, MediaType, Data
@@ -985,8 +946,6 @@ field-order ReadPage: Records, Total
 field-order ReadQuery: Search, Filters, Page, PerPage, Fields
 field-order ReadRecord: Ref, Label, Values
 field-order ReadSourceSchema: DataSchema, SourceID, Owner, Filters, Ability, MaxBatch, Capabilities
-field-order ReferenceItem: Code, ParentCode, Labels, Position, ActiveFrom, ActiveTo
-field-order ReferenceListInfo: Key, Labels
 field-order Regional: Locale, TimeZone, DateFormat, NumberFormat, WeekStart
 field-order RenderedDocument: ArtifactID, FileName, ContentType, Content, VerifyCode, VerifyURL, TemplateID, Version, Pages, Checksum
 field-order RetainedTableRequest: Landlord, Tenant, TenantMigrations
@@ -1004,7 +963,7 @@ field-order SearchRequest: Text, Kinds, Facets, PerKind
 field-order SearchResult: ID, Kind, Title, Snippet, URL, UpdatedAt, Fields
 field-order SentMail: To, Subject, Text
 field-order SettingValue: Key, Value, Source, Revision
-field-order SupportActor: SessionID, TenantID, IdentityID, OperatorID, OperatorLabel, ReadOnly, Permissions, ExpiresAt
+field-order SupportActor: SessionID, TenantID, OperatorID, OperatorLabel, ReadOnly, Permissions, ExpiresAt
 field-order SupportBanner: SessionID, Tenant, Operator, ReadOnly, ExpiresAt, EndURL
 field-order TenantBackupStatistics: TenantID, LastBackup, LastVerifiedRestore
 field-order TenantColumnType: Name, Type, NotNull
@@ -1059,7 +1018,6 @@ method WorkspaceSection.SectionKind() string
 type APIActor struct
 type APICredentials interface{Allows(context.Context, string, uint, string) (bool, error); Authenticate(context.Context, string, string) (github.com/gorazana/core/contracts.APIActor, error); Current(context.Context, string) (github.com/gorazana/core/contracts.APIActor, error)}
 type APIErrorResponse struct
-type APIPermissionCatalogue interface{Available(context.Context, uint) ([]github.com/gorazana/core/contracts/security.Permission, error)}
 type ArtifactSource interface{AuthorizeArtifact(context.Context, github.com/gorazana/core/contracts.ReadActor, github.com/gorazana/core/contracts.ReadArtifactAccess) error; ResolveArtifact(context.Context, github.com/gorazana/core/contracts.ReadActor, []string, []string) ([]github.com/gorazana/core/contracts.ReadRecord, github.com/gorazana/core/contracts.ReadArtifactAccess, error)}
 type AuditChange struct
 type AuditEvent struct
@@ -1069,11 +1027,6 @@ type AuditReader interface{Find(ctx context.Context, query github.com/gorazana/c
 type AuditWriter interface{Record(ctx context.Context, event github.com/gorazana/core/contracts.AuditEvent) error}
 type BackupStatistics interface{Summary(ctx context.Context, staleDays int) (github.com/gorazana/core/contracts.BackupSummary, error)}
 type BackupSummary struct
-type BusinessCalendarCatalogue interface{Calendars(ctx context.Context) ([]github.com/gorazana/core/contracts.CalendarInfo, error)}
-type BusinessCalendars interface{AddWorkingDays(ctx context.Context, calendarID string, date string, days float64) (string, error); ForUnit(ctx context.Context, unitID string) (string, error); IsWorkingDay(ctx context.Context, calendarID string, date string) (bool, error); PeriodAt(ctx context.Context, calendarID string, date string) (github.com/gorazana/core/contracts.BusinessPeriod, error); WorkingDaysBetween(ctx context.Context, calendarID string, start string, end string) (float64, error)}
-type BusinessPeriod struct
-type BusinessPeriodCatalogue interface{Periods(ctx context.Context, calendarID string) ([]github.com/gorazana/core/contracts.BusinessPeriod, error)}
-type CalendarInfo struct
 type Channel interface{Deliver(ctx context.Context, message github.com/gorazana/core/contracts.Message) (string, error); Key() string}
 type ConsentState struct
 type ContextJobRunner interface{RunContext(context.Context) error; github.com/gorazana/core/contracts.JobRunner}
@@ -1176,7 +1129,6 @@ type ImportTarget interface{Apply(ctx context.Context, actor github.com/gorazana
 type Inbox interface{Unread(ctx context.Context, userID uint) (int, error)}
 type InboxItem struct
 type InboxPreview interface{Latest(ctx context.Context, userID uint, limit int) ([]github.com/gorazana/core/contracts.InboxItem, error)}
-type IssuedNumber struct
 type JobDispatcher interface{Dispatch(ctx context.Context, request github.com/gorazana/core/contracts.JobRequest) (string, error)}
 type JobRequest struct
 type JobRun interface{Attempt() int; Cancelled(ctx context.Context) bool; ID() string; Payload(into any) error; RequestedBy() uint; Stage(ctx context.Context, name string, facts map[string]string) error}
@@ -1208,8 +1160,6 @@ type NotificationGuard func(context.Context, github.com/gorazana/core/contracts.
 type NotificationProjection struct
 type NotificationProjector func(context.Context, github.com/gorazana/core/contracts.TenantTransaction, github.com/gorazana/core/contracts.NotificationEvidence, uint) (github.com/gorazana/core/contracts.NotificationProjection, error)
 type Notifier interface{Cancel(ctx context.Context, source string) error; Notify(ctx context.Context, notice github.com/gorazana/core/contracts.Notice) error}
-type NumberRequest struct
-type Numbering interface{Allocate(ctx context.Context, tx github.com/gorazana/core/contracts.TenantTransaction, request github.com/gorazana/core/contracts.NumberRequest) (github.com/gorazana/core/contracts.IssuedNumber, error); Confirm(ctx context.Context, id string) error; Next(ctx context.Context, sequence string, at time.Time) (string, error); Release(ctx context.Context, id string) error; Reserve(ctx context.Context, request github.com/gorazana/core/contracts.NumberRequest) (github.com/gorazana/core/contracts.IssuedNumber, error)}
 type OptionalTranslator interface{Lookup(ctx context.Context, key string, params map[string]any) (text string, ok bool)}
 type OrganisationDirectory interface{Organisations(context.Context, uint) ([]github.com/gorazana/core/contracts.DirectoryOrganisation, error); Sites(context.Context, uint) ([]github.com/gorazana/core/contracts.DirectorySite, error); UnitOrganisation(context.Context, uint, string, string) (github.com/gorazana/core/contracts.DirectoryUnitOrganisation, error); github.com/gorazana/core/contracts.PeopleDirectory}
 type OrganisationExists interface{OrganisationExists(ctx context.Context, organisationID string) (bool, error)}
@@ -1238,10 +1188,6 @@ type ReadRecord struct
 type ReadSource interface{Resolve(context.Context, github.com/gorazana/core/contracts.ReadActor, []string, []string) ([]github.com/gorazana/core/contracts.ReadRecord, error); Schema() github.com/gorazana/core/contracts.ReadSourceSchema; Search(context.Context, github.com/gorazana/core/contracts.ReadActor, github.com/gorazana/core/contracts.ReadQuery) (github.com/gorazana/core/contracts.ReadPage, error)}
 type ReadSourceRegistry interface{RegisterSource(github.com/gorazana/core/contracts.ReadSource) error; Source(string) (github.com/gorazana/core/contracts.ReadSource, bool); Sources() []github.com/gorazana/core/contracts.ReadSource}
 type ReadSourceSchema struct
-type ReferenceData interface{Items(context.Context, string, time.Time) ([]github.com/gorazana/core/contracts.ReferenceItem, error); Label(context.Context, string, string, string) (string, error); Valid(context.Context, string, string, time.Time) (bool, error)}
-type ReferenceItem struct
-type ReferenceListCatalogue interface{Lists(ctx context.Context) ([]github.com/gorazana/core/contracts.ReferenceListInfo, error)}
-type ReferenceListInfo struct
 type Regional struct
 type RenderedDocument struct
 type RetainedTableInspector interface{InspectRetainedTables(context.Context, github.com/gorazana/core/contracts.RetainedTableRequest) ([]github.com/gorazana/core/contracts.RetainedTableResult, error)}
@@ -1271,7 +1217,7 @@ type SourceMedia interface{OpenMedia(context.Context, github.com/gorazana/core/c
 type StaffingDirectory interface{PeopleIn(context.Context, uint, github.com/gorazana/core/contracts.DirectoryScope, string) ([]github.com/gorazana/core/contracts.DirectoryPerson, error); PositionHolders(context.Context, uint, github.com/gorazana/core/contracts.DirectoryScope, string, string, bool) ([]github.com/gorazana/core/contracts.DirectoryPerson, error); PositionsOf(context.Context, uint, string, string) ([]github.com/gorazana/core/contracts.DirectoryPosition, error); TeamMembers(context.Context, uint, string, string) ([]github.com/gorazana/core/contracts.DirectoryPerson, error); Teams(context.Context, uint, string) ([]github.com/gorazana/core/contracts.DirectoryTeam, error); UnitScope(context.Context, uint, string, string) (github.com/gorazana/core/contracts.DirectoryUnitScope, error); github.com/gorazana/core/contracts.OrganisationDirectory}
 type SupportActor struct
 type SupportBanner struct
-type SupportSessions interface{Banner(ctx context.Context, actorID uint) (*github.com/gorazana/core/contracts.SupportBanner, error); Current(ctx context.Context) (github.com/gorazana/core/contracts.SupportActor, bool)}
+type SupportSessions interface{Active(ctx context.Context, operator github.com/gorazana/core/kernel/scope.ActorID) (github.com/gorazana/core/contracts.SupportActor, bool); Banner(ctx context.Context, actorID uint) (*github.com/gorazana/core/contracts.SupportBanner, error); Current(ctx context.Context, id string) (github.com/gorazana/core/contracts.SupportActor, bool)}
 type TenantBackupStatistics struct
 type TenantBackups interface{Backup(ctx context.Context, operatorID uint, tenantID uint, operationID string) (archiveID string, err error)}
 type TenantColumnType struct
@@ -1340,7 +1286,6 @@ var ErrFileNotFound error
 var ErrFileQuota error
 var ErrFileRejected error
 var ErrFileSnapshotDriver error
-var ErrGaplessNeedsTransaction error
 var ErrJobCancelled error
 var ErrJobUnknownType error
 var ErrLicensingInvalid error
@@ -1359,12 +1304,7 @@ var ErrReadAccessDenied error
 var ErrReadMediaUnavailable error
 var ErrReadRecordNotFound error
 var ErrReadUnsupported error
-var ErrReferenceInvalid error
-var ErrReferenceNotFound error
-var ErrReservationState error
 var ErrRestoreBusy error
 var ErrRestoreTargetMissing error
-var ErrSequenceRequest error
-var ErrSequenceUnknown error
 var ErrSettingUnknown error
 var ErrTenantUnavailable error

@@ -414,7 +414,6 @@ func BuildShellView(*github.com/gorazana/core/http.WorkspaceShell) *github.com/g
 func CSRFToken(github.com/goravel/framework/contracts/http.Context) string
 func CSVResponse(github.com/goravel/framework/contracts/http.Context, string, [][]string) github.com/goravel/framework/contracts/http.Response
 func CSVSafe(string) string
-func CalendarSetupURL(context.Context, bool) string
 func ClearHistoryAfterRedirect(github.com/goravel/framework/contracts/http.Context)
 func ClientRoutes(github.com/goravel/framework/contracts/foundation.Application) (map[string]github.com/gorazana/core/module.NamedRoute, error)
 func Correlation() github.com/goravel/framework/contracts/http.Middleware

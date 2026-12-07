@@ -1,6 +1,9 @@
 package github.com/gorazana/core/http/featuretest
 const BrowserOwnerEmail untyped string = "owner@example.test"
 const BrowserTenantHost untyped string = "acme.example.test"
+field BrowserPackage.Configure func(github.com/goravel/framework/contracts/foundation.ApplicationBuilder) github.com/goravel/framework/contracts/foundation.ApplicationBuilder
+field BrowserPackage.Key string
+field BrowserPackage.Seed func(*testing.T, github.com/goravel/framework/contracts/foundation.Application)
 field Client.Cookies map[string]*net/http.Cookie
 field Client.Headers map[string]string
 field Client.Host string
@@ -8,11 +11,13 @@ field Client.Last net/http.Header
 field Client.Router github.com/goravel/framework/contracts/route.Route
 field Client.T *testing.T
 field Client.Token string
+field-order BrowserPackage: Key, Configure, Seed
 field-order Client: T, Router, Host, Cookies, Token, Headers, Last
 func BrowserFixture(*testing.T, func() github.com/goravel/framework/contracts/foundation.ApplicationBuilder, ...func(github.com/goravel/framework/contracts/foundation.ApplicationBuilder) github.com/goravel/framework/contracts/foundation.ApplicationBuilder) github.com/goravel/framework/contracts/foundation.Application
 func ID(any) uint
 func ModuleInstalled(github.com/goravel/framework/contracts/foundation.Application, string) bool
 func New(*testing.T, github.com/goravel/framework/contracts/route.Route, string) *github.com/gorazana/core/http/featuretest.Client
+func SeedBrowser(*testing.T, github.com/goravel/framework/contracts/foundation.Application, []github.com/gorazana/core/http/featuretest.BrowserPackage)
 func ServeBrowserFixture(*testing.T, github.com/goravel/framework/contracts/foundation.Application)
 func SignIn(*github.com/gorazana/core/http/featuretest.Client, github.com/goravel/framework/contracts/foundation.Application, github.com/gorazana/core/kernel/scope.TenantID, github.com/gorazana/core/kernel/scope.ActorID)
 func ViteBuild(*testing.T) bool
@@ -21,4 +26,5 @@ method *Client.JSON(string, string, any, int) map[string]any
 method *Client.Page(string) github.com/gorazana/core/http/inertiatest.Page
 method *Client.Send(string, string, io.Reader, string, string, int) []byte
 method *Client.Status(string, string, string) int
+type BrowserPackage struct
 type Client struct
