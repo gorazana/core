@@ -7,7 +7,7 @@ import (
 )
 
 const KitID = "gorazana.react"
-const BuildID = "0.2.0"
+const BuildID = "0.3.0"
 
 func ref(id string) ui.TypeRef { return ui.TypeRef{ID: "react." + id, Version: 1} }
 

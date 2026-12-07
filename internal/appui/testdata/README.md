@@ -1,15 +1,13 @@
 # React installer contract fixture
 
-Source: gorazana/ui-react at `aa7bc52f5d3d0de323050cd37b2fba4c0257da8c`. The installer, Go catalogue, renderer-contract inputs and templates are unchanged from the preceding `e2122ccec4b2510a9660dc8097f05ba18ce1b2d3` fixture; the accepted Help content is unchanged. A4's subsequent fixture/compiler and Go dependency changes were compared from fd82cf5 to aa7bc52 (20 commits, 0 behind, ten changed paths, no installer, renderer contract, template or application content changes); both hosted installation gates passed on aa7bc52. Hosted actual Git installation must verify the prepared digest, not merely this fixture.
+Source: gorazana/ui-react at `9d818245118ba55b2e6fd4a7652d2159cfb50795` (draft PR #7, step 14, ui-react v0.3.0). Against the preceding `aa7bc52f5d3d0de323050cd37b2fba4c0257da8c` fixture only `install/manifest.base.json` (version and build `0.3.0`, Core `^0.9.0`, token provenance), `package.json` (version `0.3.0`) and the client manifest (build `0.3.0`, contract digest `39f4aa255e7edb2318e60af8ce3d6c50c930f6e313a029bed097ac8ce6b9139e`) changed; the validation and Vite modules, all three templates and both message sources are byte-identical. Hosted actual Git installation must verify the prepared digest, not merely this fixture.
 
-This candidate supports Core `^0.8.0`. Its protocol build `0.2.0` and client
-contract digest are unchanged from the previous candidate.
+This candidate supports Core `^0.9.0`. Its protocol build is `0.3.0`.
 
-The base manifest, validation and Vite modules, client manifest, package metadata,
-and all three templates were compared byte for byte with that exact published
-candidate. The two message source files below were also verified unchanged at
-that source. The selected full Go origin resolves publicly to
-`v0.1.1-0.20261205233850-aa7bc52f5d3d` with Go 1.26.11. `dist/install.json`
+The base manifest, client manifest (`src/renderers/generated/manifest.json`), package metadata,
+validation and Vite modules and all three templates were compared byte for byte with that exact
+candidate. The selected full Go origin resolves publicly to
+`v0.2.2-0.20261206221457-9d818245118b` with Go 1.26.11. `dist/install.json`
 is materialized from its base and shipped client manifest using the same published
 installer schema-1 rule, executed with the published `materializeInstallManifest`
 helper and validation under Node 22.23.5: add the client contract digest to the
@@ -18,7 +16,7 @@ the schema-2 package manifests read by its copied Vite discovery module.
 This fixture tests the real manifest and binding validation contract; it is not a
 prepared production renderer package or evidence of a remote Git installation.
 
-Contract: https://github.com/gorazana/ui-react/blob/aa7bc52f5d3d0de323050cd37b2fba4c0257da8c/docs/phase4/C1-HANDOFF.md
+Contract: https://github.com/gorazana/ui-react/blob/9d818245118ba55b2e6fd4a7652d2159cfb50795/docs/phase4/C1-HANDOFF.md
 
 ## Generated host message-store regression
 
@@ -45,16 +43,16 @@ behavior regression, not a replacement for real npm/pnpm browser acceptance.
 `react/application-lock.json` models the complete application lock shape for
 the pinned candidate. Its 92 file hashes are deterministic placeholders
 (`sha256("fixture content for " + path + "\n")`) for transaction tests, and
-its Go pseudo-version `v0.1.1-0.20261205233850-aa7bc52f5d3d` matches the candidate's
+its Go pseudo-version `v0.2.2-0.20261206221457-9d818245118b` matches the candidate's
 public Go origin. This synthetic lock is not an installation proof or a lock
 to copy into an application. Tests replace the hashes for files whose
 before/after bytes they exercise.
 
 ## Step-5 integration boundary
 
-The installer candidate requires Core `^0.8.0`; the synthetic installer fixtures
+The installer candidate requires Core `^0.9.0`; the synthetic installer fixtures
 model that target version and preserve the incompatible-version controls. This
-is not evidence that Core v0.8.0 has been released. The generated host uses
+is not evidence that Core v0.9.0 has been released. The generated host uses
 application-scoped UI configuration and the finalized registry route catalogue.
 Its real bootstrap and versioned compilation legs still require the composed
 Core target and the final published UI dependency pin; the existing v0.7.0

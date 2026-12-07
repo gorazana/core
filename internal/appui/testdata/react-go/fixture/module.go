@@ -45,8 +45,6 @@ func (provider) Register(app foundation.Application) {
 	i18n.Catalogues.Add(registrar, i18n.Catalogue{Namespace: Key, Files: languages})
 }
 
-// Boot registers nothing: core defines the Gate ability of every declared
-// permission, answered by the host's security.permissions.
 func (provider) Boot(foundation.Application) {}
 
 func permissions() []security.Permission {

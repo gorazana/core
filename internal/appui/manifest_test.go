@@ -27,7 +27,7 @@ func TestPublishedReactManifestIdentityAndPaths(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if manifest.ID != "react" || manifest.KitID != "gorazana.react" || manifest.Version != "0.2.0" || manifest.Core != "^0.8.0" || manifest.ClientContractDigest != "7158036c07242d04e5dd8c9da827e8166dbe2792e6b35d25d3ec99709ccdc741" {
+	if manifest.ID != "react" || manifest.KitID != "gorazana.react" || manifest.Version != "0.3.0" || manifest.Core != "^0.9.0" || manifest.ClientContractDigest != "39f4aa255e7edb2318e60af8ce3d6c50c930f6e313a029bed097ac8ce6b9139e" {
 		t.Fatalf("wrong published identity: %+v", manifest)
 	}
 	if len(manifest.Assets) != 77 || len(manifest.Plugins) != 7 || len(manifest.Templates) != 3 {
@@ -76,7 +76,7 @@ func TestKitSelectorPinsPublishedCandidate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if selected.Commit != "aa7bc52f5d3d0de323050cd37b2fba4c0257da8c" || selected.Package != "@gorazana/ui-react" || selected.GoModule != "github.com/gorazana/ui-react" {
+	if selected.Commit != "9d818245118ba55b2e6fd4a7652d2159cfb50795" || selected.Package != "@gorazana/ui-react" || selected.GoModule != "github.com/gorazana/ui-react" {
 		t.Fatalf("unpublished selection: %+v", selected)
 	}
 	for _, kit := range []string{"", "vue", "react@main", "../react", "react;echo unsafe"} {
@@ -91,7 +91,7 @@ func TestDependencyLockMustResolveExactKitCommit(t *testing.T) {
 		t.Run(manager, func(t *testing.T) {
 			root := t.TempDir()
 			ref := "git+https://github.com/gorazana/ui-react.git#" + ReactCommit
-			filename, data := "package-lock.json", `{"lockfileVersion":3,"packages":{"":{"dependencies":{"@gorazana/ui-react":"`+ref+`"}},"node_modules/@gorazana/ui-react":{"version":"0.2.0","resolved":"`+ref+`"}}}`
+			filename, data := "package-lock.json", `{"lockfileVersion":3,"packages":{"":{"dependencies":{"@gorazana/ui-react":"`+ref+`"}},"node_modules/@gorazana/ui-react":{"version":"0.3.0","resolved":"`+ref+`"}}}`
 			if manager == "pnpm" {
 				filename = "pnpm-lock.yaml"
 				data = "lockfileVersion: '9.0'\nimporters:\n  .:\n    dependencies:\n      '@gorazana/ui-react':\n        specifier: " + ref + "\n        version: https://github.com/gorazana/ui-react.git#" + ReactCommit + "\n"

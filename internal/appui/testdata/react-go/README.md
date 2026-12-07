@@ -25,8 +25,12 @@ A4's R24 follow-up changes the copied permission to its ruled availability.
 C3's consumer follow-up uses the
 application-bound module and UI registries, finalized named routes and selected
 `ui.RouteKeys` contributions; it no longer reads `module.UIInputs`. The copied
-installer inputs and immutable UI selection use published checkpoint
-`aa7bc52f5d3d0de323050cd37b2fba4c0257da8c` (see the parent fixture README).
+installer inputs and immutable UI selection use checkpoint
+`9d818245118ba55b2e6fd4a7652d2159cfb50795` (see the parent fixture README).
+At that checkpoint `kit/contract/catalog.go` (`BuildID` `0.3.0`) and
+`fixture/module.go` (core defines the Gate ability of each declared permission)
+are byte-identical copies of `contract/catalog.go` and
+`fixtures/described-module/module.go`.
 The application bootstrap, coherent Core dependency pins and the exact
 published-Core compile leg still need the composed target. The existing
 `current` and `v0.7.0` host test cases remain visible and failing pending that

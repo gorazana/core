@@ -17,11 +17,11 @@ import (
 )
 
 const (
-	ReactCommit       = "aa7bc52f5d3d0de323050cd37b2fba4c0257da8c"
+	ReactCommit       = "9d818245118ba55b2e6fd4a7652d2159cfb50795"
 	ReactPackage      = "@gorazana/ui-react"
 	ReactModule       = "github.com/gorazana/ui-react"
 	ReactRepository   = "https://github.com/gorazana/ui-react.git"
-	ReactClientDigest = "7158036c07242d04e5dd8c9da827e8166dbe2792e6b35d25d3ec99709ccdc741"
+	ReactClientDigest = "39f4aa255e7edb2318e60af8ce3d6c50c930f6e313a029bed097ac8ce6b9139e"
 	LockName          = "gorazana.ui.lock.json"
 )
 
@@ -107,7 +107,7 @@ func decodeManifest(raw, clientRaw []byte) (Manifest, error) {
 	if err := decoder.Decode(&client); err != nil {
 		return result, fmt.Errorf("decode React client manifest: %w", err)
 	}
-	if client.KitID != "gorazana.react" || client.BuildID != "0.2.0" || client.ContractDigest != ReactClientDigest || !reflect.DeepEqual(client.SchemaVersions, []ui.SchemaMajor{1, 2}) {
+	if client.KitID != "gorazana.react" || client.BuildID != "0.3.0" || client.ContractDigest != ReactClientDigest || !reflect.DeepEqual(client.SchemaVersions, []ui.SchemaMajor{1, 2}) {
 		//lint:ignore ST1005 React is the kit name; preserve the established diagnostic.
 		return result, fmt.Errorf("React client manifest does not match the published candidate %s", ReactCommit)
 	}

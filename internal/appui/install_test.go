@@ -20,7 +20,7 @@ import (
 	"golang.org/x/mod/modfile"
 )
 
-const fixtureGoVersion = "v0.1.1-0.20261205233850-aa7bc52f5d3d"
+const fixtureGoVersion = "v0.2.2-0.20261206221457-9d818245118b"
 
 func installFixture(t *testing.T, manager string) string {
 	t.Helper()
@@ -110,7 +110,7 @@ func fixtureRunner(t *testing.T, manager string, calls *[]string, fail string) f
 		case name == manager && len(argv) > 0 && (argv[0] == "ci" || argv[0] == "install"):
 			ref := "git+" + ReactRepository + "#" + ReactCommit
 			if manager == "npm" {
-				writeFixture(t, cmd.Dir, "package-lock.json", `{"lockfileVersion":3,"packages":{"":{"dependencies":{"@gorazana/ui-react":"`+ref+`"}},"node_modules/@gorazana/ui-react":{"version":"0.2.0","resolved":"`+ref+`"},"node_modules/@inertiajs/react":{"version":"3.3.1","dependencies":{"@inertiajs/core":"3.3.1"}},"node_modules/@inertiajs/core":{"version":"3.3.1"}}}`)
+				writeFixture(t, cmd.Dir, "package-lock.json", `{"lockfileVersion":3,"packages":{"":{"dependencies":{"@gorazana/ui-react":"`+ref+`"}},"node_modules/@gorazana/ui-react":{"version":"0.3.0","resolved":"`+ref+`"},"node_modules/@inertiajs/react":{"version":"3.3.1","dependencies":{"@inertiajs/core":"3.3.1"}},"node_modules/@inertiajs/core":{"version":"3.3.1"}}}`)
 			} else {
 				writeFixture(t, cmd.Dir, "pnpm-lock.yaml", "lockfileVersion: '9.0'\nimporters:\n  .:\n    dependencies:\n      '@gorazana/ui-react':\n        specifier: "+ref+"\n        version: "+ref+"\n      '@inertiajs/react':\n        specifier: ^3.3.1\n        version: 3.3.1\npackages:\n  '@inertiajs/core@3.3.1': {}\nsnapshots:\n  '@inertiajs/react@3.3.1':\n    dependencies:\n      '@inertiajs/core': 3.3.1\n")
 			}
@@ -264,7 +264,7 @@ func coreLookupCommands() []string {
 }
 
 func TestUseRefusesUnsupportedSelectedCoreBeforePreparation(t *testing.T) {
-	for _, version := range []string{"v0.3.0", "v0.6.3", "v0.7.0", "v0.7.2", "v0.9.0"} {
+	for _, version := range []string{"v0.3.0", "v0.6.3", "v0.7.0", "v0.8.1", "v0.10.0"} {
 		t.Run(version, func(t *testing.T) {
 			root := installFixture(t, "npm")
 			// The tag and publication baseline deliberately remain compatible. The
@@ -284,9 +284,9 @@ func TestUseRefusesUnsupportedSelectedCoreBeforePreparation(t *testing.T) {
 					return run(cmd)
 				}
 				calls = append(calls, coreLookupCommands()[1])
-				return json.NewEncoder(cmd.Stdout).Encode(map[string]string{"Path": "github.com/gorazana/core", "Version": "v0.8.0", "Dir": selected})
+				return json.NewEncoder(cmd.Stdout).Encode(map[string]string{"Path": "github.com/gorazana/core", "Version": "v0.9.0", "Dir": selected})
 			}})
-			if err == nil || !strings.Contains(err.Error(), "requires ^0.8.0") || !strings.Contains(err.Error(), "selected version is "+actualVersion) {
+			if err == nil || !strings.Contains(err.Error(), "requires ^0.9.0") || !strings.Contains(err.Error(), "selected version is "+actualVersion) {
 				t.Fatalf("missing unsupported selected Core refusal: %v", err)
 			}
 			if result.Changed || !reflect.DeepEqual(calls, coreLookupCommands()) {
