@@ -1,13 +1,13 @@
 # React installer contract fixture
 
-Source: gorazana/ui-react at `9d818245118ba55b2e6fd4a7652d2159cfb50795` (draft PR #7, step 14, ui-react v0.3.0). Against the preceding `aa7bc52f5d3d0de323050cd37b2fba4c0257da8c` fixture only `install/manifest.base.json` (version and build `0.3.0`, Core `^0.9.0`, token provenance), `package.json` (version `0.3.0`) and the client manifest (build `0.3.0`, contract digest `39f4aa255e7edb2318e60af8ce3d6c50c930f6e313a029bed097ac8ce6b9139e`) changed; the validation and Vite modules, all three templates and both message sources are byte-identical. Hosted actual Git installation must verify the prepared digest, not merely this fixture.
+Source: gorazana/ui-react at `d45370263ce1ef21410b87f2e995e2e7fa8e1494` (draft PR #7, step 14, ui-react v0.3.0). Against the previous checkpoint `9d818245118ba55b2e6fd4a7652d2159cfb50795` only the kit and described-module `go.mod`/`go.sum` (the Core dependency) changed, so every fixture file below is unchanged. Against the earlier `aa7bc52f5d3d0de323050cd37b2fba4c0257da8c` fixture only `install/manifest.base.json` (version and build `0.3.0`, Core `^0.9.0`, token provenance), `package.json` (version `0.3.0`) and the client manifest (build `0.3.0`, contract digest `39f4aa255e7edb2318e60af8ce3d6c50c930f6e313a029bed097ac8ce6b9139e`) changed; the validation and Vite modules, all three templates and both message sources are byte-identical. Hosted actual Git installation must verify the prepared digest, not merely this fixture.
 
 This candidate supports Core `^0.9.0`. Its protocol build is `0.3.0`.
 
 The base manifest, client manifest (`src/renderers/generated/manifest.json`), package metadata,
 validation and Vite modules and all three templates were compared byte for byte with that exact
 candidate. The selected full Go origin resolves publicly to
-`v0.2.2-0.20261206221457-9d818245118b` with Go 1.26.11. `dist/install.json`
+`v0.2.2-0.20261207075022-d45370263ce1` with Go 1.26.11. `dist/install.json`
 is materialized from its base and shipped client manifest using the same published
 installer schema-1 rule, executed with the published `materializeInstallManifest`
 helper and validation under Node 22.23.5: add the client contract digest to the
@@ -16,7 +16,7 @@ the schema-2 package manifests read by its copied Vite discovery module.
 This fixture tests the real manifest and binding validation contract; it is not a
 prepared production renderer package or evidence of a remote Git installation.
 
-Contract: https://github.com/gorazana/ui-react/blob/9d818245118ba55b2e6fd4a7652d2159cfb50795/docs/phase4/C1-HANDOFF.md
+Contract: https://github.com/gorazana/ui-react/blob/d45370263ce1ef21410b87f2e995e2e7fa8e1494/docs/phase4/C1-HANDOFF.md
 
 ## Generated host message-store regression
 
@@ -43,7 +43,7 @@ behavior regression, not a replacement for real npm/pnpm browser acceptance.
 `react/application-lock.json` models the complete application lock shape for
 the pinned candidate. Its 92 file hashes are deterministic placeholders
 (`sha256("fixture content for " + path + "\n")`) for transaction tests, and
-its Go pseudo-version `v0.2.2-0.20261206221457-9d818245118b` matches the candidate's
+its Go pseudo-version `v0.2.2-0.20261207075022-d45370263ce1` matches the candidate's
 public Go origin. This synthetic lock is not an installation proof or a lock
 to copy into an application. Tests replace the hashes for files whose
 before/after bytes they exercise.
