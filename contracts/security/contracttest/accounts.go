@@ -18,6 +18,26 @@ type AccountsFixture interface {
 	// Invites reports whether the provider invites. With false the suite
 	// only checks that every Invitation is errs.Unsupported.
 	Invites() bool
+	// Accept completes the invitation of id in tenant's realm the way the
+	// provider's own accept flow does (defender: its accept use case with the
+	// token from captured mail). Not called when Invites() is false.
+	Accept(t *testing.T, tenant scope.TenantID, id scope.ActorID)
+}
+
+// pending checks that a just-invited account is inactive and holds none of
+// names (ADR-23 R59.7.1).
+func pending(t *testing.T, f AccountsFixture, tenant scope.TenantID, id scope.ActorID, names ...string) {
+	t.Helper()
+	ctx := scope.WithTenant(t.Context(), tenant)
+	accounts, err := f.Accounts().Find(ctx, id)
+	if err != nil || len(accounts) != 1 || accounts[id].Active {
+		t.Fatalf("invited account %d = %+v, %v; want found and inactive", id, accounts, err)
+	}
+	for _, p := range names {
+		if ok, err := f.Permissions().Allows(In(t.Context(), tenant, scope.Actor{ID: id, Kind: scope.User}), p); ok || err != nil {
+			t.Fatalf("invited account %d Allows(%s) = %v, %v before acceptance", id, p, ok, err)
+		}
+	}
 }
 
 func invitations() []security.Invitation {
@@ -104,6 +124,8 @@ func Accounts(t *testing.T, newFixture func(t *testing.T) AccountsFixture) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		pending(t, f, TenantA, id, View)
+		f.Accept(t, TenantA, id)
 		if _, err := f.Catalogue().Sync(ctx, suiteModule, declared()); err != nil {
 			t.Fatal(err)
 		}
@@ -131,6 +153,10 @@ func Accounts(t *testing.T, newFixture func(t *testing.T) AccountsFixture) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		for _, id := range []scope.ActorID{granted, bare} {
+			pending(t, f, TenantA, id, View, Edit)
+			f.Accept(t, TenantA, id)
+		}
 		later := security.Permission{Name: "contracttest.records.export", Label: "contracttest.export"}
 		if _, err := f.Catalogue().Sync(ctx, suiteModule, append(declared(), later)); err != nil {
 			t.Fatal(err)
@@ -144,6 +170,26 @@ func Accounts(t *testing.T, newFixture func(t *testing.T) AccountsFixture) {
 					t.Fatalf("account %d Allows(%s) = %v, %v; want %v", actor, p, ok, err, allowed)
 				}
 			}
+		}
+	})
+	t.Run("acceptance activates", func(t *testing.T) {
+		f := newFixture(t)
+		ctx := scope.WithTenant(t.Context(), TenantA)
+		if _, err := f.Catalogue().Sync(ctx, suiteModule, declared()); err != nil {
+			t.Fatal(err)
+		}
+		id, err := f.Accounts().Invite(ctx, security.Invitation{Name: "Member", Email: "member@example.test", Grant: []string{View}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		pending(t, f, TenantA, id, View)
+		f.Accept(t, TenantA, id)
+		accounts, err := f.Accounts().Find(ctx, id)
+		if err != nil || !accounts[id].Active {
+			t.Fatalf("accepted account = %+v, %v; want active", accounts, err)
+		}
+		if ok, err := f.Permissions().Allows(In(t.Context(), TenantA, scope.Actor{ID: id, Kind: scope.User}), View); !ok || err != nil {
+			t.Fatalf("accepted Allows(%s) = %v, %v", View, ok, err)
 		}
 	})
 	t.Run("a grant outside the catalogue writes nothing", func(t *testing.T) {

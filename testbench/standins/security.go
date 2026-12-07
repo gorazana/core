@@ -72,6 +72,7 @@ func (b *Bench) load(ctx context.Context) error {
 	if _, err := registry.Observe(); err != nil {
 		return err
 	}
+	b.store.Put(realm, security.Account{ID: kernelscope.ActorID(UserID), Name: "Test bench developer", Email: Email, Active: true})
 	for _, key := range b.packages {
 		for _, permission := range security.Declarations.ByOwner(registry, key) {
 			b.store.Grant(realm, kernelscope.ActorID(UserID), permission.Name)

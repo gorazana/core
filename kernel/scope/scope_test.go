@@ -138,3 +138,22 @@ func TestScopesRemainIndependentDuringConcurrentReads(t *testing.T) {
 		})
 	}
 }
+
+func TestActorAccountNamesTheAccountOfTheRealmInScope(t *testing.T) {
+	for _, tc := range []struct {
+		actor scope.Actor
+		id    scope.ActorID
+		ok    bool
+	}{
+		{scope.Actor{}, 0, false},
+		{scope.Actor{Kind: scope.System}, 0, false},
+		{scope.Actor{Kind: scope.User, ID: 5}, 5, true},
+		{scope.Actor{Kind: scope.Service, ID: 5}, 0, false},
+		{scope.Actor{Kind: scope.Support, ID: 7}, 0, false},
+		{scope.Actor{Kind: scope.Support, ID: 7, OnBehalfOf: 9}, 9, true},
+	} {
+		if id, ok := tc.actor.Account(); id != tc.id || ok != tc.ok {
+			t.Errorf("%+v.Account() = %d, %v; want %d, %v", tc.actor, id, ok, tc.id, tc.ok)
+		}
+	}
+}

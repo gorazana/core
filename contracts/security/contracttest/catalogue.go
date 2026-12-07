@@ -32,7 +32,7 @@ const (
 )
 
 func declared(labels ...string) []security.Permission {
-	out := []security.Permission{{Name: View, Label: "contracttest.view"}, {Name: Edit, Label: "contracttest.edit"}}
+	out := []security.Permission{{Name: View, Label: "contracttest.view", Available: security.Everywhere}, {Name: Edit, Label: "contracttest.edit", Available: security.Everywhere}}
 	for i, label := range labels {
 		out[i].Label = label
 	}
@@ -122,6 +122,26 @@ func Catalogue(t *testing.T, newFixture func(t *testing.T) CatalogueFixture) {
 		}
 		if names := f.Names(t, TenantA); len(names) != 1 || names[View] == "" || f.Grants(t, TenantA, View) != 1 {
 			t.Fatalf("kept permission or grant removed: %v", names)
+		}
+	})
+	t.Run("a permission outside the realm in scope is invalid", func(t *testing.T) {
+		f := newFixture(t)
+		tenantOnly := security.Permission{Name: View, Label: "contracttest.view", Available: security.TenantOnly}
+		installationOnly := security.Permission{Name: Edit, Label: "contracttest.edit", Available: security.InstallationOnly}
+		for _, tc := range []struct {
+			tenant   scope.TenantID
+			declared []security.Permission
+		}{{0, []security.Permission{installationOnly, tenantOnly}}, {TenantA, []security.Permission{tenantOnly, installationOnly}}} {
+			ctx := scope.WithTenant(t.Context(), tc.tenant)
+			before := f.Writes(t)
+			_, err := f.Catalogue().Sync(ctx, suiteModule, tc.declared)
+			wantKind(t, err, errs.Invalid)
+			if f.Writes(t) != before || len(f.Names(t, tc.tenant)) != 0 {
+				t.Fatalf("realm %d: a refused Sync wrote: %v", tc.tenant, f.Names(t, tc.tenant))
+			}
+			if plan, err := f.Catalogue().Prune(ctx, suiteModule, nil, false); err != nil || plan != (security.Pruned{}) {
+				t.Fatalf("realm %d: Prune(apply=false) = %+v, %v; want nothing new", tc.tenant, plan, err)
+			}
 		}
 	})
 	t.Run("installation and tenant catalogues are separate", func(t *testing.T) {

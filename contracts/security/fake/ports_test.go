@@ -61,6 +61,10 @@ func (f permissionsFixture) Units(*testing.T) contracttest.Units {
 	return contracttest.Units{OrgA: "unit:org-a", DeptA: "unit:dept-a", OrgB: "unit:org-b", BelowA: []string{"unit:org-a", "unit:dept-a", "unit:team-a"}}
 }
 
+func (f permissionsFixture) Deactivate(_ *testing.T, tenant scope.TenantID, actor scope.Actor) {
+	f.store.Deactivate(tenant, actor.ID)
+}
+
 func TestPermissionsContract(t *testing.T) {
 	for _, units := range []bool{false, true} {
 		t.Run("units="+strconv.FormatBool(units), func(t *testing.T) {
@@ -101,6 +105,9 @@ func (f accountsFixture) Accounts() security.Accounts       { return fake.NewAcc
 func (f accountsFixture) Permissions() security.Permissions { return fake.NewPermissions(f.store) }
 func (f accountsFixture) Catalogue() security.Catalogue     { return fake.NewCatalogue(f.store) }
 func (f accountsFixture) Invites() bool                     { return f.invites }
+func (f accountsFixture) Accept(_ *testing.T, tenant scope.TenantID, id scope.ActorID) {
+	f.store.Accept(tenant, id)
+}
 
 func TestAccountsContract(t *testing.T) {
 	for _, invites := range []bool{true, false} {

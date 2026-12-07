@@ -86,7 +86,7 @@ func (f *Permissions) Allows(ctx context.Context, permission string, refs ...sub
 	if s.whole(current, permission) {
 		return true, nil
 	}
-	if len(refs) == 0 || current.Actor.Kind == scope.Anonymous {
+	if len(refs) == 0 || !s.acting(current) {
 		return false, nil
 	}
 	granted := s.realm(current.Tenant).units[current.Actor.ID][permission]
@@ -98,9 +98,21 @@ func (f *Permissions) Allows(ctx context.Context, permission string, refs ...sub
 	return true, nil
 }
 
+// acting reports whether the actor in scope is an active account of the
+// realm in scope: only a User can be one. Anonymous, System, Service and
+// Support actors and inactive (invited or deactivated) accounts hold nothing
+// (ADR-23 R59.7.1, R59.7.4). The caller holds s.mu.
+func (s *Store) acting(current scope.Scope) bool {
+	if current.Actor.Kind != scope.User {
+		return false
+	}
+	account, ok := s.realm(current.Tenant).accounts[current.Actor.ID]
+	return ok && account.Active
+}
+
 // whole reports a whole-tenant answer. The caller holds s.mu.
 func (s *Store) whole(current scope.Scope, permission string) bool {
-	if current.Actor.Kind == scope.Anonymous {
+	if !s.acting(current) {
 		return false
 	}
 	r := s.realm(current.Tenant)
@@ -137,7 +149,7 @@ func (f *Permissions) Where(ctx context.Context, permission string) ([]string, b
 		return nil, true, nil
 	}
 	units := []string{}
-	if current.Actor.Kind == scope.Anonymous {
+	if !s.acting(current) {
 		return units, false, nil
 	}
 	for _, unit := range s.realm(current.Tenant).units[current.Actor.ID][permission] {
@@ -166,11 +178,15 @@ func (f *Catalogue) Sync(ctx context.Context, module string, declared []security
 	if err := s.unavailable(ctx); err != nil {
 		return 0, err
 	}
-	r := s.realm(scope.From(ctx).Tenant)
+	tenant := scope.From(ctx).Tenant
+	r := s.realm(tenant)
 	validate := security.Declarations.Descriptor().Validate
 	for _, p := range declared {
 		if err := validate(module, p); err != nil {
 			return 0, err
+		}
+		if (p.Available == security.TenantOnly && tenant == 0) || (p.Available == security.InstallationOnly && tenant != 0) {
+			return 0, errs.New(errs.Invalid, "fake.security.outside_realm", "").With(errs.Field{Path: "available", Code: "fake.security.outside_realm"})
 		}
 		if strings.TrimSpace(p.Label) == "" {
 			return 0, errs.New(errs.Invalid, "fake.security.invalid_label", "")
@@ -224,7 +240,7 @@ func (f *Catalogue) Prune(ctx context.Context, module string, keep []string, app
 }
 
 // Accounts reads and invites the accounts of the realm in scope. Invited
-// accounts are inactive until their owner accepts.
+// accounts are inactive, and hold nothing, until Store.Accept or Store.SignIn.
 type Accounts struct{ store *Store }
 
 // NewAccounts returns the Accounts fake writing store.

@@ -18,7 +18,11 @@ func TestWorkspaceProfilesStayActiveAndRealmScoped(t *testing.T) {
 		tenant uint
 		name   string
 	}{{7, "First tenant"}, {8, "Second tenant"}} {
-		if _, err := f.Accounts().Invite(scoped(tc.tenant), security.Invitation{Name: tc.name, Email: email, Owner: true}); err != nil {
+		owner, err := f.Accounts().Invite(scoped(tc.tenant), security.Invitation{Name: tc.name, Email: email, Owner: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := f.Accept(scoped(tc.tenant), owner); err != nil {
 			t.Fatal(err)
 		}
 	}

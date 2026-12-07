@@ -5,6 +5,7 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/goravel/framework/contracts/foundation"
 	contractshttp "github.com/goravel/framework/contracts/http"
 	"github.com/jackc/pgx/v5/pgconn"
 
@@ -130,5 +131,58 @@ func TestIdentityStageAnonymousReadNeverAuthenticates(t *testing.T) {
 	ctx, _ := c.run(t, 1, "s1")
 	if got := scope.From(ctx).Actor; got != (scope.Actor{}) || c.provider.calls != 0 {
 		t.Fatalf("anonymous read: %+v after %d calls", got, c.provider.calls)
+	}
+}
+
+type fixedIdentity struct{ actor scope.Actor }
+
+func (f fixedIdentity) Authenticate(context.Context, security.Request) (scope.Actor, error) {
+	return f.actor, nil
+}
+
+func TestIdentityStageTreatsSystemFromAProviderAsAnonymous(t *testing.T) {
+	logged := 0
+	previous := logInvalidKind
+	invalidKindLogged.Store(false)
+	logInvalidKind = func(foundation.Application, scope.ActorKind) { logged++ }
+	t.Cleanup(func() { logInvalidKind = previous; invalidKindLogged.Store(false) })
+	for _, kind := range []scope.ActorKind{scope.System, scope.System, scope.ActorKind(42)} {
+		c := newIdentityCase(t, true)
+		c.stage.app.Instance(security.IdentityBinding, fixedIdentity{scope.Actor{Kind: kind, ID: 3}})
+		ctx, failures := c.run(t, 1, "")
+		if got := scope.From(ctx).Actor; got != (scope.Actor{}) || failures.Err() != nil {
+			t.Fatalf("kind %d: actor %+v, marked %v", kind, got, failures.Err())
+		}
+		if _, err := signedIn(ctx); !errors.Is(err, ErrUnauthenticated) {
+			t.Fatalf("kind %d reads as signed in: %v", kind, err)
+		}
+	}
+	if logged != 1 {
+		t.Fatalf("invalid_actor_kind logged %d times, want once per process", logged)
+	}
+}
+
+func TestIdentityStageKeepsSupportAndServiceAndBearerOnlyRewritesUsers(t *testing.T) {
+	for _, tc := range []struct {
+		actor  scope.Actor
+		bearer bool
+		want   scope.Actor
+	}{
+		{scope.Actor{Kind: scope.Support, ID: 7}, false, scope.Actor{Kind: scope.Support, ID: 7}},
+		{scope.Actor{Kind: scope.Support, ID: 7}, true, scope.Actor{Kind: scope.Support, ID: 7}},
+		{scope.Actor{Kind: scope.Service, ID: 9}, false, scope.Actor{Kind: scope.Service, ID: 9}},
+		{scope.Actor{Kind: scope.User, ID: 5}, true, scope.Actor{Kind: scope.Service, ID: 5}},
+	} {
+		c := newIdentityCase(t, true)
+		c.stage.app.Instance(security.IdentityBinding, fixedIdentity{tc.actor})
+		ctx := scopeRequest(t)
+		ctx.WithContext(scope.WithTenant(ctx.Context(), 1))
+		if tc.bearer {
+			ctx.WithValue(bearerKey{}, "synthetic-credential-prefix")
+		}
+		c.stage.Handle(ctx)
+		if got := scope.From(ctx).Actor; got != tc.want {
+			t.Fatalf("%+v (bearer %v) = %+v; want %+v", tc.actor, tc.bearer, got, tc.want)
+		}
 	}
 }

@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 
 	"github.com/goravel/framework/auth/access"
@@ -184,9 +185,12 @@ func abort(ctx contractshttp.Context, response contractshttp.Response, status in
 	ctx.Request().Abort(status)
 }
 
-// Allows answers for the actor and tenant in ctx: anonymous → false; the
+// Allows answers for the actor and tenant in ctx, in this order: anonymous →
+// false; a permission no module declares, a TenantOnly permission with no
+// tenant in scope or an InstallationOnly one inside a tenant → false; the
 // permission's module not enabled for the tenant → false; open mode → true;
-// else security.Permissions.
+// the System actor → true; else security.Permissions. The port is never
+// called for a realm denial or for System.
 func Allows(ctx context.Context, permission string, s ...subject.Ref) (bool, error) {
 	return allows(facades.App(), ctx, permission, s...)
 }
@@ -212,6 +216,12 @@ func allows(app foundation.Application, ctx context.Context, permission string, 
 		corehttp.MarkUnavailable(ctx, err)
 		return false, err
 	}
+	// The realm comes from the declaration (ADR-23 R59.8.3): an undeclared
+	// name, a TenantOnly permission outside a tenant and an InstallationOnly
+	// permission inside one deny before open mode, System or the port.
+	if !inRealm(registry, permission, kernelscope.From(ctx).Tenant) {
+		return false, nil
+	}
 	// A disabled module's abilities deny, which hides its launcher app,
 	// sections, insights, report sources and searches.
 	owner, _, _ := strings.Cut(permission, ".")
@@ -223,7 +233,9 @@ func allows(app foundation.Application, ctx context.Context, permission string, 
 		corehttp.MarkUnavailable(ctx, err)
 		return false, err
 	}
-	if open {
+	// Open mode and System work are authorised by core; System never
+	// reaches the port, which denies it (ADR-23 R59.7.4).
+	if open || actor.Kind == kernelscope.System {
 		return true, nil
 	}
 	allowed, err := permissions.Allows(ctx, permission, s...)
@@ -232,6 +244,41 @@ func allows(app foundation.Application, ctx context.Context, permission string, 
 		return false, err
 	}
 	return allowed, nil
+}
+
+// realms memoises each registry's declared availabilities by name.
+var realms sync.Map // *module.Registry -> realmIndex
+
+type realmIndex struct {
+	count int
+	names map[string]security.Availability
+}
+
+// inRealm reports whether permission is declared and available in the realm
+// of tenant (0 = installation).
+func inRealm(registry *module.Registry, permission string, tenant kernelscope.TenantID) bool {
+	declared := security.Declarations.Descriptor().Name
+	count := len(registry.Contributions(declared))
+	index, ok := realms.Load(registry)
+	if !ok || index.(realmIndex).count != count {
+		built := realmIndex{count: count, names: map[string]security.Availability{}}
+		for _, p := range security.Declarations.All(registry) {
+			built.names[p.Name] = p.Available
+		}
+		realms.Store(registry, built)
+		index = built
+	}
+	available, ok := index.(realmIndex).names[permission]
+	switch {
+	case !ok:
+		return false
+	case available == security.TenantOnly:
+		return tenant != 0
+	case available == security.InstallationOnly:
+		return tenant == 0
+	default:
+		return true
+	}
 }
 
 // permissionsOf resolves security.permissions; open reports that it is unbound.

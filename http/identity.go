@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"sync/atomic"
 
 	"github.com/goravel/framework/contracts/foundation"
 	contractshttp "github.com/goravel/framework/contracts/http"
@@ -20,10 +21,12 @@ var ErrUnauthenticated = errors.New("authentication is required")
 // Identity is the core.identity stage. It sets scope.Actor once per request:
 // the actor security.identity authenticates, the anonymous actor when it
 // answers errs.Unauthenticated, and scope.System in open mode (neither
-// security.identity nor security.permissions bound). A store that cannot
+// security.identity nor security.permissions bound). Outside open mode an
+// Authenticate result of any kind other than User, Service or Support is
+// anonymous, with one core.security.invalid_actor_kind error per process. A store that cannot
 // answer marks the request unavailable, so protected routes answer 503 and
-// nobody is signed out (PERF-F2). A validated bearer request is a Service
-// actor. Anonymous reads of unmatched paths never authenticate.
+// nobody is signed out (PERF-F2). A validated bearer request whose
+// provider answered a User is a Service actor. Anonymous reads of unmatched paths never authenticate.
 func Identity(app foundation.Application) contractshttp.Middleware {
 	return &identity{app: app, anonymous: anonymousFallbackRead}
 }
@@ -66,10 +69,31 @@ func (m *identity) actor(ctx contractshttp.Context) kernelscope.Actor {
 		}
 		return kernelscope.Actor{}
 	}
-	if prefix, ok := ctx.Value(bearerKey{}).(string); ok && prefix != "" && actor.Kind != kernelscope.Anonymous {
-		actor.Kind = kernelscope.Service
+	switch actor.Kind {
+	case kernelscope.User:
+		if prefix, ok := ctx.Value(bearerKey{}).(string); ok && prefix != "" {
+			actor.Kind = kernelscope.Service
+		}
+	case kernelscope.Service, kernelscope.Support:
+	case kernelscope.Anonymous:
+		return kernelscope.Actor{}
+	default:
+		// HTTP never carries System (or an unknown kind) outside open mode
+		// (ADR-23 R59.7.4): the request is anonymous.
+		if invalidKindLogged.CompareAndSwap(false, true) {
+			logInvalidKind(m.app, actor.Kind)
+		}
+		return kernelscope.Actor{}
 	}
 	return actor
+}
+
+// invalidKindLogged keeps core.security.invalid_actor_kind to one per process.
+var invalidKindLogged atomic.Bool
+
+// logInvalidKind logs the refused actor kind (a seam for tests).
+var logInvalidKind = func(app foundation.Application, kind kernelscope.ActorKind) {
+	app.MakeLog().Errorf("core.security.invalid_actor_kind: security.identity returned actor kind %d; the request is anonymous", kind)
 }
 
 // identityRequest is the security.Request view of an HTTP request.

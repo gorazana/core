@@ -37,16 +37,18 @@ func (*supportReadOnly) Handle(ctx contractshttp.Context) {
 	request.Next()
 }
 
-// CurrentSupport is the support session the tenant request acts in, if any.
+// CurrentSupport is the support session the tenant request acts in, if any:
+// only a Support actor is looked up, by its operator id (ADR-23 R59.7.3).
 func CurrentSupport(ctx contractshttp.Context) (contracts.SupportActor, bool) {
-	if kernelscope.From(ctx).Tenant == 0 {
+	current := kernelscope.From(ctx)
+	if current.Tenant == 0 || current.Actor.Kind != kernelscope.Support {
 		return contracts.SupportActor{}, false
 	}
 	sessions, err := facades.Resolve[contracts.SupportSessions](contracts.SupportSessionsBinding)
 	if err != nil {
 		return contracts.SupportActor{}, false
 	}
-	return sessions.Current(ctx)
+	return sessions.Active(ctx, current.Actor.ID)
 }
 
 // ShellSupport is the shell's support-session banner.

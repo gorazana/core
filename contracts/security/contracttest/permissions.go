@@ -40,6 +40,29 @@ type PermissionsFixture interface {
 	GrantUnit(t *testing.T, tenant scope.TenantID, actor scope.Actor, permission, unit string)
 	// Units returns the unit tree of the fixture.
 	Units(t *testing.T) Units
+	// Deactivate makes actor's account inactive; its grants stay stored.
+	Deactivate(t *testing.T, tenant scope.TenantID, actor scope.Actor)
+}
+
+// holdsNothing checks that ctx's actor holds none of names by any method.
+func holdsNothing(t *testing.T, f PermissionsFixture, ctx context.Context, names ...string) {
+	t.Helper()
+	each, err := f.Permissions().AllowsEach(ctx, names)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range names {
+		if ok, err := f.Permissions().Allows(ctx, p); ok || err != nil {
+			t.Fatalf("Allows(%s) = %v, %v; want false", p, ok, err)
+		}
+		if each[p] {
+			t.Fatalf("AllowsEach[%s] = true; want false", p)
+		}
+		units, all, err := f.Permissions().Where(ctx, p)
+		if len(units) != 0 || all || err != nil {
+			t.Fatalf("Where(%s) = %v, %v, %v; want empty, false", p, units, all, err)
+		}
+	}
 }
 
 // consistent checks Allows(ctx, p) == AllowsEach(ctx, [p])[p] == Where's all.
@@ -135,6 +158,20 @@ func Permissions(t *testing.T, newFixture func(t *testing.T) PermissionsFixture)
 			}
 		}
 	})
+	t.Run("an inactive account holds nothing", func(t *testing.T) {
+		f := newFixture(t)
+		actor := f.Account(t, TenantA)
+		f.Grant(t, TenantA, actor, View)
+		f.Deactivate(t, TenantA, actor)
+		holdsNothing(t, f, In(t.Context(), TenantA, actor), View)
+	})
+	t.Run("System is not an account", func(t *testing.T) {
+		f := newFixture(t)
+		for _, tenant := range []scope.TenantID{TenantA, 0} {
+			f.Grant(t, tenant, f.Account(t, tenant), View)
+			holdsNothing(t, f, In(t.Context(), tenant, scope.Actor{Kind: scope.System}), View, Edit)
+		}
+	})
 	t.Run("a whole-tenant grant is everywhere", func(t *testing.T) {
 		f := newFixture(t)
 		actor := f.Account(t, TenantA)
@@ -176,6 +213,18 @@ func Permissions(t *testing.T, newFixture func(t *testing.T) PermissionsFixture)
 		want := slices.Sorted(slices.Values(tree.BelowA))
 		if all || err != nil || !slices.Equal(slices.Sorted(slices.Values(units)), want) {
 			t.Fatalf("Where = %v, %v, %v; want %v", units, all, err, want)
+		}
+	})
+	t.Run("an inactive account holds no unit grant", func(t *testing.T) {
+		f := newFixture(t)
+		tree := f.Units(t)
+		actor := f.Account(t, TenantA)
+		f.GrantUnit(t, TenantA, actor, View, tree.OrgA)
+		f.Deactivate(t, TenantA, actor)
+		ctx := In(t.Context(), TenantA, actor)
+		holdsNothing(t, f, ctx, View)
+		if ok, err := f.Permissions().Allows(ctx, View, f.Record(t, TenantA, tree.DeptA)); ok || err != nil {
+			t.Fatalf("inactive record in the granted unit = %v, %v", ok, err)
 		}
 	})
 }

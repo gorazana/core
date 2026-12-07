@@ -34,8 +34,12 @@ type Request interface {
 	Session(key string) string // "" when absent
 }
 
-// Permissions answers for the actor and tenant in ctx's scope. An anonymous
-// actor is never allowed. Allows with no subject asks about the whole tenant:
+// Permissions answers for the actor and tenant in ctx's scope. Only an
+// active account holds anything: an anonymous or System actor and an account
+// that is not active (invited and not yet accepted, or deactivated) get
+// false, nil from Allows, all false from AllowsEach and (empty, false, nil)
+// from Where, owner standing included. System work is authorised by core's
+// authz before any port is called (ADR-23 R59.7.1, R59.7.4). Allows with no subject asks about the whole tenant:
 // only a whole-tenant grant or owner standing answers true, never a unit
 // grant; Allows(ctx, p) == AllowsEach(ctx, [p])[p] == Where(ctx, p)'s all. A subject.Ref of another tenant is denied
 // (false, nil), never an error.
@@ -53,8 +57,10 @@ type Catalogue interface {
 	// Sync adds or relabels the declared permissions of module in the catalogue
 	// of the tenant in ctx (tenant 0 = installation catalogue). It never removes.
 	// A name owned by another module is errs.Conflict; a name that is not
-	// <module>.<resource>.<action> with first segment module is errs.Invalid,
-	// and nothing is written.
+	// <module>.<resource>.<action> with first segment module, or a Permission
+	// whose Available excludes the realm in scope (TenantOnly at tenant 0,
+	// InstallationOnly in a tenant; field available), is errs.Invalid, and
+	// nothing of the call is written.
 	Sync(ctx context.Context, module string, declared []Permission) (added int, err error)
 	// Prune removes module's permissions not named in keep, with their grants.
 	// keep == nil removes all of them. apply == false only counts.
@@ -94,7 +100,9 @@ type Invitation struct {
 }
 
 // Accounts reads and invites the accounts of the realm in scope (tenant 0 =
-// installation accounts). Invite of an email already in the realm is
+// installation accounts). An invited account is reported with Active false
+// until it accepts; its grants and owner standing are stored at Invite and
+// take effect then. Invite of an email already in the realm is
 // errs.Conflict and an invalid name or email errs.Invalid. A provider that
 // cannot invite answers errs.Unsupported to every Invitation of the realm,
 // before validating it and without writing anything.

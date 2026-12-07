@@ -107,6 +107,16 @@ func (s *Store) Account(tenant scope.TenantID, name, email string) scope.Actor {
 	return s.addAccount(tenant, name, email, true)
 }
 
+// Put adds or replaces account in the realm of tenant, keeping its ID (for a
+// stand-in whose actor id is fixed). Later Account and Invite ids follow it.
+func (s *Store) Put(tenant scope.TenantID, account security.Account) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.realm(tenant).accounts[account.ID] = account
+	s.nextID = max(s.nextID, account.ID)
+	s.writes++
+}
+
 func (s *Store) addAccount(tenant scope.TenantID, name, email string, active bool) scope.Actor {
 	s.nextID++
 	s.writes++
@@ -129,7 +139,21 @@ func (s *Store) SignIn(tenant scope.TenantID, id scope.ActorID) *Request {
 	return &Request{Values: map[string]string{SessionKey: token}}
 }
 
-// Deactivate marks an account inactive; its sessions no longer authenticate.
+// Accept completes the invitation of id in tenant's realm: the account
+// becomes active, with the grants and owner standing stored at Invite.
+func (s *Store) Accept(tenant scope.TenantID, id scope.ActorID) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	r := s.realm(tenant)
+	if account, ok := r.accounts[id]; ok && !account.Active {
+		account.Active = true
+		r.accounts[id] = account
+		s.writes++
+	}
+}
+
+// Deactivate marks an account inactive; its sessions no longer authenticate
+// and it holds no permission. Its grants stay stored.
 func (s *Store) Deactivate(tenant scope.TenantID, id scope.ActorID) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

@@ -82,7 +82,13 @@ func newFixture(t *testing.T, open bool, owners ...string) *fixture {
 	r.Providers(app.MakeConfig())
 	security.Declarations.Add(module.For(app, "core"), security.Permission{Name: "core.home.view", Label: "core.home", Available: security.Everywhere})
 	for _, owner := range owners {
-		security.Declarations.Add(module.For(app, owner), security.Permission{Name: owner + ".records.view", Label: owner + ".view"})
+		// The owner "operators" declares an installation-only permission;
+		// every other owner's is TenantOnly (the default).
+		available := security.TenantOnly
+		if owner == "operators" {
+			available = security.InstallationOnly
+		}
+		security.Declarations.Add(module.For(app, owner), security.Permission{Name: owner + ".records.view", Label: owner + ".view", Available: available})
 	}
 	if err := r.Err(); err != nil {
 		t.Fatal(err)
@@ -187,10 +193,13 @@ func TestOpenModeRunsAsSystemAndWarnsOncePerProcess(t *testing.T) {
 		warnOpen = func(foundation.Application) { warnings++ }
 		f.app.MakeConfig().Add("app.env", "local")
 		f.register(t)
-		system := actorIn(0, scope.Actor{Kind: scope.System})
-		for _, p := range []string{"notes.records.view", "core.home.view"} {
-			if ok, err := allows(f.app, system, p); !ok || err != nil {
-				t.Fatalf("open mode %s = %v, %v", p, ok, err)
+		for _, tc := range []struct {
+			tenant scope.TenantID
+			name   string
+			want   bool
+		}{{0, "core.home.view", true}, {1, "core.home.view", true}, {1, "notes.records.view", true}, {0, "notes.records.view", false}, {1, "notes.records.missing", false}} {
+			if ok, err := allows(f.app, actorIn(tc.tenant, scope.Actor{Kind: scope.System}), tc.name); ok != tc.want || err != nil {
+				t.Fatalf("open mode %s in tenant %d = %v, %v; want %v", tc.name, tc.tenant, ok, err, tc.want)
 			}
 		}
 	}
@@ -439,6 +448,125 @@ func TestRequireAnswersUnauthenticatedForbiddenOrContinues(t *testing.T) {
 		Require("notes.records.view").Handle(ctx)
 		if recorder.Code != tc.want || (tc.want == 200 && recorder.Body.Len() != 0) {
 			t.Fatalf("actor %+v: status %d %q, want %d", tc.actor, recorder.Code, recorder.Body.String(), tc.want)
+		}
+	}
+}
+
+// countingPermissions allows every name it is asked about and counts calls.
+type countingPermissions struct{ calls int }
+
+func (p *countingPermissions) Allows(context.Context, string, ...subject.Ref) (bool, error) {
+	p.calls++
+	return true, nil
+}
+func (p *countingPermissions) AllowsEach(_ context.Context, names []string) (map[string]bool, error) {
+	p.calls++
+	out := map[string]bool{}
+	for _, name := range names {
+		out[name] = true
+	}
+	return out, nil
+}
+func (p *countingPermissions) Where(context.Context, string) ([]string, bool, error) {
+	p.calls++
+	return nil, true, nil
+}
+
+// counting binds a counting Permissions over the "notes" and "operators"
+// declarations and registers the Gate abilities.
+func counting(t *testing.T) (*fixture, *countingPermissions) {
+	t.Helper()
+	f := newFixture(t, false, "notes", "operators")
+	port := &countingPermissions{}
+	f.app.Instance(security.PermissionsBinding, port)
+	f.register(t)
+	return f, port
+}
+
+func TestRealmIsEnforcedFromTheDeclarationBeforeThePort(t *testing.T) {
+	f, port := counting(t)
+	user := scope.Actor{ID: 7, Kind: scope.User}
+	for _, tc := range []struct {
+		tenant scope.TenantID
+		name   string
+		want   bool
+		called bool
+	}{
+		{0, "notes.records.view", false, false},     // TenantOnly outside a tenant
+		{1, "operators.records.view", false, false}, // InstallationOnly inside a tenant
+		{0, "core.home.view", true, true},           // Everywhere
+		{1, "core.home.view", true, true},
+		{1, "notes.records.view", true, true},
+		{0, "operators.records.view", true, true},
+		{1, "notes.records.undeclared", false, false},
+		{0, "nobody.records.view", false, false},
+	} {
+		port.calls = 0
+		ctx := actorIn(tc.tenant, user)
+		ok, err := allows(f.app, ctx, tc.name)
+		if ok != tc.want || err != nil || (port.calls != 0) != tc.called {
+			t.Fatalf("%s in tenant %d = %v, %v after %d port calls; want %v, called %v", tc.name, tc.tenant, ok, err, port.calls, tc.want, tc.called)
+		}
+		if f.gate.WithContext(ctx).Inspect(tc.name, nil).Allowed() != tc.want {
+			t.Fatalf("Gate.Inspect(%s) in tenant %d disagrees with Allows", tc.name, tc.tenant)
+		}
+	}
+	for _, actor := range []scope.Actor{{Kind: scope.System}} {
+		for _, tc := range []struct {
+			name string
+			want bool
+		}{{"notes.records.view", false}, {"operators.records.view", true}, {"core.home.view", true}} {
+			port.calls = 0
+			if ok, err := allows(f.app, actorIn(0, actor), tc.name); ok != tc.want || err != nil || port.calls != 0 {
+				t.Fatalf("System %s in tenant 0 = %v, %v after %d port calls; want %v", tc.name, ok, err, port.calls, tc.want)
+			}
+		}
+	}
+	open := newFixture(t, true, "notes", "operators")
+	warnOpen = func(foundation.Application) {}
+	open.register(t)
+	for _, tc := range []struct {
+		name string
+		want bool
+	}{{"notes.records.view", false}, {"operators.records.view", true}} {
+		if ok, err := allows(open.app, actorIn(0, scope.Actor{Kind: scope.System}), tc.name); ok != tc.want || err != nil {
+			t.Fatalf("open mode %s in tenant 0 = %v, %v; want %v", tc.name, ok, err, tc.want)
+		}
+	}
+}
+
+func TestSystemIsAuthorisedByCoreWithoutThePort(t *testing.T) {
+	f, port := counting(t)
+	system := actorIn(1, scope.Actor{Kind: scope.System})
+	if ok, err := allows(f.app, system, "notes.records.view"); !ok || err != nil || port.calls != 0 {
+		t.Fatalf("System = %v, %v after %d port calls; want true without the port", ok, err, port.calls)
+	}
+	disabled := newFixture(t, false, "notes")
+	disabled.app.Instance(contracts.EntitlementsBinding, entitlements{disabledModules: disabledModules{"notes": true}})
+	disabled.register(t)
+	if ok, err := allows(disabled.app, system, "notes.records.view"); ok || err != nil {
+		t.Fatalf("System with a disabled module = %v, %v", ok, err)
+	}
+}
+
+func TestRequireOnARealmDenialAndForSystem(t *testing.T) {
+	f, _ := counting(t)
+	previous := frameworkfoundation.App
+	frameworkfoundation.App = f.app
+	t.Cleanup(func() { frameworkfoundation.App = previous })
+	for _, tc := range []struct {
+		actor      scope.Actor
+		permission string
+		want       int
+	}{
+		{scope.Actor{ID: 7, Kind: scope.User}, "operators.records.view", 403},
+		{scope.Actor{}, "operators.records.view", 401},
+		{scope.Actor{Kind: scope.System}, "notes.records.view", 200},
+	} {
+		ctx, recorder := requireRequest(t, tc.actor)
+		Require(tc.permission).Handle(ctx)
+		if recorder.Code != tc.want {
+			t.Fatalf("%+v %s: status %d, want %d", tc.actor, tc.permission, recorder.Code, tc.want)
 		}
 	}
 }

@@ -52,6 +52,7 @@ type Fixture struct {
 	versions  map[principal]uint
 	grants    map[principal]map[string]bool
 	catalogue map[uint]map[string]entry
+	writes    int
 }
 
 var (
@@ -142,6 +143,7 @@ func (f *Fixture) Grant(ctx context.Context, id uint, permissions ...string) err
 	for _, permission := range permissions {
 		f.grants[actor][permission] = true
 	}
+	f.writes++
 	return nil
 }
 
@@ -160,9 +162,12 @@ func (f *Fixture) Allows(ctx context.Context, permission string, refs ...subject
 	return f.allows(current, permission), nil
 }
 
-// allows is called with the read lock held.
+// allows is called with the read lock held. Only an active User account of
+// the realm in scope holds anything: System, Service, Support and Anonymous
+// actors and invited or deactivated accounts hold nothing (ADR-23 R59.7.1,
+// R59.7.4).
 func (f *Fixture) allows(current kernelscope.Scope, permission string) bool {
-	if current.Actor.Kind == kernelscope.Anonymous {
+	if current.Actor.Kind != kernelscope.User {
 		return false
 	}
 	actor := principal{uint(current.Tenant), uint(current.Actor.ID)}
@@ -212,6 +217,9 @@ func (f *Fixture) Sync(ctx context.Context, module string, declared []security.P
 		if err := validate(module, p); err != nil {
 			return 0, err
 		}
+		if (p.Available == security.TenantOnly && realm == 0) || (p.Available == security.InstallationOnly && realm != 0) {
+			return 0, errs.New(errs.Invalid, "fakeauth.outside_realm", "").With(errs.Field{Path: "available", Code: "fakeauth.outside_realm"})
+		}
 		if strings.TrimSpace(p.Label) == "" {
 			return 0, errs.New(errs.Invalid, "fakeauth.invalid_label", "")
 		}
@@ -224,10 +232,14 @@ func (f *Fixture) Sync(ctx context.Context, module string, declared []security.P
 	}
 	added := 0
 	for _, p := range declared {
-		if _, ok := f.catalogue[realm][p.Name]; !ok {
+		existing, ok := f.catalogue[realm][p.Name]
+		if !ok {
 			added++
 		}
-		f.catalogue[realm][p.Name] = entry{owner: module, label: p.Label}
+		if !ok || existing.label != p.Label {
+			f.catalogue[realm][p.Name] = entry{owner: module, label: p.Label}
+			f.writes++
+		}
 	}
 	return added, nil
 }
@@ -257,6 +269,7 @@ func (f *Fixture) Prune(ctx context.Context, module string, keep []string, apply
 		}
 		if apply {
 			delete(f.catalogue[realm], name)
+			f.writes++
 		}
 	}
 	return pruned, nil
@@ -297,7 +310,8 @@ func (a Accounts) ByEmail(ctx context.Context, email string) (security.Account, 
 }
 
 // Invite creates the owner of the tenant in ctx (ID OwnerID), or an account
-// holding exactly its Grant (IDs from 101) in any realm.
+// holding exactly its Grant (IDs from 101) in any realm. The account is
+// inactive, and holds nothing, until Accept.
 func (a Accounts) Invite(ctx context.Context, inv security.Invitation) (kernelscope.ActorID, error) {
 	f := a.fixture
 	if err := contextError(ctx); err != nil {
@@ -331,12 +345,13 @@ func (a Accounts) Invite(ctx context.Context, inv security.Invitation) (kernelsc
 		if _, exists := f.owners[realm]; exists {
 			return 0, errs.New(errs.Conflict, "fakeauth.owner_exists", "")
 		}
-		f.owners[realm] = security.Account{ID: kernelscope.ActorID(OwnerID), Name: name, Email: email, Active: true}
+		f.owners[realm] = security.Account{ID: kernelscope.ActorID(OwnerID), Name: name, Email: email}
 		f.versions[principal{realm, OwnerID}]++
+		f.writes++
 		return kernelscope.ActorID(OwnerID), nil
 	}
 	f.nextID++
-	account := security.Account{ID: kernelscope.ActorID(f.nextID), Name: name, Email: email, Active: true}
+	account := security.Account{ID: kernelscope.ActorID(f.nextID), Name: name, Email: email}
 	who := principal{realm, f.nextID}
 	if realm == 0 {
 		f.landlords[f.nextID] = account
@@ -344,6 +359,7 @@ func (a Accounts) Invite(ctx context.Context, inv security.Invitation) (kernelsc
 		f.members[who] = account
 	}
 	f.versions[who]++
+	f.writes++
 	if len(inv.Grant) != 0 {
 		f.grants[who] = map[string]bool{}
 		for _, p := range inv.Grant {
@@ -351,6 +367,87 @@ func (a Accounts) Invite(ctx context.Context, inv security.Invitation) (kernelsc
 		}
 	}
 	return account.ID, nil
+}
+
+// Accept completes the invitation of id in ctx's realm: the account becomes
+// active with the grants and owner standing stored at Invite.
+func (f *Fixture) Accept(ctx context.Context, id kernelscope.ActorID) error {
+	return f.setActive(ctx, id, true)
+}
+
+// Deactivate makes the account id of ctx's realm inactive; its grants stay.
+func (f *Fixture) Deactivate(ctx context.Context, id kernelscope.ActorID) error {
+	return f.setActive(ctx, id, false)
+}
+
+func (f *Fixture) setActive(ctx context.Context, id kernelscope.ActorID, active bool) error {
+	if err := contextError(ctx); err != nil {
+		return err
+	}
+	who := principal{uint(kernelscope.From(ctx).Tenant), uint(id)}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	account, ok := f.account(who)
+	if !ok {
+		return errors.New("fakeauth has no such account")
+	}
+	account.Active = active
+	switch {
+	case who.tenant == 0:
+		f.landlords[who.id] = account
+	case uint(f.owners[who.tenant].ID) == who.id:
+		f.owners[who.tenant] = account
+	default:
+		f.members[who] = account
+	}
+	f.writes++
+	return nil
+}
+
+// Names returns the catalogue of ctx's realm: permission name to label.
+func (f *Fixture) Names(ctx context.Context) map[string]string {
+	realm := uint(kernelscope.From(ctx).Tenant)
+	f.mu.RLock()
+	defer f.mu.RUnlock()
+	out := map[string]string{}
+	for name, e := range f.catalogue[realm] {
+		out[name] = e.label
+	}
+	return out
+}
+
+// Claim stores name in the catalogue of ctx's realm as owned by owner,
+// without the name rule (data a provider may hold from before it).
+func (f *Fixture) Claim(ctx context.Context, name, owner, label string) {
+	realm := uint(kernelscope.From(ctx).Tenant)
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.catalogue[realm] == nil {
+		f.catalogue[realm] = map[string]entry{}
+	}
+	f.catalogue[realm][name] = entry{owner: owner, label: label}
+	f.writes++
+}
+
+// Grants counts the grants naming permission in ctx's realm.
+func (f *Fixture) Grants(ctx context.Context, permission string) int64 {
+	realm := uint(kernelscope.From(ctx).Tenant)
+	f.mu.RLock()
+	defer f.mu.RUnlock()
+	var n int64
+	for actor, held := range f.grants {
+		if actor.tenant == realm && held[permission] {
+			n++
+		}
+	}
+	return n
+}
+
+// Writes counts the fixture's storage changes, for "writes nothing" checks.
+func (f *Fixture) Writes() int {
+	f.mu.RLock()
+	defer f.mu.RUnlock()
+	return f.writes
 }
 
 // accounts is called with the lock held.
