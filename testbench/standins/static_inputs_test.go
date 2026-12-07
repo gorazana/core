@@ -63,7 +63,7 @@ func TestConfiguredBenchGrantsOnlyFinalizedRealPackageDeclarations(t *testing.T)
 	if err := registry.Finalize(); err != nil {
 		t.Fatal(err)
 	}
-	for _, tenant := range []kernelscope.TenantID{0, kernelscope.TenantID(OrganisationID)} {
+	for _, tenant := range []kernelscope.TenantID{0, kernelscope.TenantID(TenantID)} {
 		for name, want := range map[string]bool{
 			"invoices.items.view": true, "invoices.items.export": true, "invoices.settings.manage": true, "orders.items.view": true,
 			"outside.items.view": false, "core.settings.manage": false, Key + ".settings.manage": false,
@@ -76,20 +76,20 @@ func TestConfiguredBenchGrantsOnlyFinalizedRealPackageDeclarations(t *testing.T)
 			}
 		}
 	}
-	ctx := kernelscope.WithTenant(t.Context(), kernelscope.TenantID(OrganisationID))
+	ctx := kernelscope.WithTenant(t.Context(), kernelscope.TenantID(TenantID))
 	if _, err := catalogue.Sync(ctx, "invoices", []security.Permission{{Name: "invoices.items.view", Label: "View invoices"}, {Name: "invoices.items.seeded", Label: "Seeded"}}); err != nil {
 		t.Fatal(err)
 	}
-	if allowed, err := permissions.Allows(benchActor(t.Context(), kernelscope.TenantID(OrganisationID), UserID), "invoices.items.seeded"); err != nil || allowed {
+	if allowed, err := permissions.Allows(benchActor(t.Context(), kernelscope.TenantID(TenantID), UserID), "invoices.items.seeded"); err != nil || allowed {
 		t.Errorf("catalogue sync added a grant: %t, %v", allowed, err)
 	}
 	if pruned, err := catalogue.Prune(ctx, "invoices", nil, true); err != nil || pruned.Permissions != 2 {
 		t.Fatalf("configured permission prune = %+v, %v", pruned, err)
 	}
-	if allowed, err := permissions.Allows(benchActor(t.Context(), kernelscope.TenantID(OrganisationID), UserID), "invoices.items.view"); err != nil || allowed {
+	if allowed, err := permissions.Allows(benchActor(t.Context(), kernelscope.TenantID(TenantID), UserID), "invoices.items.view"); err != nil || allowed {
 		t.Fatalf("grant snapshot resurrected a pruned permission: %t, %v", allowed, err)
 	}
-	if allowed, err := permissions.Allows(benchActor(t.Context(), kernelscope.TenantID(OrganisationID), UserID), "orders.items.view"); err != nil || !allowed {
+	if allowed, err := permissions.Allows(benchActor(t.Context(), kernelscope.TenantID(TenantID), UserID), "orders.items.view"); err != nil || !allowed {
 		t.Fatalf("pruning crossed a real package boundary: %t, %v", allowed, err)
 	}
 }
@@ -108,14 +108,14 @@ func TestConfiguredBenchPruneBeforeFirstPermissionCheckDoesNotRestoreGrant(t *te
 		t.Fatal(err)
 	}
 	permissions, catalogue := benchServices(t, app)
-	ctx := kernelscope.WithTenant(t.Context(), kernelscope.TenantID(OrganisationID))
+	ctx := kernelscope.WithTenant(t.Context(), kernelscope.TenantID(TenantID))
 	if count, err := catalogue.Sync(ctx, "invoices", security.Declarations.ByOwner(registry, "invoices")); err != nil || count != 1 {
 		t.Fatalf("installation = %d, %v", count, err)
 	}
 	if pruned, err := catalogue.Prune(ctx, "invoices", nil, true); err != nil || pruned.Permissions != 1 {
 		t.Fatalf("prune before grant lookup = %+v, %v", pruned, err)
 	}
-	if allowed, err := permissions.Allows(benchActor(t.Context(), kernelscope.TenantID(OrganisationID), UserID), "invoices.items.view"); err != nil || allowed {
+	if allowed, err := permissions.Allows(benchActor(t.Context(), kernelscope.TenantID(TenantID), UserID), "invoices.items.view"); err != nil || allowed {
 		t.Fatalf("first grant lookup restored a pruned permission: %t, %v", allowed, err)
 	}
 }

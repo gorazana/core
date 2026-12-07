@@ -11,15 +11,15 @@ import (
 )
 
 func TestWorkspaceTenantsListsTheOneBenchTenant(t *testing.T) {
-	ctx := kernelscope.WithTenant(t.Context(), kernelscope.TenantID(OrganisationID))
+	ctx := kernelscope.WithTenant(t.Context(), kernelscope.TenantID(TenantID))
 	listed, err := (WorkspaceTenants{}).ForUser(ctx, UserID)
-	if err != nil || len(listed) != 1 || listed[0].ID != OrganisationID || !listed[0].Current {
+	if err != nil || len(listed) != 1 || listed[0].ID != TenantID || !listed[0].Current {
 		t.Fatalf("ForUser = %+v, %v", listed, err)
 	}
 	if other, err := (WorkspaceTenants{}).ForUser(ctx, UserID+1); err != nil || len(other) != 0 {
 		t.Fatalf("another account lists %+v, %v", other, err)
 	}
-	if err := (WorkspaceTenants{}).Select(ctx, UserID, OrganisationID+1); err == nil {
+	if err := (WorkspaceTenants{}).Select(ctx, UserID, TenantID+1); err == nil {
 		t.Fatal("selected a tenant the bench does not have")
 	}
 }

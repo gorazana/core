@@ -58,7 +58,6 @@ func MigrateScoped(ctx context.Context, app foundation.Application, store tenanc
 	for _, signature := range recorded {
 		applied[signature] = true
 	}
-	name := s.Orm().Config().Prefix + scopedMigrationsTable
 	for _, migration := range ScopedMigrations.All(registry) {
 		if err := ctx.Err(); err != nil {
 			return failed(err, migration.Signature)
@@ -69,12 +68,19 @@ func MigrateScoped(ctx context.Context, app foundation.Application, store tenanc
 		if err := migration.Up(ctx, s); err != nil {
 			return failed(err, migration.Signature)
 		}
-		if _, err := s.Orm().WithContext(ctx).Query().Exec("INSERT INTO "+name+" (signature, applied_at) VALUES (?, ?)", migration.Signature, time.Now().UTC()); err != nil {
+		record := scopedMigrationRecord{Signature: migration.Signature, AppliedAt: time.Now().UTC()}
+		if err := s.Orm().WithContext(ctx).Query().Table(scopedMigrationsTable).Create(&record); err != nil {
 			return failed(err, migration.Signature)
 		}
 		applied[migration.Signature] = true
 	}
 	return nil
+}
+
+// scopedMigrationRecord is one row of core_scoped_migrations.
+type scopedMigrationRecord struct {
+	Signature string    `gorm:"column:signature;primaryKey"`
+	AppliedAt time.Time `gorm:"column:applied_at"`
 }
 
 // scopedSchema is the schema of a store's connection (a seam for tests).

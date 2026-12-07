@@ -16,7 +16,7 @@ func DetachTenantWorkspaceAccounts() database.ScopedMigration {
 			if err := ctx.Err(); err != nil {
 				return err
 			}
-			if err := DetachAccountKeys(s, table); err != nil {
+			if err := database.DetachAccountForeignKeys(s, table); err != nil {
 				return err
 			}
 		}

@@ -14,14 +14,14 @@ import (
 )
 
 const (
-	Key                 = "testbench"
-	ImportPath          = "github.com/gorazana/core/testbench/standins"
-	EnableEnv           = "GORAZANA_TESTBENCH"
-	MarkerName          = ".gorazana-testbench"
-	MarkerValue         = "gorazana testbench v1\n"
-	UserID         uint = 1
-	OrganisationID uint = 1
-	Email               = "developer@testbench.test"
+	Key              = "testbench"
+	ImportPath       = "github.com/gorazana/core/testbench/standins"
+	EnableEnv        = "GORAZANA_TESTBENCH"
+	MarkerName       = ".gorazana-testbench"
+	MarkerValue      = "gorazana testbench v1\n"
+	UserID      uint = 1
+	TenantID    uint = 1
+	Email            = "developer@testbench.test"
 )
 
 type Config struct {

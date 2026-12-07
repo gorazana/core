@@ -78,7 +78,6 @@ peers:
   # until step 20 (workspace is deleted):
   providers: [workspace/providers]
   workspace/database/migrations/tenant: [database]
-  workspace/database/migrations: [workspace/database/migrations/tenant] # the account-key helper left core/database (ADR-23 R47)
   workspace/http/controllers: [http, http/pipeline]
 top_level:
   - .github

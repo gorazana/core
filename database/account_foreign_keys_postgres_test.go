@@ -1,4 +1,4 @@
-package tenant
+package database
 
 import (
 	"database/sql"
@@ -12,7 +12,7 @@ import (
 
 // Run against an explicitly supplied disposable PostgreSQL instance. The proof
 // uses temporary uniquely named schemas and never touches application schemas.
-func TestDetachAccountKeysPostgresSchemaIsolation(t *testing.T) {
+func TestDetachAccountForeignKeysPostgresSchemaIsolation(t *testing.T) {
 	dsn := os.Getenv("GORAZANA_TEST_POSTGRES_DSN")
 	if dsn == "" {
 		t.Skip("set GORAZANA_TEST_POSTGRES_DSN for the PostgreSQL migration gate")

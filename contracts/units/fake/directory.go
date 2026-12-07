@@ -1,6 +1,3 @@
-// Package fake supplies an in-memory units directory for consumers' tests.
-//
-// Layer: testing
 package fake
 
 import (
@@ -17,8 +14,8 @@ import (
 const SessionKey = "fake_units_unit"
 
 // Directory is an in-memory units.Directory of one tenant. A unit covers
-// itself, its descendants and, for a team, the units Cover links to it and
-// their descendants.
+// itself, its descendants and the units Cover links to it, with their
+// descendants.
 type Directory struct {
 	mu      sync.Mutex
 	units   map[string]units.Unit
@@ -42,11 +39,11 @@ func (f *Directory) Add(list ...units.Unit) {
 	}
 }
 
-// Cover links team to the units it covers.
-func (f *Directory) Cover(team string, covered ...string) {
+// Cover links unit to the units it covers.
+func (f *Directory) Cover(unit string, covered ...string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.covers[team] = append(f.covers[team], covered...)
+	f.covers[unit] = append(f.covers[unit], covered...)
 }
 
 // Join makes actor a direct member of refs.

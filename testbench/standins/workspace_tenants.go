@@ -9,7 +9,7 @@ import (
 )
 
 // WorkspaceTenants lists the bench's one tenant (core's single-store
-// default, OrganisationID) for the developer; ids never create tenants.
+// default, TenantID) for the developer; ids never create tenants.
 type WorkspaceTenants struct{}
 
 var _ contracts.WorkspaceTenants = WorkspaceTenants{}
@@ -22,14 +22,14 @@ func (WorkspaceTenants) ForUser(ctx context.Context, id uint) ([]contracts.Works
 		return []contracts.WorkspaceTenant{}, nil
 	}
 	scope := kernelscope.From(ctx)
-	return []contracts.WorkspaceTenant{{ID: OrganisationID, Name: "Test organisation", Current: uint(scope.Tenant) == OrganisationID}}, nil
+	return []contracts.WorkspaceTenant{{ID: TenantID, Name: "Test tenant", Current: uint(scope.Tenant) == TenantID}}, nil
 }
 
 func (WorkspaceTenants) Select(ctx context.Context, user, id uint) error {
 	if err := contextError(ctx); err != nil {
 		return err
 	}
-	if user != UserID || id != OrganisationID {
+	if user != UserID || id != TenantID {
 		return errors.New("the test bench has one tenant")
 	}
 	return nil

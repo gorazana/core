@@ -9,6 +9,7 @@ import (
 	"github.com/goravel/framework/contracts/database/orm"
 	"github.com/goravel/framework/contracts/foundation"
 	frameworkfoundation "github.com/goravel/framework/foundation"
+	"gorm.io/gorm/clause"
 
 	"github.com/gorazana/core/contracts/tenancy"
 	"github.com/gorazana/core/kernel/errs"
@@ -171,7 +172,7 @@ func (t scopedTx) Query() orm.Query         { return t.query }
 func (t scopedTx) Name(table string) string { return t.prefix + table }
 
 func (t scopedTx) Table(name string) orm.Query {
-	return t.query.Table(name).Where(t.Name(name)+".tenant_id = ?", t.tenant)
+	return t.query.Table(name).Where(clause.Eq{Column: clause.Column{Table: t.Name(name), Name: "tenant_id"}, Value: t.tenant})
 }
 
 func (t scopedTx) Create(entity any) error {

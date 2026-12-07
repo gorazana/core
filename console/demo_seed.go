@@ -103,7 +103,7 @@ func (c *DemoSeed) Handle(ctx console.Context) (err error) {
 		return err
 	}
 	if tenant == 0 {
-		return fmt.Errorf("organisation domain not found")
+		return errs.New(errs.NotFound, "core.demo.unknown_domain", "core.demo.unknown_domain")
 	}
 	scoped, release, err := tenants.Enter(ctx, tenant)
 	if err != nil {
