@@ -233,8 +233,14 @@ func historyContext(t *testing.T, sess testSession, tenant uint, hint string) *t
 	if tenant != 0 {
 		ctx.base = kernelscope.WithTenant(ctx.base, kernelscope.TenantID(tenant))
 	}
+	if historyActor != nil {
+		ctx.base = kernelscope.WithActor(ctx.base, historyActor())
+	}
 	return ctx
 }
+
+// historyActor, when set, is the trusted scope actor of each history request.
+var historyActor func() kernelscope.Actor
 
 func renderHistoryPage(t *testing.T, a *Adapter, sess testSession, tenant uint, hint string) historyPage {
 	t.Helper()
@@ -254,12 +260,19 @@ func TestActualInertiaHistoryClearsOnTrustedScopeTransitions(t *testing.T) {
 	a := historyAdapter(t)
 	sess := testSession{id: "session-one", token: "csrf-one", values: map[string]any{}}
 	actor := uint(7)
-	a.access.identity = func(context.Context) (uint, error) {
+	a.access.identity = func(context.Context) error {
 		if actor == 0 {
-			return 0, corehttp.ErrUnauthenticated
+			return corehttp.ErrUnauthenticated
 		}
-		return actor, nil
+		return nil
 	}
+	historyActor = func() kernelscope.Actor {
+		if actor == 0 {
+			return kernelscope.Actor{}
+		}
+		return kernelscope.Actor{ID: kernelscope.ActorID(actor), Kind: kernelscope.User}
+	}
+	t.Cleanup(func() { historyActor = nil })
 	tenant := uint(0)
 	accepted := ""
 	for _, step := range []struct {

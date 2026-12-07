@@ -92,25 +92,22 @@ func (a *Adapter) responseContext(ctx contractshttp.Context) (ui.ResponseContext
 	if err := requestAvailable(ctx); err != nil {
 		return ui.ResponseContext{}, err
 	}
-	actor, err := a.access.identity(ctx)
+	err = a.access.identity(ctx)
 	if availability := requestAvailable(ctx); availability != nil {
 		return ui.ResponseContext{}, errs.Wrap(errors.Join(availability, err), errs.Unavailable, "core.ui.identity_unavailable")
 	}
 	if unavailableFailure(err) || (err != nil && !errors.Is(err, corehttp.ErrUnauthenticated)) {
 		return ui.ResponseContext{}, errs.Wrap(err, errs.Unavailable, "core.ui.identity_unavailable")
 	}
-	if errors.Is(err, corehttp.ErrUnauthenticated) {
-		actor = 0
-	}
 	trusted := scope.From(ctx)
 	fingerprint := struct {
-		Identity uint
+		SignedIn bool
 		Actor    scope.Actor
 		Tenant   scope.TenantID
 		Unit     string
 		Session  string
 		Token    string
-	}{Identity: actor, Actor: trusted.Actor, Tenant: trusted.Tenant, Unit: trusted.Unit}
+	}{SignedIn: err == nil, Actor: trusted.Actor, Tenant: trusted.Tenant, Unit: trusted.Unit}
 	if ctx.Request().HasSession() {
 		sess := ctx.Request().Session()
 		if sess != nil {

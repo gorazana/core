@@ -61,6 +61,7 @@ field-order RoutesGenerate: App, PublicationDirectories
 field-order StarterInit: Interactive, Host, Root, Env
 field-order interruptible:
 func Allowed([]string, string) bool
+func Artisan(github.com/gorazana/core/kernel/extension.Source) []github.com/goravel/framework/contracts/console.Command
 func CommandsFilter(string, []string) []string
 func DevAddresses(string, string) (string, string)
 func DevPreflight(string, string, string, string, bool) error

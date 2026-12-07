@@ -88,7 +88,7 @@ func TestIdentityStageUnavailableMarksTheRequestWithoutSigningOut(t *testing.T) 
 	if got := scope.From(ctx).Actor; got != (scope.Actor{}) || failures.Err() == nil || !Unavailable(ctx) {
 		t.Fatalf("outage: actor %+v, marked %v", got, failures.Err())
 	}
-	if _, err := signedIn(ctx); !errors.Is(err, ErrUnauthenticated) || kernelerrs.KindOf(err) != kernelerrs.Unavailable {
+	if err := signedIn(ctx); !errors.Is(err, ErrUnauthenticated) || kernelerrs.KindOf(err) != kernelerrs.Unavailable {
 		t.Fatalf("protected readers see %v, want unauthenticated and unavailable", err)
 	}
 }
@@ -99,7 +99,7 @@ func TestIdentityStageUnauthenticatedIsAnonymousAndUnmarked(t *testing.T) {
 	if got := scope.From(ctx).Actor; got != (scope.Actor{}) || failures.Err() != nil {
 		t.Fatalf("no session: %+v, marked %v", got, failures.Err())
 	}
-	if _, err := signedIn(ctx); !errors.Is(err, ErrUnauthenticated) || kernelerrs.KindOf(err) == kernelerrs.Unavailable {
+	if err := signedIn(ctx); !errors.Is(err, ErrUnauthenticated) || kernelerrs.KindOf(err) == kernelerrs.Unavailable {
 		t.Fatalf("sign-out reads as %v", err)
 	}
 }
@@ -153,7 +153,7 @@ func TestIdentityStageTreatsSystemFromAProviderAsAnonymous(t *testing.T) {
 		if got := scope.From(ctx).Actor; got != (scope.Actor{}) || failures.Err() != nil {
 			t.Fatalf("kind %d: actor %+v, marked %v", kind, got, failures.Err())
 		}
-		if _, err := signedIn(ctx); !errors.Is(err, ErrUnauthenticated) {
+		if err := signedIn(ctx); !errors.Is(err, ErrUnauthenticated) {
 			t.Fatalf("kind %d reads as signed in: %v", kind, err)
 		}
 	}

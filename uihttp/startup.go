@@ -61,7 +61,7 @@ type Configuration struct {
 type runtimeAccess struct {
 	enabled  func(context.Context, string) bool
 	allows   func(contractshttp.Context, string) bool
-	identity func(context.Context) (uint, error)
+	identity func(context.Context) error
 }
 
 type compiledApplication struct {
@@ -331,12 +331,13 @@ func invalidConfiguration(cause error) *errs.Error {
 
 var _ inertiaRenderer = (inertiacontracts.Inertia)(nil)
 
-// signedIn returns the id of the actor the core.identity stage set, or
-// corehttp.ErrUnauthenticated for the anonymous actor.
-func signedIn(ctx context.Context) (uint, error) {
+// signedIn reports corehttp.ErrUnauthenticated for the anonymous actor the
+// core.identity stage set. It keys no store: personal state is keyed by
+// corehttp.PersonalAccount (ADR-23 R59.9).
+func signedIn(ctx context.Context) error {
 	actor := scope.From(ctx).Actor
 	if actor.Kind == scope.Anonymous || actor.ID == 0 {
-		return 0, corehttp.ErrUnauthenticated
+		return corehttp.ErrUnauthenticated
 	}
-	return uint(actor.ID), nil
+	return nil
 }

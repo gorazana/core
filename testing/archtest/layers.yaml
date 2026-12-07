@@ -34,6 +34,7 @@ packages:
   facades: 5
   cmd: -2
   internal: -2
+  internal/system: 3                 # the only System constructor (ADR-23 R59.10)
   testing: -3
 # Legacy packages keep a real layer while their existing locations are recorded
 # by F-6. New imports into these packages must not escape direction checking.

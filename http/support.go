@@ -61,13 +61,18 @@ type ShellSupport struct {
 	EndURL    string `json:"endUrl"`
 }
 
-// supportBanner asks the optional Support module for the actor's banner.
-func supportBanner(ctx contractshttp.Context, actorID uint) *ShellSupport {
+// supportBanner asks the optional Support module for the banner of the
+// request's support session; only a Support actor has one (ADR-23 R59.9).
+func supportBanner(ctx contractshttp.Context) *ShellSupport {
+	actor := kernelscope.From(ctx).Actor
+	if actor.Kind != kernelscope.Support {
+		return nil
+	}
 	sessions, err := facades.Resolve[contracts.SupportSessions](contracts.SupportSessionsBinding)
 	if err != nil {
 		return nil
 	}
-	banner, err := sessions.Banner(ctx, actorID)
+	banner, err := sessions.Banner(ctx, uint(actor.ID))
 	if err != nil {
 		Log(ctx).Warningf("Support session banner is unavailable: %v", err)
 		return nil

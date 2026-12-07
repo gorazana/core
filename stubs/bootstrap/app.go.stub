@@ -73,7 +73,7 @@ func SetupFor(options target.Options) contractsfoundation.ApplicationBuilder {
 			}
 			return append(frameworkProviders(), providers...)
 		}).
-		WithCommands(func() []contractsconsole.Command { return console.Commands.All(registry) }).
+		WithCommands(func() []contractsconsole.Command { return console.Artisan(registry) }).
 		WithMigrations(func() []schema.Migration { return coredatabase.Migrations.All(registry) }).
 		WithSeeders(func() []seeder.Seeder { return coredatabase.Seeders.All(registry) }).
 		WithRouting(routing).

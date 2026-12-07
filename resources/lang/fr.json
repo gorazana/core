@@ -312,6 +312,7 @@
   "table_scroll_hint": "Faites défiler horizontalement pour voir plus de colonnes.",
   "tenant_switched": "Vous travaillez maintenant dans votre {tenantLabel}.",
   "tenant_unavailable": "Votre compte ne peut pas accéder à votre {tenantLabel} pour l’instant.",
+  "personal_state_unavailable": "Les réglages, épingles et éléments récents appartiennent au membre connecté. Une session d’assistance ne peut pas les modifier.",
   "the_app_grid_on_your_home": "La grille d’applications de votre accueil.",
   "the_dock": "Le dock",
   "the_floating_dock_at_the_bottom": "Le dock flottant en bas et la barre latérale à gauche.",

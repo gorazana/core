@@ -247,7 +247,15 @@ func rewriteSource(fset *token.FileSet, file *ast.File, info *types.Info, bindin
 	calls := make(map[*ast.SelectorExpr]*ast.CallExpr)
 	discarded := make(map[*ast.CallExpr]bool)
 	selectors := make(map[*ast.Ident]*ast.SelectorExpr)
+	// artisanReads maps the console.Commands selector of the one call
+	// returned by a WithCommands function literal to that call's .All.
+	artisanReads := make(map[*ast.SelectorExpr]*ast.SelectorExpr)
 	ast.Inspect(file, func(node ast.Node) bool {
+		if call, ok := node.(*ast.CallExpr); ok {
+			if read, all := withCommandsRead(call); read != nil {
+				artisanReads[read] = all
+			}
+		}
 		switch node := node.(type) {
 		case *ast.GoStmt:
 			discarded[node.Call] = true
@@ -331,6 +339,15 @@ func rewriteSource(fset *token.FileSet, file *ast.File, info *types.Info, bindin
 				usable = ok && binding.Imported().Path() == scopePath
 			}
 			for _, rule := range matched {
+				if rule.Kind == artisanRuleKind {
+					// The package qualifier stays in use, so it is not
+					// recorded in rewritten (which drives import removal).
+					if all := artisanReads[node]; all != nil {
+						change(node.Sel.Pos(), all.Sel.End(), "Artisan")
+						delete(artisanReads, node)
+					}
+					continue
+				}
 				if rule.Kind != "call-rewrite" || call == nil || discarded[call] || len(call.Args) != 1 || call.Ellipsis.IsValid() || !usable {
 					report(node, rule, rule.Symbol)
 					continue
@@ -425,4 +442,38 @@ func rewriteSource(fset *token.FileSet, file *ast.File, info *types.Info, bindin
 		return nil, nil, err
 	}
 	return buffer.Bytes(), reports, nil
+}
+
+// withCommandsRead returns the console.Commands selector and the .All
+// selector of X.Commands.All(r), when call is WithCommands(func() ... {
+// return X.Commands.All(r) }) with one non-variadic argument.
+func withCommandsRead(call *ast.CallExpr) (*ast.SelectorExpr, *ast.SelectorExpr) {
+	fun, ok := call.Fun.(*ast.SelectorExpr)
+	if !ok || fun.Sel.Name != "WithCommands" || len(call.Args) != 1 {
+		return nil, nil
+	}
+	literal, ok := ast.Unparen(call.Args[0]).(*ast.FuncLit)
+	if !ok || literal.Body == nil || len(literal.Body.List) != 1 {
+		return nil, nil
+	}
+	ret, ok := literal.Body.List[0].(*ast.ReturnStmt)
+	if !ok || len(ret.Results) != 1 {
+		return nil, nil
+	}
+	read, ok := ast.Unparen(ret.Results[0]).(*ast.CallExpr)
+	if !ok || len(read.Args) != 1 || read.Ellipsis.IsValid() {
+		return nil, nil
+	}
+	all, ok := read.Fun.(*ast.SelectorExpr)
+	if !ok || all.Sel.Name != "All" {
+		return nil, nil
+	}
+	commands, ok := all.X.(*ast.SelectorExpr)
+	if !ok || commands.Sel.Name != "Commands" {
+		return nil, nil
+	}
+	if _, ok := commands.X.(*ast.Ident); !ok {
+		return nil, nil
+	}
+	return commands, all
 }

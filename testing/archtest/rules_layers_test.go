@@ -52,7 +52,7 @@ func TestLayerRuleCyclesIncludeExternalTests(t *testing.T) {
 	a.checkLayers()
 	assertABFRule(t, a, "A-5", true)
 	b := parseFixture(t, map[string]string{
-		"database/query.go":   "package database\n",
+		"database/query.go": "package database\n",
 		"http/client.go":    "package http\nimport _ \"github.com/gorazana/core/database\"\n",
 	}, true)
 	b.checkLayers()
@@ -171,7 +171,7 @@ func TestR31CycleAttribution(t *testing.T) {
 	t.Run("tooling direction and runtime boundary", func(t *testing.T) {
 		a := parseFixture(t, map[string]string{
 			"internal/build/build.go": "package build\nimport _ \"github.com/gorazana/core/module\"\n",
-			"module/value.go":        "package module\nimport _ \"github.com/gorazana/core/internal/build\"\n",
+			"module/value.go":         "package module\nimport _ \"github.com/gorazana/core/internal/build\"\n",
 		}, true)
 		a.checkLayers()
 		assertABFRule(t, a, "A-6", true)

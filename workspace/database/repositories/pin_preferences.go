@@ -20,6 +20,9 @@ import (
 // UpdatePins commits one ordered selection and its customization marker.
 // The settings row serializes this operation with display saves and resets.
 func (*WorkspacePreferences) UpdatePins(ctx context.Context, id uint, update func([]string, bool) ([]string, error)) error {
+	if err := personalUser(id); err != nil {
+		return err
+	}
 	defer requestmemo.Forget(ctx)
 	if kernelscope.From(ctx).Tenant != 0 {
 		tenant, err := facades.TenantDB(ctx)
@@ -164,6 +167,9 @@ func updateTenantPins(tx database.TenantDB, id uint, update func([]string, bool)
 // SetTablePageSize serializes a single preference update with existing display
 // and pin updates, preserving the other fields in the stored JSON.
 func (*WorkspacePreferences) SetTablePageSize(ctx context.Context, id uint, key string, size int) error {
+	if err := personalUser(id); err != nil {
+		return err
+	}
 	if !domain.ValidTablePageSize(key, size) {
 		return fmt.Errorf("invalid table preference")
 	}
@@ -182,6 +188,9 @@ func (*WorkspacePreferences) SetTablePageSize(ctx context.Context, id uint, key 
 }
 
 func (*WorkspacePreferences) SetTableColumns(ctx context.Context, id uint, key string, hidden []string) error {
+	if err := personalUser(id); err != nil {
+		return err
+	}
 	if !domain.ValidTableColumns(key, hidden) {
 		return fmt.Errorf("invalid table preference")
 	}

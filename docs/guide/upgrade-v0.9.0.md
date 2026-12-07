@@ -97,6 +97,53 @@ takes that id; the new `Active(ctx, operator)` returns the operator's active
 session in the tenant in scope. Core's read-only guard looks up only `Support`
 actors.
 
+## Personal workspace state (ADR-23 R59.9)
+
+Per-user workspace state (pins, recent visits, settings including theme and
+table preferences, the inbox count and preview, badge counters and the tenant
+switcher) exists only for a `User` actor. `http.PersonalAccount(ctx)` returns
+the account that state belongs to: the actor's `ID` when `Kind` is `User` and
+the id is not 0, otherwise false. A support session (`Support`, with or
+without `OnBehalfOf`), a `Service` credential and `System` have no personal
+state: the shell shows the defaults with the operator label, records no
+visit, and every personal write (`Pin`, settings, theme, arrange, home app,
+table page size and columns, tenant switch) answers 403 with
+`core.workspace.personal_state_unavailable`. The support banner shows only in
+a support session. Code that keys per-user state reads
+`http.PersonalAccount`, never `scope.Actor.ID` (or `Actor.Account()`, which
+gives a support session its member's permissions, not the member's personal
+state). `contracts.WorkspacePreferences` implementations refuse user id 0
+with `errs.Invalid`.
+
+Two migrations delete rows that pre-v0.9 support sessions and services
+saved under synthetic ids (`user_id > 4611686018427387904`):
+`20261207000000_delete_synthetic_workspace_rows` (installation
+`workspace_pins`, `workspace_visits`, `workspace_settings`) and
+`20261207000100_delete_synthetic_member_workspace_rows` (tenant
+`member_workspace_pins`, `member_workspace_visits`,
+`member_workspace_settings`). Run `migrate` and `tenant:migrate --all`.
+
+## Artisan commands run as System
+
+Every command registered through `console.Commands` (core's and every
+module's) now runs with `scope.Actor{Kind: scope.System}` in installation
+scope: the generated `bootstrap/app.go` passes `console.Artisan(registry)`
+to `WithCommands`, which wraps `Handle` (and `Shutdown` for a Goravel
+`Shutdownable` command) so their context carries System. `gorazana
+upgrade-package` rewrites
+`WithCommands(func() []contractsconsole.Command { return console.Commands.All(registry) })`
+to `… { return console.Artisan(registry) }`; `gorazana upgrade` merges the
+same change into an application's `bootstrap/app.go`. `console.Commands.All`
+stays for introspection only.
+
+A module never constructs the System actor outside its `testing/` folder and
+never marks a context as "command" or "system" itself (architecture rule
+P-11): delete such markers (for example a `WithCommand(ctx)` helper) and
+check `scope.From(ctx).Actor.Kind == scope.System` instead. A command that
+works in a tenant enters it with `Tenants.Enter`, which keeps the actor. A
+test that calls a command's `Handle` directly gets no System; take the
+command from `console.Artisan(registry)` or run it through Artisan.
+
 ## Removed unused contracts
 
 `contracts/numbering.go` (`Numbering`, `NumberRequest`, `IssuedNumber`, the

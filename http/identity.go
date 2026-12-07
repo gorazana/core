@@ -12,6 +12,7 @@ import (
 
 	"github.com/gorazana/core/contracts/security"
 	coredatabase "github.com/gorazana/core/database"
+	"github.com/gorazana/core/internal/system"
 	kernelerrs "github.com/gorazana/core/kernel/errs"
 	kernelscope "github.com/gorazana/core/kernel/scope"
 )
@@ -49,7 +50,7 @@ func (m *identity) actor(ctx contractshttp.Context) kernelscope.Actor {
 	bindings := m.app.Bindings()
 	if !slices.Contains(bindings, any(security.IdentityBinding)) {
 		if !slices.Contains(bindings, any(security.PermissionsBinding)) {
-			return kernelscope.Actor{Kind: kernelscope.System}
+			return system.Actor()
 		}
 		return kernelscope.Actor{}
 	}
@@ -119,19 +120,34 @@ func (r identityRequest) Session(key string) string {
 	}
 }
 
-// signedIn returns the request's signed-in actor id: ErrUnauthenticated for
-// the anonymous actor, and ErrUnauthenticated joined with an Unavailable error
-// when identity could not be resolved (FailedResponse answers 503).
-func signedIn(ctx context.Context) (uint, error) {
+// PersonalAccount is the account whose personal state (workspace pins,
+// visits, settings, inbox, badge counts, tenant list) the request may read
+// and write: the actor's ID when Kind is User and ID is not 0. Every other
+// kind has no personal state (ADR-23 R59.9).
+func PersonalAccount(ctx context.Context) (uint, bool) {
 	if ctx == nil {
-		return 0, ErrUnauthenticated
+		return 0, false
+	}
+	actor := kernelscope.From(ctx).Actor
+	if actor.Kind != kernelscope.User || actor.ID == 0 {
+		return 0, false
+	}
+	return uint(actor.ID), true
+}
+
+// signedIn reports ErrUnauthenticated for the anonymous actor, joined with an
+// Unavailable error when identity could not be resolved (FailedResponse
+// answers 503). It keys no store; personal state uses PersonalAccount.
+func signedIn(ctx context.Context) error {
+	if ctx == nil {
+		return ErrUnauthenticated
 	}
 	if Unavailable(ctx) {
-		return 0, errors.Join(ErrUnauthenticated, kernelerrs.New(kernelerrs.Unavailable, "core.service.unavailable", "core.errors.unavailable"))
+		return errors.Join(ErrUnauthenticated, kernelerrs.New(kernelerrs.Unavailable, "core.service.unavailable", "core.errors.unavailable"))
 	}
 	actor := kernelscope.From(ctx).Actor
 	if actor.Kind == kernelscope.Anonymous || actor.ID == 0 {
-		return 0, ErrUnauthenticated
+		return ErrUnauthenticated
 	}
-	return uint(actor.ID), nil
+	return nil
 }

@@ -434,6 +434,11 @@ func (a *audit) portMigratedTables() map[string]bool {
 			continue
 		}
 		ast.Inspect(f.ast, func(n ast.Node) bool {
+			if loop, ok := n.(*ast.RangeStmt); ok {
+				for _, table := range portRangeCreates(loop) {
+					tables[table] = true
+				}
+			}
 			if call, ok := n.(*ast.CallExpr); ok {
 				if sel, ok := call.Fun.(*ast.SelectorExpr); ok && sel.Sel.Name == "Create" && len(call.Args) > 0 {
 					if table, ok := stringValue(call.Args[0]); ok {

@@ -467,6 +467,7 @@ func OpenPublicFormLink([]byte, string, time.Time) (github.com/gorazana/core/htt
 func Page(github.com/goravel/framework/contracts/http.Context, string, any, *github.com/gorazana/core/http.Frame, ...github.com/gorazana/core/http.PageOptions) github.com/goravel/framework/contracts/http.Response
 func PageNumber(github.com/goravel/framework/contracts/http.Context) int
 func Pagination(string, net/url.Values, int, int, int64, ...int) github.com/gorazana/core/http.Pager
+func PersonalAccount(context.Context) (uint, bool)
 func ProductLabelParams(context.Context) map[string]any
 func ProjectCSVColumns([][]string, []string, string) [][]string
 func ProtectAPIArtifact() github.com/goravel/framework/contracts/http.Middleware

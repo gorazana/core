@@ -132,7 +132,7 @@ func (a *audit) checkGoravel() {
 				if !types.Implements(types.NewPointer(named), command) && !types.Implements(named, command) {
 					a.add("E-4", f, ts, "Artisan command does not implement Goravel console.Command")
 				}
-				if !registered[f.pkg.PkgPath+"."+ts.Name.Name] {
+				if !registered[f.pkg.PkgPath+"."+ts.Name.Name] && !goravelCommandWrapper(named, command) {
 					a.add("E-4", f, ts, "Artisan command is not registered through console.Commands")
 				}
 			}
@@ -434,4 +434,32 @@ func packageConfigureParameter(f *sourceFile, fn *ast.FuncDecl) *types.Var {
 		return nil
 	}
 	return parameter
+}
+
+// goravelCommandWrapper reports a struct that embeds the Goravel Command
+// interface: it wraps a command taken from console.Commands (console.Artisan,
+// ADR-23 R59.10) and is not a command of its own.
+func goravelCommandWrapper(named *types.Named, command *types.Interface) bool {
+	var embeds func(types.Type) bool
+	embeds = func(value types.Type) bool {
+		structure, ok := value.Underlying().(*types.Struct)
+		if !ok {
+			return false
+		}
+		for i := range structure.NumFields() {
+			field := structure.Field(i)
+			if !field.Embedded() {
+				continue
+			}
+			if embedded, ok := types.Unalias(field.Type()).(*types.Named); ok && embedded.Obj().Pkg() != nil &&
+				embedded.Obj().Pkg().Path() == "github.com/goravel/framework/contracts/console" && embedded.Obj().Name() == "Command" {
+				return command != nil
+			}
+			if embeds(field.Type()) {
+				return true
+			}
+		}
+		return false
+	}
+	return embeds(named)
 }

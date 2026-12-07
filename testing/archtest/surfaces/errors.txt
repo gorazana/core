@@ -113,4 +113,6 @@ core.ui.policy_unavailable
 core.ui.request_unavailable
 core.ui.unavailable
 core.workspace.invalid_owner
+core.workspace.personal_state_unavailable
 core.workspace.unavailable
+core.workspace.user_required

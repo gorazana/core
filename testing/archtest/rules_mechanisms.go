@@ -18,6 +18,7 @@ func (a *audit) checkMechanisms() {
 			continue
 		}
 		a.checkLegacyShapes(f)
+		a.checkSystemActor(f)
 		for _, decl := range f.ast.Decls {
 			switch x := decl.(type) {
 			case *ast.GenDecl:
@@ -518,4 +519,21 @@ func legacyDelegate(f *sourceFile, fn *ast.FuncDecl) *types.Func {
 		}
 	}
 	return callee
+}
+
+// systemScopePath declares the System actor kind (ADR-23 R59.7.4).
+const systemScopePath = packageCorePath + "/kernel/scope"
+
+// checkSystemActor is D-11: in core non-test code only internal/system
+// constructs the System actor (ADR-23 R59.10). kernel/scope defines the
+// constant; testing/**, contracts/*/contracttest and contracts/*/fake are
+// test support (layer -3).
+func (a *audit) checkSystemActor(f *sourceFile) {
+	rel := strings.TrimPrefix(f.pkg.PkgPath, a.modulePath+"/")
+	if !f.production || a.layer(f.pkg.PkgPath) == -3 || rel == "kernel/scope" || rel == "internal/system" {
+		return
+	}
+	for _, node := range systemConstructions(f) {
+		a.add("D-11", f, node, "System actor is constructed outside internal/system")
+	}
 }

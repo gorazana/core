@@ -312,6 +312,7 @@
   "table_scroll_hint": "Scroll sideways to see more columns.",
   "tenant_switched": "You’re now working in the selected {tenantLabel}.",
   "tenant_unavailable": "Your account cannot access this {tenantLabel} right now.",
+  "personal_state_unavailable": "Settings, pins and recent items belong to the signed-in member. A support session cannot change them.",
   "the_app_grid_on_your_home": "The app grid on your Home page.",
   "the_dock": "The dock",
   "the_floating_dock_at_the_bottom": "The floating dock at the bottom and the sidebar on the left.",

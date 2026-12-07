@@ -42,6 +42,38 @@ exact API change.
   an account", and `Catalogue.Sync` refuses a permission outside the realm in
   scope (R59.7.1, R59.7.4, R59.8.3); the fake (`Store.Accept`, `Store.Put`)
   and `testing/fixtures/fakeauth` follow them.
+- `http.PersonalAccount(ctx)` (ADR-23 R59.9): the account whose personal
+  workspace state the request may read and write, only for a `User` actor.
+- `console.Artisan(registry)` and the core-internal `internal/system` package
+  (ADR-23 R59.10): every `console.Commands` command's `Handle` (and `Shutdown`
+  for a Goravel `Shutdownable`) runs as `System` in installation scope;
+  `internal/system` is the only production constructor of `System` (also used
+  by open mode). The generated `bootstrap/app.go` passes
+  `console.Artisan(registry)` to `WithCommands`; `gorazana upgrade-package`
+  rewrites existing bootstraps (rule `v0.9.0-step14-console-artisan`).
+- Architecture rules D-11 (core constructs `System` only in `internal/system`)
+  and P-11 (a package constructs `System` only under `testing/` and never calls
+  `console.Artisan`), and a check that no core code keys personal state by
+  `scope.Actor.ID`.
+
+### Changed
+
+- Personal workspace state belongs to `User` actors only (ADR-23 R59.9). A
+  support session (with or without `OnBehalfOf`) sees the operator label, the
+  default pins and settings, no inbox, badges or tenant switcher, and records
+  no visit; personal writes (pins, settings, theme, arrange, home apps, table
+  page size and columns, tenant switch) answer 403
+  `core.workspace.personal_state_unavailable`. `Service` and `System` actors
+  get no workspace page. The support banner is shown only in a support
+  session. The preferences store refuses user id 0 (`errs.Invalid`).
+- Two migrations delete workspace rows saved under pre-v0.9 synthetic support
+  and service ids (`user_id > 4611686018427387904`):
+  `20261207000000_delete_synthetic_workspace_rows` (installation) and
+  `20261207000100_delete_synthetic_member_workspace_rows` (each tenant).
+- The React kit selection is ui-react `0.3.0` (step-14 checkpoint
+  `d45370263ce1ef21410b87f2e995e2e7fa8e1494`, Core `^0.9.0`). Its client
+  contract changed, so a UI lock that records a v0.8.x kit commit (`aa7bc52`,
+  `1458b03`) is no longer accepted; run `gorazana ui use react` again.
 
 ### Breaking
 
@@ -51,6 +83,7 @@ exact API change.
 - ./authz.RegisterPermissions: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#gate-abilities-and-open-mode).
 - ./authz.SeedPermissions: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#gate-abilities-and-open-mode).
 - ./authz.ValidPermissionName: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#gate-abilities-and-open-mode).
+- ./console.Artisan: added. [Migration guide](docs/guide/upgrade-v0.9.0.md#artisan-commands-run-as-system).
 - ./console/moduletools/purge.Permissions.Prunable: changed from func(context.Context, string) (github.com/gorazana/core/contracts.PermissionPrune, error) to func(context.Context, string) (github.com/gorazana/core/contracts/security.Pruned, error). [Migration guide](docs/guide/upgrade-v0.9.0.md#permission-pruning).
 - ./console/moduletools/purge.Permissions.Prune: changed from func(context.Context, string) (github.com/gorazana/core/contracts.PermissionPrune, error) to func(context.Context, string) (github.com/gorazana/core/contracts/security.Pruned, error). [Migration guide](docs/guide/upgrade-v0.9.0.md#permission-pruning).
 - ./contracts.APIIdentityBase: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#security-ports).
@@ -142,7 +175,7 @@ exact API change.
 - ./contracts.VerifiedExternalIdentity: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#moved-contracts).
 - ./http.LandlordUserID: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#identity-in-the-request).
 - ./http.UserID: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#identity-in-the-request).
-- ./module.CoreVersion: value changed from "0.8.1" to "0.9.0". [Migration guide](docs/guide/upgrade-v0.9.0.md#security-ports).
+- ./module.CoreVersion: value changed from "0.8.2" to "0.9.0". [Migration guide](docs/guide/upgrade-v0.9.0.md#security-ports).
 - ./testbench/standins.Identity: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#tests).
 - ./testbench/standins.NewIdentity: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#tests).
 - ./testing/fakes.App: changed from func(testing.TB) github.com/goravel/framework/contracts/foundation.Application to func(testing.TB, ...Option) github.com/goravel/framework/contracts/foundation.Application. [Migration guide](docs/guide/upgrade-v0.9.0.md#tests).
