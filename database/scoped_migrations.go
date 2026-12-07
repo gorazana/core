@@ -32,6 +32,9 @@ func MigrateScoped(ctx context.Context, app foundation.Application, store tenanc
 		return err
 	}
 	s := scopedSchema(app, store.Connection)
+	if s == nil {
+		return errs.New(errs.Unavailable, "core.database.unavailable", "core.errors.unavailable")
+	}
 	failed := func(cause error, signature string) error {
 		failure := errs.Wrap(cause, errs.KindOf(cause), "core.database.scoped_migration_failed")
 		failure.Params = map[string]string{"connection": store.Connection, "prefix": store.Prefix, "signature": signature}
@@ -80,5 +83,9 @@ func MigrateScoped(ctx context.Context, app foundation.Application, store tenanc
 var scopedSchema = func(app foundation.Application, connection string) schema.Schema {
 	unlock := LockConnections()
 	defer unlock()
-	return app.MakeSchema().Connection(connection)
+	root := app.MakeSchema()
+	if root == nil {
+		return nil
+	}
+	return root.Connection(connection)
 }

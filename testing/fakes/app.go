@@ -12,6 +12,8 @@ import (
 
 	"github.com/gorazana/core/contracts/security"
 	securityfake "github.com/gorazana/core/contracts/security/fake"
+	"github.com/gorazana/core/contracts/tenancy"
+	tenancyfake "github.com/gorazana/core/contracts/tenancy/fake"
 	"github.com/gorazana/core/module"
 	"github.com/gorazana/core/subjects"
 )
@@ -34,10 +36,31 @@ func Security(app contractsfoundation.Application) *securityfake.Store {
 	return nil
 }
 
+// Tenants returns the tenancy.tenants fake App bound: one tenant, id 1,
+// resolved for every host (as core's single-store default), or nil for an
+// application App did not create.
+func Tenants(app contractsfoundation.Application) *tenancyfake.Tenants {
+	if owned, ok := app.(*application); ok {
+		return owned.tenants
+	}
+	return nil
+}
+
+// Stores returns the tenancy.stores fake App bound: every tenant on the
+// connection named "default" until a test places it elsewhere.
+func Stores(app contractsfoundation.Application) *tenancyfake.Stores {
+	if owned, ok := app.(*application); ok {
+		return owned.stores
+	}
+	return nil
+}
+
 // App creates an isolated application container with its own configuration,
 // finalized empty module registry, subjects service, and the test's context.
 // The four security ports are bound to one fresh security fake store (deny by
-// default) unless Open is given.
+// default) unless Open is given. tenancy.tenants and tenancy.stores are bound
+// to fakes shaped like core's single-store default (Tenants, Stores); no
+// units.directory is bound (the tenant is the only unit).
 // Tests that contribute points explicitly bind a new registry, select and
 // register its providers, then finalize it. The framework provider repository
 // and Build/Boot lifecycle remain outside this fixture's supported surface.
@@ -60,6 +83,10 @@ func App(t testing.TB, opts ...Option) contractsfoundation.Application {
 		app.Instance(security.CatalogueBinding, securityfake.NewCatalogue(app.security))
 		app.Instance(security.AccountsBinding, securityfake.NewAccounts(app.security))
 	}
+	app.tenants = tenancyfake.NewSingleTenants(1, "Test tenant")
+	app.stores = tenancyfake.NewStores(tenancy.Store{Connection: "default"})
+	app.Instance(tenancy.TenantsBinding, app.tenants)
+	app.Instance(tenancy.StoresBinding, app.stores)
 	registry := module.NewRegistry()
 	module.Bind(app, registry)
 	for _, provider := range registry.Providers(cfg) {
@@ -78,6 +105,8 @@ type application struct {
 	*foundation.Application
 	ctx      context.Context
 	security *securityfake.Store
+	tenants  *tenancyfake.Tenants
+	stores   *tenancyfake.Stores
 }
 
 func (app *application) Context() context.Context { return app.ctx }

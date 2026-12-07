@@ -10,6 +10,7 @@ import (
 	ginengine "github.com/gin-gonic/gin"
 	"github.com/goravel/framework/contracts/foundation"
 	contractshttp "github.com/goravel/framework/contracts/http"
+	frameworkfoundation "github.com/goravel/framework/foundation"
 	goravelgin "github.com/goravel/gin"
 
 	"github.com/gorazana/core/contracts/security"
@@ -149,7 +150,7 @@ func TestTenantStageRefusesAnInvalidHost(t *testing.T) {
 }
 
 func TestTenantStageWithoutTenancyIsAnInstallationRequest(t *testing.T) {
-	app := fakes.App(t)
+	app := &frameworkfoundation.Application{Container: frameworkfoundation.NewContainer()}
 	var seen scope.TenantID = 99
 	if response := serve(t, "", func(c *ginengine.Context) { seen = scope.From(c.Request.Context()).Tenant }, Tenant(app)); response.Code != 200 || seen != 0 {
 		t.Fatalf("unbound tenancy: status %d, tenant %d", response.Code, seen)

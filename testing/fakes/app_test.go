@@ -7,6 +7,8 @@ import (
 	"github.com/goravel/framework/foundation"
 
 	"github.com/gorazana/core/contracts/security"
+	"github.com/gorazana/core/contracts/tenancy"
+	"github.com/gorazana/core/contracts/units"
 	"github.com/gorazana/core/kernel/scope"
 	"github.com/gorazana/core/kernel/subject"
 	"github.com/gorazana/core/module"
@@ -169,5 +171,26 @@ func TestOpenAppBindsNoSecurityPort(t *testing.T) {
 		if _, err := app.Make(key); err == nil {
 			t.Fatalf("%s is bound in open mode", key)
 		}
+	}
+}
+
+func TestAppBindsSingleStoreTenancyFakes(t *testing.T) {
+	app := fakes.App(t)
+	tenants, err := app.Make(tenancy.TenantsBinding)
+	if err != nil || tenants != fakes.Tenants(app) {
+		t.Fatalf("tenancy.tenants = %v, %v", tenants, err)
+	}
+	if id, single := fakes.Tenants(app).Single(); id != 1 || !single {
+		t.Fatalf("Single() = %d, %v", id, single)
+	}
+	stores, err := app.Make(tenancy.StoresBinding)
+	if err != nil || stores != fakes.Stores(app) {
+		t.Fatalf("tenancy.stores = %v, %v", stores, err)
+	}
+	if store, err := fakes.Stores(app).Store(t.Context(), 1); err != nil || store.Connection != "default" {
+		t.Fatalf("Store(1) = %+v, %v", store, err)
+	}
+	if _, err := app.Make(units.DirectoryBinding); err == nil {
+		t.Fatal("App bound units.directory")
 	}
 }
