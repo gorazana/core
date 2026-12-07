@@ -9,11 +9,15 @@ import { TileGrid } from './home/TileGrid'
 import { OverviewCard } from './home/OverviewCard'
 import { UpdatesCard } from './home/UpdatesCard'
 import { RecentVisitsCard } from './home/RecentVisitsCard'
+import { HomeRail, HomeRailButton, useHomeRail } from '@core/layouts/shell/HomeRail'
+import routes from '@core/routes.generated'
 
 /**
  * Home (UX-SHELL-01): the header, the launcher tiles and, beside them, the
  * Overview, Updates and Recent visits cards. A card shows only when the
  * person keeps it on and it has real rows; with none, there is no rail.
+ * Below 64rem the cards are not beside the launcher: the header's Overview
+ * button opens them in a drawer (rendered only while open).
  */
 export default function Home({
   arranging,
@@ -36,6 +40,9 @@ export default function Home({
   const showUpdates = !!settings?.showUpdates && (updates?.length ?? 0) > 0
   const showRecent = !!settings?.showRecent && (visits?.length ?? 0) > 0
   const showRail = showOverview || showUpdates || showRecent
+  const rail = useHomeRail()
+  const unread = showUpdates ? (inbox?.unread ?? updates.filter(update => update.unread).length) : 0
+  const query = chosenPeriod ? { period: chosenPeriod } : {}
 
   return (
     <div className="ui-ws-home" data-rail={showRail ? undefined : 'off'}>
@@ -48,6 +55,7 @@ export default function Home({
           arranging={arranging}
           canArrange={!!settings?.arrange}
           period={chosenPeriod}
+          overview={showRail ? <HomeRailButton rail={rail} unread={unread} /> : undefined}
         />
 
         <TileGrid
@@ -70,11 +78,11 @@ export default function Home({
       </section>
 
       {showRail && (
-        <aside className="ui-ws-rail" aria-label={t('core.workspace_summary')}>
+        <HomeRail rail={rail} label={t('core.workspace_summary')} closeUrl={routes.workspace.home.url({}, { query })}>
           {showOverview && <OverviewCard metrics={metrics} periods={periods} period={period} />}
           {showUpdates && <UpdatesCard updates={updates} inbox={inbox} />}
           {showRecent && <RecentVisitsCard visits={visits} />}
-        </aside>
+        </HomeRail>
       )}
     </div>
   )
