@@ -36,10 +36,10 @@ Current violations these would report: `contracts → workspace/domain`, `module
 |---|---|---|
 | B-1 | Forbidden words in Go identifiers, string literals and file names outside `docs/` and the upgrade rule table: `landlord`, `defender`, `starter`, `payroll`, `finance`, `teaching`, `cohort`, `invoice`, `hr` (as a path element) | AST and path scan, case-insensitive, word boundaries |
 | B-2 | No string literal equal to another module's permission, binding, route or component: patterns `access.*`, `"/login"`, `"/logout"`, `"/account"`, `"/admin/…"`, `"<x>/auth/Login"` | String literal scan |
-| B-3 | Every binding-name constant in core starts with a reserved owner (`core.`, `security.`, `tenancy.`, `settings.`, `entitlement.`, `audit.`, `notify.`, `search.`, `files.`, `target.`, `ui.`) | Constant scan for `Binding` suffix |
+| B-3 | Every binding-name constant in core starts with a reserved owner (`core.`, `security.`, `tenancy.`, `settings.`, `entitlement.`, `audit.`, `notify.`, `search.`, `files.`, `backup.`, `target.`, `ui.`, `units.`) | Constant scan for `Binding` suffix |
 | B-4 | Core migrations create only tables named `core_*` or `sessions` | Parse migration files |
 | B-5 | No hard-coded module key lists (maps or slices of module keys) | AST: composite literals of string keys matching installed companion keys |
-| B-6 | `contracts/` has only the eight approved sub-packages and no Go file at its root | Directory listing |
+| B-6 | `contracts/` has only the ten approved port folders (`audit`, `backup`, `entitlement`, `files`, `notify`, `search`, `security`, `settings`, `tenancy`, `units`) and, at the end state, no Go file at its root; until then only the root files of ADR-24 R86's shrinking list for the release | Directory listing |
 | B-7 | No unit kind (`organisation`, `department`, `team`, `campus`, `branch`) appears as an identifier or literal in core; core says unit | AST and literal scan |
 
 ### C. Consumer-owned interfaces and capability shape
@@ -49,7 +49,7 @@ Current violations these would report: `contracts → workspace/domain`, `module
 | C-1 | An interface in `contracts/*` has at most 5 methods | Type info |
 | C-2 | Every method of a port takes `context.Context` first, except (a) a pure accessor: no parameter, one result of a value type, in any port; (b) a keyed accessor `M(name string) string` (one `string` parameter, one `string` result) in a view interface, one whose every method is (a) or (b), takes no context and returns no error, such as `security.Request` (ADR-23 R59.1) | Signatures; a keyed accessor is checked against the whole method set of its interface |
 | C-3 | No `any`, `interface{}` or `map[string]any` in exported port signatures or exported struct fields of L0–L1, except `events.Event.Payload`, `jobs` payloads, `settings.Definition.Default`, `settings.Definition.Validate func(value any) error`, the method `(settings.Value).Decode(into any) error` (ADR-20 R8), the function `settings.Length(min, max int) func(value any) error` (ADR-22 R27.8) and the exact ADR-19 extension boundary below | Type info with allow-list |
-| C-4 | Every port package has a `fake` and (for provider-implemented ports) a `contracttest` sub-package, and the fake passes the contract test | Directory check plus running the suite |
+| C-4 | Every port package has a `fake` and (for provider-implemented ports) a `contracttest` sub-package, and the fake passes the contract test; the mechanisms `jobs`, `observe`, `data`, `events` have the `fake`/`contracttest` folders ADR-24 R61 lists | Directory check plus running the suite |
 | C-5 | No type assertion from one port interface to another exported interface (optional behaviour must be a capability) | AST: `x.(pkg.Iface)` where both are in `contracts/*` |
 | C-6 | Core never implements a port for a specific provider and never issues SQL against a table it does not migrate. A single `SELECT` statement reading an engine catalogue (`sqlite_schema`, or a name qualified with `pg_catalog` or `information_schema`) is not such a table; writes to them and unqualified catalogue names are still reported (ADR-22 R22) | Scan for table names in string literals and `TableName()` methods against B-4's list |
 | C-7 | Identifiers for actors and tenants use `scope.ActorID` and `scope.TenantID`, never bare `uint`/`uint64` in exported signatures named `userID`, `tenantID`, `actorID`; units are subject reference strings | Signature scan |
@@ -78,6 +78,7 @@ the scope of the port-interface checks is unchanged.
 | D-6 | Context values: only `kernel/scope`, `requestmemo` and `authz/permissionset` may call `context.WithValue` | AST |
 | D-7 | Cache keys for scoped data are built with `scope.CacheKey` | Calls to Goravel cache `Put/Get/Remember…` whose key argument is not a `scope.CacheKey(…)` call are reported |
 | D-8 | Every write of an integration event goes through `events.Publisher.Publish` with a transaction; no direct insert into `core_events` outside `events` | String and call scan |
+| D-10 | Only `jobs` and `database` write `core_jobs`, `core_failed_jobs` and `core_idempotency` (ADR-24 R89) | String and call scan |
 | D-9 | No legacy shapes (owner decision "No legacy"): no `// Deprecated:` comment, no type alias or forwarding package pointing at another core package, no exported function whose whole body calls another exported core function with the same parameters | AST |
 
 ### E. No Goravel duplication
@@ -123,6 +124,8 @@ the scope of the port-interface checks is unchanged.
 | H-4 | No SQL built by string concatenation with non-constant input | `go vet`-style analyzer |
 | H-5 | Secrets: an exported field of an L1 type whose type is `string`, `[]byte` or a named string type and whose name is, or ends with, `Password`, `Passphrase`, `Secret`, `Token`, `Credential(s)`, `APIKey`, `AccessKey`, `SecretKey` or `PrivateKey` is forbidden; the bare identifier `Key` and boolean flags such as `Secret bool` are not secret-shaped (ADR-20 R9); settings marked `Secret` never appear in a `ui` payload | Type scan; a test on the transport |
 | H-6 | Every `time.Now()` in L0–L3 outside `observe` is reported (use the injected clock) | AST. **Could**; start in report-only |
+| O-1 | No call of `.Request(`, `.Response(`, `.User(` or `.WithContext(` on a Goravel log value in core; logging goes through `observe.Logger` (ADR-24 R72) | AST |
+| O-2 | Request and correlation ids are generated only by `observe.NewID` (ADR-24 R75) | AST |
 
 ## 3. Rules a package runs (`archtest.Package`)
 
@@ -161,7 +164,8 @@ func TestArchitecture(t *testing.T) { archtest.Package(t, archtest.Options{Key: 
 | `contracts/tenancy/contracttest` | `Stores` isolates two tenants; `After` pages without gaps or repeats; `Single` is stable |
 | `contracts/files/contracttest` | Attach, list, open round-trip as streams; access follows the subject; purge on delete |
 | `events/contracttest` | A listener is idempotent under double delivery; a source of events only publishes catalogued names with decodable payloads |
-| `data/contracttest` | A source streams in stable key order, resumes from a cursor, honours filters and projection, refuses without permission; a target is idempotent per `(RunID, firstLine)`, reports row errors, writes nothing on dry run |
+| `data/contracttest` | A source streams in stable key order, resumes from a cursor, honours filters and projection, refuses without permission; a target is idempotent per `(RunID, firstLine)`, reports row errors, writes nothing on dry run; a codec round-trips every type, null vs empty and the formula prefix (ADR-24 R79–R81) |
+| `contracts/backup/contracttest` | `Take` with the same operation returns the same archive; installation scope is `Invalid` (ADR-24 R86) |
 | `ui/conformance` | A kit renders every `std.*` type from the neutral fixtures |
 
 ## 5. First baselines to expect (from the audit)

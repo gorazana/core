@@ -13,7 +13,7 @@ Each lane receives one prompt from [`implementation-prompts.md`](implementation-
 | A Guardrails (done) | P-A | 1–3 | — |
 | B Kernel and module kernel | P-B, with P-X1 … P-X4 | 4, then 5 (5 absorbs 6, 7, 12, 13) | no |
 | P Ports | P-P, with P-X1 … P-X3 | 14, 15, 17 (16 is folded into each: fakes ship with their port). Rulings: ADR-23 | 14 and 15 together (core v0.9.0); 17 after them (core v0.10.0) |
-| C Mechanisms | P-C1 Events · P-C2 Jobs and observability · P-C3 Data | 8 · 9, 11 · 10 | yes |
+| C Mechanisms | P-C2 Jobs and observability · P-C3 Data · P-C1 Events. Rulings: ADR-24 | 9, 11 (core v0.11.0) · 10 and 8 (v0.12.0 and v0.13.0, in the order they are ready) | 10 and 8 in parallel after 9+11 |
 | E UI, edges | P-E2 UI, shells, default pages, with P-X4 · P-E3 HTTP, targets, facades, API, with P-X3 | 18–20 · 21 | yes |
 | F End state | P-F (after core PR #3 merges) | 23, 24 (22 is folded into every release) | no |
 
@@ -37,7 +37,8 @@ Why the order changed: events, jobs and data need tenants, stores and permission
 | next | 5 (with 6, 7, 12, 13) | defender, tenancy, native, ui-react, third-party packages |
 | next | 14, 15 | defender, tenancy, native, ui-react (fixtures) |
 | next | 17 | defender, tenancy |
-| next (one per mechanism, or one together) | 8, 9, 10, 11 | defender, tenancy (9, 10) |
+| v0.11.0 | 9, 11 (ADR-24 R60) | tenancy (dispatch, logger), defender (logger), applications (queue config, telemetry, trusted proxies) |
+| v0.12.0 / v0.13.0 | 10 and 8, whichever is green first takes v0.12.0 (ADR-24 R60) | 10: defender, tenancy; 8: native |
 | next | 18, 19, 20 | defender, tenancy, ui-react |
 | next | 21 | defender, tenancy, native |
 | next | 23, 24 (end state) | CLI users (CLI moves to its own module) |
@@ -58,17 +59,17 @@ The first breaking release must also update the companion manifests' `core` rang
 | # | Step | Changes in core | Deleted in the same step |
 |---|---|---|---|
 | 14 | Security ports (R-12; ADR-06) | `contracts/security`: `Identity`, `Permissions` (with `Where`), `Catalogue`, `Accounts`, binding names, fake, `contracttest`; `authz` uses them; open mode | the five `security.*` bindings and their interfaces (`PermissionChecker`, `CurrentIdentity`, `TenantAccounts`, `TenantPermissionInstaller`, `LandlordAccounts`); `access.*` and `directory.account_links` contracts; `authz` permission SQL (seed and prune); `support/qr`; `IsSecurityBinding`, `IsNeutralBinding`; identity id ranges; `featuretest` sign-in flows |
-| 15 | Tenant scope, stores, units (R-08; ADR-05, ADR-18) | `contracts/tenancy` (`Stores`, `Tenants`, added to the package that holds `StorePurges` since step 5), `contracts/units`, `database.Scoped`, `Installation`, `Owned`, `Tx`, `Keyset`, `InUnit`, `UnitFilter`; single-store default; core runs scoped migrations; `Scope.Unit` set from `units.Directory.Resolve`; fakes | `facades.TenantDB`, `database.TenantDB`, `TenantColumn`, `NewTenantDB`; `contracts.TenantDatabaseProvider`, `TenantOperations`, `TenantPages`, `TenantDirectory`, `TenantIdentities`, `WorkspaceTenants`; tenancy-only contracts (licensing, platform site, snapshots, restores, URLs, module purges, retained tables); `LandlordPool`, `DetachAccountForeignKeys`; `featuretest` tenant flows |
-| 17 | Small ports and settings store (R-13, R-15, R-06; ADR-15) | readers and defaults for the points created in step 5: settings reader, writer and `core_settings` store with the level chain; entitlement checker (all enabled); audit recorder (log line); notifier (unsupported); searcher (fan-out); `files.Attachments`; lifecycle hooks called by the engine | `contracts.SettingsReader`, `SecretProvider`, `OrganisationProfiles`; `settings/` helpers; `contracts.Entitlements`; `contracts.AuditWriter`, `AuditReader`, `AuditEvent`; `contracts.Notifier`, `Inbox`, `Mailer`, notification channels; `contracts.Searcher`, `SearchIndex`; `contracts.FileStore` and friends; `http.Audit` |
+| 15 | Tenant scope, stores, units (R-08; ADR-05, ADR-18) | `contracts/tenancy` (`Stores`, `Tenants`, added to the package that holds `StorePurges` since step 5), `contracts/units`, `database.Scoped`, `Installation`, `Owned`, `Tx`, `Keyset`, `InUnit`, `UnitFilter`; single-store default; core runs scoped migrations; `Scope.Unit` set from `units.Directory.Resolve`; fakes | `facades.TenantDB`, `database.TenantDB`, `TenantColumn`, `NewTenantDB`; `contracts.TenantDatabaseProvider`, `TenantOperations`, `TenantPages`, `TenantDirectory`, `TenantIdentities`, `WorkspaceTenants`; tenancy-only contracts (licensing, platform site, snapshots, restores, URLs, module purges, retained tables); `LandlordPool`, `DetachAccountForeignKeys`; `featuretest` tenant flows; `contracts/numbering.go`, `contracts/reference.go` and `http/calendar_setup.go` (unused; ADR-24 R86) |
+| 17 | Small ports and settings store (R-13, R-15, R-06; ADR-15) | readers and defaults for the points created in step 5: settings reader, writer and `core_settings` store with the level chain; entitlement checker (all enabled); audit recorder (log line); notifier (unsupported); searcher (fan-out); `files.Attachments`; lifecycle hooks called by the engine | `contracts.SettingsReader`, `SecretProvider`, `OrganisationProfiles`; `settings/` helpers; `contracts.Entitlements`; `contracts.AuditWriter`, `AuditReader`, `AuditEvent`; `contracts.Notifier`, `Inbox`, `Mailer`, notification channels; `contracts.Searcher`, `SearchIndex`; `contracts.FileStore` and friends; `http.Audit`; `contracts/messages.go`, `privacy.go` (staged), `directory.go`, `support.go` (consumer parts to defender with `http.RegisterFields` and `http/support.go`), `backup.go` (→ new port `contracts/backup`, ADR-24 R86) |
 
 ### Phase C — mechanisms (parallel)
 
 | # | Step | Changes in core | Deleted in the same step |
 |---|---|---|---|
-| 8 | Events (R-09; ADR-08) | publisher, `core_events`, `core_event_deliveries`, relay runner, delivery job on Goravel queue, retries, dead state, replay, Artisan `events:*`, fake, `contracttest`. The points exist since step 5 | `contracts.Outbox`, `OutboxEvent`, `PendingOutbox`, `DeliveredEvent`, `TenantTransaction`; `core/outbox` (moves to native `internal/syncproof` in the same release) |
-| 9 | Jobs and schedule (R-11; ADR-10) | Goravel queue and schedule wiring for `jobs.Jobs`/`jobs.Schedule`; `Dispatch`, `Handler`, `core_idempotency`, `EachTenant` (paged through `tenancy.Tenants.After`), `OnOneServer`; the worker runs as a runner where `target.Has(app, target.Background)` | `contracts.JobDispatcher`, `JobRequest`, `JobRun`, `JobRunner`, `JobStatistics`, `JobPermanent`; `target.JobRunners` |
-| 10 | Data (R-10; ADR-11) | `data` registry `core.data`, sources, targets, codecs (CSV, NDJSON), runs table, Artisan `data:*`, import job, fake, `contracttest` | `contracts.ReadSource`, `ReadSourceRegistry`, `DataSchema`…, `ImportTarget`, `ExportSource`, `DataRegistry`, `ExchangeConnector`; `readsource/`; `http/csv.go` |
-| 11 | Observability (R-14; ADR-12) | `observe`: scope-field logger, spans and metrics via Goravel telemetry, `core.health` point, `/healthz`, `/readyz`, trusted-proxy request ids | `http.Log`, `LogWith`, `LogField` (replaced by `observe.Logger`); duplicate id generation in `http/server/failure.go` |
+| 9 | Jobs and schedule (R-11; ADR-10; ADR-24 R63–R70) — v0.11.0 | Goravel `database` queue on `core_jobs`/`core_failed_jobs`; adapter with envelope, scope restore, `Tenants.Enter`, `errs` → `ShouldRetry`, timeouts; `jobs.Dispatch` with `Key`/`Unique` on `core_idempotency` (`database.Claim`, `Settle`, `Release`); `OnOneServer` plus tick keys; `EachTenant` fan-out job paging `tenancy.Tenants.After` by 100; reservation-recovery shim; `app.disabled_runners` where `!target.Has(app, target.Background)`; `jobs:list|status|recover|prune`; `jobs.Forget`; `jobs/fake` | `contracts/jobs.go` (all, including the unused outbox contracts `Outbox`, `OutboxEvent`, `PendingOutbox`, `DeliveredEvent`, `TenantTransaction`), `contracts/job_runner.go`, `target/jobs.go` (`JobRunners`), `jobs.Definition.Queue`, `jobs.Options.Queue`, the "sync only" queue stub, `WithRunners(runners)` in the generated bootstrap |
+| 11 | Observability (R-14; ADR-12; ADR-24 R71–R76) — v0.11.0 | `observe` (`Logger` with scope fields and redaction, `Span`, `Count`, `Duration`, `NewID`, `Checks` point `core.health`); `/healthz`, `/readyz` before the pipeline; checks `core.database`, `core.queue`, `core.cache`; trusted-proxy handler (`core.http.trusted_proxies`) owning client IP, host, scheme and `X-Request-ID`; access log; telemetry provider registered, exporters off; `observe/fake` | `http.Log`, `LogWith`, `LogContext`; the id generator and `validReference` in `http/server/failure.go`; `http.newCorrelation`; `pipeline.Probe`, `UnlessProbe`, `IsProbeRequest` |
+| 10 | Data (R-10; ADR-11; ADR-24 R77–R82) — v0.12.0 or v0.13.0 | `data` registry `core.data` (`Read`, `Export`, `Import`, `Resume`, `Cancel`, `Run`, `Errors`), points `data.Sources`/`Targets`/`Codecs`, CSV and NDJSON codecs, `core_data_runs`, `core_data_batches`, `data.Once`, import job `core.data.import`, error file on `core.data.disk`, `core.data.prune`, audit types `core.data.exported`/`imported`, `data:*` Artisan, `data/fake`, `data/contracttest` | `contracts/data.go`, `data_schema.go`, `read_sources.go`, `documentation.go` (staged); `readsource/`; `http/csv.go`; `domain/spreadsheet.go` (→ `data.SpreadsheetSafe`) |
+| 8 | Events (R-09; ADR-08; ADR-24 R83–R85) — v0.12.0 or v0.13.0 | `events.Publisher` bound as `core.events`; scoped tables `core_events`, `core_event_deliveries`, `core_event_sequences`; `database.Tx.AfterCommit`; relay runner plus `core.events.relay_tick`; delivery job `core.events.deliver` (`Unique` per listener and subject); retries, dead state, replay; `events:list|status|dead|retry|replay|prune`; `events/fake`, `events/contracttest` | `outbox/` (moved to native `internal/syncproof/outbox`); the outbox contracts were already deleted in step 9 |
 
 ### Phase E — UI and edges
 
@@ -127,14 +128,14 @@ Each cell is the change merged together with the core release. "—" means no ch
 | tenancy | `audit.Recorder`; settings helpers |
 | native, ui-react | — |
 
-### Steps 8–11
+### Steps 8–11 (ADR-24 R88)
 
 | Repository | Change |
 |---|---|
-| defender | Step 9: session-prune handler runs through `jobs.Handler` (registration done in step 5). Step 10: read sources and exports become `data.Source` registrations |
-| tenancy | Step 9: `jobs.Dispatch` instead of `contracts.JobDispatcher.Dispatch`; transfer handler through `jobs.Handler`. Step 10: read sources → `data.Source` |
-| native | Step 8: receives `core/outbox` into `internal/syncproof/outbox` |
-| ui-react | — |
+| defender | v0.11.0 (9, 11): session-prune job through the adapter; `observe.Logger` instead of `corehttp.Log`. Step 10: accounts read source and export → one `data.Source` `access.accounts`, import target → `data.Target` `access.accounts` (invitations, never a password); providers lose `module.Integration`; `documents/` profiles staged (ADR-24 R86). Step 8: `core` range |
+| tenancy | v0.11.0: `jobs.Dispatch` with key `transfer` instead of `contracts.JobDispatcher`; `observe.Logger`; `jobs.Forget` on tenant deletion; readiness check `tenancy.stores`. Step 10: read source → `data.Source` `tenancy.current_profile`; document vocabulary provider staged; `data.Forget` on tenant deletion. Step 8: `core` range |
+| native | v0.11.0: `core` range; boot test of runners per mode. Step 8: receives `core/outbox` into `internal/syncproof/outbox` (table `native_sync_outbox`) |
+| ui-react | `core` range only |
 
 ### Steps 18–21
 
@@ -161,7 +162,9 @@ Every breaking release publishes one rule set. The tool applies the sets of ever
 | 5 | `module.Definition{…}` → `module.New(manifestJSON, providers...)`; `module.<Helper>(owner, …)` → `<point>.Add(module.For(app, owner), …)` with placeholders where `app` is not in reach; manifest schema 1 → 2; `module.OptionalProvider`/`EnabledWithBindings` → `module.Integration`/`Integrates` plus a manual diagnostic that each name must be an optional `requires`; `EnabledProviders`, `ValidateProviders`, `ValidateRuntimeRequirements` → manual diagnostic pointing to `Registry.Providers` (ADR-21); removed business contracts reported with their staging path; the rules listed in ADR-22 ("Upgrade rules and Breaking entries") |
 | 14, 15 | binding renames; interface renames; `facades.TenantDB(ctx)` → `database.Scoped(ctx)`; `database.TenantColumn` → `database.Owned` |
 | 17 | port renames (`AuditWriter.Record` → `audit.Recorder.Record` with `audit.Entry`); `Mailer` → Goravel mail (report only) |
-| 8–11 | removed contracts reported with the guide link to the new mechanism |
+| 9, 11 | ADR-24 R87: `corehttp.Log` → `observe.Logger`; `Queue` field removal; manual diagnostics for the job, runner, outbox and probe contracts; application rules for queue, core, telemetry config and bootstrap |
+| 10 | ADR-24 R87: `CSVSafe`/`SpreadsheetSafe` → `data.SpreadsheetSafe`; manual diagnostics for read sources, import/export, exchange, documentation |
+| 8 | ADR-24 R87: `core/outbox` reported as moved; `database.Tx.AfterCommit` for custom implementations |
 | 18–21 | package moves (`uihttp` → `ui/transport`, `session` → `http/session`, `filesystem` → `storage`, flat `http` → sub-packages); facade import rewrites; TypeScript import rewrites for `@core/*` |
 | 23 | CLI module path |
 
