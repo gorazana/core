@@ -42,8 +42,8 @@ class RealPackageGateTests(unittest.TestCase):
             "provides": [{"capability": "inventory.controller", "version": "1.0"}],
             "requires": [{"capability": name, "range": "^1"} for name in (
                 "security.identity", "security.permissions",
-                "tenancy.database",
-                "tenancy.operations", "workspace.actors", "workspace.registry")],
+                "tenancy.stores",
+                "tenancy.tenants", "workspace.actors", "workspace.registry")],
             "storage": {"scoped": ["inventory_items"]}, "ui": {"pages": True},
         }
         self.lock = {

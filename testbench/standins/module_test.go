@@ -1,12 +1,8 @@
 package standins
 
 import (
-	"context"
-	"errors"
 	"os"
 	"path/filepath"
-	"reflect"
-	"strings"
 	"testing"
 
 	frameworkconfig "github.com/goravel/framework/config"
@@ -14,14 +10,11 @@ import (
 	"github.com/goravel/framework/contracts/config"
 	"github.com/goravel/framework/contracts/database/orm"
 	"github.com/goravel/framework/contracts/database/schema"
-	frameworkfoundation "github.com/goravel/framework/foundation"
 	"github.com/goravel/framework/support"
 	coreconsole "github.com/gorazana/core/console"
 	"github.com/gorazana/core/contracts"
 	"github.com/gorazana/core/contracts/security"
-	"github.com/gorazana/core/database"
 	"github.com/gorazana/core/http/pipeline"
-	kernelscope "github.com/gorazana/core/kernel/scope"
 	"github.com/gorazana/core/module"
 	"github.com/gorazana/core/module/manifest"
 )
@@ -90,24 +83,19 @@ func TestStandinModuleDeclaresAndRegistersExactlyItsConfiguredCapabilities(t *te
 	for _, tc := range []struct {
 		name     string
 		bindings []string
-		stages   int
-		commands int
 	}{
 		{name: "empty"},
 		{name: "identity", bindings: []string{security.IdentityBinding}},
-		{name: "operations only", bindings: []string{contracts.TenantOperationsBinding}, stages: 1},
-		{name: "database only", bindings: []string{contracts.TenantDatabaseProviderBinding}, stages: 1, commands: 1},
+		{name: "workspace tenants only", bindings: []string{contracts.WorkspaceTenantsBinding}},
 		{name: "all supported ports", bindings: []string{
 			security.IdentityBinding, security.PermissionsBinding,
 			security.CatalogueBinding, security.AccountsBinding,
-			contracts.WorkspaceActorsBinding,
-			contracts.WorkspaceTenantsBinding, contracts.TenantDatabaseProviderBinding,
-			contracts.TenantOperationsBinding,
-		}, stages: 1, commands: 1},
+			contracts.WorkspaceActorsBinding, contracts.WorkspaceTenantsBinding,
+		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			markedStandinBench(t)
-			descriptor := Module(Config{Capabilities: tc.bindings, Packages: []string{"invoices"}, TenantPackages: []string{"invoices"}})
+			descriptor := Module(Config{Capabilities: tc.bindings, Packages: []string{"invoices"}})
 			metadata := descriptor.Manifest()
 			if metadata.Schema != 2 || metadata.Key != Key || metadata.Package != ImportPath || metadata.Version != "0.7.0" || metadata.Core != "^0.9.0" {
 				t.Fatalf("standin identity changed: %+v", metadata)
@@ -148,9 +136,9 @@ func TestStandinModuleDeclaresAndRegistersExactlyItsConfiguredCapabilities(t *te
 					t.Fatal(err)
 				}
 				switch name {
-				case contracts.TenantDatabaseProviderBinding, contracts.TenantOperationsBinding, contracts.WorkspaceTenantsBinding:
-					if tenant, ok := value.(Tenant); !ok || tenant.Connection != "sqlite" {
-						t.Fatalf("tenant binding %s = %#v", name, value)
+				case contracts.WorkspaceTenantsBinding:
+					if _, ok := value.(WorkspaceTenants); !ok {
+						t.Fatalf("workspace tenants binding = %#v", value)
 					}
 				case security.IdentityBinding, contracts.WorkspaceActorsBinding:
 					if value != provider.bench {
@@ -170,13 +158,13 @@ func TestStandinModuleDeclaresAndRegistersExactlyItsConfiguredCapabilities(t *te
 					}
 				}
 			}
-			stages := pipeline.Middleware.All(registry)
-			if len(stages) != tc.stages || len(stages) == 1 && (stages[0].When != pipeline.BeforeSession || stages[0].Handler.Signature() != "testbench.fixed_organisation") {
-				t.Fatalf("fixed scope middleware = %+v", stages)
+			// Tenant scope and scoped migrations are core's (core.tenant,
+			// migrate:scoped): the stand-ins contribute neither.
+			if stages := pipeline.Middleware.All(registry); len(stages) != 0 {
+				t.Fatalf("stand-in middleware = %+v", stages)
 			}
-			commands := coreconsole.Commands.All(registry)
-			if len(commands) != tc.commands || len(commands) == 1 && commands[0].Signature() != "testbench:migrate" {
-				t.Fatalf("owned-store commands = %+v", commands)
+			if commands := coreconsole.Commands.All(registry); len(commands) != 0 {
+				t.Fatalf("stand-in commands = %+v", commands)
 			}
 		})
 	}
@@ -209,86 +197,6 @@ func TestStandinProviderRechecksOwnershipAndEnvironmentBeforeRegistration(t *tes
 			}
 			if len(app.factories) != 0 {
 				t.Fatal("guard ran after services were registered")
-			}
-		})
-	}
-}
-
-func TestStandinMigrateUsesApplicationPointOrderAndFixedScope(t *testing.T) {
-	markedStandinBench(t)
-	descriptor := Module(Config{Capabilities: []string{contracts.TenantDatabaseProviderBinding}})
-	app := standinConfiguredApplication(t, "testing")
-	registry := module.NewRegistry(standinCoreModule(), descriptor, standinPermissionModule("invoices"))
-	module.Bind(app, registry)
-	if got := registry.Providers(app.cfg); len(got) != 1 {
-		t.Fatalf("selected providers = %v, %v", got, registry.Err())
-	}
-	descriptor.Providers()[0].Register(app)
-	var called []string
-	sentinel := errors.New("migration failed")
-	for _, name := range []string{"first", "second", "third"} {
-		database.ScopedMigrations.Add(module.For(app, "invoices"), database.ScopedMigration{Signature: name, Up: func(ctx context.Context, received schema.Schema) error {
-			if kernelscope.From(ctx).Tenant != kernelscope.TenantID(OrganisationID) || received != app.schema {
-				t.Fatal("migration escaped the fixed standin store scope")
-			}
-			called = append(called, name)
-			if name == "second" {
-				return sentinel
-			}
-			return nil
-		}})
-	}
-	if err := registry.Finalize(); err != nil {
-		t.Fatal(err)
-	}
-	previous := frameworkfoundation.App
-	frameworkfoundation.App = app
-	t.Cleanup(func() { frameworkfoundation.App = previous })
-	err := Migrate(t.Context())
-	if !errors.Is(err, sentinel) || !strings.Contains(err.Error(), "testbench migration second") {
-		t.Fatalf("migration failure lost its identity: %v", err)
-	}
-	if !reflect.DeepEqual(called, []string{"first", "second"}) {
-		t.Fatalf("migration order/stop = %v", called)
-	}
-	if got := app.schema.(*standinSchema).connections; !reflect.DeepEqual(got, []string{"sqlite"}) {
-		t.Fatalf("migration connection = %v", got)
-	}
-}
-
-func TestStandinMigrateDoesNotRunWithoutItsDatabaseCapability(t *testing.T) {
-	for _, installed := range []bool{false, true} {
-		name := "no stand-in"
-		if installed {
-			name = "operations-only stand-in"
-		}
-		t.Run(name, func(t *testing.T) {
-			markedStandinBench(t)
-			modules := []module.Module{standinCoreModule(), standinPermissionModule("invoices")}
-			if installed {
-				modules = append(modules, Module(Config{Capabilities: []string{contracts.TenantOperationsBinding}}))
-			}
-			app := standinConfiguredApplication(t, "testing")
-			registry := module.NewRegistry(modules...)
-			module.Bind(app, registry)
-			for _, provider := range registry.Providers(app.cfg) {
-				provider.Register(app)
-			}
-			database.ScopedMigrations.Add(module.For(app, "invoices"), database.ScopedMigration{Signature: "foreign_store", Up: func(context.Context, schema.Schema) error {
-				t.Fatal("stand-in migrated a database it does not own")
-				return nil
-			}})
-			if err := registry.Finalize(); err != nil {
-				t.Fatal(err)
-			}
-			previous := frameworkfoundation.App
-			frameworkfoundation.App = app
-			t.Cleanup(func() { frameworkfoundation.App = previous })
-			if err := Migrate(t.Context()); err != nil {
-				t.Fatal(err)
-			}
-			if len(app.schema.(*standinSchema).connections) != 0 {
-				t.Fatal("stand-in accessed a foreign migration connection")
 			}
 		})
 	}

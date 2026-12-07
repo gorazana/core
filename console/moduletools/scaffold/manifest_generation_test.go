@@ -219,7 +219,7 @@ func scaffoldManifest(t *testing.T, key, group string) []byte {
 	path += key
 	// Independent fixed declaration for the generated tenant scaffold. Runtime
 	// observations, placement labels and migration receipts are not schema 2.
-	raw := []byte(fmt.Sprintf(`{"schema":2,"key":%q,"package":%q,"version":"0.1.0","core":"^0.9.0","title":%q,"summary":"Tenant-owned items.","provides":[{"capability":%q,"version":"1.0"}],"requires":[{"capability":"security.identity","range":"^1"},{"capability":"security.permissions","range":"^1"},{"capability":"tenancy.database","range":"^1"},{"capability":"tenancy.operations","range":"^1"},{"capability":"workspace.registry","range":"^1"}],"storage":{"scoped":[%q]},"ui":{"pages":true}}`, key, path, strings.ToUpper(key[:1])+key[1:], key+".controller", key+"_items"))
+	raw := []byte(fmt.Sprintf(`{"schema":2,"key":%q,"package":%q,"version":"0.1.0","core":"^0.9.0","title":%q,"summary":"Tenant-owned items.","provides":[{"capability":%q,"version":"1.0"}],"requires":[{"capability":"security.identity","range":"^1"},{"capability":"security.permissions","range":"^1"},{"capability":"tenancy.stores","range":"^1"},{"capability":"tenancy.tenants","range":"^1"},{"capability":"workspace.registry","range":"^1"}],"storage":{"scoped":[%q]},"ui":{"pages":true}}`, key, path, strings.ToUpper(key[:1])+key[1:], key+".controller", key+"_items"))
 	if _, err := manifest.Decode(bytes.NewReader(raw)); err != nil {
 		t.Fatalf("invalid live-description fixture: %v", err)
 	}

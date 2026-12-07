@@ -20,7 +20,7 @@ def declaration(key, tenant=False):
     capabilities = ["security.identity", "security.permissions",
                     "workspace.actors", "workspace.registry"]
     if tenant:
-        capabilities += ["tenancy.database", "tenancy.operations"]
+        capabilities += ["tenancy.stores", "tenancy.tenants"]
     return {
         "schema": 2, "key": key, "package": "github.com/gorazana/" + key,
         "version": "0.1.0", "core": "^0.8.0", "title": key, "summary": "Fixture",
@@ -36,7 +36,8 @@ class IndependentPackageGateTests(unittest.TestCase):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
-        self.core = {"provides": [{"capability": "workspace.registry", "version": "1.0"}]}
+        self.core = {"provides": [{"capability": name, "version": "1.0"}
+                                  for name in ("workspace.registry", "tenancy.stores", "tenancy.tenants")]}
 
     def read_manifest(self, manifest, tenant=False):
         (self.root / "module.json").write_text(json.dumps(manifest), encoding="utf-8")
@@ -93,19 +94,17 @@ class IndependentPackageGateTests(unittest.TestCase):
     def test_explicit_inputs_use_capabilities_and_package_keys(self):
         plain, tenant = declaration("invoices"), declaration("projects", True)
         expected = gate.standin_expectations(self.core, [tenant, plain])
+        # Core provides tenancy.stores and tenancy.tenants (ADR-23 R38).
         self.assertEqual(expected, {
-            "Capabilities": ["security.identity", "security.permissions",
-                             "tenancy.database", "tenancy.operations", "workspace.actors"],
-            "Packages": ["invoices", "projects"], "TenantPackages": ["projects"],
+            "Capabilities": ["security.identity", "security.permissions", "workspace.actors"],
+            "Packages": ["invoices", "projects"],
         })
         # A real supplier wins; optional requests never acquire stand-ins.
-        plain["provides"].append({"capability": "tenancy.database", "version": "1.0"})
-        tenant["requires"] = [r for r in tenant["requires"] if r["capability"] != "tenancy.operations"]
-        tenant["requires"].append({"capability": "tenancy.urls", "range": "^1", "optional": True})
+        plain["provides"].append({"capability": "workspace.actors", "version": "1.0"})
+        tenant["requires"].append({"capability": "workspace.tenants", "range": "^1", "optional": True})
         actual = gate.standin_expectations(self.core, [tenant, plain])
-        self.assertNotIn("tenancy.database", actual["Capabilities"])
-        self.assertNotIn("tenancy.urls", actual["Capabilities"])
-        self.assertEqual(actual["TenantPackages"], [])
+        self.assertNotIn("workspace.actors", actual["Capabilities"])
+        self.assertNotIn("workspace.tenants", actual["Capabilities"])
 
     def test_pass_receipt_cannot_be_satisfied_by_skip_or_another_test(self):
         name, package = "TestIndependentBenchComposition", "example.test/app/tests/independent"

@@ -5,16 +5,10 @@ import (
 	"errors"
 	"testing"
 
-	frameworkhttp "github.com/goravel/framework/contracts/http"
-	"github.com/goravel/framework/contracts/route"
-	mockshttp "github.com/goravel/framework/mocks/http"
-	"github.com/gorazana/core/contracts"
 	"github.com/gorazana/core/contracts/security"
-	"github.com/gorazana/core/http/pipeline"
 	"github.com/gorazana/core/kernel/errs"
 	kernelscope "github.com/gorazana/core/kernel/scope"
 	"github.com/gorazana/core/module"
-	"github.com/stretchr/testify/mock"
 )
 
 func benchServices(t *testing.T, app *standinApplication) (security.Permissions, security.Catalogue) {
@@ -132,73 +126,5 @@ func TestBenchIdentitySignsInTheDeveloperAndHonoursCancellation(t *testing.T) {
 	cancel()
 	if _, err := bench.Authenticate(ctx, nil); !errors.Is(err, context.Canceled) {
 		t.Fatalf("identity ignored cancellation: %v", err)
-	}
-}
-
-type standinRoutes struct {
-	route.Route
-	routes []frameworkhttp.Info
-}
-
-func (r *standinRoutes) GetRoutes() []frameworkhttp.Info { return r.routes }
-
-func TestTenantScopeOnlyOnOwnedRequestPaths(t *testing.T) {
-	markedStandinBench(t)
-	descriptor := Module(Config{Capabilities: []string{contracts.TenantDatabaseProviderBinding}, Packages: []string{"orders", "invoices"}, TenantPackages: []string{"orders"}})
-	app := standinConfiguredApplication(t, "testing")
-	router := &standinRoutes{}
-	app.router = router
-	registry := module.NewRegistry(standinCoreModule(), descriptor, standinPermissionModule("orders"), standinPermissionModule("invoices"))
-	module.Bind(app, registry)
-	for _, provider := range registry.Providers(app.cfg) {
-		provider.Register(app)
-	}
-	for _, owner := range []string{"orders", "invoices"} {
-		pipeline.Routes.Add(module.For(app, owner), func(route.Router) {
-			paths := []string{"/orders", "/orders/{id}", "/api/orders"}
-			if owner == "invoices" {
-				paths = []string{"/invoices", "/orders/shared", "/ordersummary", "/login", "/"}
-			}
-			for _, path := range paths {
-				router.routes = append(router.routes, frameworkhttp.Info{Method: "GET|HEAD", Path: path})
-			}
-		})
-	}
-	pipeline.RouteRules.Add(module.For(app, "orders"), pipeline.RouteRule{Method: "GET", Path: "/api/orders", Public: true})
-	for _, register := range pipeline.Routes.All(registry) {
-		register(router)
-	}
-	if err := registry.Finalize(); err != nil {
-		t.Fatal(err)
-	}
-	middleware := pipeline.Middleware.All(registry)[0].Handler
-	for _, tc := range []struct {
-		method, pattern string
-		initial, want   kernelscope.TenantID
-	}{
-		{"GET", "/orders", 0, 1}, {"GET", "/orders/{id}", 0, 1}, {"HEAD", "/orders/:id", 0, 1}, {"GET", "/api/orders", 0, 1},
-		{"GET", "/invoices", 0, 0}, {"GET", "/orders/shared", 0, 0}, {"GET", "/ordersummary", 0, 0}, {"GET", "/login", 0, 0}, {"GET", "/", 0, 0},
-		{"GET", "/orders/unregistered", 0, 0}, {"POST", "/orders", 0, 0}, {"GET", "/orders", 7, 7},
-	} {
-		t.Run(tc.method+" "+tc.pattern, func(t *testing.T) {
-			current := kernelscope.With(t.Context(), kernelscope.Scope{Tenant: tc.initial, Locale: "fr", Actor: kernelscope.Actor{Kind: kernelscope.User, ID: 9}})
-			ctx := mockshttp.NewContext(t)
-			ctx.EXPECT().Value(mock.Anything).RunAndReturn(func(key any) any { return current.Value(key) }).Maybe()
-			ctx.EXPECT().Context().RunAndReturn(func() context.Context { return current }).Maybe()
-			ctx.EXPECT().WithContext(mock.Anything).Run(func(next context.Context) { current = next }).Maybe()
-			request := mockshttp.NewContextRequest(t)
-			ctx.EXPECT().Request().Return(request).Maybe()
-			request.EXPECT().Method().Return(tc.method).Once()
-			request.EXPECT().OriginPath().Return(tc.pattern).Once()
-			request.EXPECT().Next().Once()
-			middleware.Handle(ctx)
-			got := kernelscope.From(current)
-			if got.Tenant != tc.want || got.Locale != "fr" || got.Actor.ID != 9 {
-				t.Fatalf("captured route ownership produced scope %+v; tenant want %d", got, tc.want)
-			}
-		})
-	}
-	if _, err := registry.RouteOwner("GET", "/orders/unregistered"); !errs.Is(err, "core.routes.unknown_owner") {
-		t.Fatalf("unknown route did not retain core's fail-closed owner result: %v", err)
 	}
 }

@@ -74,7 +74,7 @@ func TestRenderStagesDeclaredSchema2ManifestWithItsDescriptor(t *testing.T) {
 				wantRequirements = append(wantRequirements, "workspace.actors")
 			}
 			if test.storage == "tenant" {
-				wantRequirements = append(wantRequirements, "tenancy.database", "tenancy.operations")
+				wantRequirements = append(wantRequirements, "tenancy.stores", "tenancy.tenants")
 			}
 			slices.Sort(wantRequirements)
 			var gotRequirements []string

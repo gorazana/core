@@ -43,7 +43,7 @@ func TestPackageManifestSchema2(t *testing.T) {
 			wantRequirements := []string{"security.identity", "security.permissions", "workspace.actors", "workspace.registry"}
 			wantSummary := "Application-owned items."
 			if storage == "tenant" {
-				wantRequirements = append(wantRequirements, "tenancy.database", "tenancy.operations")
+				wantRequirements = append(wantRequirements, "tenancy.stores", "tenancy.tenants")
 				wantSummary = "Tenant-owned items."
 			}
 			slices.Sort(wantRequirements)

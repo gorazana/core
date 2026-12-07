@@ -164,8 +164,8 @@ manifest = json.loads((source / "module.json").read_text())
 assert manifest["schema"] == 2, manifest["schema"]
 requirements = manifest["requires"]
 expected = {
-    "tenancy.database",
-    "tenancy.operations", "security.identity",
+    "tenancy.stores",
+    "tenancy.tenants", "security.identity",
     "security.permissions", "workspace.registry", "workspace.actors",
 }
 assert len(requirements) == len(expected), requirements

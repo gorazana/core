@@ -56,7 +56,7 @@ def generated_manifest(package, key, storage, core_version):
     expected = {"security.identity", "security.permissions",
                 "workspace.registry", "workspace.actors"}
     if storage == "tenant":
-        expected.update({"tenancy.database", "tenancy.operations"})
+        expected.update({"tenancy.stores", "tenancy.tenants"})
     requirements = manifest.get("requires")
     check(isinstance(requirements, list)
           and all(isinstance(item, dict) and isinstance(item.get("capability"), str)
@@ -77,13 +77,9 @@ def standin_expectations(core_manifest, manifests):
     missing = {item["capability"] for declaration in manifests
                for item in declaration["requires"]
                if not item.get("optional", False) and item["capability"] not in supplied}
-    tenant_ports = missing & {"tenancy.database", "tenancy.operations"}
     return {
         "Capabilities": sorted(missing),
         "Packages": sorted(declaration["key"] for declaration in manifests),
-        "TenantPackages": sorted(declaration["key"] for declaration in manifests
-                                 if any(item["capability"] in tenant_ports
-                                        for item in declaration["requires"])),
     }
 
 

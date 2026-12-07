@@ -236,7 +236,7 @@ func addPackages(app string, dirs []string, execute executor) (err error) {
 			newlyInstalled = append(newlyInstalled, p.Key)
 		}
 	}
-	tenantFixture := reportFixtures(ordered)
+	reportFixtures(ordered)
 	for _, p := range selected {
 		if err = links.install(app, p); err != nil {
 			return err
@@ -285,9 +285,6 @@ func addPackages(app string, dirs []string, execute executor) (err error) {
 		if err := run(execute, app, "go", "run", ".", "artisan", "db:seed"); err != nil {
 			return err
 		}
-	}
-	if tenantFixture {
-		return run(execute, app, "go", "run", ".", "artisan", "testbench:migrate")
 	}
 	return nil
 }
