@@ -6,6 +6,8 @@ field-order options:
 func App(testing.TB, ...github.com/gorazana/core/testing/fakes.Option) github.com/goravel/framework/contracts/foundation.Application
 func Open() github.com/gorazana/core/testing/fakes.Option
 func Security(github.com/goravel/framework/contracts/foundation.Application) *github.com/gorazana/core/contracts/security/fake.Store
+func Stores(github.com/goravel/framework/contracts/foundation.Application) *github.com/gorazana/core/contracts/tenancy/fake.Stores
+func Tenants(github.com/goravel/framework/contracts/foundation.Application) *github.com/gorazana/core/contracts/tenancy/fake.Tenants
 method *Subjects.Describe(context.Context, ...github.com/gorazana/core/kernel/subject.Ref) ([]github.com/gorazana/core/kernel/subject.Summary, error)
 method *Subjects.Guard(context.Context, github.com/gorazana/core/kernel/subject.Ref) error
 method *Subjects.Type(string) (github.com/gorazana/core/kernel/subject.Type, bool)

@@ -1,7 +1,8 @@
 # Upgrading a package to core v0.9.0
 
 Core v0.9.0 ships steps 14 and 15 of the migration plan (ADR-23). This guide
-covers step 14, the security ports. The
+covers step 14, the security ports, and step 15, tenant scope, stores and
+units (from [Tenant stores and tenants](#tenant-stores-and-tenants) on). The
 [release rule table](../../internal/upgradepkg/rules/v0.9.0.json) records each
 removed or changed API with the section below that migrates it. Run
 `gorazana upgrade-package` to list every reference in a package.
@@ -210,3 +211,113 @@ writes `sessionFile(realm)`) or `anonymous` (specs tagged `@actor` are left
 out). `fixtures.ts` exports `afterSignIn` and `sessionFile`; `PASSWORD`,
 `LANDLORD`, `signIn` and the password helpers moved to Defender, with the
 specs that drive its sign-in, account and administration pages.
+
+## Tenant stores and tenants
+
+Step 15 replaces the tenancy contracts of `github.com/gorazana/core/contracts`
+with two ports in `github.com/gorazana/core/contracts/tenancy` (ADR-23 R45),
+beside `StorePurges`:
+
+| Port | Binding | Old binding (deleted) |
+|---|---|---|
+| `tenancy.Stores` | `tenancy.StoresBinding` (`tenancy.stores`) | `contracts.TenantDatabaseProviderBinding` (`tenancy.database`) |
+| `tenancy.Tenants` | `tenancy.TenantsBinding` (`tenancy.tenants`) | `contracts.TenantOperationsBinding` (`tenancy.operations`) |
+
+Manifests rename their `requires` and `provides` entries the same way, range
+`^1`. Core provides both capabilities itself (one tenant, the default
+connection), so a package that requires them runs without Tenancy. When one
+other module provides a capability, it replaces core's provider without a
+`core.capabilities` entry; `{"tenancy.stores": "core"}` keeps core's.
+
+- `TenantOperations.EnterTenant(ctx, id)` becomes
+  `Tenants.Enter(ctx, scope.TenantID(id))`; call `release()` after the last
+  tenant query. `Tenants(ctx)` and `TenantPages.TenantsAfter` become the paged
+  `Tenants.After(ctx, after, limit)` (limit 1…1000).
+- `ErrTenantUnavailable` is replaced by error kinds: `Enter` answers
+  `NotFound` (unknown), `Forbidden` (suspended or outside its licence),
+  `Unavailable` (moving or restoring), `Invalid` (id 0).
+- `Tenants.Single()` reports an application that runs one tenant
+  (`core.tenant.id`, default 1, with core's provider).
+
+## Scoped persistence
+
+| Before | After |
+|---|---|
+| `facades.TenantDB(ctx)` | `database.Scoped(ctx)` |
+| `database.TenantDB` | `database.DB` (and `database.Tx` inside `Transaction`) |
+| `database.TenantColumn` (`TenantID uint`) | `database.Owned` (`TenantID scope.TenantID`) |
+| `t.Model(&entity)` | `t.Query().Model(&entity)` |
+| `t.TenantID` | `t.Tenant()` |
+| `tx.Transaction(func(tx database.TenantDB) error {…})` | `db.Transaction(func(tx database.Tx) error {…})` |
+| `database.ErrTenantMismatch` | `errs.Forbidden` `core.database.tenant_mismatch` |
+| `TenantDB.WithContext` | deleted: the handle keeps the context `Scoped` was given |
+| `database.NewTenantDB` | deleted: tests implement `database.Tx` over a query |
+| `database.LandlordPool` | moved to Tenancy; build `database.pool` with `database.PoolSetting` |
+
+`Scoped` asks `tenancy.stores` for the store of the tenant in scope (core's
+`database.SingleStore` when nothing binds it). Without a tenant in scope it
+answers `errs.Forbidden` `core.scope.tenant_required`. `database.Installation(ctx)`
+is the ORM of the default connection for installation data.
+
+A record that belongs to one unit embeds `database.InUnit` (column `unit`)
+and filters lists with `database.UnitFilter(ctx, query, permission)`.
+`database.Keyset(query, order, database.Page{After, Limit}, scan)` walks a
+query without offsets. `database.PurgeTenantTable` takes the purge's
+`database.Tx`.
+
+## Tenant and unit in the request
+
+The `core.tenant` stage runs after module pre-session middleware: it resolves
+the host with `Tenants.Resolve` (0 is an installation request) and holds
+`Tenants.Enter` until the response is written. Tenancy's `Domains`
+middleware is replaced by it. With core's provider every request runs in the
+single tenant. Refusals: unknown host 404, suspended tenant 403, moving
+tenant or unavailable store 503 with `Retry-After: 5`, invalid `Host` 400.
+
+The `core.unit` stage runs after `core.identity`: with `units.directory`
+bound and a signed-in actor, `scope.From(ctx).Unit` is the working unit
+`Directory.Resolve` returns, when it lies within the actor's units.
+
+`corehttp.CurrentHostTenant` and `contracts.TenantIdentities` are deleted. The
+`host_tenant` page prop carries the tenant name from `Tenants.Find` (no logo)
+when the application runs more than one tenant.
+
+## Scoped migrations
+
+Core runs `database.ScopedMigrations` itself: `migrate:scoped` (allowed in
+production, also run by `modules:apply`) walks every tenant's store and
+applies each store's missing migrations once, recording them in the store's
+`core_scoped_migrations` table. `database.MigrateScoped(ctx, app, store)`
+migrates one store (Tenancy calls it for a new store). A `ScopedMigration.Up`
+must stay re-runnable: the first run on an existing store re-runs every `Up`.
+Replace `tenant:migrate --all` in scripts with `migrate:scoped`.
+
+## Moved tenancy contracts
+
+These contracts move to `github.com/gorazana/tenancy/contracts` (ADR-23 R49):
+licensing (`TenantLicensing`, `TenantLicence`, `LicenceChange`,
+`LicensingTier`, `Licence*`, `ErrLicensingInvalid`), `PlatformSiteTenants`,
+`TenantDirectory`, `TenantSummary`, `TenantIdentities`, `TenantIdentity`,
+`TenantURLs`, `TenantSnapshots`, `TenantSnapshotReader`,
+`TenantSnapshotValue`, `TenantRestores` and its request, marker, source and
+session types, `ErrRestoreBusy`, `ErrRestoreTargetMissing`,
+`TenantTableDefinition`, `TenantColumnType`, `TenantMigration` and the
+retained-table inspection (`RetainedTableInspector`, `RetainedTableRequest`,
+`RetainedTableResult`). `contracts.FileRestores` and `FileRestoreSession`
+named those types and are deleted; their staged text stays in
+`docs/contracts-staging/files`. `contracts.WorkspaceTenants` stays until
+step 20.
+
+## Tests and benches
+
+- `testing/fakes.App` binds `tenancy.tenants` and `tenancy.stores` to the
+  `contracts/tenancy` fakes (one tenant, id 1, every host; connection
+  `default`): `fakes.Tenants(app)`, `fakes.Stores(app)`. Bind
+  `contracts/units/fake.NewDirectory()` as `units.directory` to test units.
+- `featuretest.BrowserFixture` sets no `TENANT_*` settings and
+  `BrowserTenantHost` and `BrowserOwnerEmail` are deleted: Tenancy's
+  `BrowserPackage` sets and seeds them.
+- The test bench no longer stands in for tenant storage: `standins.Tenant`,
+  `standins.Migrate`, `testbench:migrate` and `Config.TenantPackages` are
+  deleted and `standins.OrganisationID` is `standins.TenantID`. Recreate a
+  disposable bench whose `bootstrap/modules.go` names `TenantPackages`.

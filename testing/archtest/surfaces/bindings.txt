@@ -11,7 +11,6 @@ directory.people
 directory.writes
 documentation.registry
 documentation.renderer
-files.restores
 files.scanner
 files.snapshots
 files.store
@@ -44,16 +43,10 @@ settings.reader
 settings.secrets
 support.sessions
 target.device
-tenancy.database
-tenancy.directory
-tenancy.identities
-tenancy.licensing
-tenancy.operations
-tenancy.platform_site
 tenancy.purges
-tenancy.restores
-tenancy.snapshots
-tenancy.urls
+tenancy.stores
+tenancy.tenants
+units.directory
 workspace.actors
 workspace.preferences
 workspace.registry

@@ -14,6 +14,10 @@ field-order Fixture: Service, Request, Snapshot, Lock, ClearBlock
 field-order Scenario: BlockedTenant, EmptyShared, Uninspected, StoreFailure
 field-order State: Rows, Writes
 func StorePurges(*testing.T, func(*testing.T, github.com/gorazana/core/contracts/tenancy/contracttest.Scenario) github.com/gorazana/core/contracts/tenancy/contracttest.Fixture)
+func Stores(*testing.T, func(t *testing.T) github.com/gorazana/core/contracts/tenancy/contracttest.StoresFixture)
+func Tenants(*testing.T, func(t *testing.T) github.com/gorazana/core/contracts/tenancy/contracttest.TenantsFixture)
 type Fixture struct
 type Scenario struct
 type State struct
+type StoresFixture interface{Enter(t *testing.T, id github.com/gorazana/core/kernel/scope.TenantID) context.Context; Read(t *testing.T, ctx context.Context) []string; Stores() github.com/gorazana/core/contracts/tenancy.Stores; Tenants(t *testing.T) []github.com/gorazana/core/kernel/scope.TenantID; Write(t *testing.T, ctx context.Context, value string)}
+type TenantsFixture interface{Busy(t *testing.T, id github.com/gorazana/core/kernel/scope.TenantID) (done func()); Create(t *testing.T, n int) []github.com/gorazana/core/kernel/scope.TenantID; Exclusive(ctx context.Context, id github.com/gorazana/core/kernel/scope.TenantID) (release func(), err error); Host(t *testing.T, id github.com/gorazana/core/kernel/scope.TenantID) string; InstallationHost() string; Reduced() bool; Request(host string) github.com/gorazana/core/contracts/security.Request; Suspend(t *testing.T, id github.com/gorazana/core/kernel/scope.TenantID); Tenants() github.com/gorazana/core/contracts/tenancy.Tenants; UnknownHost() string}

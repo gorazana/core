@@ -154,17 +154,5 @@
     "path": "session/database.go",
     "symbol": "NewDatabase",
     "detail": "SQL references table not migrated by core: SET"
-  },
-  {
-    "rule": "C-6",
-    "path": "workspace/database/entities/workspace.go",
-    "symbol": "MemberWorkspacePin.TableName",
-    "detail": "model references table not migrated by core: member_workspace_pins"
-  },
-  {
-    "rule": "C-6",
-    "path": "workspace/database/entities/workspace.go",
-    "symbol": "MemberWorkspaceVisit.TableName",
-    "detail": "model references table not migrated by core: member_workspace_visits"
   }
 ]

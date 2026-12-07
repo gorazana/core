@@ -25,18 +25,6 @@
   },
   {
     "rule": "B-7",
-    "path": "console/demo_seed.go",
-    "symbol": "demoTenant",
-    "detail": "unit-kind literal word: organisation"
-  },
-  {
-    "rule": "B-7",
-    "path": "console/demo_seed.go",
-    "symbol": "demoTenant",
-    "detail": "unit-kind literal word: organisation"
-  },
-  {
-    "rule": "B-7",
     "path": "console/module_purge.go",
     "symbol": "*ModulePurge.Extend",
     "detail": "unit-kind literal word: organisation"
@@ -1060,84 +1048,6 @@
     "path": "providers/product_settings.go",
     "symbol": "registerProductSettings",
     "detail": "unit-kind literal word: organisation"
-  },
-  {
-    "rule": "B-7",
-    "path": "testbench/standins/config.go",
-    "symbol": "OrganisationID",
-    "detail": "unit-kind identifier: OrganisationID"
-  },
-  {
-    "rule": "B-7",
-    "path": "testbench/standins/module.go",
-    "symbol": "*migrate.Description",
-    "detail": "unit-kind literal word: organisation"
-  },
-  {
-    "rule": "B-7",
-    "path": "testbench/standins/module.go",
-    "symbol": "*scopeMiddleware.Handle",
-    "detail": "unit-kind identifier: OrganisationID"
-  },
-  {
-    "rule": "B-7",
-    "path": "testbench/standins/module.go",
-    "symbol": "*scopeMiddleware.Signature",
-    "detail": "unit-kind literal word: organisation"
-  },
-  {
-    "rule": "B-7",
-    "path": "testbench/standins/module.go",
-    "symbol": "Migrate",
-    "detail": "unit-kind identifier: OrganisationID"
-  },
-  {
-    "rule": "B-7",
-    "path": "testbench/standins/tenant.go",
-    "symbol": "Tenant.EnterTenant",
-    "detail": "unit-kind identifier: OrganisationID"
-  },
-  {
-    "rule": "B-7",
-    "path": "testbench/standins/tenant.go",
-    "symbol": "Tenant.ForUser",
-    "detail": "unit-kind identifier: OrganisationID"
-  },
-  {
-    "rule": "B-7",
-    "path": "testbench/standins/tenant.go",
-    "symbol": "Tenant.ForUser",
-    "detail": "unit-kind identifier: OrganisationID"
-  },
-  {
-    "rule": "B-7",
-    "path": "testbench/standins/tenant.go",
-    "symbol": "Tenant.ForUser",
-    "detail": "unit-kind literal word: organisation"
-  },
-  {
-    "rule": "B-7",
-    "path": "testbench/standins/tenant.go",
-    "symbol": "Tenant.Select",
-    "detail": "unit-kind identifier: OrganisationID"
-  },
-  {
-    "rule": "B-7",
-    "path": "testbench/standins/tenant.go",
-    "symbol": "Tenant.TenantDatabase",
-    "detail": "unit-kind identifier: OrganisationID"
-  },
-  {
-    "rule": "B-7",
-    "path": "testbench/standins/tenant.go",
-    "symbol": "Tenant.TenantDatabase",
-    "detail": "unit-kind identifier: OrganisationID"
-  },
-  {
-    "rule": "B-7",
-    "path": "testbench/standins/tenant.go",
-    "symbol": "Tenant.Tenants",
-    "detail": "unit-kind identifier: OrganisationID"
   },
   {
     "rule": "B-7",

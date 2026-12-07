@@ -74,8 +74,8 @@
     },
     {
       "name": "files.restores",
-      "version": "1.0",
-      "previous_names": []
+      "removed": true,
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-tenancy-contracts"
     },
     {
       "name": "files.scanner",
@@ -182,11 +182,6 @@
       "previous_names": []
     },
     {
-      "name": "tenancy.database",
-      "version": "1.0",
-      "previous_names": []
-    },
-    {
       "name": "tenancy.directory",
       "version": "1.0",
       "previous_names": []
@@ -207,11 +202,6 @@
       "previous_names": []
     },
     {
-      "name": "tenancy.operations",
-      "version": "1.0",
-      "previous_names": []
-    },
-    {
       "name": "tenancy.platform_site",
       "version": "1.0",
       "previous_names": []
@@ -227,7 +217,26 @@
       "previous_names": []
     },
     {
+      "name": "tenancy.stores",
+      "version": "1.0",
+      "previous_names": [
+        "tenancy.database"
+      ]
+    },
+    {
+      "name": "tenancy.tenants",
+      "version": "1.0",
+      "previous_names": [
+        "tenancy.operations"
+      ]
+    },
+    {
       "name": "tenancy.urls",
+      "version": "1.0",
+      "previous_names": []
+    },
+    {
+      "name": "units.directory",
       "version": "1.0",
       "previous_names": []
     },

@@ -5,17 +5,14 @@ const ImportPath untyped string = "github.com/gorazana/core/testbench/standins"
 const Key untyped string = "testbench"
 const MarkerName untyped string = ".gorazana-testbench"
 const MarkerValue untyped string = "gorazana testbench v1\n"
-const OrganisationID uint = 1
+const TenantID uint = 1
 const UserID uint = 1
 field Config.Capabilities []string
 field Config.Packages []string
-field Config.TenantPackages []string
-field Tenant.Connection string
 field-order Bench:
-field-order Config: Capabilities, Packages, TenantPackages
+field-order Config: Capabilities, Packages
 field-order Provider:
-field-order Tenant: Connection
-func Migrate(context.Context) error
+field-order WorkspaceTenants:
 func Module(github.com/gorazana/core/testbench/standins.Config) github.com/gorazana/core/module.Module
 func NewBench([]string) *github.com/gorazana/core/testbench/standins.Bench
 func Owned(string) bool
@@ -27,15 +24,10 @@ method *Provider.Boot(github.com/goravel/framework/contracts/foundation.Applicat
 method *Provider.Configure(github.com/goravel/framework/contracts/config.Config) error
 method *Provider.Register(github.com/goravel/framework/contracts/foundation.Application)
 method *Provider.Relationship() github.com/goravel/framework/contracts/binding.Relationship
-method Config.OwnsDatabase() bool
-method Config.Tenant() bool
 method Config.Validate() error
-method Tenant.EnterTenant(context.Context, uint) (context.Context, func(), error)
-method Tenant.ForUser(context.Context, uint) ([]github.com/gorazana/core/contracts.WorkspaceTenant, error)
-method Tenant.Select(context.Context, uint, uint) error
-method Tenant.TenantDatabase(context.Context) (github.com/gorazana/core/contracts.TenantDatabase, error)
-method Tenant.Tenants(context.Context) ([]uint, error)
+method WorkspaceTenants.ForUser(context.Context, uint) ([]github.com/gorazana/core/contracts.WorkspaceTenant, error)
+method WorkspaceTenants.Select(context.Context, uint, uint) error
 type Bench struct
 type Config struct
 type Provider struct
-type Tenant struct
+type WorkspaceTenants struct

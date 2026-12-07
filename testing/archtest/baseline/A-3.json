@@ -19,18 +19,6 @@
   },
   {
     "rule": "A-3",
-    "path": "contracts/tenancy.go",
-    "symbol": "TenantMigration",
-    "detail": "exported port declaration exposes a Goravel type: TenantMigration"
-  },
-  {
-    "rule": "A-3",
-    "path": "contracts/tenancy.go",
-    "symbol": "imports",
-    "detail": "port dependency is outside L0: github.com/goravel/framework/contracts/database/schema"
-  },
-  {
-    "rule": "A-3",
     "path": "contracts/workspace.go",
     "symbol": "imports",
     "detail": "port dependency is outside L0: github.com/gorazana/core/workspace/domain"

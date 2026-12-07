@@ -103,12 +103,6 @@
   },
   {
     "rule": "A-1",
-    "path": "database/orm.go",
-    "symbol": "imports",
-    "detail": "layer direction forbids import github.com/gorazana/core/requestcontext"
-  },
-  {
-    "rule": "A-1",
     "path": "filesystem/disk.go",
     "symbol": "imports",
     "detail": "layer direction forbids import github.com/gorazana/core/facades"
@@ -430,12 +424,6 @@
     "path": "workspace/database/repositories/member_workspace_preferences.go",
     "symbol": "imports",
     "detail": "layer direction forbids import github.com/gorazana/core/database"
-  },
-  {
-    "rule": "A-1",
-    "path": "workspace/database/repositories/member_workspace_preferences.go",
-    "symbol": "imports",
-    "detail": "layer direction forbids import github.com/gorazana/core/facades"
   },
   {
     "rule": "A-1",

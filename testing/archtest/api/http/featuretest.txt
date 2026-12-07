@@ -1,6 +1,4 @@
 package github.com/gorazana/core/http/featuretest
-const BrowserOwnerEmail untyped string = "owner@example.test"
-const BrowserTenantHost untyped string = "acme.example.test"
 field BrowserPackage.Configure func(github.com/goravel/framework/contracts/foundation.ApplicationBuilder) github.com/goravel/framework/contracts/foundation.ApplicationBuilder
 field BrowserPackage.Key string
 field BrowserPackage.Seed func(*testing.T, github.com/goravel/framework/contracts/foundation.Application)

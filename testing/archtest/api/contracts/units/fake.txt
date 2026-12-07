@@ -1,0 +1,13 @@
+package github.com/gorazana/core/contracts/units/fake
+const SessionKey untyped string = "fake_units_unit"
+field-order Directory:
+func NewDirectory() *github.com/gorazana/core/contracts/units/fake.Directory
+method *Directory.Add(...github.com/gorazana/core/contracts/units.Unit)
+method *Directory.Cover(string, ...string)
+method *Directory.Covered(context.Context, string) ([]string, error)
+method *Directory.Find(context.Context, ...string) (map[string]github.com/gorazana/core/contracts/units.Unit, error)
+method *Directory.Join(github.com/gorazana/core/kernel/scope.ActorID, ...string)
+method *Directory.MemberOf(context.Context, github.com/gorazana/core/kernel/scope.ActorID) ([]string, error)
+method *Directory.Resolve(context.Context, github.com/gorazana/core/contracts/security.Request) (string, error)
+method *Directory.Within(context.Context, string, string) (bool, error)
+type Directory struct

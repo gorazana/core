@@ -55,30 +55,6 @@
   },
   {
     "rule": "C-7",
-    "path": "contracts/tenancy.go",
-    "symbol": "TenantLicensing",
-    "detail": "identifier tenantID must use scope.TenantID"
-  },
-  {
-    "rule": "C-7",
-    "path": "contracts/tenancy.go",
-    "symbol": "TenantLicensing",
-    "detail": "identifier tenantID must use scope.TenantID"
-  },
-  {
-    "rule": "C-7",
-    "path": "contracts/tenancy.go",
-    "symbol": "TenantOperations",
-    "detail": "identifier tenantID must use scope.TenantID"
-  },
-  {
-    "rule": "C-7",
-    "path": "contracts/tenancy.go",
-    "symbol": "TenantSnapshots",
-    "detail": "identifier tenantID must use scope.TenantID"
-  },
-  {
-    "rule": "C-7",
     "path": "contracts/workspace.go",
     "symbol": "WorkspaceActors",
     "detail": "identifier userID must use scope.ActorID"
@@ -166,12 +142,6 @@
     "path": "contracts/workspace.go",
     "symbol": "WorkspaceTenants",
     "detail": "identifier userID must use scope.ActorID"
-  },
-  {
-    "rule": "C-7",
-    "path": "database/tenant.go",
-    "symbol": "NewTenantDB",
-    "detail": "identifier tenantID must use scope.TenantID"
   },
   {
     "rule": "C-7",

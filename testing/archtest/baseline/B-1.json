@@ -1123,12 +1123,6 @@
   },
   {
     "rule": "B-1",
-    "path": "contracts/retained_tables.go",
-    "symbol": "RetainedTableRequest",
-    "detail": "module-specific identifier: Landlord"
-  },
-  {
-    "rule": "B-1",
     "path": "database/acquire.go",
     "symbol": "acquireCallback",
     "detail": "module-specific literal word: starter"
@@ -1159,12 +1153,6 @@
   },
   {
     "rule": "B-1",
-    "path": "database/pool.go",
-    "symbol": "LandlordPool",
-    "detail": "module-specific identifier: LandlordPool"
-  },
-  {
-    "rule": "B-1",
     "path": "database/queryaudit.go",
     "symbol": "instrumentGorm",
     "detail": "module-specific literal word: starter"
@@ -1174,12 +1162,6 @@
     "path": "http/app.go",
     "symbol": "CurrentApp",
     "detail": "module-specific literal word: starter"
-  },
-  {
-    "rule": "B-1",
-    "path": "http/featuretest/browser.go",
-    "symbol": "BrowserFixture",
-    "detail": "module-specific literal word: landlord"
   },
   {
     "rule": "B-1",

@@ -355,44 +355,8 @@
   },
   {
     "rule": "D-1",
-    "path": "contracts/tenancy.go",
-    "symbol": "ErrLicensingInvalid",
-    "detail": "exported package variable is mutable"
-  },
-  {
-    "rule": "D-1",
-    "path": "contracts/tenancy.go",
-    "symbol": "ErrRestoreBusy",
-    "detail": "exported package variable is mutable"
-  },
-  {
-    "rule": "D-1",
-    "path": "contracts/tenancy.go",
-    "symbol": "ErrRestoreTargetMissing",
-    "detail": "exported package variable is mutable"
-  },
-  {
-    "rule": "D-1",
-    "path": "contracts/tenancy.go",
-    "symbol": "ErrTenantUnavailable",
-    "detail": "exported package variable is mutable"
-  },
-  {
-    "rule": "D-1",
     "path": "database/availability.go",
     "symbol": "ErrConnectionWait",
-    "detail": "exported package variable is mutable"
-  },
-  {
-    "rule": "D-1",
-    "path": "database/tenant.go",
-    "symbol": "ErrScopeChanged",
-    "detail": "exported package variable is mutable"
-  },
-  {
-    "rule": "D-1",
-    "path": "database/tenant.go",
-    "symbol": "ErrTenantMismatch",
     "detail": "exported package variable is mutable"
   },
   {

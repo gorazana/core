@@ -217,12 +217,6 @@
   },
   {
     "rule": "H-4",
-    "path": "database/tenant.go",
-    "symbol": "TenantDB.Table",
-    "detail": "SQL argument contains non-constant string interpolation"
-  },
-  {
-    "rule": "H-4",
     "path": "http/register_query.go",
     "symbol": "ReadRegister",
     "detail": "SQL argument contains non-constant string interpolation"

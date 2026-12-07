@@ -115,12 +115,6 @@
   },
   {
     "rule": "B-6",
-    "path": "contracts/retained_tables.go",
-    "symbol": "path",
-    "detail": "Go source remains at the contracts root"
-  },
-  {
-    "rule": "B-6",
     "path": "contracts/search.go",
     "symbol": "path",
     "detail": "Go source remains at the contracts root"
@@ -134,12 +128,6 @@
   {
     "rule": "B-6",
     "path": "contracts/support.go",
-    "symbol": "path",
-    "detail": "Go source remains at the contracts root"
-  },
-  {
-    "rule": "B-6",
-    "path": "contracts/tenancy.go",
     "symbol": "path",
     "detail": "Go source remains at the contracts root"
   },

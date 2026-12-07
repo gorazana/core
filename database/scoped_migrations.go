@@ -2,7 +2,6 @@ package database
 
 import (
 	"context"
-	"time"
 
 	"github.com/goravel/framework/contracts/database/schema"
 	"github.com/goravel/framework/contracts/foundation"
@@ -44,7 +43,7 @@ func MigrateScoped(ctx context.Context, app foundation.Application, store tenanc
 		err := s.Create(scopedMigrationsTable, func(table schema.Blueprint) {
 			table.String("signature", 255)
 			table.Primary("signature")
-			table.Timestamp("applied_at")
+			table.Timestamp("applied_at").UseCurrent()
 		})
 		if err != nil {
 			return failed(err, "")
@@ -68,7 +67,7 @@ func MigrateScoped(ctx context.Context, app foundation.Application, store tenanc
 		if err := migration.Up(ctx, s); err != nil {
 			return failed(err, migration.Signature)
 		}
-		record := scopedMigrationRecord{Signature: migration.Signature, AppliedAt: time.Now().UTC()}
+		record := scopedMigrationRecord{Signature: migration.Signature}
 		if err := s.Orm().WithContext(ctx).Query().Table(scopedMigrationsTable).Create(&record); err != nil {
 			return failed(err, migration.Signature)
 		}
@@ -77,10 +76,10 @@ func MigrateScoped(ctx context.Context, app foundation.Application, store tenanc
 	return nil
 }
 
-// scopedMigrationRecord is one row of core_scoped_migrations.
+// scopedMigrationRecord is one row of core_scoped_migrations; the store
+// sets applied_at.
 type scopedMigrationRecord struct {
-	Signature string    `gorm:"column:signature;primaryKey"`
-	AppliedAt time.Time `gorm:"column:applied_at"`
+	Signature string `gorm:"column:signature;primaryKey"`
 }
 
 // scopedSchema is the schema of a store's connection (a seam for tests).

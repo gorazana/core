@@ -151,12 +151,6 @@
   },
   {
     "rule": "E-1",
-    "path": "facades/tenant.go",
-    "symbol": "TenantDB",
-    "detail": "facade export is outside the approved core accessor list: TenantDB"
-  },
-  {
-    "rule": "E-1",
     "path": "facades/testing.go",
     "symbol": "Testing",
     "detail": "facade export is outside the approved core accessor list: Testing"

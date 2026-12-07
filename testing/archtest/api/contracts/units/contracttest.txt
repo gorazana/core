@@ -1,0 +1,11 @@
+package github.com/gorazana/core/contracts/units/contracttest
+field Tree.Across string
+field Tree.DeptA string
+field Tree.DeptB string
+field Tree.OrgA string
+field Tree.OrgB string
+field-order Tree: OrgA, OrgB, DeptA, DeptB, Across
+func Directory(*testing.T, func(t *testing.T) github.com/gorazana/core/contracts/units/contracttest.DirectoryFixture)
+method Tree.All() []string
+type DirectoryFixture interface{Choose(t *testing.T, unit string) github.com/gorazana/core/contracts/security.Request; Context(t *testing.T, actor github.com/gorazana/core/kernel/scope.ActorID) context.Context; Directory() github.com/gorazana/core/contracts/units.Directory; Member(t *testing.T, tree github.com/gorazana/core/contracts/units/contracttest.Tree) github.com/gorazana/core/kernel/scope.ActorID; Tree(t *testing.T) github.com/gorazana/core/contracts/units/contracttest.Tree}
+type Tree struct
