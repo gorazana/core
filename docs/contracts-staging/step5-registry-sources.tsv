@@ -20,3 +20,5 @@ module/rules_fields_test.go	docs/contracts-staging/customfields/module/rules_fie
 contracts/files.go	docs/contracts-staging/files/contracts/files.go.txt	18aa518baeccb8f48eb89b981f2310ca27dbc97367e16884c4759dd644d3658f
 contracts/numbering.go	docs/contracts-staging/numbering/contracts/numbering.go.txt	4b2fc0ba261783133d6b4a24b7b5c5884cc9c979b81fe5cf10b1b53ff809d94a
 contracts/notifications.go	docs/contracts-staging/notifications/contracts/notifications.go.txt	12b341bbcaecf844fa301d489abeff64907a90d056168db0088dc1cc6185cf97
+contracts/reference.go	docs/contracts-staging/reference/contracts/reference.go.txt	4e8c504e9b92634aadd4cae844562a2e897f32c137621f5db6b9ac503ab87b2d
+http/calendar_setup.go	docs/contracts-staging/reference/http/calendar_setup.go.txt	9ef5d339c80f406ff4c1591a4eafa53db4e8cc21fb0848f651a710efc89fd032
