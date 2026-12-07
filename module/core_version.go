@@ -10,7 +10,7 @@ import (
 )
 
 // CoreVersion is the version of this Core source and its providers/module.json.
-const CoreVersion = "0.8.1"
+const CoreVersion = "0.8.2"
 
 // CheckManifests checks static declarations without reading providers, files or
 // configuration. Selection maps capability names to their chosen module keys.

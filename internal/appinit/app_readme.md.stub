@@ -1,0 +1,87 @@
+# @@APP@@
+
+A [Gorazana](https://github.com/gorazana/core) application. Gorazana composes a
+Goravel v1.18.0 application from independently versioned Go packages: Core
+supplies the bootstrap, module registry, HTTP and Inertia integration, shared
+frontend resources and the `gorazana` CLI; packages such as Defender (sign-in
+and permissions) and Tenancy (multiple organisations) add features.
+
+Requirements: Go 1.26.11 or newer, Node.js 22 or newer with @@MANAGER@@, and Git.
+Run `gorazana doctor` to check them.
+
+## First run
+
+`gorazana new` already created `.env`, generated the application key, ran the
+migrations and applied the module lifecycle. After pulling the app on another
+machine, or after changing the installed packages by hand, prepare it with:
+
+```bash
+cp .env.example .env                  # only when .env is missing
+go run . artisan key:generate         # only for a new .env
+go run . artisan migrate              # landlord tables of every installed module
+go run . artisan modules:apply        # installation catalogues and module hooks
+go run . artisan db:seed              # required data and the first administrator
+gorazana dev                          # server, Vite and jobs worker
+```
+
+Open http://127.0.0.1:3000/ with the default settings.
+
+### First administrator (Defender)
+
+After `gorazana add defender`, set the initial account in `.env` before
+seeding:
+
+```bash
+AUTH_SEED_EMAIL=owner@example.test
+AUTH_SEED_PASSWORD=<a long password>
+AUTH_SEED_NAME=Administrator          # optional
+```
+
+`go run . artisan db:seed` creates that account if it is missing and gives it
+the `administrator` role. Without both values the seeder skips the account;
+setting only one is an error. Sign in at `/login`.
+
+### Organisations (Tenancy)
+
+After `gorazana add defender tenancy`, run these extra steps after `db:seed`
+and whenever a package adds tenant tables or permissions:
+
+```bash
+go run . artisan tenant:migrate --all
+go run . artisan tenant:permissions --all --grant-owner
+```
+
+Create the first organisation with `go run . artisan tenant:create` (see the
+Tenancy guide) and manage organisations at `/admin/tenants`.
+
+## Commands
+
+Run these from the application root, or pass `--dir <app>`.
+
+| Command | Result |
+| --- | --- |
+| `gorazana dev` | Run the development server, Vite and the jobs worker. |
+| `gorazana add defender tenancy` | Install packages (`defender@v0.5.0`, or a Go module path such as `github.com/myorg/invoices@v0.1.0`), then build and migrate. |
+| `gorazana remove <key>` | Unregister a package and remove its unchanged owned files. Tables and migration history are kept. |
+| `gorazana upgrade --to <version> --dry-run` | Preview a Core upgrade; run it without `--dry-run` to apply. |
+| `gorazana doctor` | Check build tools, module declarations and registration drift. |
+| `gorazana build` | Regenerate types and glyphs and build the production frontend and server. |
+| `go run . artisan <command>` | Run any Artisan command, for example `migrate` or `db:seed`. |
+
+## Folder layout
+
+| Path | Contents |
+| --- | --- |
+| `main.go`, `bootstrap/`, `config/`, `app/facades/` | Host files published by Core. `bootstrap/modules.go` lists the active modules. |
+| `app/`, `routes/`, `database/`, `resources/` | Your own application code, routes, migrations, seeders and pages. |
+| `modules/<group>/<key>/` | Source snapshots of installed packages used by the frontend build and generators. |
+| `core/resources/` | Core's published React components, translations, tokens and assets. |
+| `modules.lock.json`, `.gorazana/` | Module composition, Core publication digests and package ownership. Commit them. |
+| `storage/`, `public/build/`, `node_modules/` | Runtime data and generated assets; not committed. |
+
+## Documentation
+
+- [Core](https://github.com/gorazana/core#readme): CLI, packages, upgrades and native targets
+- [Defender](https://github.com/gorazana/defender#readme): sign-in, accounts, roles and permissions
+- [Tenancy](https://github.com/gorazana/tenancy#readme): organisations, domains and tenant storage
+- [Goravel](https://www.goravel.dev/): the underlying framework

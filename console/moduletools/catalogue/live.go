@@ -34,7 +34,7 @@ func describeLive[T any](ctx context.Context, root, description string, decode f
 	cmd := newCatalogueChild(ctx, args...)
 	cmd.Dir = root
 	cmd.Env = append(os.Environ(),
-		"GOWORK=off", "GOTOOLCHAIN=local", "GOFLAGS=-mod=readonly", "GIT_TERMINAL_PROMPT=0",
+		"GOWORK=off", catalogueToolchain(ctx, root), "GOFLAGS=-mod=readonly", "GIT_TERMINAL_PROMPT=0",
 		"STARTER_MODULE_METADATA_DIRECTORY="+temporary,
 		"APP_ENV=testing", "APP_KEY=0123456789abcdef0123456789abcdef",
 		"DB_CONNECTION=sqlite", "DB_DATABASE="+filepath.Join(temporary, "metadata.sqlite"),

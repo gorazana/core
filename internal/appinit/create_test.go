@@ -33,6 +33,9 @@ func fakeTools(t *testing.T, app string, calls *[]string, failAt string) func(*e
 			if err := os.WriteFile(filepath.Join(clone, ".gitignore"), []byte("# keep skeleton rules\n/.env"), 0644); err != nil {
 				t.Fatal(err)
 			}
+			if err := os.WriteFile(filepath.Join(clone, "README.md"), []byte("# Goravel\n\nGoravel is a web application framework.\n"), 0644); err != nil {
+				t.Fatal(err)
+			}
 			if err := os.WriteFile(filepath.Join(clone, "go.mod"), []byte("module goravel\n\ngo 1.26.11\n\nrequire github.com/goravel/framework v1.18.0\n"), 0644); err != nil {
 				t.Fatal(err)
 			}
@@ -92,6 +95,7 @@ func TestCreatePinnedApp(t *testing.T) {
 			if _, err := os.Lstat(filepath.Join(app, TestbenchMarker)); !os.IsNotExist(err) {
 				t.Fatal("marked ordinary app as a testbench")
 			}
+			assertGorazanaReadme(t, app, "npm")
 		})
 	}
 }
@@ -165,4 +169,36 @@ func fixtureArgs(args []string) []string {
 		return args[4:]
 	}
 	return args
+}
+
+// The cloned Goravel skeleton README must not survive: the app documents its
+// Gorazana workflow instead.
+func assertGorazanaReadme(t *testing.T, app, manager string) {
+	t.Helper()
+	raw, err := os.ReadFile(filepath.Join(app, "README.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	readme := string(raw)
+	if strings.Contains(readme, "Goravel is a web application framework") || strings.Contains(readme, "@@") {
+		t.Fatalf("generated README kept skeleton or placeholder text:\n%s", readme)
+	}
+	if !strings.HasPrefix(readme, "# "+filepath.Base(app)+"\n\nA [Gorazana](https://github.com/gorazana/core) application.") {
+		t.Fatalf("generated README is not the Gorazana application guide:\n%s", readme)
+	}
+	for _, want := range []string{
+		"Go 1.26.11 or newer, Node.js 22 or newer with " + manager,
+		"go run . artisan migrate", "go run . artisan modules:apply", "go run . artisan db:seed",
+		"AUTH_SEED_EMAIL=", "AUTH_SEED_PASSWORD=",
+		"go run . artisan tenant:migrate --all", "go run . artisan tenant:permissions --all --grant-owner",
+		"`gorazana dev`", "`gorazana add defender tenancy`", "`gorazana remove <key>`", "`gorazana upgrade --to <version> --dry-run`", "`gorazana doctor`",
+		"https://github.com/gorazana/core#readme", "https://github.com/gorazana/defender#readme", "https://github.com/gorazana/tenancy#readme",
+	} {
+		if !strings.Contains(readme, want) {
+			t.Errorf("generated README lacks %q", want)
+		}
+	}
+	if strings.Index(readme, "artisan migrate") > strings.Index(readme, "artisan modules:apply") || strings.Index(readme, "artisan modules:apply") > strings.Index(readme, "artisan db:seed") {
+		t.Error("generated README must order migrate, modules:apply, then db:seed")
+	}
 }

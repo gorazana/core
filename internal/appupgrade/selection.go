@@ -70,7 +70,7 @@ func main(){
 	cmd := clioutput.CommandContext(ctx, "go", "build", "-mod=readonly", "-modfile="+filepath.Join(work, "go.mod"), "-o", executable, reader)
 	cmd.Dir = root
 	e.child(cmd)
-	cmd.Env = append(cmd.Env, "GOTOOLCHAIN=local")
+	cmd.Env = append(cmd.Env, e.pinnedToolchain())
 	if err := cmd.Run(); err != nil {
 		if ctx.Err() != nil {
 			return nil, fmt.Errorf("configuration-only build cancelled: %w", ctx.Err())

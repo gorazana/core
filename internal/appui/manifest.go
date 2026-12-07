@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 
 	"github.com/gorazana/core/ui"
@@ -17,13 +18,32 @@ import (
 )
 
 const (
-	ReactCommit       = "aa7bc52f5d3d0de323050cd37b2fba4c0257da8c"
+	ReactCommit       = "1458b0386555aa820ef76649cd2d4c35fc2ca018"
 	ReactPackage      = "@gorazana/ui-react"
 	ReactModule       = "github.com/gorazana/ui-react"
 	ReactRepository   = "https://github.com/gorazana/ui-react.git"
 	ReactClientDigest = "7158036c07242d04e5dd8c9da827e8166dbe2792e6b35d25d3ec99709ccdc741"
 	LockName          = "gorazana.ui.lock.json"
 )
+
+// reactRecordedCommits are the immutable kit commits an application lock may
+// record. ReactCommit is the one new selections install. The v0.8.1 selection
+// aa7bc52 ships the same installer catalogue, templates, client contract and
+// protocol build; its installer manifest differs only in the recorded Core
+// token-source provenance (reactRecordedTokens), so a patch release keeps
+// verifying applications that recorded it.
+var reactRecordedCommits = []string{ReactCommit, "aa7bc52f5d3d0de323050cd37b2fba4c0257da8c"}
+
+// reactRecordedTokens is the token-source provenance an earlier recorded kit
+// commit's installer manifest names instead of the one in expectedBase.
+var reactRecordedTokens = map[string]map[string]any{
+	"aa7bc52f5d3d0de323050cd37b2fba4c0257da8c": {
+		"repository": "gorazana/core",
+		"commit":     "784c7511e1cb3638c576a001c7e727b19a134fb8",
+		"path":       "resources/brand/styles/source/tokens.source.json",
+		"sha256":     "4273913fc368ed00a84faffb83d235f5160418406a83556761d76b9a98b7c877",
+	},
+}
 
 // Selection is an immutable, reviewed integration candidate, not a moving tag.
 type Selection struct{ ID, Package, GoModule, Repository, Commit string }
@@ -94,7 +114,17 @@ type Manifest struct {
 var expectedBase []byte
 
 func decodeManifest(raw, clientRaw []byte) (Manifest, error) {
+	return decodeRecordedManifest(raw, clientRaw, ReactCommit)
+}
+
+// decodeRecordedManifest verifies an installed manifest against the published
+// contract of the recorded kit commit, which must be in reactRecordedCommits.
+func decodeRecordedManifest(raw, clientRaw []byte, commit string) (Manifest, error) {
 	var result Manifest
+	if !slices.Contains(reactRecordedCommits, commit) {
+		//lint:ignore ST1005 React is the kit name; preserve the established diagnostic.
+		return result, fmt.Errorf("React kit commit %s is not a supported recorded selection", commit)
+	}
 	if err := ui.CheckJSON(raw); err != nil {
 		return result, fmt.Errorf("invalid React install manifest: %w", err)
 	}
@@ -127,6 +157,9 @@ func decodeManifest(raw, clientRaw []byte) (Manifest, error) {
 	if err := json.Unmarshal(expectedBase, &expected); err != nil {
 		return result, err
 	}
+	if tokens, ok := reactRecordedTokens[commit]; ok {
+		expected["tokens"] = tokens
+	}
 	expected["clientContractDigest"] = client.ContractDigest
 	for _, value := range expected["plugins"].([]any) {
 		value.(map[string]any)["contractDigest"] = client.ContractDigest
@@ -136,7 +169,7 @@ func decodeManifest(raw, clientRaw []byte) (Manifest, error) {
 	}
 	if !reflect.DeepEqual(actual, expected) {
 		//lint:ignore ST1005 React is the kit name; preserve the established diagnostic.
-		return result, fmt.Errorf("React install manifest differs from the published schema-1 contract at %s; install the pinned package with its normal preparation policy", ReactCommit)
+		return result, fmt.Errorf("React install manifest differs from the published schema-1 contract at %s; install the pinned package with its normal preparation policy", commit)
 	}
 	if err := json.Unmarshal(raw, &result); err != nil {
 		return result, err

@@ -14,6 +14,8 @@ import (
 
 	"github.com/gorazana/core/console/moduletools/catalogue"
 	"github.com/gorazana/core/internal/clioutput"
+	"github.com/gorazana/core/internal/goenv"
+	"github.com/gorazana/core/internal/packagemanager"
 	"github.com/spf13/cobra"
 	"golang.org/x/mod/module"
 	"golang.org/x/mod/semver"
@@ -179,13 +181,13 @@ func (c *console) diagnoseFor(run probe, goos, manager string, native bool) erro
 		}
 	}
 	goVersion, ok := run("go", "env", "GOVERSION")
-	check("Go", goVersion, "Install Go 1.26.11 and place its bin first on PATH.", ok && goVersion == "go1.26.11")
+	check("Go", goVersion, "Install Go 1.26.11 or newer and place its bin first on PATH.", ok && goenv.SupportedGo(goVersion))
 	node, ok := run("node", "--version")
-	check("Node.js", node, "Install Node.js 22 and select it on PATH.", ok && strings.HasPrefix(node, "v22."))
+	check("Node.js", node, "Install Node.js 22 or newer and select it on PATH.", ok && packagemanager.SupportedNode(node, packagemanager.MinimumNode))
 	pmVersion, ok := run(manager, "--version")
-	pmFix := "Install npm with Node.js 22 and add its installation directory to PATH."
+	pmFix := "Install npm with Node.js 22 or newer and add its installation directory to PATH."
 	if manager == "pnpm" {
-		pmFix = "Install pnpm for Node.js 22 (corepack enable or npm install -g pnpm) and add it to PATH."
+		pmFix = "Install pnpm for Node.js 22 or newer (corepack enable or npm install -g pnpm) and add it to PATH."
 	}
 	check(manager, pmVersion, pmFix, ok && pmVersion != "")
 	if native {

@@ -1,6 +1,62 @@
 # Changelog
 
-## v0.8.1 (unreleased)
+## v0.8.2 (unreleased)
+
+### Changed
+
+- The `gorazana` CLI accepts Go 1.26.11 or newer (Go 1) and Node.js 22 or
+  newer on PATH in `doctor`, the run commands and React kit preparation. The
+  setup wizard's Node.js minimum rises from 20 to 22. Generated applications
+  still declare `go 1.26.11`, UI preparation still rejects any other `go`
+  directive or toolchain line, the React kit keeps its `>=22.12.0` engines
+  minimum, and Goravel remains exactly v1.18.0. CI and release gates keep
+  their exact tool pins.
+- `gorazana ui use react` and `gorazana new --ui react` select the released
+  ui-react v0.2.1 (`1458b0386555aa820ef76649cd2d4c35fc2ca018`: launcher
+  backdrop and Overview button, text size and focus outline, softer light
+  theme) instead of the pre-release checkpoint
+  `aa7bc52f5d3d0de323050cd37b2fba4c0257da8c`. The templates, client contract
+  digest and kit protocol are unchanged; the installer manifest differs only
+  in its recorded Core token source, now Core `086bdb7d` (the softer light
+  theme) with `tokens.source.json` sha256 `6dd085a9…`. Applications whose UI
+  lock records `aa7bc52` keep verifying for `ui use`, `add`, `remove` and
+  `upgrade` against their own recorded commit and its installer manifest.
+  Any other commit, or diverging npm and Go commits, remain unsupported.
+
+### Fixed
+
+- Application commands (`ui use`, `add`, `remove`, `upgrade`, the run
+  commands) honour the user's normal Go toolchain selection. They used to
+  force `GOTOOLCHAIN=local`, so a Go 1.26.0 on PATH, which `go` itself
+  switches to Go 1.26.11 for a generated application, failed with
+  `selected module lookup failed: exit status 1; Go diagnostics are omitted`.
+  The CLI now resolves the toolchain `go` selects in the application (PATH,
+  `GOTOOLCHAIN`, `go env -w` and the `go`/`toolchain` lines), fails before any
+  other Go subprocess with the found and required versions and the fix when
+  that toolchain is older than Go 1.26.11, and pins the resolved toolchain on
+  every child so an operation never switches toolchains midway.
+- Module lookup failures name known Go causes (toolchain refused or not
+  downloadable, missing `go.sum` entries, a module not required by `go.mod`,
+  an unknown revision, private-module authentication, network) instead of
+  only reporting the exit status. Go's own output is still not echoed,
+  because it can quote `go.mod` lines, `GOFLAGS` or proxy credentials.
+- React kit preparation accepts any npm 10 or newer (which reads
+  lockfileVersion 3) and any pnpm of the recorded major instead of the exact
+  `packageManager` version recorded by `gorazana new`. The record stays exact
+  for Corepack and CI; a mismatch prints the one-line fix.
+- `gorazana new` replaces the cloned Goravel skeleton README with a Gorazana
+  application guide: what the app is, its folder layout, the `gorazana`
+  commands, the first-run sequence (`migrate`, `modules:apply`, `db:seed`), the
+  Defender `AUTH_SEED_EMAIL`/`AUTH_SEED_PASSWORD` administrator and the
+  Tenancy `tenant:migrate --all` and `tenant:permissions --all --grant-owner`
+  steps. The README is application-owned; installs and upgrades never rewrite it.
+- The Core README documents the v0.8 release line, Defender v0.5.0 and Tenancy
+  v0.5.0.
+
+The source descriptor, generated-package requirements and shipped profile now
+identify Core v0.8.2.
+
+## v0.8.1 (2026-12-06)
 
 ### Fixed
 

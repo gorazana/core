@@ -73,22 +73,34 @@ func installed(raw []byte) (string, release, error) {
 	return m.Module.Mod.Path, found, nil
 }
 
-type goEnvironment struct{ flags string }
+type goEnvironment struct{ flags, toolchain string }
 
 func readGoEnvironment(ctx context.Context, dir string) (goEnvironment, error) {
+	if _, err := goenv.Selection(ctx, dir); err != nil {
+		return goEnvironment{}, err
+	}
 	cmd := clioutput.CommandContext(ctx, "go", "env", "GOFLAGS")
 	cmd.Dir = dir
-	cmd.Env = append(cmd.Environ(), "GOWORK=off", "GOTOOLCHAIN=local")
+	cmd.Env = append(cmd.Environ(), "GOWORK=off", goenv.Toolchain(ctx, dir))
 	out, err := cmd.Output()
 	if err != nil {
 		return goEnvironment{}, fmt.Errorf("read effective Go flags: %w", err)
 	}
 	flags, err := goenv.ManagedFlags(string(out), "upgrading")
-	return goEnvironment{flags: flags}, err
+	return goEnvironment{flags: flags, toolchain: goenv.Toolchain(ctx, dir)}, err
 }
 
 func (e goEnvironment) child(cmd *exec.Cmd) {
 	cmd.Env = append(cmd.Environ(), "GOWORK=off", "GOFLAGS="+e.flags)
+}
+
+// pinnedToolchain keeps a configuration-only build on the toolchain resolved
+// for the application, never a further automatic switch.
+func (e goEnvironment) pinnedToolchain() string {
+	if e.toolchain == "" {
+		return "GOTOOLCHAIN=local"
+	}
+	return e.toolchain
 }
 
 func observe(ctx context.Context, dir string) (map[string]catalogue.Registrations, error) {

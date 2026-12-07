@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -79,20 +78,28 @@ func lookupSourceModule(ctx context.Context, root, identity string) (selectedSou
 	if _, err := readInventoryFile(absolute, "go.mod"); err != nil {
 		return selectedSourceModule{}, fmt.Errorf("selected application go.mod: %w", err)
 	}
+	// Honour the user's toolchain selection, pinned for every child.
+	toolchain := catalogueToolchain(ctx, absolute)
 	query := func(maxBytes int, flags *string, args ...string) ([]byte, error) {
 		cmd := newCatalogueChild(ctx, args...)
 		cmd.Dir = absolute
-		cmd.Env = append(os.Environ(), "GOWORK=off", "GOTOOLCHAIN=local", "GIT_TERMINAL_PROMPT=0")
+		cmd.Env = append(os.Environ(), "GOWORK=off", toolchain, "GIT_TERMINAL_PROMPT=0")
 		if flags != nil {
 			cmd.Env = append(cmd.Env, "GOFLAGS="+*flags)
 		}
 		output := boundedSourceOutput{limit: maxBytes}
-		cmd.Stdout, cmd.Stderr = &output, io.Discard
+		diagnostics := goTail{limit: 64 << 10}
+		cmd.Stdout, cmd.Stderr = &output, &diagnostics
 		if err := runCatalogueChild(cmd); err != nil {
 			if ctx.Err() != nil {
 				return nil, ctx.Err()
 			}
-			return nil, fmt.Errorf("selected module source lookup failed: %w; Go diagnostics are omitted", err)
+			// Only fixed explanations are reported: Go's output can quote
+			// private go.mod lines, GOFLAGS or proxy credentials.
+			if explained := explainGoFailure(diagnostics.Bytes()); explained != "" {
+				return nil, fmt.Errorf("selected module source lookup failed: %w; %s", err, explained)
+			}
+			return nil, fmt.Errorf("selected module source lookup failed: %w; Go diagnostics are omitted because they can quote configuration values or credentials; run go list -m %s in the application directory to see them", err, identity)
 		}
 		if err := ctx.Err(); err != nil {
 			return nil, err

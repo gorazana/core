@@ -393,7 +393,7 @@ func (w *Wizard) preflight(ctx context.Context) (stage, error) {
 	if f.NodeVersion == "" {
 		check(false, text("pre.node.missing"), text("pre.node.fix"))
 	} else {
-		check(VersionAtLeast(f.NodeVersion, "20"), text("pre.node", f.NodeVersion), text("pre.node.fix"))
+		check(VersionAtLeast(f.NodeVersion, "22"), text("pre.node", f.NodeVersion), text("pre.node.fix"))
 	}
 	if f.NpmVersion == "" {
 		check(false, text("pre.npm.missing"), text("pre.npm.fix"))

@@ -71,3 +71,35 @@ func InstallArgs(manager string) []string {
 	}
 	return []string{"ci", "--no-audit", "--no-fund"}
 }
+
+// MinimumNPM is the oldest npm that reads the lockfileVersion 3 files npm
+// writes for generated applications. Node.js 22 bundles npm 10.
+const MinimumNPM = "10.0.0"
+
+// Compatible reports whether the manager version on PATH can operate an
+// application whose package.json records declaration. The record stays
+// exact for Corepack and CI; a developer's tool only has to keep the lockfile
+// valid: npm 10 or newer for npm, and the recorded major for pnpm, whose
+// lockfile format follows its major release.
+func Compatible(declaration, manager, actual string) error {
+	name, recorded, _ := strings.Cut(declaration, "@")
+	if name != manager {
+		return fmt.Errorf("package.json records %s but the operation selected %s; use %s for this application", declaration, manager, name)
+	}
+	actual = strings.TrimSpace(actual)
+	if !semver.IsValid("v"+actual) || !semver.IsValid("v"+recorded) {
+		return fmt.Errorf("cannot compare %s %q with the recorded %s", manager, actual, declaration)
+	}
+	switch manager {
+	case "npm":
+		if semver.Compare("v"+actual, "v"+MinimumNPM) >= 0 {
+			return nil
+		}
+		return fmt.Errorf("package.json records %s and PATH provides npm@%s, but npm %s or newer is required to read its lockfile; run npm install -g npm@%s (or corepack enable), then retry", declaration, actual, MinimumNPM, recorded)
+	default:
+		if semver.Major("v"+actual) == semver.Major("v"+recorded) {
+			return nil
+		}
+		return fmt.Errorf("package.json records %s and PATH provides pnpm@%s; pnpm must be the recorded major (%s) to keep pnpm-lock.yaml valid; run corepack enable && corepack prepare %s --activate (or npm install -g %s), then retry", declaration, actual, strings.TrimPrefix(semver.Major("v"+recorded), "v"), declaration, declaration)
+	}
+}

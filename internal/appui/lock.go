@@ -66,7 +66,7 @@ func decodeLock(raw []byte) (*Lock, error) {
 	if err := decoder.Decode(&lock); err != nil {
 		return nil, fmt.Errorf("invalid %s: %w", LockName, err)
 	}
-	if lock.Schema != 1 || lock.Kit != (KitIdentity{"react", "gorazana.react", "0.2.0", "0.2.0", ReactClientDigest}) || lock.NPM != (NPMIdentity{ReactPackage, ReactRepository, ReactCommit}) || lock.Go.Module != ReactModule || lock.Go.Commit != ReactCommit || lock.Go.Version == "" || (lock.PackageManager != "npm" && lock.PackageManager != "pnpm") || len(lock.ManagedFiles) == 0 {
+	if lock.Schema != 1 || lock.Kit != (KitIdentity{"react", "gorazana.react", "0.2.0", "0.2.0", ReactClientDigest}) || lock.NPM != (NPMIdentity{ReactPackage, ReactRepository, lock.NPM.Commit}) || !slices.Contains(reactRecordedCommits, lock.NPM.Commit) || lock.Go.Module != ReactModule || lock.Go.Commit != lock.NPM.Commit || lock.Go.Version == "" || (lock.PackageManager != "npm" && lock.PackageManager != "pnpm") || len(lock.ManagedFiles) == 0 {
 		return nil, fmt.Errorf("%s is not the supported React candidate %s; preserve it and select a CLI release matching its published kit contract", LockName, ReactCommit)
 	}
 	var manifest Manifest
