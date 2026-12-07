@@ -10,6 +10,8 @@ packages:
   contracts/tenancy/fake: -3
   contracts/security/contracttest: -3
   contracts/security/fake: -3
+  contracts/units/contracttest: -3
+  contracts/units/fake: -3
   module: 2
   subjects: 3
   database: 3
@@ -60,6 +62,9 @@ packages:
 # in the baseline until their owning step removes them.
 peers:
   kernel/scope: [kernel/errs]
+  # ADR-23 R45, R55: the tenant and unit ports read security.Request.
+  contracts/tenancy: [contracts/security]
+  contracts/units: [contracts/security]
   kernel/extension: []
   kernel/subject: [kernel/errs, kernel/scope, kernel/extension]
   blocks/fields: [blocks/rules]

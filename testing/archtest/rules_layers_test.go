@@ -178,3 +178,17 @@ func TestR31CycleAttribution(t *testing.T) {
 		assertABFRule(t, a, "A-5", false)
 	})
 }
+
+func TestPortPeersAreApprovedOnlyByLayers(t *testing.T) {
+	files := map[string]string{"contracts/tenancy/tenants.go": "package tenancy\nimport _ \"github.com/gorazana/core/contracts/security\"\n"}
+	a := parseFixture(t, files, true)
+	a.layers.Peers = map[string][]string{}
+	a.checkLayers()
+	assertABFRule(t, a, "A-1", true)
+	assertABFRule(t, a, "A-3", true)
+	a.findings = nil
+	a.layers.Peers["contracts/tenancy"] = []string{"contracts/security"}
+	a.checkLayers()
+	assertABFRule(t, a, "A-1", false)
+	assertABFRule(t, a, "A-3", false)
+}

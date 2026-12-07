@@ -38,7 +38,9 @@ func (a *audit) checkLayers() {
 			if layer == 0 && !std && !abfPrefix(name, "golang.org/x/text") && !(own && target == 0) {
 				a.add("A-2", f, imp, "L0 dependency is outside the standard library, L0 and golang.org/x/text: "+name)
 			}
-			if layer == 1 && !std && !(own && target == 0) {
+			// An approved L1 peer (ADR-23 R45: tenancy and units read
+			// security.Request) is a port, not a dependency outside L0.
+			if layer == 1 && !std && !(own && target == 0) && !(own && target == 1 && a.abfPeerAllowed(from, to)) {
 				a.add("A-3", f, imp, "port dependency is outside L0: "+name)
 			}
 			if abfPrefix(from, "module/manifest") && !std {

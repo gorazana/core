@@ -1,0 +1,120 @@
+package fake_test
+
+import (
+	"context"
+	"fmt"
+	"sync"
+	"testing"
+
+	"github.com/gorazana/core/contracts/security"
+	securityfake "github.com/gorazana/core/contracts/security/fake"
+	"github.com/gorazana/core/contracts/tenancy"
+	"github.com/gorazana/core/contracts/tenancy/contracttest"
+	"github.com/gorazana/core/contracts/tenancy/fake"
+	"github.com/gorazana/core/kernel/scope"
+)
+
+type tenantsFixture struct {
+	tenants *fake.Tenants
+	reduced bool
+	next    scope.TenantID
+}
+
+func (f *tenantsFixture) Tenants() tenancy.Tenants { return f.tenants }
+func (f *tenantsFixture) Reduced() bool            { return f.reduced }
+func (f *tenantsFixture) Create(t *testing.T, n int) []scope.TenantID {
+	if f.reduced {
+		id, _ := f.tenants.Single()
+		return []scope.TenantID{id}
+	}
+	var ids []scope.TenantID
+	for range n {
+		f.next += 3 // ids need not be dense
+		f.tenants.Add(tenancy.Tenant{ID: f.next, Name: fmt.Sprint("Tenant ", f.next), Active: true}, fmt.Sprintf("t%d.example.test", f.next))
+		ids = append(ids, f.next)
+	}
+	return ids
+}
+func (f *tenantsFixture) Request(host string) security.Request {
+	return &securityfake.Request{HostName: host}
+}
+func (f *tenantsFixture) Host(_ *testing.T, id scope.TenantID) string {
+	return fmt.Sprintf("t%d.example.test", id)
+}
+func (f *tenantsFixture) InstallationHost() string                { return "example.test" }
+func (f *tenantsFixture) UnknownHost() string                     { return "nobody.example.test" }
+func (f *tenantsFixture) Suspend(_ *testing.T, id scope.TenantID) { f.tenants.Set(id, fake.Suspended) }
+func (f *tenantsFixture) Busy(_ *testing.T, id scope.TenantID) func() {
+	f.tenants.Set(id, fake.Moving)
+	return func() { f.tenants.Set(id, fake.Active) }
+}
+func (f *tenantsFixture) Exclusive(ctx context.Context, id scope.TenantID) (func(), error) {
+	return f.tenants.Exclusive(ctx, id)
+}
+
+func TestTenantsFakePassesTheSuite(t *testing.T) {
+	contracttest.Tenants(t, func(*testing.T) contracttest.TenantsFixture {
+		tenants := fake.NewTenants()
+		tenants.Installation("example.test")
+		return &tenantsFixture{tenants: tenants}
+	})
+}
+
+func TestSingleTenantsFakePassesTheReducedSuite(t *testing.T) {
+	contracttest.Tenants(t, func(*testing.T) contracttest.TenantsFixture {
+		return &tenantsFixture{tenants: fake.NewSingleTenants(1, "Example"), reduced: true}
+	})
+}
+
+// storesFixture keeps values per store and tenant, as a store whose rows
+// carry tenant_id would.
+type storesFixture struct {
+	stores *fake.Stores
+	mu     sync.Mutex
+	rows   map[tenancy.Store]map[scope.TenantID][]string
+}
+
+func (f *storesFixture) Stores() tenancy.Stores { return f.stores }
+func (f *storesFixture) Tenants(*testing.T) []scope.TenantID {
+	return []scope.TenantID{1, 2}
+}
+func (f *storesFixture) Enter(t *testing.T, id scope.TenantID) context.Context {
+	return scope.WithTenant(t.Context(), id)
+}
+func (f *storesFixture) Write(t *testing.T, ctx context.Context, value string) {
+	tenant := scope.From(ctx).Tenant
+	store, err := f.stores.Store(ctx, tenant)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.rows[store] == nil {
+		f.rows[store] = map[scope.TenantID][]string{}
+	}
+	f.rows[store][tenant] = append(f.rows[store][tenant], value)
+}
+func (f *storesFixture) Read(t *testing.T, ctx context.Context) []string {
+	tenant := scope.From(ctx).Tenant
+	store, err := f.stores.Store(ctx, tenant)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.rows[store][tenant]
+}
+
+func TestStoresFakePassesTheSuite(t *testing.T) {
+	contracttest.Stores(t, func(*testing.T) contracttest.StoresFixture {
+		stores := fake.NewStores(tenancy.Store{Connection: "shared"})
+		stores.Place(2, tenancy.Store{Connection: "isolated", Prefix: "t2_"})
+		return &storesFixture{stores: stores, rows: map[tenancy.Store]map[scope.TenantID][]string{}}
+	})
+}
+
+func TestStoresFakeRefusesInstallationScope(t *testing.T) {
+	if _, err := fake.NewStores(tenancy.Store{Connection: "shared"}).Store(t.Context(), 0); err == nil {
+		t.Fatal("Store(0) succeeded")
+	}
+}
