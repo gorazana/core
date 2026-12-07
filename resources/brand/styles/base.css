@@ -32,11 +32,15 @@
 }
 
 /* Display preferences. Device contrast and reduced motion remain authoritative. */
+:root[data-ui-text-size="75"] { font-size: 75%; }
+:root[data-ui-text-size="80"] { font-size: 80%; }
+:root[data-ui-text-size="85"] { font-size: 85%; }
 :root[data-ui-text-size="90"] { font-size: 90%; }
 :root[data-ui-text-size="100"] { font-size: 100%; }
 :root[data-ui-text-size="110"] { font-size: 110%; }
 :root[data-ui-text-size="120"] { font-size: 120%; }
 :root[data-ui-text-size="130"] { font-size: 130%; }
+:root[data-ui-text-size="150"] { font-size: 150%; }
 .ui-foundation[data-ui-contrast="true"] {
   --ui-muted: var(--ui-ink);
   --ui-faint: var(--ui-ink);
@@ -46,7 +50,19 @@
 @media (prefers-contrast: more) {
   .ui-foundation { --ui-muted: var(--ui-ink); --ui-faint: var(--ui-ink); --ui-line: var(--ui-ink); --ui-placeholder: var(--ui-ink); }
 }
-.ui-foundation[data-ui-focus-outline="true"] :focus { outline: var(--ui-focus-width) solid var(--ui-focus); outline-offset: var(--ui-focus-offset); }
+/* "Always show focus outline": every focusable control shows the ring on any
+   focus (pointer, touch or script), not only :focus-visible. The :is() list
+   carries [tabindex] specificity so component `outline: none` rules cannot
+   win while the preference is on. Controls drawn over a hidden native input
+   ring their visible wrapper. */
+.ui-foundation[data-ui-focus-outline="true"] :focus,
+.ui-foundation[data-ui-focus-outline="true"] :is(input:not([type="hidden"]), textarea, select, button, a[href], area[href], summary, iframe, [contenteditable]:not([contenteditable="false"]), [tabindex]:not([tabindex="-1"]), [role="button"], [role="link"], [role="checkbox"], [role="radio"], [role="switch"], [role="tab"], [role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], [role="option"], [role="combobox"], [role="listbox"], [role="textbox"], [role="searchbox"], [role="slider"], [role="spinbutton"], [role="treeitem"], [role="gridcell"]):focus,
+.ui-foundation[data-ui-focus-outline="true"] :is(.ui-check, .ui-access-row, .ui-choice-card, .ui-theme-card, .ui-file, .ui-file-pick):has(input:focus),
+.ui-foundation[data-ui-focus-outline="true"] .ui-segmented input:focus + span { outline: var(--ui-focus-width) solid var(--ui-focus); outline-offset: var(--ui-focus-offset); }
+@media (forced-colors: active) {
+  .ui-foundation[data-ui-focus-outline="true"] :focus,
+  .ui-foundation[data-ui-focus-outline="true"] :is(input:not([type="hidden"]), textarea, select, button, a[href], [tabindex]:not([tabindex="-1"]), [role]):focus { outline-color: Highlight; }
+}
 .ui-foundation[data-ui-underline-links="true"] a[href] { text-decoration: underline; text-underline-offset: .2em; }
 @media (max-width: 44rem), (pointer: coarse) {
   .ui-foundation :is(.ui-button, .ui-toolbar-button, .ui-field, .ui-pager-link, .ui-menu-item) { min-height: var(--ui-layout-touch-target); }

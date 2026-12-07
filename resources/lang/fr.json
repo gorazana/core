@@ -585,6 +585,7 @@
   "display_settings": "Affichage",
   "display_standard": "Standard",
   "display_text_size": "Taille du texte",
+  "display_text_size_option": "{percent} % · {pixels} px",
   "display_high_contrast": "Contraste élevé",
   "display_focus_outline": "Toujours afficher le contour du focus",
   "display_underline_links": "Souligner les liens",

@@ -103,9 +103,17 @@ func ValidTheme(theme string) bool {
 	return theme == ThemeLight || theme == ThemeDark || theme == ThemeSystem
 }
 
+// textSizes lists the allowed root text sizes, in percent of the 16 px
+// browser default. The browser copy in resources/js/lib/displayPreferences.ts
+// and the :root[data-ui-text-size] rules in the brand base.css must list the
+// same values; TestTextSizesMatchBrowserAndStyles guards this.
+var textSizes = []int{75, 80, 85, 90, 100, 110, 120, 130, 150}
+
+const defaultTextSize = 100
+
 // DefaultWorkspaceSettings is the workspace as first delivered.
 func DefaultWorkspaceSettings() WorkspaceSettings {
-	return WorkspaceSettings{TileSize: TileComfortable, TileLabels: true, HomeApps: 17, Arrange: true, ShowOverview: true, ShowUpdates: true, ShowRecent: true, ShowDock: true, DockApps: 6, ShowPinned: true, Density: DensityStandard, Theme: ThemeSystem, TextSize: 100}
+	return WorkspaceSettings{TileSize: TileComfortable, TileLabels: true, HomeApps: 17, Arrange: true, ShowOverview: true, ShowUpdates: true, ShowRecent: true, ShowDock: true, DockApps: 6, ShowPinned: true, Density: DensityStandard, Theme: ThemeSystem, TextSize: defaultTextSize}
 }
 
 // Normalize replaces unknown or out-of-range values with defaults.
@@ -126,8 +134,8 @@ func (s WorkspaceSettings) Normalize() WorkspaceSettings {
 	if s.Density != DensityRelaxed && s.Density != DensityCompact && s.Density != DensityStandard {
 		s.Density = defaults.Density
 	}
-	if !slices.Contains([]int{90, 100, 110, 120, 130}, s.TextSize) {
-		s.TextSize = 100
+	if !slices.Contains(textSizes, s.TextSize) {
+		s.TextSize = defaultTextSize
 	}
 	if !ValidTheme(s.Theme) {
 		s.Theme = defaults.Theme

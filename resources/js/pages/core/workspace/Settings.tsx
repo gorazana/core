@@ -10,8 +10,8 @@ import { Select } from '@core/components/Select'
 import { Field } from '@core/components/Field'
 import { useConfirm } from '@core/components/ConfirmDialog'
 import { focusFirstError, usePageForm } from '@core/lib/form'
-import { applyDisplayPreferences } from '@core/lib/displayPreferences'
-import { useT } from '@core/lib/i18n'
+import { applyDisplayPreferences, TEXT_SIZES, textSizePixels } from '@core/lib/displayPreferences'
+import { useFormat, useT } from '@core/lib/i18n'
 import routes from '@core/routes.generated'
 import { RegionalFields } from '@core/components/RegionalFields'
 import { resetDockPosition } from '@core/layouts/shell/useDockPosition'
@@ -75,6 +75,7 @@ export default function Settings({
     week_start: String(initialSettings.week_start ?? 0),
   })
   const t = useT()
+  const format = useFormat()
 
   const formValues = form.data
   const errorSignature = JSON.stringify(form.errors)
@@ -461,7 +462,7 @@ export default function Settings({
               <p className="ui-error" id="density-error" hidden={!form.errors.density}>{form.errors.density}</p>
             </fieldset>
             <Select id="text_size" name="text_size" label={t('core.display_text_size')} value={formValues.text_size} onChange={handleTextChange}
-              options={[90,100,110,120,130].map(size => ({value:String(size),label:`${size}%`}))} />
+              options={TEXT_SIZES.map(size => ({value:String(size),label:t('core.display_text_size_option',{percent:format.number(size),pixels:format.number(textSizePixels(size),{maximumFractionDigits:1})})}))} />
             <SwitchRow name="high_contrast" label={t('core.display_high_contrast')} checked={formValues.high_contrast} error={form.errors.high_contrast} onChange={handleCheckboxChange} />
             <SwitchRow name="focus_outline" label={t('core.display_focus_outline')} checked={formValues.focus_outline} error={form.errors.focus_outline} onChange={handleCheckboxChange} />
             <SwitchRow name="underline_links" label={t('core.display_underline_links')} checked={formValues.underline_links} error={form.errors.underline_links} onChange={handleCheckboxChange} />
