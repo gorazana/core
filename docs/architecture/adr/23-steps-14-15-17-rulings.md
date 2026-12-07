@@ -30,7 +30,7 @@ Lanes: **core** (core repository, all `contracts/*`, `authz`, `database`, `http`
 | R56 | No React outside the kit; module pages are described; behaviour without a kit | 18, 20 | core, defender, tenancy, ui-react |
 | R57 | Facades: one place per owner, Goravel paths, no `app/` folder in the generated application | 21 | core, tooling |
 | R58 | API console: core's built-in developer page; the no-kit behaviour (amends R56) | 18 | core, tooling, defender, tenancy |
-| R59 | Step-14 clarifications from #179: C-2 view accessors, invitations, no-subject `Allows`, test sign-in, `config/core.go`, browser sign-in; R59.7 defender questions (invited accounts, support actor, System actor, invite availability); R59.8 tenancy questions (optional security requirements, System-created seed tenant, realm in `authz`, no actor substitution in read sources) | 14 | core, tooling, defender, tenancy |
+| R59 | Step-14 clarifications from #179: C-2 view accessors, invitations, no-subject `Allows`, test sign-in, `config/core.go`, browser sign-in; R59.7 defender questions (invited accounts, support actor, System actor, invite availability); R59.8 tenancy questions (optional security requirements, System-created seed tenant, realm in `authz`, no actor substitution in read sources); R59.9 personal state only for `User` actors, none for support sessions; R59.10 core puts System in every Artisan command's context, modules never construct System | 14 | core, tooling, defender, tenancy |
 
 ---
 
@@ -1146,3 +1146,124 @@ func InScope(ctx context.Context, actor contracts.ReadActor) bool
 - The same rule binds every first-party read source (defender's included) for the rest of v0.9–v0.11: no read source calls `scope.WithActor`. Architecture test in each package: no file under `readsources/` (defender: its read-source package) calls `kernel/scope.WithActor`.
 
 Tests: core — `readsource.InScope` table: `User 5`/`{5}` true, `User 5`/`{6}` false, `User 5`/`{0}` false, System/`{0}` true, System/`{5}` false, `Support{7, 0}`/`{0}` true, `Support{7, 0}`/`{7}` false, `Support{7, 9}`/`{9}` true, Anonymous/`{0}` false. Tenancy, with the security fake and a counting `authz` port, for each of `Search`, `Resolve`, `OpenMedia`, `ResolveArtifact`: scope `User 5` holding `tenancy.profile.view`, `ReadActor{5}` → record; scope `User 5` **without** the grant, `ReadActor{6}` where account 6 holds it → `ErrReadAccessDenied` and the port is not called; scope `User 5` without the grant, `ReadActor{5}` → denied; Anonymous scope, `ReadActor{5}` → denied; open mode (System), `ReadActor{0}` → record; System, `ReadActor{5}` → denied; tenant 0 → denied.
+
+### R59.9 Per-user state belongs to `User` actors only; a support session has none (from #179)
+
+**Problem.** Core's workspace code keys every per-user store by `scope.Actor.ID` read without its `Kind`. Since R59.7.2 a support session's actor is `{Support, operator, 0}` with `operator` an **installation** account id, so on a tenant host an operator whose id equals a member's id reads and writes that member's pins, visits and settings, gets that member's name and roles in the shell (`WorkspaceActors.Find`), inbox count and preview, badge counters and tenant switcher. The reverse also leaks: a member whose id equals an operator's id is shown that operator's support banner (`SupportSessions.Banner(ctx, actor.ID)` for any kind). The same keying would let a `Service` credential id collide with an account id.
+
+**Decision.** Per-user ("personal") state exists only for an actor of `Kind == User`, keyed by its `ID` in the realm in scope. Every other kind, `Support` included (with or without `OnBehalfOf`), has **no** personal state: reads give the defaults, implicit writes are skipped, explicit writes are refused. Keys and tables do not change. Rejected: keying by (kind, id) (a schema change and data copy in six tables that step 20 drops, and it would still create operator rows inside the tenant's data); a separate support key (a synthetic identity, which R59.7.2 forbids).
+
+1. **One predicate.** `http` (core) gains
+
+   ```go
+   // PersonalAccount is the account whose personal state (workspace pins,
+   // visits, settings, inbox, badge counts, tenant list) the request may read
+   // and write: the actor's ID when Kind is User and ID is not 0. Every other
+   // kind has no personal state (ADR-23 R59.9).
+   func PersonalAccount(ctx context.Context) (uint, bool)
+   ```
+
+   It does not use `Actor.Account()`: a future support mode acting as a member (`OnBehalfOf` set) gets that member's permissions, never the member's personal state. No core non-test file outside `http/identity.go` reads `scope.Actor.ID` to key, look up or write per-user state; the three `signedIn` helpers (`http/identity.go`, `workspace/http/controllers`, `uihttp/startup.go`) keep only the "not anonymous" check and their callers take the store key from `PersonalAccount`. (`uihttp`'s scope fingerprint already hashes the full actor and is not a store.)
+
+2. **Workspace use case (`workspace/usecases.Workspace`): `actorID == 0` means "no personal state".** Signatures are unchanged. With `0`:
+   - `Shell`: no `Pins`/`Settings` read; pins are `defaultPins(apps)`; `badges` is not run (no `Counter.Source.Count` call).
+   - `Settings`, `Home`: `domain.DefaultWorkspaceSettings()`, no recent visits, no store call.
+   - `Visit`: returns `nil`, writes nothing.
+   - `SaveSettings` (which `Theme` uses), `SetHomeVisible`, `Arrange`, `Move`, `Pin`, `Unpin`: return `errs.New(errs.Forbidden, "core.workspace.personal_state_unavailable", …)` and write nothing.
+
+   The `contracts.WorkspacePreferences` implementation (`workspace_preferences.go`, `member_workspace_preferences.go`, `pin_preferences.go`), including its `WorkspacePinsUpdater` and `WorkspaceTablePreferences` methods (`SetTablePageSize`, `SetTableColumns`, which the `TablePageSize`/`TableColumns` controllers call directly), is therefore never called with user id `0`; every read and write method also refuses `0` with `errs.Invalid` (defence in depth).
+
+3. **Shell (`http.WorkspacePage`).** After the not-anonymous check:
+   - `PersonalAccount` true (`User`): as today, with that id.
+   - `Kind == Support`: `WorkspaceActors.Find` is **not** called. The shell actor is `&contracts.WorkspaceActor{ID: 0, Name: support.OperatorLabel}` from `CurrentSupport(ctx)`; no active session → `ErrUnauthenticated`. `service.Shell(ctx, 0, allows)`; `shell.Settings` = defaults; `shell.Inbox` = nil (`Inbox.Unread` and the Messages `shellCounter` are not called); `tenants` is not called (no switcher); no `Visit`. The shared actor prop `ID` is `""` when the shell actor's `ID` is `0`.
+   - Any other kind (`Service`, `System`): `ErrUnauthenticated`; workspace pages are for people.
+   - `supportBanner` is called **only** for `Kind == Support`, with `actor.ID`; for a `User` it is not called.
+
+4. **Workspace controllers.** `Home` calls `inboxItems` only when `PersonalAccount` is true. `Pin`, `SaveSettings`, `Theme`, `Arrange`, `HomeApp`, `TablePageSize`, `TableColumns` with `PersonalAccount` false → 403 (`ForbiddenResponse`, flash `core.workspace.personal_state_unavailable`) before the use case is called. `Tenant` (switch) with `PersonalAccount` false → 403 without calling `WorkspaceTenants.Select`. `Settings` (the page) renders the defaults; its save is refused as above (hiding the controls is optional and step 20's). `Sidebar` is a browser cookie and stays as is.
+
+5. **Stores this rule covers** (exhaustive for core v0.9.0): `workspace_pins`, `workspace_visits`, `workspace_settings` (installation), `member_workspace_pins`, `member_workspace_visits`, `member_workspace_settings` (tenant), through `contracts.WorkspacePreferences`, `WorkspacePinsUpdater` and `WorkspaceTablePreferences`, including the theme, table page-size and column values kept inside the settings rows; `contracts.Inbox.Unread`, `contracts.InboxPreview.Latest`, and `contracts.MessagesInbox` (every method takes a `userID`; core reaches its count through the Messages counter); every registered workspace `Counter.Source.Count`; `contracts.WorkspaceTenants.ForUser`/`Select`; `contracts.WorkspaceActors.Find` for the shell. Any per-user store a later step adds before step 20 follows the same predicate. Not covered, because they are not personal state: `SupportSessions` (keyed by operator, Support only), `readsource` (R59.8.4), `http/bearer.go` (service realm), `security.*` ports (R59.7.3). `authz`'s `lookupError` logs the actor as `"<kind>:<id>"` (R59.7.2), not the bare id.
+
+6. **Data.** No key changes, so no copy. Rows written by pre-v0.9 support sessions under their synthetic identity ids (`user_id > 4611686018427387904`, the deleted `HumanIdentityMax`) are unreachable and are **deleted** in v0.9.0: one scoped tenant migration `20261207000100_delete_synthetic_member_workspace_rows` (the three `member_workspace_*` tables) and one installation migration `20261207000000_delete_synthetic_workspace_rows` (the three `workspace_*` tables, which can hold rows of old synthetic service ids), each a single `DELETE … WHERE user_id > 4611686018427387904` written with the literal (the constant is deleted, R59.7.2). Step 20's copy into `core_settings` then needs no filter. The changelog says it.
+
+7. **Lifetime.** This is the whole fix for v0.9.0; step 20 deletes `workspace/` and the six tables (migration plan) and its `core_settings` preference level takes the same predicate: a user-level setting is read and written only for `PersonalAccount`.
+
+Tests (core): with the security fake, tenant A holding member `User 7` with two pins, a recent visit and non-default settings (theme, table columns), and a fake `SupportSessions` with an active session for operator 7 in tenant A (`OperatorLabel` "Operator"):
+- the shell for `{Support, 7, 0}`: actor name "Operator", actor id prop `""`, pins = defaults (not member 7's), no inbox, no badges, no tenant list; `WorkspaceActors.Find`, `Inbox.Unread`, `InboxPreview.Latest`, every counter and `WorkspaceTenants.ForUser` are not called (counting fakes);
+- `Home`/`Settings` for the support actor show default settings and no recent items;
+- `Pin`, `SaveSettings`, `Theme`, `Arrange`, `HomeApp`, `TablePageSize`, `TableColumns`, `Tenant` as the support actor → 403; afterwards member 7's rows in all three `member_workspace_*` tables are byte-for-byte unchanged and no row exists for any other user id; a page view as the support actor writes no visit;
+- member `{User, 7, 0}` then sees its own pins, visit and settings, and **no** support banner (`Banner` is not called);
+- use case: each write method with `actorID 0` → `Forbidden`, repository not called; `Visit(0, …)` → nil, nothing written; repositories with user id `0` → `Invalid`;
+- `PersonalAccount` table: `User 5` → (5, true); `User 0`, Anonymous, System, `Service 5`, `Support{7, 0}`, `Support{7, 9}` → (0, false);
+- `{Service, 7}` on a workspace page → unauthenticated, member 7's rows untouched;
+- migrations: rows with `user_id` 7 and `4611686018427387905` → only the second is deleted, in each of the six tables;
+- archtest: no core non-test file outside `http/identity.go` passes `Actor.ID` (or a value read from it) to a `workspace` use case, `Inbox`, `InboxPreview`, `MessagesInbox`, `WorkspaceTenants` or `WorkspaceActors` call (a grep rule over the named call sites is enough until step 20).
+
+### R59.10 Artisan commands run as System; core sets it, modules never construct it (from tenancy#5, #179; amends R59.7.4, R59.8.2)
+
+**Problem.** R59.7.4 says commands run as System and R59.8.2 point 5 forbids a module to construct System outside `testing/`, but core does not yet put any actor in a command's context: the generated bootstrap passes `console.Commands.All(registry)` to Goravel unchanged, so `Handle` gets a bare context (`Actor{}`, anonymous). Tenancy filled the gap with its own marker, `domain.WithCommand` / `domain.SystemWork`, which `tenant:create` sets so that `OwnerID == 0` passes. That is a second, module-owned way to say "System": invisible to `authz` (which still sees an anonymous actor), and copyable by any module.
+
+**Decision.** Core puts `scope.Actor{Kind: scope.System}` into the context of **every** Artisan command registered through `console.Commands` (core's own and every module's), at the one place core hands commands to Goravel. Production code constructs System only through one core-internal package; modules never construct it and never mark a context as "command" or "system" themselves. Lands in **step 14 (core v0.9.0)**, with the tenancy and defender companions of that release.
+
+1. **The only constructor (core, new package).**
+
+   ```go
+   package system // github.com/gorazana/core/internal/system
+
+   // Actor is the System actor (ADR-23 R59.7.4). In production code only
+   // core constructs it, and only through this package.
+   func Actor() scope.Actor // scope.Actor{Kind: scope.System}
+
+   // Context returns ctx with Actor() as the scope's actor. Tenant, unit,
+   // locale, time zone, correlation and causation in ctx are kept
+   // (scope.WithActor).
+   func Context(ctx context.Context) context.Context
+   ```
+
+   Being under `core/internal`, Go refuses it to every module (P-7 already forbids `core/internal/*`). Its callers in v0.9.0: `console.Artisan` (point 2) and the `core.identity` stage's open mode (R40 stage 5, today's literal in `http/identity.go`, replaced by `system.Actor()`). In steps 8 and 9 the ADR-24 runners use it as their only way to obtain System: the schedule tick and `core.jobs.fan_out` (R68, `Installation` and `EachTenant` tasks), scheduled jobs (R65 "Scheduled jobs run as System"), the events relay and the listener delivery handler (R84 "Handler context"). No other core non-test file constructs System (D-11 below). Comparisons (`actor.Kind == scope.System` in `authz`, `readsource.InScope`, `PersonalAccount`) are reads, not constructions, and stay.
+
+2. **The command entry (core, `console`).**
+
+   ```go
+   package console // github.com/gorazana/core/console
+
+   // Artisan returns every command of Commands in s, in the same order, each
+   // wrapped so that Handle (and Shutdown, when the command implements
+   // Goravel's console.Shutdownable) receives a console.Context whose
+   // context.Context is system.Context of the original. Signature,
+   // Description and Extend are the command's own, so WithCommandsFilter,
+   // GuardArtisan, list and help are unchanged. It is the only value the
+   // generated bootstrap passes to WithCommands (ADR-23 R59.10).
+   func Artisan(s extension.Source) []frameworkconsole.Command
+   ```
+
+   Exact wrapper (unexported, `console/system.go`):
+   - `systemCommand{frameworkconsole.Command}` overrides only `Handle(ctx)` → `c.Command.Handle(systemContext{ctx, system.Context(ctx)})`.
+   - A command that implements `frameworkconsole.Shutdownable` is wrapped as `systemShutdownable{systemCommand}` whose `Shutdown(ctx)` does the same; a command that does not is **not** given a `Shutdown` method (Goravel's signal handling for it stays as today).
+   - `systemContext{frameworkconsole.Context; ctx context.Context}` delegates `Deadline`, `Done`, `Err` and `Value` to `ctx` and every console method (`Option`, `Argument`, `Info`, `Ask`, …) to the embedded Goravel context. Cancellation of the original context reaches the command unchanged.
+   - The scope is installation scope (`Tenant 0`) with the System actor, because Goravel's command context carries no scope. A command that works in a tenant enters it with `Tenants.Enter` (ADR-24 R82 `--tenant`), which keeps the actor.
+
+   **Bootstrap.** The generated `bootstrap/app.go` stub (tooling lane) changes `WithCommands(func() []contractsconsole.Command { return console.Commands.All(registry) })` to `… { return console.Artisan(registry) }`. The v0.9.0 `upgrade-package` rule set (R53) makes the same rewrite in existing applications. `console.Commands.All` and `Commands.Get` stay for introspection (`featuretest`, `module:*`); nothing passes `Commands.All` to `WithCommands`.
+
+   **Not covered.** Commands Goravel's own providers register with `Artisan().Register` (`migrate`, `db:seed`, `schedule:run`, `queue:*`, `make:*`) are not wrapped and get no actor: they run no module code with an actor check, and the work `schedule:run` triggers gets System from the ADR-24 tick (point 1). Goravel seeders (`Run() error`) take no context; a module seeder gets no System (P-11) and test seeding keeps R59.8.2 point 2 (`testing/browsertest`). A test that calls a command's `Handle` directly gets no System by design; it takes the command from `console.Artisan(registry)` or runs it through Artisan.
+
+3. **What modules delete (tenancy, in its v0.9.0 companion; no alias, no forwarding).**
+   - `domain/creator.go`: `WithCommand`, `commandKey` and `SystemWork` are deleted (the file goes if nothing else is in it).
+   - `database/repositories/tenants.go` (`ownerID == 0 && !domain.SystemWork(ctx)`) and `usecases/administration.go` (`if domain.SystemWork(ctx)`) read `kernelscope.From(ctx).Actor.Kind == kernelscope.System` instead (R59.8.2 point 1 unchanged otherwise).
+   - `console/create.go`: `admin.Create(domain.WithCommand(ctx), …)` → `admin.Create(ctx, …)`; `locks.Acquire(domain.WithCommand(ctx), …)` → `locks.Acquire(ctx, …)`. The command relies on core's System context only.
+   - `usecases/creator_test.go`: the "command without operator" case builds its context with `scope.With(…, Actor{Kind: System})` (test files may).
+   - Defender, native and every other module: any command-local or module-local System construction or "running as a command" marker is deleted the same way. Defender's `testing/browsertest` exception (R59.8.2 point 5) stays.
+
+4. **Architecture rules (tooling lane, `testing/archtest`; amend `architecture-tests.md`).**
+   - **D-11 (core).** No core non-test file constructs the System actor except `internal/system`: a `scope.Actor` composite literal whose `Kind` is `scope.System`, or `scope.System` used anywhere other than as an operand of `==`/`!=` or in a `case` clause, is reported. Exempt: `kernel/scope` (defines the constant), `testing/**`, `contracts/*/contracttest`, `contracts/*/fake`, `_test.go` files.
+   - **P-11 (every package, `archtest.Package`).** Same AST rule for the package's non-test files outside its `testing/` folder, with no other exemption; and no non-test file calls `console.Artisan`. This replaces tenancy's and defender's own rule of R59.8.2 point 5 (they may delete their copy; the `testing/` exception is the same).
+   - Tooling: the stub golden test asserts `WithCommands` receives `console.Artisan(registry)`; the `upgrade-package` rule has a before/after fixture.
+
+5. **Amendments.** R59.7.4: "Artisan commands (ADR-24)" now reads "Artisan commands registered through `console.Commands` (R59.10, step 14)". R59.8.2 point 3: `tenant:create` (the command's real signature; R59.8.1's `tenancy:create` means it) is System through R59.10, not through a tenancy marker. R59.8.2 point 5 is enforced by P-11. ADR-24 R65, R68 and R84 obtain System through `internal/system` (point 1).
+
+Tests:
+- core `internal/system`: `Actor()` equals `scope.Actor{Kind: scope.System}`; `Context` keeps tenant, unit, locale, correlation and a foreign context value, and replaces only the actor.
+- core `console`, with a probe command added through `console.Commands.Add`: `Artisan(registry)` returns the same signatures in the same order as `Commands.All(registry)`, with equal `Description` and `Extend`; the probe's `Handle` sees `scope.From(ctx)` = `{Tenant: 0, Actor: {Kind: System}}`; it reads an option and an argument and writes output through the wrapped context; cancelling the original context closes `ctx.Done()` in the probe; a shutdownable probe's wrapper implements `Shutdownable` and its `Shutdown` sees System, a plain probe's wrapper does not implement it; `CommandsFilter`/`Allowed` give the same answers for wrapped and unwrapped signatures.
+- core, end to end through Goravel's console in `testbench` (`artisan probe`): the probe sees System; with the security fake bound (deny by default, no grant) and a counting port, `authz.Allows` of an enabled module's permission inside the probe → `true`, port not called (R59.7.4); a disabled module's permission → `false`.
+- core `http`: open mode still yields `{Kind: System}` (R41 tests unchanged, now through `system.Actor()`).
+- archtest: D-11 and P-11 fixtures — a `scope.Actor{Kind: scope.System}` literal, `scope.WithActor(ctx, scope.Actor{Kind: scope.System})` and `k := scope.System` in non-test code → reported; the same under `testing/`, in `_test.go`, and `a.Kind == scope.System` / `case scope.System:` → pass; a module file calling `console.Artisan` → reported. Core itself and tenancy, defender, native are green.
+- tenancy: `tenant:create` run through Artisan in the R59.8.1 fixture app (core plus tenancy, open mode) and with fakeauth bound (deny by default, no grant held by anyone), **without** `--owner-email` → exit 0, tenant and domain created, no membership row, owner invitation as R59.8.2 (recorded with fakeauth; "no invitation sent" with accounts unbound); with `--owner-email` and accounts unbound → non-zero, `tenancy.accounts.unbound`, no tenant row; the create use case and repository with a context that has no System actor and `OwnerID 0` → `ErrInvalid` (the marker is gone); `grep` for `WithCommand`/`SystemWork` in tenancy finds nothing.

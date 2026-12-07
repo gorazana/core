@@ -80,6 +80,7 @@ the scope of the port-interface checks is unchanged.
 | D-8 | Every write of an integration event goes through `events.Publisher.Publish` with a transaction; no direct insert into `core_events` outside `events` | String and call scan |
 | D-10 | Only `jobs` and `database` write `core_jobs`, `core_failed_jobs` and `core_idempotency` (ADR-24 R89) | String and call scan |
 | D-9 | No legacy shapes (owner decision "No legacy"): no `// Deprecated:` comment, no type alias or forwarding package pointing at another core package, no exported function whose whole body calls another exported core function with the same parameters | AST |
+| D-11 | Only `internal/system` constructs the System actor in core non-test code: a `scope.Actor` literal with `Kind: scope.System`, or `scope.System` used other than as an `==`/`!=` operand or `case` label, is reported; `kernel/scope`, `testing/**`, `contracts/*/contracttest`, `contracts/*/fake` exempt (ADR-23 R59.10) | AST |
 
 ### E. No Goravel duplication
 
@@ -141,6 +142,7 @@ the scope of the port-interface checks is unchanged.
 | P-8 | `domain` and `usecases` import no Goravel package except contracts' value types |
 | P-9 | The package does not rely on open mode: if it declares a permission it requires `security.permissions` |
 | P-10 | The package calls `Add` on a Goravel `config.Config` only inside a `Configure(cfg config.Config) error` method and only on that parameter (ADR-22 R19) |
+| P-11 | The package never constructs the System actor outside its `testing/` folder (the D-11 AST rule) and never calls `console.Artisan`; core puts System into every command's context (ADR-23 R59.10) |
 
 The scaffold adds one file to every new package:
 
