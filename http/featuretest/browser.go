@@ -38,7 +38,9 @@ func BrowserFixture(t *testing.T, setup func() foundation.ApplicationBuilder, co
 	if _, err := rand.Read(backupKey); err != nil {
 		t.Fatal(err)
 	}
-	for key, value := range map[string]string{"TENANT_LOCK_DIRECTORY": filepath.Join(root, "locks"), "TENANT_DATABASE_DIRECTORY": filepath.Join(root, "tenants"),
+	// Packages that need their own settings (tenancy's TENANT_*, ADR-23
+	// R49) set them in their BrowserPackage.Configure.
+	for key, value := range map[string]string{
 		"BACKUP_ENCRYPTION_KEY": base64.StdEncoding.EncodeToString(backupKey), "SETTINGS_SECRET_NAMES": "BACKUP_ENCRYPTION_KEY"} {
 		t.Setenv(key, value)
 	}
@@ -53,14 +55,12 @@ func BrowserFixture(t *testing.T, setup func() foundation.ApplicationBuilder, co
 	if !coredatabase.AddConnection(config, connection, profile) {
 		t.Fatalf("browser fixture connection %q already exists", connection)
 	}
-	t.Setenv("TENANT_SHARED_CONNECTION", connection)
 	for key, value := range map[string]any{
 		"inertia.vite.hot_file": filepath.Join(root, "no-hot"), "inertia.vite.dev_url": "",
 		"app.env": "testing", "app.debug": false, "app.key": "0123456789abcdef0123456789abcdef",
 		"database.default": connection,
 		"session.default":  "file", "session.files": filepath.Join(root, "sessions"), "session.gc_interval": -1,
 		"session.secure": false, "session.domain": "", "hashing.bcrypt.rounds": 4,
-		"TENANT_LANDLORD_DOMAINS":      "127.0.0.1,localhost",
 		"filesystems.disks.local.root": filepath.Join(root, "disk"),
 	} {
 		old := config.Get(key)
@@ -111,13 +111,6 @@ func SeedBrowser(t *testing.T, app foundation.Application, packages []BrowserPac
 		}
 	}
 }
-
-// BrowserTenantHost and BrowserOwnerEmail name the synthetic tenant that
-// tenancy's browser seed creates (example.test only).
-const (
-	BrowserTenantHost = "acme.example.test"
-	BrowserOwnerEmail = "owner@example.test"
-)
 
 // ServeBrowserFixture serves the isolated router and runs its background job worker.
 func ServeBrowserFixture(t *testing.T, app foundation.Application) {
