@@ -399,6 +399,7 @@ type Store struct {
 
 type Stores interface {
 	Locate(ctx context.Context, id scope.TenantID) (Store, error) // ADR-23 R60.2
+	After(ctx context.Context, after scope.TenantID, limit int) ([]scope.TenantID, error) // every tenant, archived included (ADR-23 R61.5)
 }
 
 type Tenant struct {
@@ -410,8 +411,9 @@ type Tenant struct {
 type Tenants interface {
 	Single(ctx context.Context) (id scope.TenantID, single bool, err error) // ADR-23 R60.1
 	Find(ctx context.Context, ids ...scope.TenantID) (map[scope.TenantID]Tenant, error)
-	After(ctx context.Context, after scope.TenantID, limit int) ([]scope.TenantID, error) // paged walk
-	Resolve(ctx context.Context, req security.Request) (scope.TenantID, error)                  // host, header, session
+	After(ctx context.Context, after scope.TenantID, limit int) ([]scope.TenantID, error) // paged work walk, archived excluded (ADR-23 R61.5)
+	EnterHost(ctx context.Context, req security.Request) (scoped context.Context, release func(), err error) // host checked under the lock (ADR-23 R61.1)
+	Enter(ctx context.Context, id scope.TenantID) (scoped context.Context, release func(), err error)
 }
 ```
 
