@@ -2,9 +2,14 @@ package fake
 
 import (
 	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
 	"net/mail"
 	"slices"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/gorazana/core/contracts/security"
 	"github.com/gorazana/core/kernel/errs"
@@ -217,11 +222,21 @@ func (f *Catalogue) Prune(ctx context.Context, module string, keep []string, app
 		return security.Pruned{}, err
 	}
 	r := s.realm(scope.From(ctx).Tenant)
-	var pruned security.Pruned
+	var removed []string
 	for name, e := range r.catalogue {
-		if e.owner != module || slices.Contains(keep, name) {
-			continue
+		if e.owner == module && !slices.Contains(keep, name) {
+			removed = append(removed, name)
 		}
+	}
+	slices.Sort(removed)
+	for _, name := range removed {
+		if s.declared[name] {
+			return security.Pruned{}, errs.New(errs.Conflict, "fake.catalogue.declared", "").
+				With(errs.Field{Path: "permission", Code: "fake.catalogue.declared", Message: name})
+		}
+	}
+	var pruned security.Pruned
+	for _, name := range removed {
 		pruned.Permissions++
 		pruned.Grants += r.grantCount(name)
 		if !apply {
@@ -239,14 +254,26 @@ func (f *Catalogue) Prune(ctx context.Context, module string, keep []string, app
 	return pruned, nil
 }
 
-// Accounts reads and invites the accounts of the realm in scope. Invited
-// accounts are inactive, and hold nothing, until Store.Accept or Store.SignIn.
+// Accounts reads and invites the accounts of the realm in scope and issues
+// their one-time links. Invited accounts are inactive, and hold nothing, until
+// their invitation link is redeemed (Store.Redeem), Store.Accept or
+// Store.SignIn. Links are on https://installation.fake.test or
+// https://tenant-<id>.fake.test; the store keeps only their SHA-256. No link
+// is mailed.
 type Accounts struct{ store *Store }
 
 // NewAccounts returns the Accounts fake writing store.
 func NewAccounts(store *Store) *Accounts { return &Accounts{store: store} }
 
 var _ security.Accounts = (*Accounts)(nil)
+
+// Link lifetimes and the issue limit (ADR-23 R62.1).
+const (
+	InviteLifetime = 7 * 24 * time.Hour
+	ResetLifetime  = 24 * time.Hour
+	IssueLimit     = 3
+	IssueWindow    = 15 * time.Minute
+)
 
 func (f *Accounts) Find(ctx context.Context, ids ...scope.ActorID) (map[scope.ActorID]security.Account, error) {
 	s := f.store
@@ -255,11 +282,12 @@ func (f *Accounts) Find(ctx context.Context, ids ...scope.ActorID) (map[scope.Ac
 	if err := s.unavailable(ctx); err != nil {
 		return nil, err
 	}
-	r := s.realm(scope.From(ctx).Tenant)
+	tenant := scope.From(ctx).Tenant
+	r := s.realm(tenant)
 	out := map[scope.ActorID]security.Account{}
 	for _, id := range ids {
 		if account, ok := r.accounts[id]; ok {
-			out[id] = account
+			out[id] = s.withOwner(tenant, account)
 		}
 	}
 	return out, nil
@@ -272,8 +300,18 @@ func (f *Accounts) ByEmail(ctx context.Context, email string) (security.Account,
 	if err := s.unavailable(ctx); err != nil {
 		return security.Account{}, false, err
 	}
-	account, ok := s.byEmail(scope.From(ctx).Tenant, email)
-	return account, ok, nil
+	tenant := scope.From(ctx).Tenant
+	account, ok := s.byEmail(tenant, email)
+	if !ok {
+		return security.Account{}, false, nil
+	}
+	return s.withOwner(tenant, account), true, nil
+}
+
+// withOwner fills Account.Owner. The caller holds s.mu.
+func (s *Store) withOwner(tenant scope.TenantID, account security.Account) security.Account {
+	account.Owner = tenant != 0 && s.realm(tenant).owners[account.ID]
+	return account
 }
 
 func (s *Store) byEmail(tenant scope.TenantID, email string) (security.Account, bool) {
@@ -286,37 +324,38 @@ func (s *Store) byEmail(tenant scope.TenantID, email string) (security.Account, 
 	return security.Account{}, false
 }
 
-func (f *Accounts) Invite(ctx context.Context, inv security.Invitation) (scope.ActorID, error) {
+func (f *Accounts) Invite(ctx context.Context, inv security.Invitation) (security.Link, error) {
 	s := f.store
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if err := s.unavailable(ctx); err != nil {
-		return 0, err
+		return security.Link{}, err
 	}
 	tenant := scope.From(ctx).Tenant
 	if !s.inviting {
-		return 0, errs.New(errs.Unsupported, "fake.security.invitations_unsupported", "")
+		return security.Link{}, errs.New(errs.Unsupported, "fake.security.invitations_unsupported", "")
 	}
 	address, err := mail.ParseAddress(inv.Email)
 	if strings.TrimSpace(inv.Name) == "" || err != nil || address.Address != strings.TrimSpace(inv.Email) {
-		return 0, errs.New(errs.Invalid, "fake.security.invalid_invitation", "")
+		return security.Link{}, errs.New(errs.Invalid, "fake.security.invalid_invitation", "")
 	}
 	if inv.Owner && tenant == 0 {
-		return 0, errs.New(errs.Invalid, "fake.security.invalid_invitation", "").With(errs.Field{Path: "owner", Code: "fake.security.installation_owner"})
+		return security.Link{}, errs.New(errs.Invalid, "fake.security.invalid_invitation", "").With(errs.Field{Path: "owner", Code: "fake.security.installation_owner"})
 	}
 	if inv.Owner && len(inv.Grant) != 0 {
-		return 0, errs.New(errs.Invalid, "fake.security.invalid_invitation", "").With(errs.Field{Path: "grant", Code: "fake.security.owner_grant"})
+		return security.Link{}, errs.New(errs.Invalid, "fake.security.invalid_invitation", "").With(errs.Field{Path: "grant", Code: "fake.security.owner_grant"})
 	}
 	for _, p := range inv.Grant {
 		if _, declared := s.realm(tenant).catalogue[p]; !declared {
-			return 0, errs.New(errs.Invalid, "fake.security.invalid_invitation", "").With(errs.Field{Path: "grant", Code: "fake.security.unknown_permission"})
+			return security.Link{}, errs.New(errs.Invalid, "fake.security.invalid_invitation", "").With(errs.Field{Path: "grant", Code: "fake.security.unknown_permission"})
 		}
 	}
 	if _, taken := s.byEmail(tenant, inv.Email); taken {
-		return 0, errs.New(errs.Conflict, "fake.security.email_taken", "")
+		return security.Link{}, errs.New(errs.Conflict, "fake.security.email_taken", "")
 	}
 	actor := s.addAccount(tenant, strings.TrimSpace(inv.Name), strings.TrimSpace(inv.Email), false)
 	r := s.realm(tenant)
+	r.invited[actor.ID] = true
 	if inv.Owner {
 		r.owners[actor.ID] = true
 	}
@@ -326,5 +365,187 @@ func (f *Accounts) Invite(ctx context.Context, inv security.Invitation) (scope.A
 			r.grants[actor.ID][p] = true
 		}
 	}
-	return actor.ID, nil
+	return s.issue(tenant, actor.ID, security.LinkInvitation)
+}
+
+func (f *Accounts) Pending(ctx context.Context, purpose security.LinkPurpose) ([]security.PendingLink, error) {
+	s := f.store
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.unavailable(ctx); err != nil {
+		return nil, err
+	}
+	if !s.inviting {
+		return []security.PendingLink{}, nil
+	}
+	if err := validPurpose(purpose); err != nil {
+		return nil, err
+	}
+	tenant := scope.From(ctx).Tenant
+	r := s.realm(tenant)
+	now := s.now()
+	out := []security.PendingLink{}
+	for _, l := range r.links {
+		if l.purpose != purpose || l.used || !now.Before(l.expires) {
+			continue
+		}
+		account, ok := r.accounts[l.account]
+		if !ok || (purpose == security.LinkInvitation && !r.invited[l.account]) {
+			continue
+		}
+		out = append(out, security.PendingLink{Account: account.ID, Name: account.Name, Email: account.Email,
+			Owner: s.withOwner(tenant, account).Owner, Purpose: purpose, IssuedAt: l.issuedAt, Expires: l.expires})
+		if len(out) == 1000 {
+			break
+		}
+	}
+	return out, nil
+}
+
+func (f *Accounts) Link(ctx context.Context, req security.LinkRequest) (security.Link, error) {
+	s := f.store
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.unavailable(ctx); err != nil {
+		return security.Link{}, err
+	}
+	if !s.inviting {
+		return security.Link{}, errs.New(errs.Unsupported, "fake.security.invitations_unsupported", "")
+	}
+	if err := validPurpose(req.Purpose); err != nil {
+		return security.Link{}, err
+	}
+	tenant := scope.From(ctx).Tenant
+	r := s.realm(tenant)
+	account, ok := r.accounts[req.Account]
+	if !ok {
+		return security.Link{}, errs.New(errs.NotFound, "fake.security.account_not_found", "")
+	}
+	if req.Revoke {
+		revoked := security.Link{Account: account.ID, Purpose: req.Purpose}
+		if req.Purpose == security.LinkInvitation {
+			if !r.invited[account.ID] {
+				return revoked, nil
+			}
+			delete(r.accounts, account.ID)
+			delete(r.invited, account.ID)
+			delete(r.owners, account.ID)
+			delete(r.grants, account.ID)
+			delete(r.units, account.ID)
+		}
+		changed := s.retire(r, account.ID, req.Purpose)
+		if changed || req.Purpose == security.LinkInvitation {
+			s.writes++
+		}
+		return revoked, nil
+	}
+	if (req.Purpose == security.LinkInvitation && !r.invited[account.ID]) || (req.Purpose == security.LinkReset && !account.Active) {
+		return security.Link{}, errs.New(errs.Conflict, "fake.link.wrong_state", "")
+	}
+	return s.issue(tenant, account.ID, req.Purpose)
+}
+
+func validPurpose(purpose security.LinkPurpose) error {
+	if purpose != security.LinkInvitation && purpose != security.LinkReset {
+		return errs.New(errs.Invalid, "fake.link.invalid_purpose", "").With(errs.Field{Path: "purpose", Code: "fake.link.invalid_purpose"})
+	}
+	return nil
+}
+
+// retire marks every unused link of account and purpose used. The caller holds s.mu.
+func (s *Store) retire(r *realm, account scope.ActorID, purpose security.LinkPurpose) bool {
+	changed := false
+	for _, l := range r.links {
+		if l.account == account && l.purpose == purpose && !l.used {
+			l.used = true
+			changed = true
+		}
+	}
+	return changed
+}
+
+// issue enforces the issue limit, retires the earlier links and records a
+// new one. The caller holds s.mu.
+func (s *Store) issue(tenant scope.TenantID, account scope.ActorID, purpose security.LinkPurpose) (security.Link, error) {
+	r := s.realm(tenant)
+	now := s.now()
+	key := issueKey{account, purpose}
+	recent := r.issues[key][:0:0]
+	for _, at := range r.issues[key] {
+		if now.Sub(at) < IssueWindow {
+			recent = append(recent, at)
+		}
+	}
+	if len(recent) >= IssueLimit {
+		return security.Link{}, errs.New(errs.RateLimited, "fake.link.rate_limited", "")
+	}
+	r.issues[key] = append(recent, now)
+	s.retire(r, account, purpose)
+	var raw [32]byte
+	if _, err := rand.Read(raw[:]); err != nil {
+		return security.Link{}, errs.Wrap(err, errs.Unavailable, "fake.link.random")
+	}
+	secret := hex.EncodeToString(raw[:])
+	lifetime, path := InviteLifetime, "/invitation/"
+	if purpose == security.LinkReset {
+		lifetime, path = ResetLifetime, "/reset-password/"
+	}
+	l := &link{hash: sha256.Sum256([]byte(secret)), account: account, purpose: purpose, issuedAt: now, expires: now.Add(lifetime)}
+	r.links = append(r.links, l)
+	s.writes++
+	return security.Link{Account: account, Purpose: purpose, URL: realmHost(tenant) + path + secret, Expires: l.expires}, nil
+}
+
+func realmHost(tenant scope.TenantID) string {
+	if tenant == 0 {
+		return "https://installation.fake.test"
+	}
+	return "https://tenant-" + strconv.FormatUint(uint64(tenant), 10) + ".fake.test"
+}
+
+// Redeem completes link through the fake's accept or reset flow in tenant's
+// realm (the host it is presented on). An invitation activates the account;
+// a reset ends every session of the account. A link of another realm, used,
+// replaced, expired or unknown is errs.NotFound. password is the person's
+// own choice; the fake keeps no password.
+func (s *Store) Redeem(tenant scope.TenantID, url, password string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if strings.TrimSpace(password) == "" {
+		return errs.New(errs.Invalid, "fake.link.password_required", "")
+	}
+	segment := url[strings.LastIndex(url, "/")+1:]
+	if !strings.HasPrefix(url, realmHost(tenant)+"/") || segment == "" {
+		return errs.New(errs.NotFound, "fake.link.invalid", "")
+	}
+	hash := sha256.Sum256([]byte(segment))
+	r := s.realm(tenant)
+	now := s.now()
+	for _, l := range r.links {
+		if l.hash != hash {
+			continue
+		}
+		if l.used || !now.Before(l.expires) {
+			return errs.New(errs.NotFound, "fake.link.invalid", "")
+		}
+		account, ok := r.accounts[l.account]
+		if !ok {
+			return errs.New(errs.NotFound, "fake.link.invalid", "")
+		}
+		l.used = true
+		if l.purpose == security.LinkInvitation {
+			account.Active = true
+			r.accounts[account.ID] = account
+			delete(r.invited, account.ID)
+		} else {
+			for token, open := range s.sessions {
+				if open.tenant == tenant && open.actor == account.ID {
+					delete(s.sessions, token)
+				}
+			}
+		}
+		s.writes++
+		return nil
+	}
+	return errs.New(errs.NotFound, "fake.link.invalid", "")
 }

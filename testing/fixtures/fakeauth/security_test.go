@@ -43,10 +43,11 @@ func TestOwnerHoldsTheTenantCatalogueBeforeAndAfterSync(t *testing.T) {
 	if _, err := f.Sync(tenant, "notes", []security.Permission{{Name: "notes.items.view", Label: "notes.view"}}); err != nil {
 		t.Fatal(err)
 	}
-	owner, err := f.Accounts().Invite(tenant, security.Invitation{Name: "Owner", Email: "owner@fakeauth.test", Owner: true})
+	invited, err := f.Accounts().Invite(tenant, security.Invitation{Name: "Owner", Email: "owner@fakeauth.test", Owner: true})
 	if err != nil {
 		t.Fatal(err)
 	}
+	owner := invited.Account
 	if ok, _ := f.Allows(scope.WithActor(tenant, scope.Actor{ID: owner, Kind: scope.User}), "notes.items.view"); ok {
 		t.Fatal("an invited owner held a permission before accepting")
 	}
@@ -110,9 +111,14 @@ func (f accountsFixture) Accounts() security.Accounts       { return f.fixture.A
 func (f accountsFixture) Permissions() security.Permissions { return f.fixture }
 func (f accountsFixture) Catalogue() security.Catalogue     { return f.fixture }
 func (f accountsFixture) Invites() bool                     { return true }
-func (f accountsFixture) Accept(t *testing.T, tenant scope.TenantID, id scope.ActorID) {
-	if err := f.fixture.Accept(scoped(uint(tenant)), id); err != nil {
-		t.Fatal(err)
+func (f accountsFixture) Redeem(_ *testing.T, tenant scope.TenantID, link security.Link, password string) error {
+	return f.fixture.Redeem(scoped(uint(tenant)), link.URL, password)
+}
+func (f accountsFixture) Session(_ *testing.T, tenant scope.TenantID, id scope.ActorID) func() error {
+	ctx := f.fixture.WithTenantIdentity(scoped(uint(tenant)), uint(tenant), uint(id))
+	return func() error {
+		_, err := f.fixture.Authenticate(ctx, nil)
+		return err
 	}
 }
 
@@ -124,10 +130,11 @@ func TestAccountsContract(t *testing.T) {
 func member(t *testing.T, f *fakeauth.Fixture, tenant scope.TenantID) scope.Actor {
 	t.Helper()
 	ctx := scoped(uint(tenant))
-	id, err := f.Accounts().Invite(ctx, security.Invitation{Name: "Member", Email: fmt.Sprintf("member-%d@fakeauth.test", f.Writes()+1)})
+	invited, err := f.Accounts().Invite(ctx, security.Invitation{Name: "Member", Email: fmt.Sprintf("member-%d@fakeauth.test", f.Writes()+1)})
 	if err != nil {
 		t.Fatal(err)
 	}
+	id := invited.Account
 	if err := f.Accept(ctx, id); err != nil {
 		t.Fatal(err)
 	}
@@ -186,6 +193,9 @@ func (f catalogueFixture) Foreign(_ *testing.T, tenant scope.TenantID, name, own
 	f.fixture.Claim(scoped(uint(tenant)), name, owner, owner+".label")
 }
 func (f catalogueFixture) Writes(*testing.T) int { return f.fixture.Writes() }
+func (f catalogueFixture) Declare(_ *testing.T, names ...string) {
+	f.fixture.Declare(names...)
+}
 
 func TestCatalogueContract(t *testing.T) {
 	contracttest.Catalogue(t, func(*testing.T) contracttest.CatalogueFixture { return catalogueFixture{fakeauth.New()} })

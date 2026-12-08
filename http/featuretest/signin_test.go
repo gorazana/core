@@ -64,10 +64,11 @@ func TestSignInOpensAFakeSessionThatAuthenticatesOnlyItsGrants(t *testing.T) {
 	if _, err := securityfake.NewCatalogue(store).Sync(ctx, "notes", []security.Permission{{Name: "notes.items.view", Label: "notes.view"}, {Name: "notes.items.edit", Label: "notes.edit"}}); err != nil {
 		t.Fatal(err)
 	}
-	member, err := securityfake.NewAccounts(store).Invite(ctx, security.Invitation{Name: "Member", Email: "member@example.test", Grant: []string{"notes.items.view"}})
+	invited, err := securityfake.NewAccounts(store).Invite(ctx, security.Invitation{Name: "Member", Email: "member@example.test", Grant: []string{"notes.items.view"}})
 	if err != nil {
 		t.Fatal(err)
 	}
+	member := invited.Account
 	c := &Client{T: t, Cookies: map[string]*http.Cookie{}}
 	SignIn(c, app, 1, member)
 	token := readSession(t, manager, c)

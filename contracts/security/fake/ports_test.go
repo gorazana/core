@@ -1,6 +1,7 @@
 package fake_test
 
 import (
+	"context"
 	"errors"
 	"strconv"
 	"testing"
@@ -91,6 +92,9 @@ func (f catalogueFixture) Foreign(_ *testing.T, tenant scope.TenantID, name, own
 	f.store.Claim(tenant, name, owner, owner+".label")
 }
 func (f catalogueFixture) Writes(*testing.T) int { return f.store.Writes() }
+func (f catalogueFixture) Declare(_ *testing.T, names ...string) {
+	f.store.Declare(names...)
+}
 
 func TestCatalogueContract(t *testing.T) {
 	contracttest.Catalogue(t, func(*testing.T) contracttest.CatalogueFixture { return catalogueFixture{fake.NewStore()} })
@@ -105,8 +109,15 @@ func (f accountsFixture) Accounts() security.Accounts       { return fake.NewAcc
 func (f accountsFixture) Permissions() security.Permissions { return fake.NewPermissions(f.store) }
 func (f accountsFixture) Catalogue() security.Catalogue     { return fake.NewCatalogue(f.store) }
 func (f accountsFixture) Invites() bool                     { return f.invites }
-func (f accountsFixture) Accept(_ *testing.T, tenant scope.TenantID, id scope.ActorID) {
-	f.store.Accept(tenant, id)
+func (f accountsFixture) Redeem(_ *testing.T, tenant scope.TenantID, link security.Link, password string) error {
+	return f.store.Redeem(tenant, link.URL, password)
+}
+func (f accountsFixture) Session(_ *testing.T, tenant scope.TenantID, id scope.ActorID) func() error {
+	req := f.store.SignIn(tenant, id)
+	return func() error {
+		_, err := fake.NewIdentity(f.store).Authenticate(scope.WithTenant(context.Background(), tenant), req)
+		return err
+	}
 }
 
 func TestAccountsContract(t *testing.T) {

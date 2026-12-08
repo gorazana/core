@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/goravel/framework/contracts/foundation"
 
@@ -53,6 +54,10 @@ type Fixture struct {
 	grants    map[principal]map[string]bool
 	catalogue map[uint]map[string]entry
 	writes    int
+	invited   map[principal]bool
+	links     []*link
+	issues    map[issueKey][]time.Time
+	declared  map[string]bool
 }
 
 var (
@@ -73,7 +78,8 @@ func (f *Fixture) Accounts() Accounts { return Accounts{fixture: f} }
 // permission grants. No tenant owner exists until one is invited.
 func New() *Fixture {
 	f := &Fixture{landlords: map[uint]security.Account{}, owners: map[uint]security.Account{},
-		members: map[principal]security.Account{}, nextID: 100, versions: map[principal]uint{}, grants: map[principal]map[string]bool{}, catalogue: map[uint]map[string]entry{}}
+		members: map[principal]security.Account{}, nextID: 100, versions: map[principal]uint{}, grants: map[principal]map[string]bool{}, catalogue: map[uint]map[string]entry{},
+		invited: map[principal]bool{}, issues: map[issueKey][]time.Time{}, declared: map[string]bool{}}
 	f.PutLandlord(security.Account{ID: kernelscope.ActorID(OperatorID), Name: "Synthetic operator", Email: OperatorEmail, Active: true})
 	f.PutLandlord(security.Account{ID: kernelscope.ActorID(SecondID), Name: "Synthetic second account", Email: SecondEmail, Active: true})
 	return f
@@ -251,13 +257,24 @@ func (f *Fixture) Prune(ctx context.Context, module string, keep []string, apply
 		return security.Pruned{}, err
 	}
 	realm := uint(kernelscope.From(ctx).Tenant)
+	declared := f.declaredNames()
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	var pruned security.Pruned
+	var removed []string
 	for name, e := range f.catalogue[realm] {
-		if e.owner != module || slices.Contains(keep, name) {
-			continue
+		if e.owner == module && !slices.Contains(keep, name) {
+			removed = append(removed, name)
 		}
+	}
+	slices.Sort(removed)
+	for _, name := range removed {
+		if declared[name] {
+			return security.Pruned{}, errs.New(errs.Conflict, "fakeauth.catalogue.declared", "").
+				With(errs.Field{Path: "permission", Code: "fakeauth.catalogue.declared", Message: name})
+		}
+	}
+	var pruned security.Pruned
+	for _, name := range removed {
 		pruned.Permissions++
 		for actor, held := range f.grants {
 			if actor.tenant == realm && held[name] {
@@ -287,7 +304,7 @@ func (a Accounts) Find(ctx context.Context, ids ...kernelscope.ActorID) (map[ker
 	out := map[kernelscope.ActorID]security.Account{}
 	for _, account := range f.accounts(realm) {
 		if slices.Contains(ids, account.ID) {
-			out[account.ID] = account
+			out[account.ID] = f.withOwner(realm, account)
 		}
 	}
 	return out, nil
@@ -303,52 +320,55 @@ func (a Accounts) ByEmail(ctx context.Context, email string) (security.Account, 
 	defer f.mu.RUnlock()
 	for _, account := range f.accounts(realm) {
 		if strings.EqualFold(strings.TrimSpace(account.Email), strings.TrimSpace(email)) && strings.TrimSpace(email) != "" {
-			return account, true, nil
+			return f.withOwner(realm, account), true, nil
 		}
 	}
 	return security.Account{}, false, nil
 }
 
 // Invite creates the owner of the tenant in ctx (ID OwnerID), or an account
-// holding exactly its Grant (IDs from 101) in any realm. The account is
-// inactive, and holds nothing, until Accept.
-func (a Accounts) Invite(ctx context.Context, inv security.Invitation) (kernelscope.ActorID, error) {
+// holding exactly its Grant (IDs from 101) in any realm, and records its
+// first invitation link. The account is inactive, and holds nothing, until
+// the link is redeemed (Redeem) or Accept.
+func (a Accounts) Invite(ctx context.Context, inv security.Invitation) (security.Link, error) {
 	f := a.fixture
 	if err := contextError(ctx); err != nil {
-		return 0, err
+		return security.Link{}, err
 	}
 	realm := uint(kernelscope.From(ctx).Tenant)
 	name, email := strings.TrimSpace(inv.Name), strings.TrimSpace(inv.Email)
 	address, err := mail.ParseAddress(email)
 	if name == "" || err != nil || address.Address != email {
-		return 0, errs.New(errs.Invalid, "fakeauth.invalid_invitation", "")
+		return security.Link{}, errs.New(errs.Invalid, "fakeauth.invalid_invitation", "")
 	}
 	if inv.Owner && realm == 0 {
-		return 0, errs.New(errs.Invalid, "fakeauth.invalid_invitation", "").With(errs.Field{Path: "owner", Code: "fakeauth.installation_owner"})
+		return security.Link{}, errs.New(errs.Invalid, "fakeauth.invalid_invitation", "").With(errs.Field{Path: "owner", Code: "fakeauth.installation_owner"})
 	}
 	if inv.Owner && len(inv.Grant) != 0 {
-		return 0, errs.New(errs.Invalid, "fakeauth.invalid_invitation", "").With(errs.Field{Path: "grant", Code: "fakeauth.owner_grant"})
+		return security.Link{}, errs.New(errs.Invalid, "fakeauth.invalid_invitation", "").With(errs.Field{Path: "grant", Code: "fakeauth.owner_grant"})
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	for _, p := range inv.Grant {
 		if _, declared := f.catalogue[realm][p]; !declared {
-			return 0, errs.New(errs.Invalid, "fakeauth.invalid_invitation", "").With(errs.Field{Path: "grant", Code: "fakeauth.unknown_permission"})
+			return security.Link{}, errs.New(errs.Invalid, "fakeauth.invalid_invitation", "").With(errs.Field{Path: "grant", Code: "fakeauth.unknown_permission"})
 		}
 	}
 	for _, account := range f.accounts(realm) {
 		if strings.EqualFold(strings.TrimSpace(account.Email), email) {
-			return 0, errs.New(errs.Conflict, "fakeauth.email_taken", "")
+			return security.Link{}, errs.New(errs.Conflict, "fakeauth.email_taken", "")
 		}
 	}
 	if inv.Owner {
 		if _, exists := f.owners[realm]; exists {
-			return 0, errs.New(errs.Conflict, "fakeauth.owner_exists", "")
+			return security.Link{}, errs.New(errs.Conflict, "fakeauth.owner_exists", "")
 		}
 		f.owners[realm] = security.Account{ID: kernelscope.ActorID(OwnerID), Name: name, Email: email}
-		f.versions[principal{realm, OwnerID}]++
+		who := principal{realm, OwnerID}
+		f.versions[who]++
+		f.invited[who] = true
 		f.writes++
-		return kernelscope.ActorID(OwnerID), nil
+		return f.issue(who, security.LinkInvitation)
 	}
 	f.nextID++
 	account := security.Account{ID: kernelscope.ActorID(f.nextID), Name: name, Email: email}
@@ -359,6 +379,7 @@ func (a Accounts) Invite(ctx context.Context, inv security.Invitation) (kernelsc
 		f.members[who] = account
 	}
 	f.versions[who]++
+	f.invited[who] = true
 	f.writes++
 	if len(inv.Grant) != 0 {
 		f.grants[who] = map[string]bool{}
@@ -366,7 +387,26 @@ func (a Accounts) Invite(ctx context.Context, inv security.Invitation) (kernelsc
 			f.grants[who][p] = true
 		}
 	}
-	return account.ID, nil
+	return f.issue(who, security.LinkInvitation)
+}
+
+// withOwner fills Account.Owner. The caller holds the lock.
+func (f *Fixture) withOwner(realm uint, account security.Account) security.Account {
+	owner, ok := f.owners[realm]
+	account.Owner = realm != 0 && ok && owner.ID == account.ID
+	return account
+}
+
+// put stores account for who. The caller holds the lock.
+func (f *Fixture) put(who principal, account security.Account) {
+	switch {
+	case who.tenant == 0:
+		f.landlords[who.id] = account
+	case uint(f.owners[who.tenant].ID) == who.id:
+		f.owners[who.tenant] = account
+	default:
+		f.members[who] = account
+	}
 }
 
 // Accept completes the invitation of id in ctx's realm: the account becomes
@@ -392,13 +432,9 @@ func (f *Fixture) setActive(ctx context.Context, id kernelscope.ActorID, active 
 		return errors.New("fakeauth has no such account")
 	}
 	account.Active = active
-	switch {
-	case who.tenant == 0:
-		f.landlords[who.id] = account
-	case uint(f.owners[who.tenant].ID) == who.id:
-		f.owners[who.tenant] = account
-	default:
-		f.members[who] = account
+	f.put(who, account)
+	if active {
+		delete(f.invited, who)
 	}
 	f.writes++
 	return nil
