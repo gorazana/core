@@ -139,6 +139,13 @@ exact API change.
   contract changed, so a UI lock that records a v0.8.x kit commit (`aa7bc52`,
   `1458b03`) is no longer accepted; run `gorazana ui use react` again.
 
+### Fixed
+
+- SQLite: a pooled connection reloads a changed schema before it is reused
+  (`ResetSession` checks `sqlite_schema`; a failed refresh discards the
+  connection), so reads after another connection's migration no longer fail
+  with "sqlite3: bad parameter or other API misuse".
+
 ### Breaking
 
 - ./authz.LandlordPermissionNames: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#gate-abilities-and-open-mode).
