@@ -31,6 +31,7 @@ Lanes: **core** (core repository, all `contracts/*`, `authz`, `database`, `http`
 | R57 | Facades: one place per owner, Goravel paths, no `app/` folder in the generated application | 21 | core, tooling |
 | R58 | API console: core's built-in developer page; the no-kit behaviour (amends R56) | 18 | core, tooling, defender, tenancy |
 | R59 | Step-14 clarifications from #179: C-2 view accessors, invitations, no-subject `Allows`, test sign-in, `config/core.go`, browser sign-in; R59.7 defender questions (invited accounts, support actor, System actor, invite availability); R59.8 tenancy questions (optional security requirements, System-created seed tenant, realm in `authz`, no actor substitution in read sources); R59.9 personal state only for `User` actors, none for support sessions; R59.10 core puts System in every Artisan command's context, modules never construct System | 14 | core, tooling, defender, tenancy |
+| R60 | Step-15 clarifications from #185: `Single(ctx)`, `Stores.Locate`, closed L1 peers, `DetachAccountForeignKeys`, `database` peers, tenant logo, store check, `migrate:scoped` without `Enter`, `WorkspaceTenants`, bench `TenantPackages`, `TENANT_*` files | 15 | core, tooling, tenancy, native, ui-react |
 
 ---
 
@@ -264,7 +265,7 @@ type Store struct {
 }
 
 type Stores interface {
-	Store(ctx context.Context, id scope.TenantID) (Store, error)
+	Locate(ctx context.Context, id scope.TenantID) (Store, error) // R60.2, R60.8
 }
 
 type Tenant struct {
@@ -274,7 +275,7 @@ type Tenant struct {
 }
 
 type Tenants interface {
-	Single() (scope.TenantID, bool)
+	Single(ctx context.Context) (id scope.TenantID, single bool, err error) // R60.1
 	Find(ctx context.Context, ids ...scope.TenantID) (map[scope.TenantID]Tenant, error)
 	After(ctx context.Context, after scope.TenantID, limit int) ([]scope.TenantID, error)
 	Resolve(ctx context.Context, req security.Request) (scope.TenantID, error)
@@ -285,8 +286,8 @@ type Tenants interface {
 ```
 
 - `Enter` is added to target §4.2 because the operation lock that today's `TenantOperations.EnterTenant` takes (moves, restores and purges take it exclusively) must be held by every unit of tenant work, and the pipeline, console commands and later jobs need one way to get it. It is the only way core puts a non-zero tenant into scope outside tests (`scope.WithTenant` stays for providers and fakes). `contracts/tenancy` imports `contracts/security` for `security.Request`: new approved L1 peer `contracts/tenancy → contracts/security` (and `contracts/units → contracts/security`) in `layers.yaml`.
-- Contract: `Resolve` returns 0 for an installation host, a tenant id for a tenant host, `NotFound` for an unknown host; `Enter(0)` → `Invalid`; unknown → `NotFound`; suspended or outside its licence → `Forbidden`; moving or restoring → `Unavailable`; `Store` for a tenant not entered may return `Unavailable`. `After(0, n)` starts the walk; ids ascend; no gaps or repeats; `limit` 1…1000 else `Invalid`. `Single()` is stable for the process.
-- **Core default** (R38): `Single()` = (`core.tenant.id` from config, default 1, true); `Find` returns that one tenant (`Name` = `app.name`, `Active` true); `After` walks that one id; `Resolve` returns it for every host; `Enter` checks the id and sets scope (no lock: one process, one store); `Store` = the default connection, no prefix.
+- Contract: `Resolve` returns 0 for an installation host, a tenant id for a tenant host, `NotFound` for an unknown host; `Enter(0)` → `Invalid`; unknown → `NotFound`; suspended or outside its licence → `Forbidden`; moving or restoring → `Unavailable`; `Locate` answers outside `Enter` as R60.8 rules. `After(0, n)` starts the walk; ids ascend; no gaps or repeats; `limit` 1…1000 else `Invalid`. `Single` as R60.1.
+- **Core default** (R38): `Single` = (`core.tenant.id` from config, default 1, true, nil); `Find` returns that one tenant (`Name` = `app.name`, `Active` true); `After` walks that one id; `Resolve` returns it for every host; `Enter` checks the id and sets scope (no lock: one process, one store); `Locate` = the default connection, no prefix.
 - Deleted (moved to tenancy or removed): `TenantDatabaseProvider` and binding `tenancy.database`, `TenantDatabase`, `TenantOperations` and `tenancy.operations`, `TenantPages`, `TenantDirectory`, `TenantIdentities`, `TenantLicensing`, `TenantURLs`, `PlatformSiteTenants`, `TenantSnapshots`, `TenantRestores` and their value types, `TenantTableDefinition`, `TenantColumnType`, `TenantMigration`, `RetainedTableInspector` and its request/result types, `ErrTenantUnavailable` (→ `errs` kinds above), `ErrRestoreBusy`, `ErrRestoreTargetMissing`. `WorkspaceTenants` stays until step 20 (R49).
 
 Suites (`contracts/tenancy/contracttest`): `Stores` (two tenants → different stores or the same store with isolation proved by a write in one and a read in the other through `database.Scoped`); `Tenants` (every case above, plus: a tenant moved while entered blocks the move until `release`). Tenancy and the core default both run them; the default runs a reduced fixture with one tenant.
@@ -338,19 +339,19 @@ type Page struct{ After string; Limit int }
 func Keyset[T any](q orm.Query, order []string, p Page, scan func(*T) string) iter.Seq2[T, error]
 ```
 
-- `Scoped` = today's `facades.TenantDB` body: detached context, request memo key `core.scoped_db`, store from `tenancy.stores` (the default when unbound), connection check. No tenant in scope → `errs.Forbidden` `core.scope.tenant_required`. Store tenant mismatch → `errs.Internal` `core.database.store_mismatch`. `Scoped` takes no lock: callers are inside `Tenants.Enter` (pipeline, console, providers' own work).
+- `Scoped` = today's `facades.TenantDB` body: detached context, request memo key `core.scoped_db`, store from `tenancy.stores` (the default when unbound), store check (R60.7). No tenant in scope → `errs.Forbidden` `core.scope.tenant_required`. An invalid store → `errs.Internal` `core.database.store_mismatch` (exact check: R60.7). `Scoped` takes no lock: callers are inside `Tenants.Enter` (pipeline, console, providers' own work).
 - `Transaction` drops the `ctx` parameter of target §6.1: the handle already holds its context, and a second one could disagree.
 - `Create`/`Save` of another tenant's row → `errs.Forbidden` `core.database.tenant_mismatch` (replaces `ErrTenantMismatch`).
 - `Tx` satisfies the old `contracts.TenantTransaction` (`Create(entity any) error`) structurally, so `contracts/jobs.go` and `contracts/numbering.go` keep compiling until steps 8/9 delete that interface. No adapter.
 - `UnitFilter`: `Where` → `all` → `q` unchanged; units → `q.Where("unit IN ?", units)`; no unit and not all → `q.Where("1 = 0")`. Unqualified column; a join uses `Permissions.Where` itself. Open mode → unchanged.
 - `Keyset`: strict `>` on the order columns, `Limit` 1…1000 (default 100), stops at the first error.
 
-Deleted: `facades.TenantDB`, `database.TenantDB`, `NewTenantDB`, `TenantColumn`, `TenantOwned`, `ErrTenantMismatch`, `LandlordPool`, `DetachAccountForeignKeys` (to tenancy), the `tenantProvider`/`namedOrm` seams. Tests: today's `facades/tenant_test.go` and `database` owned-row tests keep their assertions on the new names; plus `Scoped` with the core default and with the tenancy fake; `UnitFilter` three cases; `Keyset` no gaps or repeats over 2 501 rows with `Limit` 1000.
+Deleted: `facades.TenantDB`, `database.TenantDB`, `NewTenantDB`, `TenantColumn`, `TenantOwned`, `ErrTenantMismatch`, `LandlordPool`, `DetachAccountForeignKeys` (tenancy keeps its own copy; core an internal one until step 20, R60.4), the `tenantProvider`/`namedOrm` seams. Tests: today's `facades/tenant_test.go` and `database` owned-row tests keep their assertions on the new names; plus `Scoped` with the core default and with the tenancy fake; `UnitFilter` three cases; `Keyset` no gaps or repeats over 2 501 rows with `Limit` 1000.
 
 ## R48 — Scoped migrations: core owns the runner (step 15)
 
 - Core command `migrate:scoped` (in `console.Commands`, allowed in production) and function `database.MigrateScoped(ctx context.Context, app foundation.Application, store tenancy.Store) error`.
-- The runner applies `database.ScopedMigrations` in module order to one store, recording each signature in that store's table **`core_scoped_migrations`** (`signature varchar(255) primary key`, `applied_at timestamp`), created by the runner if absent. `migrate:scoped` walks every tenant (`After` + `Store`), de-duplicates stores by `(Connection, Prefix)`, and runs each store once; with the core default that is the default connection.
+- The runner applies `database.ScopedMigrations` in module order to one store, recording each signature in that store's table **`core_scoped_migrations`** (`signature varchar(255) primary key`, `applied_at timestamp`), created by the runner if absent. `migrate:scoped` walks every tenant (`After` + `Locate`, without `Enter`, R60.8), de-duplicates stores by `(Connection, Prefix)`, and runs each store once; with the core default that is the default connection.
 - `modules:apply` runs it after installation migrations. Tenancy calls `MigrateScoped` for a new store before using it (creation, transfer target, restore target).
 - **Existing stores.** No copy from tenancy's `tenant_migrations`: a `ScopedMigration.Up` must be re-runnable (its documented contract), so the first run records every signature. Tenancy drops `tenant_migrations` in a scoped migration of its own, ordered last, and reads `core_scoped_migrations` for retained signatures (one `SELECT`, allowed by C-6 for a package reading a core table).
 - `core_scoped_migrations` is listed in core's manifest `storage.scoped`; tenancy's transfer, snapshot and restore carry it like any scoped table.
@@ -366,7 +367,7 @@ Tests (core): two stores, three tenants (two share a store) → each store migra
 | `support/qr` | defender | 14 |
 | `http/featuretest` sign-in helpers | defender `testing` | 14 |
 | `PermissionBatch`, `contracts.AllowsEach(users…)`, `TenantTransactionPermissionChecker` | deleted; a consumer that needs many accounts per call declares its own port (rule 4, "consumer owns the interface") | 14 |
-| Licensing tiers, platform site, snapshots, restores, URLs, directory, identities, module purges, retained tables, `LandlordPool`, `DetachAccountForeignKeys`, `TENANT_*` env, tenant e2e specs, `featuretest` tenant flows | tenancy | 15 |
+| Licensing tiers, platform site, snapshots, restores, URLs, directory, identities, module purges, retained tables, `LandlordPool`, `DetachAccountForeignKeys` (R60.4), `TENANT_*` env and tenant browser fixtures (exact files: R60.11), tenant e2e specs, `featuretest` tenant flows | tenancy | 15 |
 | `WorkspaceActors` (`workspace.actors`), `WorkspaceTenants` (`workspace.tenants`) | **stay** until step 20; they are shell contracts, not security ports. `IsNeutralBinding` is deleted in 14 | 20 |
 | `contracts.TenantTransaction`, `Outbox` | stay until step 8 (R47) | 8 |
 | `contracts.Entitlements` read by `authz.Allows` | stays until step 17 (R51) | 17 |
@@ -505,7 +506,7 @@ Rule (every step): a companion whose `core` range changes to a new core minor is
 | v0.9.0 (14, 15) | core | v0.9.0 | R37–R49, R53 |
 | | defender | v0.6.0 | four providers (R49); catalogue SQL (R42); accounts and owner (R43); whole-tenant `Permissions` (R44); takes the access contracts, `support/qr`, sign-in test helpers; repositories use `database.Scoped`/`Owned`; removes its `gates` ability registration and legacy aliases; runs the four security suites |
 | | tenancy | v0.6.0 | `tenancy.stores`, `tenancy.tenants` (R45) and its suites; deletes `Domains` middleware (R40); owner invitation (R43); takes the tenancy contracts (R49); scoped migrations through core (R48); calls `authz.SyncCatalogues` for each new tenant (R42) |
-| | native | v0.5.0 | single-tenant mode from `Tenants.Single()`; `syncproof` uses `security.Permissions` and `database.Scoped` |
+| | native | v0.5.0 | single-tenant mode from `Tenants.Single(ctx)` (R60.1); `syncproof` uses `security.Permissions` and `database.Scoped` |
 | | ui-react | v0.3.0 | Go fixtures use the security fake and `security.Permissions`; `core` range `^0.9.0` |
 | v0.10.0 (17) | core | v0.10.0 | R50–R52, R53 |
 | | defender | v0.7.0 | `audit.Recorder`, `notify.Notifier`, Goravel mail, `settings.*(ctx, facades.Settings(), key)`; search provider unchanged |
@@ -1267,3 +1268,172 @@ Tests:
 - core `http`: open mode still yields `{Kind: System}` (R41 tests unchanged, now through `system.Actor()`).
 - archtest: D-11 and P-11 fixtures — a `scope.Actor{Kind: scope.System}` literal, `scope.WithActor(ctx, scope.Actor{Kind: scope.System})` and `k := scope.System` in non-test code → reported; the same under `testing/`, in `_test.go`, and `a.Kind == scope.System` / `case scope.System:` → pass; a module file calling `console.Artisan` → reported. Core itself and tenancy, defender, native are green.
 - tenancy: `tenant:create` run through Artisan in the R59.8.1 fixture app (core plus tenancy, open mode) and with fakeauth bound (deny by default, no grant held by anyone), **without** `--owner-email` → exit 0, tenant and domain created, no membership row, owner invitation as R59.8.2 (recorded with fakeauth; "no invitation sent" with accounts unbound); with `--owner-email` and accounts unbound → non-zero, `tenancy.accounts.unbound`, no tenant row; the create use case and repository with a context that has no System actor and `OwnerID 0` → `ErrInvalid` (the marker is gone); `grep` for `WithCommand`/`SystemWork` in tenancy finds nothing.
+
+## R60 — step 15 clarifications (from #185)
+
+Questions raised by the step-15 implementation (gorazana/core#185). Each sub-ruling is narrow; everything not named here stays as R37–R49, R53–R55 and R59 say. Owner rules applied: no legacy names or aliases, the old shape deleted in the same step, final names now. Numbering: this R60 is ADR-23's; ADR-24's R60 (release grouping) is unrelated. Other documents cite these rulings as "ADR-23 R60.n".
+
+### R60.1 `Tenants.Single` takes a context and can fail (amends R45, R54, target §4.2, ADR-24 R82; C-2 unchanged)
+
+**Problem.** R45's `Single() (scope.TenantID, bool)` takes no `context.Context` and has two results, so C-2 reports it (a pure accessor has one result). Tenancy's single-mode answer is not data already in hand: it is the deployment mode plus the persisted selection of the one organisation (a storage file written when that tenant is provisioned). It is I/O, it can be absent (a server started before `tenant:create`), and it can fail.
+
+**Decision.** The shape changes; C-2 does not. A two-result pure accessor is rejected for the reason of R59.1 (it would let an I/O method skip its context and its error), and R59.1's view rule does not apply because `Tenants` has context-taking methods.
+
+```go
+type Tenants interface {
+	// Single reports whether the application runs exactly one tenant and,
+	// when it does, which one. single is fixed for the process; id is 0
+	// whenever single is false or err is not nil.
+	Single(ctx context.Context) (id scope.TenantID, single bool, err error)
+	Find(ctx context.Context, ids ...scope.TenantID) (map[scope.TenantID]Tenant, error)
+	After(ctx context.Context, after scope.TenantID, limit int) ([]scope.TenantID, error)
+	Resolve(ctx context.Context, req security.Request) (scope.TenantID, error)
+	Enter(ctx context.Context, id scope.TenantID) (scoped context.Context, release func(), err error)
+}
+```
+
+| Situation | Result |
+|---|---|
+| several tenants possible (tenancy multi mode) | `(0, false, nil)` |
+| one tenant, provisioned | `(id, true, nil)`, `id != 0`; `Find(ctx, id)` contains it; `After(ctx, 0, 1000)` is `[id]` |
+| one tenant, not provisioned yet, or its selection cannot be read | `(0, true, err)`, kind `Unavailable` (tenancy's code `tenancy.single.unavailable`) |
+
+- `single` never changes within a process. Once a call returned `(id, true, nil)`, every later call in that process returns exactly that. No error kind other than `Unavailable`. `Single` needs no tenant in scope and takes no lock.
+- **Core default** (R45): `(core.tenant.id, true, nil)`, always.
+- **Callers.** `http` `host_tenant` (R60.6): an error or `single == true` → no prop. ADR-24 R82: `--tenant` may be omitted only when `Single` returns `(id, true, nil)`; the command then enters `id`; an error fails the command with that error. Native: single-tenant mode when `single` is true; an error fails the operation that asked; it is never read as "multi".
+
+Tests: `contracts/tenancy/contracttest.Tenants` case "Single is stable": three calls return equal triples with `err == nil`; reduced fixture → `(ids[0], true, nil)`; full fixture (tenancy in multi mode) → `(0, false, nil)`. Tenancy's own tests: single mode before provisioning → `Unavailable`; after provisioning → the id, then stable. Archtest `TestCore`: no C-2 finding on `tenancy.Tenants`; the C-2 rule and its fixtures do not change; no `allow.yaml` entry.
+
+### R60.2 `Stores.Store` is renamed `Stores.Locate` (amends R45, R47, R48; E-2 unchanged)
+
+**Decision.** Rename. E-2 compares method names on purpose (its own fixture reports a one-method `Get()`), and a one-method port whose only method shares a name with Goravel's `filesystem.File.Store` is what a reader confuses. The final shape:
+
+```go
+type Stores interface {
+	// Locate returns where the scoped rows of tenant id live (R60.7, R60.8).
+	Locate(ctx context.Context, id scope.TenantID) (Store, error)
+}
+```
+
+- `Locate` is a method of none of the nine facility contracts E-2 loads from Goravel v1.18.0. The value type `tenancy.Store`, its fields and the binding `tenancy.stores` keep their names.
+- Renamed with it, in the same step: `database.SingleStore.Store` → `Locate`, the fake, `contracttest` (`StoresFixture` keeps its methods), every caller (`database.Scoped`, `migrate:scoped`). The v0.9.0 manual diagnostic for `TenantDatabaseProvider` names `tenancy.Stores.Locate`.
+
+Tests: `TestCore` reports no E-2 finding on `tenancy.Stores`; the E-2 rule and its tests do not change; no `allow.yaml` entry.
+
+### R60.3 A-3 accepts exactly the two ruled L1 peers (confirms a011f00 with a closed list; amends `architecture-tests.md` A-3)
+
+**Decision.** Confirmed: an L1 package may import another L1 package only along a peer listed in `layers.yaml`; A-3 then reports nothing for that import (a011f00's `abfPeerAllowed` check). Two restrictions:
+
+1. The L1 peer list is **closed**: exactly `contracts/tenancy → contracts/security` and `contracts/units → contracts/security` (R45). Another L1 peer needs a D3 ruling that changes this list and the test below.
+2. An imported L1 peer itself imports only L0 and the standard library (one level, no chain). `contracts/security` satisfies this.
+
+`contracts/api.go`'s import of `contracts/security` stays the expiring `allow.yaml` exception until step 21; the root `contracts` package gets no peer entry. The `contracts/access.go` exception expired in step 14.
+
+A-3 reads: "L1 imports only L0 and the standard library, plus two permanent L1 peers listed in `layers.yaml`: `contracts/tenancy → contracts/security` and `contracts/units → contracts/security` (ADR-23 R45, R60.3); an imported L1 peer imports only L0. No Goravel type in a port signature. One expiring `allow.yaml` exception: `contracts/api.go` (step 21) imports `contracts/security` for `security.Permission` (ADR-22 R31.2)."
+
+Tests (`testing/archtest`): `TestPortPeersAreApprovedOnlyByLayers` stays; new `TestL1PeersAreTheRuledPairs`: the `layers.yaml` peers whose source is L1 equal exactly the two pairs; fixture `contracts/units` importing `contracts/tenancy` with a `layers.yaml` entry added → A-3 reported (not in the closed list); fixture `contracts/security` importing `contracts/units` → A-3 reported.
+
+### R60.4 `DetachAccountForeignKeys` leaves core's API in step 15; core keeps an internal copy until step 20 (amends R47, R49, migration-plan row 15)
+
+**Decision.**
+
+1. `database.DetachAccountForeignKeys` is deleted from core's public API in step 15 (G-1 snapshot; v0.9.0 manual diagnostic "moved: a package keeps its own copy").
+2. Core's two remaining callers use an unexported copy: package `github.com/gorazana/core/workspace/internal/accountkeys`, `func Detach(s schema.Schema, table string) error`, the same body. Its callers are the installation migration `20261130000100_detach_workspace_accounts` and the scoped migration `20261130000200_detach_member_workspace_accounts` (which R48's first run executes again on every store, so it must keep working). `database/account_foreign_keys_test.go` and `account_foreign_keys_postgres_test.go` move with it. The package is deleted with `workspace/` in step 20.
+3. Tenancy (v0.6.0 companion) keeps its own copy for `20261130000000_detach_landlord_accounts` in an internal package of its own, with the SQLite and Postgres tests. Defender has no caller and adds none.
+4. Archtest baselines: the 36 records of `database/account_foreign_keys.go` (C-6 9, D-4 2, H-4 25) are re-keyed to the new path in the same commit, same rule, same count, removal step 20. Re-keying a moved record is not adding one; the PR body lists each with its old and new path. No other baseline record changes.
+5. No `layers.yaml` change: the `workspace` prefix is L3 and the package imports only the standard library and Goravel's schema contract.
+
+Rejected: keeping it public in `database` until step 20 (a shape R47 deletes would stay public for three releases, and tenancy would import it and break again in step 20).
+
+Tests: the moved tests pass at the new path; the `database` API snapshot has no `DetachAccountForeignKeys`; no core non-test file outside `workspace/` imports `accountkeys`; tenancy runs its copy's tests.
+
+### R60.5 `database → requestcontext, requestmemo` (confirmed; amends the A-1 peer list)
+
+**Decision.** Confirmed as the only L3 peers step 15 adds for `database` (R47: `Scoped` detaches the context and memoises the store per request). Conditions, checked by archtest: `requestcontext` imports only the standard library and Goravel's `contracts/http`; `requestmemo` imports only the standard library and `kernel/*`; neither imports `database` or any other L3–L5 package. Rejected: moving them to L0 (`requestcontext` needs a Goravel type, A-2); a second detach in `database` (two RACE-01 implementations).
+
+Tests: `TestCore` has no A-1 finding for `database → requestcontext|requestmemo`; fixture `requestmemo` importing `database` → A-1 and A-5 reported.
+
+### R60.6 The tenant logo: not in `Tenants`; it returns with step 20's brand settings
+
+**Decision.**
+
+- `tenancy.Tenant` stays `{ID, Name, Active}`. No tenancy port carries a logo or any branding reference: how a host looks is presentation, not tenancy.
+- **v0.9.0 and v0.10.0.** `http.HostTenantView` is ``struct{ Name string `json:"name"` }``; `LogoURL` and JSON `logoUrl` are deleted (G-2 Breaking entry; the generated TypeScript type follows). `hostTenant(ctx)`: tenant 0 → none; `Single(ctx)` error or `single == true` → none; `Find` error or empty name → none; else `{Name}`. ui-react v0.3.0 deletes `logoUrl` from its type, `TopBar` and their tests.
+- **Step 17 adds nothing for logos.** A core-declared setting written by tenancy would need tenancy's actor to hold a core permission (R50 `Set` checks), and core cannot read a `tenancy.*` key (B-2).
+- **Step 20.** The logo becomes part of the brand settings `ui.brand.*` (target §8, `ui.theme`) that the shells read; step 20's ruling names the key and the one-time copy of tenancy's stored logo reference. Until then tenancy keeps its logo upload, storage, `/tenant-logo` route and profile page unchanged, so no stored logo is lost.
+- CHANGELOG (Breaking) and `docs/guide/upgrade-v0.9.0.md`: "Tenant logos are not shown in the shell top bar and on branded public pages until the shell release (step 20). Stored logos are kept."
+
+Tests (core `http`, tenancy fake): a tenant host with `single == false` → `host_tenant` is `{"name": …}` with no other key; `single == true` → no prop; `Single` error → no prop and the page answers 200; installation host → no prop.
+
+### R60.7 Store validity: what "store mismatch" means
+
+**Decision.** One unexported check in `database`, `checkStore(app foundation.Application, s tenancy.Store) error`, used by `Scoped` (after `Locate`) and by `MigrateScoped` (before it opens anything). In this order, each failure is a mismatch:
+
+1. `s.Connection == ""`;
+2. the configuration value `database.connections.<Connection>` is not a map (the connection is not registered; R45 says it is registered when returned). This is read from configuration; an unregistered connection is never opened;
+3. the configured prefix of that connection (`database.connections.<Connection>.prefix`, `""` when absent) differs from `s.Prefix`, compared exactly (case-sensitive, no trimming).
+
+Error: `errs.New(errs.Internal, "core.database.store_mismatch", "core.errors.internal")` with `Params` `connection` and `prefix` (the returned values) and, in `Scoped`, `tenant` (decimal id). The same kind in both callers: #185's `Invalid` in `MigrateScoped` becomes `Internal`, because one code has one kind and the cause is always the store owner's answer. No DSN or credential is ever in the error. An error from `Locate` itself is returned unchanged, with its own kind.
+
+Tests (core `database`): empty connection; unregistered name, and the open seam is not called; prefix `"t_"` returned for a connection configured without prefix; equal values → no error; `MigrateScoped` with each bad store → same code and kind, no table created; `Locate` returning `Unavailable` → `Scoped` returns `Unavailable`.
+
+### R60.8 `migrate:scoped` locates stores without entering tenants (amends R45's contract and R48)
+
+**Decision.** Allowed, and required: the walk must **not** call `Enter`. `Enter`'s shared lock guards a tenant's data work; a scoped migration is store work. Entering would refuse suspended tenants (`Forbidden`), so their stores would miss migrations and break on reactivation, and it would hold one lock per tenant of a store for the whole migration of that store.
+
+R45's sentence "`Store` for a tenant not entered may return `Unavailable`" is replaced by:
+
+- `Locate` answers outside `Enter`, for every existing tenant (active, suspended or outside its licence), with its current store. Unknown tenant → `NotFound`.
+- While the tenant is moving or restoring (its exclusive operation lock is held or it is marked busy) → `Unavailable`; `Locate` never returns a source or target store in the middle of such an operation. A store that cannot be reached → `Unavailable`.
+
+`migrate:scoped` (and the same step of `modules:apply`), in installation scope as System (R59.10):
+
+1. For each id from `After` in pages of 100: `Locate(ctx, id)`. Success → group by `(Connection, Prefix)`. `NotFound` → ignored (deleted after `After`). `Unavailable` → the tenant is recorded as skipped. Any other error → recorded as failed.
+2. Each distinct store is migrated once (R48), after `checkStore` (R60.7).
+3. Exit 0 only when nothing was skipped or failed. Otherwise non-zero; skipped tenants are listed with `core.database.scoped_migration_skipped` ("busy; run again after the operation"), failures as R48.
+
+Skipping is safe because tenancy migrates the target store of a transfer or restore itself before using it (R48); a later run completes the set.
+
+Tests: `contracts/tenancy/contracttest.Stores` new case "Locate does not need Enter": for each fixture tenant, `Locate` with an installation-scope context equals the answer inside `Enter`. A full fixture gains `Suspend(t, id)` and `Busy(t, id) (done func())` (as `TenantsFixture`): suspended → the same store; busy → `Unavailable`, after `done` → the store again. The reduced fixture runs the first case only. Core: a stores fake where tenants 1 and 3 share a store and tenant 2 is `Unavailable` → that store migrated once, exit non-zero naming tenant 2 with the skipped code; a tenant `NotFound` between `After` and `Locate` → ignored, exit 0.
+
+### R60.9 `WorkspaceTenants` stays until step 20 (fixes migration-plan row 15)
+
+R45 and R49 are right; migration-plan row 15 was not updated. Row 15 no longer lists `WorkspaceTenants`; row 20's deletion of `contracts/workspace.go` names `WorkspaceActors` and `WorkspaceTenants` (same PR as this ruling). #185 keeps it: no code change. The bench stand-in `standins.WorkspaceTenants` added in #185 is accepted and is deleted with the contract in step 20.
+
+### R60.10 The bench's `TenantPackages` is deleted (withdraws that field of ADR-22 R29.1)
+
+**Decision.** Confirmed; it is not restored and nothing replaces it. R29.1 made `TenantPackages` select the routes that receive the tenant stand-in's fixed scope. R37 deletes that stand-in, and with core's defaults (R38, R45) the `core.tenant` stage enters `core.tenant.id` (default 1, equal to `standins.TenantID`) for every host, so every route of every package already runs in tenant scope; there is nothing to select.
+
+- `standins.Config` is `{Capabilities []string; Packages []string}`; generated call `standins.Module(standins.Config{Capabilities: []string{…}, Packages: []string{…}})` with sorted literals; `RegisterStandins(source, capabilities, packages)`; `Validate` as R29.1 without the subset check; `testbench:migrate` is deleted (`modules:apply` runs `migrate:scoped`, R48). The rest of R29.1 (grants from `Packages`, no file read) stands.
+- An existing bench's three-field descriptor is refused by `internal/apppackages` with "bootstrap/modules.go testbench descriptor uses the removed TenantPackages field (ADR-23 R60.10); recreate the bench", and nothing is written. Benches are disposable marked fixtures: no upgrade rule.
+- The bench never sets `core.tenant.id`.
+
+Tests: R29.1's tests minus the `TenantPackages` cases (deleted); a route of every bench package is in tenant scope `standins.TenantID` on any host; the old descriptor → that error, the application byte-for-byte unchanged; no file under `.github/scripts` or `internal/apppackages` names `TenantPackages`.
+
+### R60.11 `TENANT_*` settings and tenant browser fixtures: what leaves in step 15, what waits
+
+**Decision, by file** (core repository, non-test files).
+
+Leave core in step 15:
+
+| File | Change |
+|---|---|
+| `stubs/.env.example` | tenancy block deleted (done in #185); tenancy's README documents its variables |
+| `http/featuretest/browser.go` | `TENANT_LOCK_DIRECTORY`, `TENANT_DATABASE_DIRECTORY`, `TENANT_SHARED_CONNECTION`, `TENANT_LANDLORD_DOMAINS` deleted (done); tenancy's `testing/browsertest.Configure` sets what tenancy needs |
+| `stubs/scripts/smoke-container.sh` | `-e TENANT_LANDLORD_DOMAINS=…` deleted: the smoke runs a generated application without tenancy, where core resolves every host |
+| `stubs/config/filesystems.go.stub` | `TENANT_LOGO_DISK` removed from the comment's list of disk variables |
+| `database/pool.go` | comment "`TENANT_DB_*`" reworded to "tenancy's pool settings"; `PoolSetting` stays (shared helper) |
+
+Stay until the step that deletes the whole file (no move, no new entry added):
+
+| File | Until | Why |
+|---|---|---|
+| `console/starter_init.go`; `console/moduletools/setup/wizard.go`, `plan.go`, `init.go`, `README.md` (single-mode `TENANT_ORGANISATION_MODE`, `TENANT_LANDLORD_DOMAINS`, `TENANT_DEFAULT_*`) | step 23 | deleted with `starter:init` and `setup` (migration-plan row 23); moving them now needs a setup extension point that step 23's engine replaces, a second shape |
+| `stubs/bootstrap/module_description.go.stub` (the four `TENANT_*` isolation variables) | step 23 | they keep `module:describe` off real tenant storage; deleting them before the engine replaces the description child removes that safety |
+| `stubs/tests/e2e/fixtures.ts` (`TENANT_HOST`, `TENANT_URL`), `stubs/tests/e2e/audit/crawl.spec.ts` (`TENANT_URL`) | step 18 | realm hosts of the provider-neutral harness (R59.6 §2), not tenancy configuration; no core stub spec drives a tenancy page; the front-end stubs leave core in step 18 (R56) |
+
+Not tenancy configuration, unchanged: `APP_TENANT_LABEL`, `APP_TENANT_LABEL_PLURAL` (defaults of core's tenant-label settings) and `internal/apppackages/testdata/manifests/tenancy.json` (test data).
+
+**Correction to #185.** `featuretest.BrowserTenantHost` (`"acme.example.test"`) and `featuretest.BrowserOwnerEmail` (`"owner@example.test"`) are restored unchanged in `http/featuretest`. R59.6 §3–4 and R59.8.2 name them: they identify the synthetic tenant that tenancy's seed creates and defender's seed accepts, without either companion importing the other's test support. They hold no credential (R59.4 holds). Tenancy's `browsertest.Configure` owns tenancy's values; a tenancy browser test asserts that a run writes nothing outside the fixture's temporary root.
+
+Tests (core): new archtest `TestTenancyEnvironmentNamesOnlyInListedFiles`: `\bTENANT_[A-Z0-9_]+` in non-test files outside `docs/` and `testdata/` matches only in the files of the "stay" table (each step that deletes a file deletes its entry); `http/featuretest`: `BrowserTenantHost` equals the default of `TENANT_HOST` in `stubs/tests/e2e/fixtures.ts` (the test reads the file; deleted in step 18).

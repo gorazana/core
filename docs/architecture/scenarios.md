@@ -155,7 +155,7 @@ Result: fails. What exists is a headless proof of one slice.
 4. Online, `sync.push` posts envelopes to the server. The server inserts them with `Publish` using the envelope id as idempotency key, so a repeated push is harmless.
 5. Server listeners (reports, notifications) run as for any event. A server-side `sync.apply` listener writes the visit through `data.Target "visits.visits"` in `Upsert` mode. Conflicts are an `errs.Conflict` from the target; the sync package's policy decides.
 6. Server → device uses the same log in the other direction: the device pulls envelopes after its last `Sequence`.
-7. Tenant: `tenancy.Tenants.Single()`.
+7. Tenant: `tenancy.Tenants.Single(ctx)` (ADR-23 R60.1).
 8. Files travel as ordinary attachments once the files package supports a device disk.
 
 Result: works without any device-specific mechanism in core. Core supplies the event log, delivery state, upsert targets and target capabilities; the sync protocol and conflict policy live in a package.
