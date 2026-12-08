@@ -26,7 +26,7 @@ C3's consumer follow-up uses the
 application-bound module and UI registries, finalized named routes and selected
 `ui.RouteKeys` contributions; it no longer reads `module.UIInputs`. The copied
 installer inputs and immutable UI selection use checkpoint
-`d45370263ce1ef21410b87f2e995e2e7fa8e1494` (see the parent fixture README).
+`acefdff6838c9c26c676699be73ae50d5121ff8e` (see the parent fixture README).
 At that checkpoint `kit/contract/catalog.go` (`BuildID` `0.3.0`) and
 `fixture/module.go` (core defines the Gate ability of each declared permission)
 are byte-identical copies of `contract/catalog.go` and

@@ -129,7 +129,7 @@ exact API change.
   on it; if the purge fails the removal stays done and the error names the
   `module:purge` command that finishes it.
 - The React kit selection is ui-react `0.3.0` (step-14 checkpoint
-  `d45370263ce1ef21410b87f2e995e2e7fa8e1494`, Core `^0.9.0`). Its client
+  `acefdff6838c9c26c676699be73ae50d5121ff8e`, Core `^0.9.0`). Its client
   contract changed, so a UI lock that records a v0.8.x kit commit (`aa7bc52`,
   `1458b03`) is no longer accepted; run `gorazana ui use react` again.
 

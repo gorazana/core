@@ -132,17 +132,17 @@ jobs:
       matrix:
         include:
           - package: defender
-            sha: bfd82f81753405f22d63dd6dc2642785d18f24e9
-            version: v0.5.1-0.20261207075210-bfd82f817534
+            sha: dbfca843eebc5554aef7ee737e4defb86b09f4dc
+            version: v0.5.1-0.20261208200908-dbfca843eebc
           - package: tenancy
-            sha: 8c21583814c2e4a4b975c3aca433211517743d9e
-            version: v0.5.1-0.20261207074746-8c21583814c2
+            sha: 773b57c372104d69b0664603398f71c8029f5061
+            version: v0.5.1-0.20261208200749-773b57c37210
           - package: native
-            sha: d6648d3338c600523cb8af2a6eda04d950503d56
-            version: v0.4.1-0.20261207074849-d6648d3338c6
+            sha: 50341fcbef5a95759332c5f5d5ed93d0663f57e0
+            version: v0.4.1-0.20261208200848-50341fcbef5a
           - package: ui-react
-            sha: d45370263ce1ef21410b87f2e995e2e7fa8e1494
-            version: v0.2.2-0.20261207075022-d45370263ce1
+            sha: acefdff6838c9c26c676699be73ae50d5121ff8e
+            version: v0.2.2-0.20261208201201-acefdff6838c
     env:
       # All Step-5 companion repositories are public; use the standard Go
       # module proxy for canonical revision resolution, with direct fallback.
@@ -243,7 +243,7 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: gorazana/tenancy
-          ref: 8c21583814c2e4a4b975c3aca433211517743d9e
+          ref: 773b57c372104d69b0664603398f71c8029f5061
           token: ${{ env.GH_TOKEN || github.token }}
           path: .proof-sources/tenancy
           persist-credentials: false
@@ -252,7 +252,7 @@ jobs:
         working-directory: .proof-sources/tenancy
         run: |
           set -o pipefail
-          test "$(git rev-parse HEAD)" = 8c21583814c2e4a4b975c3aca433211517743d9e
+          test "$(git rev-parse HEAD)" = 773b57c372104d69b0664603398f71c8029f5061
           cp go.mod "$RUNNER_TEMP/tenancy-cohort.mod"
           cp go.sum "$RUNNER_TEMP/tenancy-cohort.sum"
           go mod edit -modfile="$RUNNER_TEMP/tenancy-cohort.mod" -replace="github.com/gorazana/core=$GITHUB_WORKSPACE"
@@ -377,7 +377,7 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: gorazana/defender
-          ref: bfd82f81753405f22d63dd6dc2642785d18f24e9
+          ref: dbfca843eebc5554aef7ee737e4defb86b09f4dc
           token: ${{ env.GH_TOKEN || github.token }}
           path: .proof-sources/defender
           persist-credentials: false
@@ -386,7 +386,7 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: gorazana/tenancy
-          ref: 8c21583814c2e4a4b975c3aca433211517743d9e
+          ref: 773b57c372104d69b0664603398f71c8029f5061
           token: ${{ env.GH_TOKEN || github.token }}
           path: .proof-sources/tenancy
           persist-credentials: false
