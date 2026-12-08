@@ -32,6 +32,7 @@ Lanes: **core** (core repository, all `contracts/*`, `authz`, `database`, `http`
 | R58 | API console: core's built-in developer page; the no-kit behaviour (amends R56) | 18 | core, tooling, defender, tenancy |
 | R59 | Step-14 clarifications from #179: C-2 view accessors, invitations, no-subject `Allows`, test sign-in, `config/core.go`, browser sign-in; R59.7 defender questions (invited accounts, support actor, System actor, invite availability); R59.8 tenancy questions (optional security requirements, System-created seed tenant, realm in `authz`, no actor substitution in read sources); R59.9 personal state only for `User` actors, none for support sessions; R59.10 core puts System in every Artisan command's context, modules never construct System | 14 | core, tooling, defender, tenancy |
 | R60 | Step-15 clarifications from #185: `Single(ctx)`, `Stores.Locate`, closed L1 peers, `DetachAccountForeignKeys`, `database` peers, tenant logo, store check, `migrate:scoped` without `Enter`, `WorkspaceTenants`, bench `TenantPackages`, `TENANT_*` files | 15 | core, tooling, tenancy, native, ui-react |
+| R62 | Owner invitation at tenant creation (host required, one create use case, invite under the tenant lock) and admin account recovery by one-time links (`Accounts.Pending`/`Link`, no generated or displayed passwords, one reset mechanism for self-service and admins, audit without secrets); deletes temporary passwords and forced password change | 14, 15 | core, defender, tenancy |
 | R63 | Installation realm without tenancy (defender-only accounts live in the one tenant; first administrator is its owner; `module.Registry.ProviderOf`) and prune refusals (`Catalogue.Prune` never removes a declared permission, `Conflict` `<key>.catalogue.declared`; `module:purge` prunes the core default's tenant catalogue) | 14, 15 | core, defender |
 
 ---
@@ -1619,6 +1620,379 @@ func MigrateScoped(ctx context.Context, app foundation.Application, store tenanc
 - Tenancy: `ScopedMigrator` becomes `func(ctx context.Context, store coretenancy.Store, reapply ...string) error`. `Prepare` keeps its order (restore asides, `prepareAdoption`, runner, `finishAdoption`, `verifyRegistry`) and passes the signatures of the adopted tables' owners to the one runner call; the loop calling `migration.Up(ctx, m.connectionSchema(name))` is deleted, and `connectionSchema`/`schemaScoped` remain only for tenancy's own metadata reads (R61.4). A failing reapplied `Up` leaves the aside copy; the next `Prepare` resumes the adoption (`prepareAdoption` finds the aside copy) and reapplies again.
 
 Tests: core `database`: a recorded signature in `reapply` → its `Up` runs again, one row remains; an unrecorded one → runs and is recorded; an unknown one → `scoped_migration_unknown`, no `Up` runs; order is module order whatever the argument order; PostgreSQL (R61.4 fixture): a reapplied `Up` on `store_b` creates `r61_items` in `r61_b` although `r61_a` has it. Tenancy: adoption → the migrator is called once with exactly the adopted module's signatures and no `Up` is called by tenancy; the PostgreSQL shared-store adoption test passes; archtest: tenancy's non-test files call no `ScopedMigration.Up`.
+
+## R62 — Owner invitation at tenant creation and admin account recovery (owner decisions 2026-12-08; amends R39, R43, R59.2, R59.6, R59.7.5, R59.8.1, R59.8.2, R59.10)
+
+Owner decisions, recorded in `owner-decisions.md` (2026-12-08). The owner's goal is that an administrator can always get a person into their account, even when no mail is delivered. The owner accepted this design for it: **no password is ever generated for, chosen by, stored readable for, or shown to anyone other than its owner.** Administrators work only with **one-time links**. Lands in **v0.9.0** (steps 14 and 15), in the same lockstep PRs as R39–R61: core (#179/#185 line), defender, tenancy. Everything not named here stays as R39–R61 say.
+
+Summary of what an administrator sees and can do:
+
+- A tenant is created **with its web address**. If an owner is named, the owner is invited at once. The creator sees the invitation link once and can copy it. The link is also emailed when mail is delivered.
+- While an invitation is pending, an administrator with the right permission sees it in the people list: name, email, expiry, and whether it was emailed. They can **issue a new link** (shown once; every earlier link stops working) or **withdraw** the invitation. Once the invitation is accepted, no invitation link exists or is shown.
+- An administrator can **send a reset link** to an account they may manage. The link is shown once to that administrator and is emailed when mail is delivered. The person chooses their own password, and every session of the account ends when they do. The administrator never sees or chooses a password.
+- Every issued, renewed, withdrawn and redeemed link is audited: who did it, for whom, and the purpose. No token or URL is audited or logged.
+- Temporary passwords, forced password change and every password reveal are deleted.
+
+### R62.1 Links: one mechanism, hash-only storage, shown once
+
+**Decision.** An invitation or reset link is a random secret of at least 256 bits. The provider stores **only its SHA-256 hash**. Defender's `AccountToken` already works this way, and nothing changes in how it is stored. Because the provider cannot read a link back, a link is shown exactly once: in the result of the call that issued it. "Visible and copyable until accepted or expired" is implemented as **regenerate on demand**. The pending list shows the invitation without its link. The action **New link** issues a fresh link, returns it once and invalidates every earlier unused link of that account and purpose.
+
+Rejected:
+- Storing the token encrypted or in plain text so it can be shown again. This is readable storage of a secret: anyone with database access or the application key could take over every pending account.
+- A GET that reveals or renews a link. A GET must not change state, and a prefetch or log could capture it.
+
+Rules, the same for both purposes:
+
+| | Invitation link | Reset link |
+|---|---|---|
+| For | an account with status invited (not yet accepted) | an active account |
+| Lifetime | 7 days (`InviteLifetime`, unchanged) | 24 hours (`ResetLifetime`; it was 1 hour). One lifetime applies to both entry points of R62.4. It is long enough for a link handed over in person, and it stays single use and is invalidated by any newer link |
+| Use | single use: `Redeem` in one transaction (PERF-F13), as now | single use, as now |
+| Issuing a new one | invalidates every earlier unused link of the same account and purpose (`AccountTokens.Issue`, unchanged) | same. A self-service request and an admin issue invalidate each other's links |
+| Issue limit | 3 per account and purpose per 15 minutes, for every issuer (`IssueLimit`, `IssueWindow`, unchanged) | same. Self-service gets the silent answer of R62.4; an administrator or a port caller gets `errs.RateLimited` (`access.link.rate_limited`) |
+| Redeeming | sets the person's own password, activates the account, marks the address verified | sets the person's own password and marks the address verified. Ends every session and remember-me cookie of the account (credential-stamp rotation, as `Redeem` does now). API tokens and two-step enrolment are not changed (`access.users.reset_mfa` stays separate) |
+| After | none is shown or listed once the account is active | none is listed after use or expiry |
+
+- Two-step verification is never bypassed: after a reset the person signs in with their new password **and** their second factor.
+- **Where the secret may exist.** The secret may exist only in:
+  - the result of the issuing call;
+  - the email body, when mail is sent;
+  - for a browser administrator, one `corehttp.FlashSecret` value, realm-checked and pulled by the next page of that realm. This is the mechanism the temporary password used, now carrying a link.
+
+  It never appears in audit records, logs, errors, old input, notices, the pending list, a GET response, or job or event payloads. A JSON client gets it in the issuing response body only.
+- **Who receives a link.** A link is returned only to an actor of `Kind` `User` or `Support` (a person). A link is also printed by an Artisan command (System, R59.10) under the rules of R62.3. For a `Service` actor (bearer API credential), every issue is refused with `errs.Forbidden` `access.link.people_only`, except an invitation created through tenancy's API. There the invitation is still created and emailed when mail is delivered, but the response carries no link (R62.3). An API credential must not be able to obtain a takeover link.
+
+### R62.2 `contracts/security` changes (amends R39, R43, R59.2, R59.7.5)
+
+```go
+package security // contracts/security
+
+type Account struct {
+	ID     scope.ActorID
+	Name   string
+	Email  string
+	Active bool
+	Owner  bool // owner standing in the tenant in scope (R43); always false in installation scope
+}
+
+type LinkPurpose string
+
+const (
+	LinkInvitation LinkPurpose = "invitation"
+	LinkReset      LinkPurpose = "reset"
+)
+
+// Link is a one-time account link just issued. URL carries the secret: the
+// caller shows it once to the person who asked and never stores, logs,
+// audits or forwards it (ADR-23 R62.1).
+type Link struct {
+	Account scope.ActorID
+	Purpose LinkPurpose
+	URL     string    // absolute, on the realm's own host; "" after a revoke
+	Expires time.Time // zero after a revoke
+	Mailed  bool      // the provider handed it to a delivering mailer
+}
+
+// PendingLink is an unused, unexpired link, without its secret.
+type PendingLink struct {
+	Account  scope.ActorID
+	Name     string
+	Email    string
+	Owner    bool
+	Purpose  LinkPurpose
+	IssuedAt time.Time
+	Expires  time.Time
+}
+
+// LinkRequest names one account's link of one purpose in the realm in scope.
+// Revoke false issues a new link (every earlier unused one of that account
+// and purpose stops working); Revoke true withdraws them: for an invitation
+// the invited account is deleted with its grants and owner standing, for a
+// reset only the links go.
+type LinkRequest struct {
+	Account scope.ActorID
+	Purpose LinkPurpose
+	Revoke  bool
+}
+
+type Accounts interface {
+	Find(ctx context.Context, ids ...scope.ActorID) (map[scope.ActorID]Account, error)
+	ByEmail(ctx context.Context, email string) (Account, bool, error)
+	// Invite creates the invited account and issues its first invitation
+	// link (R59.2 semantics unchanged).
+	Invite(ctx context.Context, inv Invitation) (Link, error)
+	// Pending lists the realm's pending links of purpose, oldest first.
+	Pending(ctx context.Context, purpose LinkPurpose) ([]PendingLink, error)
+	// Link issues or revokes one account's link (LinkRequest).
+	Link(ctx context.Context, req LinkRequest) (Link, error)
+}
+```
+
+The interface has five methods, so C-1 holds, and each takes `ctx` first (C-2). `Invite` now returns a `Link`; the ID it used to return is `Link.Account`. No alias of the old signature is kept.
+
+Rejected: a sixth method for revocation (C-1); a separate `security.links` binding (a fifth port for one feature of `Accounts`); revocation by issuing a link and discarding it (a withdrawn invitation must not stay acceptable).
+
+**Contract (provider).**
+
+- **The port does not authorise.** As with `Invite`, the caller has checked `authz` (R62.3, R62.4). The port acts in the realm in scope and never reads the actor's grants. It records the actor in its audit (R62.5).
+- **The link address is resolved before anything is written.** The link is on the realm's own host: the request host in installation scope; in a tenant scope, the tenant's canonical host. Defender resolves it through tenancy's `tenancy.urls`, as `inviteCompose` does now.
+  - When no address can be resolved (a tenant without a host, or `tenancy.urls` unavailable for a tenant in scope), `Invite` and `Link` answer `errs.Unavailable` `access.link.no_address` and write nothing.
+  - This replaces the current order, in which the invited account was created first and the compose step failed afterwards.
+- **Mail (amends R59.7.5).** `InvitationsReady` is renamed `MailReady`, keeps the same table, and decides **only** whether the provider sends the link by mail (`Link.Mailed`). It no longer makes `Invite` answer `errs.Unsupported`.
+  - With mail not ready, `Invite` still creates the invited account and returns its link with `Mailed: false`.
+  - No link is ever written to a mail log in production. That is the R59.7.5 "MailLog in production" row: it is not sent and not kept.
+  - `errs.Unsupported` remains only for a provider or configuration that cannot hold invited accounts at all (for example OIDC without provisioning). R59.2's "one answer per realm, before validation, nothing written" stays for it, and the same answer applies to `Pending` (empty list, `nil`) and to `Link` (`Unsupported`).
+- **`Link` errors.**
+  - Unknown account → `errs.NotFound`.
+  - `LinkInvitation` for an account that is not invited, or `LinkReset` for an account that is not active → `errs.Conflict` (`access.link.wrong_state`), nothing written.
+  - An unknown purpose → `errs.Invalid` (field `purpose`).
+  - The limit of R62.1 → `errs.RateLimited`.
+  - A revoke with nothing pending → success, nothing written.
+- **`Pending`.** It lists only the realm in scope (realm isolation as `ByEmail`), at most 1000 entries. A link that was redeemed, expired or replaced is not listed, and an invitation whose account was accepted is not listed.
+- **`Account.Owner`** reports owner standing (R43) in a tenant scope. `Find` and `ByEmail` fill it.
+
+**Contract tests (`contracts/security/contracttest.Accounts`, amends R59.2 and R59.7.1).** The fixture gains `Redeem(t, link Link, password string)`, which completes the link through the provider's own accept or reset flow. It replaces the R59.7.1 fixture `Accept(t, tenant, id)`; the cases that called `Accept` call `Redeem` with the link `Invite` returned.
+
+- `Invite` returns `Link{Purpose: LinkInvitation}` with a non-empty URL, a future `Expires` of at most 7 days, and `Account` found by `ByEmail` (`Active false`, `Owner` as invited). `Pending(LinkInvitation)` lists it with no field containing the URL's secret: the test asserts that no string field of `PendingLink` contains the URL's last path segment.
+- Renewing the invitation (`Link`, `Revoke false`) gives a different URL. Redeeming the old URL fails; redeeming the new one activates the account. Afterwards `Pending(LinkInvitation)` is empty and `Link(LinkInvitation)` gives `Conflict`.
+- A revoked invitation (`Revoke true`): `ByEmail` finds nothing, the old URL fails, and `Pending` is empty.
+- A reset link for an active account: redeeming it sets the password, and a session opened before (`Identity` fixture) is `Unauthenticated` after. A second reset link invalidates the first. A revoked reset link fails. `LinkReset` for an invited account gives `Conflict`.
+- A fourth issue for one account and purpose within 15 minutes gives `RateLimited`.
+- Realm isolation: a link issued in tenant A is neither listed nor redeemable in tenant B or in installation scope.
+- `Owner: true` invitation → `Find(id).Owner == true` after redeeming; installation accounts → `Owner false`.
+- With `Invites() == false`, the single case of R59.2 extends to `Pending` → empty and `Link` → `Unsupported`.
+- The security fake and `testing/fixtures/fakeauth` implement all of it (fakeauth's `Redeem` uses its own recorded links; its "mail" is the record) and run the suite.
+
+### R62.3 Tenant creation asks for the web address and the owner (tenancy; amends R43, R59.6 §4, R59.8.1, R59.8.2, R59.10)
+
+**One create use case.** `Administration.Create` is the only tenant-creation use case. `Manage.Create` is deleted. The API's `Controller.Create`, the landlord form, `tenant:create` (multi and single mode), the platform site and `browsertest.Seed` all call `Administration.Create`. `contracts.TenantInput` gains `Host string`. `OwnerName` and `OwnerEmail` stay and now mean the **tenant owner to invite** in every caller.
+
+**Fields and validation (no write before all pass).**
+
+| Field | Ordinary tenant | Platform site (`Purpose` set) |
+|---|---|---|
+| `Host` | **always required**; `domain.NormalizeHost`; not a landlord host; not bound to any tenant → otherwise `Invalid` (field `host`) or `Conflict` `tenancy.host.taken` | must be empty (served on landlord hosts) |
+| `OwnerEmail` | optional; when given, a valid address of at most 254 characters | must be empty |
+| `OwnerName` | required (1–200 characters after `CleanName`) when `OwnerEmail` is given; must be empty when it is not | must be empty |
+
+The host is required always, not only when an owner is named:
+- an ordinary tenant without a host cannot be entered over HTTP (R61.1 `EnterHost`), and an invitation link cannot name its address;
+- `tenant:create` already requires `--domain`;
+- "with host" and "without host" would be two creation shapes, and the later "add the first domain" step is exactly what left invitations without an address.
+
+`tenancy.domains.create` is not needed for the first host: it is part of creation (`tenancy.tenants.create`). Later domains keep needing it.
+
+**Permission.** A new tenancy permission, `tenancy.owners.manage` (`InstallationOnly`, label "Invite tenant owners and send them access links"), is required:
+- to send owner fields at creation: the HTTP request is refused with 403 and nothing is created when the actor lacks it while owner fields are present;
+- for the people tab's owner invitation and link actions.
+
+`tenancy.tenants.update` no longer governs owner invitations. System (commands, the seed) passes through core's `authz` (R59.7.4).
+
+**Order (one call, `Administration.Create`).**
+
+1. Validate everything above, including the licence and tier as now. Nothing is written yet.
+2. Under the `tenancy:tier-catalogue` lock (as now), run the creator check (R59.8.2) and prepare storage. Then the repository's `CreateTenant` inserts **the tenant row and its primary domain in one transaction**. A host taken meanwhile (unique index) → `Conflict` `tenancy.host.taken`, nothing kept. After the commit, `ForgetHost(host)` (PERF-F15d).
+3. Take the new tenant's **exclusive** operation lock (`lockKey(id)`) before releasing the catalogue lock. The lock order is catalogue, then tenant, as `Update` already does. Under it:
+   - (a) catalogue sync (`installPermissions`);
+   - (b) when `OwnerEmail` is given, the owner invitation: `Accounts.Invite(tenantScope, Invitation{Name, Email, Owner: true})`. `OwnerInvitation` gains an unexported `inviteLocked` that the create path calls under the lock it already holds; the public `Invite` keeps taking the lock itself.
+
+   `EnterHost` takes the shared lock (R61.1), so no request reaches the new tenant before step 3 has finished.
+4. Release the locks and write the audit (R62.5).
+
+**Outcomes.** The tenant always stays once step 2 has committed. `Create` returns `(tenant, OwnerOutcome, error)`:
+
+```go
+type OwnerOutcome struct {
+	Status string            // "none" (no owner named), "mailed", "link" (not mailed), "not_sent"
+	Link   *security.Link    // set for "mailed" and "link"; never stored, logged or audited
+	Reason string            // for "not_sent": the error code (tenancy.accounts.unbound, the provider's Unsupported/Conflict/Invalid/Unavailable code)
+}
+```
+
+`ErrOwnerNotInvited` as a joined error is deleted. `ErrPermissionsNotInstalled` stays as now.
+
+| Invite answer | Status | Web response (redirect to the people tab) | API response (`201`) | `tenant:create` |
+|---|---|---|---|---|
+| success, `Mailed` | `mailed` | notice "Invitation emailed to …"; link shown once (copy button) | `owner_invitation: {status, email, expires_at, link}` for a person; without `link` for `Service` | prints "Invitation emailed to …" (no link) |
+| success, not mailed | `link` | warning "No invitation email was sent. Copy this link and give it to the owner"; link shown once | same with `status: "link"` | prints the link once on its own line with that warning |
+| `security.accounts` unbound, `Unsupported` | `not_sent` | warning "No invitation was sent: the identity provider cannot invite" | `status: "not_sent", reason` | warning, exit 0 |
+| `Conflict`, `Invalid`, `Unavailable` | `not_sent` | warning with the reason; the people tab invites again | same | warning, exit 0 |
+
+- For `link` and `mailed`, the pending invitation is then visible on the people tab (R62.4). With `security.accounts` unbound or `Unsupported`, nothing is pending and the people tab offers no invite action (R59.8.1 table unchanged).
+- R59.8.1's "`--owner-email` given while accounts unbound → non-zero, nothing created" now applies to the renamed `--operator-email` only (below). An owner named while accounts are unbound creates the tenant with `not_sent`, because the owner invitation is optional by R43.
+
+**API.**
+- `requests.Create` becomes `{name, slug, host, owner_name, owner_email, operator_id}`. `owner_id` is renamed `operator_id` (the installation account given membership, SEC-012 rule unchanged), so that "owner" means only the tenant owner.
+- `host` is required (`422` field `host` when missing).
+
+**Web form.**
+- The create drawer gains a required "Web address" field (`host`), with the installation's tenant-domain hint.
+- The optional owner name and email are shown only to holders of `tenancy.owners.manage`, and only while `security.accounts` is bound.
+- `Can.ProvisionOwner` is renamed `Can.ManageOwners` (`tenancy.owners.manage`, not archived, not platform site).
+
+**`tenant:create` (amends R59.8.1, R59.8.2 point 3, R59.10).**
+- Flags: `--name`, `--slug`, `--domain` (required, as now); `--owner-name`, `--owner-email` (optional, the tenant owner to invite, both or neither); `--operator-email` (optional, the active installation account given membership; this is today's `--owner-email` meaning, renamed, with R59.8.1's unbound rule).
+- Multi and single mode both invite the owner when it is named. In single mode, `--owner-email` must equal `tenancy.default_owner_email` when that is set (the existing check, moved to this flag), and `--owner-name` defaults to `tenancy.install_owner_name`.
+- A rerun on a tenant that already has the host repairs the catalogue as now. When `--owner-email` is given, it invites only if `ByEmail` in the tenant finds no account; otherwise it prints that the owner exists and changes nothing.
+- The separate `manage.AddDomain` step and `inviteSingleOwner` are deleted.
+
+**Browser seed (amends R59.6 §4, R59.8.2 point 2).** `browsertest.Seed` makes one call: `admin.Create(ctx, TenantInput{Name, Slug, Host: featuretest.BrowserTenantHost, OwnerName, OwnerEmail: featuretest.BrowserOwnerEmail})`. Its `manage.AddDomain` and `admin.InviteOwner` calls are deleted. `Administration.InviteOwner` stays only as the people tab's use case, renamed `Administration.Owners` (R62.4). The R59.6 seed order is unchanged (tenancy first, the identity provider last). Defender's step 2 accepts the invitation from captured mail as now: `app.env=testing` with a `MailLog` gives `Mailed: true`.
+
+### R62.4 Who sees and manages links
+
+**Tenancy people tab (installation operators, tenant owners only).** This needs `tenancy.owners.manage` plus `tenancy.tenants.view`. It is not offered for archived or platform-site tenants, nor while `security.accounts` is unbound or `Unsupported`. Each action calls `Accounts` in the tenant's entered scope under the tenant's exclusive lock (`OwnerInvitation`), after `authz`:
+
+| Shown | Action | Port call |
+|---|---|---|
+| Pending owner invitations: `Pending(LinkInvitation)` filtered on `Owner`; name, email, expiry, issued at | Invite owner (name, email) | `Invite(Owner: true)`; link shown once |
+| | New link | `Link{id, LinkInvitation, false}`; shown once |
+| | Withdraw | `Link{id, LinkInvitation, true}` |
+| Pending owner reset links: `Pending(LinkReset)` filtered on `Owner` | Send reset link (email of an owner) | `ByEmail` must give `Active && Owner`, else `422` "not an active owner of this {tenant}"; then `Link{id, LinkReset, false}`; shown once |
+| | Cancel reset link | `Link{id, LinkReset, true}` |
+
+An operator recovers **owners** only. Every other tenant account is recovered by that tenant's own administrators (owners included) on defender's users page. This keeps installation staff out of tenant member management (R59.7.3) while making sure a lone owner is never locked out.
+
+**Defender users page (each realm's own administrators).**
+
+| Action | Permission (realm in scope) | Target rule |
+|---|---|---|
+| Create an account. **Every** new account is invited; the link is shown once to the creator and emailed when `MailReady` | `access.users.create` (grants and roles as now) | as now |
+| See pending invitations (status "Invited", expiry, emailed or not); **New link**; **Withdraw** (deletes the invited account) | `access.users.invite` (relabelled "See, renew and withdraw invitation links") | within the actor's authority (`authorizeTarget`: the actor covers the target's effective permissions; an owner-standing target only by an owner) |
+| **Send reset link** (shown once, emailed when `MailReady`); see and cancel a pending reset link | **new** `access.users.reset_password` (`Everywhere`, label "Send another person a password reset link") | active target within authority; never oneself (the account page and "Forgot password?" serve oneself) → `403` `access.link.self` |
+
+- `access.users.update` no longer covers resets. A defender data migration in v0.9.0 (installation and scoped tenant) grants `access.users.reset_password` to every role and account that holds `access.users.update`, so no administrator loses the ability. It is listed in the changelog.
+- **Support sessions (R59.7.2, R59.7.3, R59.9).** A `{Support, operator, 0}` actor may use these actions on the tenant host only when the session's grants include the permission. Its authority is the session's grants, never an account's: `loadAuthority` is not called with the operator id. It therefore cannot act on owner-standing accounts. Its `created_by` and `updated_by` are `actor.Account()` (none, so NULL). The link is shown to the support operator as to any person.
+- **Service actors** are refused (R62.1). **System** is not offered these pages.
+
+**One recovery flow, two entry points (owner addition 2026-12-08).** The login page's **Forgot password?** stays. It and the administrator's **Send reset link** are the **same mechanism**: defender's `Recovery`, purpose `reset`, the same `AccountTokens.Issue`/`Find`/`Redeem`, the same reset page `/reset-password/{token}`, and the same rules of R62.1 (single use, the 24-hour expiry, newer link invalidates older, sessions end on completion, audit without tokens, issue limit). They differ only in how the link is delivered and in what the response says:
+
+| Entry point | Who starts it | Delivery | Response |
+|---|---|---|---|
+| Self-service ("Forgot password?") | anyone, anonymous, on the realm's host | **email only**, and only when `MailReady`; never shown | always the same neutral answer, whether the address has an account, the account is inactive, mail is not ready or the limit was reached (no account-existence leak); timing hidden by the background send (as now) |
+| Administrator (users page, tenancy people tab, `Accounts.Link`) | a person with the permission above | **shown once** to that person, and emailed when `MailReady` | names the account and says whether it was emailed; errors are visible (`Conflict`, `RateLimited`) because the administrator already knows the account |
+
+The use case is one method, `Recovery.IssueReset(ctx, user, deliver Delivery) (Link, error)`. `Delivery` is `MailOnly` (self-service) or `ShowAndMail` (administrator). `RequestReset` becomes a thin wrapper that calls it with `MailOnly` and hides every outcome. Neither entry point has its own token table, lifetime or page.
+
+### R62.5 Audit (no secrets)
+
+**Decision.** Each event is written in the realm of the **account** concerned (tenant audit for tenant accounts, installation audit for installation accounts). Its fields:
+- actor (`"<kind>:<id>"` and realm, R59.7.2; a support session's operator as `OnBehalfOf`);
+- subject `user` with the account id and name;
+- metadata `purpose`, `expires_at`, `mailed`, and `entry` (`self` or `admin`, for resets).
+
+**Never** the token, its hash, the URL or any password. A redemption failure (expired, used, invalid) is not audited per attempt (it is throttled, as now).
+
+| Event (defender) | When |
+|---|---|
+| `access.link.issued` | `Invite` (purpose `invitation`), New link, Send reset link, self-service reset request that issued a link (`entry: self`, `mailed: true`) |
+| `access.link.revoked` | Withdraw (with `access.user.deleted` for the invited account), Cancel reset link |
+| `access.link.redeemed` | invitation accepted (with the existing activation event), password reset completed (`sessions_ended: true`) |
+
+Defender writes them inside its port implementation, so a link issued through `Accounts` from tenancy is in the tenant's audit too. In addition, tenancy records its own operator action in the installation audit: `tenancy.owner.invited`, `tenancy.owner.link_issued`, `tenancy.owner.link_revoked`, `tenancy.owner.reset_link_issued`, with subject the tenant and metadata `account`, `purpose` and `mailed`. These replace `tenancy.owner.invitation_requested`, and the declared `tenancy.owner.password_reset` is deleted. Tenancy's `ownerNotInvited` log line keeps the error code only.
+
+Tests: in defender, tenancy and the core fake, for every action above the audit row (and, in the core `testing` log capture, the logs of the request) contain neither the URL's secret segment nor `/invitation/` or `/reset-password/` followed by it. This is asserted by searching the serialised records for the secret.
+
+### R62.6 What is deleted (no legacy)
+
+**Defender** (in its v0.9.0 companion; no alias and no "keep the old flow"):
+
+- `domain.GenerateTemporaryPassword`, `TemporaryPasswordLength`, `TemporaryPasswordAlphabet` and their helper constants, and the temporary-password cases in `domain/password_test.go`.
+- In `ManageUsers`:
+  - `Random` and `random()`;
+  - the non-invite branch of `Create` and `UserInput.Invite` (every account is invited);
+  - `ResetPassword` (replaced by `ManageUsers.ResetLink`, which calls `Recovery.IssueReset` with `ShowAndMail`).
+- `http/controllers/temporary_password.go` in full (`temporaryPasswordFlash`, `temporaryPassword`, `revealedPassword`, `revealed`, `pullTemporaryPassword`). It is replaced by `link_reveal.go`, which uses the same FlashSecret mechanism for a `props.LinkReveal{Name, Email, Purpose, URL, ExpiresAt, Mailed}`.
+- `props.OneTimeReveal`, the JSON field `temporary_password`, and the generated TypeScript types for them.
+- **Forced password change (PWD-01):**
+  - `accessmiddleware.PasswordChangePath` and its two routes;
+  - `RequiredPasswordPage` and `ChooseRequiredPassword` (`http/controllers/password_change.go`);
+  - `http/middleware/password_change.go`, `security/password_change.go`;
+  - `UserDirectory.PasswordChangeRequired` and its two repository implementations;
+  - the `PasswordChangeRequired` field of `domain.User`, of the entities and of the mapper;
+  - the `changeRequired` parameter of `UpdatePassword` and the column write in `account_store.Redeem`;
+  - `resources/js/pages/auth/RequiredPassword.tsx`;
+  - the `UserDrawer` temporary-password texts and the "reset password" button that produced one. It is replaced by "Send reset link";
+  - their lang keys in `en.json` and `fr.json`.
+- `tests/e2e/signin.ts`'s `temporary_password` reading, and every testbench test that reads `temporary_password` (for example `twofactor_test.go`). They take the link from the response or from captured mail instead.
+- `InvitationsReady` is renamed `MailReady` (R62.2); `CanInvite` becomes `CanManageInvitations` (`access.users.invite`).
+- **Data.** New migrations `20261208000000_drop_access_password_change_required` (installation) and scoped `20261208000100_drop_member_password_change_required` (tenant). For each account with `password_change_required = true`, the migration first replaces the password hash with the hash of a discarded random secret and rotates the credential stamp, so the password an administrator once saw stops working and its sessions end. It then drops the column.
+  - The released `20261125000000_*` migrations stay as applied history; they are not a feature.
+  - The changelog's Breaking section says that those accounts need a reset link.
+
+**Tenancy:**
+- the declared audit event `tenancy.owner.password_reset` and lang key `event_owner_password_reset` (fr and en), and the `PWD-01` comment in `usecases/audit.go`;
+- `ErrOwnerNotInvited`, `Manage.Create`, `inviteSingleOwner`, `--owner-email`'s operator meaning (now `--operator-email`), and `requests.Create.OwnerID` (now `OperatorID`);
+- `TenantOwner.tsx`'s "the owner chooses their own password … reset from the sign-in page" copy is replaced by the link texts.
+
+Tenancy never generated or showed a password after R43, and nothing else goes.
+
+**Core:** nothing displays a password today. `featuretest` and stubs keep R59.4's "no `(?i)password` in `http/featuretest` non-test files". The `Accounts` fake loses nothing and gains `Pending` and `Link`.
+
+Architecture rules (each repository's archtest, v0.9.0):
+- defender's non-test files contain no `TemporaryPassword`, `temporary_password`, `PasswordChangeRequired` or `password_change_required` outside `database/migrations`;
+- no non-test file of defender or tenancy passes a `security.Link` or its `URL` to a logger, `corehttp.Audit`, `errs.With`, old input or a flash other than `FlashSecret` (a grep rule over those call sites).
+
+### R62.7 Required tests per repository
+
+**Core**
+- `contracts/security/contracttest.Accounts`: the cases of R62.2. Run by the fake (inviting, and after `DisableInvitations`) and by fakeauth.
+- `contracts/security` API snapshot: `Account.Owner`, `Link`, `LinkPurpose`, `PendingLink`, `LinkRequest`, `Invite` returning `Link`, `Pending`, `Link`.
+- The v0.9.0 `upgrade-package` manual diagnostic: "`Accounts.Invite` returns `security.Link`; implement `Pending` and `Link` (ADR-23 R62.2)".
+- archtest C-1 green (five methods).
+
+**Defender**
+- The `Accounts` suite green.
+- `MailReady` table (R59.7.5's seven cases, renamed). With `MailLog` in production: `Invite` succeeds with `Mailed: false`, no mail is kept, and the users page shows the link once.
+- Users page:
+  - create → link shown once (flash pulled once; a second page view has no link), emailed iff `MailReady`;
+  - New link → the old link fails at `/invitation/{token}` and the new one works;
+  - Withdraw → the account is gone and the link fails;
+  - after acceptance → no invitation row or action.
+- Send reset link:
+  - requires `access.users.reset_password`; refused for oneself (`403`), for an invited or inactive target (`409`), for a target outside the actor's authority (`403`), and for a `Service` bearer (`403`);
+  - completing the reset ends the target's other sessions and keeps two-step verification required.
+- Self-service and administrator entry points share one mechanism:
+  - an admin link invalidates a pending self-service link and the reverse;
+  - both have the same `ExpiresAt` lifetime;
+  - the self-service response is byte-identical for an unknown address, an inactive account, mail not ready and the rate limit.
+- Support session:
+  - with `access.users.reset_password` in its grants → link issued, `created_by` NULL, audit actor `support:<operator>`;
+  - without it → `403`; on an owner-standing target → `403`.
+- Migration: an account flagged `password_change_required` can no longer sign in with its old password, and its sessions are gone; the column is absent; the grant migration gives `access.users.reset_password` to holders of `access.users.update`.
+- Audit and log secret search (R62.5).
+- The R62.6 archtest.
+- Browser specs (moved under R59.6): `admin-invite-link.spec.ts` (create, copy link, accept in a fresh context, link gone) and `admin-reset-link.spec.ts` (send reset link, old session signed out after reset).
+
+**Tenancy**
+- `Administration.Create`:
+  - missing or invalid host → `Invalid`, nothing written;
+  - host of another tenant → `Conflict` `tenancy.host.taken`, nothing written;
+  - owner email without name, or name without email → `Invalid`;
+  - platform site with a host or an owner → `Invalid`;
+  - success → the tenant and domain committed together (a seam failing the domain insert leaves no tenant row);
+  - the invite runs under the new tenant's exclusive lock (the lock fake records mode and key), after the domain commit and the catalogue sync;
+  - an `EnterHost` on the new host started during the invitation seam waits until `Create` returns.
+- Outcomes:
+  - fakeauth inviting → `mailed`/`link` with the link returned;
+  - accounts unbound → `not_sent`, `tenancy.accounts.unbound`, tenant kept;
+  - `Unsupported`, `Conflict` and `Unavailable` (`access.link.no_address` is impossible here; the case is asserted with a fake `tenancy.urls` failure) → tenant kept, `not_sent` with the code.
+- HTTP and command callers:
+  - the web form shows the link once;
+  - the API returns `owner_invitation` with `link` for a `User` actor and without it for `Service`;
+  - `tenant:create` prints the link only when not mailed;
+  - owner fields without `tenancy.owners.manage` → `403`, no tenant row;
+  - the API with `operator_id` and without `tenancy.members.create` → `403` (SEC-012 unchanged).
+- `tenant:create`:
+  - `--owner-name`/`--owner-email` in multi and single mode invite;
+  - `--operator-email` with accounts unbound → non-zero, `tenancy.accounts.unbound`, no tenant row;
+  - a rerun with an existing owner changes nothing;
+  - `Manage.Create`, `inviteSingleOwner` and `ErrOwnerNotInvited` are gone (grep).
+- People tab:
+  - pending owner invitations listed without any URL in the props;
+  - New link, Withdraw, Send reset link (to a non-owner email → `422`), Cancel; each needs `tenancy.owners.manage` and is audited (`tenancy.owner.*`, no secret);
+  - hidden for archived and platform-site tenants and with accounts unbound.
+- `browsertest.Seed` green in the three compositions of R59.6 §5 with the single `Create` call.
+- The declared events no longer include `tenancy.owner.password_reset`.
 
 ## R63 — Installation realm without tenancy; prune refusals (from gorazana/defender#5 and #185; amends R42, R43, R59.6)
 
