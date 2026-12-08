@@ -528,7 +528,7 @@ type RecordWriter interface { Write(Record) error; Close() error }
 
 - **Export** (`Registry.Export`): checks (R78), streams through the codec writer, records a `core_data_runs` row with `kind = export` (status `done`/`failed`, `read` = rows written; no files) and returns the row count. The HTTP or API exposure (headers, download name, rate limits) belongs to the API package (ADR-11), not core.
 - **Audit** (step 17's `audit.Recorder`; core declares the types in `audit.Types`): `core.data.exported` and `core.data.imported` (on reaching a final status), subject = none, `Changes` = `[{Field: "source"|"target", After: name}, {Field: "fields", After: "<comma list>"}, {Field: "personal", After: "<comma list of personal fields>"}, {Field: "rows", After: n}, {Field: "run", After: id}]`. No value of any row.
-- **Artisan** (allowed in production; run as `System` in the tenant of `--tenant <id>`, entered with `Tenants.Enter`; `--tenant` may be omitted only when `Tenants.Single()` is true):
+- **Artisan** (allowed in production; run as `System` in the tenant of `--tenant <id>`, entered with `Tenants.Enter`; `--tenant` may be omitted only when `Tenants.Single(ctx)` returns `(id, true, nil)`, ADR-23 R60.1):
 
 | Command | Does |
 |---|---|
