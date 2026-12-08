@@ -34,6 +34,9 @@ func TestItemsOnStandaloneBench(t *testing.T) {
  t.Cleanup(driver.CloseConnections)
  app:=bootstrap.Boot()
  if err:=app.MakeArtisan().Call("migrate");err!=nil{t.Fatal(err)}
+ // Core's single store is tenant core.tenant.id: every request is a tenant
+ // request, so core's scoped tables need their store migrated too (ADR-23 R48, R60.1).
+ if err:=app.MakeArtisan().Call("migrate:scoped");err!=nil{t.Fatal(err)}
  identity,err:=facades.Resolve[security.Identity](security.IdentityBinding);if err!=nil{t.Fatal(err)}
  checker,err:=facades.Resolve[security.Permissions](security.PermissionsBinding);if err!=nil{t.Fatal(err)}
  service:=usecases.Items{Repository:repositories.Items{}}
@@ -42,8 +45,7 @@ func TestItemsOnStandaloneBench(t *testing.T) {
  testGrants:=testIdentity
  {{if not .Plain}}
  tenants,err:=facades.Resolve[tenancy.Tenants](tenancy.TenantsBinding);if err!=nil{t.Fatal(err)}
- if err:=app.MakeArtisan().Call("migrate:scoped");err!=nil{t.Fatal(err)}
- single,testTenant:=tenants.Single()
+ single,testTenant,err:=tenants.Single(t.Context());if err!=nil{t.Fatal(err)}
  {{end}}
  if !testIdentity || !testGrants {{if not .Plain}}|| !testTenant{{end}}{
   t.Log("Boot, required providers, migrations and permission boundary verified. The fixed-user CRUD scenario runs on the standalone fixture bench.")
