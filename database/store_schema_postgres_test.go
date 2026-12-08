@@ -156,6 +156,22 @@ func TestScopedMigrationsSeeOnlyTheirPostgresSchema(t *testing.T) {
 		t.Fatalf("store_b columns %v miss name, dropped only in r61_a", columns)
 	}
 
+	// R61.7.3: a reapplied Up on store_b creates r61_items in r61_b
+	// although r61_a has it, and keeps one row.
+	if _, err := pool.ExecContext(ctx, "DROP TABLE r61_b.r61_items"); err != nil {
+		t.Fatal(err)
+	}
+	if err := MigrateScoped(ctx, app, tenancy.Store{Connection: "store_b"}, "20270101000000_create_r61_items"); err != nil {
+		t.Fatalf("MigrateScoped(store_b, reapply) = %v", err)
+	}
+	var reapplied, rows int
+	if err := pool.QueryRowContext(ctx, "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'r61_b' AND table_name = 'r61_items'").Scan(&reapplied); err != nil || reapplied != 1 {
+		t.Fatalf("r61_b.r61_items after reapply exists %d times (%v); want once", reapplied, err)
+	}
+	if err := pool.QueryRowContext(ctx, "SELECT COUNT(*) FROM r61_b."+ScopedMigrationsTable+" WHERE signature = '20270101000000_create_r61_items'").Scan(&rows); err != nil || rows != 1 {
+		t.Fatalf("r61_b records the reapplied signature %d times (%v); want once", rows, err)
+	}
+
 	if err := ForgetScoped(ctx, app, tenancy.Store{Connection: "store_b"}, "20260101000000_removed"); err != nil {
 		t.Fatalf("ForgetScoped(store_b) = %v", err)
 	}

@@ -65,6 +65,13 @@ func (o fileOrm) Query() orm.Query {
 // scoped migration, "20270101000000_create_items".
 func forgetFixture(t *testing.T) (foundation.Application, *gormio.DB, *bool) {
 	t.Helper()
+	return scopedStoreFixture(t, ScopedMigration{Signature: "20270101000000_create_items", Up: func(context.Context, schema.Schema) error { return nil }})
+}
+
+// scopedStoreFixture is an application with store "default", a SQLite file,
+// and the given scoped migrations registered by core in that order.
+func scopedStoreFixture(t *testing.T, migrations ...ScopedMigration) (foundation.Application, *gormio.DB, *bool) {
+	t.Helper()
 	db, err := gormio.Open(sqlite.Open("file:"+filepath.ToSlash(filepath.Join(t.TempDir(), "store.sqlite"))), &gormio.Config{Logger: logger.Discard})
 	if err != nil {
 		t.Fatal(err)
@@ -84,7 +91,7 @@ func forgetFixture(t *testing.T) (foundation.Application, *gormio.DB, *bool) {
 	registry := module.NewRegistry(module.New(manifest))
 	module.Bind(app, registry)
 	registry.Providers(app.MakeConfig())
-	ScopedMigrations.Add(registry.Registrar("core"), ScopedMigration{Signature: "20270101000000_create_items", Up: func(context.Context, schema.Schema) error { return nil }})
+	ScopedMigrations.Add(registry.Registrar("core"), migrations...)
 	if err := registry.Finalize(); err != nil {
 		t.Fatal(err)
 	}

@@ -29,10 +29,11 @@ owns no business tables.
 - **Scoped migrations** (`scoped_migrations.go`, `store_schema.go`):
   `MigrateScoped` and the `migrate:scoped` command apply `ScopedMigrations`
   to each store once, recorded in the store's `core_scoped_migrations`
-  (`ScopedMigrationsTable`, store metadata in no storage list);
-  `ForgetScoped` is its only other writer, for module purges. On PostgreSQL
-  the schema migrations receive sees only the store's own schema (ADR-23
-  R48, R61.2–R61.4).
+  (`ScopedMigrationsTable`, store metadata in no storage list); its
+  `reapply` signatures run again although recorded (adoption, R61.7.3).
+  `ForgetScoped` is its only other writer, for purges of removed modules.
+  On PostgreSQL the schema migrations receive sees only the store's own
+  schema (ADR-23 R48, R61.2–R61.4, R61.7).
 - **Connection profiles** (`connections.go`, `orm.go`): lock-safe reads and
   writes of `database.connections.*` after boot.
 - **Availability** (`availability.go`, `acquire.go`, `statementlog.go`): tell

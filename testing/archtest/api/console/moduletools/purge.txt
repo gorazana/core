@@ -23,7 +23,6 @@ field Options.Production bool
 field Options.PurgeFiles bool
 field Permissions.Prunable func(ctx context.Context, module string) (github.com/gorazana/core/contracts/security.Pruned, error)
 field Permissions.Prune func(ctx context.Context, module string) (github.com/gorazana/core/contracts/security.Pruned, error)
-field Target.Dependents []string
 field Target.InstallationMigrations []string
 field Target.InstallationTables []string
 field Target.Installed bool
@@ -37,7 +36,7 @@ field Target.TenantTables []string
 field-order Dependencies: Environment, Target, Leftover, Landlord, Tenants, Modules, LandlordPermissions, TenantPermissions, Backups, Ask, Retire, Out, Now
 field-order Options: Leftover, Key, Apply, NoSnapshot, PurgeFiles, Production, Confirm, Actor, AcceptUninspected
 field-order Permissions: Prunable, Prune
-field-order Target: Key, Installed, Protected, InstallationTables, TenantTables, InstallationMigrations, TenantMigrations, Leftover, Names, Dependents, ProvidesBackups
+field-order Target: Key, Installed, Protected, InstallationTables, TenantTables, InstallationMigrations, TenantMigrations, Leftover, Names, ProvidesBackups
 func Run(context.Context, github.com/gorazana/core/console/moduletools/purge.Dependencies, github.com/gorazana/core/console/moduletools/purge.Options) error
 type Dependencies struct
 type LandlordStore interface{Drop(ctx context.Context, tables []string, signatures []string) ([]string, error); Migrations(ctx context.Context, signatures []string) (int64, error); Rows(ctx context.Context, tables []string) (map[string]int64, error)}

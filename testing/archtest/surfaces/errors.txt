@@ -18,6 +18,7 @@ core.database.migration_required
 core.database.scoped_migration_failed
 core.database.scoped_migration_registered
 core.database.scoped_migration_skipped
+core.database.scoped_migration_unknown
 core.database.store_mismatch
 core.database.store_unavailable
 core.database.tenant_mismatch

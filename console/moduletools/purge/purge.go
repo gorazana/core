@@ -1,6 +1,7 @@
 // Package purge is module:purge: the only tool that deletes a module's data.
-// It works on a removed (retired) module, or on an installed one before its
-// removal. Run decides and reports; every deletion goes through a port:
+// It works on a removed (retired) module, or with --leftover on what an
+// earlier version of an installed module left; an installed module is
+// refused (ADR-23 R61.7.2). Run decides and reports; every deletion goes through a port:
 // Tenancy for organisation tables, the owning modules' purge handlers for
 // rows they keep about the module, core/authz and Access for permissions.
 package purge
@@ -18,13 +19,16 @@ import (
 
 	corecontracts "github.com/gorazana/core/contracts"
 	"github.com/gorazana/core/contracts/tenancy"
+	"github.com/gorazana/core/kernel/errs"
 	"github.com/gorazana/core/kernel/scope"
 	"github.com/gorazana/core/module"
 	"github.com/gorazana/core/module/manifest"
 )
 
-// Target is what a module owns, from the live registry (installed) or from
-// the retired record (removed).
+// Target is what a module owns, from the retired record (removed, or the
+// leftover record of an installed module). An installed module without
+// --leftover is described only by Key, Installed and Protected: it is
+// refused before anything is counted.
 type Target struct {
 	Key       string
 	Installed bool
@@ -37,12 +41,8 @@ type Target struct {
 	// never the installed module's "<key>." namespace or its permissions.
 	Leftover bool
 	// Names are every registry name the module registered, whatever its
-	// namespace: from the live registry when installed, from the retired
-	// record (recorded by module:remove) when removed.
+	// namespace, from the retired record (recorded by module:remove).
 	Names []string
-	// Dependents are the installed modules that require this one. Their
-	// data may reference its tables, so they are purged or removed first.
-	Dependents []string
 	// ProvidesBackups marks the module that binds TenantBackups. Its archive
 	// records are central tables of its own: a snapshot taken through it
 	// would be dropped by the same purge.
@@ -245,6 +245,11 @@ func Run(ctx context.Context, deps Dependencies, options Options) error {
 	if target.Protected {
 		return fmt.Errorf("%s is protected and cannot be purged", target.Key)
 	}
+	if target.Installed {
+		// ADR-23 R61.7.2: the next migrate:scoped would recreate its tables
+		// while its code runs on them; remove it first.
+		return errs.New(errs.Conflict, "", fmt.Sprintf("%[1]s is installed: remove it first with gorazana remove %[1]s (its data is kept), then run module:purge %[1]s; to purge only what an earlier version left behind, use --leftover; nothing was changed", target.Key))
+	}
 	if deps.Tenants == nil {
 		// With no store owner both declarations name the default connection
 		// and its configured migration history (ADR-20 R3, ADR-22 R23).
@@ -293,11 +298,7 @@ func (r *runner) count(ctx context.Context) (planned, error) {
 }
 
 func (r *runner) printPlan(ctx context.Context, plan *planned) error {
-	state := "retired"
-	if r.target.Installed {
-		state = "installed"
-	}
-	r.printf("module:purge %s (%s)\n", r.target.Key, state)
+	r.printf("module:purge %s (retired)\n", r.target.Key)
 
 	r.printf("\nCentral database\n")
 	rows, err := r.Landlord.Rows(ctx, r.target.InstallationTables)
@@ -429,12 +430,6 @@ func (r *runner) printPlan(ctx context.Context, plan *planned) error {
 	if len(r.target.InstallationTables) > 0 {
 		r.printf("Organisation backups do not contain the central database: back it up yourself before --apply.\n")
 	}
-	if r.target.Installed {
-		r.printf("%s is still installed: its tables are recreated empty by the next migrate and migrate:scoped.\n", r.target.Key)
-	}
-	if len(r.target.Dependents) > 0 {
-		r.printf("%s is required by the installed module(s) %s: --apply is refused until they are purged or removed.\n", r.target.Key, strings.Join(r.target.Dependents, ", "))
-	}
 	return nil
 }
 
@@ -485,9 +480,6 @@ func (r *runner) preconditions() error {
 		if r.Backups == nil {
 			return errors.New("the Backup module is not installed, so no snapshot can be taken first, and a snapshot is mandatory with APP_ENV=production; nothing was changed")
 		}
-	}
-	if len(r.target.Dependents) > 0 {
-		return fmt.Errorf("%s is required by the installed module(s) %s: purge or remove them first; nothing was changed", r.target.Key, strings.Join(r.target.Dependents, ", "))
 	}
 	if !r.options.NoSnapshot {
 		if r.target.ProvidesBackups {
@@ -673,10 +665,6 @@ func (r *runner) apply(ctx context.Context) error {
 		return r.incomplete([]string{fmt.Sprintf("central tables failed: %v", err)}, "", err)
 	}
 
-	if r.target.Installed {
-		r.printf("\nThe data of %s is purged. The module is still installed: remove it, or run migrate, modules:apply, migrate:scoped and db:seed to recreate its empty tables and permissions.\n", r.target.Key)
-		return nil
-	}
 	r.printf("\nThe data of %s is purged.\n", r.target.Key)
 	if filesKept > 0 {
 		// Without its record the module's files could never be purged.
@@ -701,9 +689,7 @@ func (r *runner) incomplete(left []string, note string, causes ...error) error {
 	if note != "" {
 		r.printf("%s\n", note)
 	}
-	if !r.target.Installed {
-		r.printf("The retired record of %s is kept. ", r.target.Key)
-	}
+	r.printf("The retired record of %s is kept. ", r.target.Key)
 	r.printf("Resolve the points above and run the same command again.\n")
 	return errors.Join(append([]error{ErrIncomplete}, causes...)...)
 }

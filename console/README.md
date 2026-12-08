@@ -29,7 +29,7 @@ Artisan adapters that supply its ports, plus the runtime pieces below. See
 | `make:module <name> --group <group>` | Module generator (see [scaffold](moduletools/scaffold/README.md)) | Dropped |
 | `routes:generate [--check]` | Typed route helpers for React | Dropped |
 | `module:list`, `module:show`, `module:check`, `module:doctor` | Read module source metadata and diagnostic evidence (see [catalogue](moduletools/catalogue/README.md)) | Exact signatures allowed |
-| `module:purge` | Delete the data of a removed or installed module; a dry run unless `--apply` (see [catalogue](moduletools/catalogue/README.md#modulepurge)) | Exact signature allowed; `--apply` needs `--production` and a snapshot |
+| `module:purge` | Delete the data of a removed module (or, with `--leftover`, what an earlier version of an installed one left); a dry run unless `--apply` (see [catalogue](moduletools/catalogue/README.md#modulepurge)) | Exact signature allowed; `--apply` needs `--production` and a snapshot |
 | `module:describe [key] [--json]` | Describe the live application's registrations | Exact signature allowed |
 | `module:add <key>...` (from the catalogue; or `--from <folder|checkout|git url#ref>`, or `--profile <name>`), `module:remove <key>`, `module:move <key> --group <g>` | Change which modules a product has; a plan unless `--apply` (see [catalogue](moduletools/catalogue/README.md#adding-removing-and-moving-modules)) | Dropped |
 | `module:status`, `module:diff <key>`, `module:update <key>...`, `module:docs` | Show local changes and available updates, diff a module, update it by a three-way merge that keeps local edits (a plan unless `--apply`), rebuild `docs/modules.md` (see [catalogue](moduletools/catalogue/README.md#status-diff-and-update)) | Dropped |

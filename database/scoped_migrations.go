@@ -2,6 +2,7 @@ package database
 
 import (
 	"context"
+	"slices"
 
 	"github.com/goravel/framework/contracts/database/schema"
 	"github.com/goravel/framework/contracts/foundation"
@@ -27,13 +28,29 @@ const ScopedMigrationsTable = "core_scoped_migrations"
 // it is not recorded. Up runs with ctx and the store's schema, which on
 // PostgreSQL sees only the store's own schema (ADR-23 R61.4); ctx carries no
 // tenant (a store can hold many).
-func MigrateScoped(ctx context.Context, app foundation.Application, store tenancy.Store) error {
+//
+// reapply names registered signatures whose Up runs again even when the
+// store records them (adoption of data-only copies, ADR-23 R61.7.3). Each
+// must be registered, else errs.Invalid core.database.scoped_migration_unknown
+// (Params signature) before anything runs. They run in module order with the
+// others; a recorded one keeps its row, an unrecorded one is recorded.
+func MigrateScoped(ctx context.Context, app foundation.Application, store tenancy.Store, reapply ...string) error {
 	if err := checkStore(app, store); err != nil {
 		return err
 	}
 	registry, err := module.Of(app)
 	if err != nil {
 		return err
+	}
+	migrations := ScopedMigrations.All(registry)
+	again := make(map[string]bool, len(reapply))
+	for _, signature := range reapply {
+		if !slices.ContainsFunc(migrations, func(m ScopedMigration) bool { return m.Signature == signature }) {
+			failure := errs.New(errs.Invalid, "core.database.scoped_migration_unknown", "core.errors.invalid")
+			failure.Params = map[string]string{"signature": signature}
+			return failure
+		}
+		again[signature] = true
 	}
 	s := storeSchemaOf(app, store)
 	if s == nil {
@@ -62,15 +79,18 @@ func MigrateScoped(ctx context.Context, app foundation.Application, store tenanc
 	for _, signature := range recorded {
 		applied[signature] = true
 	}
-	for _, migration := range ScopedMigrations.All(registry) {
+	for _, migration := range migrations {
 		if err := ctx.Err(); err != nil {
 			return failed(err, migration.Signature)
 		}
-		if applied[migration.Signature] {
+		if applied[migration.Signature] && !again[migration.Signature] {
 			continue
 		}
 		if err := migration.Up(ctx, s); err != nil {
 			return failed(err, migration.Signature)
+		}
+		if applied[migration.Signature] {
+			continue
 		}
 		record := scopedMigrationRecord{Signature: migration.Signature}
 		if err := s.Orm().WithContext(ctx).Query().Table(ScopedMigrationsTable).Create(&record); err != nil {
@@ -83,8 +103,10 @@ func MigrateScoped(ctx context.Context, app foundation.Application, store tenanc
 
 // ForgetScoped deletes the given signatures from the store's
 // core_scoped_migrations table, so that a later MigrateScoped applies them
-// again (ADR-23 R61.3); a module purge calls it before it drops the module's
-// tables. A signature not recorded is ignored; a missing table is not an
+// again (ADR-23 R61.3). A purge of a removed module calls it with no
+// transaction of its own open, after it found the module's tables empty and
+// before it checks them again and drops them (R61.7.1); it writes through
+// the store's own connection. A signature not recorded is ignored; a missing table is not an
 // error. It refuses a signature that a registered module still contributes
 // (errs.Invalid core.database.scoped_migration_registered, Params signature;
 // nothing is deleted). The store is checked first as MigrateScoped checks it;

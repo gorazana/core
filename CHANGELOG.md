@@ -85,7 +85,12 @@ exact API change.
   (`database.ScopedMigrationsTable`) is store metadata in no storage list;
   manifests may not list it (`core.manifest.reserved_table`, R61.2).
   `database.ForgetScoped` deletes recorded signatures for a module purge
-  (`core.database.scoped_migration_registered` for a registered one, R61.3).
+  (`core.database.scoped_migration_registered` for a registered one, R61.3);
+  a purge calls it with no transaction of its own open (R61.7.1).
+  `MigrateScoped(ctx, app, store, reapply...)` runs the named registered
+  signatures' `Up` again although the store records them, for the adoption
+  of data-only copies (`core.database.scoped_migration_unknown` for an
+  unregistered one, before anything runs; R61.7.3).
   `migrate:scoped` walks `Stores.After`, so archived tenants' stores are
   migrated (R61.5); on PostgreSQL scoped migrations see only their store's
   schema (R61.4).
@@ -112,6 +117,11 @@ exact API change.
   and service ids (`user_id > 4611686018427387904`):
   `20261207000000_delete_synthetic_workspace_rows` (installation) and
   `20261207000100_delete_synthetic_member_workspace_rows` (each tenant).
+- `module:purge` purges only modules that are no longer installed (ADR-23
+  R61.7.2). An installed module is refused before anything is counted, dry
+  run included: remove it first with `gorazana remove <key>` (its data is
+  kept), then run `module:purge <key>`; `--leftover` is unchanged. The
+  installed-dependents check and its notes are deleted with the case.
 - The React kit selection is ui-react `0.3.0` (step-14 checkpoint
   `d45370263ce1ef21410b87f2e995e2e7fa8e1494`, Core `^0.9.0`). Its client
   contract changed, so a UI lock that records a v0.8.x kit commit (`aa7bc52`,
@@ -128,6 +138,7 @@ exact API change.
 - ./console.Artisan: added. [Migration guide](docs/guide/upgrade-v0.9.0.md#artisan-commands-run-as-system).
 - ./console/moduletools/purge.Permissions.Prunable: changed from func(context.Context, string) (github.com/gorazana/core/contracts.PermissionPrune, error) to func(context.Context, string) (github.com/gorazana/core/contracts/security.Pruned, error). [Migration guide](docs/guide/upgrade-v0.9.0.md#permission-pruning).
 - ./console/moduletools/purge.Permissions.Prune: changed from func(context.Context, string) (github.com/gorazana/core/contracts.PermissionPrune, error) to func(context.Context, string) (github.com/gorazana/core/contracts/security.Pruned, error). [Migration guide](docs/guide/upgrade-v0.9.0.md#permission-pruning).
+- ./console/moduletools/purge.Target.Dependents: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#purging-a-module).
 - ./contracts.APIIdentityBase: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#security-ports).
 - ./contracts.AccountPersonLink: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#moved-contracts).
 - ./contracts.AccountPersonLinks: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#moved-contracts).

@@ -84,7 +84,7 @@ func Keyset[T any](github.com/goravel/framework/contracts/database/orm.Query, []
 func Kind(error) string
 func LikePattern(string) string
 func LockConnections() func()
-func MigrateScoped(context.Context, github.com/goravel/framework/contracts/foundation.Application, github.com/gorazana/core/contracts/tenancy.Store) error
+func MigrateScoped(context.Context, github.com/goravel/framework/contracts/foundation.Application, github.com/gorazana/core/contracts/tenancy.Store, ...string) error
 func NewLimiter(time.Duration, int, func() time.Time) *github.com/gorazana/core/database.Limiter
 func NewQueryCounter() *github.com/gorazana/core/database.QueryCounter
 func NewRequestFailures() *github.com/gorazana/core/database.RequestFailures

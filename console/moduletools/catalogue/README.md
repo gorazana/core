@@ -643,8 +643,12 @@ APP_ENV=production ./main artisan module:purge observability --apply --productio
 ```
 
 `module:purge <key>` is the only command that deletes a module's data. It
-works for a removed module (its retired record) and for an installed one
-before its removal (its live registrations). Unlike the read-only commands
+works for a removed module (its retired record), and with `--leftover` for
+what an earlier version of an installed module left (its leftover retired
+record). An installed module is refused before anything is counted, dry
+run included (ADR-23 R61.7.2): its tables would be recreated by the next
+`migrate:scoped` while its code runs on them. Remove it first with
+`gorazana remove <key>` (its data is kept), then run `module:purge <key>`. Unlike the read-only commands
 it needs the booted application and a reachable database. The logic is in
 `core/console/moduletools/purge`; the Artisan command only resolves its ports.
 
@@ -684,8 +688,6 @@ With `--apply`, nothing is deleted until every check has passed:
 - Access, Tenancy and the other six base modules are refused,
   unconditionally (owner decision P2): base modules are always installed
   and are never removed, retired or purged.
-- An installed module that other installed modules require is refused
-  until they are purged or removed.
 
 The work then runs in this order:
 

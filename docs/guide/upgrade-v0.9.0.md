@@ -160,6 +160,18 @@ deleted (ADR-24 R86): nothing referenced them. Their text is staged at
 `contracts.PermissionPrune` is `security.Pruned`; the purge report shows
 `Grants` instead of role and user grants.
 
+## Purging a module
+
+`module:purge <key>` purges only a module that is no longer installed
+(ADR-23 R61.7.2). For an installed module it refuses before anything is
+counted, dry run included, with: `<key> is installed: remove it first with
+gorazana remove <key> (its data is kept), then run module:purge <key>; to
+purge only what an earlier version left behind, use --leftover; nothing was
+changed`. Scripts that purged an installed module now remove it first
+(keeping its data), then purge. `module:purge <key> --leftover` is
+unchanged. `purge.Target.Dependents` is deleted: no installed module can
+depend on a removed one.
+
 ## Accounts and the tenant owner
 
 - `LandlordAccounts.LandlordUserID(email)` becomes `Accounts.ByEmail` in
@@ -334,12 +346,20 @@ manifest no longer lists it, and a manifest that lists it in
 `storage.scoped` or `storage.installation` is refused
 (`core.manifest.reserved_table`). A transfer, snapshot or restore never
 copies its rows: migrate the target store with `MigrateScoped` before
-copying tenant rows in. Only core writes it: a module purge calls
-`database.ForgetScoped(ctx, app, store, signatures...)` (ADR-23 R61.3) after
-it found the module's tables empty and before it drops them. It ignores a
+copying tenant rows in. Only core writes it: a purge of a removed module
+calls `database.ForgetScoped(ctx, app, store, signatures...)` (ADR-23 R61.3,
+R61.7.1) with no transaction of its own open, after it found the module's
+tables empty and before it checks them again and drops them. It ignores a
 signature not recorded and a missing table, and refuses a signature a
 registered module still contributes
 (`core.database.scoped_migration_registered`).
+
+To run a registered migration again although the store records it (a store
+owner adopting data-only copies of a re-added module), pass its signature
+to `MigrateScoped(ctx, app, store, reapply...)` (ADR-23 R61.7.3): it runs in
+module order with the others and keeps one row; an unregistered signature is
+`errs.Invalid` `core.database.scoped_migration_unknown` and nothing runs.
+Never call a `ScopedMigration.Up` yourself.
 
 On PostgreSQL, `MigrateScoped`, `ForgetScoped` and every `ScopedMigration.Up`
 see only the store's own schema (ADR-23 R61.4): `HasTable`, `HasColumn(s)`,
