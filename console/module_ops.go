@@ -144,7 +144,7 @@ func (*ModuleRemove) Extend() command.Extend {
 	return command.Extend{Category: "starter", ArgsUsage: "<key>", Flags: append(commonOpsFlags(),
 		&command.BoolFlag{Name: "cascade", Usage: "Also remove the modules that require it, dependents first"},
 		&command.BoolFlag{Name: "keep-data", Usage: "Keep the module's tables and record them as retired"},
-		&command.BoolFlag{Name: "purge-data", Usage: "Delete the module's data with module:purge first"},
+		&command.BoolFlag{Name: "purge-data", Usage: "Delete the module's data with module:purge once it is removed"},
 		&command.BoolFlag{Name: "no-snapshot", Usage: "With --purge-data: passed to module:purge"},
 		&command.IntFlag{Name: "actor", Usage: "With --purge-data: platform operator the backups are taken for"},
 		&command.StringFlag{Name: "confirm", Usage: `With --purge-data: the typed confirmation "purge <key>" (with --cascade it covers every module removed)`},
