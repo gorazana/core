@@ -230,12 +230,14 @@ jobs:
           go test -race -count=1 -v ./database/inspection -run '^(TestSingleStorePostgresAcceptance|TestConnectionProfileWritesAreSerialisedWithInspection)$' | tee "$RUNNER_TEMP/inspection.log"
           grep -q '^--- PASS: TestSingleStorePostgresAcceptance ' "$RUNNER_TEMP/inspection.log"
           grep -q '^--- PASS: TestConnectionProfileWritesAreSerialisedWithInspection ' "$RUNNER_TEMP/inspection.log"
-      - name: Core real PostgreSQL account foreign keys
+      - name: Core real PostgreSQL account foreign keys and scoped migrations
         if: always() && !cancelled()
         run: |
           set -o pipefail
-          go test -race -count=1 -v ./database -run '^TestDetachAccountForeignKeysPostgresSchemaIsolation$' | tee "$RUNNER_TEMP/postgres-core.log"
+          go test -race -count=1 -v ./workspace/internal/accountkeys -run '^TestDetachAccountForeignKeysPostgresSchemaIsolation$' | tee "$RUNNER_TEMP/postgres-core.log"
           grep -q '^--- PASS: TestDetachAccountForeignKeysPostgresSchemaIsolation ' "$RUNNER_TEMP/postgres-core.log"
+          go test -race -count=1 -v ./database -run '^TestScopedMigrationsSeeOnlyTheirPostgresSchema$' | tee "$RUNNER_TEMP/postgres-scoped.log"
+          grep -q '^--- PASS: TestScopedMigrationsSeeOnlyTheirPostgresSchema ' "$RUNNER_TEMP/postgres-scoped.log"
       - name: Check out exact Tenancy
         if: always() && !cancelled()
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -265,6 +267,7 @@ jobs:
           path: |
             ${{ runner.temp }}/inspection.log
             ${{ runner.temp }}/postgres-core.log
+            ${{ runner.temp }}/postgres-scoped.log
             ${{ runner.temp }}/postgres-tenancy.log
           retention-days: 7
 

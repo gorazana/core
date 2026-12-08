@@ -18,7 +18,6 @@ import (
 	"github.com/gorazana/core/kernel/errs"
 	"github.com/gorazana/core/module"
 	"gorm.io/gorm"
-	gormio "gorm.io/gorm"
 )
 
 type lifecycleHook struct {
@@ -212,7 +211,7 @@ func TestModulesApplyBareSkipsOnlyMissingCatalogue(t *testing.T) {
 	if err := db.Exec("CREATE TABLE core_module_versions (module VARCHAR(32) PRIMARY KEY, version VARCHAR(64) NOT NULL, applied_at TIMESTAMP NOT NULL)").Error; err != nil {
 		t.Fatal(err)
 	}
-	app.Instance(binding.Schema, storeSchema{stores: map[string]*gormio.DB{"default": db}})
+	app.Instance(binding.Schema, storeSchema{stores: map[string]*gorm.DB{"default": db}})
 	lifecycleRegistry(t, app, lifecycleDescriptor("core", "0.9.0"))
 	cmd := &ModulesApply{App: app}
 	ctx := &demoCommandContext{ctx: t.Context()}
