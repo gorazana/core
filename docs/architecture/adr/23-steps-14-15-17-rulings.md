@@ -32,6 +32,7 @@ Lanes: **core** (core repository, all `contracts/*`, `authz`, `database`, `http`
 | R58 | API console: core's built-in developer page; the no-kit behaviour (amends R56) | 18 | core, tooling, defender, tenancy |
 | R59 | Step-14 clarifications from #179: C-2 view accessors, invitations, no-subject `Allows`, test sign-in, `config/core.go`, browser sign-in; R59.7 defender questions (invited accounts, support actor, System actor, invite availability); R59.8 tenancy questions (optional security requirements, System-created seed tenant, realm in `authz`, no actor substitution in read sources); R59.9 personal state only for `User` actors, none for support sessions; R59.10 core puts System in every Artisan command's context, modules never construct System | 14 | core, tooling, defender, tenancy |
 | R60 | Step-15 clarifications from #185: `Single(ctx)`, `Stores.Locate`, closed L1 peers, `DetachAccountForeignKeys`, `database` peers, tenant logo, store check, `migrate:scoped` without `Enter`, `WorkspaceTenants`, bench `TenantPackages`, `TENANT_*` files | 15 | core, tooling, tenancy, native, ui-react |
+| R63 | Installation realm without tenancy (defender-only accounts live in the one tenant; first administrator is its owner; `module.Registry.ProviderOf`) and prune refusals (`Catalogue.Prune` never removes a declared permission, `Conflict` `<key>.catalogue.declared`; `module:purge` prunes the core default's tenant catalogue) | 14, 15 | core, defender |
 
 ---
 
@@ -239,7 +240,7 @@ The realm is the tenant in scope: `security.accounts` in installation scope serv
 | `TenantAccounts.ResetOwnerPassword`, `Owner` | removed from the port. Owner recovery is defender's own password-reset flow; tenancy's tenant page no longer shows or resets the owner password (Breaking entry) |
 | `MemberAccounts`, `AccountPersonLinks`, `ExternalIdentities`, `SignInOptions`, `PermissionDirectory`, `APIPermissionCatalogue`, auto accounts | defender's own `contracts` package (R49) |
 
-**Owner semantics.** `Owner: true` gives the account the provider's owner standing **in the tenant in scope**: it holds every permission of that tenant's catalogue now and every permission `Sync` adds later. It is never valid in installation scope (`errs.Invalid`); the first installation operator is created by defender's own command. This replaces `grantOwner` of the old tenant permission installer.
+**Owner semantics.** `Owner: true` gives the account the provider's owner standing **in the tenant in scope**: it holds every permission of that tenant's catalogue now and every permission `Sync` adds later. It is never valid in installation scope (`errs.Invalid`); defender's own command creates the first administrator: an installation operator when the application serves an installation realm, otherwise the owner of the one tenant (R63.1). This replaces `grantOwner` of the old tenant permission installer.
 
 Tests: defender runs the `Accounts` suite. Tenancy: creating a tenant invites the owner with `Owner: true` in the new tenant's entered scope; `Unsupported` → the tenant is created and the response says no invitation was sent; `Conflict` → the tenant is still created and the existing account is not changed (today's `ErrTenantOwnerExists` behaviour).
 
@@ -891,7 +892,7 @@ func SeedBrowser(t *testing.T, app foundation.Application, packages []BrowserPac
 - `testing/browsertest` (Go, test support, never imported by defender's non-test code, checked by defender's A-7 rule as `accounttest` is):
   - `Configure` installs the test mail capture that `accounttest` reads (R59.4).
   - `Seed` runs three steps:
-    1. It creates the installation operator `LANDLORD` through defender's own first-operator command (R43). The password `browsertest.Password` is set through defender's own accept or reset route, with the link taken from captured mail.
+    1. When the application serves an installation realm (R63.1), it creates the installation operator `LANDLORD` through defender's own first-operator command (R43); otherwise it creates no `LANDLORD` and makes `OWNER` the owner of the one tenant (R63.1 point 3). The password `browsertest.Password` is set through defender's own accept or reset route, with the link taken from captured mail.
     2. If tenancy created `acme.example.test`, it accepts that tenant's pending owner invitation for `featuretest.BrowserOwnerEmail` through `accounttest.Accept`.
     3. It signs neither account in. The browser does that.
 - `testing/accounttest` gains `Accept(t *testing.T, app foundation.Application, host, email, password string) *featuretest.Client`, which accepts the pending invitation for `email` found in captured mail through defender's accept route. `Owner` (R59.4) becomes invite plus `Accept`.
@@ -915,7 +916,7 @@ This replaces R59.4's "the browser stub … calls tenancy's routes".
 |---|---|---|
 | no identity (open mode) | empty `browserPackages` (or tenancy only) | mode `open`: all core specs, `@actor` included, run against open mode |
 | `testing/fixtures/fakeauth` (testbench) | fakeauth ships no `browsertest`, so it seeds nothing | mode `anonymous`: untagged core specs only |
-| defender (with or without tenancy) | tenancy seed, then defender seed | mode `provider`: `sessions` setup, then core specs plus defender's specs |
+| defender (with or without tenancy; split by R63.1) | tenancy seed, then defender seed | mode `provider`: `sessions` setup, then core specs plus defender's specs |
 
 Core's own Go feature tests keep `featuretest.SignIn` on the security fake (R59.4 case 1). Nothing here adds a production route, binding, config key or environment variable for tests.
 
@@ -1618,3 +1619,117 @@ func MigrateScoped(ctx context.Context, app foundation.Application, store tenanc
 - Tenancy: `ScopedMigrator` becomes `func(ctx context.Context, store coretenancy.Store, reapply ...string) error`. `Prepare` keeps its order (restore asides, `prepareAdoption`, runner, `finishAdoption`, `verifyRegistry`) and passes the signatures of the adopted tables' owners to the one runner call; the loop calling `migration.Up(ctx, m.connectionSchema(name))` is deleted, and `connectionSchema`/`schemaScoped` remain only for tenancy's own metadata reads (R61.4). A failing reapplied `Up` leaves the aside copy; the next `Prepare` resumes the adoption (`prepareAdoption` finds the aside copy) and reapplies again.
 
 Tests: core `database`: a recorded signature in `reapply` → its `Up` runs again, one row remains; an unrecorded one → runs and is recorded; an unknown one → `scoped_migration_unknown`, no `Up` runs; order is module order whatever the argument order; PostgreSQL (R61.4 fixture): a reapplied `Up` on `store_b` creates `r61_items` in `r61_b` although `r61_a` has it. Tenancy: adoption → the migrator is called once with exactly the adopted module's signatures and no `Up` is called by tenancy; the PostgreSQL shared-store adoption test passes; archtest: tenancy's non-test files call no `ScopedMigration.Up`.
+
+## R63 — Installation realm without tenancy; prune refusals (from gorazana/defender#5 and #185; amends R42, R43, R59.6)
+
+Two questions found while defender's step-14 companion (gorazana/defender#5) ran against the step-15 candidate (#185). Both land in **v0.9.0**, in the same lockstep PRs as R39–R61: core (#185 line), defender. Tenancy changes nothing. Everything not named here stays as R38–R61 say. Lanes: core (`module`, `contracts/security` with its fake and `contracttest`, `console/moduletools/purge`), defender.
+
+### R63.1 Without a tenancy provider, accounts live in the one tenant; there is no installation operator (amends R43, R59.6 §3 and §5)
+
+**Problem.** Core's default `tenancy.tenants` (R38, R45) enters `core.tenant.id` (default 1) for **every** host (R61.1). No host reaches tenant 0, so in an application with defender and without tenancy the installation realm has no sign-in host. Defender's first-account command (`AccessUserSeeder`, `AUTH_SEED_*`) and `browsertest.Seed` step 1 still create an installation operator: that account can never sign in. The defender-only login smoke and the defender-only browser run (R59.6 §5, "defender with or without tenancy") therefore fail.
+
+**Decision: (a).** A defender-only application is one organisation with one administrator. Its accounts all live in the one tenant. The administrator is that tenant's owner (owner standing, R43), not an installation operator. Option (b) is rejected: a reserved installation host would give one organisation two account realms. Its operator would sign in on a host whose scope is tenant 0, and would see none of the organisation's scoped data, which lives in tenant 1. That needs a config key and a second login for no product gain. Option (c), the default entering tenant 0, is rejected: it contradicts R45, under which scoped rows carry `tenant_id` and are never written in tenant 0.
+
+The rule, used everywhere below:
+
+> An application **serves an installation realm** if and only if the provider bound for `tenancy.tenants` is a module other than `core`. When it does not (core's `SingleTenantsProvider`, R38), tenant 0 still exists for commands, System work and the installation catalogue (R42, R59.10). But no host reaches it, and no account is created in it.
+
+**1. Core: one registry accessor (core lane).**
+
+```go
+package module
+
+// ProviderOf returns the key of the module whose provider binds capability in
+// this application, after provider selection (ADR-21 R11.3, ADR-23 R38). It
+// answers only after Registry.Providers has run; before that, and for a
+// capability no installed module provides, it returns ("", false).
+func (r *Registry) ProviderOf(capability string) (owner string, ok bool)
+```
+
+- `ProviderOf` is the only new core API. It reads the provider plan that `Providers` already computes. It does no probing and no I/O. No port changes: `Tenants` keeps its five methods (C-1), and `Single` is not used for this decision. Tenancy's single mode also answers `single == true`, and it does serve an installation realm.
+- The core default does not change: `EnterHost` still enters `core.tenant.id` for every host (R61.1). Core adds no config key.
+
+**2. Defender (defender lane).**
+
+- One unexported helper: `installationServed(app foundation.Application) (bool, error)`. It calls `owner, ok := registry.ProviderOf(coretenancy.TenantsBinding)`. If `ok` is false, it returns `errs.Unavailable` `access.realm.unknown`, which can happen only before providers. Otherwise it returns `owner != "core"`. Nothing else in defender compares a provider key.
+- **First-account command** (`AccessUserSeeder`, reads `AUTH_SEED_EMAIL`, `AUTH_SEED_NAME` and `AUTH_SEED_PASSWORD` as now):
+  - It serves an installation realm: no change. It creates the installation operator with the `administrator` role.
+  - It does not serve one: the command takes `id, _, err := Tenants.Single(ctx)` and `scoped, release, err := Tenants.Enter(ctx, id)`, then creates the account **in that tenant**. The account is active, uses the given password (the operator chooses it; nothing is generated or shown, R62 if merged) and has **owner standing**: the same owner-role membership that `Invite(Owner: true)` plus acceptance gives. It does this in one transaction in the tenant's member tables and writes nothing to the installation tables. If an account with that email already exists in the tenant, the command changes nothing: no new password, no new role. This is the same `FirstOrCreate` behaviour as today, plus an owner-standing check. Then it calls `release`.
+  - Both branches log one line that names the realm (`installation` or `organisation #<id>`) and the email, never the password.
+- The installation-realm pages and use cases (`Tenant == 0` branches in `admin_users`, `admin_people`, `external`, `member_accounts`) are not changed. In a defender-only application no request reaches them. No route is added or removed.
+
+**3. Browser seed and sessions (amends R59.6 §3).** `browsertest.Seed`:
+
+1. **Installation realm served** (defender with tenancy): no change. It creates `LANDLORD` through the first-account command and sets `Password` through the reset route. It accepts the tenant owner invitation for `featuretest.BrowserOwnerEmail` (R59.6, R62.3).
+2. **Not served** (defender alone): it creates no `LANDLORD`. It enters the single tenant as the command does. It calls `Accounts.Invite(scoped, Invitation{Name: "Owner", Email: featuretest.BrowserOwnerEmail, Owner: true})`, then releases. Next it calls `accounttest.Accept(t, app, LandlordHost, featuretest.BrowserOwnerEmail, Password)`; host `127.0.0.1` reaches the same tenant. It does not call `ModuleInstalled(app, "tenancy")`; it uses `installationServed`.
+
+`tests/e2e/sessions.setup.ts` fixes the realms when it loads. A module "serves the installation realm" when its `module.json` lists `tenancy.tenants` in `provides`. This mirrors the Go rule; a selection entry naming `core` while such a module is installed is outside the browser suite.
+
+| Installed | Sessions written |
+|---|---|
+| a module providing `tenancy.tenants` | as R59.6: `LANDLORD` on `LANDLORD_URL` → `sessionFile('landlord')`; `OWNER` on `TENANT_URL` → `sessionFile('tenant')` |
+| none | `OWNER` on `LANDLORD_URL` → `sessionFile('landlord')` and `OWNER` on `TENANT_URL` → `sessionFile('tenant')`: one account, two hosts of the same tenant, two sign-ins per run (below the five-per-minute limit) |
+
+`signIn(page, realm)` takes the account to sign in from the setup rather than from the realm. `identities.ts` keeps `LANDLORD` and `PASSWORD`; `OWNER` stays core's.
+
+**4. Login smoke (defender CI).** The steps do not change. `db:seed` with `AUTH_SEED_*` now creates the tenant-1 owner in the defender-only testbench, and the smoke signs in with it on `127.0.0.1`. The dead tenancy setting `TENANT_LANDLORD_DOMAINS` is removed from the smoke step.
+
+**5. Text that changes.**
+- R43, owner semantics: "the first installation operator is created by defender's own command" now reads: "defender's own command creates the first administrator: an installation operator when the application serves an installation realm, otherwise the owner of the one tenant (R63.1)". `Owner: true` in installation scope stays `errs.Invalid`.
+- R59.6 §3 `Seed` step 1 is conditional as in point 3 above. R59.6 §5's row "defender (with or without tenancy)" becomes two rows:
+
+| Application | Go server | Playwright |
+|---|---|---|
+| defender and tenancy | tenancy seed, then defender seed (`LANDLORD` in the installation realm, owner invitation accepted) | mode `provider`: `sessions` signs in `LANDLORD` and `OWNER` |
+| defender alone | defender seed only (`OWNER` with owner standing in tenant `core.tenant.id`; no `LANDLORD`) | mode `provider`: `sessions` signs in `OWNER` on both hosts |
+
+- In a defender-only application, no account holds an `InstallationOnly` permission (the realm step of R59.8.3). This is correct: only a module that serves an installation realm (tenancy) declares landlord permissions. Every permission that core and defender declare is `Everywhere`.
+
+Tests:
+- **Core `module`** (real `NewRegistry` + `testing/fakes.App`):
+  - core alone: `ProviderOf("tenancy.tenants")` → `("core", true)`;
+  - core + a fixture module providing it: → that module;
+  - `{tenancy.tenants: "core"}` selection: → `"core"`;
+  - before `Providers`, and for `security.identity` with no provider: `("", false)`.
+- **Defender:**
+  - First-account command with core alone:
+    - the account exists in tenant 1 with owner standing;
+    - signing in on `127.0.0.1` gives 200 on Home and `Allows` true for `access.users.invite` and for a permission synced after the command;
+    - the installation `users` table is empty;
+    - a second run changes nothing.
+  - With a fixture `tenancy.tenants` provider: an installation operator exactly as today.
+  - `browsertest.Seed` in the defender-only composition: `OWNER` signs in on both hosts with `Password`, and no account with `LandlordEmail` exists.
+  - The defender-only generated application runs the full browser suite green, and `sessions` writes both files.
+  - The login smoke is green.
+- **Tenancy:** nothing new.
+
+### R63.2 `Catalogue.Prune` never removes a declared permission; the tenant catalogue of the core default is pruned too (amends R39, R42)
+
+**Q: must `Prune` refuse the kernel owners `core`, `access`, `tenancy`, as the old installer's `prunableModule` did?** **No list of owners.** A contract must not hard-code companion keys. A protected module's own `Upgrader` must be able to prune a permission it dropped (R42: `keep` = its current names). The protection is by **declaration**: `Prune` refuses to remove any permission that a module installed in the running application declares now.
+
+1. **Rule (provider contract, every realm).** Before counting or writing, `Prune(ctx, module, keep, apply)` computes the names it would remove: the module's rows in the catalogue of the realm in scope that are not in `keep`. If any of them is in `security.Declarations.All(registry)` of the application, whatever its `Available`, it returns `errs.Conflict` with the provider's code `<key>.catalogue.declared` (defender: `access.catalogue.declared`) and one `errs.Field{Path: "permission", Code: <that code>, Message: <the first such name in name order>}`. Nothing is written. `apply == false` returns the same error: a plan never promises what apply would refuse. This covers every kernel case:
+   - `core`, `access` (defender) and `tenancy` are protected modules, so they cannot be removed and every name they declare stays protected;
+   - only their leftover names (no longer declared) can be pruned, and only by an explicit `keep`.
+   - The error is `Conflict`, not `Invalid`, because the call is well formed and only the application's current state forbids it, as in `Sync`'s foreign-owner case (R39).
+2. **Core's callers do not change.** `module:purge` already refuses protected and installed targets before any port is called (R61.7.2). `--leftover` does not prune permissions, because the installed module still owns them. So rule 1 never fires from core. It is the second guard, like `ForgetScoped`'s registered-signature refusal (R61.3). It also catches an `Upgrader` whose `keep` forgets a name it still declares.
+3. **Tenant 0 is correct.** An unscoped `Prune` (`scope.Tenant == 0`) prunes **only the installation catalogue**, which holds every name with `Available != TenantOnly` (R42 step 1). It never touches a tenant's catalogue. `module:purge` prunes the installation catalogue last, after the organisations (as `apply` already orders it).
+4. **Gap fixed: the core default's tenant catalogue.** `purge.Run` prunes tenant catalogues only through `StorePurges` (`deps.Tenants`). With core's default stores (no tenancy), that is `nil`, so tenant `core.tenant.id`'s catalogue (and, by R63.1, a defender-only application's only grants) is never pruned. A new field `purge.Dependencies.Walk tenancy.Tenants` is filled from `tenancy.tenants` by `console.PurgeDependencies` and used **only when `Tenants == nil` and `TenantPermissions != nil`**. Plan and apply page `Walk.After(ctx, 0, 100)` and continue from the last id. Each id is entered with `Walk.Enter` and `TenantPermissions.Prunable`/`Prune` is called (count/apply). They print under "Organisations" as `#<id> <name>` (from `Walk.Find`) with the `permissions` line, then `release`. In apply this happens before the installation catalogue. An `Enter` error stops the run with `ErrIncomplete` before the installation catalogue is pruned. With `StorePurges` bound, `Walk` is not called.
+
+Tests:
+- **`contracts/security/contracttest.Catalogue`**:
+  - `CatalogueFixture` gains `Declare(t *testing.T, names ...string)`. It makes `names` declared by an installed module of the provider's application. The suite calls it first on a fresh fixture, before any other method, so a provider may build its application there.
+  - New case "prune never removes a declared permission". For tenant `0` and for `TenantA`: `Declare(View)`, `Sync` `declared()`, then grant `View` and `Edit` once each.
+    - `Prune(ctx, suiteModule, nil, false)` and `Prune(..., nil, true)` → `errs.KindOf == Conflict`, with a field whose `Path` is `permission` and `Message` is `View`.
+    - `Writes` is unchanged, both names are kept, and each grant count is `1`.
+    - Then `Prune(ctx, suiteModule, []string{View}, true)` → `Pruned{1, 1}`, with `View` and its grant kept.
+  - The existing cases declare nothing and are unchanged.
+  - The fake, fakeauth and defender run the case. The fake's `Store` gains `Declare(names ...string)`. `testing/fakes.App` also feeds it `security.Declarations.All(registry)`.
+- **Core `purge`**, with core's default tenants and the catalogue fake:
+  - module `gone`, retired, has permissions and grants in tenant 0 and tenant 1;
+  - the plan shows organisation #1 and the installation counts and writes nothing;
+  - apply empties both, calling tenant 1 (entered once, released once) before tenant 0;
+  - with `StorePurges` bound, `Walk` is never called;
+  - an `Enter` error → `ErrIncomplete`, and the installation catalogue is untouched.
+- **Defender:**
+  - `Prune` of `access` with `keep == nil` → `access.catalogue.declared`; nothing is deleted.
+  - The `prunableModule` refusal is not restored.
