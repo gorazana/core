@@ -15,6 +15,7 @@ import (
 	"github.com/gorazana/core/contracts/tenancy"
 	"github.com/gorazana/core/database"
 	"github.com/gorazana/core/kernel/errs"
+	"github.com/gorazana/core/kernel/scope"
 	"github.com/gorazana/core/module"
 )
 
@@ -96,18 +97,15 @@ func (c *DemoSeed) Handle(ctx console.Context) (err error) {
 	if err != nil {
 		return err
 	}
-	// The domain resolves as a request for that host would (ADR-23 R45);
-	// Enter refuses a tenant that may not be used now.
-	tenant, err := tenants.Resolve(ctx, hostRequest(host))
+	// The domain is entered as a request for that host would be (ADR-23 R45,
+	// R61.1); EnterHost refuses a tenant that may not be used now.
+	scoped, release, err := tenants.EnterHost(ctx, hostRequest(host))
 	if err != nil {
 		return err
 	}
-	if tenant == 0 {
+	if scope.From(scoped).Tenant == 0 {
+		release()
 		return errs.New(errs.NotFound, "core.demo.unknown_domain", "core.demo.unknown_domain")
-	}
-	scoped, release, err := tenants.Enter(ctx, tenant)
-	if err != nil {
-		return err
 	}
 	defer release()
 	if len(tasks) == 0 {

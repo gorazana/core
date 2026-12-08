@@ -16,6 +16,7 @@ core.database.keyset_cursor
 core.database.keyset_page
 core.database.migration_required
 core.database.scoped_migration_failed
+core.database.scoped_migration_registered
 core.database.scoped_migration_skipped
 core.database.store_mismatch
 core.database.store_unavailable
@@ -41,6 +42,7 @@ core.http.route_required
 core.http.routes_unavailable
 core.i18n.invalid_catalogue
 core.jobs.invalid_handler
+core.manifest.reserved_table
 core.module.check_failed
 core.module.command_failed
 core.module.command_invalid

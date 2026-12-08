@@ -42,8 +42,12 @@ func (f *tenantsFixture) Request(host string) security.Request {
 func (f *tenantsFixture) Host(_ *testing.T, id scope.TenantID) string {
 	return fmt.Sprintf("t%d.example.test", id)
 }
-func (f *tenantsFixture) InstallationHost() string                { return "example.test" }
-func (f *tenantsFixture) UnknownHost() string                     { return "nobody.example.test" }
+func (f *tenantsFixture) InstallationHost() string { return "example.test" }
+func (f *tenantsFixture) UnknownHost() string      { return "nobody.example.test" }
+func (f *tenantsFixture) InvalidHost() string      { return "" }
+func (f *tenantsFixture) Reassign(t *testing.T, host string, to scope.TenantID) error {
+	return f.tenants.Reassign(t.Context(), host, to)
+}
 func (f *tenantsFixture) Suspend(_ *testing.T, id scope.TenantID) { f.tenants.Set(id, fake.Suspended) }
 func (f *tenantsFixture) Busy(_ *testing.T, id scope.TenantID) func() {
 	f.tenants.Set(id, fake.Moving)
@@ -70,13 +74,18 @@ func TestSingleTenantsFakePassesTheReducedSuite(t *testing.T) {
 // storesFixture keeps values per store and tenant, as a store whose rows
 // carry tenant_id would.
 type storesFixture struct {
-	stores *fake.Stores
-	mu     sync.Mutex
-	rows   map[tenancy.Store]map[scope.TenantID][]string
+	stores  *fake.Stores
+	tenants *fake.Tenants
+	mu      sync.Mutex
+	rows    map[tenancy.Store]map[scope.TenantID][]string
 }
 
-func (f *storesFixture) Stores() tenancy.Stores { return f.stores }
-func (f *storesFixture) Reduced() bool          { return false }
+func (f *storesFixture) Stores() tenancy.Stores       { return f.stores }
+func (f *storesFixture) WorkTenants() tenancy.Tenants { return f.tenants }
+func (f *storesFixture) Archive(_ *testing.T, id scope.TenantID) {
+	f.tenants.Set(id, fake.Archived)
+}
+func (f *storesFixture) Reduced() bool { return false }
 
 // Suspend changes nothing: the Stores fake keeps no tenant status, and a
 // suspended tenant keeps its store.
@@ -117,8 +126,12 @@ func (f *storesFixture) Read(t *testing.T, ctx context.Context) []string {
 func TestStoresFakePassesTheSuite(t *testing.T) {
 	contracttest.Stores(t, func(*testing.T) contracttest.StoresFixture {
 		stores := fake.NewStores(tenancy.Store{Connection: "shared"})
+		stores.Add(1)
 		stores.Place(2, tenancy.Store{Connection: "isolated", Prefix: "t2_"})
-		return &storesFixture{stores: stores, rows: map[tenancy.Store]map[scope.TenantID][]string{}}
+		tenants := fake.NewTenants()
+		tenants.Add(tenancy.Tenant{ID: 1, Name: "One", Active: true})
+		tenants.Add(tenancy.Tenant{ID: 2, Name: "Two", Active: true})
+		return &storesFixture{stores: stores, tenants: tenants, rows: map[tenancy.Store]map[scope.TenantID][]string{}}
 	})
 }
 
@@ -141,5 +154,29 @@ func TestStoresFakeLocatesRemovedTenantsAsNotFound(t *testing.T) {
 	stores.Remove(4)
 	if _, err := stores.Locate(t.Context(), 4); errs.KindOf(err) != errs.NotFound {
 		t.Fatalf("Locate(removed) = %v; want NotFound", err)
+	}
+}
+
+func TestTenantsFakeEnterHostFollowsReassignAndArchive(t *testing.T) {
+	tenants := fake.NewTenants()
+	tenants.Add(tenancy.Tenant{ID: 1, Active: true}, "a.example.test")
+	tenants.Add(tenancy.Tenant{ID: 2, Active: true})
+	if err := tenants.Reassign(t.Context(), "a.example.test", 2); err != nil {
+		t.Fatal(err)
+	}
+	scoped, release, err := tenants.EnterHost(t.Context(), &securityfake.Request{HostName: "A.example.test:8080"})
+	if err != nil || scope.From(scoped).Tenant != 2 {
+		t.Fatalf("EnterHost after Reassign = %v, %v; want tenant 2", scoped, err)
+	}
+	release()
+	if tenants.Held(1) != 0 || tenants.Held(2) != 0 {
+		t.Fatal("a lock is still held after release")
+	}
+	tenants.Set(2, fake.Archived)
+	if _, _, err := tenants.EnterHost(t.Context(), &securityfake.Request{HostName: "a.example.test"}); errs.KindOf(err) != errs.Forbidden {
+		t.Fatalf("EnterHost(archived) = %v; want Forbidden", err)
+	}
+	if ids, err := tenants.After(t.Context(), 0, 10); err != nil || len(ids) != 1 || ids[0] != 1 {
+		t.Fatalf("After = %v, %v; want [1] (archived omitted)", ids, err)
 	}
 }

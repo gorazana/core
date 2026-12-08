@@ -58,13 +58,17 @@ exact API change.
   and P-11 (a package constructs `System` only under `testing/` and never calls
   `console.Artisan`), and a check that no core code keys personal state by
   `scope.Actor.ID`.
-- `contracts/tenancy`: `Stores` (`Locate`, answered outside `Enter`), `Store`,
-  `Tenants` (`Single(ctx)` with `Unavailable` while a single-tenant
-  installation has no tenant yet, `Find`, paged `After`, `Resolve`, `Enter`
-  with the operation lock), `Tenant`, `StoresBinding` (`tenancy.stores`),
-  `TenantsBinding` (`tenancy.tenants`); fakes `NewStores` (with `Busy` and
-  `Remove`), `NewTenants`, `NewSingleTenants` (with `FailSingle`) and the
-  `Stores` and `Tenants` contract suites (ADR-23 R45, R60.1, R60.2, R60.8).
+- `contracts/tenancy`: `Stores` (`Locate`, answered outside `Enter`, and
+  `After`, every tenant archived ones included), `Store`, `Tenants`
+  (`Single(ctx)` with `Unavailable` while a single-tenant installation has no
+  tenant yet, `Find`, paged `After` without archived tenants, `EnterHost`,
+  which checks the host under the tenant's lock, and `Enter` with the
+  operation lock), `Tenant`, `StoresBinding` (`tenancy.stores`),
+  `TenantsBinding` (`tenancy.tenants`); fakes `NewStores` (with `Add`, `Busy`
+  and `Remove`), `NewTenants` (with `Reassign` and the `Archived` state),
+  `NewSingleTenants` (with `FailSingle`) and the `Stores` and `Tenants`
+  contract suites, including "a host does not leave an entered tenant"
+  (ADR-23 R45, R60.1, R60.2, R60.8, R61.1, R61.5).
 - `contracts/units`: `Directory` (`Find`, `MemberOf`, `Within`, `Covered`,
   `Resolve`), `Unit`, `DirectoryBinding` (`units.directory`, optional, no core
   default), a fake and the `Directory` suite (R46).
@@ -77,7 +81,14 @@ exact API change.
   and fails the run until a later run completes it (R60.8). `Scoped` and
   `MigrateScoped` refuse a store with an empty or unregistered connection or
   a prefix other than the connection's (`errs.Internal`
-  `core.database.store_mismatch`, R60.7).
+  `core.database.store_mismatch`, R60.7). `core_scoped_migrations`
+  (`database.ScopedMigrationsTable`) is store metadata in no storage list;
+  manifests may not list it (`core.manifest.reserved_table`, R61.2).
+  `database.ForgetScoped` deletes recorded signatures for a module purge
+  (`core.database.scoped_migration_registered` for a registered one, R61.3).
+  `migrate:scoped` walks `Stores.After`, so archived tenants' stores are
+  migrated (R61.5); on PostgreSQL scoped migrations see only their store's
+  schema (R61.4).
 - `providers.SingleStoresProvider` and `providers.SingleTenantsProvider`:
   core's manifest provides `tenancy.stores` and `tenancy.tenants` 1.0; a
   capability with exactly two providers, one of them core, goes to the other
@@ -326,7 +337,8 @@ exact API change.
 - ./workspace/database/entities.MemberWorkspaceVisit.TenantColumn: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#scoped-persistence).
 - ./workspace/database/entities.MemberWorkspaceVisit.TenantID: changed from uint to github.com/gorazana/core/kernel/scope.TenantID. [Migration guide](docs/guide/upgrade-v0.9.0.md#scoped-persistence).
 - Manifest capabilities `tenancy.database` and `tenancy.operations` are renamed `tenancy.stores` and `tenancy.tenants` (range `^1`); core provides both as single-store defaults that yield to one other provider. [Migration guide](docs/guide/upgrade-v0.9.0.md#tenant-stores-and-tenants).
-- Every HTTP request passes `core.tenant`: with core's default every request runs in tenant `core.tenant.id` (default 1); with a tenancy provider an unknown host answers 404, a suspended tenant 403, a moving one 503 with Retry-After. [Migration guide](docs/guide/upgrade-v0.9.0.md#tenant-and-unit-in-the-request).
+- Every HTTP request passes `core.tenant`: with core's default every request runs in tenant `core.tenant.id` (default 1); with a tenancy provider an unknown host answers 404, a suspended tenant 403, a moving one or a host changing tenant 503 with Retry-After. [Migration guide](docs/guide/upgrade-v0.9.0.md#tenant-and-unit-in-the-request).
+- ./contracts/tenancy.Tenants.Resolve: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#tenant-stores-and-tenants).
 - Core runs the scoped migrations (`migrate:scoped`, also run by `modules:apply`) and records them in each store's `core_scoped_migrations`; tenancy's `tenant:migrate --all` is no longer part of the install steps. [Migration guide](docs/guide/upgrade-v0.9.0.md#scoped-migrations).
 - `testing/fakes.App` binds tenancy fakes (one tenant, id 1); the test bench no longer supplies tenant storage and its descriptor has no `TenantPackages`: a bench made earlier is refused ("recreate the bench"). [Migration guide](docs/guide/upgrade-v0.9.0.md#tests-and-benches).
 - Tenant logos are not shown in the shell top bar and on branded public pages until the shell release (step 20). Stored logos are kept. [Migration guide](docs/guide/upgrade-v0.9.0.md#tenant-and-unit-in-the-request).

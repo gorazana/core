@@ -67,16 +67,17 @@ func init() {
 			},
 		},
 		// Pool configuration (PERF-F1). Goravel applies it to every connection
-		// it builds, per process: the landlord/default connection, which also
-		// serves shared-store tenants and the session store, and any other
-		// shared connection. The tenancy module narrows every other tenant
-		// connection with tenancy.pool. DB_MAX_OPEN_CONNS (default 20),
-		// DB_MAX_IDLE_CONNS (5), DB_CONN_MAX_IDLE_TIME (3600 s) and
-		// DB_CONN_MAX_LIFETIME (1800 s, PERF-F2) override it; invalid values fall back to the defaults
-		// and max_open_conns can never become unlimited
-		// (core/database.LandlordPool). For sizing against PostgreSQL
-		// max_connections, see the tenancy README "Connection budget" section.
-		"pool": coredatabase.LandlordPool(func(key string, def any) any { return config.Env(key, def) }),
+		// it builds, per process. DB_MAX_OPEN_CONNS (default 20, at least 1, so
+		// never unlimited), DB_MAX_IDLE_CONNS (5), DB_CONN_MAX_IDLE_TIME
+		// (3600 s) and DB_CONN_MAX_LIFETIME (1800 s, PERF-F2); invalid values
+		// fall back to the defaults (core/database.PoolSetting). A tenancy
+		// installation may replace this block with tenancy's config.LandlordPool.
+		"pool": map[string]any{
+			"max_idle_conns":    coredatabase.PoolSetting(config.Env("DB_MAX_IDLE_CONNS", coredatabase.DefaultPoolMaxIdle), coredatabase.DefaultPoolMaxIdle, 0),
+			"max_open_conns":    coredatabase.PoolSetting(config.Env("DB_MAX_OPEN_CONNS", coredatabase.DefaultPoolMaxOpen), coredatabase.DefaultPoolMaxOpen, 1),
+			"conn_max_idletime": coredatabase.PoolSetting(config.Env("DB_CONN_MAX_IDLE_TIME", coredatabase.DefaultPoolIdleTime), coredatabase.DefaultPoolIdleTime, 0),
+			"conn_max_lifetime": coredatabase.PoolSetting(config.Env("DB_CONN_MAX_LIFETIME", coredatabase.DefaultPoolMaxLifetime), coredatabase.DefaultPoolMaxLifetime, 0),
+		},
 		// Sets the threshold for slow queries in milliseconds, the slow query will be logged.
 		// Unit: Millisecond
 		"slow_threshold": 200,

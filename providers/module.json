@@ -22,6 +22,6 @@
   ],
   "storage": {
     "installation": ["sessions", "core_module_versions", "workspace_pins", "workspace_visits", "workspace_settings"],
-    "scoped": ["core_scoped_migrations", "member_workspace_pins", "member_workspace_visits", "member_workspace_settings"]
+    "scoped": ["member_workspace_pins", "member_workspace_visits", "member_workspace_settings"]
   }
 }

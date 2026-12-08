@@ -24,31 +24,28 @@ import (
 	"github.com/gorazana/core/testing/fakes"
 )
 
-// countingTenants counts Enter and its releases around a fake.
+// countingTenants counts EnterHost, Enter and the releases around a fake.
 type countingTenants struct {
 	tenancy.Tenants
-	enters, releases int
-	resolveErr       error
-	enterErr         error
+	enterHosts, enters, releases int
+	enterHostErr                 error
 }
 
-func (c *countingTenants) Resolve(ctx context.Context, req security.Request) (scope.TenantID, error) {
-	if c.resolveErr != nil {
-		return 0, c.resolveErr
+func (c *countingTenants) EnterHost(ctx context.Context, req security.Request) (context.Context, func(), error) {
+	c.enterHosts++
+	if c.enterHostErr != nil {
+		return nil, nil, c.enterHostErr
 	}
-	return c.Tenants.Resolve(ctx, req)
-}
-
-func (c *countingTenants) Enter(ctx context.Context, id scope.TenantID) (context.Context, func(), error) {
-	c.enters++
-	if c.enterErr != nil {
-		return nil, nil, c.enterErr
-	}
-	scoped, release, err := c.Tenants.Enter(ctx, id)
+	scoped, release, err := c.Tenants.EnterHost(ctx, req)
 	if err != nil {
 		return nil, nil, err
 	}
 	return scoped, func() { c.releases++; release() }, nil
+}
+
+func (c *countingTenants) Enter(ctx context.Context, id scope.TenantID) (context.Context, func(), error) {
+	c.enters++
+	return c.Tenants.Enter(ctx, id)
 }
 
 // serve runs stages then handler on a gin engine and returns the response.
@@ -84,8 +81,8 @@ func TestTenantStageLeavesInstallationRequestsUnscoped(t *testing.T) {
 	app, tenants := tenantApp(t)
 	var seen scope.TenantID = 99
 	response := serve(t, "example.test", func(c *ginengine.Context) { seen = scope.From(c.Request.Context()).Tenant }, Tenant(app))
-	if response.Code != 200 || seen != 0 || tenants.enters != 0 {
-		t.Fatalf("installation host: status %d, tenant %d, %d enters", response.Code, seen, tenants.enters)
+	if response.Code != 200 || seen != 0 || tenants.enterHosts != 1 || tenants.enters != 0 || tenants.releases != 1 {
+		t.Fatalf("installation host: status %d, tenant %d, %d EnterHost, %d Enter, %d releases", response.Code, seen, tenants.enterHosts, tenants.enters, tenants.releases)
 	}
 }
 
@@ -97,16 +94,16 @@ func TestTenantStageHoldsTheTenantForTheWholeRequest(t *testing.T) {
 		seen = scope.From(c.Request.Context()).Tenant
 		releasedDuringHandler = tenants.releases
 	}, Tenant(app))
-	if response.Code != 200 || seen != 1 || tenants.enters != 1 || tenants.releases != 1 || releasedDuringHandler != 0 {
-		t.Fatalf("tenant host: status %d, tenant %d, enters %d, releases %d (%d during the handler)", response.Code, seen, tenants.enters, tenants.releases, releasedDuringHandler)
+	if response.Code != 200 || seen != 1 || tenants.enterHosts != 1 || tenants.enters != 0 || tenants.releases != 1 || releasedDuringHandler != 0 {
+		t.Fatalf("tenant host: status %d, tenant %d, EnterHost %d, Enter %d, releases %d (%d during the handler)", response.Code, seen, tenants.enterHosts, tenants.enters, tenants.releases, releasedDuringHandler)
 	}
 }
 
 func TestTenantStageReleasesWhenTheHandlerPanics(t *testing.T) {
 	app, tenants := tenantApp(t)
 	response := serve(t, "two.example.test", func(*ginengine.Context) { panic("handler failure") }, Tenant(app))
-	if response.Code != 500 || tenants.enters != 1 || tenants.releases != 1 {
-		t.Fatalf("panic: status %d, enters %d, releases %d", response.Code, tenants.enters, tenants.releases)
+	if response.Code != 500 || tenants.enterHosts != 1 || tenants.enters != 0 || tenants.releases != 1 {
+		t.Fatalf("panic: status %d, EnterHost %d, Enter %d, releases %d", response.Code, tenants.enterHosts, tenants.enters, tenants.releases)
 	}
 }
 
@@ -114,23 +111,24 @@ func TestTenantStageMapsRefusalsByKind(t *testing.T) {
 	captureWarnings(t)
 	for _, tc := range []struct {
 		name       string
-		resolve    error
-		enter      error
+		err        error
 		status     int
 		retryAfter string
 	}{
-		{"not found", kernelerrs.New(kernelerrs.NotFound, "fixture.unknown_host", ""), nil, 404, ""},
-		{"forbidden", nil, kernelerrs.New(kernelerrs.Forbidden, "fixture.suspended", ""), 403, ""},
-		{"unavailable", nil, kernelerrs.New(kernelerrs.Unavailable, "fixture.moving", ""), 503, "5"},
-		{"timeout", kernelerrs.New(kernelerrs.Timeout, "fixture.slow", ""), nil, 503, "5"},
-		{"other", nil, kernelerrs.New(kernelerrs.Internal, "fixture.broken", ""), 503, "5"},
+		{"invalid", kernelerrs.New(kernelerrs.Invalid, "tenancy.host.invalid", ""), 400, ""},
+		{"not found", kernelerrs.New(kernelerrs.NotFound, "fixture.unknown_host", ""), 404, ""},
+		{"forbidden", kernelerrs.New(kernelerrs.Forbidden, "fixture.suspended", ""), 403, ""},
+		{"unavailable", kernelerrs.New(kernelerrs.Unavailable, "fixture.moving", ""), 503, "5"},
+		{"host changing", kernelerrs.New(kernelerrs.Unavailable, "tenancy.host.changing", ""), 503, "5"},
+		{"timeout", kernelerrs.New(kernelerrs.Timeout, "fixture.slow", ""), 503, "5"},
+		{"other", kernelerrs.New(kernelerrs.Internal, "fixture.broken", ""), 503, "5"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			app, tenants := tenantApp(t)
-			tenants.resolveErr, tenants.enterErr = tc.resolve, tc.enter
+			tenants.enterHostErr = tc.err
 			handled := false
 			response := serve(t, "one.example.test", func(*ginengine.Context) { handled = true }, Tenant(app))
-			if response.Code != tc.status || response.Header().Get("Retry-After") != tc.retryAfter || handled || tenants.releases != 0 {
+			if response.Code != tc.status || response.Header().Get("Retry-After") != tc.retryAfter || handled || tenants.releases != 0 || tenants.enters != 0 {
 				t.Fatalf("status %d, Retry-After %q, handled %v, releases %d", response.Code, response.Header().Get("Retry-After"), handled, tenants.releases)
 			}
 		})
@@ -144,7 +142,7 @@ func TestTenantStageRefusesAnInvalidHost(t *testing.T) {
 			t.Fatalf("host %q: status %d; want 400", host, response.Code)
 		}
 	}
-	if tenants.enters != 0 {
+	if tenants.enterHosts != 0 || tenants.enters != 0 {
 		t.Fatal("an invalid host entered a tenant")
 	}
 }

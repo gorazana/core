@@ -232,7 +232,17 @@ other module provides a capability, it replaces core's provider without a
 - `TenantOperations.EnterTenant(ctx, id)` becomes
   `Tenants.Enter(ctx, scope.TenantID(id))`; call `release()` after the last
   tenant query. `Tenants(ctx)` and `TenantPages.TenantsAfter` become the paged
-  `Tenants.After(ctx, after, limit)` (limit 1…1000).
+  `Tenants.After(ctx, after, limit)` (limit 1…1000), the walk of tenants work
+  may run for: archived tenants are not in it (ADR-23 R61.5).
+- Resolving a host and entering its tenant are one call (ADR-23 R61.1):
+  `scoped, release, err := Tenants.EnterHost(ctx, req)`. An installation host
+  returns `ctx` unchanged (`scope.Tenant` 0) and a release that does nothing;
+  an invalid host is `Invalid`, an unknown host `NotFound`. A provider reads
+  the host's owner again while it holds the tenant's shared operation lock,
+  retries once when the host moved, and otherwise answers `Unavailable`
+  `tenancy.host.changing`; every path that takes a host away from a tenant
+  holds that tenant's exclusive lock. `Tenants.Resolve` is deleted: implement
+  `EnterHost` (ADR-23 R61.1).
 - `ErrTenantUnavailable` is replaced by error kinds: `Enter` answers
   `NotFound` (unknown), `Forbidden` (suspended or outside its licence),
   `Unavailable` (moving or restoring), `Invalid` (id 0).
@@ -242,9 +252,13 @@ other module provides a capability, it replaces core's provider without a
   with kind `Unavailable` while a single-tenant installation has no tenant
   yet. An error is never "several tenants": fail the operation that asked.
 - `Stores.Locate(ctx, id)` (formerly `Store`) answers outside `Enter` for
-  every existing tenant, suspended ones included; an unknown tenant is
-  `NotFound`, a moving or restoring one `Unavailable`. A provider's
+  every existing tenant, suspended and archived ones included; an unknown
+  tenant is `NotFound`, a moving or restoring one `Unavailable`. A provider's
   `TenantDatabaseProvider` implementation becomes `tenancy.Stores.Locate`.
+- `Stores.After(ctx, after, limit)` lists every tenant `Locate` answers for,
+  archived ones included, in the same paging as `Tenants.After`
+  (ADR-23 R61.5). `migrate:scoped` walks it. Core's `database.SingleStore`
+  walks `core.tenant.id`.
 
 ## Scoped persistence
 
@@ -278,12 +292,14 @@ query without offsets. `database.PurgeTenantTable` takes the purge's
 
 ## Tenant and unit in the request
 
-The `core.tenant` stage runs after module pre-session middleware: it resolves
-the host with `Tenants.Resolve` (0 is an installation request) and holds
-`Tenants.Enter` until the response is written. Tenancy's `Domains`
-middleware is replaced by it. With core's provider every request runs in the
-single tenant. Refusals: unknown host 404, suspended tenant 403, moving
-tenant or unavailable store 503 with `Retry-After: 5`, invalid `Host` 400.
+The `core.tenant` stage runs after module pre-session middleware: it calls
+`Tenants.EnterHost` (scope tenant 0 is an installation request) and holds
+what it entered until the response is written; it never calls `Enter` or
+looks a host up itself (ADR-23 R61.1). Tenancy's `Domains` middleware is
+replaced by it. With core's provider every request runs in the single
+tenant. Refusals: invalid `Host` or `Invalid` 400, unknown host 404,
+suspended tenant 403, moving tenant, a host changing tenant
+(`tenancy.host.changing`) or unavailable store 503 with `Retry-After: 5`.
 
 The `core.unit` stage runs after `core.identity`: with `units.directory`
 bound and a signed-in actor, `scope.From(ctx).Unit` is the working unit
@@ -302,13 +318,42 @@ Core runs `database.ScopedMigrations` itself: `migrate:scoped` (allowed in
 production, also run by `modules:apply`) walks every tenant's store and
 applies each store's missing migrations once, recording them in the store's
 `core_scoped_migrations` table. `database.MigrateScoped(ctx, app, store)`
-migrates one store (Tenancy calls it for a new store). A `ScopedMigration.Up`
+migrates one store (Tenancy calls it for a new store, and before an
+unarchived or restored tenant is entered again). A `ScopedMigration.Up`
 must stay re-runnable: the first run on an existing store re-runs every `Up`.
-`migrate:scoped` locates stores without entering tenants, so suspended
-tenants' stores are migrated too. A tenant that is moving or restoring is
-skipped (`core.database.scoped_migration_skipped`) and the command exits
-non-zero: run it again after the operation.
+`migrate:scoped` walks `Stores.After` and locates stores without entering
+tenants, so the stores of suspended and archived tenants are migrated too
+(ADR-23 R61.5). A tenant that is moving or restoring is skipped
+(`core.database.scoped_migration_skipped`) and the command exits non-zero:
+run it again after the operation.
 Replace `tenant:migrate --all` in scripts with `migrate:scoped`.
+
+`core_scoped_migrations` (`database.ScopedMigrationsTable`) is store
+metadata, not a scoped table (ADR-23 R61.2): it has no `tenant_id`, core's
+manifest no longer lists it, and a manifest that lists it in
+`storage.scoped` or `storage.installation` is refused
+(`core.manifest.reserved_table`). A transfer, snapshot or restore never
+copies its rows: migrate the target store with `MigrateScoped` before
+copying tenant rows in. Only core writes it: a module purge calls
+`database.ForgetScoped(ctx, app, store, signatures...)` (ADR-23 R61.3) after
+it found the module's tables empty and before it drops them. It ignores a
+signature not recorded and a missing table, and refuses a signature a
+registered module still contributes
+(`core.database.scoped_migration_registered`).
+
+On PostgreSQL, `MigrateScoped`, `ForgetScoped` and every `ScopedMigration.Up`
+see only the store's own schema (ADR-23 R61.4): `HasTable`, `HasColumn(s)`,
+`HasIndex`, `GetColumns`, `GetColumnListing`, `GetIndexes`,
+`GetIndexListing` and `GetForeignKeys` qualify an unqualified table with
+`database.connections.<connection>.schema` (`public` when absent), and
+`Orm().Config()` reports the store's own connection, prefix and schema. Do
+not wrap the schema you pass to core yourself.
+
+The generated `config/database.go` builds `database.pool` inline from
+`database.PoolSetting` and the `DefaultPool*` constants (ADR-23 R61.6); an
+application made from an earlier v0.9.0 draft that calls
+`database.LandlordPool` replaces that call with the same block, or with
+Tenancy's `config.LandlordPool` when it installs Tenancy.
 
 ## Moved tenancy contracts
 

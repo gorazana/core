@@ -14,7 +14,7 @@ type Tenant struct {
 	Active bool
 }
 
-// Tenants lists, resolves and enters tenants (ADR-23 R45).
+// Tenants lists and enters tenants (ADR-23 R45, R61.1).
 //
 //   - Single reports whether the application runs exactly one tenant and,
 //     when it does, which one (ADR-23 R60.1). single is fixed for the
@@ -24,10 +24,21 @@ type Tenant struct {
 //     answered (id, true, nil), every later call returns exactly that. It
 //     needs no tenant in scope and takes no lock.
 //   - Find omits unknown ids.
-//   - After walks tenant ids in ascending order, after the given id (0 starts
-//     the walk), with no gaps or repeats; limit outside 1…1000 is errs.Invalid.
-//   - Resolve returns 0 for an installation host, the tenant of a tenant host,
-//     and errs.NotFound for an unknown host.
+//   - After walks the tenants work may run for: every existing tenant except
+//     archived ones (suspended ones included; Enter refuses them), ids
+//     ascending after the given id (0 starts the walk), with no gaps or
+//     repeats; limit outside 1…1000 is errs.Invalid (ADR-23 R61.5).
+//     Stores.After is the walk that includes archived tenants.
+//   - EnterHost maps the request's host and, for a tenant host, enters that
+//     tenant as Enter does (ADR-23 R61.1). The host's binding is read again
+//     while the tenant's shared operation lock is held, and it stays valid
+//     until release: a host never leaves a tenant while a request entered
+//     through it runs. An installation host returns ctx unchanged
+//     (scope.Tenant 0) and a release that does nothing. An invalid host is
+//     errs.Invalid, an unknown host errs.NotFound, a host that changed tenant
+//     twice while it was being entered errs.Unavailable
+//     (tenancy.host.changing); Enter's errors otherwise. release is
+//     idempotent.
 //   - Enter checks that the tenant may be used now, takes its shared operation
 //     lock (moves, restores and purges take it exclusively) and returns ctx
 //     with scope.Tenant set. Id 0 is errs.Invalid, an unknown tenant
@@ -38,6 +49,6 @@ type Tenants interface {
 	Single(ctx context.Context) (id scope.TenantID, single bool, err error)
 	Find(ctx context.Context, ids ...scope.TenantID) (map[scope.TenantID]Tenant, error)
 	After(ctx context.Context, after scope.TenantID, limit int) ([]scope.TenantID, error)
-	Resolve(ctx context.Context, req security.Request) (scope.TenantID, error)
+	EnterHost(ctx context.Context, req security.Request) (scoped context.Context, release func(), err error)
 	Enter(ctx context.Context, id scope.TenantID) (scoped context.Context, release func(), err error)
 }

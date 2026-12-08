@@ -57,6 +57,11 @@ func (singleTenantsFixture) Request(host string) security.Request {
 func (singleTenantsFixture) Host(*testing.T, scope.TenantID) string { return "any.example.test" }
 func (singleTenantsFixture) InstallationHost() string               { return "" }
 func (singleTenantsFixture) UnknownHost() string                    { return "" }
+func (singleTenantsFixture) InvalidHost() string                    { return "" }
+func (singleTenantsFixture) Reassign(t *testing.T, _ string, _ scope.TenantID) error {
+	t.Fatal("a reduced fixture cannot move a host")
+	return nil
+}
 func (singleTenantsFixture) Suspend(t *testing.T, _ scope.TenantID) {
 	t.Fatal("a reduced fixture cannot suspend")
 }
@@ -135,7 +140,14 @@ func (f singleStoresFixture) Stores() tenancy.Stores {
 	value, _ := f.app.Make(tenancy.StoresBinding)
 	return value.(tenancy.Stores)
 }
-func (singleStoresFixture) Reduced() bool                       { return true }
+func (f singleStoresFixture) WorkTenants() tenancy.Tenants {
+	value, _ := f.app.Make(tenancy.TenantsBinding)
+	return value.(tenancy.Tenants)
+}
+func (singleStoresFixture) Reduced() bool { return true }
+func (singleStoresFixture) Archive(t *testing.T, _ scope.TenantID) {
+	t.Fatal("a reduced fixture cannot archive")
+}
 func (singleStoresFixture) Tenants(*testing.T) []scope.TenantID { return []scope.TenantID{1} }
 func (singleStoresFixture) Suspend(t *testing.T, _ scope.TenantID) {
 	t.Fatal("a reduced fixture cannot suspend")

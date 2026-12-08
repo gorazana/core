@@ -81,7 +81,7 @@ func TestModulesApplyResumeAndVersionAuthority(t *testing.T) {
 		t.Fatal(err)
 	}
 	// No tenant: modules:apply has no scoped store to migrate (ADR-23 R48).
-	app.Instance(tenancy.TenantsBinding, tenancyfake.NewTenants())
+	app.Instance(tenancy.StoresBinding, tenancyfake.NewStores(tenancy.Store{Connection: "default"}))
 	var events []string
 	previous := foundation.App
 	foundation.App = app

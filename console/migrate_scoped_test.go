@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -124,6 +125,7 @@ func newScopedFixture(t *testing.T) *scopedFixture {
 		tenants.Add(tenancy.Tenant{ID: scope.TenantID(id + 1), Name: fmt.Sprint("T", id+1), Active: true})
 	}
 	stores := tenancyfake.NewStores(tenancy.Store{Connection: "a"})
+	stores.Add(1, 2)
 	stores.Place(3, tenancy.Store{Connection: "b"})
 	app.Instance(tenancy.TenantsBinding, tenants)
 	app.Instance(tenancy.StoresBinding, stores)
@@ -287,12 +289,65 @@ func TestMigrateScopedSkipsBusyTenantsWithoutEntering(t *testing.T) {
 	}
 }
 
+// deletedDuringWalk lists tenant gone after the walk read it: Locate then
+// answers NotFound.
+type deletedDuringWalk struct {
+	*tenancyfake.Stores
+	gone scope.TenantID
+}
+
+func (d deletedDuringWalk) After(ctx context.Context, after scope.TenantID, limit int) ([]scope.TenantID, error) {
+	page, err := d.Stores.After(ctx, after, limit)
+	if err == nil && after < d.gone && !slices.Contains(page, d.gone) {
+		page = append(page, d.gone)
+		slices.Sort(page)
+	}
+	return page, err
+}
+
 func TestMigrateScopedIgnoresATenantDeletedDuringTheWalk(t *testing.T) {
 	f := newScopedFixture(t)
 	f.placement.Remove(3)
+	f.app.Instance(tenancy.StoresBinding, deletedDuringWalk{Stores: f.placement, gone: 3})
 	migrated, err := migrateScopedStores(t.Context(), f.app)
 	if err != nil || len(migrated) != 1 || migrated[0].Connection != "a" {
 		t.Fatalf("migrated %v, %v; want store a and no error", migrated, err)
+	}
+}
+
+// noWorkWalk is a tenancy.Tenants whose work walk must not be used.
+type noWorkWalk struct {
+	tenancy.Tenants
+	calls *int
+}
+
+func (n noWorkWalk) After(ctx context.Context, after scope.TenantID, limit int) ([]scope.TenantID, error) {
+	*n.calls++
+	return n.Tenants.After(ctx, after, limit)
+}
+
+// ADR-23 R61.5: tenant 2 is archived and alone on store b. Tenants.After
+// omits it, Stores.After lists it, and migrate:scoped migrates store b
+// without calling Tenants.After.
+func TestMigrateScopedMigratesAnArchivedTenantsStore(t *testing.T) {
+	f := newScopedFixture(t)
+	f.placement.Place(2, tenancy.Store{Connection: "b"})
+	f.placement.Place(3, tenancy.Store{Connection: "a"})
+	f.tenants.Set(2, tenancyfake.Archived)
+	if work, err := f.tenants.After(t.Context(), 0, 10); err != nil || slices.Contains(work, 2) {
+		t.Fatalf("Tenants.After = %v, %v; want tenant 2 omitted", work, err)
+	}
+	calls := 0
+	f.app.Instance(tenancy.TenantsBinding, noWorkWalk{Tenants: f.tenants, calls: &calls})
+	migrated, err := migrateScopedStores(t.Context(), f.app)
+	if err != nil || len(migrated) != 2 {
+		t.Fatalf("migrated %v, %v; want stores a and b", migrated, err)
+	}
+	if f.runs["b"]["20270101000000_create_notes"] != 1 {
+		t.Fatal("the archived tenant's store was not migrated")
+	}
+	if calls != 0 {
+		t.Fatalf("migrate:scoped called Tenants.After %d times", calls)
 	}
 }
 

@@ -479,9 +479,10 @@ func (c *ModuleRemove) forgetApplied(ctx context.Context, keys []string) error {
 	return err
 }
 
-// MigrateScoped is migrate:scoped (ADR-23 R48, R60.8): it walks every tenant
-// (Tenants.After and Stores.Locate, without Tenants.Enter, so suspended
-// tenants' stores are migrated too), runs database.MigrateScoped once per
+// MigrateScoped is migrate:scoped (ADR-23 R48, R60.8, R61.5): it walks every
+// tenant (Stores.After and Stores.Locate, without Tenants.Enter, so the
+// stores of suspended and archived tenants are migrated too), runs
+// database.MigrateScoped once per
 // distinct store (connection and prefix) and continues past a failing store.
 // A tenant that is moving or restoring is skipped; any skipped or failed
 // tenant or store fails the command. It is allowed in production.
@@ -502,18 +503,15 @@ func (c *MigrateScoped) Handle(ctx console.Context) error {
 }
 
 // migrateScopedStores migrates every store a tenant uses, each once, and
-// returns those that succeeded. It never enters a tenant: Locate answers for
-// every existing tenant. A tenant deleted after After (NotFound) is ignored;
+// returns those that succeeded. It walks Stores.After, never Tenants.After,
+// and never enters a tenant: Locate answers for every existing tenant,
+// archived ones included. A tenant deleted after After (NotFound) is ignored;
 // a busy tenant (Unavailable) is reported as
 // core.database.scoped_migration_skipped, any other Locate error as
 // core.database.store_unavailable. A store that fails does not stop the
 // others. The returned error joins every skip and failure, so a later run
 // completes the set.
 func migrateScopedStores(ctx context.Context, app foundation.Application) ([]tenancy.Store, error) {
-	tenants, err := demoBinding[tenancy.Tenants](app, tenancy.TenantsBinding)
-	if err != nil {
-		return nil, err
-	}
 	stores, err := database.StoresOf(app)
 	if err != nil {
 		return nil, err
@@ -522,7 +520,7 @@ func migrateScopedStores(ctx context.Context, app foundation.Application) ([]ten
 	var distinct []tenancy.Store
 	seen := map[tenancy.Store]bool{}
 	for after := scope.TenantID(0); ; {
-		page, err := tenants.After(ctx, after, 100)
+		page, err := stores.After(ctx, after, 100)
 		if err != nil {
 			return nil, err
 		}

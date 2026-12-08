@@ -12,11 +12,11 @@ import (
 	"github.com/gorazana/core/kernel/scope"
 )
 
-// TenantsFixture adapts a Tenants provider to the suite (ADR-23 R45).
+// TenantsFixture adapts a Tenants provider to the suite (ADR-23 R45, R61.1).
 //
 // A provider that runs one tenant only (core's single-store default) reports
-// Reduced true: the suite then needs no installation or unknown host and calls
-// none of Suspend, Busy and Exclusive.
+// Reduced true: the suite then needs no installation, unknown or invalid host
+// and calls none of Suspend, Busy, Exclusive and Reassign.
 type TenantsFixture interface {
 	Tenants() tenancy.Tenants
 	// Reduced reports a one-tenant provider.
@@ -27,9 +27,11 @@ type TenantsFixture interface {
 	// Request returns a request for host; Host returns a host of tenant id.
 	Request(host string) security.Request
 	Host(t *testing.T, id scope.TenantID) string
-	// InstallationHost and UnknownHost are hosts resolving to 0 and to none.
+	// InstallationHost and UnknownHost are hosts resolving to 0 and to none;
+	// InvalidHost is a host the provider refuses as malformed.
 	InstallationHost() string
 	UnknownHost() string
+	InvalidHost() string
 	// Suspend makes a tenant suspended or outside its licence.
 	Suspend(t *testing.T, id scope.TenantID)
 	// Busy marks a tenant as moving or restoring until done is called.
@@ -37,6 +39,9 @@ type TenantsFixture interface {
 	// Exclusive takes the tenant's exclusive operation lock (a move), waiting
 	// until every holder of Enter released it or ctx ends.
 	Exclusive(ctx context.Context, id scope.TenantID) (release func(), err error)
+	// Reassign moves host to tenant to, as the provider's own domain
+	// management does, and returns only once the move has committed.
+	Reassign(t *testing.T, host string, to scope.TenantID) error
 }
 
 // Tenants runs the Tenants suite against a fresh fixture per case.
@@ -118,21 +123,88 @@ func Tenants(t *testing.T, newFixture func(t *testing.T) TenantsFixture) {
 			t.Fatalf("After(limit 1000) = %v", err)
 		}
 	})
-	t.Run("Resolve maps hosts", func(t *testing.T) {
+	t.Run("EnterHost enters a tenant host", func(t *testing.T) {
 		f := newFixture(t)
 		ids := f.Create(t, 1)
-		got, err := f.Tenants().Resolve(t.Context(), f.Request(f.Host(t, ids[0])))
-		if err != nil || got != ids[0] {
-			t.Fatalf("Resolve(tenant host) = %d, %v; want %d", got, err, ids[0])
+		ctx := scope.With(t.Context(), scope.Scope{Correlation: "contracttest"})
+		scoped, release, err := f.Tenants().EnterHost(ctx, f.Request(f.Host(t, ids[0])))
+		if err != nil {
+			t.Fatalf("EnterHost(tenant host) = %v", err)
 		}
+		if got := scope.From(scoped); got.Tenant != ids[0] || got.Correlation != "contracttest" {
+			t.Fatalf("EnterHost scope = %+v; want tenant %d with the caller's scope", got, ids[0])
+		}
+		release()
+		release()
+	})
+	t.Run("EnterHost leaves an installation host unscoped", func(t *testing.T) {
+		f := newFixture(t)
 		if f.Reduced() {
 			return
 		}
-		if got, err := f.Tenants().Resolve(t.Context(), f.Request(f.InstallationHost())); err != nil || got != 0 {
-			t.Fatalf("Resolve(installation host) = %d, %v; want 0", got, err)
+		f.Create(t, 1)
+		ctx := scope.With(t.Context(), scope.Scope{Correlation: "contracttest"})
+		scoped, release, err := f.Tenants().EnterHost(ctx, f.Request(f.InstallationHost()))
+		if err != nil {
+			t.Fatalf("EnterHost(installation host) = %v", err)
 		}
-		if _, err := f.Tenants().Resolve(t.Context(), f.Request(f.UnknownHost())); errs.KindOf(err) != errs.NotFound {
-			t.Fatalf("Resolve(unknown host) error = %v; want NotFound", err)
+		if got := scope.From(scoped); got.Tenant != 0 || got.Correlation != "contracttest" {
+			t.Fatalf("EnterHost(installation host) scope = %+v; want tenant 0 with the caller's scope", got)
+		}
+		release()
+		release()
+	})
+	t.Run("EnterHost refuses unknown and invalid hosts", func(t *testing.T) {
+		f := newFixture(t)
+		if f.Reduced() {
+			return
+		}
+		f.Create(t, 1)
+		if _, _, err := f.Tenants().EnterHost(t.Context(), f.Request(f.UnknownHost())); errs.KindOf(err) != errs.NotFound {
+			t.Fatalf("EnterHost(unknown host) error = %v; want NotFound", err)
+		}
+		if _, _, err := f.Tenants().EnterHost(t.Context(), f.Request(f.InvalidHost())); errs.KindOf(err) != errs.Invalid {
+			t.Fatalf("EnterHost(invalid host) error = %v; want Invalid", err)
+		}
+	})
+	t.Run("a host does not leave an entered tenant", func(t *testing.T) {
+		f := newFixture(t)
+		if f.Reduced() {
+			return
+		}
+		ids := f.Create(t, 2)
+		host := f.Host(t, ids[0])
+		scoped, release, err := f.Tenants().EnterHost(t.Context(), f.Request(host))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := scope.From(scoped).Tenant; got != ids[0] {
+			t.Fatalf("EnterHost entered %d; want %d", got, ids[0])
+		}
+		moved := make(chan error, 1)
+		go func() { moved <- f.Reassign(t, host, ids[1]) }()
+		select {
+		case err := <-moved:
+			release()
+			t.Fatalf("the host moved while a request entered through it ran (err %v)", err)
+		case <-time.After(200 * time.Millisecond):
+		}
+		release()
+		select {
+		case err := <-moved:
+			if err != nil {
+				t.Fatalf("Reassign after release = %v", err)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatal("the host did not move after release")
+		}
+		scoped, release, err = f.Tenants().EnterHost(t.Context(), f.Request(host))
+		if err != nil {
+			t.Fatalf("EnterHost after the move = %v", err)
+		}
+		defer release()
+		if got := scope.From(scoped).Tenant; got != ids[1] {
+			t.Fatalf("EnterHost after the move entered %d; want %d", got, ids[1])
 		}
 	})
 	t.Run("Enter sets the tenant and release is idempotent", func(t *testing.T) {
@@ -220,18 +292,47 @@ func Tenants(t *testing.T, newFixture func(t *testing.T) TenantsFixture) {
 	})
 }
 
+// walkAll pages through walk with limit 2 and checks the ids ascend without
+// repeats.
+func walkAll(t *testing.T, name string, walk func(context.Context, scope.TenantID, int) ([]scope.TenantID, error)) []scope.TenantID {
+	t.Helper()
+	var walked []scope.TenantID
+	after := scope.TenantID(0)
+	for range 1000 {
+		page, err := walk(t.Context(), after, 2)
+		if err != nil {
+			t.Fatalf("%s = %v", name, err)
+		}
+		if len(page) > 2 {
+			t.Fatalf("%s returned %d ids; limit 2", name, len(page))
+		}
+		if len(page) == 0 {
+			break
+		}
+		walked = append(walked, page...)
+		after = page[len(page)-1]
+	}
+	if !slices.IsSorted(walked) || len(slices.Compact(slices.Clone(walked))) != len(walked) {
+		t.Fatalf("%s walk %v is not strictly ascending", name, walked)
+	}
+	return walked
+}
+
 // unknownID returns an id none of ids uses.
 func unknownID(ids []scope.TenantID) scope.TenantID {
 	return slices.Max(ids) + 1000
 }
 
-// StoresFixture adapts a Stores provider to the suite (ADR-23 R45, R60.8).
-// Write and Read reach the store through database.Scoped in the provider's
-// application, on a table of the fixture's choosing.
+// StoresFixture adapts a Stores provider to the suite (ADR-23 R45, R60.8,
+// R61.5). Write and Read reach the store through database.Scoped in the
+// provider's application, on a table of the fixture's choosing.
 type StoresFixture interface {
 	Stores() tenancy.Stores
-	// Reduced reports a one-tenant provider: the suite then calls neither
-	// Suspend nor Busy.
+	// WorkTenants is the same provider's Tenants, whose After (the work walk)
+	// the suite compares with Stores.After.
+	WorkTenants() tenancy.Tenants
+	// Reduced reports a one-tenant provider: the suite then calls none of
+	// Suspend, Busy and Archive.
 	Reduced() bool
 	// Tenants returns the fixture's tenants: two, or one for a reduced
 	// (single-store) provider.
@@ -240,6 +341,8 @@ type StoresFixture interface {
 	Suspend(t *testing.T, id scope.TenantID)
 	// Busy marks a tenant as moving or restoring until done is called.
 	Busy(t *testing.T, id scope.TenantID) (done func())
+	// Archive archives a tenant.
+	Archive(t *testing.T, id scope.TenantID)
 	// Enter returns ctx entered into tenant id; the fixture releases it when
 	// the test ends.
 	Enter(t *testing.T, id scope.TenantID) context.Context
@@ -298,6 +401,42 @@ func Stores(t *testing.T, newFixture func(t *testing.T) StoresFixture) {
 		done()
 		if got := locate(ids[1]); got != want[ids[1]] {
 			t.Fatalf("Locate(%d) after the move = %+v; want %+v", ids[1], got, want[ids[1]])
+		}
+	})
+	t.Run("both walks list every tenant and Stores.After keeps archived ones", func(t *testing.T) {
+		f := newFixture(t)
+		ids := f.Tenants(t)
+		for name, walk := range map[string]func(context.Context, scope.TenantID, int) ([]scope.TenantID, error){
+			"Stores.After": f.Stores().After, "Tenants.After": f.WorkTenants().After,
+		} {
+			for _, limit := range []int{0, -1, 1001} {
+				if _, err := walk(t.Context(), 0, limit); errs.KindOf(err) != errs.Invalid {
+					t.Fatalf("%s(limit %d) error = %v; want Invalid", name, limit, err)
+				}
+			}
+			walked := walkAll(t, name, walk)
+			for _, id := range ids {
+				if !slices.Contains(walked, id) {
+					t.Fatalf("%s walk %v misses tenant %d", name, walked, id)
+				}
+			}
+			if f.Reduced() && !slices.Equal(walked, ids) {
+				t.Fatalf("%s walk = %v; want %v", name, walked, ids)
+			}
+		}
+		if f.Reduced() {
+			return
+		}
+		f.Archive(t, ids[0])
+		if walked := walkAll(t, "Stores.After", f.Stores().After); !slices.Contains(walked, ids[0]) {
+			t.Fatalf("Stores.After walk %v misses archived tenant %d", walked, ids[0])
+		}
+		if walked := walkAll(t, "Tenants.After", f.WorkTenants().After); slices.Contains(walked, ids[0]) {
+			t.Fatalf("Tenants.After walk %v lists archived tenant %d", walked, ids[0])
+		}
+		installation := scope.With(t.Context(), scope.Scope{Actor: scope.Actor{Kind: scope.System}})
+		if store, err := f.Stores().Locate(installation, ids[0]); err != nil || store.Connection == "" {
+			t.Fatalf("Locate(archived %d) = %+v, %v; want its store", ids[0], store, err)
 		}
 	})
 	t.Run("tenants are isolated", func(t *testing.T) {

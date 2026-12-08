@@ -2,6 +2,7 @@ package fake
 
 import (
 	"context"
+	"net"
 	"slices"
 	"strings"
 	"sync"
@@ -19,12 +20,15 @@ const (
 	Active    State = iota // Enter succeeds
 	Suspended              // Enter answers errs.Forbidden
 	Moving                 // Enter answers errs.Unavailable
+	Archived               // Enter answers errs.Forbidden; After omits it
 )
 
 // Tenants is an in-memory tenancy.Tenants with real operation locks: Enter
-// takes a tenant's shared lock and Exclusive (a move, restore or purge) waits
-// until every shared holder released. Hosts not added resolve to
-// errs.NotFound unless they are installation hosts.
+// and EnterHost take a tenant's shared lock and Exclusive (a move, restore or
+// purge) waits until every shared holder released. Hosts not added answer
+// errs.NotFound unless they are installation hosts. Reassign moves a host
+// under its owner's exclusive lock, as ADR-23 R61.1 requires of every writer
+// that takes a host away from a tenant.
 type Tenants struct {
 	mu           sync.Mutex
 	changed      *sync.Cond
@@ -70,6 +74,31 @@ func (f *Tenants) Add(tenant tenancy.Tenant, hosts ...string) {
 	for _, host := range hosts {
 		f.hosts[strings.ToLower(host)] = tenant.ID
 	}
+}
+
+// Reassign moves host to tenant to. It takes the current owner's exclusive
+// operation lock first, so it returns only once every request entered
+// through the host released it, and the move has committed when it returns.
+func (f *Tenants) Reassign(ctx context.Context, host string, to scope.TenantID) error {
+	host = strings.ToLower(host)
+	f.mu.Lock()
+	owner, owned := f.hosts[host]
+	_, known := f.tenants[to]
+	f.mu.Unlock()
+	if !known {
+		return errs.New(errs.NotFound, "fake.tenancy.not_found", "")
+	}
+	if owned {
+		release, err := f.Exclusive(ctx, owner)
+		if err != nil {
+			return err
+		}
+		defer release()
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.hosts[host] = to
+	return nil
 }
 
 // Installation makes hosts resolve to 0.
@@ -171,8 +200,8 @@ func (f *Tenants) After(ctx context.Context, after scope.TenantID, limit int) ([
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	var ids []scope.TenantID
-	for id := range f.tenants {
-		if id > after {
+	for id, t := range f.tenants {
+		if id > after && t.state != Archived {
 			ids = append(ids, id)
 		}
 	}
@@ -180,19 +209,50 @@ func (f *Tenants) After(ctx context.Context, after scope.TenantID, limit int) ([
 	return ids[:min(limit, len(ids))], nil
 }
 
-func (f *Tenants) Resolve(ctx context.Context, req security.Request) (scope.TenantID, error) {
+// EnterHost maps the request's host and enters its tenant (ADR-23 R61.1):
+// the binding is read again under the tenant's shared lock, and one change
+// is retried before it answers errs.Unavailable tenancy.host.changing.
+func (f *Tenants) EnterHost(ctx context.Context, req security.Request) (context.Context, func(), error) {
 	if err := ctx.Err(); err != nil {
-		return 0, err
+		return nil, nil, err
 	}
+	host := ""
+	if req != nil {
+		host = strings.ToLower(req.Host())
+		if name, _, err := net.SplitHostPort(host); err == nil {
+			host = name
+		}
+	}
+	if host == "" {
+		return nil, nil, errs.New(errs.Invalid, "fake.tenancy.host.invalid", "")
+	}
+	for range 2 {
+		id, err := f.owner(host)
+		if err != nil {
+			return nil, nil, err
+		}
+		if id == 0 {
+			return ctx, func() {}, nil
+		}
+		scoped, release, err := f.Enter(ctx, id)
+		if err != nil {
+			return nil, nil, err
+		}
+		if again, err := f.owner(host); err == nil && again == id {
+			return scoped, release, nil
+		}
+		release()
+	}
+	return nil, nil, errs.New(errs.Unavailable, "tenancy.host.changing", "")
+}
+
+// owner is the tenant a host maps to now: 0 for an installation host.
+func (f *Tenants) owner(host string) (scope.TenantID, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.resolveAll {
 		return f.single, nil
 	}
-	if req == nil {
-		return 0, errs.New(errs.NotFound, "fake.tenancy.unknown_host", "")
-	}
-	host := strings.ToLower(req.Host())
 	if f.installation[host] {
 		return 0, nil
 	}
@@ -217,6 +277,8 @@ func (f *Tenants) Enter(ctx context.Context, id scope.TenantID) (context.Context
 		return nil, nil, errs.New(errs.NotFound, "fake.tenancy.not_found", "")
 	case t.state == Suspended:
 		return nil, nil, errs.New(errs.Forbidden, "fake.tenancy.suspended", "")
+	case t.state == Archived:
+		return nil, nil, errs.New(errs.Forbidden, "fake.tenancy.archived", "")
 	case t.state == Moving || t.exclusive:
 		return nil, nil, errs.New(errs.Unavailable, "fake.tenancy.busy", "")
 	}
@@ -240,18 +302,30 @@ func (f *Tenants) releaser(undo func()) func() {
 // Stores is an in-memory tenancy.Stores: each tenant's store is the one Place
 // set, else the default store. It answers without Enter (ADR-23 R60.8),
 // refuses tenant 0, answers errs.Unavailable for a busy tenant and
-// errs.NotFound for a removed one.
+// errs.NotFound for a removed one. After lists the tenants Add or Place
+// named and Remove did not (archived ones included: the fake keeps no
+// tenant status, ADR-23 R61.5).
 type Stores struct {
 	mu       sync.Mutex
 	fallback tenancy.Store
 	placed   map[scope.TenantID]tenancy.Store
+	existing map[scope.TenantID]bool
 	busy     map[scope.TenantID]bool
 	removed  map[scope.TenantID]bool
 }
 
 // NewStores returns a Stores fake placing every tenant in fallback.
 func NewStores(fallback tenancy.Store) *Stores {
-	return &Stores{fallback: fallback, placed: map[scope.TenantID]tenancy.Store{}, busy: map[scope.TenantID]bool{}, removed: map[scope.TenantID]bool{}}
+	return &Stores{fallback: fallback, placed: map[scope.TenantID]tenancy.Store{}, existing: map[scope.TenantID]bool{}, busy: map[scope.TenantID]bool{}, removed: map[scope.TenantID]bool{}}
+}
+
+// Add makes tenants exist in fallback, so that After lists them.
+func (f *Stores) Add(ids ...scope.TenantID) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, id := range ids {
+		f.existing[id] = true
+	}
 }
 
 // Busy marks a tenant as moving or restoring until done is called.
@@ -266,7 +340,8 @@ func (f *Stores) Busy(id scope.TenantID) (done func()) {
 	}
 }
 
-// Remove makes a tenant unknown: Locate answers errs.NotFound.
+// Remove makes a tenant unknown: Locate answers errs.NotFound and After omits
+// it.
 func (f *Stores) Remove(id scope.TenantID) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -275,11 +350,31 @@ func (f *Stores) Remove(id scope.TenantID) {
 
 var _ tenancy.Stores = (*Stores)(nil)
 
-// Place puts a tenant in store.
+// Place puts a tenant in store; After lists it.
 func (f *Stores) Place(id scope.TenantID, store tenancy.Store) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.placed[id] = store
+	f.existing[id] = true
+}
+
+func (f *Stores) After(ctx context.Context, after scope.TenantID, limit int) ([]scope.TenantID, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if limit < 1 || limit > 1000 {
+		return nil, errs.New(errs.Invalid, "fake.tenancy.limit", "")
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var ids []scope.TenantID
+	for id := range f.existing {
+		if id > after && !f.removed[id] {
+			ids = append(ids, id)
+		}
+	}
+	slices.Sort(ids)
+	return ids[:min(limit, len(ids))], nil
 }
 
 func (f *Stores) Locate(ctx context.Context, id scope.TenantID) (tenancy.Store, error) {

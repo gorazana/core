@@ -9,6 +9,7 @@ const DefaultPoolMaxOpen untyped int = 20
 const FailureLogKeys untyped int = 512
 const FailureLogWindow time.Duration = 60000000000
 const LikeEscape untyped string = "ESCAPE '\\'"
+const ScopedMigrationsTable untyped string = "core_scoped_migrations"
 field DemoSeeder.Name string
 field DemoSeeder.Seed func(ctx context.Context, rows int) error
 field InUnit.Unit string `gorm:"column:unit;index"`
@@ -70,6 +71,7 @@ func EnsureIndexes(github.com/goravel/framework/contracts/database/schema.Schema
 func EnsurePostgresIndexes(github.com/goravel/framework/contracts/database/schema.Schema, ...github.com/gorazana/core/database.PostgresIndex) error
 func FailuresFrom(context.Context) *github.com/gorazana/core/database.RequestFailures
 func FailuresKey() any
+func ForgetScoped(context.Context, github.com/goravel/framework/contracts/foundation.Application, github.com/gorazana/core/contracts/tenancy.Store, ...string) error
 func HasConnection(github.com/goravel/framework/contracts/config.Config, string) bool
 func HasLandlordTable(github.com/goravel/framework/contracts/database/orm.Query, string) (bool, error)
 func IndexExists(github.com/goravel/framework/contracts/database/schema.Schema, string, string) (bool, error)
@@ -126,6 +128,7 @@ method *RequestFailures.Mark(error)
 method *RequestFailures.Once(string) bool
 method Owned.GlobalScopes() map[string]func(github.com/goravel/framework/contracts/database/orm.Query) github.com/goravel/framework/contracts/database/orm.Query
 method Owned.OwnerTenant() github.com/gorazana/core/kernel/scope.TenantID
+method SingleStore.After(context.Context, github.com/gorazana/core/kernel/scope.TenantID, int) ([]github.com/gorazana/core/kernel/scope.TenantID, error)
 method SingleStore.Locate(context.Context, github.com/gorazana/core/kernel/scope.TenantID) (github.com/gorazana/core/contracts/tenancy.Store, error)
 type DB interface{Transaction(fn func(tx github.com/gorazana/core/database.Tx) error) error; github.com/gorazana/core/database.Tx}
 type DemoSeeder struct

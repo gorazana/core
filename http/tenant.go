@@ -19,14 +19,16 @@ import (
 	kernelscope "github.com/gorazana/core/kernel/scope"
 )
 
-// Tenant is the core.tenant stage (ADR-23 R40 stage 3). It resolves the
-// request's tenant with tenancy.tenants; 0 is an installation request.
-// Otherwise it enters the tenant (its shared operation lock) for the rest of
-// the request and releases it once the response is written, also when a
-// later handler panics. Refusals by kind: NotFound 404, Forbidden 403,
-// Unavailable, Timeout and any other kind 503 with Retry-After; a client
-// abort 503 without a log line; an invalid Host 400. Without a
-// tenancy.tenants binding every request is an installation request.
+// Tenant is the core.tenant stage (ADR-23 R40 stage 3, R61.1). It maps the
+// request's host and enters its tenant in one call, Tenants.EnterHost, which
+// checks the host's binding under the tenant's shared operation lock; it
+// never calls Enter or looks a host up itself. Scope tenant 0 is an
+// installation request. The returned release runs once the response is
+// written, also when a later handler panics. Refusals by kind: Invalid 400,
+// NotFound 404, Forbidden 403, Unavailable (tenancy.host.changing included),
+// Timeout and any other kind 503 with Retry-After; a client abort 503
+// without a log line; an invalid Host 400. Without a tenancy.tenants binding
+// every request is an installation request.
 func Tenant(app foundation.Application) contractshttp.Middleware {
 	return &tenantStage{app: app}
 }
@@ -49,16 +51,7 @@ func (m *tenantStage) Handle(ctx contractshttp.Context) {
 		ctx.Request().AbortWithStatus(contractshttp.StatusBadRequest)
 		return
 	}
-	id, err := tenants.Resolve(ctx.Context(), identityRequest{ctx: ctx})
-	if err != nil {
-		tenantRefused(ctx, err)
-		return
-	}
-	if id == 0 {
-		ctx.Request().Next()
-		return
-	}
-	scoped, release, err := tenants.Enter(ctx.Context(), id)
+	scoped, release, err := tenants.EnterHost(ctx.Context(), identityRequest{ctx: ctx})
 	if err != nil {
 		tenantRefused(ctx, err)
 		return
@@ -68,13 +61,15 @@ func (m *tenantStage) Handle(ctx contractshttp.Context) {
 	ctx.Request().Next()
 }
 
-// tenantRefused answers a Resolve or Enter error by its kind.
+// tenantRefused answers an EnterHost error by its kind.
 func tenantRefused(ctx contractshttp.Context, err error) {
 	if coredatabase.Aborted(ctx, err) {
 		ctx.Request().AbortWithStatus(contractshttp.StatusServiceUnavailable)
 		return
 	}
 	switch kernelerrs.KindOf(err) {
+	case kernelerrs.Invalid:
+		ctx.Request().AbortWithStatus(contractshttp.StatusBadRequest)
 	case kernelerrs.NotFound:
 		ctx.Request().AbortWithStatus(contractshttp.StatusNotFound)
 	case kernelerrs.Forbidden:

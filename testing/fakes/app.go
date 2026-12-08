@@ -85,6 +85,7 @@ func App(t testing.TB, opts ...Option) contractsfoundation.Application {
 	}
 	app.tenants = tenancyfake.NewSingleTenants(1, "Test tenant")
 	app.stores = tenancyfake.NewStores(tenancy.Store{Connection: "default"})
+	app.stores.Add(1)
 	app.Instance(tenancy.TenantsBinding, app.tenants)
 	app.Instance(tenancy.StoresBinding, app.stores)
 	registry := module.NewRegistry()

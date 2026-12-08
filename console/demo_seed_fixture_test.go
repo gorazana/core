@@ -46,15 +46,17 @@ type demoOperations struct {
 	entered                           context.Context
 }
 
-func (o *demoOperations) Resolve(_ context.Context, req security.Request) (scope.TenantID, error) {
+// EnterHost maps the host and enters its tenant through Enter, so the
+// fixture counts both steps of the one port call.
+func (o *demoOperations) EnterHost(ctx context.Context, req security.Request) (context.Context, func(), error) {
 	o.tenantCalls++
 	if o.listErr != nil {
-		return 0, o.listErr
+		return nil, nil, o.listErr
 	}
 	if id, ok := o.hosts[req.Host()]; ok {
-		return id, nil
+		return o.Enter(ctx, id)
 	}
-	return 0, errs.New(errs.NotFound, "fixture.tenancy.unknown_host", "")
+	return nil, nil, errs.New(errs.NotFound, "fixture.tenancy.unknown_host", "")
 }
 func (o *demoOperations) Enter(ctx context.Context, id scope.TenantID) (context.Context, func(), error) {
 	o.enterCalls++

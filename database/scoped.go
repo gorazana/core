@@ -155,7 +155,58 @@ func StoresOf(app foundation.Application) (tenancy.Stores, error) {
 
 // SingleStore is core's default tenancy.Stores (ADR-23 R38, R45): every
 // tenant's rows live on the default connection, without a prefix of their own.
+// Its one tenant is core.tenant.id (default 1), which After walks (R61.5).
 type SingleStore struct{ App foundation.Application }
+
+// After walks the one tenant, core.tenant.id. An id that is not a positive
+// integer is errs.Invalid core.tenant.invalid_id, so a typo never chooses
+// another tenant's rows.
+func (s SingleStore) After(ctx context.Context, after scope.TenantID, limit int) ([]scope.TenantID, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if limit < 1 || limit > 1000 {
+		return nil, errs.New(errs.Invalid, "core.tenant.page_limit", "core.errors.invalid")
+	}
+	id, err := singleTenantID(s.App.MakeConfig().Get("core.tenant.id"))
+	if err != nil {
+		return nil, err
+	}
+	if after < id {
+		return []scope.TenantID{id}, nil
+	}
+	return nil, nil
+}
+
+// singleTenantID reads core.tenant.id strictly: absent is 1; a positive
+// integer, or its decimal text, is that id; anything else is
+// core.tenant.invalid_id, so a typo never chooses another tenant's rows.
+func singleTenantID(value any) (scope.TenantID, error) {
+	var id uint64
+	switch v := value.(type) {
+	case nil:
+		return 1, nil
+	case int:
+		if v > 0 {
+			id = uint64(v)
+		}
+	case int64:
+		if v > 0 {
+			id = uint64(v)
+		}
+	case uint:
+		id = uint64(v)
+	case uint64:
+		id = v
+	case string:
+		id, _ = strconv.ParseUint(v, 10, 64)
+	}
+	if id == 0 {
+		return 0, errs.New(errs.Invalid, "core.tenant.invalid_id", "core.errors.invalid").
+			With(errs.Field{Path: "core.tenant.id", Code: "core.tenant.invalid_id"})
+	}
+	return scope.TenantID(id), nil
+}
 
 func (s SingleStore) Locate(ctx context.Context, id scope.TenantID) (tenancy.Store, error) {
 	if err := ctx.Err(); err != nil {

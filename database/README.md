@@ -26,9 +26,13 @@ owns no business tables.
   `UnitFilter` and `Keyset` confine every query to the tenant in the
   context, on the store `tenancy.stores` gives it (ADR-23 R47);
   `Installation` is the default connection for installation data.
-- **Scoped migrations** (`scoped_migrations.go`): `MigrateScoped` and the
-  `migrate:scoped` command apply `ScopedMigrations` to each store once
-  (ADR-23 R48).
+- **Scoped migrations** (`scoped_migrations.go`, `store_schema.go`):
+  `MigrateScoped` and the `migrate:scoped` command apply `ScopedMigrations`
+  to each store once, recorded in the store's `core_scoped_migrations`
+  (`ScopedMigrationsTable`, store metadata in no storage list);
+  `ForgetScoped` is its only other writer, for module purges. On PostgreSQL
+  the schema migrations receive sees only the store's own schema (ADR-23
+  R48, R61.2–R61.4).
 - **Connection profiles** (`connections.go`, `orm.go`): lock-safe reads and
   writes of `database.connections.*` after boot.
 - **Availability** (`availability.go`, `acquire.go`, `statementlog.go`): tell

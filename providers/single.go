@@ -2,7 +2,6 @@ package providers
 
 import (
 	"context"
-	"strconv"
 
 	"github.com/goravel/framework/contracts/binding"
 	"github.com/goravel/framework/contracts/foundation"
@@ -33,7 +32,7 @@ func (*SingleStoresProvider) Boot(foundation.Application) {}
 
 // SingleTenantsProvider binds core's default tenancy.tenants, and nothing else
 // (ADR-23 R38, R45): one tenant, id core.tenant.id (default 1), named after
-// app.name, resolved for every host. A module that provides tenancy.tenants
+// app.name, entered for every host. A module that provides tenancy.tenants
 // replaces it.
 type SingleTenantsProvider struct{}
 
@@ -44,45 +43,16 @@ func (*SingleTenantsProvider) Relationship() binding.Relationship {
 func (*SingleTenantsProvider) Register(app foundation.Application) {
 	app.Singleton(tenancy.TenantsBinding, func(foundation.Application) (any, error) {
 		cfg := app.MakeConfig()
-		id, err := singleTenantID(cfg.Get("core.tenant.id"))
+		ids, err := database.SingleStore{App: app}.After(context.Background(), 0, 1)
 		if err != nil {
 			return nil, err
 		}
+		id := ids[0]
 		return singleTenants{tenant: tenancy.Tenant{ID: id, Name: cfg.GetString("app.name"), Active: true}}, nil
 	})
 }
 
 func (*SingleTenantsProvider) Boot(foundation.Application) {}
-
-// singleTenantID reads core.tenant.id strictly: absent is 1; a positive
-// integer, or its decimal text, is that id; anything else is
-// core.tenant.invalid_id, so a typo never chooses another tenant's rows.
-func singleTenantID(value any) (scope.TenantID, error) {
-	var id uint64
-	switch v := value.(type) {
-	case nil:
-		return 1, nil
-	case int:
-		if v > 0 {
-			id = uint64(v)
-		}
-	case int64:
-		if v > 0 {
-			id = uint64(v)
-		}
-	case uint:
-		id = uint64(v)
-	case uint64:
-		id = v
-	case string:
-		id, _ = strconv.ParseUint(v, 10, 64)
-	}
-	if id == 0 {
-		return 0, errs.New(errs.Invalid, "core.tenant.invalid_id", "core.errors.invalid").
-			With(errs.Field{Path: "core.tenant.id", Code: "core.tenant.invalid_id"})
-	}
-	return scope.TenantID(id), nil
-}
 
 // singleTenants is core's one-tenant tenancy.Tenants: no lock is taken,
 // because one process serves one store.
@@ -122,11 +92,10 @@ func (s singleTenants) After(ctx context.Context, after scope.TenantID, limit in
 	return nil, nil
 }
 
-func (s singleTenants) Resolve(ctx context.Context, _ security.Request) (scope.TenantID, error) {
-	if err := ctx.Err(); err != nil {
-		return 0, err
-	}
-	return s.tenant.ID, nil
+// EnterHost enters the one tenant for every host (ADR-23 R61.1): no lock,
+// because one process serves one store.
+func (s singleTenants) EnterHost(ctx context.Context, _ security.Request) (context.Context, func(), error) {
+	return s.Enter(ctx, s.tenant.ID)
 }
 
 func (s singleTenants) Enter(ctx context.Context, id scope.TenantID) (context.Context, func(), error) {
