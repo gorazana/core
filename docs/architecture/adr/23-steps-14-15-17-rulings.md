@@ -34,6 +34,7 @@ Lanes: **core** (core repository, all `contracts/*`, `authz`, `database`, `http`
 | R60 | Step-15 clarifications from #185: `Single(ctx)`, `Stores.Locate`, closed L1 peers, `DetachAccountForeignKeys`, `database` peers, tenant logo, store check, `migrate:scoped` without `Enter`, `WorkspaceTenants`, bench `TenantPackages`, `TENANT_*` files | 15 | core, tooling, tenancy, native, ui-react |
 | R62 | Owner invitation at tenant creation (host required, one create use case, invite under the tenant lock) and admin account recovery by one-time links (`Accounts.Pending`/`Link`, no generated or displayed passwords, one reset mechanism for self-service and admins, audit without secrets); deletes temporary passwords and forced password change | 14, 15 | core, defender, tenancy |
 | R63 | Installation realm without tenancy (defender-only accounts live in the one tenant; first administrator is its owner; `module.Registry.ProviderOf`) and prune refusals (`Catalogue.Prune` never removes a declared permission, `Conflict` `<key>.catalogue.declared`; `module:purge` prunes the core default's tenant catalogue) | 14, 15 | core, defender |
+| R64 | Scaffolded package realm (`new-package` defaults to the tenant realm: `TenantOnly`, `database.Scoped`, 404 in tenant 0; `--installation` for installation packages; `--storage` deleted) and R62's `Accounts` fixture signatures (`Redeem(t, tenant, link, password) error`, `Session(t, tenant, id)`, refusal = `NotFound`) | 14, 15 | core, tooling, defender |
 
 ---
 
@@ -1751,12 +1752,12 @@ Rejected: a sixth method for revocation (C-1); a separate `security.links` bindi
 - **`Pending`.** It lists only the realm in scope (realm isolation as `ByEmail`), at most 1000 entries. A link that was redeemed, expired or replaced is not listed, and an invitation whose account was accepted is not listed.
 - **`Account.Owner`** reports owner standing (R43) in a tenant scope. `Find` and `ByEmail` fill it.
 
-**Contract tests (`contracts/security/contracttest.Accounts`, amends R59.2 and R59.7.1).** The fixture gains `Redeem(t, link Link, password string)`, which completes the link through the provider's own accept or reset flow. It replaces the R59.7.1 fixture `Accept(t, tenant, id)`; the cases that called `Accept` call `Redeem` with the link `Invite` returned.
+**Contract tests (`contracts/security/contracttest.Accounts`, amends R59.2 and R59.7.1).** The fixture gains `Redeem(t, tenant, link, password) error`, which completes the link through the provider's own accept or reset flow on the host of `tenant`'s realm, and `Session(t, tenant, id)` (exact signatures and rules: R64.2). It replaces the R59.7.1 fixture `Accept(t, tenant, id)`; the cases that called `Accept` call `Redeem` with the link `Invite` returned.
 
 - `Invite` returns `Link{Purpose: LinkInvitation}` with a non-empty URL, a future `Expires` of at most 7 days, and `Account` found by `ByEmail` (`Active false`, `Owner` as invited). `Pending(LinkInvitation)` lists it with no field containing the URL's secret: the test asserts that no string field of `PendingLink` contains the URL's last path segment.
 - Renewing the invitation (`Link`, `Revoke false`) gives a different URL. Redeeming the old URL fails; redeeming the new one activates the account. Afterwards `Pending(LinkInvitation)` is empty and `Link(LinkInvitation)` gives `Conflict`.
 - A revoked invitation (`Revoke true`): `ByEmail` finds nothing, the old URL fails, and `Pending` is empty.
-- A reset link for an active account: redeeming it sets the password, and a session opened before (`Identity` fixture) is `Unauthenticated` after. A second reset link invalidates the first. A revoked reset link fails. `LinkReset` for an invited account gives `Conflict`.
+- A reset link for an active account: redeeming it sets the password, and a session opened before (`Session`, R64.2) is `Unauthenticated` after. A second reset link invalidates the first. A revoked reset link fails. `LinkReset` for an invited account gives `Conflict`.
 - A fourth issue for one account and purpose within 15 minutes gives `RateLimited`.
 - Realm isolation: a link issued in tenant A is neither listed nor redeemable in tenant B or in installation scope.
 - `Owner: true` invitation → `Find(id).Owner == true` after redeeming; installation accounts → `Owner false`.
@@ -2107,3 +2108,110 @@ Tests:
 - **Defender:**
   - `Prune` of `access` with `keep == nil` → `access.catalogue.declared`; nothing is deleted.
   - The `prunableModule` refusal is not restored.
+
+## R64 — Scaffolded package realm; R62 fixture signatures (from the step-15 candidate, gorazana/core#185 line; amends ADR-22 R24's use in the scaffold, R60.10, R62.2)
+
+Two points found while the step-15 candidate ran the scaffold and the `Accounts` suite. Both land in **v0.9.0**, in the #185 line. Lanes: tooling (`console/moduletools/scaffold`, `cmd/gorazana`, `.github/scripts`), core (`contracts/security/contracttest`), defender (its `Accounts` fixture). Tenancy changes nothing. Numbering: this R64 is ADR-23's; ADR-24's R64 (Goravel queue wiring) is unrelated. Other documents cite these rulings as "ADR-23 R64.n".
+
+### R64.1 `gorazana new-package` targets the tenant realm by default; `--installation` is the only other shape
+
+**Problem.** The standalone scaffold's default (`--storage plain`) declares both permissions `InstallationOnly`, stores rows in an installation table through `facades.Orm()`, and its controller refuses every request with `Tenant != 0`. Under core's default tenancy (R38, R61.1) every request of every host is tenant `core.tenant.id`, and in a defender-only application no host reaches tenant 0 (R63.1). So the default package is unreachable in two of the three compositions: core alone and defender alone. The realm step of R59.8.3 also denies its permissions in tenant 1. `TestItemsOnStandaloneBench` fails (503) because the bench is always in tenant scope (R60.10).
+
+**Decision.** The default scaffold is a **tenant-realm package**. It is today's `--storage tenant` shape, and it works unchanged in all three compositions:
+
+| Composition | Request realm | Default package |
+|---|---|---|
+| core alone (open mode) | tenant `core.tenant.id` on every host | page 200; rows in the single store |
+| defender alone | tenant `core.tenant.id` on every host; the owner holds the tenant catalogue (R63.1) | page 200 for a holder of `<key>.items.view` |
+| defender + tenancy | tenant N on a tenant host; tenant 0 on an installation host | page 200 on a tenant host; 404 on an installation host; rows isolated per tenant |
+
+Exact shape of the default (`installation == false`):
+
+- `permissions.go`: `<key>.items.view` and `<key>.items.edit`, both `Available: security.TenantOnly`.
+- Not `Everywhere`, which was considered. An `Everywhere` name enters the installation catalogue and can be granted to an installation operator. Its page would then fail in tenant 0 (`database.Scoped` → `Forbidden` `core.scope.tenant_required`, R47). R24 reserves `Everywhere` for a permission that means something in both realms.
+- Repository: `coredatabase.Scoped(ctx)` and `Tx` (R47); rows carry `database.Owned`. Per-tenant isolation comes from the store, not from the controller.
+- Controller `Index`: after `WorkspacePage`, `scope.From(ctx).Tenant == 0` → `corehttp.NotFoundResponse` (the page does not exist on an installation host; R59.8.3 point 4). Then anonymous → `WorkspaceFailure(ErrUnauthenticated)`, then `<key>.items.view` through the Gate → 403. It contains no `Tenant != 0` check.
+- `module.json`: `storage.scoped: ["<key>_items"]`, summary `"Tenant-owned items."`, and requires `^1` of `security.identity`, `security.permissions`, `workspace.registry`, `workspace.actors` and `tenancy.stores`, `tenancy.tenants`. Core satisfies the two tenancy requirements by default (R38).
+- Migration: `database/migrations/tenant/items.go` (scoped, R48).
+
+**`--installation`** (a boolean flag) generates an **installation-realm package**, for platform-level packages (as tenancy's landlord pages are):
+
+- `permissions.go`: both names `Available: security.InstallationOnly`.
+- Repository: `coredatabase.Installation(ctx)` (R47), replacing `facades.Orm().WithContext(ctx)`; `Transaction(func(tx orm.Query) error)`.
+- Controller `Index`: the same template as the default with the realm test inverted. After `WorkspacePage`, `scope.From(ctx).Tenant != 0` → `NotFoundResponse` (404, not `WorkspaceFailure`). Then anonymous → 401, then the Gate → 403. The `||current.Tenant!=0` clause in the anonymous check is deleted.
+- `module.json`: `storage.installation: ["<key>_items"]`, summary `"Installation-owned items."`, and requires `^1` of the four security and workspace capabilities, without `tenancy.*`.
+- Migration: `database/migrations/items.go` (installation).
+- Generated `README.md` states it in one paragraph. The package serves only applications that serve an installation realm (R63.1: a non-core `tenancy.tenants` provider). With core alone or defender alone, its page answers 404 on every host and its permissions are never granted. That is safe, not an error. No manifest field expresses this: `requires: tenancy.tenants` is satisfied by core (R38), and no new field is added.
+
+**Flags and API (no legacy).**
+
+- CLI: `gorazana new-package <key> [--installation] [--org gorazana] [--dir ./<key>]`. `--storage` is deleted (no alias). Passing it is cobra's unknown-flag error, and nothing is written. Help examples: `new-package notes` and `new-package console --installation`. The usage line in `newpackage.go` reads the same.
+- `scaffold.RenderPackage(name, importPath string, installation bool) (map[string][]byte, error)`. It replaces both `RenderPackage(name, importPath)` and `RenderPackageStorage(name, importPath, storage)`. `RenderPackageStorage` and its "unknown storage mode" error are deleted.
+- `scaffold.Data.Plain` → `Data.Installation`. The overlay directory `plain/` → `installation/`. `cmd/gorazana`'s `packageManifest(key, importPath string, installation bool, files)`.
+- In-application `Render(name, group, modulePath)` (`make:module`) stays the tenant realm, byte-for-byte.
+- `upgrade-package`: no rule. A package generated earlier with the plain default is an installation package and keeps working as one. The v0.9.0 upgrade guide says so in one paragraph, and points to this shape for packages meant for organisations. `docs/getting-started.md` drops `--group`/`--storage` in the same tooling PR.
+
+**`TestItemsOnStandaloneBench` becomes** (`standalone/tests/feature/items_test.go.tmpl`):
+
+- **Default.** One body with no realm conditionals: today's non-plain body, with these corrections.
+  - Imports `contracts/tenancy` and `authz` unconditionally; `facades` is imported once.
+  - `id, single, err := tenants.Single(t.Context())`. The early return (logged, as now) happens when the identity is not `*standins.Bench` or `!single`.
+  - `ctx, release, err := tenants.Enter(ctx, id)`; `tenants.Enter(t.Context(), id+1)` → error.
+  - `service.List(t.Context(), actor)` → `errs.KindOf(err) == errs.Forbidden` (no tenant in scope, R47).
+  - Save twice, then List → one `"Updated"` item. `checker.Allows(ctx, "other.records.delete")` → false.
+  - New: `authz.Allows(scope.WithTenant(ctx, 0), "<key>.items.view")` → `false` (realm, R59.8.3).
+  - `GET http://localhost/<key>` (Accept `text/html`) → **200**, component `<key>/Index`, one item `"Updated"`.
+- **`--installation`.** Same name, own body:
+  - boot, `migrate`, `migrate:scoped`;
+  - anonymous `List` → `domain.ErrForbidden`;
+  - CRUD through `usecases.Items` in `t.Context()` (tenant 0) with an `Allows` that grants exactly the two declared names: Save twice, then List → one `"Updated"` item;
+  - with the stand-in identity: `authz.Allows` in a tenant-`standins.TenantID` context for the stand-in actor and `<key>.items.view` → `false` (realm, R59.8.3);
+  - when `ProviderOf(tenancy.TenantsBinding)` of the application's registry is `"core"` (R63.1), `GET http://localhost/<key>` → **404**. Otherwise the HTTP assertion is skipped with a `t.Log` naming R63.1, because the bench then has an installation host that a fixture must sign in to.
+
+**Golden files and tests.**
+
+- `console/moduletools/scaffold/testdata/inventory.golden.json`: **unchanged**. It hashes the in-application `Render`, which is the tenant realm, and the shared controller template keeps the tenant branch byte-identical. A diff in it is a defect.
+- `cmd/gorazana/testdata/root-help.golden` and `new-help.golden`: unchanged. `new-package`'s own help is not golden; `cli_test` asserts that its flag list is exactly `--dir`, `--installation`, `--org`.
+- `render_schema2_test.go`: rows `"plain"` → `installation: true`, `"tenant"` → `false`; the storage expectations follow. New assertions: the default renders `TenantOnly` twice and no `Tenant != 0` or `Tenant!=0` in any file; `--installation` renders `InstallationOnly` twice and no `coredatabase.Scoped`.
+- `render_runtime_test.go` and `errors_test.go` iterate over `installation` `false`/`true`. The unknown-storage case is deleted.
+- `newpackage_manifest_test.go`: the default (no flag) → `storage.scoped`, the requirements listed above; `--installation` → `storage.installation`, no `tenancy.*`; `--storage tenant` → error, directory not created.
+- `.github/scripts`: `verify-real-packages.sh` drops `--storage tenant`. `verify-independent-packages.py` generates `invoices` with `--installation` and `projects` with no flag, and keeps the mixed-bench run. `verify-windows.ps1` iterates over no flag and `--installation`. Both packages' `testbench test` pass on core alone, and on the bench with defender and tenancy added.
+- Archtest/grep: no file under `console/moduletools/scaffold` or `cmd/gorazana` names `RenderPackageStorage`, `.Plain` or `--storage` of `new-package`.
+
+### R64.2 `Accounts` fixture: `Redeem` takes the realm and returns the refusal; `Session` is added (ratifies the candidate; amends R62.2)
+
+**Decision.** The candidate's departures from R62.2's fixture text are **ratified**, with one tightening:
+
+```go
+type AccountsFixture interface {
+	Accounts() security.Accounts
+	Permissions() security.Permissions
+	Catalogue() security.Catalogue
+	Invites() bool
+	// Redeem presents link on the host of tenant's realm (0: the installation
+	// realm) through the provider's own accept or reset flow, with password as
+	// the person's own choice. nil: the flow completed. A refusal of the link
+	// (used, replaced, revoked, expired, unknown, or issued in another realm)
+	// is returned as an error of kind errs.NotFound. Any other failure (the
+	// fixture's own set-up, an unexpected status) fails t and is not
+	// returned. Not called when Invites() is false.
+	Redeem(t *testing.T, tenant scope.TenantID, link security.Link, password string) error
+	// Session opens a session for the active account id of tenant's realm in
+	// any way the provider supports, and returns a check that authenticates
+	// it with the provider's Identity, uncached, each time it is called:
+	// nil while the session is valid, errs.Unauthenticated once it has ended.
+	Session(t *testing.T, tenant scope.TenantID, id scope.ActorID) (check func() error)
+}
+```
+
+Why each departure is right:
+1. **`tenant`.** Realm isolation ("a link issued in tenant A is neither listed nor redeemable in tenant B or in installation scope") needs the realm the link is presented in. A `Link` carries no realm, and its URL is the provider's. The suite passes the issuing realm for the positive cases and another realm for the isolation case.
+2. **`error`.** The refusal cases (old URL after renewal, revoked, replaced reset link, foreign realm) must observe a refusal without the fixture failing the test.
+3. **`Session`.** R62.2 named "the `Identity` fixture", but the `Accounts` suite receives only an `AccountsFixture`, and `IdentityFixture.SignIn` creates its own account. It cannot open a session for an account the `Accounts` suite redeemed.
+
+**Tightening.** The suite's `refused` helper asserts `errs.KindOf(err) == errs.NotFound`, not merely `err != nil`. A fixture that fails for an unrelated reason (wrong host, missing route) then cannot pass a refusal case. The fake and fakeauth already return `NotFound` (`fake.link.invalid`, `fakeauth.link.invalid`). Defender's fixture maps the response its `/invitation/{token}` and `/reset-password/{token}` flows give for an unusable token to `errs.NotFound`, and fails `t` on any other unexpected status. An empty `password` stays `Invalid`, and the suite never sends one.
+
+Tests (core `contracts/security/contracttest`, run by the fake with and without invitations, and by fakeauth; defender runs the same suite):
+- `refused` checks the kind.
+- The reset case keeps `Session`'s `check()` → nil before and `Unauthenticated` after.
+- The fake's and fakeauth's own tests: `Redeem` of a used, replaced, revoked and foreign-realm link each → `NotFound`, nothing written (`Writes` unchanged).
