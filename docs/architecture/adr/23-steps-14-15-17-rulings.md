@@ -351,7 +351,7 @@ Deleted: `facades.TenantDB`, `database.TenantDB`, `NewTenantDB`, `TenantColumn`,
 
 ## R48 — Scoped migrations: core owns the runner (step 15)
 
-- Core command `migrate:scoped` (in `console.Commands`, allowed in production) and function `database.MigrateScoped(ctx context.Context, app foundation.Application, store tenancy.Store) error`.
+- Core command `migrate:scoped` (in `console.Commands`, allowed in production) and function `database.MigrateScoped(ctx context.Context, app foundation.Application, store tenancy.Store, reapply ...string) error` (`reapply` added by R61.7.3).
 - The runner applies `database.ScopedMigrations` in module order to one store, recording each signature in that store's table **`core_scoped_migrations`** (`signature varchar(255) primary key`, `applied_at timestamp`), created by the runner if absent. `migrate:scoped` walks every tenant (`Stores.After` + `Locate`, without `Enter`, R60.8, R61.5), de-duplicates stores by `(Connection, Prefix)`, and runs each store once; with the core default that is the default connection.
 - `modules:apply` runs it after installation migrations. Tenancy calls `MigrateScoped` for a new store before using it (creation, transfer target, restore target).
 - **Existing stores.** No copy from tenancy's `tenant_migrations`: a `ScopedMigration.Up` must be re-runnable (its documented contract), so the first run records every signature. Tenancy drops `tenant_migrations` in a scoped migration of its own, ordered last, and reads `core_scoped_migrations` for retained signatures (one `SELECT`, allowed by C-6 for a package reading a core table).
@@ -1441,7 +1441,7 @@ Tests (core): new archtest `TestTenancyEnvironmentNamesOnlyInListedFiles`: `\bTE
 
 ## R61 — step 15 tenancy clarifications (from #185 and gorazana/tenancy#5)
 
-Six points found while reviewing the step-15 drafts (gorazana/core#185, gorazana/tenancy#5). Each is narrow; everything not named here stays as R40, R45, R47, R48 and R60 say. Owner rules applied: no legacy names or aliases, the old shape deleted in the same step. Numbering: this R61 is ADR-23's; ADR-24's R61 (mechanisms are not ports) is unrelated. Other documents cite these rulings as "ADR-23 R61.n".
+Six points found while reviewing the step-15 drafts (gorazana/core#185, gorazana/tenancy#5), and R61.7, three points from tenancy's implementation of them. Each is narrow; everything not named here stays as R40, R45, R47, R48 and R60 say. Owner rules applied: no legacy names or aliases, the old shape deleted in the same step. Numbering: this R61 is ADR-23's; ADR-24's R61 (mechanisms are not ports) is unrelated. Other documents cite these rulings as "ADR-23 R61.n".
 
 ### R61.1 `Tenants.EnterHost` replaces `Resolve`: the host is checked under the tenant's lock (amends R40 stage 3, R45, target §4.2)
 
@@ -1511,7 +1511,7 @@ func ForgetScoped(ctx context.Context, app foundation.Application, store tenancy
 - `checkStore` first (R60.7; same code and kind). Empty `signatures` → `nil`, nothing opened.
 - A signature present in `database.ScopedMigrations.All(registry)` → `errs.Invalid` `core.database.scoped_migration_registered` with `Params` `signature`; nothing deleted (all or none).
 - One `DELETE … WHERE signature IN (…)` on the store's connection, through the schema-qualified handle of R61.4; errors → `errs.Unavailable` `core.database.unavailable` with the cause.
-- **Order in tenancy's purge** (`DropModuleTables`): under its migration lock and inside its transaction, check the tables are empty (and lock them on PostgreSQL) as today; if any row remains, return the counts and forget nothing; otherwise call `ForgetScoped`, then drop the tables and commit. A failure after `ForgetScoped` leaves tables whose signatures are forgotten, which is safe (`Up` is re-runnable, R48); the reverse order could leave a recorded signature with no table, which `MigrateScoped` would never repair. The `DELETE FROM core_scoped_migrations` statement is deleted from tenancy.
+- **Order in tenancy's purge** (`DropModuleTables`; the transactions are replaced by R61.7.1, the order is kept): under its migration lock and inside its transaction, check the tables are empty (and lock them on PostgreSQL) as today; if any row remains, return the counts and forget nothing; otherwise call `ForgetScoped`, then drop the tables and commit. A failure after `ForgetScoped` leaves tables whose signatures are forgotten, which is safe (`Up` is re-runnable, R48); the reverse order could leave a recorded signature with no table, which `MigrateScoped` would never repair. The `DELETE FROM core_scoped_migrations` statement is deleted from tenancy.
 - Tenancy reaches it through `storage.ScopedMigrator`'s sibling seam `ScopedForgetter func(ctx, coretenancy.Store, ...string) error`, installed by the provider like the migrator.
 
 Tests (core `database`): recorded signatures deleted, others kept; unknown signature ignored; missing table → `nil`; registered signature → that error and no row deleted; bad store → `store_mismatch`, nothing opened. Tenancy: purge with rows remaining → `ForgetScoped` not called; empty tables → called once with the module's signatures before the drop; a drop failure after it → tables kept, next `MigrateScoped` re-runs the `Up`s without error; tenancy's non-test files contain no `DELETE`/`INSERT`/`UPDATE` naming `core_scoped_migrations` (archtest in tenancy's repository).
@@ -1568,3 +1568,53 @@ Not a question; #185 must fix it. `stubs/config/database.go.stub` calls `coredat
 ```
 
 The comment names no landlord, tenant connection or tenancy README section. Tests: the generated-application compile test (`starter`/`internal/apppackages` stub build) passes; a stub test asserts no file under `stubs/` names `LandlordPool`; the four keys and defaults equal tenancy's `LandlordPool` output for an empty environment (asserted in tenancy, which imports both).
+
+### R61.7 Purge and adoption, from tenancy's R61 implementation (gorazana/tenancy#5)
+
+Three points raised while tenancy applied R61.3 and R61.4. The three answers fit together: a purge forgets only signatures of modules that are no longer installed (R61.7.2), so no `MigrateScoped` can record them again while the purge runs, which is what makes the transaction-free order of R61.7.1 safe; and no scoped `Up` runs outside core's runner (R61.7.3).
+
+#### R61.7.1 The purge calls `ForgetScoped` outside any tenancy transaction, on every driver (amends R61.3)
+
+**Problem.** On SQLite, `ForgetScoped` writes through core's own connection while tenancy's purge transaction holds the database file; the call fails with "database is locked". Tenancy's draft closes its transaction on SQLite only, re-checks, and keeps the R61.3 order inside the locked transaction on PostgreSQL: two sequences for one operation.
+
+**Decision.** No transaction-taking variant (`ForgetScopedTx` is rejected). One sequence for every driver, all of it under the store's migration lock as today:
+
+1. **Check.** Open the serializable transaction, find the present tables and count their rows (`emptyModuleTables` unchanged, PostgreSQL lock included), then **roll it back**. Any row → return the counts; `ForgetScoped` is not called.
+2. **Forget.** With no tenancy transaction open, call the `ScopedForgetter` with the module's signatures (skipped when there are none). Its error → returned unchanged; nothing is dropped.
+3. **Check again and drop.** Open a new serializable transaction: present tables, `LOCK TABLE … IN ACCESS EXCLUSIVE MODE` on PostgreSQL, row counts. Any row → roll back and return the counts with a `nil` error (the tables stay, their signatures stay forgotten). Otherwise drop the tables children first, delete their data-only copy records, commit.
+
+Why this is safe: every interruption or interleaving ends in "tables present, signatures forgotten" or "tables dropped, signatures forgotten", never "signature recorded, table gone" (R61.3). A row written between steps 1 and 3 only keeps the tables; because the module is no longer installed (R61.7.2), no `MigrateScoped` re-records the forgotten signatures in between, and re-adding the module later re-runs its re-runnable `Up`s (R48). A repeated purge forgets nothing new (an unrecorded signature is ignored) and drops once the rows are gone.
+
+Rejected: `ForgetScopedTx(ctx, tx, store, sigs...)`. Core writes `core_scoped_migrations` through Goravel on the store's connection with the R61.4 wrapper; taking a provider's `*sql.Tx` would add a second write path that bypasses both, and one transaction adds no safety over the ordered sequence. Keeping a PostgreSQL-only branch is rejected as two code paths for one rule.
+
+Tests (tenancy, SQLite and PostgreSQL where the fixture runs both): empty tables → forgetter called once, after step 1's transaction ended (the fake forgetter opens its own write on the same store and succeeds: no "database is locked"), before any `DROP`; rows at step 1 → forgetter not called, counts returned; a row inserted by a seam between steps 2 and 3 → counts returned, `nil` error, tables and row kept, signature absent from `core_scoped_migrations`, and a second purge after deleting the row drops the tables; forgetter error → tables kept, error returned. The `c.config.Driver != "PostgreSQL"` branch around the forget is deleted.
+
+#### R61.7.2 `module:purge` purges only modules that are no longer installed (amends R61.3; withdraws `module:purge` of an installed module)
+
+**Decision.** Confirmed: core's `ForgetScoped` refusing a registered signature is right, and the purge of a module that is still installed is removed rather than worked around. An installed module's tables would be recreated by the next `migrate:scoped` while its code runs on them; the safe order is remove, then purge.
+
+- **Core, `console/moduletools/purge.Run`**: right after the `Protected` check, a target with `Installed` set is refused before anything is counted (dry run included), error text exactly: `"<key> is installed: remove it first with gorazana remove <key> (its data is kept), then run module:purge <key>; to purge only what an earlier version left behind, use --leftover; nothing was changed"`. `--leftover` (a retired record of an earlier version, `Installed` false) is unchanged.
+- Deleted with the case, no alias: `Target.Dependents`, `purgeDependents`, the dependents check and notes, the "still installed … recreated empty by the next migrate and migrate:scoped" notes in the plan and after apply; `purgeTarget` for an installed module without `--leftover` returns only `Key`, `Installed`, `Protected` (no observation of its tables or migrations).
+- **Tenancy**: `purgeTables` accepts only retired tables (`m.retiredSet`); a registered table → `table %q belongs to an installed module and cannot be purged`, for `ModuleRows`, `PurgeModuleRows` and `DropModuleTables` alike, before any store is opened. Core's refusal in `ForgetScoped` stays as the second guard.
+
+Tests: core `purge`: installed target → that error, no port called (`log` empty), with and without `--apply`; `TestInstalledModuleKeepsNoRetiredRecordAndIsToldWhatFollows` and `TestInstalledModuleWithDependentsIsRefused` are deleted; `--leftover` of an installed module still purges its retired tables. Tenancy: `TestPurgeOfRegisteredTablesIsRefusedByCore` becomes `TestPurgeOfRegisteredTablesIsRefused`: a registered table → the three calls fail with that error, no row counted or deleted, forgetter not called, table and signature kept.
+
+#### R61.7.3 Adoption re-runs `Up` only through `MigrateScoped`: new `reapply` signatures (amends R48, R61.4)
+
+**Problem.** `Prepare` adopts a re-added module's data-only copies by setting them aside and running the module's `Up`s again even when the store records their signatures; it calls `Up` itself with tenancy's `connectionSchema` because `MigrateScoped` skips recorded signatures. That is a second runner with a second schema wrapper, and R61.4 rules that every `ScopedMigration.Up` receives only core's wrapper. `ForgetScoped` cannot help: the re-added module's signatures are registered.
+
+**Decision.** One path. `MigrateScoped` gains a variadic parameter:
+
+```go
+// reapply names registered signatures whose Up runs again even when the
+// store records them (adoption of data-only copies). Each must be
+// registered, else errs.Invalid core.database.scoped_migration_unknown
+// (Params signature) before anything runs. They run in module order with
+// the others; a recorded one keeps its row, an unrecorded one is recorded.
+func MigrateScoped(ctx context.Context, app foundation.Application, store tenancy.Store, reapply ...string) error
+```
+
+- `migrate:scoped`, `modules:apply` and every other caller pass none (behaviour unchanged).
+- Tenancy: `ScopedMigrator` becomes `func(ctx context.Context, store coretenancy.Store, reapply ...string) error`. `Prepare` keeps its order (restore asides, `prepareAdoption`, runner, `finishAdoption`, `verifyRegistry`) and passes the signatures of the adopted tables' owners to the one runner call; the loop calling `migration.Up(ctx, m.connectionSchema(name))` is deleted, and `connectionSchema`/`schemaScoped` remain only for tenancy's own metadata reads (R61.4). A failing reapplied `Up` leaves the aside copy; the next `Prepare` resumes the adoption (`prepareAdoption` finds the aside copy) and reapplies again.
+
+Tests: core `database`: a recorded signature in `reapply` → its `Up` runs again, one row remains; an unrecorded one → runs and is recorded; an unknown one → `scoped_migration_unknown`, no `Up` runs; order is module order whatever the argument order; PostgreSQL (R61.4 fixture): a reapplied `Up` on `store_b` creates `r61_items` in `r61_b` although `r61_a` has it. Tenancy: adoption → the migrator is called once with exactly the adopted module's signatures and no `Up` is called by tenancy; the PostgreSQL shared-store adoption test passes; archtest: tenancy's non-test files call no `ScopedMigration.Up`.
