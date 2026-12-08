@@ -170,7 +170,15 @@ purge only what an earlier version left behind, use --leftover; nothing was
 changed`. Scripts that purged an installed module now remove it first
 (keeping its data), then purge. `module:purge <key> --leftover` is
 unchanged. `purge.Target.Dependents` is deleted: no installed module can
-depend on a removed one.
+depend on a removed one. `purge.Target.ProvidesBackups` is deleted too: a
+removed Backup module binds no backups, so its purge needs `--no-snapshot`
+like any purge without Backup, and is refused in production.
+
+`module:remove --purge-data` keeps its interface but changes order: it
+completes the removal first, recording the data as a retired record, then
+runs `module:purge <key> --apply --purge-files` for each removed module. If
+a purge fails the removal stays done; the error names the exact
+`module:purge` command that finishes it.
 
 ## Accounts and the tenant owner
 

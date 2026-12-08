@@ -296,23 +296,28 @@ partly done; recovery says so.
    lock's `retired` entry the module's exact tables and migration signatures
    per realm and every registry name it registered (`names`, whatever the
    namespace), from the running registry. Nothing is dropped; permission
-   rows stay. `--purge-data` first runs `module:purge <key> --apply
-   --purge-files` in a child that compiles the current tree, with the
-   terminal's output and `--no-snapshot`, `--actor` and
-   `--accept-uninspected-stores` passed through, so its backup and refusals
-   apply unchanged. The typed confirmation `purge <key>` is taken by
-   module:remove itself (asked on a terminal, or `--confirm`) and covers
-   every module removed; each module's purge runs with `--no-interaction`
-   and its own `--confirm "purge <module>"`, and never reads the terminal. Its tenant
-   tables are then recorded under `purged`, so backups taken before the
-   purge stay restorable. A purge that does not complete stops the removal
-   before any code changes; a purge cannot be rolled back.
+   rows stay. `--purge-data` records the same `retired` entry: the data is
+   purged only after the removal (step 8), because only a module that is
+   no longer installed is purged (ADR-23 R61.7.2). The typed confirmation
+   `purge <key>` is taken by module:remove itself (asked on a terminal, or
+   `--confirm`) before anything changes, and covers every module removed.
 6. Code: the folder, its two lines in `bootstrap/modules.go`, an emptied
    group folder, its input names in `.env.example` (a paragraph holding only
    them and comments goes whole; a warning names any still set in `.env`)
    and its lock `modules` entry. `bootstrap/retired.go` is regenerated.
 7. `npm run types`, then the verification; the code phase rolls back on
    failure.
+8. With `--purge-data`, once the removal is complete: `module:purge <key>
+   --apply --purge-files` for each removed module, in a child that compiles
+   the new tree, with the terminal's output and `--no-snapshot`, `--actor`
+   and `--accept-uninspected-stores` passed through, so its backup and
+   refusals apply unchanged. Each runs with `--no-interaction` and its own
+   `--confirm "purge <module>"`, and never reads the terminal. It purges
+   the retired record and records the tenant tables under `purged`, so
+   backups taken before the purge stay restorable. A purge that does not
+   complete leaves the removal done (the data is kept as a retired record,
+   possibly partly deleted) and the error names the exact `module:purge`
+   commands that finish it; a purge cannot be rolled back.
 
 Adding the key again adopts the retained tables.
 
@@ -661,8 +666,8 @@ With `--apply`, nothing is deleted until every check has passed:
 
 - With `APP_ENV=production` (owner decision P1) `--apply` also needs
   `--production`, the typed confirmation and a snapshot: `--no-snapshot` is
-  refused there, as is a purge without the Backup module and the purge of
-  Backup itself. The command is on the production allowlist by its exact
+  refused there, as is a purge without the Backup module (so a removed
+  Backup module cannot be purged there). The command is on the production allowlist by its exact
   name; its dry run needs no flag and only reads. Outside production
   `--production` changes nothing.
 - A snapshot comes first. When Backup is installed, `--actor <id>` names
@@ -679,10 +684,6 @@ With `--apply`, nothing is deleted until every check has passed:
 - An archived organisation that holds data of the module is backed up like
   any other (owner decision P6): the snapshot reads it under its exclusive
   operation lock and leaves it archived.
-- The module that provides the backups (Backup itself) is not snapshotted
-  through itself, because its archive records are central tables that the
-  purge drops. It needs `--no-snapshot`, so it cannot be purged in
-  production.
 - The operator types `purge <key>`. Scripts pass `--confirm "purge <key>"`;
   with `--no-interaction` and no `--confirm` the command refuses.
 - Access, Tenancy and the other six base modules are refused,

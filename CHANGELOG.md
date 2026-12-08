@@ -121,7 +121,13 @@ exact API change.
   R61.7.2). An installed module is refused before anything is counted, dry
   run included: remove it first with `gorazana remove <key>` (its data is
   kept), then run `module:purge <key>`; `--leftover` is unchanged. The
-  installed-dependents check and its notes are deleted with the case.
+  installed-dependents check and its notes are deleted with the case, and
+  so is the backup-provider case (`Target.ProvidesBackups`): a removed
+  Backup module binds no backups, so the general "Backup is not installed"
+  rules apply. `module:remove --purge-data` now completes the removal
+  first (keeping the data as a retired record), then runs `module:purge`
+  on it; if the purge fails the removal stays done and the error names the
+  `module:purge` command that finishes it.
 - The React kit selection is ui-react `0.3.0` (step-14 checkpoint
   `d45370263ce1ef21410b87f2e995e2e7fa8e1494`, Core `^0.9.0`). Its client
   contract changed, so a UI lock that records a v0.8.x kit commit (`aa7bc52`,
@@ -139,6 +145,7 @@ exact API change.
 - ./console/moduletools/purge.Permissions.Prunable: changed from func(context.Context, string) (github.com/gorazana/core/contracts.PermissionPrune, error) to func(context.Context, string) (github.com/gorazana/core/contracts/security.Pruned, error). [Migration guide](docs/guide/upgrade-v0.9.0.md#permission-pruning).
 - ./console/moduletools/purge.Permissions.Prune: changed from func(context.Context, string) (github.com/gorazana/core/contracts.PermissionPrune, error) to func(context.Context, string) (github.com/gorazana/core/contracts/security.Pruned, error). [Migration guide](docs/guide/upgrade-v0.9.0.md#permission-pruning).
 - ./console/moduletools/purge.Target.Dependents: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#purging-a-module).
+- ./console/moduletools/purge.Target.ProvidesBackups: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#purging-a-module).
 - ./contracts.APIIdentityBase: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#security-ports).
 - ./contracts.AccountPersonLink: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#moved-contracts).
 - ./contracts.AccountPersonLinks: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#moved-contracts).

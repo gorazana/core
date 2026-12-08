@@ -1432,6 +1432,16 @@
       "step": 15
     },
     {
+      "id": "v0.9.0-step15-console-moduletools-purge-target-provides-backups",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/console/moduletools/purge",
+      "symbol": "Target.ProvidesBackups",
+      "change": "./console/moduletools/purge.Target.ProvidesBackups: removed",
+      "replacement": "Deleted: only an installed module provides the backups, and module:purge refuses installed modules (ADR-23 R61.7.2); a removed Backup module's purge follows the rules for a purge without Backup.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#purging-a-module",
+      "step": 15
+    },
+    {
       "id": "v0.9.0-step15-contracts-tenancy-tenants-resolve",
       "kind": "remove",
       "package": "github.com/gorazana/core/contracts/tenancy",

@@ -422,20 +422,6 @@ func TestProductionPurgeNeedsTheFlagAndASnapshot(t *testing.T) {
 	if err != nil || len(w.log) != 0 || w.backupsTaken != 0 || !strings.Contains(out, "again with --apply --production") {
 		t.Fatalf("production dry run: %v %v\n%s", err, w.log, out)
 	}
-	// The backup provider cannot snapshot itself, so production refuses it.
-	w = newWorld()
-	_, err = run(t, w, func(d *Dependencies) {
-		production(d)
-		target := d.Target
-		d.Target = func(key string) (Target, bool, error) {
-			item, found, err := target(key)
-			item.ProvidesBackups = true
-			return item, found, err
-		}
-	}, Options{Apply: true, Production: true, Confirm: "purge old", Actor: 7})
-	if err == nil || !strings.Contains(err.Error(), "provides the backups itself") || len(w.log) != 0 {
-		t.Fatalf("the backup provider was purged in production: %v %v", err, w.log)
-	}
 	// With --production, the typed confirmation and a snapshot it proceeds.
 	w = newWorld()
 	out, err = run(t, w, production, Options{Apply: true, Production: true, Confirm: "purge old", Actor: 7})
@@ -551,30 +537,6 @@ func TestArchivedOrganisationWithDataIsBackedUpFirst(t *testing.T) {
 	w = newWorld()
 	if _, err := run(t, w, nil, Options{Apply: true, Actor: 7, Confirm: "purge old"}); err != nil || slices.Contains(w.log, "backup organisation 2 as 7 (purge-old-2-20270203T040506)") {
 		t.Fatalf("an archived organisation without data was backed up: %v %v", err, w.log)
-	}
-}
-
-// The module that provides the backups cannot snapshot its own purge: the
-// archive records are its central tables and would be dropped with it.
-func TestBackupProviderIsNotSnapshottedThroughItself(t *testing.T) {
-	w := newWorld()
-	provider := func(d *Dependencies) {
-		target := d.Target
-		d.Target = func(key string) (Target, bool, error) {
-			found, ok, err := target(key)
-			found.ProvidesBackups = true
-			return found, ok, err
-		}
-	}
-	out, err := run(t, w, provider, Options{Apply: true, Actor: 7, Confirm: "purge old"})
-	if err == nil || !strings.Contains(err.Error(), "cannot snapshot its own purge") || !strings.Contains(err.Error(), "--no-snapshot") {
-		t.Fatalf("error = %v", err)
-	}
-	if w.backupsTaken != 0 || len(w.log) != 0 || !strings.Contains(out, "provides the backups itself") {
-		t.Fatalf("a snapshot was taken through the purged module: %v\n%s", w.log, out)
-	}
-	if _, err := run(t, w, provider, Options{Apply: true, NoSnapshot: true, Confirm: "purge old"}); err != nil || w.backupsTaken != 0 {
-		t.Fatalf("--no-snapshot: %v", err)
 	}
 }
 

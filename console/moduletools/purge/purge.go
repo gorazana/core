@@ -43,10 +43,6 @@ type Target struct {
 	// Names are every registry name the module registered, whatever its
 	// namespace, from the retired record (recorded by module:remove).
 	Names []string
-	// ProvidesBackups marks the module that binds TenantBackups. Its archive
-	// records are central tables of its own: a snapshot taken through it
-	// would be dropped by the same purge.
-	ProvidesBackups bool
 }
 
 // Options are the operator's choices.
@@ -266,10 +262,6 @@ func Run(ctx context.Context, deps Dependencies, options Options) error {
 		r.printf("%s is installed: only what an earlier version left behind is purged (its retired tables and exact recorded names).\n", target.Key)
 	}
 
-	if target.ProvidesBackups {
-		// Its own archive records would be dropped with it (see Target).
-		r.Backups = nil
-	}
 	if r.plan, err = r.count(ctx); err != nil {
 		return err
 	}
@@ -424,9 +416,6 @@ func (r *runner) printPlan(ctx context.Context, plan *planned) error {
 	if !r.options.PurgeFiles {
 		r.printf("Kept: stored files of the module's file policies (pass --purge-files to delete them). While any remain, a removed module's retired record is kept so they can still be purged.\n")
 	}
-	if r.target.ProvidesBackups {
-		r.printf("%s provides the backups itself: its archive records are deleted with it, so no snapshot is taken. Secure the data yourself and pass --no-snapshot.\n", r.target.Key)
-	}
 	if len(r.target.InstallationTables) > 0 {
 		r.printf("Organisation backups do not contain the central database: back it up yourself before --apply.\n")
 	}
@@ -474,17 +463,11 @@ func (r *runner) preconditions() error {
 		if r.options.NoSnapshot {
 			return errors.New("--no-snapshot is refused with APP_ENV=production: a snapshot of each organisation is mandatory there; nothing was changed")
 		}
-		if r.target.ProvidesBackups {
-			return fmt.Errorf("%s cannot be purged with APP_ENV=production: it provides the backups itself, so no snapshot can be taken first; nothing was changed", r.target.Key)
-		}
 		if r.Backups == nil {
 			return errors.New("the Backup module is not installed, so no snapshot can be taken first, and a snapshot is mandatory with APP_ENV=production; nothing was changed")
 		}
 	}
 	if !r.options.NoSnapshot {
-		if r.target.ProvidesBackups {
-			return fmt.Errorf("%s cannot snapshot its own purge: its archive records are deleted with it. Secure the data yourself and pass --no-snapshot; nothing was changed", r.target.Key)
-		}
 		if r.Backups == nil {
 			return errors.New("the Backup module is not installed, so no snapshot can be taken first: secure the data yourself and pass --no-snapshot to continue; nothing was changed")
 		}

@@ -36,11 +36,6 @@ type journal struct {
 	Renames [][2]string            `json:"renames"`
 	Created []string               `json:"created"`
 	Removed []string               `json:"removed"`
-	// Purged lists modules whose data module:purge deleted in this run, and
-	// Purging the one whose purge was running: a rollback restores their
-	// code, not their data.
-	Purged  []string `json:"purged"`
-	Purging string   `json:"purging"`
 	// Watched are module folders the command placed, with their file
 	// hashes when it placed them (folder -> file -> hash).
 	Watched map[string]map[string]string `json:"watched,omitempty"`
@@ -131,8 +126,7 @@ func acquire(root string, force bool) error {
 
 // save writes the session's journal through a rename.
 func (s *session) save() error {
-	j := journal{Holder: self(), Files: map[string]journalFile{}, Written: map[string][]string{}, Renames: [][2]string{}, Created: []string{}, Removed: []string{},
-		Purged: slices.Clone(s.purged), Purging: s.purging}
+	j := journal{Holder: self(), Files: map[string]journalFile{}, Written: map[string][]string{}, Renames: [][2]string{}, Created: []string{}, Removed: []string{}}
 	for name, backup := range s.backups {
 		j.Files[name] = journalFile{Data: backup.data, Mode: backup.mode, Absent: backup.absent}
 	}
@@ -249,12 +243,6 @@ func recoverHeld(root string, force bool) ([]string, error) {
 		note := "An interrupted module command was rolled back: the module folders and " + strings.Join(slices.Sorted(maps.Keys(j.Files)), ", ") + " are as they were before it."
 		for _, kept := range s.kept {
 			note += " " + kept + "."
-		}
-		if len(j.Purged) > 0 {
-			note += " The data of " + strings.Join(j.Purged, ", ") + " was already purged and stays deleted: run migrate and migrate:scoped to recreate their empty tables, or remove them again."
-		}
-		if j.Purging != "" {
-			note += " The purge of " + j.Purging + " was running: its data may be partly deleted. Run module:purge " + j.Purging + " --apply again to finish it, or restore it from the snapshot the purge took."
 		}
 		notes = append(notes, note)
 	}
