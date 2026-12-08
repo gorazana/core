@@ -164,19 +164,19 @@ Contract suites (`contracts/security/contracttest`), each a required test in def
 
 1. correlation, body limits, security headers, artifact protection (unchanged);
 2. module `BeforeSession` middleware;
-3. **`core.tenant`** (step 15): `id, err := Tenants.Resolve(ctx, req)`; `id == 0` → installation request, continue; otherwise `scoped, release, err := Tenants.Enter(ctx, id)`, set the request context to `scoped`, `defer release()` until the response is written;
+3. **`core.tenant`** (step 15): `scoped, release, err := Tenants.EnterHost(ctx, req)` (R61.1; resolving and entering are one call), set the request context to `scoped`, `defer release()` until the response is written; `scope.From(scoped).Tenant == 0` → installation request;
 4. session start, session-unavailable, CSRF (unchanged);
 5. **`core.identity`** (step 14): when `security.identity` is bound, `Authenticate(ctx, req)` once; success sets `Scope.Actor`; `Unauthenticated` leaves `Actor{}`; `Unavailable` marks the request (today's `Unavailable(ctx)`) so protected routes answer 503; open mode (R41) sets `Actor{Kind: System}` instead;
 6. **`core.unit`** (step 15): when `units.directory` is bound and the actor is not anonymous, `Scope.Unit = Directory.Resolve(ctx, req)`; error → `Unit = ""` and the error is logged;
 7. `core.request_scope` keeps only locale and time zone; the rest of the pipeline is unchanged.
 
-Error mapping of stage 3, by kind (replaces tenancy's `Domains` middleware and `ResolutionFailure`): `NotFound` → 404; `Forbidden` → 403; `Unavailable` and `Timeout` → 503 with `Retry-After: 5` (`corehttp.RetryAfterSeconds`); any other → 503. Client abort → 503, nothing logged (today's `Aborted`). An invalid `Host` → 400. Tenancy records refusals itself inside `Resolve`/`Enter` (today it records only `Forbidden`, as `auditable` says; that stays).
+Error mapping of stage 3, by kind (replaces tenancy's `Domains` middleware and `ResolutionFailure`): `NotFound` → 404; `Forbidden` → 403; `Unavailable` and `Timeout` → 503 with `Retry-After: 5` (`corehttp.RetryAfterSeconds`); any other → 503. Client abort → 503, nothing logged (today's `Aborted`). An invalid `Host` → 400. Tenancy records refusals itself inside `EnterHost`/`Enter` (today it records only `Forbidden`, as `auditable` says; that stays).
 
 - `http.UserID`, `http.LandlordUserID`, `currentIdentity`, `resolveIdentity`, `CurrentHostTenant` and the `TenantIdentities` reader are deleted. Readers use `scope.From(ctx).Actor`; "installation request only" is `scope.From(ctx).Tenant == 0`.
 - `http/bearer.go` keeps setting `Kind: Service` for bearer requests until step 21 moves it.
 - Tenancy's `http/middleware/domains.go` (`Domains`, `DomainsFor`) is deleted; its `single.go` management guard stays in tenancy.
 
-Tests (core, `http/pipeline` with fakes): installation host → `Tenant 0`, `Enter` not called; tenant host → `Enter` called once, `release` called once after the handler, also when the handler panics; each error kind → its status and `Retry-After`; identity error `Unavailable` → protected route 503, no session cleared; tenant-B session cookie on tenant-A host → anonymous; `Unit` set only with a bound directory and a signed-in actor. Tenancy keeps its host-resolution assertions, expressed through `Resolve`/`Enter` on its `contracttest` fixture.
+Tests (core, `http/pipeline` with fakes): installation host → `Tenant 0`; tenant host → `EnterHost` called once (R61.1), `release` called once after the handler, also when the handler panics; each error kind → its status and `Retry-After`; identity error `Unavailable` → protected route 503, no session cleared; tenant-B session cookie on tenant-A host → anonymous; `Unit` set only with a bound directory and a signed-in actor. Tenancy keeps its host-resolution assertions, expressed through `EnterHost`/`Enter` on its `contracttest` fixture.
 
 ## R41 — `authz` final shape, Gate abilities, open mode (step 14)
 
@@ -266,6 +266,7 @@ type Store struct {
 
 type Stores interface {
 	Locate(ctx context.Context, id scope.TenantID) (Store, error) // R60.2, R60.8
+	After(ctx context.Context, after scope.TenantID, limit int) ([]scope.TenantID, error) // R61.5: archived included
 }
 
 type Tenant struct {
@@ -277,8 +278,8 @@ type Tenant struct {
 type Tenants interface {
 	Single(ctx context.Context) (id scope.TenantID, single bool, err error) // R60.1
 	Find(ctx context.Context, ids ...scope.TenantID) (map[scope.TenantID]Tenant, error)
-	After(ctx context.Context, after scope.TenantID, limit int) ([]scope.TenantID, error)
-	Resolve(ctx context.Context, req security.Request) (scope.TenantID, error)
+	After(ctx context.Context, after scope.TenantID, limit int) ([]scope.TenantID, error) // R61.5: archived excluded
+	EnterHost(ctx context.Context, req security.Request) (scoped context.Context, release func(), err error) // R61.1, replaces Resolve
 	// Enter checks the tenant may be used now, takes its shared operation lock
 	// and returns ctx with scope.Tenant set. release is idempotent.
 	Enter(ctx context.Context, id scope.TenantID) (scoped context.Context, release func(), err error)
@@ -286,8 +287,8 @@ type Tenants interface {
 ```
 
 - `Enter` is added to target §4.2 because the operation lock that today's `TenantOperations.EnterTenant` takes (moves, restores and purges take it exclusively) must be held by every unit of tenant work, and the pipeline, console commands and later jobs need one way to get it. It is the only way core puts a non-zero tenant into scope outside tests (`scope.WithTenant` stays for providers and fakes). `contracts/tenancy` imports `contracts/security` for `security.Request`: new approved L1 peer `contracts/tenancy → contracts/security` (and `contracts/units → contracts/security`) in `layers.yaml`.
-- Contract: `Resolve` returns 0 for an installation host, a tenant id for a tenant host, `NotFound` for an unknown host; `Enter(0)` → `Invalid`; unknown → `NotFound`; suspended or outside its licence → `Forbidden`; moving or restoring → `Unavailable`; `Locate` answers outside `Enter` as R60.8 rules. `After(0, n)` starts the walk; ids ascend; no gaps or repeats; `limit` 1…1000 else `Invalid`. `Single` as R60.1.
-- **Core default** (R38): `Single` = (`core.tenant.id` from config, default 1, true, nil); `Find` returns that one tenant (`Name` = `app.name`, `Active` true); `After` walks that one id; `Resolve` returns it for every host; `Enter` checks the id and sets scope (no lock: one process, one store); `Locate` = the default connection, no prefix.
+- Contract: `EnterHost` as R61.1 (installation host → scope unchanged, tenant host → that tenant entered, `NotFound` for an unknown host); `Enter(0)` → `Invalid`; unknown → `NotFound`; suspended or outside its licence → `Forbidden`; moving or restoring → `Unavailable`; `Locate` answers outside `Enter` as R60.8 rules. `After(0, n)` starts the walk; ids ascend; no gaps or repeats; `limit` 1…1000 else `Invalid`. `Single` as R60.1.
+- **Core default** (R38): `Single` = (`core.tenant.id` from config, default 1, true, nil); `Find` returns that one tenant (`Name` = `app.name`, `Active` true); `After` and `Stores.After` walk that one id; `EnterHost` enters it for every host (R61.1); `Enter` checks the id and sets scope (no lock: one process, one store); `Locate` = the default connection, no prefix.
 - Deleted (moved to tenancy or removed): `TenantDatabaseProvider` and binding `tenancy.database`, `TenantDatabase`, `TenantOperations` and `tenancy.operations`, `TenantPages`, `TenantDirectory`, `TenantIdentities`, `TenantLicensing`, `TenantURLs`, `PlatformSiteTenants`, `TenantSnapshots`, `TenantRestores` and their value types, `TenantTableDefinition`, `TenantColumnType`, `TenantMigration`, `RetainedTableInspector` and its request/result types, `ErrTenantUnavailable` (→ `errs` kinds above), `ErrRestoreBusy`, `ErrRestoreTargetMissing`. `WorkspaceTenants` stays until step 20 (R49).
 
 Suites (`contracts/tenancy/contracttest`): `Stores` (two tenants → different stores or the same store with isolation proved by a write in one and a read in the other through `database.Scoped`); `Tenants` (every case above, plus: a tenant moved while entered blocks the move until `release`). Tenancy and the core default both run them; the default runs a reduced fixture with one tenant.
@@ -350,11 +351,11 @@ Deleted: `facades.TenantDB`, `database.TenantDB`, `NewTenantDB`, `TenantColumn`,
 
 ## R48 — Scoped migrations: core owns the runner (step 15)
 
-- Core command `migrate:scoped` (in `console.Commands`, allowed in production) and function `database.MigrateScoped(ctx context.Context, app foundation.Application, store tenancy.Store) error`.
-- The runner applies `database.ScopedMigrations` in module order to one store, recording each signature in that store's table **`core_scoped_migrations`** (`signature varchar(255) primary key`, `applied_at timestamp`), created by the runner if absent. `migrate:scoped` walks every tenant (`After` + `Locate`, without `Enter`, R60.8), de-duplicates stores by `(Connection, Prefix)`, and runs each store once; with the core default that is the default connection.
+- Core command `migrate:scoped` (in `console.Commands`, allowed in production) and function `database.MigrateScoped(ctx context.Context, app foundation.Application, store tenancy.Store, reapply ...string) error` (`reapply` added by R61.7.3).
+- The runner applies `database.ScopedMigrations` in module order to one store, recording each signature in that store's table **`core_scoped_migrations`** (`signature varchar(255) primary key`, `applied_at timestamp`), created by the runner if absent. `migrate:scoped` walks every tenant (`Stores.After` + `Locate`, without `Enter`, R60.8, R61.5), de-duplicates stores by `(Connection, Prefix)`, and runs each store once; with the core default that is the default connection.
 - `modules:apply` runs it after installation migrations. Tenancy calls `MigrateScoped` for a new store before using it (creation, transfer target, restore target).
 - **Existing stores.** No copy from tenancy's `tenant_migrations`: a `ScopedMigration.Up` must be re-runnable (its documented contract), so the first run records every signature. Tenancy drops `tenant_migrations` in a scoped migration of its own, ordered last, and reads `core_scoped_migrations` for retained signatures (one `SELECT`, allowed by C-6 for a package reading a core table).
-- `core_scoped_migrations` is listed in core's manifest `storage.scoped`; tenancy's transfer, snapshot and restore carry it like any scoped table.
+- `core_scoped_migrations` is store metadata without `tenant_id`, in no storage list, never copied by transfer, snapshot or restore; only core writes it (`database.ForgetScoped` for purges); migrations see only their store's PostgreSQL schema (R61.2–R61.4).
 - Deleted from tenancy: `Manager.Migrate` (calls `database.MigrateScoped`).
 
 Tests (core): two stores, three tenants (two share a store) → each store migrated once; second run applies nothing; a failing `Up` stops that store, records nothing for it, other stores continue, command exits non-zero naming the store; a store with `tenant_migrations` present and all tables created → first run re-runs every `Up` without changing schema or rows (fixture asserts row counts).
@@ -1437,3 +1438,183 @@ Not tenancy configuration, unchanged: `APP_TENANT_LABEL`, `APP_TENANT_LABEL_PLUR
 **Correction to #185.** `featuretest.BrowserTenantHost` (`"acme.example.test"`) and `featuretest.BrowserOwnerEmail` (`"owner@example.test"`) are restored unchanged in `http/featuretest`. R59.6 §3–4 and R59.8.2 name them: they identify the synthetic tenant that tenancy's seed creates and defender's seed accepts, without either companion importing the other's test support. They hold no credential (R59.4 holds). Tenancy's `browsertest.Configure` owns tenancy's values; a tenancy browser test asserts that a run writes nothing outside the fixture's temporary root.
 
 Tests (core): new archtest `TestTenancyEnvironmentNamesOnlyInListedFiles`: `\bTENANT_[A-Z0-9_]+` in non-test files outside `docs/` and `testdata/` matches only in the files of the "stay" table (each step that deletes a file deletes its entry); `http/featuretest`: `BrowserTenantHost` equals the default of `TENANT_HOST` in `stubs/tests/e2e/fixtures.ts` (the test reads the file; deleted in step 18).
+
+## R61 — step 15 tenancy clarifications (from #185 and gorazana/tenancy#5)
+
+Six points found while reviewing the step-15 drafts (gorazana/core#185, gorazana/tenancy#5), and R61.7, three points from tenancy's implementation of them. Each is narrow; everything not named here stays as R40, R45, R47, R48 and R60 say. Owner rules applied: no legacy names or aliases, the old shape deleted in the same step. Numbering: this R61 is ADR-23's; ADR-24's R61 (mechanisms are not ports) is unrelated. Other documents cite these rulings as "ADR-23 R61.n".
+
+### R61.1 `Tenants.EnterHost` replaces `Resolve`: the host is checked under the tenant's lock (amends R40 stage 3, R45, target §4.2)
+
+**Problem.** R40 stage 3 calls `Resolve(ctx, req)` and then `Enter(ctx, id)`. `Resolve` takes no lock. Between the two calls the domain can be removed from tenant A and added to tenant B (tenancy's `RemoveDomain` takes A's exclusive operation lock, but only for its own duration). `Enter(A)` then succeeds, and the request for a host that now belongs to B runs in A's scope and A's store, with A's session realm. One request is enough for a cross-tenant read or write.
+
+**Decision.** Resolving a host and entering its tenant become one port call. `Resolve` is deleted from `Tenants` (no alias); `Enter(ctx, id)` stays for callers that already hold an id (console `--tenant`, jobs, tests).
+
+```go
+type Tenants interface {
+	Single(ctx context.Context) (id scope.TenantID, single bool, err error) // R60.1
+	Find(ctx context.Context, ids ...scope.TenantID) (map[scope.TenantID]Tenant, error)
+	After(ctx context.Context, after scope.TenantID, limit int) ([]scope.TenantID, error) // R61.5
+	// EnterHost maps the request's host and, for a tenant host, enters that
+	// tenant as Enter does. The host's binding is read again while the
+	// tenant's shared operation lock is held, and it stays valid until
+	// release: a host never leaves a tenant while a request entered through
+	// it runs. An installation host returns ctx unchanged (scope.Tenant 0)
+	// and a release that does nothing. release is idempotent.
+	EnterHost(ctx context.Context, req security.Request) (scoped context.Context, release func(), err error)
+	Enter(ctx context.Context, id scope.TenantID) (scoped context.Context, release func(), err error)
+}
+```
+
+Behaviour (the provider's contract):
+
+1. Normalise `req.Host()`; invalid → `Invalid` (`tenancy.host.invalid`). An installation host → `(ctx, noop, nil)`; no lock, no tenant lookup.
+2. Look the host up → tenant A (no owner → `NotFound`, as `Resolve` did; single mode, a host of another tenant → `NotFound`; single mode not provisioned → `Unavailable` as R60.1).
+3. Enter A exactly as `Enter(A)` does (state checks, shared lock; same errors and recorded refusals).
+4. **Under the lock**, read the host's owner again, without any cache. Still A → return. Otherwise release A's lock, never return A's scope, and repeat steps 2–4 **once** with the new owner (or answer `NotFound`/installation as step 1–2 say). A second mismatch → `Unavailable`, code `tenancy.host.changing` (the pipeline answers 503 with `Retry-After`).
+5. **Writers.** Every path that takes a host away from tenant T (remove, reassign, tenant delete or archive that frees its domains, platform-site moves) holds T's **exclusive** operation lock while it changes the binding, as `RemoveDomain` already does through `writable`. Adding a host to a tenant needs no lock of that tenant (its entered requests do not depend on the new host). This is what makes step 4 sufficient: a binding read under T's shared lock cannot change until `release`.
+6. The negative-host cache (PERF-F15d) may answer step 2 only; step 4 reads the store. `ForgetHost` on add stays.
+
+**Pipeline (R40 stage 3, replaced).** `if !validHost(...) → 400`; `scoped, release, err := Tenants.EnterHost(ctx, req)`; error → R40's mapping plus `Invalid` → 400; success → request context `scoped`, `defer release()` until the response is written (also on panic). `scope.From(scoped).Tenant == 0` is an installation request. The pipeline never calls `Enter` or does its own host lookup.
+
+**Core default (R38).** `EnterHost` = `Enter(ctx, core.tenant.id)` for every host (what `Resolve`+`Enter` did); no lock.
+
+Rejected: keeping `Resolve` and having `Enter` take an optional expected host (two calls a caller can still use apart; an id-only `Enter` would stay racy for the one caller that matters); re-checking in core after `Enter` (core cannot read the binding, and the check must be under the provider's lock).
+
+Tests:
+- `contracts/tenancy/contracttest.Tenants` (fixture gains `Reassign(t, host string, to scope.TenantID) error`, which returns only when the move has committed): installation host → `Tenant 0`, release no-op; tenant host → that tenant, store as `Locate`; unknown host → `NotFound`; invalid host → `Invalid`. Case "a host does not leave an entered tenant": `EnterHost(hostA)` succeeds; `Reassign(hostA, B)` started in a goroutine does not complete before `release` (assert with a 200 ms wait that it is still blocked), completes after; a new `EnterHost(hostA)` then enters B. The reduced fixture (core default) runs the first two cases only.
+- Tenancy (seam between step 2 and step 3): the host is moved from A to B inside the seam → the call returns B's scope and A's lock is released (lock table empty for A); moved again inside the second seam call → `Unavailable` `tenancy.host.changing`, no lock held; the host removed inside the seam → `NotFound`, no lock held; the step-4 read bypasses the miss cache (seam adds the host after a cached miss → entered). Each path that takes a host away (`RemoveDomain`, reassignment, archive, delete) is asserted to hold the tenant's exclusive lock (lock fake records mode).
+- Core `http` (tenants fake): `Enter` is never called by the stage; installation host → no tenant, release called once; tenant host → release called once after the handler and once when it panics; `Invalid` → 400; `tenancy.host.changing` (`Unavailable`) → 503 with `Retry-After: 5`; the other kinds as R40.
+- Archtest/API: `contracts/tenancy` snapshot has `EnterHost`, no `Resolve`; v0.9.0 manual diagnostic "`Tenants.Resolve` removed: implement `EnterHost` (ADR-23 R61.1)".
+
+### R61.2 `core_scoped_migrations` is store metadata: no `tenant_id`, not a scoped table (amends R48)
+
+**Decision.** The table describes a store, not a tenant: one row per signature per store, shared by every tenant in it. It has no `tenant_id` and gets none (a per-tenant copy would let two tenants of one store disagree about the same schema).
+
+- R47/R48's "scoped tables carry `tenant_id`" applies to tables listed in `storage.scoped`. `core_scoped_migrations` is **removed from core's `storage.scoped`** and listed in no storage list. Core exports its name: `database.ScopedMigrationsTable = "core_scoped_migrations"`; tenancy uses the constant instead of its literal.
+- No module may list that name in `storage.scoped` or `storage.installation`: manifest validation refuses it with `core.manifest.reserved_table` (tenancy's own `reserved` map keeps the name too; its `manifest.Key == "core"` skip is deleted with the entry).
+- R48's sentence "tenancy's transfer, snapshot and restore carry it like any scoped table" is withdrawn. They **never copy** its rows. A target store (transfer, restore, backup verification) is migrated by `database.MigrateScoped` before tenant rows are copied in (R48), which writes the target's own rows. A snapshot does not include it.
+
+Tests: core `module`: a manifest listing `core_scoped_migrations` in either list → `core.manifest.reserved_table`; core's own manifest has no such entry. Tenancy: transfer of a tenant to an empty store → the target's `core_scoped_migrations` equals what `MigrateScoped` wrote (not a copy of the source's: a source-only signature of a removed module is absent); a snapshot archive contains no `core_scoped_migrations` member.
+
+### R61.3 Only core writes `core_scoped_migrations`: `database.ForgetScoped` for purges (amends R48, C-6)
+
+**Decision.** Tenancy may `SELECT` the table (R48) and nothing else. The module purge forgets signatures through a new core function:
+
+```go
+// ForgetScoped deletes the given signatures from the store's
+// core_scoped_migrations table, so that a later MigrateScoped applies them
+// again. A signature not recorded is ignored; a missing table is not an error.
+// It refuses a signature that a registered module still contributes.
+func ForgetScoped(ctx context.Context, app foundation.Application, store tenancy.Store, signatures ...string) error
+```
+
+- `checkStore` first (R60.7; same code and kind). Empty `signatures` → `nil`, nothing opened.
+- A signature present in `database.ScopedMigrations.All(registry)` → `errs.Invalid` `core.database.scoped_migration_registered` with `Params` `signature`; nothing deleted (all or none).
+- One `DELETE … WHERE signature IN (…)` on the store's connection, through the schema-qualified handle of R61.4; errors → `errs.Unavailable` `core.database.unavailable` with the cause.
+- **Order in tenancy's purge** (`DropModuleTables`; the transactions are replaced by R61.7.1, the order is kept): under its migration lock and inside its transaction, check the tables are empty (and lock them on PostgreSQL) as today; if any row remains, return the counts and forget nothing; otherwise call `ForgetScoped`, then drop the tables and commit. A failure after `ForgetScoped` leaves tables whose signatures are forgotten, which is safe (`Up` is re-runnable, R48); the reverse order could leave a recorded signature with no table, which `MigrateScoped` would never repair. The `DELETE FROM core_scoped_migrations` statement is deleted from tenancy.
+- Tenancy reaches it through `storage.ScopedMigrator`'s sibling seam `ScopedForgetter func(ctx, coretenancy.Store, ...string) error`, installed by the provider like the migrator.
+
+Tests (core `database`): recorded signatures deleted, others kept; unknown signature ignored; missing table → `nil`; registered signature → that error and no row deleted; bad store → `store_mismatch`, nothing opened. Tenancy: purge with rows remaining → `ForgetScoped` not called; empty tables → called once with the module's signatures before the drop; a drop failure after it → tables kept, next `MigrateScoped` re-runs the `Up`s without error; tenancy's non-test files contain no `DELETE`/`INSERT`/`UPDATE` naming `core_scoped_migrations` (archtest in tenancy's repository).
+
+### R61.4 Scoped migrations see only their store's PostgreSQL schema (amends R48, R60.7)
+
+**Problem.** Goravel v1.18's PostgreSQL `HasTable`, `GetColumns` and `GetIndexes` list tables of every schema the database user can see, and a cached named connection's `Orm().Config()` reports the parent connection's settings. A store in a named schema (tenancy's shared store, disposable verification stores) runs an idempotent `Up` (`if !s.HasTable("x") { create }`) that sees another schema's `x` and skips creating its own; a migration that reads `Orm().Config().Schema` would change the other schema. Statements themselves go to the right schema (the connection's `search_path` comes from its `schema` setting). Tenancy's `schemaScoped` wrapper fixes this for its own reads, but `MigrateScoped` (R48) passes Goravel's bare schema.
+
+**Decision.** Core owns the wrapper; stores keep one database with several schemas allowed (requiring a database per store is rejected: it is a deployment rule core cannot enforce, and tenancy's shared and verification stores use schemas today). `tenancy.Store` does **not** gain a schema field: the schema is read from the configuration of the registered connection, like the prefix in R60.7 (one source; a second one could disagree).
+
+- New unexported `storeSchema` in `database`, built by the `scopedSchema` seam for a checked store: it embeds Goravel's `schema.Schema` for the connection and, when the connection's driver is PostgreSQL, qualifies every unqualified table argument of the read methods `HasTable`, `HasColumn`, `HasColumns`, `HasIndex`, `GetColumns`, `GetColumnListing`, `GetIndexes`, `GetIndexListing`, `GetForeignKeys` as `<schema>.<table>`, where `<schema>` is `database.connections.<Connection>.schema` (`"public"` when absent). A name already containing `.` is left alone. Its `Orm()` reports the store connection's own `Config()` (connection, prefix, schema). Other drivers: no change.
+- `MigrateScoped` (its own `core_scoped_migrations` check included), `ForgetScoped` (R61.3) and every `ScopedMigration.Up` receive only this wrapper. `database.Scoped` needs no change (queries already run under the connection's `search_path`).
+- Tenancy deletes `schemaScoped`/`configuredOrm` from the scoped-migration path; it may keep a private copy only for its own metadata reads outside migrations, and it does not wrap what it passes to core.
+
+Tests (core `database`, PostgreSQL, gated on `GORAZANA_TEST_POSTGRES_DSN`, which CI sets): one database, schemas `r61_a` and `r61_b`, connections `store_a`/`store_b` with those `schema` settings and no prefix; a registered scoped migration whose `Up` is `if !s.HasTable("r61_items") { create }` and that records `s.Orm().Config().Schema`. `MigrateScoped(store_a)` then `MigrateScoped(store_b)` → `r61_items` and `core_scoped_migrations` exist in both schemas (asserted through `information_schema.tables`), each with one row per signature, and the recorded schemas are `r61_a`, `r61_b`; `GetColumns("r61_items")` on `store_b` after dropping a column in `r61_a` still lists it. SQLite: wrapper is a pass-through (same assertions minus schemas). Tenancy's PostgreSQL shared-store test runs through core's runner and passes unchanged.
+
+### R61.5 `migrate:scoped` walks `Stores.After`, which includes archived tenants; `Tenants.After` stays the work walk (amends R45, R48, R60.8)
+
+**Decision.** Two walks with two meanings, both ids ascending, paged, no gaps or repeats, `limit` 1…1000 else `Invalid`:
+
+```go
+type Stores interface {
+	Locate(ctx context.Context, id scope.TenantID) (Store, error) // R60.2, R60.8
+	// After lists every existing tenant Locate answers for (active,
+	// suspended, outside its licence, archived), ascending after after.
+	After(ctx context.Context, after scope.TenantID, limit int) ([]scope.TenantID, error)
+}
+```
+
+- `Tenants.After` is documented as "tenants work may run for": every existing tenant **except archived ones** (suspended included, as ADR-24 R68 expects; `Enter` refuses them). Tenancy's current behaviour is therefore correct for `Tenants.After`; ADR-24 R68 (`EachTenant`) and R84 (relay) keep using it, so archived tenants get no per-tick jobs or refusal records.
+- `migrate:scoped` and the same step of `modules:apply` replace `Tenants.After` with `Stores.After`; the rest of R60.8 is unchanged (`Locate` without `Enter`, `NotFound` ignored, `Unavailable` skipped). An archived tenant's store, including one no other tenant uses, is migrated on every run, so unarchiving or restoring it never meets an old schema. `migrate:scoped` no longer needs `tenancy.tenants`.
+- `Locate` already answers archived tenants (tenancy's draft does). Unarchive and restore call `MigrateScoped` on the tenant's store before the tenant can be entered again (R48's "before using it").
+- **Core default.** `SingleStore.After` walks the one id `core.tenant.id`.
+
+Tests: `contracts/tenancy/contracttest.Stores` (full fixture gains `Archive(t, id)`): an archived tenant is in `Stores.After` and not in `Tenants.After`; `Locate` answers it; both walks pass the paging cases; reduced fixture → `[id]` for both. Core: stores fake where tenant 2 is archived and alone on its store, `Tenants.After` omits it → `migrate:scoped` migrates that store (the command does not call `Tenants.After`). Tenancy: unarchive of a tenant whose store missed a signature → the signature is applied before the first `Enter` succeeds.
+
+### R61.6 Bug, recorded: the database config stub still calls the deleted `LandlordPool`
+
+Not a question; #185 must fix it. `stubs/config/database.go.stub` calls `coredatabase.LandlordPool`, which R47 deleted and R49/R60.11 move to tenancy (`tenancy/config.LandlordPool`); the generated application does not compile. Core's stub cannot import tenancy (an application without tenancy must build). The correct stub builds the block inline from core's remaining exports, the same values tenancy's helper produces:
+
+```go
+		// Pool configuration (PERF-F1). Goravel applies it to every connection
+		// it builds, per process. DB_MAX_OPEN_CONNS (default 20, at least 1, so
+		// never unlimited), DB_MAX_IDLE_CONNS (5), DB_CONN_MAX_IDLE_TIME
+		// (3600 s) and DB_CONN_MAX_LIFETIME (1800 s, PERF-F2); invalid values
+		// fall back to the defaults (core/database.PoolSetting). A tenancy
+		// installation may replace this block with tenancy's config.LandlordPool.
+		"pool": map[string]any{
+			"max_idle_conns":    coredatabase.PoolSetting(config.Env("DB_MAX_IDLE_CONNS", coredatabase.DefaultPoolMaxIdle), coredatabase.DefaultPoolMaxIdle, 0),
+			"max_open_conns":    coredatabase.PoolSetting(config.Env("DB_MAX_OPEN_CONNS", coredatabase.DefaultPoolMaxOpen), coredatabase.DefaultPoolMaxOpen, 1),
+			"conn_max_idletime": coredatabase.PoolSetting(config.Env("DB_CONN_MAX_IDLE_TIME", coredatabase.DefaultPoolIdleTime), coredatabase.DefaultPoolIdleTime, 0),
+			"conn_max_lifetime": coredatabase.PoolSetting(config.Env("DB_CONN_MAX_LIFETIME", coredatabase.DefaultPoolMaxLifetime), coredatabase.DefaultPoolMaxLifetime, 0),
+		},
+```
+
+The comment names no landlord, tenant connection or tenancy README section. Tests: the generated-application compile test (`starter`/`internal/apppackages` stub build) passes; a stub test asserts no file under `stubs/` names `LandlordPool`; the four keys and defaults equal tenancy's `LandlordPool` output for an empty environment (asserted in tenancy, which imports both).
+
+### R61.7 Purge and adoption, from tenancy's R61 implementation (gorazana/tenancy#5)
+
+Three points raised while tenancy applied R61.3 and R61.4. The three answers fit together: a purge forgets only signatures of modules that are no longer installed (R61.7.2), so no `MigrateScoped` can record them again while the purge runs, which is what makes the transaction-free order of R61.7.1 safe; and no scoped `Up` runs outside core's runner (R61.7.3).
+
+#### R61.7.1 The purge calls `ForgetScoped` outside any tenancy transaction, on every driver (amends R61.3)
+
+**Problem.** On SQLite, `ForgetScoped` writes through core's own connection while tenancy's purge transaction holds the database file; the call fails with "database is locked". Tenancy's draft closes its transaction on SQLite only, re-checks, and keeps the R61.3 order inside the locked transaction on PostgreSQL: two sequences for one operation.
+
+**Decision.** No transaction-taking variant (`ForgetScopedTx` is rejected). One sequence for every driver, all of it under the store's migration lock as today:
+
+1. **Check.** Open the serializable transaction, find the present tables and count their rows (`emptyModuleTables` unchanged, PostgreSQL lock included), then **roll it back**. Any row → return the counts; `ForgetScoped` is not called.
+2. **Forget.** With no tenancy transaction open, call the `ScopedForgetter` with the module's signatures (skipped when there are none). Its error → returned unchanged; nothing is dropped.
+3. **Check again and drop.** Open a new serializable transaction: present tables, `LOCK TABLE … IN ACCESS EXCLUSIVE MODE` on PostgreSQL, row counts. Any row → roll back and return the counts with a `nil` error (the tables stay, their signatures stay forgotten). Otherwise drop the tables children first, delete their data-only copy records, commit.
+
+Why this is safe: every interruption or interleaving ends in "tables present, signatures forgotten" or "tables dropped, signatures forgotten", never "signature recorded, table gone" (R61.3). A row written between steps 1 and 3 only keeps the tables; because the module is no longer installed (R61.7.2), no `MigrateScoped` re-records the forgotten signatures in between, and re-adding the module later re-runs its re-runnable `Up`s (R48). A repeated purge forgets nothing new (an unrecorded signature is ignored) and drops once the rows are gone.
+
+Rejected: `ForgetScopedTx(ctx, tx, store, sigs...)`. Core writes `core_scoped_migrations` through Goravel on the store's connection with the R61.4 wrapper; taking a provider's `*sql.Tx` would add a second write path that bypasses both, and one transaction adds no safety over the ordered sequence. Keeping a PostgreSQL-only branch is rejected as two code paths for one rule.
+
+Tests (tenancy, SQLite and PostgreSQL where the fixture runs both): empty tables → forgetter called once, after step 1's transaction ended (the fake forgetter opens its own write on the same store and succeeds: no "database is locked"), before any `DROP`; rows at step 1 → forgetter not called, counts returned; a row inserted by a seam between steps 2 and 3 → counts returned, `nil` error, tables and row kept, signature absent from `core_scoped_migrations`, and a second purge after deleting the row drops the tables; forgetter error → tables kept, error returned. The `c.config.Driver != "PostgreSQL"` branch around the forget is deleted.
+
+#### R61.7.2 `module:purge` purges only modules that are no longer installed (amends R61.3; withdraws `module:purge` of an installed module)
+
+**Decision.** Confirmed: core's `ForgetScoped` refusing a registered signature is right, and the purge of a module that is still installed is removed rather than worked around. An installed module's tables would be recreated by the next `migrate:scoped` while its code runs on them; the safe order is remove, then purge.
+
+- **Core, `console/moduletools/purge.Run`**: right after the `Protected` check, a target with `Installed` set is refused before anything is counted (dry run included), error text exactly: `"<key> is installed: remove it first with gorazana remove <key> (its data is kept), then run module:purge <key>; to purge only what an earlier version left behind, use --leftover; nothing was changed"`. `--leftover` (a retired record of an earlier version, `Installed` false) is unchanged.
+- Deleted with the case, no alias: `Target.Dependents`, `purgeDependents`, the dependents check and notes, the "still installed … recreated empty by the next migrate and migrate:scoped" notes in the plan and after apply; `purgeTarget` for an installed module without `--leftover` returns only `Key`, `Installed`, `Protected` (no observation of its tables or migrations).
+- **Tenancy**: `purgeTables` accepts only retired tables (`m.retiredSet`); a registered table → `table %q belongs to an installed module and cannot be purged`, for `ModuleRows`, `PurgeModuleRows` and `DropModuleTables` alike, before any store is opened. Core's refusal in `ForgetScoped` stays as the second guard.
+
+Tests: core `purge`: installed target → that error, no port called (`log` empty), with and without `--apply`; `TestInstalledModuleKeepsNoRetiredRecordAndIsToldWhatFollows` and `TestInstalledModuleWithDependentsIsRefused` are deleted; `--leftover` of an installed module still purges its retired tables. Tenancy: `TestPurgeOfRegisteredTablesIsRefusedByCore` becomes `TestPurgeOfRegisteredTablesIsRefused`: a registered table → the three calls fail with that error, no row counted or deleted, forgetter not called, table and signature kept.
+
+#### R61.7.3 Adoption re-runs `Up` only through `MigrateScoped`: new `reapply` signatures (amends R48, R61.4)
+
+**Problem.** `Prepare` adopts a re-added module's data-only copies by setting them aside and running the module's `Up`s again even when the store records their signatures; it calls `Up` itself with tenancy's `connectionSchema` because `MigrateScoped` skips recorded signatures. That is a second runner with a second schema wrapper, and R61.4 rules that every `ScopedMigration.Up` receives only core's wrapper. `ForgetScoped` cannot help: the re-added module's signatures are registered.
+
+**Decision.** One path. `MigrateScoped` gains a variadic parameter:
+
+```go
+// reapply names registered signatures whose Up runs again even when the
+// store records them (adoption of data-only copies). Each must be
+// registered, else errs.Invalid core.database.scoped_migration_unknown
+// (Params signature) before anything runs. They run in module order with
+// the others; a recorded one keeps its row, an unrecorded one is recorded.
+func MigrateScoped(ctx context.Context, app foundation.Application, store tenancy.Store, reapply ...string) error
+```
+
+- `migrate:scoped`, `modules:apply` and every other caller pass none (behaviour unchanged).
+- Tenancy: `ScopedMigrator` becomes `func(ctx context.Context, store coretenancy.Store, reapply ...string) error`. `Prepare` keeps its order (restore asides, `prepareAdoption`, runner, `finishAdoption`, `verifyRegistry`) and passes the signatures of the adopted tables' owners to the one runner call; the loop calling `migration.Up(ctx, m.connectionSchema(name))` is deleted, and `connectionSchema`/`schemaScoped` remain only for tenancy's own metadata reads (R61.4). A failing reapplied `Up` leaves the aside copy; the next `Prepare` resumes the adoption (`prepareAdoption` finds the aside copy) and reapplies again.
+
+Tests: core `database`: a recorded signature in `reapply` → its `Up` runs again, one row remains; an unrecorded one → runs and is recorded; an unknown one → `scoped_migration_unknown`, no `Up` runs; order is module order whatever the argument order; PostgreSQL (R61.4 fixture): a reapplied `Up` on `store_b` creates `r61_items` in `r61_b` although `r61_a` has it. Tenancy: adoption → the migrator is called once with exactly the adopted module's signatures and no `Up` is called by tenancy; the PostgreSQL shared-store adoption test passes; archtest: tenancy's non-test files call no `ScopedMigration.Up`.
