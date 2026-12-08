@@ -13,6 +13,7 @@ import (
 	metadata "github.com/gorazana/core/console/moduletools/catalogue"
 	"github.com/gorazana/core/internal/appinit"
 	"github.com/gorazana/core/internal/apppackages"
+	"github.com/gorazana/core/internal/browserpackages"
 	"github.com/gorazana/core/internal/goenv"
 	"github.com/gorazana/core/internal/modulelayout"
 	"github.com/gorazana/core/module/manifest"
@@ -214,7 +215,7 @@ func addPackages(app string, dirs []string, execute executor) (err error) {
 		}
 		targetPackages = append(targetPackages, apppackages.TargetPackage{Dir: p.dir, Manifest: p.Manifest})
 	}
-	finishFiles, err := apppackages.WatchBenchFiles(app, "go.mod", "go.sum", "modules.lock.json", "bootstrap/modules.go", "bootstrap/package_paths.generated.go", "tygo.yaml", "tsconfig.json", "core/resources", "public/build", "public/site.webmanifest", "vitest.setup.ts")
+	finishFiles, err := apppackages.WatchBenchFiles(app, "go.mod", "go.sum", "modules.lock.json", "bootstrap/modules.go", "bootstrap/package_paths.generated.go", "tygo.yaml", "tsconfig.json", "core/resources", "public/build", "public/site.webmanifest", "vitest.setup.ts", browserpackages.Path)
 	if err != nil {
 		return err
 	}
@@ -260,6 +261,17 @@ func addPackages(app string, dirs []string, execute executor) (err error) {
 		if err = writeModules(modules, updated); err != nil {
 			return err
 		}
+	}
+	// ADR-23 R59.6: the browser package list names every linked checkout
+	// that ships testing/browsertest, the security.identity provider last.
+	browser := map[string]apppackages.Package{}
+	for _, p := range ordered {
+		if !p.fixture {
+			browser[p.Key] = apppackages.Package{ModulePath: p.mod, Dir: p.dir, Name: p.name, Manifest: p.Manifest}
+		}
+	}
+	if err = apppackages.WriteBrowserPackages(app, updated, browser); err != nil {
+		return err
 	}
 	if err = run(execute, app, "go", "mod", "tidy"); err != nil {
 		return err
