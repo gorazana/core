@@ -83,3 +83,44 @@ func TestCoreDefaultSatisfiesARequirementAlone(t *testing.T) {
 		t.Fatalf("tenancy.tenants = %v, %v; want core's", got, err)
 	}
 }
+
+// ADR-23 R63.1: ProviderOf names the module whose provider binds a
+// capability, after provider selection.
+func TestProviderOfNamesTheSelectedModule(t *testing.T) {
+	t.Run("core alone", func(t *testing.T) {
+		core, _, _, _ := coreDefaults(t)
+		r := module.NewRegistry(core)
+		_, cfg := selectionApp(t, r, map[string]string{})
+		if owner, ok := r.ProviderOf("tenancy.tenants"); ok || owner != "" {
+			t.Fatalf("before Providers = %q, %v", owner, ok)
+		}
+		r.Providers(cfg)
+		if owner, ok := r.ProviderOf("tenancy.tenants"); !ok || owner != "core" {
+			t.Fatalf("ProviderOf = %q, %v; want core", owner, ok)
+		}
+		if owner, ok := r.ProviderOf("security.identity"); ok || owner != "" {
+			t.Fatalf("unprovided capability = %q, %v", owner, ok)
+		}
+	})
+	fixture := func(t *testing.T) module.Module {
+		return selectionModule(t, "fixture", map[string]string{"tenancy.tenants": "1.0"}, nil, &selectionProvider{name: "fixture-tenants", bindings: []string{"tenancy.tenants"}})
+	}
+	t.Run("another provider", func(t *testing.T) {
+		core, _, _, _ := coreDefaults(t)
+		r := module.NewRegistry(core, fixture(t))
+		_, cfg := selectionApp(t, r, map[string]string{})
+		r.Providers(cfg)
+		if owner, ok := r.ProviderOf("tenancy.tenants"); !ok || owner != "fixture" {
+			t.Fatalf("ProviderOf = %q, %v; want fixture", owner, ok)
+		}
+	})
+	t.Run("core selected", func(t *testing.T) {
+		core, _, _, _ := coreDefaults(t)
+		r := module.NewRegistry(core, fixture(t))
+		_, cfg := selectionApp(t, r, map[string]string{"tenancy.tenants": "core"})
+		r.Providers(cfg)
+		if owner, ok := r.ProviderOf("tenancy.tenants"); !ok || owner != "core" {
+			t.Fatalf("ProviderOf = %q, %v; want core", owner, ok)
+		}
+	})
+}

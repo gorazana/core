@@ -25,6 +25,22 @@ type providerDeclaration struct {
 	sensitiveKeys []string
 }
 
+// ProviderOf returns the key of the module whose provider binds capability in
+// this application, after provider selection (ADR-21 R11.3, ADR-23 R38). It
+// answers only after Registry.Providers has run; before that, and for a
+// capability no installed module provides, it returns ("", false).
+func (r *Registry) ProviderOf(capability string) (owner string, ok bool) {
+	s := r.state()
+	if s == nil || !s.providersCalled {
+		return "", false
+	}
+	selected, ok := s.selected[capability]
+	if !ok || selected.owner == "" {
+		return "", false
+	}
+	return selected.owner, true
+}
+
 // Providers selects whole providers and optional integrations, then configures
 // only those that will run. Configuration is read once per registry. Problems
 // are collected by Err and Finalize; no providers are returned on failure.

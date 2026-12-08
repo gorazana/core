@@ -27,6 +27,17 @@ Manifests rename their `requires` and `provides` entries the same way, range
   `Permissions.Allows(ctx, p)`: the actor and tenant come from
   `scope.From(ctx)`. Module code calls `authz.Allows(ctx, p)` or the Gate.
 - `Request.Session(key)` returns `string`.
+- `Accounts.Invite` returns `security.Link` (the new account is
+  `Link.Account`); implement `Pending` and `Link` (ADR-23 R62.2). Links are
+  one-time, stored as a hash and shown once; `Account.Owner` reports owner
+  standing. No password is generated for or shown to anyone but its owner.
+- `Catalogue.Prune` refuses to remove a permission an installed module
+  declares (`errs.Conflict`, `<key>.catalogue.declared`, field `permission`;
+  ADR-23 R63.2). `module:purge` also prunes the catalogue of core's default
+  tenant (`purge.Dependencies.Walk`).
+- `module.(*Registry).ProviderOf(capability)` names the module whose provider
+  binds a capability; an application serves an installation realm only when
+  `tenancy.tenants` is provided by a module other than `core` (ADR-23 R63.1).
 - The identity id ranges (`IdentityKindOf`, `IsSupportIdentity`,
   `IsServiceIdentity`, `IsAPIIdentity`, `APIIdentityBase`,
   `SupportIdentityBase`) are deleted: the identity provider returns the actor
@@ -78,7 +89,8 @@ accepted, or deactivated), owner standing included; grants given at `Invite`
 take effect on acceptance. `Catalogue.Sync` refuses a permission whose
 `Available` excludes the realm in scope with `errs.Invalid` (field
 `available`). Run the new contract-suite cases: `AccountsFixture` gains
-`Accept`, `PermissionsFixture` gains `Deactivate`. The HTTP `core.identity`
+`Redeem` and `Session`, `PermissionsFixture` gains `Deactivate`,
+`CatalogueFixture` gains `Declare`. The HTTP `core.identity`
 stage treats an `Authenticate` result of any kind other than `User`, `Service`
 or `Support` as anonymous (`core.security.invalid_actor_kind`).
 

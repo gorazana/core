@@ -95,6 +95,10 @@ type Dependencies struct {
 	Leftover func(key string) (Target, bool, error)
 	Landlord LandlordStore
 	Tenants  tenancy.StorePurges
+	// Walk is tenancy.tenants. It is used only when Tenants is nil and
+	// TenantPermissions is set: each tenant it lists is entered and its
+	// catalogue pruned, before the installation catalogue (ADR-23 R63.2).
+	Walk tenancy.Tenants
 	// Modules retains the installed lifecycle implementations in dependency order.
 	Modules []module.Module
 	// LandlordPermissions and TenantPermissions prune security.catalogue,
@@ -328,7 +332,7 @@ func (r *runner) printPlan(ctx context.Context, plan *planned) error {
 	}
 
 	if r.Tenants == nil {
-		return nil
+		return r.printWalkPlan(ctx, plan)
 	}
 	perTenant := map[scope.TenantID]tenantCounts{}
 	report, err := r.Tenants.Inspect(ctx, r.storeRequest(), func(scoped context.Context, id scope.TenantID) error {
@@ -431,6 +435,95 @@ func (r *runner) keptFiles() string {
 
 func describePermissions(p security.Pruned) string {
 	return fmt.Sprintf("%d (%d grant(s))", p.Permissions, p.Grants)
+}
+
+// walks reports whether the tenant catalogues are reached through Walk: no
+// store owner purges organisations, and a catalogue is bound (ADR-23 R63.2).
+func (r *runner) walks() bool {
+	return r.Tenants == nil && r.Walk != nil && r.TenantPermissions != nil
+}
+
+// walk enters each tenant Walk lists, in id order, and calls fn in its scope.
+// An Enter error stops the walk.
+func (r *runner) walk(ctx context.Context, fn func(scoped context.Context, id scope.TenantID, name string) error) error {
+	var after scope.TenantID
+	for {
+		ids, err := r.Walk.After(ctx, after, 100)
+		if err != nil {
+			return err
+		}
+		if len(ids) == 0 {
+			return nil
+		}
+		found, err := r.Walk.Find(ctx, ids...)
+		if err != nil {
+			return err
+		}
+		for _, id := range ids {
+			scoped, release, err := r.Walk.Enter(ctx, id)
+			if err != nil {
+				return fmt.Errorf("tenant #%d: %w", id, err)
+			}
+			err = fn(scoped, id, found[id].Name)
+			release()
+			if err != nil {
+				return fmt.Errorf("tenant #%d: %w", id, err)
+			}
+		}
+		after = ids[len(ids)-1]
+	}
+}
+
+// printWalkPlan counts each tenant's catalogue when there is no store owner.
+func (r *runner) printWalkPlan(ctx context.Context, plan *planned) error {
+	if !r.walks() {
+		return nil
+	}
+	r.printf("\nOrganisations\n")
+	listed := false
+	err := r.walk(ctx, func(scoped context.Context, id scope.TenantID, name string) error {
+		listed = true
+		permissions, err := r.TenantPermissions.Prunable(scoped, r.target.Key)
+		if err != nil {
+			return fmt.Errorf("permissions: %w", err)
+		}
+		r.printf("  #%d %s\n", id, name)
+		r.printf("    %-44s %s\n", "permissions", describePermissions(permissions))
+		plan.cleared[id] = true
+		if permissions != (security.Pruned{}) {
+			plan.holding = append(plan.holding, id)
+		}
+		return nil
+	})
+	if err != nil {
+		return fmt.Errorf("%w: %w", ErrIncomplete, err)
+	}
+	if !listed {
+		r.printf("  none\n")
+	}
+	return nil
+}
+
+// applyWalk prunes each tenant's catalogue when there is no store owner.
+func (r *runner) applyWalk(ctx context.Context) error {
+	if !r.walks() {
+		return nil
+	}
+	err := r.walk(ctx, func(scoped context.Context, id scope.TenantID, name string) error {
+		if !r.options.NoSnapshot && !r.plan.cleared[id] {
+			return errors.New("it was not counted and backed up in this run; run the command again")
+		}
+		permissions, err := r.TenantPermissions.Prune(scoped, r.target.Key)
+		if err != nil {
+			return fmt.Errorf("permissions: %w", err)
+		}
+		r.printf("  tenant #%d %s: permissions deleted: %s\n", id, name, describePermissions(permissions))
+		return nil
+	})
+	if err != nil {
+		return r.incomplete([]string{err.Error()}, "The central database was not touched yet.", err)
+	}
+	return nil
 }
 
 // tenantWork counts or deletes the other modules' rows for the organisation
@@ -609,6 +702,10 @@ func (r *runner) apply(ctx context.Context) error {
 		if len(left) > 0 || !report.Complete {
 			return r.incomplete(left, "The central database was not touched yet.", causes...)
 		}
+	}
+
+	if err := r.applyWalk(ctx); err != nil {
+		return err
 	}
 
 	var left []string

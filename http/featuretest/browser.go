@@ -114,7 +114,10 @@ func SeedBrowser(t *testing.T, app foundation.Application, packages []BrowserPac
 
 // BrowserTenantHost and BrowserOwnerEmail name the synthetic tenant that
 // tenancy's browser seed creates and defender's seed accepts (example.test
-// only; ADR-23 R59.6, R59.8.2, R60.11). They hold no credential.
+// only; ADR-23 R59.6, R59.8.2, R60.11). Without a module that serves an
+// installation realm (defender alone), defender's seed invites
+// BrowserOwnerEmail as the owner of core's one default tenant, reached on
+// every host (R63.1). They hold no credential.
 const (
 	BrowserTenantHost = "acme.example.test"
 	BrowserOwnerEmail = "owner@example.test"

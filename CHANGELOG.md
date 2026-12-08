@@ -15,10 +15,16 @@ exact API change.
 ### Added
 
 - `contracts/security`: `Identity`, `Request`, `Permissions` (with `Where`),
-  `Catalogue` (`Sync`, `Prune`), `Accounts` (`Find`, `ByEmail`, `Invite`),
-  `Pruned`, `Account`, `Invitation` and the binding names `security.identity`,
+  `Catalogue` (`Sync`, `Prune`), `Accounts` (`Find`, `ByEmail`, `Invite`,
+  `Pending`, `Link`: one-time invitation and reset links, ADR-23 R62),
+  `Pruned`, `Account` (with `Owner`), `Invitation`, `Link`, `LinkPurpose`,
+  `PendingLink`, `LinkRequest` and the binding names `security.identity`,
   `security.permissions`, `security.catalogue`, `security.accounts`; an
   in-memory fake and one contract suite per port.
+- `module.(*Registry).ProviderOf` (ADR-23 R63.1); `purge.Dependencies.Walk`:
+  `module:purge` prunes the catalogue of core's default tenant before the
+  installation's, and `Catalogue.Prune` never removes a declared permission
+  (R63.2).
 - `authz.Register`, `authz.Require`, `authz.Allows`, `authz.SyncCatalogues`
   and open mode (`core.security.open`, `core.security.incomplete`,
   `core.security.open_refused`).

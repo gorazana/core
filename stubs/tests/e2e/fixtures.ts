@@ -8,7 +8,11 @@ import { browserSessions } from '../../scripts/browser-sessions.mjs'
 // server (tests/browser) runs each installed package's browser seed; the
 // package that provides security.identity signs the fixture accounts in
 // through its own tests/e2e/sessions.setup.ts, which writes sessionFile(realm).
-// OWNER names the synthetic tenant owner; it carries no credential.
+// OWNER names the synthetic tenant owner; it carries no credential. With a
+// module that provides tenancy.tenants (tenancy) the setup signs the
+// installation operator in on LANDLORD_URL and OWNER on TENANT_URL; without
+// one (defender alone) both hosts reach the one tenant and OWNER is signed in
+// on each (ADR-23 R63.1).
 export const OWNER = { email: 'owner@example.test', name: 'Owner Example' }
 // STARTER_E2E_PORT moves the browser server (and every URL) off the default.
 export const PORT = Number(process.env.STARTER_E2E_PORT ?? 4173)

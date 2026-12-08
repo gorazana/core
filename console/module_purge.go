@@ -112,6 +112,13 @@ func PurgeDependencies(app foundation.Application, root string) (purge.Dependenc
 		deps.LandlordPermissions = purgePermissions(catalogue)
 		tenant := purgePermissions(catalogue)
 		deps.TenantPermissions = &tenant
+		if deps.Tenants == nil {
+			// Core's default stores purge no organisation: the tenant
+			// catalogues are walked through tenancy.tenants (ADR-23 R63.2).
+			if tenants, err := purgePort[tenancy.Tenants](app, tenancy.TenantsBinding); err == nil {
+				deps.Walk = tenants
+			}
+		}
 	}
 	if backups, err := purgePort[corecontracts.TenantBackups](app, corecontracts.TenantBackupsBinding); err == nil {
 		deps.Backups = backups

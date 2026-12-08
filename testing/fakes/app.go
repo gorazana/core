@@ -99,6 +99,12 @@ func App(t testing.TB, opts ...Option) contractsfoundation.Application {
 	if err := registry.Finalize(); err != nil {
 		t.Fatalf("finalize test application: %v", err)
 	}
+	if app.security != nil {
+		// Catalogue.Prune refuses to remove a declared name (ADR-23 R63.2).
+		for _, permission := range security.Declarations.All(registry) {
+			app.security.Declare(permission.Name)
+		}
+	}
 	return app
 }
 
