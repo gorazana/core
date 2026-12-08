@@ -997,14 +997,14 @@
   },
   {
     "rule": "D-4",
-    "path": "database/account_foreign_keys.go",
-    "symbol": "DetachAccountForeignKeys",
+    "path": "workspace/internal/accountkeys/accountkeys.go",
+    "symbol": "Detach",
     "detail": "exported operation returns an error without kernel/errs wrapping"
   },
   {
     "rule": "D-4",
-    "path": "database/account_foreign_keys.go",
-    "symbol": "DetachAccountForeignKeys",
+    "path": "workspace/internal/accountkeys/accountkeys.go",
+    "symbol": "Detach",
     "detail": "exported operation returns an error without kernel/errs wrapping"
   },
   {

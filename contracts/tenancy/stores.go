@@ -20,8 +20,13 @@ type Store struct {
 	Prefix     string // table prefix of that connection ("" for none)
 }
 
-// Stores places tenants. Store for a tenant that is not entered may return
-// errs.Unavailable.
+// Stores places tenants (ADR-23 R45, R60.2, R60.8).
 type Stores interface {
-	Store(ctx context.Context, id scope.TenantID) (Store, error)
+	// Locate returns where the scoped rows of tenant id live. It answers
+	// outside Tenants.Enter, for every existing tenant (active, suspended or
+	// outside its licence), with its current store. An unknown tenant is
+	// errs.NotFound. While the tenant is moving or restoring, or its store
+	// cannot be reached, it is errs.Unavailable: it never returns a source or
+	// target store in the middle of such an operation.
+	Locate(ctx context.Context, id scope.TenantID) (Store, error)
 }

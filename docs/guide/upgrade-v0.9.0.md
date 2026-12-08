@@ -236,8 +236,15 @@ other module provides a capability, it replaces core's provider without a
 - `ErrTenantUnavailable` is replaced by error kinds: `Enter` answers
   `NotFound` (unknown), `Forbidden` (suspended or outside its licence),
   `Unavailable` (moving or restoring), `Invalid` (id 0).
-- `Tenants.Single()` reports an application that runs one tenant
-  (`core.tenant.id`, default 1, with core's provider).
+- `Tenants.Single(ctx)` returns `(id, single, err)`: `(0, false, nil)` when
+  several tenants are possible, `(id, true, nil)` for the one tenant
+  (`core.tenant.id`, default 1, with core's provider), and `(0, true, err)`
+  with kind `Unavailable` while a single-tenant installation has no tenant
+  yet. An error is never "several tenants": fail the operation that asked.
+- `Stores.Locate(ctx, id)` (formerly `Store`) answers outside `Enter` for
+  every existing tenant, suspended ones included; an unknown tenant is
+  `NotFound`, a moving or restoring one `Unavailable`. A provider's
+  `TenantDatabaseProvider` implementation becomes `tenancy.Stores.Locate`.
 
 ## Scoped persistence
 
@@ -253,10 +260,14 @@ other module provides a capability, it replaces core's provider without a
 | `TenantDB.WithContext` | deleted: the handle keeps the context `Scoped` was given |
 | `database.NewTenantDB` | deleted: tests implement `database.Tx` over a query |
 | `database.LandlordPool` | moved to Tenancy; build `database.pool` with `database.PoolSetting` |
+| `database.DetachAccountForeignKeys` | moved: a package keeps its own copy (Tenancy keeps one) |
 
 `Scoped` asks `tenancy.stores` for the store of the tenant in scope (core's
 `database.SingleStore` when nothing binds it). Without a tenant in scope it
-answers `errs.Forbidden` `core.scope.tenant_required`. `database.Installation(ctx)`
+answers `errs.Forbidden` `core.scope.tenant_required`. A store whose
+connection is empty, not registered in `database.connections`, or configured
+with another prefix is `errs.Internal` `core.database.store_mismatch` (also
+from `database.MigrateScoped`); nothing is opened. `database.Installation(ctx)`
 is the ORM of the default connection for installation data.
 
 A record that belongs to one unit embeds `database.InUnit` (column `unit`)
@@ -280,7 +291,10 @@ bound and a signed-in actor, `scope.From(ctx).Unit` is the working unit
 
 `corehttp.CurrentHostTenant` and `contracts.TenantIdentities` are deleted. The
 `host_tenant` page prop carries the tenant name from `Tenants.Find` (no logo)
-when the application runs more than one tenant.
+when the application runs more than one tenant; `HostTenantView.LogoURL` and
+the JSON `logoUrl` are deleted. Tenant logos are not shown in the shell top
+bar and on branded public pages until the shell release (step 20). Stored
+logos are kept.
 
 ## Scoped migrations
 
@@ -290,6 +304,10 @@ applies each store's missing migrations once, recording them in the store's
 `core_scoped_migrations` table. `database.MigrateScoped(ctx, app, store)`
 migrates one store (Tenancy calls it for a new store). A `ScopedMigration.Up`
 must stay re-runnable: the first run on an existing store re-runs every `Up`.
+`migrate:scoped` locates stores without entering tenants, so suspended
+tenants' stores are migrated too. A tenant that is moving or restoring is
+skipped (`core.database.scoped_migration_skipped`) and the command exits
+non-zero: run it again after the operation.
 Replace `tenant:migrate --all` in scripts with `migrate:scoped`.
 
 ## Moved tenancy contracts
@@ -312,12 +330,16 @@ step 20.
 
 - `testing/fakes.App` binds `tenancy.tenants` and `tenancy.stores` to the
   `contracts/tenancy` fakes (one tenant, id 1, every host; connection
-  `default`): `fakes.Tenants(app)`, `fakes.Stores(app)`. Bind
+  `default`): `fakes.Tenants(app)`, `fakes.Stores(app)`. A test that opens
+  that store through `database.Scoped` or `database.MigrateScoped` registers
+  `database.connections.default` in the app's configuration. Bind
   `contracts/units/fake.NewDirectory()` as `units.directory` to test units.
-- `featuretest.BrowserFixture` sets no `TENANT_*` settings and
-  `BrowserTenantHost` and `BrowserOwnerEmail` are deleted: Tenancy's
-  `BrowserPackage` sets and seeds them.
+- `featuretest.BrowserFixture` sets no `TENANT_*` settings: Tenancy's
+  `browsertest.Configure` sets what it needs. `BrowserTenantHost` and
+  `BrowserOwnerEmail` stay; they name the synthetic tenant Tenancy's seed
+  creates and Defender's seed accepts.
 - The test bench no longer stands in for tenant storage: `standins.Tenant`,
   `standins.Migrate`, `testbench:migrate` and `Config.TenantPackages` are
-  deleted and `standins.OrganisationID` is `standins.TenantID`. Recreate a
-  disposable bench whose `bootstrap/modules.go` names `TenantPackages`.
+  deleted and `standins.OrganisationID` is `standins.TenantID`. A bench whose
+  `bootstrap/modules.go` names `TenantPackages` is refused ("recreate the
+  bench") and left unchanged: recreate it.

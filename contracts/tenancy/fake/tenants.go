@@ -32,6 +32,7 @@ type Tenants struct {
 	hosts        map[string]scope.TenantID
 	installation map[string]bool
 	single       scope.TenantID
+	singleErr    error
 	resolveAll   bool
 }
 
@@ -124,10 +125,25 @@ func (f *Tenants) Exclusive(ctx context.Context, id scope.TenantID) (release fun
 	return f.releaser(func() { t.exclusive = false }), nil
 }
 
-func (f *Tenants) Single() (scope.TenantID, bool) {
+// FailSingle makes Single answer (0, true, err), as a single-tenant
+// application whose tenant is not provisioned yet (ADR-23 R60.1); nil
+// restores the normal answer.
+func (f *Tenants) FailSingle(err error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return f.single, f.single != 0
+	f.singleErr = err
+}
+
+func (f *Tenants) Single(ctx context.Context) (scope.TenantID, bool, error) {
+	if err := ctx.Err(); err != nil {
+		return 0, false, err
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.singleErr != nil {
+		return 0, true, f.singleErr
+	}
+	return f.single, f.single != 0, nil
 }
 
 func (f *Tenants) Find(ctx context.Context, ids ...scope.TenantID) (map[scope.TenantID]tenancy.Tenant, error) {
@@ -222,16 +238,39 @@ func (f *Tenants) releaser(undo func()) func() {
 }
 
 // Stores is an in-memory tenancy.Stores: each tenant's store is the one Place
-// set, else the default store. It refuses tenant 0.
+// set, else the default store. It answers without Enter (ADR-23 R60.8),
+// refuses tenant 0, answers errs.Unavailable for a busy tenant and
+// errs.NotFound for a removed one.
 type Stores struct {
 	mu       sync.Mutex
 	fallback tenancy.Store
 	placed   map[scope.TenantID]tenancy.Store
+	busy     map[scope.TenantID]bool
+	removed  map[scope.TenantID]bool
 }
 
 // NewStores returns a Stores fake placing every tenant in fallback.
 func NewStores(fallback tenancy.Store) *Stores {
-	return &Stores{fallback: fallback, placed: map[scope.TenantID]tenancy.Store{}}
+	return &Stores{fallback: fallback, placed: map[scope.TenantID]tenancy.Store{}, busy: map[scope.TenantID]bool{}, removed: map[scope.TenantID]bool{}}
+}
+
+// Busy marks a tenant as moving or restoring until done is called.
+func (f *Stores) Busy(id scope.TenantID) (done func()) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.busy[id] = true
+	return func() {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		delete(f.busy, id)
+	}
+}
+
+// Remove makes a tenant unknown: Locate answers errs.NotFound.
+func (f *Stores) Remove(id scope.TenantID) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.removed[id] = true
 }
 
 var _ tenancy.Stores = (*Stores)(nil)
@@ -243,7 +282,7 @@ func (f *Stores) Place(id scope.TenantID, store tenancy.Store) {
 	f.placed[id] = store
 }
 
-func (f *Stores) Store(ctx context.Context, id scope.TenantID) (tenancy.Store, error) {
+func (f *Stores) Locate(ctx context.Context, id scope.TenantID) (tenancy.Store, error) {
 	if err := ctx.Err(); err != nil {
 		return tenancy.Store{}, err
 	}
@@ -252,6 +291,12 @@ func (f *Stores) Store(ctx context.Context, id scope.TenantID) (tenancy.Store, e
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	switch {
+	case f.removed[id]:
+		return tenancy.Store{}, errs.New(errs.NotFound, "fake.tenancy.not_found", "")
+	case f.busy[id]:
+		return tenancy.Store{}, errs.New(errs.Unavailable, "fake.tenancy.busy", "")
+	}
 	if store, ok := f.placed[id]; ok {
 		return store, nil
 	}

@@ -24,8 +24,8 @@ const (
 // PoolSetting parses one integer connection-pool setting as read from the
 // environment (a string, or the default as an int). A value that does not
 // parse, or is below min, gives def: a typo never means "unlimited" or "no
-// idle connections". Shared by database.pool and tenancy.pool so DB_* and
-// TENANT_DB_* settings handle invalid input the same way.
+// idle connections". Shared by database.pool and tenancy's pool settings,
+// so both handle invalid input the same way.
 func PoolSetting(raw any, def, min int) int {
 	if raw == nil {
 		return def

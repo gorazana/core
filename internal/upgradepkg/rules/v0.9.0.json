@@ -1627,7 +1627,7 @@
       "package": "github.com/gorazana/core/contracts",
       "symbol": "TenantDatabaseProvider",
       "change": "./contracts.TenantDatabaseProvider: removed",
-      "replacement": "Use tenancy.Stores from github.com/gorazana/core/contracts/tenancy and database.Scoped(ctx); core binds a single-store default.",
+      "replacement": "Use tenancy.Stores.Locate from github.com/gorazana/core/contracts/tenancy and database.Scoped(ctx); core binds a single-store default.",
       "guide": "docs/guide/upgrade-v0.9.0.md#tenant-stores-and-tenants",
       "step": 15
     },
@@ -1902,6 +1902,16 @@
       "step": 15
     },
     {
+      "id": "v0.9.0-step15-database-detach-account-foreign-keys",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/database",
+      "symbol": "DetachAccountForeignKeys",
+      "change": "./database.DetachAccountForeignKeys: removed",
+      "replacement": "Moved: a package keeps its own copy (Tenancy keeps one for its landlord tables; ADR-23 R60.4).",
+      "guide": "docs/guide/upgrade-v0.9.0.md#scoped-persistence",
+      "step": 15
+    },
+    {
       "id": "v0.9.0-step15-database-err-scope-changed",
       "kind": "remove",
       "package": "github.com/gorazana/core/database",
@@ -2019,26 +2029,6 @@
       "change": "./http.HostTenantView.LogoURL: removed",
       "replacement": "Deleted; host_tenant carries the tenant name only.",
       "guide": "docs/guide/upgrade-v0.9.0.md#tenant-and-unit-in-the-request",
-      "step": 15
-    },
-    {
-      "id": "v0.9.0-step15-http-featuretest-browser-owner-email",
-      "kind": "remove",
-      "package": "github.com/gorazana/core/http/featuretest",
-      "symbol": "BrowserOwnerEmail",
-      "change": "./http/featuretest.BrowserOwnerEmail: removed",
-      "replacement": "Moved to tenancy's browser test support.",
-      "guide": "docs/guide/upgrade-v0.9.0.md#tests-and-benches",
-      "step": 15
-    },
-    {
-      "id": "v0.9.0-step15-http-featuretest-browser-tenant-host",
-      "kind": "remove",
-      "package": "github.com/gorazana/core/http/featuretest",
-      "symbol": "BrowserTenantHost",
-      "change": "./http/featuretest.BrowserTenantHost: removed",
-      "replacement": "Moved to tenancy's browser test support.",
-      "guide": "docs/guide/upgrade-v0.9.0.md#tests-and-benches",
       "step": 15
     },
     {

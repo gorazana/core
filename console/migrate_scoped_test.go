@@ -22,6 +22,7 @@ import (
 	"github.com/gorazana/core/contracts/tenancy"
 	tenancyfake "github.com/gorazana/core/contracts/tenancy/fake"
 	"github.com/gorazana/core/database"
+	"github.com/gorazana/core/kernel/errs"
 	"github.com/gorazana/core/kernel/scope"
 	"github.com/gorazana/core/module"
 	"github.com/gorazana/core/testing/fakes"
@@ -80,6 +81,9 @@ type scopedFixture struct {
 	stores map[string]*gormio.DB
 	runs   map[string]map[string]int // store -> signature -> Up calls
 	fail   map[string]string         // store -> failing signature
+
+	tenants   *tenancyfake.Tenants
+	placement *tenancyfake.Stores
 }
 
 func (f *scopedFixture) count(t *testing.T, store, statement string) int64 {
@@ -112,6 +116,9 @@ func newScopedFixture(t *testing.T) *scopedFixture {
 	}
 	app := fakes.App(t)
 	app.Instance(binding.Schema, storeSchema{stores: f.stores})
+	for name := range f.stores {
+		app.MakeConfig().Add("database.connections."+name, map[string]any{"driver": "sqlite"})
+	}
 	tenants := tenancyfake.NewTenants()
 	for id := range 3 {
 		tenants.Add(tenancy.Tenant{ID: scope.TenantID(id + 1), Name: fmt.Sprint("T", id+1), Active: true})
@@ -120,6 +127,7 @@ func newScopedFixture(t *testing.T) *scopedFixture {
 	stores.Place(3, tenancy.Store{Connection: "b"})
 	app.Instance(tenancy.TenantsBinding, tenants)
 	app.Instance(tenancy.StoresBinding, stores)
+	f.tenants, f.placement = tenants, stores
 	raw, err := json.Marshal(map[string]any{"schema": 2, "key": "core", "package": "github.com/gorazana/core", "version": "0.9.0", "core": "^0.9.0", "title": "core", "summary": "Scoped migration fixture"})
 	if err != nil {
 		t.Fatal(err)
@@ -235,5 +243,68 @@ func TestMigrateScopedRerunsEveryUpOnAnExistingStore(t *testing.T) {
 	}
 	if after := f.count(t, "a", "SELECT COUNT(*) FROM sqlite_master WHERE name <> 'core_scoped_migrations' AND name NOT LIKE 'sqlite_autoindex_core%'"); after != schemaBefore {
 		t.Fatalf("schema objects %d -> %d", schemaBefore, after)
+	}
+}
+
+// ADR-23 R60.8: tenants 1 and 3 share store a, tenant 2 is moving. Store a is
+// migrated once, store b (tenant 2's) not at all, and the run fails naming
+// tenant 2 as skipped. A suspended tenant is not skipped: Enter is never
+// called.
+func TestMigrateScopedSkipsBusyTenantsWithoutEntering(t *testing.T) {
+	f := newScopedFixture(t)
+	f.placement.Place(2, tenancy.Store{Connection: "b"})
+	f.placement.Place(3, tenancy.Store{Connection: "a"})
+	done := f.placement.Busy(2)
+	f.tenants.Set(3, tenancyfake.Suspended)
+	migrated, err := migrateScopedStores(t.Context(), f.app)
+	if len(migrated) != 1 || migrated[0].Connection != "a" {
+		t.Fatalf("migrated %v; want store a only", migrated)
+	}
+	if f.runs["a"]["20270101000000_create_notes"] != 1 || f.runs["b"]["20270101000000_create_notes"] != 0 {
+		t.Fatalf("runs %v; want store a once and store b untouched", f.runs)
+	}
+	var skipped *errs.Error
+	if !errors.As(err, &skipped) || skipped.Code != "core.database.scoped_migration_skipped" || skipped.Params["tenant"] != "2" {
+		t.Fatalf("error %v; want core.database.scoped_migration_skipped for tenant 2", err)
+	}
+	if !strings.Contains(err.Error(), "tenant 2 busy; run again after the operation") {
+		t.Fatalf("error %q does not tell the operator to run again", err)
+	}
+	if err := (&MigrateScoped{App: f.app}).Handle(&demoCommandContext{ctx: t.Context()}); err == nil {
+		t.Fatal("migrate:scoped succeeded with a skipped tenant")
+	}
+	for id := scope.TenantID(1); id <= 3; id++ {
+		if f.tenants.Held(id) != 0 {
+			t.Fatalf("tenant %d is entered", id)
+		}
+	}
+	done()
+	if _, err := migrateScopedStores(t.Context(), f.app); err != nil {
+		t.Fatalf("the run after the move = %v", err)
+	}
+	if f.runs["b"]["20270101000000_create_notes"] != 1 {
+		t.Fatal("the run after the move did not complete store b")
+	}
+}
+
+func TestMigrateScopedIgnoresATenantDeletedDuringTheWalk(t *testing.T) {
+	f := newScopedFixture(t)
+	f.placement.Remove(3)
+	migrated, err := migrateScopedStores(t.Context(), f.app)
+	if err != nil || len(migrated) != 1 || migrated[0].Connection != "a" {
+		t.Fatalf("migrated %v, %v; want store a and no error", migrated, err)
+	}
+}
+
+func TestMigrateScopedRefusesAMismatchedStore(t *testing.T) {
+	f := newScopedFixture(t)
+	f.placement.Place(3, tenancy.Store{Connection: "b", Prefix: "t3_"})
+	_, err := migrateScopedStores(t.Context(), f.app)
+	var mismatch *errs.Error
+	if !errors.As(err, &mismatch) || mismatch.Code != "core.database.store_mismatch" || mismatch.Kind != errs.Internal {
+		t.Fatalf("error %v; want Internal core.database.store_mismatch", err)
+	}
+	if f.runs["b"]["20270101000000_create_notes"] != 0 {
+		t.Fatal("a mismatched store was migrated")
 	}
 }

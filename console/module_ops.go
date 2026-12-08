@@ -479,10 +479,12 @@ func (c *ModuleRemove) forgetApplied(ctx context.Context, keys []string) error {
 	return err
 }
 
-// MigrateScoped is migrate:scoped (ADR-23 R48): it walks every tenant
-// (Tenants.After and Stores.Store), runs database.MigrateScoped once per
+// MigrateScoped is migrate:scoped (ADR-23 R48, R60.8): it walks every tenant
+// (Tenants.After and Stores.Locate, without Tenants.Enter, so suspended
+// tenants' stores are migrated too), runs database.MigrateScoped once per
 // distinct store (connection and prefix) and continues past a failing store.
-// It is allowed in production.
+// A tenant that is moving or restoring is skipped; any skipped or failed
+// tenant or store fails the command. It is allowed in production.
 type MigrateScoped struct{ App foundation.Application }
 
 func (*MigrateScoped) Signature() string { return "migrate:scoped" }
@@ -500,9 +502,13 @@ func (c *MigrateScoped) Handle(ctx console.Context) error {
 }
 
 // migrateScopedStores migrates every store a tenant uses, each once, and
-// returns those that succeeded. A store that fails does not stop the others;
-// the returned error joins one core.database.scoped_migration_failed per
-// failed store, or reports the tenant whose store could not be read.
+// returns those that succeeded. It never enters a tenant: Locate answers for
+// every existing tenant. A tenant deleted after After (NotFound) is ignored;
+// a busy tenant (Unavailable) is reported as
+// core.database.scoped_migration_skipped, any other Locate error as
+// core.database.store_unavailable. A store that fails does not stop the
+// others. The returned error joins every skip and failure, so a later run
+// completes the set.
 func migrateScopedStores(ctx context.Context, app foundation.Application) ([]tenancy.Store, error) {
 	tenants, err := demoBinding[tenancy.Tenants](app, tenancy.TenantsBinding)
 	if err != nil {
@@ -521,16 +527,22 @@ func migrateScopedStores(ctx context.Context, app foundation.Application) ([]ten
 			return nil, err
 		}
 		for _, id := range page {
-			store, err := stores.Store(ctx, id)
-			if err != nil {
-				failure := errs.Wrap(err, errs.KindOf(err), "core.database.store_unavailable")
+			store, err := stores.Locate(ctx, id)
+			switch kind := errs.KindOf(err); {
+			case err == nil:
+				if !seen[store] {
+					seen[store] = true
+					distinct = append(distinct, store)
+				}
+			case kind == errs.NotFound:
+			case kind == errs.Unavailable:
+				skipped := errs.Wrap(err, errs.Unavailable, "core.database.scoped_migration_skipped")
+				skipped.Params = map[string]string{"tenant": fmt.Sprint(id)}
+				problems = append(problems, fmt.Errorf("tenant %d busy; run again after the operation: %w", id, skipped))
+			default:
+				failure := errs.Wrap(err, kind, "core.database.store_unavailable")
 				failure.Params = map[string]string{"tenant": fmt.Sprint(id)}
-				problems = append(problems, failure)
-				continue
-			}
-			if !seen[store] {
-				seen[store] = true
-				distinct = append(distinct, store)
+				problems = append(problems, fmt.Errorf("tenant %d: %w", id, failure))
 			}
 		}
 		if len(page) < 100 {

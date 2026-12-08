@@ -46,6 +46,8 @@ func purgeCommandApp(t *testing.T, environment string) (contractsfoundation.Appl
 	t.Helper()
 	app := fakes.App(t, fakes.Open())
 	app.MakeConfig().Add("app.env", environment)
+	// fakes.Stores places every tenant on "default"; register it (ADR-23 R60.7).
+	app.MakeConfig().Add("database.connections.default", map[string]any{"driver": "sqlite"})
 	notes := purgeManifest("notes")
 	notes.Storage.Installation = []string{"notes_rows"}
 	registry := purgeRegistry(t, catalogue.Lock{}, notes)

@@ -162,6 +162,9 @@ func parseComposition(source []byte, packageNames map[string]string) (compositio
 			continue // Core is composed explicitly, not managed as an installed package.
 		}
 		if importPath == compositionStandinsPath {
+			if compositionRemovedStandinField(call) {
+				return out, fmt.Errorf("bootstrap/modules.go testbench descriptor uses the removed %s field (ADR-23 R60.10); recreate the bench", removedStandinField)
+			}
 			if !compositionStandinInputs(call, alias.Name) {
 				return out, fmt.Errorf("bootstrap/modules.go testbench descriptor must call Module(Config{Capabilities: []string{...}, Packages: []string{...}}) with literal strings")
 			}
@@ -172,6 +175,29 @@ func parseComposition(source []byte, packageNames map[string]string) (compositio
 		out.activations = append(out.activations, Activation{ImportPath: importPath, Alias: alias.Name})
 	}
 	return out, nil
+}
+
+// removedStandinField is the bench field ADR-23 R60.10 deleted. A bench whose
+// descriptor still sets it is refused, never rewritten: benches are
+// disposable fixtures and are recreated.
+const removedStandinField = "TenantPackages"
+
+func compositionRemovedStandinField(call *ast.CallExpr) bool {
+	if len(call.Args) != 1 {
+		return false
+	}
+	inputs, ok := call.Args[0].(*ast.CompositeLit)
+	if !ok {
+		return false
+	}
+	for _, item := range inputs.Elts {
+		if field, ok := item.(*ast.KeyValueExpr); ok {
+			if key, ok := field.Key.(*ast.Ident); ok && key.Name == removedStandinField {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func compositionStandinInputs(call *ast.CallExpr, alias string) bool {

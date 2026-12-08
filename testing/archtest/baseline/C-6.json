@@ -37,55 +37,55 @@
   },
   {
     "rule": "C-6",
-    "path": "database/account_foreign_keys.go",
-    "symbol": "DetachAccountForeignKeys",
+    "path": "workspace/internal/accountkeys/accountkeys.go",
+    "symbol": "Detach",
     "detail": "SQL references table not migrated by core: pragma_foreign_key_list"
   },
   {
     "rule": "C-6",
-    "path": "database/account_foreign_keys.go",
+    "path": "workspace/internal/accountkeys/accountkeys.go",
     "symbol": "detachPostgresAccountForeignKeys",
     "detail": "SQL references table not migrated by core: pg_attribute"
   },
   {
     "rule": "C-6",
-    "path": "database/account_foreign_keys.go",
+    "path": "workspace/internal/accountkeys/accountkeys.go",
     "symbol": "detachPostgresAccountForeignKeys",
     "detail": "SQL references table not migrated by core: pg_class"
   },
   {
     "rule": "C-6",
-    "path": "database/account_foreign_keys.go",
+    "path": "workspace/internal/accountkeys/accountkeys.go",
     "symbol": "detachPostgresAccountForeignKeys",
     "detail": "SQL references table not migrated by core: pg_constraint"
   },
   {
     "rule": "C-6",
-    "path": "database/account_foreign_keys.go",
+    "path": "workspace/internal/accountkeys/accountkeys.go",
     "symbol": "detachPostgresAccountForeignKeys",
     "detail": "SQL references table not migrated by core: pg_namespace"
   },
   {
     "rule": "C-6",
-    "path": "database/account_foreign_keys.go",
+    "path": "workspace/internal/accountkeys/accountkeys.go",
     "symbol": "detachSQLiteAccountForeignKeys",
     "detail": "SQL references table not migrated by core: pragma_table_info"
   },
   {
     "rule": "C-6",
-    "path": "database/account_foreign_keys.go",
+    "path": "workspace/internal/accountkeys/accountkeys.go",
     "symbol": "detachSQLiteAccountForeignKeys",
     "detail": "SQL references table not migrated by core: sqlite_master"
   },
   {
     "rule": "C-6",
-    "path": "database/account_foreign_keys.go",
+    "path": "workspace/internal/accountkeys/accountkeys.go",
     "symbol": "detachSQLiteAccountForeignKeys",
     "detail": "SQL references table not migrated by core: sqlite_master"
   },
   {
     "rule": "C-6",
-    "path": "database/account_foreign_keys.go",
+    "path": "workspace/internal/accountkeys/accountkeys.go",
     "symbol": "sqliteForeignKeyViolations",
     "detail": "SQL references table not migrated by core: pragma_foreign_key_list"
   },

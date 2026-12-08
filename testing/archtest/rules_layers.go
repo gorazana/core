@@ -38,9 +38,10 @@ func (a *audit) checkLayers() {
 			if layer == 0 && !std && !abfPrefix(name, "golang.org/x/text") && !(own && target == 0) {
 				a.add("A-2", f, imp, "L0 dependency is outside the standard library, L0 and golang.org/x/text: "+name)
 			}
-			// An approved L1 peer (ADR-23 R45: tenancy and units read
-			// security.Request) is a port, not a dependency outside L0.
-			if layer == 1 && !std && !(own && target == 0) && !(own && target == 1 && a.abfPeerAllowed(from, to)) {
+			// A ruled L1 peer approved in layers.yaml (ADR-23 R45, R60.3:
+			// tenancy and units read security.Request) is a port, not a
+			// dependency outside L0. The list is closed.
+			if layer == 1 && !std && !(own && target == 0) && !(own && target == 1 && ruledL1Peer(from, to) && a.abfPeerAllowed(from, to)) {
 				a.add("A-3", f, imp, "port dependency is outside L0: "+name)
 			}
 			if abfPrefix(from, "module/manifest") && !std {
@@ -91,6 +92,23 @@ func (a *audit) abfPeerAllowed(from, to string) bool {
 			if destination == to {
 				return true
 			}
+		}
+	}
+	return false
+}
+
+// ruledL1Peers is the closed list of L1 peers (ADR-23 R45, R60.3). Another
+// L1 peer needs a D3 ruling that changes this list and its test. No target
+// here is a source, so an imported L1 peer imports only L0 (A-3 holds for it).
+var ruledL1Peers = map[string][]string{
+	"contracts/tenancy": {"contracts/security"},
+	"contracts/units":   {"contracts/security"},
+}
+
+func ruledL1Peer(from, to string) bool {
+	for _, destination := range ruledL1Peers[from] {
+		if destination == to {
+			return true
 		}
 	}
 	return false

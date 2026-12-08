@@ -31,6 +31,7 @@ func singleApp(t *testing.T, id any) foundation.Application {
 	cfg := app.MakeConfig()
 	cfg.Add("app.name", "Example")
 	cfg.Add("database.default", "main")
+	cfg.Add("database.connections.main", map[string]any{"driver": "sqlite"})
 	if id != nil {
 		cfg.Add("core.tenant.id", id)
 	}
@@ -43,8 +44,11 @@ type singleTenantsFixture struct{ tenants tenancy.Tenants }
 
 func (f singleTenantsFixture) Tenants() tenancy.Tenants { return f.tenants }
 func (singleTenantsFixture) Reduced() bool              { return true }
-func (f singleTenantsFixture) Create(*testing.T, int) []scope.TenantID {
-	id, _ := f.tenants.Single()
+func (f singleTenantsFixture) Create(t *testing.T, _ int) []scope.TenantID {
+	id, _, err := f.tenants.Single(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
 	return []scope.TenantID{id}
 }
 func (singleTenantsFixture) Request(host string) security.Request {
@@ -84,8 +88,8 @@ func TestSingleTenantsReadsItsIdStrictly(t *testing.T) {
 			t.Fatalf("core.tenant.id %v: %v", tc.value, err)
 		}
 		tenants := value.(tenancy.Tenants)
-		if id, one := tenants.Single(); id != tc.want || !one {
-			t.Fatalf("core.tenant.id %v: Single() = %d, %v", tc.value, id, one)
+		if id, one, err := tenants.Single(t.Context()); id != tc.want || !one || err != nil {
+			t.Fatalf("core.tenant.id %v: Single = (%d, %v, %v)", tc.value, id, one, err)
 		}
 		found, err := tenants.Find(t.Context(), tc.want)
 		if err != nil || found[tc.want].Name != "Example" || !found[tc.want].Active {
@@ -131,7 +135,15 @@ func (f singleStoresFixture) Stores() tenancy.Stores {
 	value, _ := f.app.Make(tenancy.StoresBinding)
 	return value.(tenancy.Stores)
 }
+func (singleStoresFixture) Reduced() bool                       { return true }
 func (singleStoresFixture) Tenants(*testing.T) []scope.TenantID { return []scope.TenantID{1} }
+func (singleStoresFixture) Suspend(t *testing.T, _ scope.TenantID) {
+	t.Fatal("a reduced fixture cannot suspend")
+}
+func (singleStoresFixture) Busy(t *testing.T, _ scope.TenantID) func() {
+	t.Fatal("a reduced fixture cannot move")
+	return nil
+}
 func (f singleStoresFixture) Enter(t *testing.T, id scope.TenantID) context.Context {
 	value, _ := f.app.Make(tenancy.TenantsBinding)
 	ctx, release, err := value.(tenancy.Tenants).Enter(t.Context(), id)

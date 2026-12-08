@@ -15,7 +15,8 @@ import (
 // to it (ADR-23 R48).
 const scopedMigrationsTable = "core_scoped_migrations"
 
-// MigrateScoped applies the registered ScopedMigrations, in module order, to
+// MigrateScoped checks the store (checkStore: a mismatch is errs.Internal
+// core.database.store_mismatch and nothing is opened), then applies the registered ScopedMigrations, in module order, to
 // one store, recording each signature in the store's core_scoped_migrations
 // table (created when absent) right after its Up succeeds. A recorded
 // signature is not applied again. A failing Up stops the store with
@@ -23,8 +24,8 @@ const scopedMigrationsTable = "core_scoped_migrations"
 // it is not recorded. Up runs with ctx and the store's schema; ctx carries no
 // tenant (a store can hold many).
 func MigrateScoped(ctx context.Context, app foundation.Application, store tenancy.Store) error {
-	if store.Connection == "" {
-		return errs.New(errs.Invalid, "core.database.store_mismatch", "core.errors.invalid")
+	if err := checkStore(app, store); err != nil {
+		return err
 	}
 	registry, err := module.Of(app)
 	if err != nil {

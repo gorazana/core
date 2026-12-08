@@ -1,4 +1,4 @@
-package database
+package accountkeys
 
 import (
 	"database/sql"

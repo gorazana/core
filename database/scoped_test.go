@@ -3,12 +3,14 @@ package database
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"testing"
 
 	contractsdatabase "github.com/goravel/framework/contracts/database"
 	"github.com/goravel/framework/contracts/database/orm"
+	"github.com/goravel/framework/contracts/database/schema"
 	"github.com/goravel/framework/contracts/foundation"
 	goravelgorm "github.com/goravel/framework/database/gorm"
 	mocksconfig "github.com/goravel/framework/mocks/config"
@@ -101,9 +103,17 @@ func scopedApp(t *testing.T, dbs map[string]*gormio.DB, bound map[string]any) *m
 	t.Helper()
 	app := mocksfoundation.NewApplication(t)
 	app.EXPECT().MakeOrm().Return(sqliteORM{dbs: dbs, name: "default"}).Maybe()
+	// Every opened store is a registered connection without a prefix.
+	settings := map[string]any{"database.default": "default"}
+	for name := range dbs {
+		settings["database.connections."+name] = map[string]any{"driver": "sqlite"}
+	}
 	cfg := mocksconfig.NewConfig(t)
-	cfg.EXPECT().GetString("database.default").Return("default").Maybe()
-	cfg.EXPECT().GetString("database.connections.default.prefix").Return("").Maybe()
+	cfg.EXPECT().Get(mock.Anything).RunAndReturn(func(key string, _ ...any) any { return settings[key] }).Maybe()
+	cfg.EXPECT().GetString(mock.Anything).RunAndReturn(func(key string, _ ...string) string {
+		value, _ := settings[key].(string)
+		return value
+	}).Maybe()
 	app.EXPECT().MakeConfig().Return(cfg).Maybe()
 	app.EXPECT().Make(mock.Anything).RunAndReturn(func(key any) (any, error) {
 		if value, ok := bound[key.(string)]; ok {
@@ -214,13 +224,44 @@ func TestScopedRefusesAnotherTenantsRows(t *testing.T) {
 
 func TestScopedRefusesAStoreItCannotUse(t *testing.T) {
 	dbs := openNotes(t, "default")
-	scopedApp(t, dbs, map[string]any{tenancy.StoresBinding: tenancyfake.NewStores(tenancy.Store{})})
-	if _, err := Scoped(tenantCtx(t, 1)); !errs.Is(err, "core.database.store_mismatch") || errs.KindOf(err) != errs.Internal {
-		t.Fatalf("Scoped with an unnamed store = %v", err)
+	for _, tc := range []struct {
+		name  string
+		store tenancy.Store
+	}{
+		{"empty connection", tenancy.Store{}},
+		{"unregistered connection", tenancy.Store{Connection: "elsewhere"}},
+		{"prefix the connection does not have", tenancy.Store{Connection: "default", Prefix: "t_"}},
+	} {
+		scopedApp(t, dbs, map[string]any{tenancy.StoresBinding: tenancyfake.NewStores(tc.store)})
+		opened := false
+		openStore = func(foundation.Application, string) orm.Orm { opened = true; return nil }
+		_, err := Scoped(tenantCtx(t, 4))
+		var failure *errs.Error
+		if !errors.As(err, &failure) || failure.Code != "core.database.store_mismatch" || failure.Kind != errs.Internal {
+			t.Fatalf("%s: Scoped = %v; want Internal core.database.store_mismatch", tc.name, err)
+		}
+		if failure.Params["connection"] != tc.store.Connection || failure.Params["prefix"] != tc.store.Prefix || failure.Params["tenant"] != "4" {
+			t.Fatalf("%s: params %v", tc.name, failure.Params)
+		}
+		if opened {
+			t.Fatalf("%s: the store was opened", tc.name)
+		}
 	}
-	scopedApp(t, dbs, map[string]any{tenancy.StoresBinding: tenancyfake.NewStores(tenancy.Store{Connection: "default", Prefix: "t1_"})})
-	if _, err := Scoped(tenantCtx(t, 1)); !errs.Is(err, "core.database.store_mismatch") {
-		t.Fatalf("Scoped with a foreign prefix = %v", err)
+}
+
+func TestScopedAcceptsAStoreMatchingItsConnection(t *testing.T) {
+	scopedApp(t, openNotes(t, "default"), map[string]any{tenancy.StoresBinding: tenancyfake.NewStores(tenancy.Store{Connection: "default", Prefix: ""})})
+	if _, err := Scoped(tenantCtx(t, 1)); err != nil {
+		t.Fatalf("Scoped with a matching store = %v", err)
+	}
+}
+
+func TestScopedReturnsLocateErrorsUnchanged(t *testing.T) {
+	stores := tenancyfake.NewStores(tenancy.Store{Connection: "default"})
+	stores.Busy(1)
+	scopedApp(t, openNotes(t, "default"), map[string]any{tenancy.StoresBinding: stores})
+	if _, err := Scoped(tenantCtx(t, 1)); errs.KindOf(err) != errs.Unavailable || !errs.Is(err, "fake.tenancy.busy") {
+		t.Fatalf("Scoped while the tenant moves = %v; want Locate's Unavailable", err)
 	}
 }
 
@@ -230,9 +271,9 @@ type countingStores struct {
 	calls int
 }
 
-func (c *countingStores) Store(ctx context.Context, id scope.TenantID) (tenancy.Store, error) {
+func (c *countingStores) Locate(ctx context.Context, id scope.TenantID) (tenancy.Store, error) {
 	c.calls++
-	return c.Stores.Store(ctx, id)
+	return c.Stores.Locate(ctx, id)
 }
 
 func TestScopedResolvesTheStoreOncePerRequestMemo(t *testing.T) {
@@ -245,7 +286,7 @@ func TestScopedResolvesTheStoreOncePerRequestMemo(t *testing.T) {
 		}
 	}
 	if stores.calls != 1 {
-		t.Fatalf("%d Store calls for one request; want 1", stores.calls)
+		t.Fatalf("%d Locate calls for one request; want 1", stores.calls)
 	}
 	if _, err := Scoped(scope.WithTenant(t.Context(), 1)); err != nil || stores.calls != 2 {
 		t.Fatalf("without a memo: %d calls, %v", stores.calls, err)
@@ -370,5 +411,31 @@ func TestKeysetWalksWithoutGapsOrRepeats(t *testing.T) {
 				t.Fatalf("limit %d: %v; want Invalid", limit, err)
 			}
 		}
+	}
+}
+
+func TestMigrateScopedRefusesAStoreItCannotUse(t *testing.T) {
+	dbs := openNotes(t, "default")
+	app := scopedApp(t, dbs, nil)
+	previous := scopedSchema
+	t.Cleanup(func() { scopedSchema = previous })
+	opened := false
+	scopedSchema = func(foundation.Application, string) schema.Schema { opened = true; return nil }
+	for _, store := range []tenancy.Store{{}, {Connection: "elsewhere"}, {Connection: "default", Prefix: "t_"}} {
+		err := MigrateScoped(t.Context(), app, store)
+		var failure *errs.Error
+		if !errors.As(err, &failure) || failure.Code != "core.database.store_mismatch" || failure.Kind != errs.Internal {
+			t.Fatalf("MigrateScoped(%+v) = %v; want Internal core.database.store_mismatch", store, err)
+		}
+		if failure.Params["connection"] != store.Connection || failure.Params["prefix"] != store.Prefix {
+			t.Fatalf("MigrateScoped(%+v) params %v", store, failure.Params)
+		}
+	}
+	if opened {
+		t.Fatal("a mismatched store was opened")
+	}
+	var tables int64
+	if err := dbs["default"].Raw("SELECT COUNT(*) FROM sqlite_master WHERE name = 'core_scoped_migrations'").Scan(&tables).Error; err != nil || tables != 0 {
+		t.Fatalf("core_scoped_migrations tables = %d, %v; want none", tables, err)
 	}
 }

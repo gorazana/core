@@ -411,12 +411,6 @@
     "rule": "A-1",
     "path": "workspace/database/migrations/20261130000100_detach_workspace_accounts.go",
     "symbol": "imports",
-    "detail": "layer direction forbids import github.com/gorazana/core/database"
-  },
-  {
-    "rule": "A-1",
-    "path": "workspace/database/migrations/20261130000100_detach_workspace_accounts.go",
-    "symbol": "imports",
     "detail": "layer direction forbids import github.com/gorazana/core/facades"
   },
   {

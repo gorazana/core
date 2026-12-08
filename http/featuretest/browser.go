@@ -112,6 +112,14 @@ func SeedBrowser(t *testing.T, app foundation.Application, packages []BrowserPac
 	}
 }
 
+// BrowserTenantHost and BrowserOwnerEmail name the synthetic tenant that
+// tenancy's browser seed creates and defender's seed accepts (example.test
+// only; ADR-23 R59.6, R59.8.2, R60.11). They hold no credential.
+const (
+	BrowserTenantHost = "acme.example.test"
+	BrowserOwnerEmail = "owner@example.test"
+)
+
 // ServeBrowserFixture serves the isolated router and runs its background job worker.
 func ServeBrowserFixture(t *testing.T, app foundation.Application) {
 	t.Helper()

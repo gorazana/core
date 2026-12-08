@@ -2,6 +2,8 @@ package apppackages
 
 import (
 	"bytes"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -128,5 +130,64 @@ func TestCompositionStaticStandinsPreserveAndReserveImportAliases(t *testing.T) 
 	}
 	if _, err := ReadComposition(registered); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// ADR-23 R60.10: a bench made before v0.9.0 is refused with one instruction,
+// and no edit is produced.
+func TestCompositionRefusesTheRemovedBenchField(t *testing.T) {
+	valid := `standins.Module(standins.Config{Capabilities: []string{}, Packages: []string{"invoices"}})`
+	old := `standins.Module(standins.Config{Capabilities: []string{}, TenantPackages: []string{"invoices"}, Packages: []string{"invoices"}})`
+	source := strings.Replace(compositionBare, "// Modules", `import standins "github.com/gorazana/core/testbench/standins"`+"\n\n// Modules", 1)
+	source = strings.Replace(source, "return []contracts.Module{}", "return []contracts.Module{"+old+"}", 1)
+	source = strings.Replace(source, "return []string{}", `return []string{"testbench"}`, 1)
+	before := []byte(source)
+	const want = "bootstrap/modules.go testbench descriptor uses the removed TenantPackages field (ADR-23 R60.10); recreate the bench"
+	if _, err := ReadComposition(before); err == nil || err.Error() != want {
+		t.Fatalf("ReadComposition = %v; want %q", err, want)
+	}
+	for name, edit := range map[string]func() ([]byte, error){
+		"register stand-ins": func() ([]byte, error) { return RegisterStandins(before, nil, []string{"invoices"}) },
+		"register a package": func() ([]byte, error) { return Register(before, "example.com/gamma", "gamma", "gamma") },
+		"unregister":         func() ([]byte, error) { return Unregister(before, compositionStandinsPath) },
+	} {
+		if out, err := edit(); err == nil || out != nil {
+			t.Fatalf("%s accepted the old bench: %v", name, err)
+		}
+	}
+	if string(before) != source {
+		t.Fatal("the refused composition was changed")
+	}
+	if _, err := ReadComposition([]byte(strings.Replace(source, old, valid, 1))); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// ADR-23 R60.10: only the refusal names the removed bench field.
+func TestNoToolingNamesTheRemovedBenchField(t *testing.T) {
+	var found []string
+	for _, dir := range []string{".", "../../.github/scripts"} {
+		files, err := os.ReadDir(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, file := range files {
+			name := file.Name()
+			if file.IsDir() || strings.HasSuffix(name, "_test.go") || strings.HasPrefix(name, "test_") {
+				continue
+			}
+			raw, err := os.ReadFile(filepath.Join(dir, name))
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, line := range strings.Split(string(raw), "\n") {
+				if strings.Contains(line, "TenantPackages") {
+					found = append(found, name+": "+strings.TrimSpace(line))
+				}
+			}
+		}
+	}
+	if !slices.Equal(found, []string{`composition.go: const removedStandinField = "TenantPackages"`}) {
+		t.Fatalf("TenantPackages is named outside the refusal: %q", found)
 	}
 }

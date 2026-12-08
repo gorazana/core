@@ -180,15 +180,15 @@ func TestAppBindsSingleStoreTenancyFakes(t *testing.T) {
 	if err != nil || tenants != fakes.Tenants(app) {
 		t.Fatalf("tenancy.tenants = %v, %v", tenants, err)
 	}
-	if id, single := fakes.Tenants(app).Single(); id != 1 || !single {
-		t.Fatalf("Single() = %d, %v", id, single)
+	if id, single, err := fakes.Tenants(app).Single(t.Context()); id != 1 || !single || err != nil {
+		t.Fatalf("Single = (%d, %v, %v)", id, single, err)
 	}
 	stores, err := app.Make(tenancy.StoresBinding)
 	if err != nil || stores != fakes.Stores(app) {
 		t.Fatalf("tenancy.stores = %v, %v", stores, err)
 	}
-	if store, err := fakes.Stores(app).Store(t.Context(), 1); err != nil || store.Connection != "default" {
-		t.Fatalf("Store(1) = %+v, %v", store, err)
+	if store, err := fakes.Stores(app).Locate(t.Context(), 1); err != nil || store.Connection != "default" {
+		t.Fatalf("Locate(1) = %+v, %v", store, err)
 	}
 	if _, err := app.Make(units.DirectoryBinding); err == nil {
 		t.Fatal("App bound units.directory")

@@ -77,7 +77,9 @@ peers:
   uihttp: [http/pipeline]
   # until step 20 (workspace is deleted):
   providers: [workspace/providers]
-  workspace/database/migrations/tenant: [database]
+  # ADR-23 R60.4: core's private account-key detach for its two workspace migrations.
+  workspace/database/migrations: [workspace/internal/accountkeys]
+  workspace/database/migrations/tenant: [database, workspace/internal/accountkeys]
   workspace/http/controllers: [http, http/pipeline]
 top_level:
   - .github

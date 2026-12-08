@@ -45,15 +45,21 @@ func Tenants(t *testing.T, newFixture func(t *testing.T) TenantsFixture) {
 	t.Run("Single is stable", func(t *testing.T) {
 		f := newFixture(t)
 		ids := f.Create(t, 1)
-		first, one := f.Tenants().Single()
+		first, one, err := f.Tenants().Single(t.Context())
+		if err != nil {
+			t.Fatalf("Single = %v", err)
+		}
 		for range 3 {
-			again, still := f.Tenants().Single()
-			if again != first || still != one {
-				t.Fatalf("Single changed: (%d, %v) then (%d, %v)", first, one, again, still)
+			again, still, err := f.Tenants().Single(t.Context())
+			if err != nil || again != first || still != one {
+				t.Fatalf("Single changed: (%d, %v, nil) then (%d, %v, %v)", first, one, again, still, err)
 			}
 		}
 		if f.Reduced() && (!one || first != ids[0]) {
-			t.Fatalf("Single() = %d, %v; want %d, true", first, one, ids[0])
+			t.Fatalf("Single = (%d, %v, nil); want (%d, true, nil)", first, one, ids[0])
+		}
+		if !f.Reduced() && (one || first != 0) {
+			t.Fatalf("Single = (%d, %v, nil); want (0, false, nil) for a multi-tenant provider", first, one)
 		}
 	})
 	t.Run("Find omits unknown ids", func(t *testing.T) {
@@ -219,14 +225,21 @@ func unknownID(ids []scope.TenantID) scope.TenantID {
 	return slices.Max(ids) + 1000
 }
 
-// StoresFixture adapts a Stores provider to the suite (ADR-23 R45). Write and
-// Read reach the store through database.Scoped in the provider's application,
-// on a table of the fixture's choosing.
+// StoresFixture adapts a Stores provider to the suite (ADR-23 R45, R60.8).
+// Write and Read reach the store through database.Scoped in the provider's
+// application, on a table of the fixture's choosing.
 type StoresFixture interface {
 	Stores() tenancy.Stores
+	// Reduced reports a one-tenant provider: the suite then calls neither
+	// Suspend nor Busy.
+	Reduced() bool
 	// Tenants returns the fixture's tenants: two, or one for a reduced
 	// (single-store) provider.
 	Tenants(t *testing.T) []scope.TenantID
+	// Suspend makes a tenant suspended or outside its licence.
+	Suspend(t *testing.T, id scope.TenantID)
+	// Busy marks a tenant as moving or restoring until done is called.
+	Busy(t *testing.T, id scope.TenantID) (done func())
 	// Enter returns ctx entered into tenant id; the fixture releases it when
 	// the test ends.
 	Enter(t *testing.T, id scope.TenantID) context.Context
@@ -242,10 +255,49 @@ func Stores(t *testing.T, newFixture func(t *testing.T) StoresFixture) {
 	t.Run("every tenant has a store", func(t *testing.T) {
 		f := newFixture(t)
 		for _, id := range f.Tenants(t) {
-			store, err := f.Stores().Store(f.Enter(t, id), id)
+			store, err := f.Stores().Locate(f.Enter(t, id), id)
 			if err != nil || store.Connection == "" {
-				t.Fatalf("Store(%d) = %+v, %v; want a connection", id, store, err)
+				t.Fatalf("Locate(%d) = %+v, %v; want a connection", id, store, err)
 			}
+		}
+	})
+	t.Run("Locate does not need Enter", func(t *testing.T) {
+		f := newFixture(t)
+		ids := f.Tenants(t)
+		installation := scope.With(t.Context(), scope.Scope{Actor: scope.Actor{Kind: scope.System}})
+		locate := func(id scope.TenantID) tenancy.Store {
+			t.Helper()
+			store, err := f.Stores().Locate(installation, id)
+			if err != nil {
+				t.Fatalf("Locate(%d) outside Enter = %v", id, err)
+			}
+			return store
+		}
+		want := map[scope.TenantID]tenancy.Store{}
+		for _, id := range ids {
+			entered, err := f.Stores().Locate(f.Enter(t, id), id)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := locate(id); got != entered {
+				t.Fatalf("Locate(%d) outside Enter = %+v; inside = %+v", id, got, entered)
+			}
+			want[id] = entered
+		}
+		if f.Reduced() {
+			return
+		}
+		f.Suspend(t, ids[0])
+		if got := locate(ids[0]); got != want[ids[0]] {
+			t.Fatalf("Locate(suspended %d) = %+v; want %+v", ids[0], got, want[ids[0]])
+		}
+		done := f.Busy(t, ids[1])
+		if _, err := f.Stores().Locate(installation, ids[1]); errs.KindOf(err) != errs.Unavailable {
+			t.Fatalf("Locate(busy %d) error = %v; want Unavailable", ids[1], err)
+		}
+		done()
+		if got := locate(ids[1]); got != want[ids[1]] {
+			t.Fatalf("Locate(%d) after the move = %+v; want %+v", ids[1], got, want[ids[1]])
 		}
 	})
 	t.Run("tenants are isolated", func(t *testing.T) {

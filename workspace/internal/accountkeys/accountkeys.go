@@ -1,5 +1,4 @@
-// Package database contains scoped persistence adapters used by core contracts.
-package database
+package accountkeys
 
 import (
 	"context"
@@ -13,12 +12,12 @@ import (
 	"github.com/goravel/framework/contracts/database/schema"
 )
 
-// DetachAccountForeignKeys removes only foreign keys containing user_id from
+// Detach removes only foreign keys containing user_id from
 // a table owned by the caller. Identity providers own account existence and
 // status; shared consumers must not require their physical account tables.
 // Other columns, constraints, data, indexes and triggers are preserved. The
 // operation is idempotent and uses the supplied connection's explicit schema.
-func DetachAccountForeignKeys(s schema.Schema, name string) error {
+func Detach(s schema.Schema, name string) error {
 	if name == "" || strings.Contains(name, ".") {
 		return errors.New("account constraint migration requires an unqualified table name")
 	}

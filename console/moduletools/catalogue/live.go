@@ -38,10 +38,7 @@ func describeLive[T any](ctx context.Context, root, description string, decode f
 		"STARTER_MODULE_METADATA_DIRECTORY="+temporary,
 		"APP_ENV=testing", "APP_KEY=0123456789abcdef0123456789abcdef",
 		"DB_CONNECTION=sqlite", "DB_DATABASE="+filepath.Join(temporary, "metadata.sqlite"),
-		"CACHE_STORE=memory", "SESSION_DRIVER=file",
-		"TENANT_SHARED_CONNECTION=sqlite", "TENANT_DATABASE_SERVERS=",
-		"TENANT_DATABASE_DIRECTORY="+filepath.Join(temporary, "tenants"),
-		"TENANT_LOCK_DIRECTORY="+filepath.Join(temporary, "locks"), "STARTER_E2E_SERVER=0",
+		"CACHE_STORE=memory", "SESSION_DRIVER=file", "STARTER_E2E_SERVER=0",
 	)
 	// Configuration and third-party initialization failures may include
 	// deployment values. Diagnostics preserve the exit reason, not raw output.

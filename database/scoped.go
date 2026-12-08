@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"reflect"
+	"strconv"
 
 	contractsdb "github.com/goravel/framework/contracts/database/db"
 	"github.com/goravel/framework/contracts/database/orm"
@@ -50,8 +51,8 @@ type DB interface {
 // fresh memo. Scoped takes no lock: callers are inside tenancy.Tenants.Enter.
 //
 // No tenant in scope is errs.Forbidden core.scope.tenant_required; a store
-// without a connection, or whose prefix is not its connection's, is
-// errs.Internal core.database.store_mismatch.
+// that fails checkStore is errs.Internal core.database.store_mismatch; an
+// error of tenancy.Stores.Locate is returned unchanged.
 func Scoped(ctx context.Context) (DB, error) {
 	ctx = requestcontext.Detach(ctx)
 	tenant := scope.From(ctx).Tenant
@@ -94,18 +95,44 @@ func loadStore(ctx context.Context) (resolvedStore, error) {
 	if err != nil {
 		return resolvedStore{}, err
 	}
-	store, err := stores.Store(ctx, scope.From(ctx).Tenant)
+	tenant := scope.From(ctx).Tenant
+	store, err := stores.Locate(ctx, tenant)
 	if err != nil {
 		return resolvedStore{}, err
 	}
-	if store.Connection == "" {
-		return resolvedStore{}, errs.New(errs.Internal, "core.database.store_mismatch", "core.errors.internal")
+	if err := checkStore(app, store); err != nil {
+		var mismatch *errs.Error
+		if errors.As(err, &mismatch) {
+			mismatch.Params["tenant"] = strconv.FormatUint(uint64(tenant), 10)
+		}
+		return resolvedStore{}, err
 	}
-	opened := openStore(app, store.Connection)
-	if prefix := opened.Config().Prefix; prefix != store.Prefix {
-		return resolvedStore{}, errs.New(errs.Internal, "core.database.store_mismatch", "core.errors.internal")
+	return resolvedStore{orm: openStore(app, store.Connection), prefix: store.Prefix}, nil
+}
+
+// checkStore reports a store core cannot use (ADR-23 R60.7), before anything
+// is opened: an empty connection, a connection that is not registered in
+// database.connections, or a prefix other than that connection's configured
+// one (exact comparison, "" when absent). The error carries the returned
+// connection and prefix, never a DSN or credential.
+func checkStore(app foundation.Application, s tenancy.Store) error {
+	mismatch := func() error {
+		failure := errs.New(errs.Internal, "core.database.store_mismatch", "core.errors.internal")
+		failure.Params = map[string]string{"connection": s.Connection, "prefix": s.Prefix}
+		return failure
 	}
-	return resolvedStore{orm: opened, prefix: store.Prefix}, nil
+	if s.Connection == "" {
+		return mismatch()
+	}
+	cfg := app.MakeConfig()
+	key := "database.connections." + s.Connection
+	if value := cfg.Get(key); value == nil || reflect.ValueOf(value).Kind() != reflect.Map {
+		return mismatch()
+	}
+	if cfg.GetString(key+".prefix") != s.Prefix {
+		return mismatch()
+	}
+	return nil
 }
 
 // StoresOf resolves tenancy.stores; when nothing binds it the single store
@@ -130,7 +157,7 @@ func StoresOf(app foundation.Application) (tenancy.Stores, error) {
 // tenant's rows live on the default connection, without a prefix of their own.
 type SingleStore struct{ App foundation.Application }
 
-func (s SingleStore) Store(ctx context.Context, id scope.TenantID) (tenancy.Store, error) {
+func (s SingleStore) Locate(ctx context.Context, id scope.TenantID) (tenancy.Store, error) {
 	if err := ctx.Err(); err != nil {
 		return tenancy.Store{}, err
 	}

@@ -88,7 +88,13 @@ func singleTenantID(value any) (scope.TenantID, error) {
 // because one process serves one store.
 type singleTenants struct{ tenant tenancy.Tenant }
 
-func (s singleTenants) Single() (scope.TenantID, bool) { return s.tenant.ID, true }
+// Single is (core.tenant.id, true, nil), always (ADR-23 R60.1).
+func (s singleTenants) Single(ctx context.Context) (scope.TenantID, bool, error) {
+	if err := ctx.Err(); err != nil {
+		return 0, false, err
+	}
+	return s.tenant.ID, true, nil
+}
 
 func (s singleTenants) Find(ctx context.Context, ids ...scope.TenantID) (map[scope.TenantID]tenancy.Tenant, error) {
 	if err := ctx.Err(); err != nil {

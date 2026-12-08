@@ -16,6 +16,7 @@ core.database.keyset_cursor
 core.database.keyset_page
 core.database.migration_required
 core.database.scoped_migration_failed
+core.database.scoped_migration_skipped
 core.database.store_mismatch
 core.database.store_unavailable
 core.database.tenant_mismatch

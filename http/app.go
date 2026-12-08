@@ -207,8 +207,9 @@ func includesHostTenant(app foundation.Application, shell *ShellView, component 
 }
 
 // hostTenant names the tenant the request entered (core.tenant), from
-// tenancy.tenants. An installation request and an application that runs one
-// tenant only (Single) show none.
+// tenancy.tenants (ADR-23 R60.6): its name only. An installation request, an
+// application that runs one tenant only, a Single or Find error and an empty
+// name show none; none of them fails the page.
 func hostTenant(ctx context.Context) *HostTenantView {
 	tenant := kernelscope.From(ctx).Tenant
 	if tenant == 0 {
@@ -218,7 +219,7 @@ func hostTenant(ctx context.Context) *HostTenantView {
 	if err != nil || tenants == nil {
 		return nil
 	}
-	if _, single := tenants.Single(); single {
+	if _, single, err := tenants.Single(ctx); err != nil || single {
 		return nil
 	}
 	found, err := tenants.Find(ctx, tenant)

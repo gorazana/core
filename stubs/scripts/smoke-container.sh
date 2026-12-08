@@ -43,8 +43,7 @@ docker run --rm -v "$volume:/www/storage" \
 
 docker run -d --name "$container" -v "$volume:/www/storage" \
   -p 127.0.0.1:43173:3000 \
-  -e APP_KEY=0123456789abcdef0123456789abcdef \
-  -e TENANT_LANDLORD_DOMAINS=127.0.0.1,localhost "$image" >/dev/null
+  -e APP_KEY=0123456789abcdef0123456789abcdef "$image" >/dev/null
 attempt=0
 # A missing page renders in the application shell whatever identity package
 # is installed (or none), so it is the provider-neutral probe.

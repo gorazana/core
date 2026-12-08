@@ -63,7 +63,6 @@ func CountOrDelete(github.com/goravel/framework/contracts/database/orm.Query, an
 func CurrentRuntime() github.com/gorazana/core/database.Runtime
 func DefaultRuntime() github.com/gorazana/core/database.Runtime
 func DefaultSQLiteDatabase(func(key string) string) string
-func DetachAccountForeignKeys(github.com/goravel/framework/contracts/database/schema.Schema, string) error
 func DropIndexes(github.com/goravel/framework/contracts/database/schema.Schema, string, ...[]string) error
 func DropPostgresIndexes(github.com/goravel/framework/contracts/database/schema.Schema, ...github.com/gorazana/core/database.PostgresIndex) error
 func EnableQueryAudit(bool)
@@ -127,7 +126,7 @@ method *RequestFailures.Mark(error)
 method *RequestFailures.Once(string) bool
 method Owned.GlobalScopes() map[string]func(github.com/goravel/framework/contracts/database/orm.Query) github.com/goravel/framework/contracts/database/orm.Query
 method Owned.OwnerTenant() github.com/gorazana/core/kernel/scope.TenantID
-method SingleStore.Store(context.Context, github.com/gorazana/core/kernel/scope.TenantID) (github.com/gorazana/core/contracts/tenancy.Store, error)
+method SingleStore.Locate(context.Context, github.com/gorazana/core/kernel/scope.TenantID) (github.com/gorazana/core/contracts/tenancy.Store, error)
 type DB interface{Transaction(fn func(tx github.com/gorazana/core/database.Tx) error) error; github.com/gorazana/core/database.Tx}
 type DemoSeeder struct
 type FailureLog interface{Warningf(ctx context.Context, format string, args ...any)}

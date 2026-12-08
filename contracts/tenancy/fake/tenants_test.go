@@ -11,6 +11,7 @@ import (
 	"github.com/gorazana/core/contracts/tenancy"
 	"github.com/gorazana/core/contracts/tenancy/contracttest"
 	"github.com/gorazana/core/contracts/tenancy/fake"
+	"github.com/gorazana/core/kernel/errs"
 	"github.com/gorazana/core/kernel/scope"
 )
 
@@ -24,7 +25,7 @@ func (f *tenantsFixture) Tenants() tenancy.Tenants { return f.tenants }
 func (f *tenantsFixture) Reduced() bool            { return f.reduced }
 func (f *tenantsFixture) Create(t *testing.T, n int) []scope.TenantID {
 	if f.reduced {
-		id, _ := f.tenants.Single()
+		id, _, _ := f.tenants.Single(t.Context())
 		return []scope.TenantID{id}
 	}
 	var ids []scope.TenantID
@@ -75,6 +76,14 @@ type storesFixture struct {
 }
 
 func (f *storesFixture) Stores() tenancy.Stores { return f.stores }
+func (f *storesFixture) Reduced() bool          { return false }
+
+// Suspend changes nothing: the Stores fake keeps no tenant status, and a
+// suspended tenant keeps its store.
+func (f *storesFixture) Suspend(*testing.T, scope.TenantID) {}
+func (f *storesFixture) Busy(_ *testing.T, id scope.TenantID) func() {
+	return f.stores.Busy(id)
+}
 func (f *storesFixture) Tenants(*testing.T) []scope.TenantID {
 	return []scope.TenantID{1, 2}
 }
@@ -83,7 +92,7 @@ func (f *storesFixture) Enter(t *testing.T, id scope.TenantID) context.Context {
 }
 func (f *storesFixture) Write(t *testing.T, ctx context.Context, value string) {
 	tenant := scope.From(ctx).Tenant
-	store, err := f.stores.Store(ctx, tenant)
+	store, err := f.stores.Locate(ctx, tenant)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -96,7 +105,7 @@ func (f *storesFixture) Write(t *testing.T, ctx context.Context, value string) {
 }
 func (f *storesFixture) Read(t *testing.T, ctx context.Context) []string {
 	tenant := scope.From(ctx).Tenant
-	store, err := f.stores.Store(ctx, tenant)
+	store, err := f.stores.Locate(ctx, tenant)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -114,7 +123,23 @@ func TestStoresFakePassesTheSuite(t *testing.T) {
 }
 
 func TestStoresFakeRefusesInstallationScope(t *testing.T) {
-	if _, err := fake.NewStores(tenancy.Store{Connection: "shared"}).Store(t.Context(), 0); err == nil {
-		t.Fatal("Store(0) succeeded")
+	if _, err := fake.NewStores(tenancy.Store{Connection: "shared"}).Locate(t.Context(), 0); err == nil {
+		t.Fatal("Locate(0) succeeded")
+	}
+}
+
+func TestTenantsFakeFailsSingleOnRequest(t *testing.T) {
+	tenants := fake.NewSingleTenants(1, "Example")
+	tenants.FailSingle(errs.New(errs.Unavailable, "fake.tenancy.single.unavailable", ""))
+	if id, single, err := tenants.Single(t.Context()); id != 0 || !single || errs.KindOf(err) != errs.Unavailable {
+		t.Fatalf("Single = (%d, %v, %v); want (0, true, Unavailable)", id, single, err)
+	}
+}
+
+func TestStoresFakeLocatesRemovedTenantsAsNotFound(t *testing.T) {
+	stores := fake.NewStores(tenancy.Store{Connection: "shared"})
+	stores.Remove(4)
+	if _, err := stores.Locate(t.Context(), 4); errs.KindOf(err) != errs.NotFound {
+		t.Fatalf("Locate(removed) = %v; want NotFound", err)
 	}
 }

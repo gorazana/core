@@ -58,18 +58,26 @@ exact API change.
   and P-11 (a package constructs `System` only under `testing/` and never calls
   `console.Artisan`), and a check that no core code keys personal state by
   `scope.Actor.ID`.
-- `contracts/tenancy`: `Stores`, `Store`, `Tenants` (`Single`, `Find`, paged
-  `After`, `Resolve`, `Enter` with the operation lock), `Tenant`,
-  `StoresBinding` (`tenancy.stores`), `TenantsBinding` (`tenancy.tenants`);
-  fakes `NewStores`, `NewTenants`, `NewSingleTenants` and the `Stores` and
-  `Tenants` contract suites (ADR-23 R45).
+- `contracts/tenancy`: `Stores` (`Locate`, answered outside `Enter`), `Store`,
+  `Tenants` (`Single(ctx)` with `Unavailable` while a single-tenant
+  installation has no tenant yet, `Find`, paged `After`, `Resolve`, `Enter`
+  with the operation lock), `Tenant`, `StoresBinding` (`tenancy.stores`),
+  `TenantsBinding` (`tenancy.tenants`); fakes `NewStores` (with `Busy` and
+  `Remove`), `NewTenants`, `NewSingleTenants` (with `FailSingle`) and the
+  `Stores` and `Tenants` contract suites (ADR-23 R45, R60.1, R60.2, R60.8).
 - `contracts/units`: `Directory` (`Find`, `MemberOf`, `Within`, `Covered`,
   `Resolve`), `Unit`, `DirectoryBinding` (`units.directory`, optional, no core
   default), a fake and the `Directory` suite (R46).
 - `database.Scoped`, `DB`, `Tx`, `Installation`, `Owned`, `InUnit`,
   `UnitFilter`, `Keyset`, `Page`, `SingleStore`, `StoresOf` (R47);
   `database.MigrateScoped` and the `migrate:scoped` command, recording each
-  store's migrations in `core_scoped_migrations` (R48).
+  store's migrations in `core_scoped_migrations` (R48). `migrate:scoped`
+  never enters a tenant, so suspended tenants' stores are migrated; a moving
+  or restoring tenant is skipped (`core.database.scoped_migration_skipped`)
+  and fails the run until a later run completes it (R60.8). `Scoped` and
+  `MigrateScoped` refuse a store with an empty or unregistered connection or
+  a prefix other than the connection's (`errs.Internal`
+  `core.database.store_mismatch`, R60.7).
 - `providers.SingleStoresProvider` and `providers.SingleTenantsProvider`:
   core's manifest provides `tenancy.stores` and `tenancy.tenants` 1.0; a
   capability with exactly two providers, one of them core, goes to the other
@@ -292,6 +300,7 @@ exact API change.
 - ./contracts.TenantTableDefinition: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#moved-tenancy-contracts).
 - ./contracts.TenantURLs: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#moved-tenancy-contracts).
 - ./contracts.TenantURLsBinding: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#moved-tenancy-contracts).
+- ./database.DetachAccountForeignKeys: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#scoped-persistence).
 - ./database.ErrScopeChanged: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#scoped-persistence).
 - ./database.ErrTenantMismatch: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#scoped-persistence).
 - ./database.LandlordPool: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#scoped-persistence).
@@ -304,8 +313,6 @@ exact API change.
 - ./facades.TenantDB: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#scoped-persistence).
 - ./http.CurrentHostTenant: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#tenant-and-unit-in-the-request).
 - ./http.HostTenantView.LogoURL: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#tenant-and-unit-in-the-request).
-- ./http/featuretest.BrowserOwnerEmail: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#tests-and-benches).
-- ./http/featuretest.BrowserTenantHost: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#tests-and-benches).
 - ./testbench/standins.Config.OwnsDatabase: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#tests-and-benches).
 - ./testbench/standins.Config.Tenant: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#tests-and-benches).
 - ./testbench/standins.Config.TenantPackages: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#tests-and-benches).
@@ -321,7 +328,8 @@ exact API change.
 - Manifest capabilities `tenancy.database` and `tenancy.operations` are renamed `tenancy.stores` and `tenancy.tenants` (range `^1`); core provides both as single-store defaults that yield to one other provider. [Migration guide](docs/guide/upgrade-v0.9.0.md#tenant-stores-and-tenants).
 - Every HTTP request passes `core.tenant`: with core's default every request runs in tenant `core.tenant.id` (default 1); with a tenancy provider an unknown host answers 404, a suspended tenant 403, a moving one 503 with Retry-After. [Migration guide](docs/guide/upgrade-v0.9.0.md#tenant-and-unit-in-the-request).
 - Core runs the scoped migrations (`migrate:scoped`, also run by `modules:apply`) and records them in each store's `core_scoped_migrations`; tenancy's `tenant:migrate --all` is no longer part of the install steps. [Migration guide](docs/guide/upgrade-v0.9.0.md#scoped-migrations).
-- `testing/fakes.App` binds tenancy fakes (one tenant, id 1); the test bench no longer supplies tenant storage and its descriptor has no `TenantPackages`. [Migration guide](docs/guide/upgrade-v0.9.0.md#tests-and-benches).
+- `testing/fakes.App` binds tenancy fakes (one tenant, id 1); the test bench no longer supplies tenant storage and its descriptor has no `TenantPackages`: a bench made earlier is refused ("recreate the bench"). [Migration guide](docs/guide/upgrade-v0.9.0.md#tests-and-benches).
+- Tenant logos are not shown in the shell top bar and on branded public pages until the shell release (step 20). Stored logos are kept. [Migration guide](docs/guide/upgrade-v0.9.0.md#tenant-and-unit-in-the-request).
 
 ## v0.8.2 (unreleased)
 

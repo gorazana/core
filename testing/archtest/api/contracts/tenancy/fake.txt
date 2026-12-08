@@ -12,18 +12,21 @@ func NewStores(github.com/gorazana/core/contracts/tenancy.Store) *github.com/gor
 func NewTenants() *github.com/gorazana/core/contracts/tenancy/fake.Tenants
 method *StorePurges.Inspect(context.Context, github.com/gorazana/core/contracts/tenancy.StorePurge, func(context.Context, github.com/gorazana/core/kernel/scope.TenantID) error) (github.com/gorazana/core/contracts/tenancy.StorePurgeReport, error)
 method *StorePurges.Purge(context.Context, github.com/gorazana/core/contracts/tenancy.StorePurge, func(context.Context, github.com/gorazana/core/kernel/scope.TenantID) error) (github.com/gorazana/core/contracts/tenancy.StorePurgeReport, error)
+method *Stores.Busy(github.com/gorazana/core/kernel/scope.TenantID) func()
+method *Stores.Locate(context.Context, github.com/gorazana/core/kernel/scope.TenantID) (github.com/gorazana/core/contracts/tenancy.Store, error)
 method *Stores.Place(github.com/gorazana/core/kernel/scope.TenantID, github.com/gorazana/core/contracts/tenancy.Store)
-method *Stores.Store(context.Context, github.com/gorazana/core/kernel/scope.TenantID) (github.com/gorazana/core/contracts/tenancy.Store, error)
+method *Stores.Remove(github.com/gorazana/core/kernel/scope.TenantID)
 method *Tenants.Add(github.com/gorazana/core/contracts/tenancy.Tenant, ...string)
 method *Tenants.After(context.Context, github.com/gorazana/core/kernel/scope.TenantID, int) ([]github.com/gorazana/core/kernel/scope.TenantID, error)
 method *Tenants.Enter(context.Context, github.com/gorazana/core/kernel/scope.TenantID) (context.Context, func(), error)
 method *Tenants.Exclusive(context.Context, github.com/gorazana/core/kernel/scope.TenantID) (func(), error)
+method *Tenants.FailSingle(error)
 method *Tenants.Find(context.Context, ...github.com/gorazana/core/kernel/scope.TenantID) (map[github.com/gorazana/core/kernel/scope.TenantID]github.com/gorazana/core/contracts/tenancy.Tenant, error)
 method *Tenants.Held(github.com/gorazana/core/kernel/scope.TenantID) int
 method *Tenants.Installation(...string)
 method *Tenants.Resolve(context.Context, github.com/gorazana/core/contracts/security.Request) (github.com/gorazana/core/kernel/scope.TenantID, error)
 method *Tenants.Set(github.com/gorazana/core/kernel/scope.TenantID, github.com/gorazana/core/contracts/tenancy/fake.State)
-method *Tenants.Single() (github.com/gorazana/core/kernel/scope.TenantID, bool)
+method *Tenants.Single(context.Context) (github.com/gorazana/core/kernel/scope.TenantID, bool, error)
 type State int
 type StorePurges struct
 type Stores struct
