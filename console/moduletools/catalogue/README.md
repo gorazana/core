@@ -797,7 +797,9 @@ as `{name}` and `{tenant}` keep their original meanings. Raw catalogues stay
 unformatted and can be reused across requests.
 
 `vocabulary-policy.json` contains reviewed exceptions only for an exact module,
-language, message key, rule and current UTF-8 text hash, with a reason. Changing
+language, message key, rule and current UTF-8 text hash, with a reason. It is
+embedded in this package, so the same reviewed policy applies in Core's own
+checks and in every generated application, which has no Core checkout. Changing
 or removing that text invalidates its exception. Genuine Directory entities,
 common-word uses and executable developer command names may retain their
 meaning; no blanket module exception hides violations. Industry modules are
