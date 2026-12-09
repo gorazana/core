@@ -34,6 +34,7 @@ Lanes: **core** (core repository, all `contracts/*`, `authz`, `database`, `http`
 | R60 | Step-15 clarifications from #185: `Single(ctx)`, `Stores.Locate`, closed L1 peers, `DetachAccountForeignKeys`, `database` peers, tenant logo, store check, `migrate:scoped` without `Enter`, `WorkspaceTenants`, bench `TenantPackages`, `TENANT_*` files | 15 | core, tooling, tenancy, native, ui-react |
 | R62 | Owner invitation at tenant creation (host required, one create use case, invite under the tenant lock) and admin account recovery by one-time links (`Accounts.Pending`/`Link`, no generated or displayed passwords, one reset mechanism for self-service and admins, audit without secrets); deletes temporary passwords and forced password change | 14, 15 | core, defender, tenancy |
 | R63 | Installation realm without tenancy (defender-only accounts live in the one tenant; first administrator is its owner; `module.Registry.ProviderOf`) and prune refusals (`Catalogue.Prune` never removes a declared permission, `Conflict` `<key>.catalogue.declared`; `module:purge` prunes the core default's tenant catalogue) | 14, 15 | core, defender |
+| R64 | Scaffolded package realm (`new-package` defaults to the tenant realm: `TenantOnly`, `database.Scoped`, 404 in tenant 0; `--installation` for installation packages; `--storage` deleted) and R62's `Accounts` fixture signatures (`Redeem(t, tenant, link, password) error`, `Session(t, tenant, id)`, refusal = `NotFound`) | 14, 15 | core, tooling, defender |
 
 ---
 
@@ -243,7 +244,7 @@ The realm is the tenant in scope: `security.accounts` in installation scope serv
 
 **Owner semantics.** `Owner: true` gives the account the provider's owner standing **in the tenant in scope**: it holds every permission of that tenant's catalogue now and every permission `Sync` adds later. It is never valid in installation scope (`errs.Invalid`); defender's own command creates the first administrator: an installation operator when the application serves an installation realm, otherwise the owner of the one tenant (R63.1). This replaces `grantOwner` of the old tenant permission installer.
 
-Tests: defender runs the `Accounts` suite. Tenancy: creating a tenant invites the owner with `Owner: true` in the new tenant's entered scope; `Unsupported` → the tenant is created and the response says no invitation was sent; `Conflict` → the tenant is still created and the existing account is not changed (today's `ErrTenantOwnerExists` behaviour).
+Tests: defender runs the `Accounts` suite. Tenancy: creating a tenant invites the owner with `Owner: true` in the new tenant's entered scope; `Unsupported` → the tenant is created and the response says no invitation was sent; `Conflict` → the tenant is still created and the existing account is not changed. `Conflict` means only that the address already has an account in the tenant; a tenant may have several owners (R64.3 §3).
 
 ## R44 — Unit-scoped grants: "whole tenant" first (steps 14, 15)
 
@@ -1660,7 +1661,7 @@ Rules, the same for both purposes:
   - for a browser administrator, one `corehttp.FlashSecret` value, realm-checked and pulled by the next page of that realm. This is the mechanism the temporary password used, now carrying a link.
 
   It never appears in audit records, logs, errors, old input, notices, the pending list, a GET response, or job or event payloads. A JSON client gets it in the issuing response body only.
-- **Who receives a link.** A link is returned only to an actor of `Kind` `User` or `Support` (a person). A link is also printed by an Artisan command (System, R59.10) under the rules of R62.3. For a `Service` actor (bearer API credential), every issue is refused with `errs.Forbidden` `access.link.people_only`, except an invitation created through tenancy's API. There the invitation is still created and emailed when mail is delivered, but the response carries no link (R62.3). An API credential must not be able to obtain a takeover link.
+- **Who receives a link.** A link is returned only to an actor of `Kind` `User` or `Support` (a person). A link is also printed by an Artisan command (System, R59.10) under the rules of R62.3. For a `Service` actor (bearer API credential), every issue is refused with `errs.Forbidden` `access.link.people_only`, with no exception: a `Service` actor creates no tenant (R59.8.2) and so no owner invitation either (R64.3 §2). An API credential must not be able to obtain a takeover link.
 
 ### R62.2 `contracts/security` changes (amends R39, R43, R59.2, R59.7.5)
 
@@ -1702,6 +1703,7 @@ type PendingLink struct {
 	Purpose  LinkPurpose
 	IssuedAt time.Time
 	Expires  time.Time
+	Mailed   bool // the issuing call handed this link to a delivering mailer (R64.3 §4)
 }
 
 // LinkRequest names one account's link of one purpose in the realm in scope.
@@ -1751,12 +1753,12 @@ Rejected: a sixth method for revocation (C-1); a separate `security.links` bindi
 - **`Pending`.** It lists only the realm in scope (realm isolation as `ByEmail`), at most 1000 entries. A link that was redeemed, expired or replaced is not listed, and an invitation whose account was accepted is not listed.
 - **`Account.Owner`** reports owner standing (R43) in a tenant scope. `Find` and `ByEmail` fill it.
 
-**Contract tests (`contracts/security/contracttest.Accounts`, amends R59.2 and R59.7.1).** The fixture gains `Redeem(t, link Link, password string)`, which completes the link through the provider's own accept or reset flow. It replaces the R59.7.1 fixture `Accept(t, tenant, id)`; the cases that called `Accept` call `Redeem` with the link `Invite` returned.
+**Contract tests (`contracts/security/contracttest.Accounts`, amends R59.2 and R59.7.1).** The fixture gains `Redeem(t, tenant, link, password) error`, which completes the link through the provider's own accept or reset flow on the host of `tenant`'s realm, and `Session(t, tenant, id)` (exact signatures and rules: R64.2). It replaces the R59.7.1 fixture `Accept(t, tenant, id)`; the cases that called `Accept` call `Redeem` with the link `Invite` returned.
 
 - `Invite` returns `Link{Purpose: LinkInvitation}` with a non-empty URL, a future `Expires` of at most 7 days, and `Account` found by `ByEmail` (`Active false`, `Owner` as invited). `Pending(LinkInvitation)` lists it with no field containing the URL's secret: the test asserts that no string field of `PendingLink` contains the URL's last path segment.
 - Renewing the invitation (`Link`, `Revoke false`) gives a different URL. Redeeming the old URL fails; redeeming the new one activates the account. Afterwards `Pending(LinkInvitation)` is empty and `Link(LinkInvitation)` gives `Conflict`.
 - A revoked invitation (`Revoke true`): `ByEmail` finds nothing, the old URL fails, and `Pending` is empty.
-- A reset link for an active account: redeeming it sets the password, and a session opened before (`Identity` fixture) is `Unauthenticated` after. A second reset link invalidates the first. A revoked reset link fails. `LinkReset` for an invited account gives `Conflict`.
+- A reset link for an active account: redeeming it sets the password, and a session opened before (`Session`, R64.2) is `Unauthenticated` after. A second reset link invalidates the first. A revoked reset link fails. `LinkReset` for an invited account gives `Conflict`.
 - A fourth issue for one account and purpose within 15 minutes gives `RateLimited`.
 - Realm isolation: a link issued in tenant A is neither listed nor redeemable in tenant B or in installation scope.
 - `Owner: true` invitation → `Find(id).Owner == true` after redeeming; installation accounts → `Owner false`.
@@ -1813,7 +1815,7 @@ type OwnerOutcome struct {
 
 | Invite answer | Status | Web response (redirect to the people tab) | API response (`201`) | `tenant:create` |
 |---|---|---|---|---|
-| success, `Mailed` | `mailed` | notice "Invitation emailed to …"; link shown once (copy button) | `owner_invitation: {status, email, expires_at, link}` for a person; without `link` for `Service` | prints "Invitation emailed to …" (no link) |
+| success, `Mailed` | `mailed` | notice "Invitation emailed to …"; link shown once (copy button) | `owner_invitation: {status, email, expires_at, link}` (only a `User` creates, R64.3 §2) | prints "Invitation emailed to …" (no link) |
 | success, not mailed | `link` | warning "No invitation email was sent. Copy this link and give it to the owner"; link shown once | same with `status: "link"` | prints the link once on its own line with that warning |
 | `security.accounts` unbound, `Unsupported` | `not_sent` | warning "No invitation was sent: the identity provider cannot invite" | `status: "not_sent", reason` | warning, exit 0 |
 | `Conflict`, `Invalid`, `Unavailable` | `not_sent` | warning with the reason; the people tab invites again | same | warning, exit 0 |
@@ -1844,7 +1846,7 @@ type OwnerOutcome struct {
 
 | Shown | Action | Port call |
 |---|---|---|
-| Pending owner invitations: `Pending(LinkInvitation)` filtered on `Owner`; name, email, expiry, issued at | Invite owner (name, email) | `Invite(Owner: true)`; link shown once |
+| Pending owner invitations: `Pending(LinkInvitation)` filtered on `Owner`; name, email, expiry, issued at, emailed (`Mailed`, R64.3 §4) | Invite owner (name, email) | `Invite(Owner: true)`; link shown once |
 | | New link | `Link{id, LinkInvitation, false}`; shown once |
 | | Withdraw | `Link{id, LinkInvitation, true}` |
 | Pending owner reset links: `Pending(LinkReset)` filtered on `Owner` | Send reset link (email of an owner) | `ByEmail` must give `Active && Owner`, else `422` "not an active owner of this {tenant}"; then `Link{id, LinkReset, false}`; shown once |
@@ -1978,7 +1980,7 @@ Architecture rules (each repository's archtest, v0.9.0):
   - `Unsupported`, `Conflict` and `Unavailable` (`access.link.no_address` is impossible here; the case is asserted with a fake `tenancy.urls` failure) → tenant kept, `not_sent` with the code.
 - HTTP and command callers:
   - the web form shows the link once;
-  - the API returns `owner_invitation` with `link` for a `User` actor and without it for `Service`;
+  - the API returns `owner_invitation` with `link` for a `User` actor; a `Service` bearer is refused `403` with no tenant row (R64.3 §2);
   - `tenant:create` prints the link only when not mailed;
   - owner fields without `tenancy.owners.manage` → `403`, no tenant row;
   - the API with `operator_id` and without `tenancy.members.create` → `403` (SEC-012 unchanged).
@@ -2107,3 +2109,202 @@ Tests:
 - **Defender:**
   - `Prune` of `access` with `keep == nil` → `access.catalogue.declared`; nothing is deleted.
   - The `prunableModule` refusal is not restored.
+
+## R64 — Scaffolded package realm; R62 fixture signatures; R62 owner follow-ups (from the step-15 candidate, gorazana/core#185 line, and gorazana/tenancy#5; amends ADR-22 R24's use in the scaffold, R43, R59.8.2, R60.10, R62.1–R62.4, R62.7)
+
+Points found while the step-15 candidate ran the scaffold and the `Accounts` suite (R64.1, R64.2), and while tenancy's draft (gorazana/tenancy#5) and the core candidate implemented R62 (R64.3). All land in **v0.9.0**, in the #185 line. Lanes: tooling (`console/moduletools/scaffold`, `console/moduletools/setup`, `console/starter_init.go`, `cmd/gorazana`, `.github/scripts`), core (`contracts/security` with its fake, `contracttest`, `testing/fixtures/fakeauth`), defender (its `Accounts` fixture and token tables), tenancy (R64.3 only). Numbering: this R64 is ADR-23's; ADR-24's R64 (Goravel queue wiring) is unrelated. Other documents cite these rulings as "ADR-23 R64.n".
+
+### R64.1 `gorazana new-package` targets the tenant realm by default; `--installation` is the only other shape
+
+**Problem.** The standalone scaffold's default (`--storage plain`) declares both permissions `InstallationOnly`, stores rows in an installation table through `facades.Orm()`, and its controller refuses every request with `Tenant != 0`. Under core's default tenancy (R38, R61.1) every request of every host is tenant `core.tenant.id`, and in a defender-only application no host reaches tenant 0 (R63.1). So the default package is unreachable in two of the three compositions: core alone and defender alone. The realm step of R59.8.3 also denies its permissions in tenant 1. `TestItemsOnStandaloneBench` fails (503) because the bench is always in tenant scope (R60.10).
+
+**Decision.** The default scaffold is a **tenant-realm package**. It is today's `--storage tenant` shape, and it works unchanged in all three compositions:
+
+| Composition | Request realm | Default package |
+|---|---|---|
+| core alone (open mode) | tenant `core.tenant.id` on every host | page 200; rows in the single store |
+| defender alone | tenant `core.tenant.id` on every host; the owner holds the tenant catalogue (R63.1) | page 200 for a holder of `<key>.items.view` |
+| defender + tenancy | tenant N on a tenant host; tenant 0 on an installation host | page 200 on a tenant host; 404 on an installation host; rows isolated per tenant |
+
+Exact shape of the default (`installation == false`):
+
+- `permissions.go`: `<key>.items.view` and `<key>.items.edit`, both `Available: security.TenantOnly`.
+- Not `Everywhere`, which was considered. An `Everywhere` name enters the installation catalogue and can be granted to an installation operator. Its page would then fail in tenant 0 (`database.Scoped` → `Forbidden` `core.scope.tenant_required`, R47). R24 reserves `Everywhere` for a permission that means something in both realms.
+- Repository: `coredatabase.Scoped(ctx)` and `Tx` (R47); rows carry `database.Owned`. Per-tenant isolation comes from the store, not from the controller.
+- Controller `Index`: after `WorkspacePage`, `scope.From(ctx).Tenant == 0` → `corehttp.NotFoundResponse` (the page does not exist on an installation host; R59.8.3 point 4). Then anonymous → `WorkspaceFailure(ErrUnauthenticated)`, then `<key>.items.view` through the Gate → 403. It contains no `Tenant != 0` check.
+- `module.json`: `storage.scoped: ["<key>_items"]`, summary `"Tenant-owned items."`, and requires `^1` of `security.identity`, `security.permissions`, `workspace.registry`, `workspace.actors` and `tenancy.stores`, `tenancy.tenants`. Core satisfies the two tenancy requirements by default (R38).
+- Migration: `database/migrations/tenant/items.go` (scoped, R48).
+
+**`--installation`** (a boolean flag) generates an **installation-realm package**, for platform-level packages (as tenancy's landlord pages are):
+
+- `permissions.go`: both names `Available: security.InstallationOnly`.
+- Repository: `coredatabase.Installation(ctx)` (R47), replacing `facades.Orm().WithContext(ctx)`; `Transaction(func(tx orm.Query) error)`.
+- Controller `Index`: the same template as the default with the realm test inverted. After `WorkspacePage`, `scope.From(ctx).Tenant != 0` → `NotFoundResponse` (404, not `WorkspaceFailure`). Then anonymous → 401, then the Gate → 403. The `||current.Tenant!=0` clause in the anonymous check is deleted.
+- `module.json`: `storage.installation: ["<key>_items"]`, summary `"Installation-owned items."`, and requires `^1` of the four security and workspace capabilities, without `tenancy.*`.
+- Migration: `database/migrations/items.go` (installation).
+- Generated `README.md` states it in one paragraph. The package serves only applications that serve an installation realm (R63.1: a non-core `tenancy.tenants` provider). With core alone or defender alone, its page answers 404 on every host and its permissions are never granted. That is safe, not an error. No manifest field expresses this: `requires: tenancy.tenants` is satisfied by core (R38), and no new field is added.
+
+**Flags and API (no legacy).**
+
+- CLI: `gorazana new-package <key> [--installation] [--org gorazana] [--dir ./<key>]`. `--storage` is deleted (no alias). Passing it is cobra's unknown-flag error, and nothing is written. Help examples: `new-package notes` and `new-package console --installation`. The usage line in `newpackage.go` reads the same.
+- `scaffold.RenderPackage(name, importPath string, installation bool) (map[string][]byte, error)`. It replaces both `RenderPackage(name, importPath)` and `RenderPackageStorage(name, importPath, storage)`. `RenderPackageStorage` and its "unknown storage mode" error are deleted.
+- `scaffold.Data.Plain` → `Data.Installation`. The overlay directory `plain/` → `installation/`. `cmd/gorazana`'s `packageManifest(key, importPath string, installation bool, files)`.
+- In-application `Render(name, group, modulePath)` (`make:module`) stays the tenant realm, byte-for-byte.
+- `upgrade-package`: no rule. A package generated earlier with the plain default is an installation package and keeps working as one. The v0.9.0 upgrade guide says so in one paragraph, and points to this shape for packages meant for organisations. `docs/getting-started.md` drops `--group`/`--storage` in the same tooling PR.
+
+**`TestItemsOnStandaloneBench` becomes** (`standalone/tests/feature/items_test.go.tmpl`):
+
+- **Default.** One body with no realm conditionals: today's non-plain body, with these corrections.
+  - Imports `contracts/tenancy` and `authz` unconditionally; `facades` is imported once.
+  - `id, single, err := tenants.Single(t.Context())`. The early return (logged, as now) happens when the identity is not `*standins.Bench` or `!single`.
+  - `ctx, release, err := tenants.Enter(ctx, id)`; `tenants.Enter(t.Context(), id+1)` → error.
+  - `service.List(t.Context(), actor)` → `errs.KindOf(err) == errs.Forbidden` (no tenant in scope, R47).
+  - Save twice, then List → one `"Updated"` item. `checker.Allows(ctx, "other.records.delete")` → false.
+  - New: `authz.Allows(scope.WithTenant(ctx, 0), "<key>.items.view")` → `false` (realm, R59.8.3).
+  - `GET http://localhost/<key>` (Accept `text/html`) → **200**, component `<key>/Index`, one item `"Updated"`.
+- **`--installation`.** Same name, own body:
+  - boot, `migrate`, `migrate:scoped`;
+  - anonymous `List` → `domain.ErrForbidden`;
+  - CRUD through `usecases.Items` in `t.Context()` (tenant 0) with an `Allows` that grants exactly the two declared names: Save twice, then List → one `"Updated"` item;
+  - with the stand-in identity: `authz.Allows` in a tenant-`standins.TenantID` context for the stand-in actor and `<key>.items.view` → `false` (realm, R59.8.3);
+  - when `ProviderOf(tenancy.TenantsBinding)` of the application's registry is `"core"` (R63.1), `GET http://localhost/<key>` → **404**. Otherwise the HTTP assertion is skipped with a `t.Log` naming R63.1, because the bench then has an installation host that a fixture must sign in to.
+
+**Golden files and tests.**
+
+- `console/moduletools/scaffold/testdata/inventory.golden.json`: **unchanged**. It hashes the in-application `Render`, which is the tenant realm, and the shared controller template keeps the tenant branch byte-identical. A diff in it is a defect.
+- `cmd/gorazana/testdata/root-help.golden` and `new-help.golden`: unchanged. `new-package`'s own help is not golden; `cli_test` asserts that its flag list is exactly `--dir`, `--installation`, `--org`.
+- `render_schema2_test.go`: rows `"plain"` → `installation: true`, `"tenant"` → `false`; the storage expectations follow. New assertions: the default renders `TenantOnly` twice and no `Tenant != 0` or `Tenant!=0` in any file; `--installation` renders `InstallationOnly` twice and no `coredatabase.Scoped`.
+- `render_runtime_test.go` and `errors_test.go` iterate over `installation` `false`/`true`. The unknown-storage case is deleted.
+- `newpackage_manifest_test.go`: the default (no flag) → `storage.scoped`, the requirements listed above; `--installation` → `storage.installation`, no `tenancy.*`; `--storage tenant` → error, directory not created.
+- `.github/scripts`: `verify-real-packages.sh` drops `--storage tenant`. `verify-independent-packages.py` generates `invoices` with `--installation` and `projects` with no flag, and keeps the mixed-bench run. `verify-windows.ps1` iterates over no flag and `--installation`. Both packages' `testbench test` pass on core alone, and on the bench with defender and tenancy added.
+- Archtest/grep: no file under `console/moduletools/scaffold` or `cmd/gorazana` names `RenderPackageStorage`, `.Plain` or `--storage` of `new-package`.
+
+### R64.2 `Accounts` fixture: `Redeem` takes the realm and returns the refusal; `Session` is added (ratifies the candidate; amends R62.2)
+
+**Decision.** The candidate's departures from R62.2's fixture text are **ratified**, with one tightening:
+
+```go
+type AccountsFixture interface {
+	Accounts() security.Accounts
+	Permissions() security.Permissions
+	Catalogue() security.Catalogue
+	Invites() bool
+	// Redeem presents link on the host of tenant's realm (0: the installation
+	// realm) through the provider's own accept or reset flow, with password as
+	// the person's own choice. nil: the flow completed. A refusal of the link
+	// (used, replaced, revoked, expired, unknown, or issued in another realm)
+	// is returned as an error of kind errs.NotFound. Any other failure (the
+	// fixture's own set-up, an unexpected status) fails t and is not
+	// returned. Not called when Invites() is false.
+	Redeem(t *testing.T, tenant scope.TenantID, link security.Link, password string) error
+	// Session opens a session for the active account id of tenant's realm in
+	// any way the provider supports, and returns a check that authenticates
+	// it with the provider's Identity, uncached, each time it is called:
+	// nil while the session is valid, errs.Unauthenticated once it has ended.
+	Session(t *testing.T, tenant scope.TenantID, id scope.ActorID) (check func() error)
+}
+```
+
+Why each departure is right:
+1. **`tenant`.** Realm isolation ("a link issued in tenant A is neither listed nor redeemable in tenant B or in installation scope") needs the realm the link is presented in. A `Link` carries no realm, and its URL is the provider's. The suite passes the issuing realm for the positive cases and another realm for the isolation case.
+2. **`error`.** The refusal cases (old URL after renewal, revoked, replaced reset link, foreign realm) must observe a refusal without the fixture failing the test.
+3. **`Session`.** R62.2 named "the `Identity` fixture", but the `Accounts` suite receives only an `AccountsFixture`, and `IdentityFixture.SignIn` creates its own account. It cannot open a session for an account the `Accounts` suite redeemed.
+
+**Tightening.** The suite's `refused` helper asserts `errs.KindOf(err) == errs.NotFound`, not merely `err != nil`. A fixture that fails for an unrelated reason (wrong host, missing route) then cannot pass a refusal case. The fake and fakeauth already return `NotFound` (`fake.link.invalid`, `fakeauth.link.invalid`). Defender's fixture maps the response its `/invitation/{token}` and `/reset-password/{token}` flows give for an unusable token to `errs.NotFound`, and fails `t` on any other unexpected status. An empty `password` stays `Invalid`, and the suite never sends one.
+
+Tests (core `contracts/security/contracttest`, run by the fake with and without invitations, and by fakeauth; defender runs the same suite):
+- `refused` checks the kind.
+- The reset case keeps `Session`'s `check()` → nil before and `Unauthenticated` after.
+- The fake's and fakeauth's own tests: `Redeem` of a used, replaced, revoked and foreign-realm link each → `NotFound`, nothing written (`Writes` unchanged).
+
+### R64.3 R62 owner follow-ups: the setup wizard names the operator; no `Service` creator; several owners; `PendingLink.Mailed` (amends R43, R59.8.2, R62.1–R62.4, R62.7)
+
+Four points found while tenancy's draft (gorazana/tenancy#5) and the core candidate (#185 line) implemented R62. Everything not named stays as R62 and R64.1–R64.2 say.
+
+#### §1 The setup wizard and `starter:init` pass `--operator-email`, never the owner flags (core, tooling lane, v0.9.0)
+
+**Problem.** `console/moduletools/setup/plan.go` (`BuildPlan`) and `console/starter_init.go` (single mode) run `tenant:create … --owner-email=<administrator email>`. The value is the wizard's first administrator: `AUTH_SEED_*`, created by the identity provider's `db:seed` as the installation operator. That was R59.8.2 point 3's meaning. Under R62.3 `--owner-email` names the **tenant owner to invite**, and in multi mode it needs `--owner-name` ("give both or neither"), so the wizard's multi-mode step now fails, and in single mode it would invite instead of giving membership.
+
+**Decision.** The wizard and `starter:init` name the operator with `--operator-email` and never pass `--owner-name` or `--owner-email`, in either mode:
+
+| Caller | Mode | `tenant:create` arguments (exact, in this order) |
+|---|---|---|
+| wizard (`BuildPlan`, when `a.Tenant`) | multi | `--name=<TenantName>` `--slug=<Slugify(TenantName)>` `--domain=<lower(TenantDomain)>` `--operator-email=<AdminEmail>` |
+| wizard | single | the same four |
+| `starter:init` (options path) | single | `--name=<organisation-name>` `--slug=<Slugify(organisation-name)>` `--domain=<lower(organisation-domain)>` `--operator-email=<organisation-operator-email>` |
+
+Why no owner flags:
+- The wizard captures every command's output in `storage/logs/starter-init.log` (`System.Run` → `log`). When the invitation is not mailed, `tenant:create` prints the link (R62.3), so the link would be written to a log file, which R62.1 forbids.
+- The wizard never asks for the owner. Its administrator is an installation account; the tenant owner is an account of the tenant realm. Inviting the administrator's address as owner would be a guess.
+- The operator invites the owner from the tenant's People tab (R62.4), where the link is shown once in the browser.
+
+Exact changes (no alias, no legacy):
+- `BuildPlan`: the `tenant:create` step passes `--operator-email=`+`a.AdminEmail` instead of `--owner-email=`. The `ActionForgetSeed` placement is unchanged.
+- `EnvValues` (single mode) no longer writes `TENANT_DEFAULT_OWNER_EMAIL`, and the wizard's default for `AdminEmail` no longer falls back to it (`wizard.go`: `get("AUTH_SEED_EMAIL", "")`). That key restricts `--owner-email` in single mode (R62.3), and the wizard does not know the owner. A value already in `.env` is left as it is.
+- `starter:init`: the flag `--organisation-owner-email` is renamed `--organisation-operator-email` (usage "email of the first administrator, the installation operator (single mode)"). The old name is cobra's unknown-flag error, nothing written. The single-mode error reads "single mode requires --organisation-name, --organisation-domain and --organisation-operator-email". The single-mode `.env` values are `TENANT_ORGANISATION_MODE`, `TENANT_DEFAULT_NAME`, `TENANT_DEFAULT_HOST` and `AUTH_SEED_EMAIL`, without `TENANT_DEFAULT_OWNER_EMAIL`.
+- Both print one next step after a run that created the tenant: "Invite the owner of <tenant name> from its People tab, signed in as <operator email>." (wizard text key `app.owner.next`; `starter:init` prints it in single mode).
+- Precondition unchanged: `--operator-email` needs `security.accounts` bound and an active installation account with that address (R59.8.1, R62.3), as the old `--owner-email` did. The wizard always seeds an administrator, so it already assumes an identity provider.
+- Changelog (core v0.9.0, Breaking): `starter:init --organisation-owner-email` is now `--organisation-operator-email`; the wizard no longer writes `TENANT_DEFAULT_OWNER_EMAIL` and no longer names a tenant owner.
+
+Tenancy changes nothing for §1; its draft's `tenant:create` flags already match R62.3.
+
+Tests (core):
+- `setup` plan tests: with `Tenant` in multi and in single mode, the `tenant:create` command's `Args` equal the four arguments above exactly; no argument starts with `--owner-`. `EnvValues` in single mode has no `TENANT_DEFAULT_OWNER_EMAIL` key.
+- `starter_init` tests: single mode with `--organisation-operator-email` runs `tenant:create` with `--operator-email=<value>` and no `--owner-` argument; `--organisation-owner-email` → unknown-flag error, no file written; a missing operator email → the error above.
+- Grep (core archtest or `setup` test): no non-test file under `console/` contains `--owner-email` or `--owner-name`.
+- The setup e2e with tenancy and defender: after apply, the administrator is an operator member of the tenant, `Pending(LinkInvitation)` in the tenant is empty, and `storage/logs/starter-init.log` contains neither `/invitation/` nor `/reset-password/`.
+
+#### §2 A `Service` actor creates no tenant and no invitation (amends R62.1, R62.3, R62.7; confirms R59.8.2)
+
+**Decision.** R59.8.2 stands: only `User` and `System` create tenants, and `Administration.Create` returns `domain.ErrForbidden` for `Support`, `Service` and `Anonymous` before any write, whatever their grants. No permission lets a `Service` actor create a tenant or an invitation; that would need its own ruling (licence, tier and host claims by a credential). R62.1's exception for "an invitation created through tenancy's API" is removed (text amended above), and so is R62.3's "without `link` for `Service`".
+
+- Tenancy: the API's create answers a `Service` bearer `403` (`domain.ErrForbidden`), nothing written, no `Accounts` call, no `owner_invitation` in the body. The `person` parameter of `ownerInvitation` and its `person(ctx)` check are deleted: only a person reaches it, and the `link` is always included for `mailed` and `link`.
+- The people tab's owner actions refuse a `Service` actor with `403` before any port call (R62.4 unchanged). Defender's `access.link.people_only` refusal is unchanged.
+
+Tests (tenancy): API `POST` create with a `Service` bearer holding `tenancy.tenants.create` and `tenancy.owners.manage`, with and without owner fields → `403`, no tenant row, fakeauth's `Writes` unchanged, no `owner_invitation` key; a `User` actor → `owner_invitation.link` present for `mailed` and `link`. The use-case table of R59.8.2 (`Service` → `ErrForbidden`) stays.
+
+#### §3 A tenant may have several owners (amends R43; core fakeauth)
+
+**Decision.** Owner standing is not unique. Every provider allows any number of accounts with owner standing in a tenant (defender already does: the owner role is a membership). `Invite(Owner: true)` answers `errs.Conflict` **only** when the address already has an account in the realm in scope (any status), and then writes nothing and changes nothing. Another owner existing is never a refusal. The tenancy People tab offers "Invite owner" whether or not an owner exists. R62.4's "a lone owner is never locked out" covers the one-owner case.
+
+Core fakeauth (the only implementation with the one-owner limit):
+- `owners map[uint]security.Account` becomes a set of owner principals (`owners map[principal]bool`); owner accounts are kept with the tenant's other accounts (`members`).
+- The first owner invited in a tenant keeps ID `OwnerID` (existing fixtures rely on it); every later owner takes the next ID of the shared counter (101 upward), as other accounts do.
+- The code `fakeauth.owner_exists` is deleted; an address already used in the realm keeps `fakeauth.email_taken`. The type comment "a tenant has at most one account, its owner" is replaced by "a tenant's accounts are its owners and the accounts invited with a grant". `withOwner` and `put` read the set.
+
+Contract test (`contracts/security/contracttest.Accounts`, new case "a tenant has several owners", skipped when `Invites()` is false; run by the fake, fakeauth and defender):
+1. In `TenantA`, `Invite(Owner: true)` for `first@…` and then for `second@…` → both succeed, with different `Link.Account`.
+2. `Pending(LinkInvitation)` lists both, each with `Owner == true`.
+3. `Redeem` both links → nil; `Find(first, second)` → both `Active` and `Owner`.
+4. `Invite(Owner: true)` with `first@…` in upper case → `errs.Conflict`; `Writes` unchanged; `Find(first)` unchanged.
+
+fakeauth's own test (`security_test.go`): the second owner invitation succeeds; the `Conflict` expectation moves to an address already used. Tenancy: creating a tenant whose owner address already has an account in it → `not_sent` with the provider's `Conflict` code (R62.3 table unchanged).
+
+#### §4 `PendingLink` carries `Mailed` (amends R62.2, R62.4, R62.7)
+
+**Decision.** R62's summary and R62.4 show "whether it was emailed" for a pending link, so the port carries it:
+
+```go
+type PendingLink struct {
+	Account  scope.ActorID
+	Name     string
+	Email    string
+	Owner    bool
+	Purpose  LinkPurpose
+	IssuedAt time.Time
+	Expires  time.Time
+	Mailed   bool // the issuing call handed this link to a delivering mailer
+}
+```
+
+- `Mailed` is the `Link.Mailed` that the issuing call (`Invite`, `Link`, or the self-service reset) returned for that same link. It is recorded when the link is issued and never changed afterwards; a later delivery failure does not change it. A renewed link lists the renewal's value.
+- Defender stores it with the token. New migrations: `20261208000400_add_access_account_tokens_mailed` (installation, `account_tokens`) and scoped `20261208000500_add_member_account_tokens_mailed` (tenant, `member_account_tokens`). Each adds `mailed boolean not null default false`, then sets `mailed = true` on every existing row: before v0.9.0 a token was only issued to be mailed (R59.7.5). `Pending` fills `Mailed` from the column. Rollback drops the column.
+- The core fake: `Store.SetMailReady(ready bool)` (default `false`). While it is `true`, `Invite` and `Link` return `Mailed: true` and record it. fakeauth always issues `Mailed: false` (it has no mailer) and lists it as such.
+- Shown: tenancy's People tab rows carry `mailed`; defender's users page shows "Emailed" or "Not emailed" for each pending invitation and reset link. Neither is a secret, so audits and props may carry it (R62.5 already records `mailed`).
+- Adding the field breaks no caller. The `contracts/security` API snapshot gains `PendingLink.Mailed`. No `upgrade-package` rule.
+
+Tests:
+- `contracttest.Accounts`: every `PendingLink` the existing cases list has `Mailed` equal to the `Mailed` of the `Link` that issued it (after a renewal, the renewal's).
+- The fake's own test: `SetMailReady(true)` → `Invite` gives `Mailed: true` and `Pending` lists `true`; then `SetMailReady(false)` and `Link` (renew) → `Pending` lists `false`.
+- Defender: `Pending` reports `Mailed` as `MailReady` was at issue (both values); the migration test: a token row that existed before the migration reads `mailed = true`, a new row without mail `false`; the users page shows both labels.
+- Tenancy: the People tab props carry `mailed` for each pending owner link, with no URL (R62.7 unchanged).
