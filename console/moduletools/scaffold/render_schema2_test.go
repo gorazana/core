@@ -22,7 +22,7 @@ import (
 func TestRenderStagesDeclaredSchema2ManifestWithItsDescriptor(t *testing.T) {
 	for _, test := range []struct {
 		name, group, root, wantPackage string
-		installation, standalone        bool
+		installation, standalone       bool
 	}{
 		{"inventory", "stock", "example.test/app", "example.test/app/modules/stock/inventory", false, false},
 		{"inventory", "", "example.test/app", "example.test/app/modules/inventory", false, false},
