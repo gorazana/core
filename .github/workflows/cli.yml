@@ -245,7 +245,7 @@ jobs:
           go build -o "$RUNNER_TEMP/gorazana" ./cmd/gorazana
           "$RUNNER_TEMP/gorazana" new "$RUNNER_TEMP/cli-native" --core "$GITHUB_WORKSPACE" -n
           cd "$RUNNER_TEMP/cli-native"
-          "$RUNNER_TEMP/gorazana" add github.com/gorazana/native@v0.4.1-0.20261209020113-8243e003927e -n
+          "$RUNNER_TEMP/gorazana" add github.com/gorazana/native@v0.4.1-0.20261209022720-4e0e4e9e4579 -n
           "$RUNNER_TEMP/gorazana" build native --os linux --mode local -n
           test -s dist/native/linux/local/SHA256SUMS
           cd dist/native/linux/local
