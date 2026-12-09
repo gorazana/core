@@ -84,7 +84,7 @@ func TestUseNormalizesOnlyLocalCorePlaceholder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := requiredVersion(after, "github.com/gorazana/core"); got != "v0.9.0" {
+	if got := requiredVersion(after, "github.com/gorazana/core"); got != "v0.9.1" {
 		t.Fatalf("local placeholder did not normalize to selected Core source: %s", got)
 	}
 	if replacementIdentity(after)["github.com/gorazana/core@"] != checkout+"@" {

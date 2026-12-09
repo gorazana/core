@@ -1,5 +1,5 @@
 {
-  "core": "v0.9.0",
+  "core": "v0.9.1",
   "packages": [
     "github.com/gorazana/defender@v0.5.1-0.20261209024137-19b73f7ad8c1",
     "github.com/gorazana/tenancy@v0.5.1-0.20261209025004-ab0e3b316a4b"

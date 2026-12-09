@@ -14,8 +14,8 @@ func TestRegistryFinalCoreCompatibilityUsesPackageSemver(t *testing.T) {
 		ok         bool
 	}{
 		{"^0.9", true}, {"^0.8", false}, {"^1", false},
-		{"~0.9", true}, {"~0.8", false}, {"=0.8.1", false}, {"=0.9.0", true},
-		{">=0.9.0 <0.10", true}, {">=0.9.1 <0.10", false}, {">=0.7 <0.10", true},
+		{"~0.9", true}, {"~0.8", false}, {"=0.9.0", false}, {"=0.9.1", true},
+		{">=0.9.1 <0.10", true}, {">=0.9.2 <0.10", false}, {">=0.7 <0.10", true},
 		{">=v0.9.0+build.1 <0.10", true}, {"^0.8 || ^0.9", true},
 		{"^0", true}, {"^0.0", false}, {"~0", true},
 		{">=0.9.0-rc.1 <0.10", true}, {"<999999999999999999999999999999", true},
