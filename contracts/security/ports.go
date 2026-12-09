@@ -107,7 +107,9 @@ type Link struct {
 	Mailed  bool      // the provider handed it to a delivering mailer
 }
 
-// PendingLink is an unused, unexpired link, without its secret.
+// PendingLink is an unused, unexpired link, without its secret. Mailed is
+// the Link.Mailed its issuing call returned, recorded at issue and never
+// changed afterwards (ADR-23 R64.3 §4).
 type PendingLink struct {
 	Account  scope.ActorID
 	Name     string
@@ -116,6 +118,7 @@ type PendingLink struct {
 	Purpose  LinkPurpose
 	IssuedAt time.Time
 	Expires  time.Time
+	Mailed   bool // the issuing call handed this link to a delivering mailer
 }
 
 // LinkRequest names one account's link of one purpose in the realm in scope.

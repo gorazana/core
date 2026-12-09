@@ -121,16 +121,99 @@ func (f accountsFixture) Session(_ *testing.T, tenant scope.TenantID, id scope.A
 }
 
 func TestAccountsContract(t *testing.T) {
-	for _, invites := range []bool{true, false} {
-		t.Run("invites="+strconv.FormatBool(invites), func(t *testing.T) {
+	for _, tc := range []struct{ invites, mailed bool }{{true, false}, {true, true}, {false, false}} {
+		t.Run("invites="+strconv.FormatBool(tc.invites)+"/mailed="+strconv.FormatBool(tc.mailed), func(t *testing.T) {
 			contracttest.Accounts(t, func(*testing.T) contracttest.AccountsFixture {
 				store := fake.NewStore()
-				if !invites {
+				if !tc.invites {
 					store.DisableInvitations()
 				}
-				return accountsFixture{store: store, invites: invites}
+				store.SetMailReady(tc.mailed)
+				return accountsFixture{store: store, invites: tc.invites}
 			})
 		})
+	}
+}
+
+// ADR-23 R64.3 §4: Pending lists the Mailed of the issuing call.
+func TestPendingListsMailedAsIssued(t *testing.T) {
+	store := fake.NewStore()
+	accounts := fake.NewAccounts(store)
+	ctx := scope.WithTenant(t.Context(), 1)
+	store.SetMailReady(true)
+	link, err := accounts.Invite(ctx, security.Invitation{Name: "Ada", Email: "ada@example.test"})
+	if err != nil || !link.Mailed {
+		t.Fatalf("Invite while mail is ready = %+v, %v", link, err)
+	}
+	if pending, err := accounts.Pending(ctx, security.LinkInvitation); err != nil || len(pending) != 1 || !pending[0].Mailed {
+		t.Fatalf("Pending = %+v, %v; want Mailed", pending, err)
+	}
+	store.SetMailReady(false)
+	renewed, err := accounts.Link(ctx, security.LinkRequest{Account: link.Account, Purpose: security.LinkInvitation})
+	if err != nil || renewed.Mailed {
+		t.Fatalf("renewal without mail = %+v, %v", renewed, err)
+	}
+	if pending, err := accounts.Pending(ctx, security.LinkInvitation); err != nil || len(pending) != 1 || pending[0].Mailed {
+		t.Fatalf("Pending after the renewal = %+v, %v; want not Mailed", pending, err)
+	}
+}
+
+// ADR-23 R64.2: every refused link is errs.NotFound and writes nothing.
+func TestRedeemRefusalsAreNotFoundAndWriteNothing(t *testing.T) {
+	store := fake.NewStore()
+	accounts := fake.NewAccounts(store)
+	ctx := scope.WithTenant(t.Context(), 1)
+	used, err := accounts.Invite(ctx, security.Invitation{Name: "Used", Email: "used@example.test"})
+	if err != nil || store.Redeem(1, used.URL, "own-choice") != nil {
+		t.Fatalf("set-up: %v", err)
+	}
+	replaced, _ := accounts.Invite(ctx, security.Invitation{Name: "Replaced", Email: "replaced@example.test"})
+	if _, err := accounts.Link(ctx, security.LinkRequest{Account: replaced.Account, Purpose: security.LinkInvitation}); err != nil {
+		t.Fatal(err)
+	}
+	revoked, _ := accounts.Invite(ctx, security.Invitation{Name: "Revoked", Email: "revoked@example.test"})
+	if _, err := accounts.Link(ctx, security.LinkRequest{Account: revoked.Account, Purpose: security.LinkInvitation, Revoke: true}); err != nil {
+		t.Fatal(err)
+	}
+	foreign, _ := accounts.Invite(ctx, security.Invitation{Name: "Foreign", Email: "foreign@example.test"})
+	for name, tc := range map[string]struct {
+		tenant scope.TenantID
+		link   security.Link
+	}{"used": {1, used}, "replaced": {1, replaced}, "revoked": {1, revoked}, "foreign realm": {2, foreign}, "installation": {0, foreign}} {
+		writes := store.Writes()
+		if err := store.Redeem(tc.tenant, tc.link.URL, "own-choice"); errs.KindOf(err) != errs.NotFound {
+			t.Fatalf("%s link = %v; want errs.NotFound", name, err)
+		}
+		if store.Writes() != writes {
+			t.Fatalf("a refused %s link wrote", name)
+		}
+	}
+}
+
+// ADR-23 R62.1, R64.3 §2: a Service actor obtains no link.
+func TestServiceActorObtainsNoLink(t *testing.T) {
+	store := fake.NewStore()
+	accounts := fake.NewAccounts(store)
+	person := scope.WithTenant(t.Context(), 1)
+	invited, err := accounts.Invite(person, security.Invitation{Name: "Ada", Email: "ada@example.test"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	service := scope.With(t.Context(), scope.Scope{Tenant: 1, Actor: scope.Actor{ID: 7, Kind: scope.Service}})
+	writes := store.Writes()
+	for _, owner := range []bool{false, true} {
+		if _, err := accounts.Invite(service, security.Invitation{Name: "Bot", Email: "bot@example.test", Owner: owner}); errs.KindOf(err) != errs.Forbidden {
+			t.Fatalf("Service Invite(owner %v) = %v; want errs.Forbidden", owner, err)
+		}
+	}
+	if _, err := accounts.Link(service, security.LinkRequest{Account: invited.Account, Purpose: security.LinkInvitation}); errs.KindOf(err) != errs.Forbidden {
+		t.Fatalf("Service Link = %v; want errs.Forbidden", err)
+	}
+	if store.Writes() != writes {
+		t.Fatal("a refused Service call wrote")
+	}
+	if _, found, _ := accounts.ByEmail(person, "bot@example.test"); found {
+		t.Fatal("a refused Service invitation wrote an account")
 	}
 }
 

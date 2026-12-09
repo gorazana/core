@@ -31,6 +31,7 @@ type Store struct {
 	nextID   scope.ActorID
 	failure  error
 	inviting bool
+	mailing  bool // SetMailReady: links issued now are reported mailed
 	writes   int
 	declared map[string]bool // names an installed module declares (R63.2)
 	now      func() time.Time
@@ -44,6 +45,7 @@ type link struct {
 	issuedAt time.Time
 	expires  time.Time
 	used     bool
+	mailed   bool
 }
 
 type session struct {
@@ -115,6 +117,15 @@ func (s *Store) DisableInvitations() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.inviting = false
+}
+
+// SetMailReady makes every link Invite and Link issue from now on report
+// Mailed: true (ready) or false (the default), and records it with the link
+// for Pending (ADR-23 R64.3 §4). It changes no link already issued.
+func (s *Store) SetMailReady(ready bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.mailing = ready
 }
 
 // Declare records names as declared by a module installed in the

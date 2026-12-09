@@ -40,14 +40,15 @@ type entry struct{ owner, label string }
 
 // Fixture implements the four security ports without database tables, HTTP
 // login, password hashing or mail. Installation accounts are the landlord
-// accounts; a tenant has at most one account, its owner (invited with
-// security.Invitation.Owner), who holds every permission of the tenant's
-// catalogue. Construct it with New.
+// accounts; a tenant's accounts are its owners (invited with
+// security.Invitation.Owner, any number of them), who hold every permission
+// of the tenant's catalogue, and the accounts invited with a grant.
+// Construct it with New.
 type Fixture struct {
 	mu        sync.RWMutex
 	app       foundation.Application
 	landlords map[uint]security.Account
-	owners    map[uint]security.Account
+	owners    map[principal]bool
 	members   map[principal]security.Account
 	nextID    uint
 	versions  map[principal]uint
@@ -77,7 +78,7 @@ func (f *Fixture) Accounts() Accounts { return Accounts{fixture: f} }
 // New creates two active synthetic landlord accounts, IDs 41 and 42, with no
 // permission grants. No tenant owner exists until one is invited.
 func New() *Fixture {
-	f := &Fixture{landlords: map[uint]security.Account{}, owners: map[uint]security.Account{},
+	f := &Fixture{landlords: map[uint]security.Account{}, owners: map[principal]bool{},
 		members: map[principal]security.Account{}, nextID: 100, versions: map[principal]uint{}, grants: map[principal]map[string]bool{}, catalogue: map[uint]map[string]entry{},
 		invited: map[principal]bool{}, issues: map[issueKey][]time.Time{}, declared: map[string]bool{}}
 	f.PutLandlord(security.Account{ID: kernelscope.ActorID(OperatorID), Name: "Synthetic operator", Email: OperatorEmail, Active: true})
@@ -180,7 +181,7 @@ func (f *Fixture) allows(current kernelscope.Scope, permission string) bool {
 	if !f.active(actor) {
 		return false
 	}
-	if owner, ok := f.owners[actor.tenant]; ok && actor.tenant != 0 && uint(owner.ID) == actor.id {
+	if actor.tenant != 0 && f.owners[actor] {
 		_, declared := f.catalogue[actor.tenant][permission]
 		return declared
 	}
@@ -326,10 +327,14 @@ func (a Accounts) ByEmail(ctx context.Context, email string) (security.Account, 
 	return security.Account{}, false, nil
 }
 
-// Invite creates the owner of the tenant in ctx (ID OwnerID), or an account
+// Invite creates an owner of the tenant in ctx (the tenant's first owner
+// takes ID OwnerID, every later one the next shared ID), or an account
 // holding exactly its Grant (IDs from 101) in any realm, and records its
 // first invitation link. The account is inactive, and holds nothing, until
-// the link is redeemed (Redeem) or Accept.
+// the link is redeemed (Redeem) or Accept. An address already used in the
+// realm is errs.Conflict fakeauth.email_taken; another owner never is
+// (ADR-23 R64.3 §3). A Service actor obtains no link: errs.Forbidden
+// fakeauth.link.people_only (ADR-23 R62.1, R64.3 §2). No link is mailed.
 func (a Accounts) Invite(ctx context.Context, inv security.Invitation) (security.Link, error) {
 	f := a.fixture
 	if err := contextError(ctx); err != nil {
@@ -347,6 +352,9 @@ func (a Accounts) Invite(ctx context.Context, inv security.Invitation) (security
 	if inv.Owner && len(inv.Grant) != 0 {
 		return security.Link{}, errs.New(errs.Invalid, "fakeauth.invalid_invitation", "").With(errs.Field{Path: "grant", Code: "fakeauth.owner_grant"})
 	}
+	if err := peopleOnly(ctx); err != nil {
+		return security.Link{}, err
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	for _, p := range inv.Grant {
@@ -359,22 +367,18 @@ func (a Accounts) Invite(ctx context.Context, inv security.Invitation) (security
 			return security.Link{}, errs.New(errs.Conflict, "fakeauth.email_taken", "")
 		}
 	}
-	if inv.Owner {
-		if _, exists := f.owners[realm]; exists {
-			return security.Link{}, errs.New(errs.Conflict, "fakeauth.owner_exists", "")
-		}
-		f.owners[realm] = security.Account{ID: kernelscope.ActorID(OwnerID), Name: name, Email: email}
-		who := principal{realm, OwnerID}
-		f.versions[who]++
-		f.invited[who] = true
-		f.writes++
-		return f.issue(who, security.LinkInvitation)
+	id := OwnerID
+	if _, taken := f.members[principal{realm, OwnerID}]; !inv.Owner || taken {
+		f.nextID++
+		id = f.nextID
 	}
-	f.nextID++
-	account := security.Account{ID: kernelscope.ActorID(f.nextID), Name: name, Email: email}
-	who := principal{realm, f.nextID}
+	account := security.Account{ID: kernelscope.ActorID(id), Name: name, Email: email}
+	who := principal{realm, id}
+	if inv.Owner {
+		f.owners[who] = true
+	}
 	if realm == 0 {
-		f.landlords[f.nextID] = account
+		f.landlords[id] = account
 	} else {
 		f.members[who] = account
 	}
@@ -392,21 +396,17 @@ func (a Accounts) Invite(ctx context.Context, inv security.Invitation) (security
 
 // withOwner fills Account.Owner. The caller holds the lock.
 func (f *Fixture) withOwner(realm uint, account security.Account) security.Account {
-	owner, ok := f.owners[realm]
-	account.Owner = realm != 0 && ok && owner.ID == account.ID
+	account.Owner = realm != 0 && f.owners[principal{realm, uint(account.ID)}]
 	return account
 }
 
 // put stores account for who. The caller holds the lock.
 func (f *Fixture) put(who principal, account security.Account) {
-	switch {
-	case who.tenant == 0:
+	if who.tenant == 0 {
 		f.landlords[who.id] = account
-	case uint(f.owners[who.tenant].ID) == who.id:
-		f.owners[who.tenant] = account
-	default:
-		f.members[who] = account
+		return
 	}
+	f.members[who] = account
 }
 
 // Accept completes the invitation of id in ctx's realm: the account becomes
@@ -496,9 +496,6 @@ func (f *Fixture) accounts(realm uint) []security.Account {
 		return out
 	}
 	var out []security.Account
-	if owner, ok := f.owners[realm]; ok {
-		out = append(out, owner)
-	}
 	for who, account := range f.members {
 		if who.tenant == realm {
 			out = append(out, account)
@@ -512,9 +509,6 @@ func (f *Fixture) account(who principal) (security.Account, bool) {
 	if who.tenant == 0 {
 		account, ok := f.landlords[who.id]
 		return account, ok
-	}
-	if owner, ok := f.owners[who.tenant]; ok && uint(owner.ID) == who.id {
-		return owner, true
 	}
 	account, ok := f.members[who]
 	return account, ok

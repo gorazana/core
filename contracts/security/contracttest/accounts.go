@@ -21,15 +21,18 @@ type AccountsFixture interface {
 	// only checks that every Invitation and Link is errs.Unsupported and
 	// Pending is empty.
 	Invites() bool
-	// Redeem completes link through the provider's own accept or reset flow
-	// (defender: /invitation/{token} or /reset-password/{token}) presented on
-	// the host of tenant's realm, with password as the person's own choice.
-	// It returns the provider's refusal of a used, replaced, revoked, expired
-	// or foreign link (ADR-23 R62.2). Not called when Invites() is false.
+	// Redeem presents link on the host of tenant's realm (0: the installation
+	// realm) through the provider's own accept or reset flow, with password as
+	// the person's own choice. nil: the flow completed. A refusal of the link
+	// (used, replaced, revoked, expired, unknown, or issued in another realm)
+	// is returned as an error of kind errs.NotFound. Any other failure (the
+	// fixture's own set-up, an unexpected status) fails t and is not
+	// returned. Not called when Invites() is false (ADR-23 R64.2).
 	Redeem(t *testing.T, tenant scope.TenantID, link security.Link, password string) error
-	// Session opens a session for the active account id of tenant's realm
-	// and returns a check that authenticates it with the provider's Identity
-	// at the time it is called.
+	// Session opens a session for the active account id of tenant's realm in
+	// any way the provider supports, and returns a check that authenticates
+	// it with the provider's Identity, uncached, each time it is called:
+	// nil while the session is valid, errs.Unauthenticated once it has ended.
 	Session(t *testing.T, tenant scope.TenantID, id scope.ActorID) (check func() error)
 }
 
@@ -44,12 +47,33 @@ func redeem(t *testing.T, f AccountsFixture, tenant scope.TenantID, link securit
 	}
 }
 
-// refused checks that link no longer completes in tenant's realm.
+// refused checks that link no longer completes in tenant's realm: the
+// provider refuses it as errs.NotFound (ADR-23 R64.2), so a fixture failing
+// for an unrelated reason cannot pass a refusal case.
 func refused(t *testing.T, f AccountsFixture, tenant scope.TenantID, link security.Link) {
 	t.Helper()
-	if err := f.Redeem(t, tenant, link, password); err == nil {
+	err := f.Redeem(t, tenant, link, password)
+	if err == nil {
 		t.Fatalf("a %s link of account %d was redeemed in realm %d; want refused", link.Purpose, link.Account, tenant)
 	}
+	if errs.KindOf(err) != errs.NotFound {
+		t.Fatalf("a %s link of account %d in realm %d was refused with %v (kind %v); want errs.NotFound", link.Purpose, link.Account, tenant, err, errs.KindOf(err))
+	}
+}
+
+// listedAs checks that Pending(purpose) lists link's account with the
+// Mailed of the call that issued link (ADR-23 R64.3 §4).
+func listedAs(t *testing.T, f AccountsFixture, tenant scope.TenantID, link security.Link) {
+	t.Helper()
+	for _, pending := range pendingOf(t, f, tenant, link.Purpose) {
+		if pending.Account == link.Account {
+			if pending.Mailed != link.Mailed || !pending.Expires.Equal(link.Expires) {
+				t.Fatalf("Pending(%s) lists account %d with Mailed %v, expires %v; the issuing call returned %v, %v", link.Purpose, link.Account, pending.Mailed, pending.Expires, link.Mailed, link.Expires)
+			}
+			return
+		}
+	}
+	t.Fatalf("Pending(%s) does not list account %d", link.Purpose, link.Account)
 }
 
 // invite invites inv in tenant's realm or fails the test.
@@ -180,7 +204,7 @@ func Accounts(t *testing.T, newFixture func(t *testing.T) AccountsFixture) {
 					}
 				}
 				if pending.Account == link.Account {
-					listed = pending.Email == email && pending.Owner == owner && pending.Purpose == security.LinkInvitation && pending.Expires.Equal(link.Expires)
+					listed = pending.Email == email && pending.Owner == owner && pending.Purpose == security.LinkInvitation && pending.Expires.Equal(link.Expires) && pending.Mailed == link.Mailed
 				}
 			}
 			if !listed {
@@ -196,6 +220,7 @@ func Accounts(t *testing.T, newFixture func(t *testing.T) AccountsFixture) {
 		if renewed.URL == "" || renewed.URL == old.URL || renewed.Account != old.Account {
 			t.Fatal("the new invitation link is empty, for another account or the same URL")
 		}
+		listedAs(t, f, TenantA, renewed)
 		refused(t, f, TenantA, old)
 		redeem(t, f, TenantA, renewed)
 		if accounts, err := f.Accounts().Find(ctx, old.Account); err != nil || !accounts[old.Account].Active {
@@ -240,6 +265,7 @@ func Accounts(t *testing.T, newFixture func(t *testing.T) AccountsFixture) {
 		if pending := pendingOf(t, f, TenantA, security.LinkReset); len(pending) != 1 || pending[0].Account != id {
 			t.Fatalf("Pending(reset) = %+v; want the one newest link", pending)
 		}
+		listedAs(t, f, TenantA, second)
 		refused(t, f, TenantA, first)
 		redeem(t, f, TenantA, second)
 		wantKind(t, check(), errs.Unauthenticated)
@@ -289,6 +315,43 @@ func Accounts(t *testing.T, newFixture func(t *testing.T) AccountsFixture) {
 		operator := active(t, f, 0, security.Invitation{Name: "Operator", Email: "operator@example.test"})
 		if accounts, err := f.Accounts().Find(scope.WithTenant(t.Context(), 0), operator); err != nil || accounts[operator].Owner {
 			t.Fatalf("installation account = %+v, %v; want no owner standing", accounts, err)
+		}
+	})
+	t.Run("a tenant has several owners", func(t *testing.T) {
+		f := newFixture(t)
+		ctx := scope.WithTenant(t.Context(), TenantA)
+		first := invite(t, f, TenantA, security.Invitation{Name: "First", Email: "first@example.test", Owner: true})
+		second := invite(t, f, TenantA, security.Invitation{Name: "Second", Email: "second@example.test", Owner: true})
+		if first.Account == second.Account {
+			t.Fatalf("two owner invitations share account %d", first.Account)
+		}
+		for _, link := range []security.Link{first, second} {
+			listedAs(t, f, TenantA, link)
+		}
+		for _, p := range pendingOf(t, f, TenantA, security.LinkInvitation) {
+			if (p.Account == first.Account || p.Account == second.Account) && !p.Owner {
+				t.Fatalf("Pending lists owner invitation %d without owner standing: %+v", p.Account, p)
+			}
+		}
+		redeem(t, f, TenantA, first)
+		redeem(t, f, TenantA, second)
+		accounts, err := f.Accounts().Find(ctx, first.Account, second.Account)
+		if err != nil || len(accounts) != 2 {
+			t.Fatalf("Find(owners) = %+v, %v", accounts, err)
+		}
+		for _, account := range accounts {
+			if !account.Active || !account.Owner {
+				t.Fatalf("owner %d = %+v; want active with owner standing", account.ID, account)
+			}
+		}
+		_, err = f.Accounts().Invite(ctx, security.Invitation{Name: "Again", Email: strings.ToUpper("first@example.test"), Owner: true})
+		wantKind(t, err, errs.Conflict)
+		after, err := f.Accounts().Find(ctx, first.Account)
+		if err != nil || after[first.Account] != accounts[first.Account] {
+			t.Fatalf("a refused owner invitation changed account %d: %+v, %v", first.Account, after, err)
+		}
+		if pending := pendingOf(t, f, TenantA, security.LinkInvitation); len(pending) != 0 {
+			t.Fatalf("a refused owner invitation left a pending link: %+v", pending)
 		}
 	})
 	t.Run("email lookup is realm-local", func(t *testing.T) {

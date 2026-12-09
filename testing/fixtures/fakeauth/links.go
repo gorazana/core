@@ -41,7 +41,8 @@ const (
 )
 
 // Pending lists the recorded unused, unexpired links of purpose in ctx's
-// realm, oldest first, without their secret.
+// realm, oldest first, without their secret. The fixture has no mailer:
+// every link is listed with Mailed false.
 func (a Accounts) Pending(ctx context.Context, purpose security.LinkPurpose) ([]security.PendingLink, error) {
 	f := a.fixture
 	if err := contextError(ctx); err != nil {
@@ -65,7 +66,7 @@ func (a Accounts) Pending(ctx context.Context, purpose security.LinkPurpose) ([]
 		}
 		account = f.withOwner(realm, account)
 		out = append(out, security.PendingLink{Account: account.ID, Name: account.Name, Email: account.Email, Owner: account.Owner,
-			Purpose: purpose, IssuedAt: l.issuedAt, Expires: l.expires})
+			Purpose: purpose, IssuedAt: l.issuedAt, Expires: l.expires, Mailed: false})
 		if len(out) == 1000 {
 			break
 		}
@@ -105,10 +106,21 @@ func (a Accounts) Link(ctx context.Context, req security.LinkRequest) (security.
 		}
 		return revoked, nil
 	}
+	if err := peopleOnly(ctx); err != nil {
+		return security.Link{}, err
+	}
 	if (req.Purpose == security.LinkInvitation && !f.invited[who]) || (req.Purpose == security.LinkReset && !account.Active) {
 		return security.Link{}, errs.New(errs.Conflict, "fakeauth.link.wrong_state", "")
 	}
 	return f.issue(who, req.Purpose)
+}
+
+// peopleOnly refuses a Service actor any link (ADR-23 R62.1, R64.3 §2).
+func peopleOnly(ctx context.Context) error {
+	if kernelscope.From(ctx).Actor.Kind == kernelscope.Service {
+		return errs.New(errs.Forbidden, "fakeauth.link.people_only", "")
+	}
+	return nil
 }
 
 func validPurpose(purpose security.LinkPurpose) error {
@@ -121,14 +133,12 @@ func validPurpose(purpose security.LinkPurpose) error {
 // remove deletes an invited account with its grants and owner standing. The
 // caller holds the lock.
 func (f *Fixture) remove(who principal) {
-	switch {
-	case who.tenant == 0:
+	if who.tenant == 0 {
 		delete(f.landlords, who.id)
-	case uint(f.owners[who.tenant].ID) == who.id:
-		delete(f.owners, who.tenant)
-	default:
+	} else {
 		delete(f.members, who)
 	}
+	delete(f.owners, who)
 	delete(f.invited, who)
 	delete(f.grants, who)
 	f.versions[who]++

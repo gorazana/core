@@ -258,8 +258,10 @@ func (f *Catalogue) Prune(ctx context.Context, module string, keep []string, app
 // their one-time links. Invited accounts are inactive, and hold nothing, until
 // their invitation link is redeemed (Store.Redeem), Store.Accept or
 // Store.SignIn. Links are on https://installation.fake.test or
-// https://tenant-<id>.fake.test; the store keeps only their SHA-256. No link
-// is mailed.
+// https://tenant-<id>.fake.test; the store keeps only their SHA-256. A link
+// reports Mailed only while Store.SetMailReady(true); nothing is sent. A
+// Service actor obtains no link (ADR-23 R62.1, R64.3 §2): Invite and an
+// issuing Link answer errs.Forbidden fake.link.people_only and write nothing.
 type Accounts struct{ store *Store }
 
 // NewAccounts returns the Accounts fake writing store.
@@ -335,6 +337,9 @@ func (f *Accounts) Invite(ctx context.Context, inv security.Invitation) (securit
 	if !s.inviting {
 		return security.Link{}, errs.New(errs.Unsupported, "fake.security.invitations_unsupported", "")
 	}
+	if err := peopleOnly(ctx); err != nil {
+		return security.Link{}, err
+	}
 	address, err := mail.ParseAddress(inv.Email)
 	if strings.TrimSpace(inv.Name) == "" || err != nil || address.Address != strings.TrimSpace(inv.Email) {
 		return security.Link{}, errs.New(errs.Invalid, "fake.security.invalid_invitation", "")
@@ -394,7 +399,7 @@ func (f *Accounts) Pending(ctx context.Context, purpose security.LinkPurpose) ([
 			continue
 		}
 		out = append(out, security.PendingLink{Account: account.ID, Name: account.Name, Email: account.Email,
-			Owner: s.withOwner(tenant, account).Owner, Purpose: purpose, IssuedAt: l.issuedAt, Expires: l.expires})
+			Owner: s.withOwner(tenant, account).Owner, Purpose: purpose, IssuedAt: l.issuedAt, Expires: l.expires, Mailed: l.mailed})
 		if len(out) == 1000 {
 			break
 		}
@@ -439,10 +444,21 @@ func (f *Accounts) Link(ctx context.Context, req security.LinkRequest) (security
 		}
 		return revoked, nil
 	}
+	if err := peopleOnly(ctx); err != nil {
+		return security.Link{}, err
+	}
 	if (req.Purpose == security.LinkInvitation && !r.invited[account.ID]) || (req.Purpose == security.LinkReset && !account.Active) {
 		return security.Link{}, errs.New(errs.Conflict, "fake.link.wrong_state", "")
 	}
 	return s.issue(tenant, account.ID, req.Purpose)
+}
+
+// peopleOnly refuses a Service actor any link (ADR-23 R62.1, R64.3 §2).
+func peopleOnly(ctx context.Context) error {
+	if scope.From(ctx).Actor.Kind == scope.Service {
+		return errs.New(errs.Forbidden, "fake.link.people_only", "")
+	}
+	return nil
 }
 
 func validPurpose(purpose security.LinkPurpose) error {
@@ -490,10 +506,10 @@ func (s *Store) issue(tenant scope.TenantID, account scope.ActorID, purpose secu
 	if purpose == security.LinkReset {
 		lifetime, path = ResetLifetime, "/reset-password/"
 	}
-	l := &link{hash: sha256.Sum256([]byte(secret)), account: account, purpose: purpose, issuedAt: now, expires: now.Add(lifetime)}
+	l := &link{hash: sha256.Sum256([]byte(secret)), account: account, purpose: purpose, issuedAt: now, expires: now.Add(lifetime), mailed: s.mailing}
 	r.links = append(r.links, l)
 	s.writes++
-	return security.Link{Account: account, Purpose: purpose, URL: realmHost(tenant) + path + secret, Expires: l.expires}, nil
+	return security.Link{Account: account, Purpose: purpose, URL: realmHost(tenant) + path + secret, Expires: l.expires, Mailed: l.mailed}, nil
 }
 
 func realmHost(tenant scope.TenantID) string {
