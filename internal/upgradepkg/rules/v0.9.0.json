@@ -1453,7 +1453,7 @@
     },
     {
       "id": "v0.9.0-step15-console-moduletools-scaffold-data-plain",
-      "kind": "manual",
+      "kind": "remove",
       "package": "github.com/gorazana/core/console/moduletools/scaffold",
       "symbol": "Data.Plain",
       "change": "./console/moduletools/scaffold.Data.Plain: removed",
