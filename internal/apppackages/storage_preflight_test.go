@@ -8,9 +8,12 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 )
+
+var coreRequirement = regexp.MustCompile(`"core": "\^[^"]*"`)
 
 func TestPackagePreflightKeepsPublishedDefenderTablesAndRejectsOtherOwners(t *testing.T) {
 	f := newExplicitSelectionFixture(t)
@@ -19,7 +22,12 @@ func TestPackagePreflightKeepsPublishedDefenderTablesAndRejectsOtherOwners(t *te
 		t.Fatal(err)
 	}
 	// The published Defender v0.5.0 descriptor names the core of its release.
-	published := strings.Replace(strings.Replace(string(core), `"version": "`+module.CoreVersion+`"`, `"version": "0.8.1"`, 1), `"core": "^`+module.CoreVersion+`"`, `"core": "^0.8.0"`, 1)
+	// A patch release keeps the minor line's own requirement, so replace
+	// whatever requirement the current descriptor declares.
+	published := coreRequirement.ReplaceAllString(strings.Replace(string(core), `"version": "`+module.CoreVersion+`"`, `"version": "0.8.1"`, 1), `"core": "^0.8.0"`)
+	if published == string(core) || !strings.Contains(published, `"core": "^0.8.0"`) {
+		t.Fatal("published Defender descriptor fixture did not rewrite the Core version and requirement")
+	}
 	selectionWrite(t, f.core.Dir, "providers/module.json", published)
 	raw, err := os.ReadFile("testdata/manifests/security-provider-r29.json")
 	if err != nil {
