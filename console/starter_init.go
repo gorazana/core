@@ -152,8 +152,10 @@ func (c *StarterInit) fromOptions(ctx console.Context) error {
 		mode = "multi"
 	}
 	var single []setup.EnvValue
+	var tenantName, operatorEmail string
 	if mode == "single" {
 		name, host, operator := ctx.Option("organisation-name"), ctx.Option("organisation-domain"), ctx.Option("organisation-operator-email")
+		tenantName, operatorEmail = name, operator
 		if name == "" || host == "" || operator == "" {
 			return errors.New("single mode requires --organisation-name, --organisation-domain and --organisation-operator-email")
 		}
@@ -400,7 +402,7 @@ func (c *StarterInit) fromOptions(ctx console.Context) error {
 	}
 	ctx.Info("Next steps:")
 	if mode == "single" {
-		ctx.Line("  - " + setup.Text("app.owner.next", ctx.Option("organisation-name"), ctx.Option("organisation-operator-email")))
+		ctx.Line("  - " + setup.Text("app.owner.next", tenantName, operatorEmail))
 	}
 	for _, step := range setup.NextSteps() {
 		ctx.Line("  - " + step)

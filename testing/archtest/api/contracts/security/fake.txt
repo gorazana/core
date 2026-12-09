@@ -49,6 +49,7 @@ method *Store.Nest(string, string)
 method *Store.Place(github.com/gorazana/core/kernel/subject.Ref, string)
 method *Store.Put(github.com/gorazana/core/kernel/scope.TenantID, github.com/gorazana/core/contracts/security.Account)
 method *Store.Redeem(github.com/gorazana/core/kernel/scope.TenantID, string, string) error
+method *Store.SetMailReady(bool)
 method *Store.SignIn(github.com/gorazana/core/kernel/scope.TenantID, github.com/gorazana/core/kernel/scope.ActorID) *github.com/gorazana/core/contracts/security/fake.Request
 method *Store.Writes() int
 type Accounts struct

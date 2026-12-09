@@ -108,8 +108,33 @@ exact API change.
 - The `core.tenant` and `core.unit` pipeline stages (R40);
   `fakes.Tenants(app)`, `fakes.Stores(app)`; `standins.WorkspaceTenants`,
   `standins.TenantID`.
+- `security.PendingLink.Mailed`: the `Mailed` of the call that issued the
+  link, recorded at issue (ADR-23 R64.3 §4); the fake's
+  `Store.SetMailReady(ready)` makes the links it issues report it.
+- `contracttest.Accounts` case "a tenant has several owners" (R64.3 §3).
+- `gorazana new-package --installation` generates a platform package for the
+  installation realm (R64.1).
+- `starter:init` and the setup wizard print the next step "Invite the owner
+  of <tenant> from its People tab, signed in as <operator>" (R64.3 §1).
 
 ### Changed
+
+- `gorazana new-package` generates a tenant-realm package by default (ADR-23
+  R64.1): `TenantOnly` permissions, rows through `database.Scoped` in
+  `storage.scoped`, a scoped migration, and a page that answers 404 only on
+  an installation host (tenant 0). It works unchanged with core alone, with
+  an identity provider alone and with a tenancy provider. Its
+  `TestItemsOnStandaloneBench` follows the realm.
+- Several owners per tenant (R64.3 §3): `testing/fixtures/fakeauth` drops its
+  one-owner limit (`fakeauth.owner_exists` is deleted); the first owner keeps
+  `OwnerID`, later owners take the shared counter.
+- The security fake and fakeauth refuse every link to a `Service` actor
+  (`errs.Forbidden` `fake.link.people_only`, `fakeauth.link.people_only`),
+  writing nothing (R62.1, R64.3 §2).
+- `OneTimeSecret` speaks of one-time links (R62): its title, screen-reader
+  label, copy button, advice and copy-failure texts are the new
+  `core.one_time_link*` keys (en, fr), and `label`/`copyLabel` let a caller
+  translate them for its own link.
 
 - Personal workspace state belongs to `User` actors only (ADR-23 R59.9). A
   support session (with or without `OnBehalfOf`) sees the operator label, the
@@ -141,6 +166,12 @@ exact API change.
 
 ### Fixed
 
+- `authz.SyncCatalogues` (and so `modules:apply`) syncs every tenant's
+  catalogue after the installation's, walking `tenancy.tenants` in pages of
+  100 and entering each tenant (ADR-23 R42 step 2). Before, tenant catalogues
+  stayed empty: with an identity provider alone, tenant 1's owner held no
+  permission and every page answered 403. A tenant that cannot be entered
+  stops the sync with the tenant named.
 - SQLite: a pooled connection reloads a changed schema before it is reused
   (`ResetSession` checks `sqlite_schema`; a failed refresh discards the
   connection), so reads after another connection's migration no longer fail
@@ -159,6 +190,9 @@ exact API change.
 - ./console/moduletools/purge.Permissions.Prune: changed from func(context.Context, string) (github.com/gorazana/core/contracts.PermissionPrune, error) to func(context.Context, string) (github.com/gorazana/core/contracts/security.Pruned, error). [Migration guide](docs/guide/upgrade-v0.9.0.md#permission-pruning).
 - ./console/moduletools/purge.Target.Dependents: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#purging-a-module).
 - ./console/moduletools/purge.Target.ProvidesBackups: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#purging-a-module).
+- ./console/moduletools/scaffold.Data.Plain: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#scaffolded-packages-and-the-setup-wizard).
+- ./console/moduletools/scaffold.RenderPackage: changed from func(string, string) (map[string][]byte, error) to func(string, string, bool) (map[string][]byte, error). [Migration guide](docs/guide/upgrade-v0.9.0.md#scaffolded-packages-and-the-setup-wizard).
+- ./console/moduletools/scaffold.RenderPackageStorage: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#scaffolded-packages-and-the-setup-wizard).
 - ./contracts.APIIdentityBase: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#security-ports).
 - ./contracts.AccountPersonLink: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#moved-contracts).
 - ./contracts.AccountPersonLinks: removed. [Migration guide](docs/guide/upgrade-v0.9.0.md#moved-contracts).
@@ -373,6 +407,10 @@ exact API change.
 - Core runs the scoped migrations (`migrate:scoped`, also run by `modules:apply`) and records them in each store's `core_scoped_migrations`; tenancy's `tenant:migrate --all` is no longer part of the install steps. [Migration guide](docs/guide/upgrade-v0.9.0.md#scoped-migrations).
 - `testing/fakes.App` binds tenancy fakes (one tenant, id 1); the test bench no longer supplies tenant storage and its descriptor has no `TenantPackages`: a bench made earlier is refused ("recreate the bench"). [Migration guide](docs/guide/upgrade-v0.9.0.md#tests-and-benches).
 - Tenant logos are not shown in the shell top bar and on branded public pages until the shell release (step 20). Stored logos are kept. [Migration guide](docs/guide/upgrade-v0.9.0.md#tenant-and-unit-in-the-request).
+- `gorazana new-package --storage` is deleted (unknown flag, nothing written); the default is the tenant realm and `--installation` the only other shape (ADR-23 R64.1). [Migration guide](docs/guide/upgrade-v0.9.0.md#scaffolded-packages-and-the-setup-wizard).
+- `starter:init --organisation-owner-email` is now `--organisation-operator-email`; the setup wizard and `starter:init` pass `tenant:create --operator-email` and no owner flag, no longer write `TENANT_DEFAULT_OWNER_EMAIL` and no longer name a tenant owner (ADR-23 R64.3 §1). [Migration guide](docs/guide/upgrade-v0.9.0.md#scaffolded-packages-and-the-setup-wizard).
+- `contracttest.Accounts`: a refused link must be `errs.NotFound` from `AccountsFixture.Redeem`, and every `PendingLink` must carry the issuing call's `Mailed` (ADR-23 R64.2, R64.3 §4). [Migration guide](docs/guide/upgrade-v0.9.0.md#accounts-and-the-tenant-owner).
+- The `core.temporary_password`, `core.temporary_password_shown_once`, `core.temporary_password_help` and `core.copy_temporary_password` lang keys are deleted (ADR-23 R62). [Migration guide](docs/guide/upgrade-v0.9.0.md#accounts-and-the-tenant-owner).
 
 ## v0.8.2 (unreleased)
 

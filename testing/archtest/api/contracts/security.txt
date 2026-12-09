@@ -29,6 +29,7 @@ field PendingLink.Account github.com/gorazana/core/kernel/scope.ActorID
 field PendingLink.Email string
 field PendingLink.Expires time.Time
 field PendingLink.IssuedAt time.Time
+field PendingLink.Mailed bool
 field PendingLink.Name string
 field PendingLink.Owner bool
 field PendingLink.Purpose github.com/gorazana/core/contracts/security.LinkPurpose
@@ -41,7 +42,7 @@ field-order Account: ID, Name, Email, Active, Owner
 field-order Invitation: Name, Email, Grant, Owner
 field-order Link: Account, Purpose, URL, Expires, Mailed
 field-order LinkRequest: Account, Purpose, Revoke
-field-order PendingLink: Account, Name, Email, Owner, Purpose, IssuedAt, Expires
+field-order PendingLink: Account, Name, Email, Owner, Purpose, IssuedAt, Expires, Mailed
 field-order Permission: Name, Label, Available
 field-order Pruned: Permissions, Grants
 type Account struct

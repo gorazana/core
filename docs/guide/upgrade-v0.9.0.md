@@ -203,6 +203,42 @@ a purge fails the removal stays done; the error names the exact
   `errs.Unsupported` means the provider cannot invite.
 - `ResetOwnerPassword` and `Owner` are removed: owner recovery is the security
   provider's own password reset.
+- A security provider's `AccountsFixture.Redeem` returns a refused link
+  (used, replaced, revoked, expired, unknown or of another realm) as
+  `errs.NotFound` and fails `t` on any other failure; the suite checks the
+  kind (ADR-23 R64.2). `Pending` fills `PendingLink.Mailed` with the `Mailed`
+  of the call that issued the link (R64.3 §4). A tenant may have several
+  owners: `Invite(Owner: true)` conflicts only on an address already used in
+  the realm (R64.3 §3). A `Service` actor obtains no link (R62.1, R64.3 §2).
+- `OneTimeSecret` shows one-time links: the `core.temporary_password*` and
+  `core.copy_temporary_password` keys are gone. Pass `title`, `help`, `label`
+  and `copyLabel` for your own link's texts.
+
+## Scaffolded packages and the setup wizard
+
+- `gorazana new-package <key>` generates a **tenant-realm** package (ADR-23
+  R64.1): `TenantOnly` permissions, `database.Scoped` rows listed in
+  `storage.scoped`, a scoped migration in `database/migrations/tenant`, and a
+  page that answers 404 on an installation host. `--installation` generates a
+  platform package: `InstallationOnly` permissions, `database.Installation`
+  rows in `storage.installation`, and a page that answers 404 inside a
+  tenant. `--storage` is deleted.
+- A package generated earlier with the plain default is an installation
+  package and keeps working as one. It serves only applications whose tenancy
+  provider gives them an installation host; with core alone or an identity
+  provider alone its page answers 404. For a package meant for
+  organisations, generate the tenant shape and move your code into it.
+- `scaffold.RenderPackage(name, importPath, installation bool)` replaces
+  `RenderPackage(name, importPath)` and `RenderPackageStorage(name,
+  importPath, storage)`: `"tenant"` is `false`, `"plain"` is `true`.
+  `scaffold.Data.Plain` is `Data.Installation`.
+- `starter:init --organisation-owner-email` is now
+  `--organisation-operator-email`: the first administrator, the installation
+  operator. The wizard and `starter:init` run `tenant:create
+  --operator-email=<administrator>` and never an owner flag, so no invitation
+  link is written to `storage/logs/starter-init.log`. They no longer write
+  `TENANT_DEFAULT_OWNER_EMAIL`; a value already in `.env` is left as it is.
+  Invite the tenant's owner from its People tab, signed in as the operator.
 
 ## Moved contracts
 

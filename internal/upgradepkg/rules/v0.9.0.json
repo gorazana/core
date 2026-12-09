@@ -1452,6 +1452,36 @@
       "step": 15
     },
     {
+      "id": "v0.9.0-step15-console-moduletools-scaffold-data-plain",
+      "kind": "manual",
+      "package": "github.com/gorazana/core/console/moduletools/scaffold",
+      "symbol": "Data.Plain",
+      "change": "./console/moduletools/scaffold.Data.Plain: removed",
+      "replacement": "Use Data.Installation: true renders the installation-realm package (ADR-23 R64.1).",
+      "guide": "docs/guide/upgrade-v0.9.0.md#scaffolded-packages-and-the-setup-wizard",
+      "step": 15
+    },
+    {
+      "id": "v0.9.0-step15-console-moduletools-scaffold-render-package",
+      "kind": "manual",
+      "package": "github.com/gorazana/core/console/moduletools/scaffold",
+      "symbol": "RenderPackage",
+      "change": "./console/moduletools/scaffold.RenderPackage: changed from func(string, string) (map[string][]byte, error) to func(string, string, bool) (map[string][]byte, error)",
+      "replacement": "Pass installation: false for the tenant realm (the default) or true for an installation-realm package (ADR-23 R64.1).",
+      "guide": "docs/guide/upgrade-v0.9.0.md#scaffolded-packages-and-the-setup-wizard",
+      "step": 15
+    },
+    {
+      "id": "v0.9.0-step15-console-moduletools-scaffold-render-package-storage",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/console/moduletools/scaffold",
+      "symbol": "RenderPackageStorage",
+      "change": "./console/moduletools/scaffold.RenderPackageStorage: removed",
+      "replacement": "Use RenderPackage(name, importPath, installation): \"tenant\" is false, \"plain\" is true.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#scaffolded-packages-and-the-setup-wizard",
+      "step": 15
+    },
+    {
       "id": "v0.9.0-step15-contracts-tenancy-tenants-resolve",
       "kind": "remove",
       "package": "github.com/gorazana/core/contracts/tenancy",

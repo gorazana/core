@@ -1,18 +1,17 @@
 package github.com/gorazana/core/console/moduletools/scaffold
 field Data.CorePath string
 field Data.Group string
+field Data.Installation bool
 field Data.ModulePath string
 field Data.Name string
 field Data.Package string
-field Data.Plain bool
 field Data.Title string
-field-order Data: Name, Title, ModulePath, CorePath, Group, Package, Plain
+field-order Data: Name, Title, ModulePath, CorePath, Group, Package, Installation
 func AddComposition([]byte, string, string) ([]byte, error)
 func Generate(context.Context, string, map[string]string, string, string, func(context.Context, string) error) error
 func MoveComposition([]byte, string, string) ([]byte, error)
 func RemoveComposition([]byte, string) ([]byte, error)
 func Render(string, string, string) (map[string][]byte, error)
-func RenderPackage(string, string) (map[string][]byte, error)
-func RenderPackageStorage(string, string, string) (map[string][]byte, error)
+func RenderPackage(string, string, bool) (map[string][]byte, error)
 func Sync(context.Context, string) error
 type Data struct
