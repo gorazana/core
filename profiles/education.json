@@ -1,7 +1,7 @@
 {
   "core": "v0.9.0",
   "packages": [
-    "github.com/gorazana/defender@v0.5.1-0.20261209022718-d31e770e8c58",
-    "github.com/gorazana/tenancy@v0.5.1-0.20261209022716-b1698f6f6619"
+    "github.com/gorazana/defender@v0.5.1-0.20261209022951-15eedce3f6aa",
+    "github.com/gorazana/tenancy@v0.5.1-0.20261209022950-6f0792e361a6"
   ]
 }
