@@ -292,7 +292,7 @@ contract.
 | `Field`, `Select`, `Textarea`, `Checkbox` | Labelled controls with linked hint and error semantics |
 | `Avatar`, `Badge`, `Status` | Compact identity, classification and status that does not rely on colour alone |
 | `EmptyState`, `Callout` (Highlight), `Skeleton`, `Stat` | Empty, persistent guidance, loading and metric states |
-| `OneTimeSecret` | A generated credential shown once (PWD-01): value, copy button and sharing advice |
+| `OneTimeSecret` | A one-time secret, such as an account's one-time link, shown once (ADR-23 R62.1): value, copy button and sharing advice, all translatable |
 | `HelpTip` | Short contextual disclosure that does not replace a control label |
 | `DescriptionList`, `Tabs`, `Breadcrumbs` | Structured detail, sections and navigation |
 | `HierarchyChart`, `HierarchyCard` | Relationship charts and reusable record cards |
