@@ -22,14 +22,36 @@ const (
 	User
 	Service // An API token or integration.
 	System  // A scheduler, migration, or relay.
-	Support // An operator acting for OnBehalfOf.
+	Support // An installation operator acting in a tenant (ADR-23 R59.7.2).
 )
 
-// Actor identifies who is performing work and any represented actor.
+// Actor identifies who is performing work and any represented actor. Kind
+// fixes the realm of ID: an ActorID is never read without its Kind.
+//
+//	Kind                ID                                   OnBehalfOf
+//	Anonymous, System   0                                    0
+//	User                an account of the realm in scope     0
+//	Support             the operator's installation account  0, or an account of the tenant in scope
+//	Service             the provider's credential id         0
 type Actor struct {
 	ID         ActorID
 	Kind       ActorKind
 	OnBehalfOf ActorID
+}
+
+// Account is the account of the realm in scope that a is or acts for:
+// ID for User; OnBehalfOf for Support (false when it is 0); false for every
+// other kind. Code that stores or looks up "which account of this realm did
+// it" (created_by columns, Accounts.Find, mentions) uses Account, never ID.
+func (a Actor) Account() (ActorID, bool) {
+	switch a.Kind {
+	case User:
+		return a.ID, a.ID != 0
+	case Support:
+		return a.OnBehalfOf, a.OnBehalfOf != 0
+	default:
+		return 0, false
+	}
 }
 
 // Scope is the value carried across request, job, and event boundaries.

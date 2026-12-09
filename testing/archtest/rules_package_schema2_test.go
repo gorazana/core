@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-const packageSchema2Base = `{"schema":2,"key":"sample","package":"example.com/sample","version":"0.1.0","core":"^0.8.0","title":"Sample","summary":"A sample module."`
+const packageSchema2Base = `{"schema":2,"key":"sample","package":"example.com/sample","version":"0.1.0","core":"^0.9.0","title":"Sample","summary":"A sample module."`
 
 func packageSchema2(fields string) string {
 	return packageSchema2Base + fields + `}`

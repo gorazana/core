@@ -128,13 +128,13 @@ type OutboxEvent struct {
 // write announces nothing.
 type Outbox interface {
 	// Publish needs the tenant scope in ctx and the business transaction
-	// on that tenant's database: the core database.TenantDB given by
-	// TenantDB.Transaction.
+	// on that tenant's database: the core database.Tx given by
+	// database.DB.Transaction.
 	Publish(ctx context.Context, tx TenantTransaction, event OutboxEvent) error
 }
 
 // TenantTransaction is the tenant business transaction an outbox event
-// joins; core database.TenantDB implements it (core/database imports this
+// joins; core database.Tx implements it (core/database imports this
 // package, so the contract names only what it needs). Create refuses rows
 // stamped for another tenant.
 type TenantTransaction interface {

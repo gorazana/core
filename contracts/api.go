@@ -7,27 +7,12 @@ package contracts
 import (
 	"context"
 	"errors"
-
-	"github.com/gorazana/core/contracts/security"
 )
 
 const APICredentialsBinding = "api.credentials"
-const APIPermissionCatalogueBinding = "access.api_permission_catalogue"
-
-// APIPermissionCatalogue exposes an active human's currently granted
-// definitions, for explicitly selecting delegable token scopes in either realm.
-// Access owns this read; API never imports Access persistence or domain types.
-type APIPermissionCatalogue interface {
-	Available(context.Context, uint) ([]security.Permission, error)
-}
 
 var ErrAPIUnavailable = errors.New("API authentication is temporarily unavailable")
 var ErrAPIRateLimited = errors.New("API token rate limit exceeded")
-
-// Service-account identities are disjoint from ordinary member and support IDs.
-const APIIdentityBase uint = ServiceIdentityBase
-
-func IsAPIIdentity(id uint) bool { return IsServiceIdentity(id) }
 
 // APIActor identifies a verified bearer principal. Personal tokens retain the
 // person's ID; service accounts use a distinct identity with a human owner.

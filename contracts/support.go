@@ -6,10 +6,12 @@
 //	workspace actors), Audit (on-behalf-of),
 //	core HTTP (read-only guard, shell banner)
 //
-// A support session lets a landlord operator act on a tenant host through a
-// synthetic support identity that carries only the abilities the tenant
-// granted. Every consumer resolves the binding optionally: without a Support
-// module no identity is ever a support identity.
+// A support session acts on a tenant host as the operator, with only the
+// abilities the tenant granted (ADR-23 R59.7.2): its actor is
+// scope.Actor{Kind: scope.Support, ID: operator, OnBehalfOf: 0}, where
+// operator is the operator's installation account id. There is no synthetic
+// support identity. Every consumer resolves the binding optionally: without a
+// Support module no request is a support request.
 package contracts
 
 import (
@@ -17,21 +19,23 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/gorazana/core/kernel/scope"
 )
 
 const SupportSessionsBinding = "support.sessions"
 
-// SupportIdentityBase is the exclusive lower bound of support identities.
-// IdentityKindOf and IsSupportIdentity in access.go own classification;
-// service accounts occupy the separate upper synthetic range.
-const SupportIdentityBase uint = HumanIdentityMax
+// SupportSessionKey is the tenant host's session key under which the provider
+// of support.sessions stores the opaque SupportActor.SessionID (ADR-23
+// R59.7.3). A support session is recognised by this value, never by
+// comparing account ids.
+const SupportSessionKey = "support.session"
 
 // SupportActor is the active support session a tenant request acts in.
 type SupportActor struct {
-	SessionID     string
+	SessionID     string // random, at least 128 bits
 	TenantID      uint
-	IdentityID    uint   // the effective (synthetic) identity
-	OperatorID    uint   // the landlord operator behind it
+	OperatorID    uint   // the operator's installation account id
 	OperatorLabel string // the operator's name when the session was requested
 	ReadOnly      bool
 	Permissions   []string // the exact tenant permissions granted
@@ -67,12 +71,12 @@ type SupportBanner struct {
 
 // SupportSessions answers which support session a request acts in.
 type SupportSessions interface {
-	// Current is the active, unexpired support session of a tenant request
-	// whose tenant session guard holds the session's identity. It fails
-	// closed: any lookup error reports false.
-	Current(ctx context.Context) (SupportActor, bool)
+	// Current is the active, unexpired session with id in the tenant in
+	// scope. "" or any lookup error reports false (fails closed).
+	Current(ctx context.Context, id string) (SupportActor, bool)
+	// Active is operator's active, unexpired session in the tenant in scope.
+	Active(ctx context.Context, operator scope.ActorID) (SupportActor, bool)
 	// Banner is the session to show the signed-in actor of the request's
-	// realm (the operator on central hosts, the support identity on the
-	// tenant host), or nil.
+	// realm, or nil; actorID is the operator's installation id on both hosts.
 	Banner(ctx context.Context, actorID uint) (*SupportBanner, error)
 }

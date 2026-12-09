@@ -18,9 +18,9 @@ import (
 	"github.com/gorazana/core/module"
 )
 
-// Install appends the global pipeline to stack. Resolve the tenant and hold
-// its operation lock before any session, CSRF or access handler can read
-// identity. Session initialization still precedes CSRF validation for browser
+// Install appends the global pipeline to stack. core.tenant resolves the
+// tenant and holds its operation lock before any session, CSRF or access
+// handler can read identity. Session initialization still precedes CSRF validation for browser
 // and API forms.
 func Install(app foundation.Application, stack configuration.Middleware) error {
 	r, err := module.Of(app)
@@ -63,8 +63,11 @@ func Install(app foundation.Application, stack configuration.Middleware) error {
 			stack.Append(corehttp.UnlessProbe(probes, corehttp.UnlessStaticAsset(static, m)))
 		}
 	}
-	// Module pre-session middleware (tenancy Domains) in descriptor order.
+	// Module pre-session middleware in descriptor order, then core.tenant:
+	// the tenant of the request is entered (its operation lock held) before
+	// any session, CSRF or access handler runs (ADR-23 R40).
 	stateful(before...)
+	stateful(corehttp.Tenant(app))
 	// Anonymous reads of unmatched paths (public content, not found) start
 	// no session and need no CSRF token (SEC-005).
 	stateful(
@@ -74,7 +77,11 @@ func Install(app foundation.Application, stack configuration.Middleware) error {
 		// (PERF-F2), before CSRF could refuse its regenerated token.
 		corehttp.UnlessAnonymousRead(corehttp.SessionUnavailable()),
 		corehttp.UnlessAnonymousRead(corehttp.BearerCSRF(app, corehttp.UnlessSignedEndpoint(signed, corehttp.ExpiredFormNotice(httpmiddleware.VerifyCsrfToken())), rulesFor(app))),
-		// Set request kernel scope.
+		// core.identity: the actor of security.identity (System in open
+		// mode); core.unit: the working unit of units.directory; then the
+		// request locale and time zone.
+		corehttp.Identity(app),
+		corehttp.Unit(app),
 		corehttp.RequestScope(),
 		inertiamiddleware.Inertia(),
 		// A disabled module's routes answer 404 (after tenancy, session and Inertia).

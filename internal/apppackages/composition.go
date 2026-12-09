@@ -162,8 +162,11 @@ func parseComposition(source []byte, packageNames map[string]string) (compositio
 			continue // Core is composed explicitly, not managed as an installed package.
 		}
 		if importPath == compositionStandinsPath {
+			if compositionRemovedStandinField(call) {
+				return out, fmt.Errorf("bootstrap/modules.go testbench descriptor uses the removed %s field (ADR-23 R60.10); recreate the bench", removedStandinField)
+			}
 			if !compositionStandinInputs(call, alias.Name) {
-				return out, fmt.Errorf("bootstrap/modules.go testbench descriptor must call Module(Config{Capabilities: []string{...}, Packages: []string{...}, TenantPackages: []string{...}}) with literal strings")
+				return out, fmt.Errorf("bootstrap/modules.go testbench descriptor must call Module(Config{Capabilities: []string{...}, Packages: []string{...}}) with literal strings")
 			}
 		} else if len(call.Args) != 0 {
 			return out, fmt.Errorf("bootstrap/modules.go descriptor %d must be an imported package's Module() call", index+1)
@@ -174,15 +177,38 @@ func parseComposition(source []byte, packageNames map[string]string) (compositio
 	return out, nil
 }
 
+// removedStandinField is the bench field ADR-23 R60.10 deleted. A bench whose
+// descriptor still sets it is refused, never rewritten: benches are
+// disposable fixtures and are recreated.
+const removedStandinField = "TenantPackages"
+
+func compositionRemovedStandinField(call *ast.CallExpr) bool {
+	if len(call.Args) != 1 {
+		return false
+	}
+	inputs, ok := call.Args[0].(*ast.CompositeLit)
+	if !ok {
+		return false
+	}
+	for _, item := range inputs.Elts {
+		if field, ok := item.(*ast.KeyValueExpr); ok {
+			if key, ok := field.Key.(*ast.Ident); ok && key.Name == removedStandinField {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 func compositionStandinInputs(call *ast.CallExpr, alias string) bool {
 	if len(call.Args) != 1 {
 		return false
 	}
 	inputs, ok := call.Args[0].(*ast.CompositeLit)
-	if !ok || !compositionSelector(inputs.Type, alias, "Config") || len(inputs.Elts) != 3 {
+	if !ok || !compositionSelector(inputs.Type, alias, "Config") || len(inputs.Elts) != 2 {
 		return false
 	}
-	expected := map[string]bool{"Capabilities": true, "Packages": true, "TenantPackages": true}
+	expected := map[string]bool{"Capabilities": true, "Packages": true}
 	for _, item := range inputs.Elts {
 		field, ok := item.(*ast.KeyValueExpr)
 		if !ok {
@@ -301,7 +327,7 @@ func Register(source []byte, importPath, key, pkgName string) ([]byte, error) {
 
 // RegisterStandins writes the disposable bench's static input lists, preserving
 // the same explicit composition, import, and ModuleKeys rules as Register.
-func RegisterStandins(source []byte, capabilities, packages, tenantPackages []string) ([]byte, error) {
+func RegisterStandins(source []byte, capabilities, packages []string) ([]byte, error) {
 	literal := func(values []string) string {
 		values = slices.Clone(values)
 		slices.Sort(values)
@@ -311,7 +337,7 @@ func RegisterStandins(source []byte, capabilities, packages, tenantPackages []st
 		return "[]string{" + strings.Join(values, ", ") + "}"
 	}
 	arguments := func(alias string) string {
-		return alias + ".Config{\nCapabilities: " + literal(capabilities) + ",\nPackages: " + literal(packages) + ",\nTenantPackages: " + literal(tenantPackages) + ",\n}"
+		return alias + ".Config{\nCapabilities: " + literal(capabilities) + ",\nPackages: " + literal(packages) + ",\n}"
 	}
 	return registerComposition(source, compositionStandinsPath, "testbench", "standins", arguments)
 }

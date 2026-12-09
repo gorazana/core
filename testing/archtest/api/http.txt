@@ -54,7 +54,6 @@ field HelpSearchResult.Href string `json:"href"`
 field HelpSearchResult.Key string `json:"key"`
 field HelpSearchResult.Title string `json:"title"`
 field HelpSearchView.Results []github.com/gorazana/core/http.HelpSearchResult `json:"results"`
-field HostTenantView.LogoURL string `json:"logoUrl,omitempty"`
 field HostTenantView.Name string `json:"name"`
 field I18nView.DateFormat string `json:"dateFormat"`
 field I18nView.Locale string `json:"locale"`
@@ -348,7 +347,7 @@ field-order HelpHeadingView: ID, Text, Level
 field-order HelpItemView: Key, Title, Route
 field-order HelpSearchResult: Key, Title, Href
 field-order HelpSearchView: Results
-field-order HostTenantView: Name, LogoURL
+field-order HostTenantView: Name
 field-order I18nView: Locale, TimeZone, DateFormat, NumberFormat, WeekStart, Locales, Messages
 field-order LabelForms: One, Other
 field-order NoticeView: ID, Message, Tone
@@ -414,7 +413,6 @@ func BuildShellView(*github.com/gorazana/core/http.WorkspaceShell) *github.com/g
 func CSRFToken(github.com/goravel/framework/contracts/http.Context) string
 func CSVResponse(github.com/goravel/framework/contracts/http.Context, string, [][]string) github.com/goravel/framework/contracts/http.Response
 func CSVSafe(string) string
-func CalendarSetupURL(context.Context, bool) string
 func ClearHistoryAfterRedirect(github.com/goravel/framework/contracts/http.Context)
 func ClientRoutes(github.com/goravel/framework/contracts/foundation.Application) (map[string]github.com/gorazana/core/module.NamedRoute, error)
 func Correlation() github.com/goravel/framework/contracts/http.Middleware
@@ -422,7 +420,6 @@ func CreatedResponse(github.com/goravel/framework/contracts/http.Context, any, .
 func CurrentApp(context.Context) github.com/gorazana/core/http.ProductView
 func CurrentBrand(context.Context) github.com/gorazana/core/http.BrandView
 func CurrentBrandStylesheet(context.Context) string
-func CurrentHostTenant(context.Context) *github.com/gorazana/core/http.HostTenantView
 func CurrentSupport(github.com/goravel/framework/contracts/http.Context) (github.com/gorazana/core/contracts.SupportActor, bool)
 func Display(context.Context, string) string
 func DistinctCrumbs([]github.com/gorazana/core/http.Crumb) []github.com/gorazana/core/http.Crumb
@@ -438,6 +435,7 @@ func FlashStatus(github.com/goravel/framework/contracts/http.Context, string)
 func ForbiddenResponse(github.com/goravel/framework/contracts/http.Context, ...github.com/gorazana/core/http.ResponseOptions) github.com/goravel/framework/contracts/http.Response
 func FrontendNotice(github.com/gorazana/core/http.FrontendAssets, bool, func(string)) func() html/template.HTML
 func Humanise(context.Context, string) string
+func Identity(github.com/goravel/framework/contracts/foundation.Application) github.com/goravel/framework/contracts/http.Middleware
 func Initials(string) string
 func InstallFrontendNotice()
 func IsAnonymousFallbackRead(string, string, bool) bool
@@ -446,7 +444,6 @@ func IsProbeRequest(string, string, []string) bool
 func IsSignedEndpointRequest(string, string, []string) bool
 func IsStaticAssetRequest(string, string, []string) bool
 func Labels(context.Context, ...string) map[string]github.com/gorazana/core/http.LabelForms
-func LandlordUserID(context.Context) (uint, error)
 func ListPageSize(github.com/goravel/framework/contracts/http.Context) int
 func LocalPath(string, string) string
 func LocaliseApp(github.com/goravel/framework/contracts/http.Context, github.com/gorazana/core/contracts.WorkspaceApp) github.com/gorazana/core/contracts.WorkspaceApp
@@ -468,6 +465,7 @@ func OpenPublicFormLink([]byte, string, time.Time) (github.com/gorazana/core/htt
 func Page(github.com/goravel/framework/contracts/http.Context, string, any, *github.com/gorazana/core/http.Frame, ...github.com/gorazana/core/http.PageOptions) github.com/goravel/framework/contracts/http.Response
 func PageNumber(github.com/goravel/framework/contracts/http.Context) int
 func Pagination(string, net/url.Values, int, int, int64, ...int) github.com/gorazana/core/http.Pager
+func PersonalAccount(context.Context) (uint, bool)
 func ProductLabelParams(context.Context) map[string]any
 func ProjectCSVColumns([][]string, []string, string) [][]string
 func ProtectAPIArtifact() github.com/goravel/framework/contracts/http.Middleware
@@ -499,6 +497,7 @@ func SignPublicFormLink([]byte, github.com/gorazana/core/http.PublicFormLink, ti
 func StatementFailureLog() github.com/gorazana/core/database.FailureLog
 func SuccessResponse(github.com/goravel/framework/contracts/http.Context, any, ...github.com/gorazana/core/http.ResponseOptions) github.com/goravel/framework/contracts/http.Response
 func SupportReadOnly() github.com/goravel/framework/contracts/http.Middleware
+func Tenant(github.com/goravel/framework/contracts/foundation.Application) github.com/goravel/framework/contracts/http.Middleware
 func Text(context.Context, string, map[string]any) string
 func ToWorkspaceHomeProps(bool, []github.com/gorazana/core/contracts.WorkspaceApp, bool, github.com/gorazana/core/workspace/usecases.Home) github.com/gorazana/core/http.WorkspaceHomeProps
 func ToWorkspaceMetricViews([]github.com/gorazana/core/workspace/usecases.Metric) []github.com/gorazana/core/http.WorkspaceMetricView
@@ -509,11 +508,11 @@ func ToWorkspaceTileViews([]github.com/gorazana/core/contracts.WorkspaceApp) []g
 func UnauthorizedResponse(github.com/goravel/framework/contracts/http.Context, ...github.com/gorazana/core/http.ResponseOptions) github.com/goravel/framework/contracts/http.Response
 func Unavailable(context.Context) bool
 func UnavailableResponse(github.com/goravel/framework/contracts/http.Context) github.com/goravel/framework/contracts/http.Response
+func Unit(github.com/goravel/framework/contracts/foundation.Application) github.com/goravel/framework/contracts/http.Middleware
 func UnlessAnonymousRead(github.com/goravel/framework/contracts/http.Middleware) github.com/goravel/framework/contracts/http.Middleware
 func UnlessProbe([]string, github.com/goravel/framework/contracts/http.Middleware) github.com/goravel/framework/contracts/http.Middleware
 func UnlessSignedEndpoint([]string, github.com/goravel/framework/contracts/http.Middleware) github.com/goravel/framework/contracts/http.Middleware
 func UnlessStaticAsset([]string, github.com/goravel/framework/contracts/http.Middleware) github.com/goravel/framework/contracts/http.Middleware
-func UserID(context.Context) (uint, error)
 func ValidationMessages(context.Context, map[string]string) github.com/goravel/framework/contracts/validation.Option
 func ValidationResponse(github.com/goravel/framework/contracts/http.Context, ...github.com/gorazana/core/http.ResponseOptions) github.com/goravel/framework/contracts/http.Response
 func WantsJSON(github.com/goravel/framework/contracts/http.Context) bool

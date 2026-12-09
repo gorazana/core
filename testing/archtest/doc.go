@@ -121,8 +121,8 @@ type Options struct {
 
 type finding struct {
 	Rule    string `json:"rule"`
-	Path    string    `json:"path"`
-	Symbol  string    `json:"symbol,omitempty"`
+	Path    string `json:"path"`
+	Symbol  string `json:"symbol,omitempty"`
 	Detail  string `json:"detail"`
 	Line    int    `json:"line,omitempty"`
 	Warning bool   `json:"warning,omitempty"`

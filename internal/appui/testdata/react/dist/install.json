@@ -2,13 +2,13 @@
   "schema": 1,
   "id": "react",
   "kitId": "gorazana.react",
-  "version": "0.2.0",
-  "buildId": "0.2.0",
+  "version": "0.3.0",
+  "buildId": "0.3.0",
   "package": "@gorazana/ui-react",
   "source": {
     "repository": "https://github.com/gorazana/ui-react.git"
   },
-  "core": "^0.8.0",
+  "core": "^0.9.0",
   "node": ">=22.12.0",
   "peerDependencies": {
     "@inertiajs/react": "^3.3.1",
@@ -442,7 +442,7 @@
       "entry": "@gorazana/ui-react/workspaces/branding",
       "goPackage": "github.com/gorazana/ui-react/contract",
       "dependencies": [],
-      "contractDigest": "7158036c07242d04e5dd8c9da827e8166dbe2792e6b35d25d3ec99709ccdc741"
+      "contractDigest": "39f4aa255e7edb2318e60af8ce3d6c50c930f6e313a029bed097ac8ce6b9139e"
     },
     {
       "id": "react.workspace.cms",
@@ -456,7 +456,7 @@
       "entry": "@gorazana/ui-react/workspaces/cms",
       "goPackage": "github.com/gorazana/ui-react/contract",
       "dependencies": [],
-      "contractDigest": "7158036c07242d04e5dd8c9da827e8166dbe2792e6b35d25d3ec99709ccdc741"
+      "contractDigest": "39f4aa255e7edb2318e60af8ce3d6c50c930f6e313a029bed097ac8ce6b9139e"
     },
     {
       "id": "react.workspace.document",
@@ -470,7 +470,7 @@
       "entry": "@gorazana/ui-react/workspaces/document",
       "goPackage": "github.com/gorazana/ui-react/contract",
       "dependencies": [],
-      "contractDigest": "7158036c07242d04e5dd8c9da827e8166dbe2792e6b35d25d3ec99709ccdc741"
+      "contractDigest": "39f4aa255e7edb2318e60af8ce3d6c50c930f6e313a029bed097ac8ce6b9139e"
     },
     {
       "id": "react.workspace.report",
@@ -484,7 +484,7 @@
       "entry": "@gorazana/ui-react/workspaces/report",
       "goPackage": "github.com/gorazana/ui-react/contract",
       "dependencies": [],
-      "contractDigest": "7158036c07242d04e5dd8c9da827e8166dbe2792e6b35d25d3ec99709ccdc741"
+      "contractDigest": "39f4aa255e7edb2318e60af8ce3d6c50c930f6e313a029bed097ac8ce6b9139e"
     },
     {
       "id": "react.workspace.scheduling",
@@ -498,7 +498,7 @@
       "entry": "@gorazana/ui-react/workspaces/scheduling",
       "goPackage": "github.com/gorazana/ui-react/contract",
       "dependencies": [],
-      "contractDigest": "7158036c07242d04e5dd8c9da827e8166dbe2792e6b35d25d3ec99709ccdc741"
+      "contractDigest": "39f4aa255e7edb2318e60af8ce3d6c50c930f6e313a029bed097ac8ce6b9139e"
     },
     {
       "id": "react.workspace.task_board",
@@ -512,7 +512,7 @@
       "entry": "@gorazana/ui-react/workspaces/task_board",
       "goPackage": "github.com/gorazana/ui-react/contract",
       "dependencies": [],
-      "contractDigest": "7158036c07242d04e5dd8c9da827e8166dbe2792e6b35d25d3ec99709ccdc741"
+      "contractDigest": "39f4aa255e7edb2318e60af8ce3d6c50c930f6e313a029bed097ac8ce6b9139e"
     },
     {
       "id": "react.workspace.timetable",
@@ -526,7 +526,7 @@
       "entry": "@gorazana/ui-react/workspaces/timetable",
       "goPackage": "github.com/gorazana/ui-react/contract",
       "dependencies": [],
-      "contractDigest": "7158036c07242d04e5dd8c9da827e8166dbe2792e6b35d25d3ec99709ccdc741"
+      "contractDigest": "39f4aa255e7edb2318e60af8ce3d6c50c930f6e313a029bed097ac8ce6b9139e"
     }
   ],
   "templates": [
@@ -543,5 +543,5 @@
       "destination": "internal/uiassets/client-manifest.go"
     }
   ],
-  "clientContractDigest": "7158036c07242d04e5dd8c9da827e8166dbe2792e6b35d25d3ec99709ccdc741"
+  "clientContractDigest": "39f4aa255e7edb2318e60af8ce3d6c50c930f6e313a029bed097ac8ce6b9139e"
 }

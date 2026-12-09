@@ -237,7 +237,7 @@ func BuildShellView(shell *WorkspaceShell) *ShellView {
 
 	if shell.Actor != nil {
 		view.Actor = &ShellActorView{
-			ID:        strconv.FormatUint(uint64(shell.Actor.ID), 10),
+			ID:        actorID(shell.Actor.ID),
 			Name:      shell.Actor.Name,
 			Email:     shell.Actor.Email,
 			AvatarURL: shell.Actor.AvatarURL,
@@ -450,7 +450,7 @@ func Page(ctx contractshttp.Context, component string, props any, frame *Frame, 
 	if includeHost {
 		// The signed-in tenant shell and declared branded public pages share
 		// the host's profile; landlord and unrelated public pages skip it.
-		if host := CurrentHostTenant(ctx); host != nil {
+		if host := hostTenant(ctx); host != nil {
 			merged["host_tenant"] = host
 		}
 	}
@@ -856,4 +856,13 @@ func ClearHistoryAfterRedirect(ctx contractshttp.Context) {
 	if session := requestSession(ctx); session != nil {
 		session.Flash(historyClearKey, true)
 	}
+}
+
+// actorID is the shared actor prop's id: "" for a shell actor without an
+// account (a support session's operator label, ADR-23 R59.9).
+func actorID(id uint) string {
+	if id == 0 {
+		return ""
+	}
+	return strconv.FormatUint(uint64(id), 10)
 }

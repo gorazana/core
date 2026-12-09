@@ -13,6 +13,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/huh"
+	"github.com/goravel/framework/contracts/console/command"
 	mocksconsole "github.com/goravel/framework/mocks/console"
 	"github.com/mattn/go-runewidth"
 	"github.com/stretchr/testify/mock"
@@ -451,5 +452,77 @@ func TestStarterInitOptionsAddCatalogueModulesBeforeTheCleanup(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(root, "catalogue")); !os.IsNotExist(err) {
 		t.Fatal("the cleanup did not remove catalogue/ after the module step")
+	}
+}
+
+// runHost records the commands of a single-mode run without running them.
+type runHost struct {
+	moduleHost
+	commands [][]string
+}
+
+func (h *runHost) InspectDatabase(context.Context, setup.Database) (setup.DatabaseState, error) {
+	return setup.DatabaseState{}, nil
+}
+func (h *runHost) RememberDatabase(setup.Database) error { return nil }
+func (h *runHost) Run(_ context.Context, c setup.Command) error {
+	h.commands = append(h.commands, c.Args)
+	return nil
+}
+
+// ADR-23 R64.3 §1: single mode names the operator with --operator-email and
+// never passes an owner flag; the .env names no default owner.
+func TestStarterInitSingleModeNamesTheOperator(t *testing.T) {
+	single := func(t *testing.T, extra map[string]string) (string, *runHost, string, error) {
+		root := checkout(t)
+		if err := os.WriteFile(filepath.Join(root, ".env"), []byte("AUTH_SEED_PASSWORD=Seed-password-1!\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		options := map[string]string{"organisation-mode": "single", "organisation-name": "Grand Hotel", "organisation-domain": "grand.localhost"}
+		for k, v := range hotelOptions {
+			options[k] = v
+		}
+		for k, v := range extra {
+			options[k] = v
+		}
+		var out strings.Builder
+		host := &runHost{moduleHost: moduleHost{System: setup.System{Root: root}}}
+		err := (&StarterInit{Root: root, Env: local, Interactive: noTerminal, Host: host}).Handle(optionsContext(t, options, map[string]bool{"skip-sync": true}, &out))
+		return root, host, out.String(), err
+	}
+	root, host, out, err := single(t, map[string]string{"organisation-operator-email": "operator@example.test"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var create []string
+	for _, args := range host.commands {
+		if args[0] == "tenant:create" {
+			create = args
+		}
+	}
+	want := []string{"tenant:create", "--name=Grand Hotel", "--slug=grand-hotel", "--domain=grand.localhost", "--operator-email=operator@example.test"}
+	if strings.Join(create, "\x00") != strings.Join(want, "\x00") {
+		t.Fatalf("tenant:create = %q, want %q", create, want)
+	}
+	env, _ := os.ReadFile(filepath.Join(root, ".env"))
+	if strings.Contains(string(env), "TENANT_DEFAULT_OWNER_EMAIL") {
+		t.Fatalf(".env names a default owner:\n%s", env)
+	}
+	if !strings.Contains(out, "Invite the owner of Grand Hotel from its People tab, signed in as operator@example.test.") {
+		t.Fatalf("missing the owner next step:\n%s", out)
+	}
+	// The old flag is gone: its value is not read, so single mode lacks the
+	// operator and nothing is written.
+	root, host, _, err = single(t, map[string]string{"organisation-owner-email": "owner@example.test"})
+	if err == nil || err.Error() != "single mode requires --organisation-name, --organisation-domain and --organisation-operator-email" {
+		t.Fatalf("missing operator = %v", err)
+	}
+	if raw, _ := os.ReadFile(filepath.Join(root, "go.mod")); !strings.Contains(string(raw), "module starter") || len(host.commands) != 0 {
+		t.Fatal("a refused single-mode run wrote or ran something")
+	}
+	for _, flag := range (&StarterInit{}).Extend().Flags {
+		if f, ok := flag.(*command.StringFlag); ok && f.Name == "organisation-owner-email" {
+			t.Fatal("--organisation-owner-email is still declared")
+		}
 	}
 }

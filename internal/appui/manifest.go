@@ -18,32 +18,20 @@ import (
 )
 
 const (
-	ReactCommit       = "1458b0386555aa820ef76649cd2d4c35fc2ca018"
+	ReactCommit       = "acefdff6838c9c26c676699be73ae50d5121ff8e"
 	ReactPackage      = "@gorazana/ui-react"
 	ReactModule       = "github.com/gorazana/ui-react"
 	ReactRepository   = "https://github.com/gorazana/ui-react.git"
-	ReactClientDigest = "7158036c07242d04e5dd8c9da827e8166dbe2792e6b35d25d3ec99709ccdc741"
+	ReactClientDigest = "39f4aa255e7edb2318e60af8ce3d6c50c930f6e313a029bed097ac8ce6b9139e"
 	LockName          = "gorazana.ui.lock.json"
 )
 
 // reactRecordedCommits are the immutable kit commits an application lock may
-// record. ReactCommit is the one new selections install. The v0.8.1 selection
-// aa7bc52 ships the same installer catalogue, templates, client contract and
-// protocol build; its installer manifest differs only in the recorded Core
-// token-source provenance (reactRecordedTokens), so a patch release keeps
-// verifying applications that recorded it.
-var reactRecordedCommits = []string{ReactCommit, "aa7bc52f5d3d0de323050cd37b2fba4c0257da8c"}
-
-// reactRecordedTokens is the token-source provenance an earlier recorded kit
-// commit's installer manifest names instead of the one in expectedBase.
-var reactRecordedTokens = map[string]map[string]any{
-	"aa7bc52f5d3d0de323050cd37b2fba4c0257da8c": {
-		"repository": "gorazana/core",
-		"commit":     "784c7511e1cb3638c576a001c7e727b19a134fb8",
-		"path":       "resources/brand/styles/source/tokens.source.json",
-		"sha256":     "4273913fc368ed00a84faffb83d235f5160418406a83556761d76b9a98b7c877",
-	},
-}
+// record. ReactCommit is the one new selections install. Kit 0.3.0 (Core
+// v0.9.0) changes the published client contract, so the v0.8.x selections
+// aa7bc52 and 1458b03 are not accepted; those applications reinstall the kit
+// as the v0.9.0 upgrade guide describes.
+var reactRecordedCommits = []string{ReactCommit}
 
 // Selection is an immutable, reviewed integration candidate, not a moving tag.
 type Selection struct{ ID, Package, GoModule, Repository, Commit string }
@@ -137,7 +125,7 @@ func decodeRecordedManifest(raw, clientRaw []byte, commit string) (Manifest, err
 	if err := decoder.Decode(&client); err != nil {
 		return result, fmt.Errorf("decode React client manifest: %w", err)
 	}
-	if client.KitID != "gorazana.react" || client.BuildID != "0.2.0" || client.ContractDigest != ReactClientDigest || !reflect.DeepEqual(client.SchemaVersions, []ui.SchemaMajor{1, 2}) {
+	if client.KitID != "gorazana.react" || client.BuildID != "0.3.0" || client.ContractDigest != ReactClientDigest || !reflect.DeepEqual(client.SchemaVersions, []ui.SchemaMajor{1, 2}) {
 		//lint:ignore ST1005 React is the kit name; preserve the established diagnostic.
 		return result, fmt.Errorf("React client manifest does not match the published candidate %s", ReactCommit)
 	}
@@ -156,9 +144,6 @@ func decodeRecordedManifest(raw, clientRaw []byte, commit string) (Manifest, err
 	var expected, actual map[string]any
 	if err := json.Unmarshal(expectedBase, &expected); err != nil {
 		return result, err
-	}
-	if tokens, ok := reactRecordedTokens[commit]; ok {
-		expected["tokens"] = tokens
 	}
 	expected["clientContractDigest"] = client.ContractDigest
 	for _, value := range expected["plugins"].([]any) {

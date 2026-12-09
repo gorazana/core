@@ -20,13 +20,16 @@ import (
 // UpdatePins commits one ordered selection and its customization marker.
 // The settings row serializes this operation with display saves and resets.
 func (*WorkspacePreferences) UpdatePins(ctx context.Context, id uint, update func([]string, bool) ([]string, error)) error {
+	if err := personalUser(id); err != nil {
+		return err
+	}
 	defer requestmemo.Forget(ctx)
 	if kernelscope.From(ctx).Tenant != 0 {
-		tenant, err := facades.TenantDB(ctx)
+		tenant, err := database.Scoped(ctx)
 		if err != nil {
 			return err
 		}
-		return tenant.Transaction(func(tx database.TenantDB) error { return updateTenantPins(tx, id, update) })
+		return tenant.Transaction(func(tx database.Tx) error { return updateTenantPins(tx, id, update) })
 	}
 	return facades.Orm().WithContext(ctx).Transaction(func(tx contractsorm.Query) error {
 		return updatePins(tx, id, update)
@@ -48,13 +51,13 @@ func lockedSettings(tx contractsorm.Query, id uint) (domain.WorkspaceSettings, e
 	return decodeSettings(stored.Settings), nil
 }
 
-func lockedTenantSettings(tx database.TenantDB, id uint) (domain.WorkspaceSettings, error) {
-	_, err := tx.Exec("INSERT INTO "+tx.Name((entities.MemberWorkspaceSetting{}).TableName())+" (tenant_id, user_id, settings, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT (tenant_id, user_id) DO UPDATE SET user_id = excluded.user_id", tx.TenantID, id, "{}", time.Now().UnixNano())
+func lockedTenantSettings(tx database.Tx, id uint) (domain.WorkspaceSettings, error) {
+	_, err := tx.Exec("INSERT INTO "+tx.Name((entities.MemberWorkspaceSetting{}).TableName())+" (tenant_id, user_id, settings, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT (tenant_id, user_id) DO UPDATE SET user_id = excluded.user_id", tx.Tenant(), id, "{}", time.Now().UnixNano())
 	if err != nil {
 		return domain.WorkspaceSettings{}, err
 	}
 	var stored entities.MemberWorkspaceSetting
-	if err := tx.Model(&stored).Where("user_id = ?", id).First(&stored); err != nil {
+	if err := tx.Query().Model(&stored).Where("user_id = ?", id).First(&stored); err != nil {
 		return domain.WorkspaceSettings{}, err
 	}
 	return decodeSettings(stored.Settings), nil
@@ -68,12 +71,12 @@ func storeSettings(tx contractsorm.Query, id uint, settings domain.WorkspaceSett
 	return upsertSetting(tx, entities.WorkspaceSetting{UserID: id, Settings: string(encoded), UpdatedAt: time.Now()})
 }
 
-func storeTenantSettings(tx database.TenantDB, id uint, settings domain.WorkspaceSettings) error {
+func storeTenantSettings(tx database.Tx, id uint, settings domain.WorkspaceSettings) error {
 	encoded, err := json.Marshal(settings.Normalize())
 	if err != nil {
 		return err
 	}
-	return upsertTenantSetting(tx, mappers.MemberWorkspaceSettingToEntity(tx.TenantID, id, string(encoded), time.Now()))
+	return upsertTenantSetting(tx, mappers.MemberWorkspaceSettingToEntity(uint(tx.Tenant()), id, string(encoded), time.Now()))
 }
 
 func saveDisplaySettings(tx contractsorm.Query, id uint, settings domain.WorkspaceSettings) error {
@@ -87,7 +90,7 @@ func saveDisplaySettings(tx contractsorm.Query, id uint, settings domain.Workspa
 	return storeSettings(tx, id, settings)
 }
 
-func saveTenantDisplaySettings(tx database.TenantDB, id uint, settings domain.WorkspaceSettings) error {
+func saveTenantDisplaySettings(tx database.Tx, id uint, settings domain.WorkspaceSettings) error {
 	stored, err := lockedTenantSettings(tx, id)
 	if err != nil {
 		return err
@@ -132,7 +135,7 @@ func updatePins(tx contractsorm.Query, id uint, update func([]string, bool) ([]s
 	return storeSettings(tx, id, settings)
 }
 
-func updateTenantPins(tx database.TenantDB, id uint, update func([]string, bool) ([]string, error)) error {
+func updateTenantPins(tx database.Tx, id uint, update func([]string, bool) ([]string, error)) error {
 	settings, err := lockedTenantSettings(tx, id)
 	if err != nil {
 		return err
@@ -145,7 +148,7 @@ func updateTenantPins(tx database.TenantDB, id uint, update func([]string, bool)
 	if err != nil {
 		return err
 	}
-	remove := tx.Model(&entities.MemberWorkspacePin{}).Where("user_id = ?", id)
+	remove := tx.Query().Model(&entities.MemberWorkspacePin{}).Where("user_id = ?", id)
 	if len(keys) > 0 {
 		remove = remove.Where("app_key NOT IN ?", keys)
 	}
@@ -164,6 +167,9 @@ func updateTenantPins(tx database.TenantDB, id uint, update func([]string, bool)
 // SetTablePageSize serializes a single preference update with existing display
 // and pin updates, preserving the other fields in the stored JSON.
 func (*WorkspacePreferences) SetTablePageSize(ctx context.Context, id uint, key string, size int) error {
+	if err := personalUser(id); err != nil {
+		return err
+	}
 	if !domain.ValidTablePageSize(key, size) {
 		return fmt.Errorf("invalid table preference")
 	}
@@ -182,6 +188,9 @@ func (*WorkspacePreferences) SetTablePageSize(ctx context.Context, id uint, key 
 }
 
 func (*WorkspacePreferences) SetTableColumns(ctx context.Context, id uint, key string, hidden []string) error {
+	if err := personalUser(id); err != nil {
+		return err
+	}
 	if !domain.ValidTableColumns(key, hidden) {
 		return fmt.Errorf("invalid table preference")
 	}
@@ -201,11 +210,11 @@ func (*WorkspacePreferences) SetTableColumns(ctx context.Context, id uint, key s
 func updateTableSettings(ctx context.Context, id uint, change func(domain.WorkspaceSettings) (domain.WorkspaceSettings, error)) error {
 	defer requestmemo.Forget(ctx)
 	if kernelscope.From(ctx).Tenant != 0 {
-		tenant, err := facades.TenantDB(ctx)
+		tenant, err := database.Scoped(ctx)
 		if err != nil {
 			return err
 		}
-		return tenant.Transaction(func(tx database.TenantDB) error {
+		return tenant.Transaction(func(tx database.Tx) error {
 			s, err := lockedTenantSettings(tx, id)
 			if err != nil {
 				return err

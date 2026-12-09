@@ -6,6 +6,7 @@ field ArtifactIdentity.TenantID uint `json:"tenant_id"`
 field-order ArtifactIdentity: TenantID, ActorID, Refs, Fields
 field-order Registry:
 func DecodeArtifact(github.com/gorazana/core/contracts.ReadArtifactAccess, github.com/gorazana/core/contracts.ReadSourceSchema, int, any) error
+func InScope(context.Context, github.com/gorazana/core/contracts.ReadActor) bool
 func New() *github.com/gorazana/core/readsource.Registry
 func NewArtifactIdentity(context.Context, github.com/gorazana/core/contracts.ReadActor, github.com/gorazana/core/contracts.ReadSourceSchema, []string, []string) (github.com/gorazana/core/readsource.ArtifactIdentity, error)
 func SealArtifact(github.com/gorazana/core/contracts.ReadSourceSchema, int, any) (github.com/gorazana/core/contracts.ReadArtifactAccess, error)

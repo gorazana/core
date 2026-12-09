@@ -1,3 +1,0 @@
-package github.com/gorazana/core/support/qr
-func Encode([]byte) ([][]bool, error)
-var ErrTooLong error

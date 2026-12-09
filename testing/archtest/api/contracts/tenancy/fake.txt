@@ -1,7 +1,37 @@
 package github.com/gorazana/core/contracts/tenancy/fake
+const Active github.com/gorazana/core/contracts/tenancy/fake.State = 0
+const Archived github.com/gorazana/core/contracts/tenancy/fake.State = 3
+const Moving github.com/gorazana/core/contracts/tenancy/fake.State = 2
+const Suspended github.com/gorazana/core/contracts/tenancy/fake.State = 1
 field StorePurges.InspectFunc func(context.Context, github.com/gorazana/core/contracts/tenancy.StorePurge, func(context.Context, github.com/gorazana/core/kernel/scope.TenantID) error) (github.com/gorazana/core/contracts/tenancy.StorePurgeReport, error)
 field StorePurges.PurgeFunc func(context.Context, github.com/gorazana/core/contracts/tenancy.StorePurge, func(context.Context, github.com/gorazana/core/kernel/scope.TenantID) error) (github.com/gorazana/core/contracts/tenancy.StorePurgeReport, error)
 field-order StorePurges: InspectFunc, PurgeFunc
+field-order Stores:
+field-order Tenants:
+func NewSingleTenants(github.com/gorazana/core/kernel/scope.TenantID, string) *github.com/gorazana/core/contracts/tenancy/fake.Tenants
+func NewStores(github.com/gorazana/core/contracts/tenancy.Store) *github.com/gorazana/core/contracts/tenancy/fake.Stores
+func NewTenants() *github.com/gorazana/core/contracts/tenancy/fake.Tenants
 method *StorePurges.Inspect(context.Context, github.com/gorazana/core/contracts/tenancy.StorePurge, func(context.Context, github.com/gorazana/core/kernel/scope.TenantID) error) (github.com/gorazana/core/contracts/tenancy.StorePurgeReport, error)
 method *StorePurges.Purge(context.Context, github.com/gorazana/core/contracts/tenancy.StorePurge, func(context.Context, github.com/gorazana/core/kernel/scope.TenantID) error) (github.com/gorazana/core/contracts/tenancy.StorePurgeReport, error)
+method *Stores.Add(...github.com/gorazana/core/kernel/scope.TenantID)
+method *Stores.After(context.Context, github.com/gorazana/core/kernel/scope.TenantID, int) ([]github.com/gorazana/core/kernel/scope.TenantID, error)
+method *Stores.Busy(github.com/gorazana/core/kernel/scope.TenantID) func()
+method *Stores.Locate(context.Context, github.com/gorazana/core/kernel/scope.TenantID) (github.com/gorazana/core/contracts/tenancy.Store, error)
+method *Stores.Place(github.com/gorazana/core/kernel/scope.TenantID, github.com/gorazana/core/contracts/tenancy.Store)
+method *Stores.Remove(github.com/gorazana/core/kernel/scope.TenantID)
+method *Tenants.Add(github.com/gorazana/core/contracts/tenancy.Tenant, ...string)
+method *Tenants.After(context.Context, github.com/gorazana/core/kernel/scope.TenantID, int) ([]github.com/gorazana/core/kernel/scope.TenantID, error)
+method *Tenants.Enter(context.Context, github.com/gorazana/core/kernel/scope.TenantID) (context.Context, func(), error)
+method *Tenants.EnterHost(context.Context, github.com/gorazana/core/contracts/security.Request) (context.Context, func(), error)
+method *Tenants.Exclusive(context.Context, github.com/gorazana/core/kernel/scope.TenantID) (func(), error)
+method *Tenants.FailSingle(error)
+method *Tenants.Find(context.Context, ...github.com/gorazana/core/kernel/scope.TenantID) (map[github.com/gorazana/core/kernel/scope.TenantID]github.com/gorazana/core/contracts/tenancy.Tenant, error)
+method *Tenants.Held(github.com/gorazana/core/kernel/scope.TenantID) int
+method *Tenants.Installation(...string)
+method *Tenants.Reassign(context.Context, string, github.com/gorazana/core/kernel/scope.TenantID) error
+method *Tenants.Set(github.com/gorazana/core/kernel/scope.TenantID, github.com/gorazana/core/contracts/tenancy/fake.State)
+method *Tenants.Single(context.Context) (github.com/gorazana/core/kernel/scope.TenantID, bool, error)
+type State int
 type StorePurges struct
+type Stores struct
+type Tenants struct

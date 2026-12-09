@@ -20,7 +20,7 @@ func ownedConfigModule(t *testing.T, owner string, providers ...foundation.Servi
 	m := selectionModule(t, owner, nil, nil, providers...)
 	if owner == "core" {
 		metadata := m.Manifest()
-		metadata.Package, metadata.Version = "github.com/gorazana/core", "0.8.0"
+		metadata.Package, metadata.Version = "github.com/gorazana/core", "0.9.0"
 		return &selectionDirectModule{metadata: metadata, providers: providers}
 	}
 	return m

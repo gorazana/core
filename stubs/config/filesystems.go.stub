@@ -34,7 +34,7 @@ func init() {
 		// behind a thin decorator that confirms deletes, encodes copy
 		// sources and refuses DeleteDirectory. Both are empty until their variables
 		// are set, and a disk is built only when something first names it
-		// (FILES_DISK, TENANT_LOGO_DISK, DATA_EXCHANGE_DISKS, FILESYSTEM_DISK),
+		// (FILES_DISK, DATA_EXCHANGE_DISKS, FILESYSTEM_DISK),
 		// so no credential is needed while they are unused. Building a disk
 		// makes no request. The driver refuses a disk without key, secret,
 		// region, bucket and url; "r2" is also refused without its endpoint.

@@ -105,8 +105,8 @@ func TestRequestAvailabilityRetainsCancellationAndStoreCauses(t *testing.T) {
 func TestUnavailableIdentityOutranksJoinedAuthenticationAndDenial(t *testing.T) {
 	a := fixtureAdapter(t)
 	cause := errors.New("private identity store failure")
-	a.access.identity = func(context.Context) (uint, error) {
-		return 0, errors.Join(corehttp.ErrUnauthenticated,
+	a.access.identity = func(context.Context) error {
+		return errors.Join(corehttp.ErrUnauthenticated,
 			errs.New(errs.Forbidden, "fixture.denied", "fixture.denied"),
 			errs.Wrap(cause, errs.Unavailable, "fixture.identity.unavailable"))
 	}

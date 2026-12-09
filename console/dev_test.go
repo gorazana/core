@@ -187,7 +187,7 @@ func (*devWorkerFixture) Handle(frameworkconsole.Context) error {
 // a finalized empty one. The caller controls the finalization boundary.
 func unfinishedConsoleRegistry(t *testing.T, app foundation.Application, modules ...module.Module) *module.Registry {
 	t.Helper()
-	core := module.New([]byte(`{"schema":2,"key":"core","package":"github.com/gorazana/core","version":"0.8.0","core":"^0.8.0","title":"Isolated Core","summary":"Explicit Core for command fixtures"}`))
+	core := module.New([]byte(`{"schema":2,"key":"core","package":"github.com/gorazana/core","version":"0.9.0","core":"^0.9.0","title":"Isolated Core","summary":"Explicit Core for command fixtures"}`))
 	registry := module.NewRegistry(append([]module.Module{core}, modules...)...)
 	module.Bind(app, registry)
 	for _, provider := range registry.Providers(app.MakeConfig()) {

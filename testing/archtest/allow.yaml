@@ -56,13 +56,6 @@
   owner: C2
   removal_step: "24 (CLI module move)"
 - rules: [A-1, A-3]
-  path: contracts/access.go
-  symbol: imports
-  import: github.com/gorazana/core/contracts/security
-  reason: ADR-22 R31.2 requires retained permission ports to take security.Permission until the security ports replace them.
-  owner: C5
-  removal_step: "14: replace retained permission ports with security ports"
-- rules: [A-1, A-3]
   path: contracts/api.go
   symbol: imports
   import: github.com/gorazana/core/contracts/security

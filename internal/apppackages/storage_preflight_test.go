@@ -3,6 +3,7 @@ package apppackages
 import (
 	"crypto/sha256"
 	"fmt"
+	"github.com/gorazana/core/module"
 	"io"
 	"maps"
 	"os"
@@ -17,7 +18,9 @@ func TestPackagePreflightKeepsPublishedDefenderTablesAndRejectsOtherOwners(t *te
 	if err != nil {
 		t.Fatal(err)
 	}
-	selectionWrite(t, f.core.Dir, "providers/module.json", string(core))
+	// The published Defender v0.5.0 descriptor names the core of its release.
+	published := strings.Replace(strings.Replace(string(core), `"version": "`+module.CoreVersion+`"`, `"version": "0.8.1"`, 1), `"core": "^`+module.CoreVersion+`"`, `"core": "^0.8.0"`, 1)
+	selectionWrite(t, f.core.Dir, "providers/module.json", published)
 	raw, err := os.ReadFile("testdata/manifests/security-provider-r29.json")
 	if err != nil {
 		t.Fatal(err)

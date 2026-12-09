@@ -121,38 +121,7 @@ func (c *Client) JSON(method, path string, input any, want int) map[string]any {
 	}
 	result := map[string]any{}
 	_ = json.Unmarshal(c.Send(method, path, body, contentType, "application/json", want), &result)
-	c.adoptFixturePassword(method, path, input, result)
 	return result
-}
-
-// adoptFixturePassword keeps fixtures that name a password for an account
-// they create through user administration working. Administrators never
-// choose another person's password (PWD-01): the response carries a generated
-// temporary password. The new person then signs in with it in a separate
-// browser and chooses the fixture's password through the real forced-change
-// flow, exactly as they would at first sign-in.
-func (c *Client) adoptFixturePassword(method, path string, input any, result map[string]any) {
-	c.T.Helper()
-	fields, _ := input.(map[string]any)
-	temporary, _ := result["temporary_password"].(string)
-	chosen, _ := fields["password"].(string)
-	email, _ := fields["email"].(string)
-	if method != http.MethodPost || path != "/admin/users" || temporary == "" || chosen == "" || email == "" || fields["status"] == "inactive" {
-		return
-	}
-	ChooseOwnPassword(c.T, c.Router, c.Host, email, temporary, chosen)
-}
-
-// ChooseOwnPassword signs in on host with a temporary password and replaces
-// it with chosen through the forced change (PWD-01). The browser used is
-// discarded; sign in again with chosen.
-func ChooseOwnPassword(t *testing.T, router route.Route, host, email, temporary, chosen string) {
-	t.Helper()
-	person := New(t, router, host)
-	person.Send("GET", "/login", nil, "", "text/html", 200)
-	person.JSON("POST", "/api/login", map[string]any{"email": email, "password": temporary}, 200)
-	person.Send("GET", "/password/change", nil, "", "text/html", 200)
-	person.JSON("POST", "/api/password/change", map[string]any{"password": chosen, "password_confirmation": chosen}, 200)
 }
 
 var pagePattern = regexp.MustCompile(`(?s)<script[^>]*data-page="app"[^>]*>(.*?)</script>`)
@@ -166,19 +135,6 @@ func (c *Client) Page(path string) inertiatest.Page {
 		c.T.Fatalf("no Inertia page on %s", path)
 	}
 	return page
-}
-
-// Login signs in over the JSON API, then fetches a page so the rotated
-// session's CSRF token is known.
-func (c *Client) Login(email, password string) {
-	c.T.Helper()
-	// The sign-in page starts the session; a browser that is already signed
-	// in is sent to its home instead (302), which serves the same purpose.
-	if status, out := c.exchange("GET", "/login", nil, "", "text/html"); status != 200 && status != 302 {
-		c.T.Fatalf("GET /login on %s: status %d\n%.1500s", c.Host, status, out)
-	}
-	c.JSON("POST", "/api/login", map[string]any{"email": email, "password": password}, 200)
-	c.JSON("GET", "/api/me", nil, 200)
 }
 
 // ID reads a numeric ID from a decoded JSON value or object.

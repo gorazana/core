@@ -21,7 +21,7 @@ func targetFixture(t *testing.T, f *packageFixture) string {
 		t.Fatal(err)
 	}
 	manifestFile := filepath.Join(dir, "module.json")
-	raw := []byte(`{"schema":2,"key":"native","package":"github.com/gorazana/native","version":"0.4.0","core":"^0.8.0","title":"Native","summary":"Native target","kind":"target","target":{"files":[{"source":"native.go.stub","destination":"cmd/native/main.go","template":true},{"source":"task.stub","destination":"Taskfile.native.yml","template":true}],"modes":[{"name":"client","capabilities":["device"]}]}}`)
+	raw := []byte(`{"schema":2,"key":"native","package":"github.com/gorazana/native","version":"0.4.0","core":"^0.9.0","title":"Native","summary":"Native target","kind":"target","target":{"files":[{"source":"native.go.stub","destination":"cmd/native/main.go","template":true},{"source":"task.stub","destination":"Taskfile.native.yml","template":true}],"modes":[{"name":"client","capabilities":["device"]}]}}`)
 	if err := os.Chmod(manifestFile, 0644); err != nil {
 		t.Fatal(err)
 	}

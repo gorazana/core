@@ -10,7 +10,7 @@ import (
 	"github.com/goravel/framework/contracts/binding"
 	"github.com/goravel/framework/contracts/foundation"
 
-	"github.com/gorazana/core/contracts"
+	"github.com/gorazana/core/contracts/tenancy"
 	"github.com/gorazana/core/database"
 	"github.com/gorazana/core/kernel/errs"
 	"github.com/gorazana/core/kernel/scope"
@@ -29,7 +29,7 @@ func TestDemoSeedRunsSelectedContributionsWithEnteredScopeAndSize(t *testing.T) 
 		{"installed_without_demo", "core", "small", 5, nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			app, registry, ops, _ := demoApplication(t)
+			app, registry, ops := demoApplication(t)
 			ordinary := &demoOrdinarySeeder{}
 			database.Seeders.Add(registry.Registrar("core"), ordinary)
 			var calls []string
@@ -80,7 +80,7 @@ func TestDemoSeedRejectsInvalidInputsBeforeTenantEffects(t *testing.T) {
 		{"empty_module", "local", "demo.example.test", "files,,directory", "small", "core.demo.unknown_module"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			app, registry, ops, directory := demoApplication(t)
+			app, registry, ops := demoApplication(t)
 			app.MakeConfig().Add("app", map[string]any{"env": tc.env})
 			calls := 0
 			demoFinalize(t, registry, func(context.Context, int) error { calls++; return nil })
@@ -104,8 +104,8 @@ func TestDemoSeedRejectsInvalidInputsBeforeTenantEffects(t *testing.T) {
 					t.Fatalf("unknown module attribution = %v", typed.Params)
 				}
 			}
-			if calls != 0 || ops.tenantCalls != 0 || ops.enterCalls != 0 || ops.releases != 0 || directory.calls != 0 || len(ctx.successes) != 0 {
-				t.Fatalf("rejected input performed tenant work: seed=%d operations=%+v directory=%d", calls, ops, directory.calls)
+			if calls != 0 || ops.tenantCalls != 0 || ops.enterCalls != 0 || ops.releases != 0 || len(ctx.successes) != 0 {
+				t.Fatalf("rejected input performed tenant work: seed=%d operations=%+v", calls, ops)
 			}
 		})
 	}
@@ -114,7 +114,7 @@ func TestDemoSeedRejectsInvalidInputsBeforeTenantEffects(t *testing.T) {
 func TestDemoSeedRefusesUnavailableRegistryBeforeDependencies(t *testing.T) {
 	for _, name := range []string{"nil_app", "wrong_binding", "typed_nil", "unfinished", "failed", "late_write"} {
 		t.Run(name, func(t *testing.T) {
-			app, registry, ops, directory := demoApplication(t)
+			app, registry, ops := demoApplication(t)
 			command := &DemoSeed{App: app}
 			want := "core.modules.unavailable"
 			switch name {
@@ -150,7 +150,7 @@ func TestDemoSeedRefusesUnavailableRegistryBeforeDependencies(t *testing.T) {
 			if err := command.Handle(nil); !errs.Is(err, want) {
 				t.Fatalf("registry failure = %v; want %s", err, want)
 			}
-			if configCalls != 0 || ops.tenantCalls != 0 || ops.enterCalls != 0 || directory.calls != 0 {
+			if configCalls != 0 || ops.tenantCalls != 0 || ops.enterCalls != 0 {
 				t.Fatal("unavailable registry reached command dependencies")
 			}
 		})
@@ -158,9 +158,9 @@ func TestDemoSeedRefusesUnavailableRegistryBeforeDependencies(t *testing.T) {
 }
 
 func TestDemoSeedKeepsFailureCausesAndReleasesEnteredScope(t *testing.T) {
-	for _, stage := range []string{"tenants", "directory", "enter", "seeder", "seeder_panic", "seeder_cancelled"} {
+	for _, stage := range []string{"tenants", "enter", "seeder", "seeder_panic", "seeder_cancelled"} {
 		t.Run(stage, func(t *testing.T) {
-			app, registry, ops, directory := demoApplication(t)
+			app, registry, ops := demoApplication(t)
 			cause := errors.New("demo fixture cause")
 			if stage == "seeder_cancelled" {
 				cause = context.Canceled
@@ -169,8 +169,6 @@ func TestDemoSeedKeepsFailureCausesAndReleasesEnteredScope(t *testing.T) {
 			switch stage {
 			case "tenants":
 				ops.listErr = cause
-			case "directory":
-				directory.err = cause
 			case "enter":
 				ops.enterErr = cause
 			}
@@ -211,10 +209,9 @@ func TestDemoSeedKeepsFailureCausesAndReleasesEnteredScope(t *testing.T) {
 }
 
 func TestDemoSeedUsesOnlyItsOwningApplication(t *testing.T) {
-	appA, registryA, _, _ := demoApplication(t)
-	appB, registryB, opsB, directoryB := demoApplication(t)
-	opsB.ids = []uint{9}
-	directoryB.rows = map[uint]contracts.TenantSummary{9: {ID: 9, Status: "active", Domains: []string{"demo.example.test"}}}
+	appA, registryA, _ := demoApplication(t)
+	appB, registryB, opsB := demoApplication(t)
+	opsB.hosts = map[string]scope.TenantID{"demo.example.test": 9}
 	var tenants []scope.TenantID
 	demoFinalize(t, registryA, func(ctx context.Context, _ int) error { tenants = append(tenants, scope.From(ctx).Tenant); return nil })
 	demoFinalize(t, registryB, func(ctx context.Context, _ int) error { tenants = append(tenants, scope.From(ctx).Tenant); return nil })
@@ -240,14 +237,13 @@ func TestDemoSeedDependencyFailuresAreTypedAndClosed(t *testing.T) {
 		panic     bool
 	}{
 		{"config_type", binding.Config, "invalid", false, false},
-		{"operations_type", contracts.TenantOperationsBinding, "invalid", false, false},
-		{"operations_nil", contracts.TenantOperationsBinding, (*demoOperations)(nil), false, false},
-		{"directory_nil", contracts.TenantDirectoryBinding, (*demoCommandDirectory)(nil), false, false},
-		{"factory_error", contracts.TenantOperationsBinding, nil, true, false},
-		{"factory_panic", contracts.TenantOperationsBinding, nil, true, true},
+		{"tenants_type", tenancy.TenantsBinding, "invalid", false, false},
+		{"tenants_nil", tenancy.TenantsBinding, (*demoOperations)(nil), false, false},
+		{"factory_error", tenancy.TenantsBinding, nil, true, false},
+		{"factory_panic", tenancy.TenantsBinding, nil, true, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			app, registry, ops, _ := demoApplication(t)
+			app, registry, ops := demoApplication(t)
 			calls := 0
 			demoFinalize(t, registry, func(context.Context, int) error { calls++; return nil })
 			cause := errors.New("private service detail")

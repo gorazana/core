@@ -8,6 +8,7 @@ import (
 	"github.com/goravel/framework/contracts/binding"
 	"github.com/goravel/framework/contracts/foundation"
 	"github.com/gorazana/core/contracts"
+	"github.com/gorazana/core/contracts/security"
 	"github.com/gorazana/core/i18n"
 	"github.com/gorazana/core/module"
 )
@@ -35,8 +36,8 @@ func (*Provider) SensitiveContextKeys() []any { return []any{identityKey{}} }
 
 func (*Provider) Relationship() binding.Relationship {
 	return binding.Relationship{
-		Bindings: []string{FixtureBinding, contracts.WorkspaceActorsBinding, contracts.LandlordAccountsBinding, contracts.TenantAccountsBinding,
-			contracts.CurrentIdentityBinding, contracts.PermissionCheckerBinding, contracts.TenantPermissionsBinding},
+		Bindings: []string{FixtureBinding, contracts.WorkspaceActorsBinding,
+			security.IdentityBinding, security.PermissionsBinding, security.CatalogueBinding, security.AccountsBinding},
 		Dependencies: []string{binding.Config},
 	}
 }
@@ -51,7 +52,11 @@ func (p *Provider) Register(app foundation.Application) {
 	fixture := p.Fixture
 	fixture.app = app
 	for _, key := range p.Relationship().Bindings {
-		app.Singleton(key, func(foundation.Application) (any, error) { return fixture, nil })
+		var value any = fixture
+		if key == security.AccountsBinding {
+			value = fixture.Accounts()
+		}
+		app.Singleton(key, func(foundation.Application) (any, error) { return value, nil })
 	}
 	translations, err := fs.Sub(resources, "resources/lang")
 	if err != nil {

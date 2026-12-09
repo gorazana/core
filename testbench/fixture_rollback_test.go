@@ -10,13 +10,14 @@ import (
 	"testing"
 
 	"github.com/gorazana/core/contracts"
+	"github.com/gorazana/core/contracts/security"
 )
 
 func TestAddRestoresSelectionBeforeAndAfterCompositionChange(t *testing.T) {
 	for _, failure := range []string{"go mod edit", "go mod tidy", "go build"} {
 		t.Run(failure, func(t *testing.T) {
 			app := fixtureBench(t)
-			consumer := benchSourceFixture(t, "billing", nil, requiredCapabilities("security.current_identity"))
+			consumer := benchSourceFixture(t, "billing", nil, requiredCapabilities("security.identity"))
 			benchInstallFixture(t, app, consumer, "finance")
 			if err := addPackages(app, []string{consumer}, benchExecutor(t, nil)); err != nil {
 				t.Fatal(err)
@@ -24,7 +25,7 @@ func TestAddRestoresSelectionBeforeAndAfterCompositionChange(t *testing.T) {
 			generatedStandinConfig(t, app)
 			composition := get(t, app, "bootstrap/modules.go")
 			gm := get(t, app, "go.mod")
-			real := benchSourceFixture(t, "identityprovider", providedCapabilities("security.current_identity"), nil)
+			real := benchSourceFixture(t, "identityprovider", providedCapabilities("security.identity"), nil)
 			err := addPackages(app, []string{real}, benchExecutor(t, func(c *exec.Cmd) error {
 				cmd := strings.Join(c.Args, " ")
 				if strings.HasPrefix(cmd, "go mod edit") {
@@ -60,7 +61,7 @@ func TestAddRestoresSelectionBeforeAndAfterCompositionChange(t *testing.T) {
 	}
 }
 
-func TestRuntimeContractsAndTenantRouteOwnership(t *testing.T) {
+func TestRuntimeContractsOfAMixedSelection(t *testing.T) {
 	app := fixtureBench(t)
 	appModule, err := modulePath(app)
 	if err != nil {
@@ -70,17 +71,17 @@ func TestRuntimeContractsAndTenantRouteOwnership(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	plain := benchSourceFixture(t, "invoices", nil, requiredCapabilities(contracts.CurrentIdentityBinding))
-	tenant := benchSourceFixture(t, "orders", nil, requiredCapabilities(contracts.TenantDatabaseProviderBinding))
+	plain := benchSourceFixture(t, "invoices", nil, requiredCapabilities(security.IdentityBinding))
+	tenant := benchSourceFixture(t, "orders", nil, requiredCapabilities(contracts.WorkspaceTenantsBinding))
 	_, ordered, err := selectPackages(app, []string{plain, tenant}, linkedLock.lock)
 	if err != nil {
 		t.Fatal(err)
 	}
 	cfg := fixtureConfig(ordered)
-	if !slices.Equal(cfg.TenantPackages, []string{"orders"}) || !slices.Equal(cfg.Packages, []string{"invoices", "orders"}) || !slices.Equal(cfg.Capabilities, []string{contracts.CurrentIdentityBinding, contracts.TenantDatabaseProviderBinding}) {
+	if !slices.Equal(cfg.Packages, []string{"invoices", "orders"}) || !slices.Equal(cfg.Capabilities, []string{security.IdentityBinding, contracts.WorkspaceTenantsBinding}) {
 		t.Fatalf("bad mixed selection: %+v", cfg)
 	}
-	real := benchSourceFixture(t, "zauth", providedCapabilities(contracts.CurrentIdentityBinding), nil)
+	real := benchSourceFixture(t, "zauth", providedCapabilities(security.IdentityBinding), nil)
 	_, ordered, err = selectPackages(app, []string{plain, tenant, real}, linkedLock.lock)
 	if err != nil {
 		t.Fatal(err)
@@ -91,7 +92,7 @@ func TestRuntimeContractsAndTenantRouteOwnership(t *testing.T) {
 	}
 	// Explicit source order stays under the application's authority; the
 	// registry orders providers from the complete capability declarations.
-	if !slices.Equal(keys, []string{"testbench", "invoices", "orders", "zauth"}) || slices.Contains(fixtureConfig(ordered).Capabilities, contracts.CurrentIdentityBinding) {
+	if !slices.Equal(keys, []string{"testbench", "invoices", "orders", "zauth"}) || slices.Contains(fixtureConfig(ordered).Capabilities, security.IdentityBinding) {
 		t.Fatalf("provider replacement changed explicit selection: %v", keys)
 	}
 }
@@ -107,7 +108,7 @@ func TestFixtureWriteDoesNotMutateExternalHardlink(t *testing.T) {
 	if err := os.Link(filepath.Join(outside, "original"), composition); err != nil {
 		t.Skip(err)
 	}
-	consumer := benchSourceFixture(t, "invoices", nil, requiredCapabilities(contracts.CurrentIdentityBinding))
+	consumer := benchSourceFixture(t, "invoices", nil, requiredCapabilities(security.IdentityBinding))
 	if err := addPackages(app, []string{consumer}, benchExecutor(t, nil)); err != nil {
 		t.Fatal(err)
 	}

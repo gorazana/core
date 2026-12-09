@@ -1,6 +1,6 @@
 import { test, expect, visit, captureReview, expectNoOverflow } from '../fixtures'
 
-test('display density applies immediately and persists across visits', async ({landlord}) => {
+test('display density applies immediately and persists across visits @actor', async ({landlord}) => {
   await visit(landlord,'/workspace/settings?section=lists')
   const initial = await landlord.locator('input[name="density"]:checked').inputValue()
   const choice = landlord.locator('input[name="density"][value="compact"]')

@@ -8,6 +8,7 @@ import (
 	"go/types"
 	"path"
 	"regexp"
+	"strconv"
 	"strings"
 	"unicode"
 )
@@ -298,4 +299,156 @@ func (a *audit) abfModuleKeyList(f *sourceFile, list *ast.CompositeLit) {
 func abfStringType(t types.Type) bool {
 	b, ok := t.Underlying().(*types.Basic)
 	return ok && b.Kind() == types.String
+}
+
+// portKeyedAccessor reports M(name string) string: exactly one string
+// parameter and one string result (ADR-23 R59.1).
+func portKeyedAccessor(f *sourceFile, ft *ast.FuncType) bool {
+	if ft.Params == nil || ft.Params.NumFields() != 1 || ft.Results == nil || ft.Results.NumFields() != 1 {
+		return false
+	}
+	return portTypeName(f, ft.Params.List[0].Type) == "string" && portTypeName(f, ft.Results.List[0].Type) == "string"
+}
+
+// portViewInterface reports a view: every method, embedded ones included, is a
+// pure or keyed accessor, so none takes a context or returns an error.
+func portViewInterface(f *sourceFile, ts *ast.TypeSpec, iface *ast.InterfaceType) bool {
+	if f.pkg.TypesInfo != nil {
+		if obj := f.pkg.TypesInfo.Defs[ts.Name]; obj != nil {
+			if it, ok := obj.Type().Underlying().(*types.Interface); ok {
+				complete := it.Complete()
+				for i := 0; i < complete.NumMethods(); i++ {
+					sig, ok := complete.Method(i).Type().(*types.Signature)
+					if !ok || !signatureAccessor(sig) {
+						return false
+					}
+				}
+				return complete.NumMethods() > 0
+			}
+		}
+	}
+	for _, field := range iface.Methods.List {
+		ft, ok := field.Type.(*ast.FuncType)
+		if !ok || !(portValueAccessor(f, ft) || portKeyedAccessor(f, ft)) {
+			return false
+		}
+	}
+	return len(iface.Methods.List) > 0
+}
+
+func signatureAccessor(sig *types.Signature) bool {
+	if sig.Params().Len() == 0 {
+		return !portSignatureNeedsContext(sig)
+	}
+	return sig.Params().Len() == 1 && sig.Results().Len() == 1 &&
+		typeString(sig.Params().At(0).Type()) == "string" && typeString(sig.Results().At(0).Type()) == "string"
+}
+
+// systemConstructions returns each use of scope.System that is not an
+// operand of == or != and not a case label: a composite literal field,
+// an assignment, an argument or a return value constructs the actor.
+func systemConstructions(f *sourceFile) []ast.Node {
+	var found []ast.Node
+	var stack []ast.Node
+	ast.Inspect(f.ast, func(n ast.Node) bool {
+		if n == nil {
+			stack = stack[:len(stack)-1]
+			return true
+		}
+		stack = append(stack, n)
+		selector, ok := n.(*ast.SelectorExpr)
+		if !ok || selector.Sel.Name != "System" || selectorPackage(f, selector) != systemScopePath {
+			return true
+		}
+		var expr ast.Node = selector
+		i := len(stack) - 2
+		for ; i >= 0; i-- {
+			paren, ok := stack[i].(*ast.ParenExpr)
+			if !ok {
+				break
+			}
+			expr = paren
+		}
+		if i >= 0 {
+			switch parent := stack[i].(type) {
+			case *ast.BinaryExpr:
+				if parent.Op == token.EQL || parent.Op == token.NEQ {
+					return true
+				}
+			case *ast.CaseClause:
+				for _, label := range parent.List {
+					if label == expr {
+						return true
+					}
+				}
+			}
+		}
+		found = append(found, expr)
+		return true
+	})
+	return found
+}
+
+// selectorPackage is the import path a package-qualified selector names, or
+// "" when its qualifier is not an import (a variable or field).
+func selectorPackage(f *sourceFile, selector *ast.SelectorExpr) string {
+	id, ok := selector.X.(*ast.Ident)
+	if !ok {
+		return ""
+	}
+	if f.pkg != nil && f.pkg.TypesInfo != nil {
+		if object := f.pkg.TypesInfo.Uses[id]; object != nil {
+			if name, ok := object.(*types.PkgName); ok {
+				return name.Imported().Path()
+			}
+			return ""
+		}
+	}
+	for _, spec := range f.ast.Imports {
+		value, err := strconv.Unquote(spec.Path.Value)
+		if err != nil {
+			continue
+		}
+		alias := path.Base(value)
+		if spec.Name != nil {
+			alias = spec.Name.Name
+		}
+		if alias == id.Name {
+			return value
+		}
+	}
+	return ""
+}
+
+// portRangeCreates returns the names of for _, name := range []string{...}
+// when the loop body passes name to a Create call: each literal is migrated.
+func portRangeCreates(loop *ast.RangeStmt) []string {
+	value, ok := loop.Value.(*ast.Ident)
+	literal, isLiteral := loop.X.(*ast.CompositeLit)
+	if !ok || !isLiteral {
+		return nil
+	}
+	var names []string
+	for _, element := range literal.Elts {
+		name, ok := stringValue(element)
+		if !ok {
+			return nil
+		}
+		names = append(names, name)
+	}
+	created := false
+	ast.Inspect(loop.Body, func(n ast.Node) bool {
+		if call, ok := n.(*ast.CallExpr); ok {
+			if sel, ok := call.Fun.(*ast.SelectorExpr); ok && sel.Sel.Name == "Create" && len(call.Args) > 0 {
+				if id, ok := call.Args[0].(*ast.Ident); ok && id.Name == value.Name {
+					created = true
+				}
+			}
+		}
+		return !created
+	})
+	if !created {
+		return nil
+	}
+	return names
 }

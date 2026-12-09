@@ -20,12 +20,6 @@ import (
 	"github.com/gorazana/core/workspace/usecases"
 )
 
-type helpPageIdentity struct{}
-
-func (helpPageIdentity) UserID(ctx context.Context) (uint, error) {
-	return uint(scope.From(ctx).Actor.ID), nil
-}
-
 type helpPageActors struct{ contracts.WorkspaceActors }
 
 func (helpPageActors) Find(_ context.Context, id uint) (*contracts.WorkspaceActor, error) {
@@ -54,7 +48,6 @@ func helpPageController(t *testing.T, f helpFixture) *WorkspaceController {
 	previous := framework.App
 	framework.App = f.app
 	t.Cleanup(func() { framework.App = previous })
-	f.app.Instance(contracts.CurrentIdentityBinding, helpPageIdentity{})
 	f.app.Instance(contracts.WorkspaceActorsBinding, helpPageActors{})
 	f.app.Instance(contracts.TranslatorBinding, helpPageTranslator{})
 	f.app.Instance(binding.Log, &helpPageLog{})

@@ -105,8 +105,8 @@ With Defender installed, set `AUTH_SEED_EMAIL` and `AUTH_SEED_PASSWORD` (optiona
 With Tenancy installed, prepare tenant stores and permission catalogues after seeding, and again whenever a package adds tenant tables or permissions:
 
 ```bash
-go run . artisan tenant:migrate --all
-go run . artisan tenant:permissions --all --grant-owner
+go run . artisan migrate:scoped
+go run . artisan tenant:permissions --all
 ```
 
 [Defender guide](https://github.com/gorazana/defender#quick-start) · [Tenancy guide](https://github.com/gorazana/tenancy#quick-start)
@@ -161,12 +161,12 @@ gorazana upgrade --to v0.8.2
 ## Develop a package
 
 ```bash
-gorazana new-package invoices --group finance --org myorg
-# For records owned by an organisation:
-gorazana new-package projects --group work --storage tenant --org myorg
+gorazana new-package invoices --org myorg
+# For a platform-level package (installation realm):
+gorazana new-package console --installation --org myorg
 ```
 
-`--group` selects the installation folder; `--org` sets the GitHub owner in the generated Go module path. `--dir` changes the output folder. **Plain storage is the default.** Its example uses ordinary Goravel ORM tables, migrations and permission seeders. Tenant storage uses the current tenant's database and tenant migrations. Both examples declare the neutral contracts they actually consume. Production hosts choose providers for those contracts.
+`--org` sets the GitHub owner in the generated Go module path. `--dir` changes the output folder. **The tenant realm is the default** (ADR-23 R64.1): `TenantOnly` permissions, rows in each organisation's store through `database.Scoped` and scoped migrations; it works with core alone, with an identity provider alone and with a tenancy provider. `--installation` generates a platform package: `InstallationOnly` permissions and installation tables, served only where a tenancy provider gives the application an installation host. Both examples declare the neutral contracts they actually consume. Production hosts choose providers for those contracts.
 
 | Package path | Responsibility |
 | --- | --- |

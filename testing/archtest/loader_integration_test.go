@@ -14,7 +14,7 @@ func TestLoadAuditRejectsIllTypedCompanion(t *testing.T) {
 	loaderOfflineEnvironment(t)
 	dir := writeLoaderModule(t, t.TempDir(), map[string]string{
 		"go.mod":      "module example.test/broken\n\ngo 1.26.11\n",
-		"module.json": `{"schema":2,"key":"broken","package":"example.test/broken","version":"0.1.0","core":"^0.8.0","title":"Broken","summary":"Ill-typed source control."}`,
+		"module.json": `{"schema":2,"key":"broken","package":"example.test/broken","version":"0.1.0","core":"^0.9.0","title":"Broken","summary":"Ill-typed source control."}`,
 		"broken.go":   "package broken\nvar Value string = 42\n",
 	})
 	a, err := loadAudit(Options{Dir: dir, Key: "broken"}, false)
@@ -66,7 +66,7 @@ func TestPackageEntrypointAcceptsMinimalCompanion(t *testing.T) {
 	loaderOfflineEnvironment(t)
 	dir := writeLoaderModule(t, t.TempDir(), map[string]string{
 		"go.mod":      "module example.test/sample\n\ngo 1.26.11\n",
-		"module.json": `{"schema":2,"key":"sample","package":"example.test/sample","version":"0.1.0","core":"^0.8.0","title":"Sample","summary":"Minimal companion."}`,
+		"module.json": `{"schema":2,"key":"sample","package":"example.test/sample","version":"0.1.0","core":"^0.9.0","title":"Sample","summary":"Minimal companion."}`,
 		"sample.go":   "package sample\nfunc Value() int { return 42 }\n",
 	})
 	Package(t, Options{Key: "sample", Dir: dir})
@@ -142,12 +142,12 @@ func loaderTestOnlyDependency(t *testing.T) (string, string) {
 	root := t.TempDir()
 	dependency := writeLoaderModule(t, filepath.Join(root, "foreign"), map[string]string{
 		"go.mod":            "module example.test/foreign\n\ngo 1.26.11\n",
-		"module.json":       `{"schema":2,"key":"foreign","package":"example.test/foreign","version":"0.1.0","core":"^0.8.0","title":"Foreign","summary":"External dependency control."}`,
+		"module.json":       `{"schema":2,"key":"foreign","package":"example.test/foreign","version":"0.1.0","core":"^0.9.0","title":"Foreign","summary":"External dependency control."}`,
 		"usecases/value.go": "package usecases\nfunc Value() int { return 42 }\n",
 	})
 	dir := writeLoaderModule(t, filepath.Join(root, "sample"), map[string]string{
 		"go.mod":      "module example.test/sample\n\ngo 1.26.11\n\nrequire example.test/foreign v0.0.0\nreplace example.test/foreign => ../foreign\n",
-		"module.json": `{"schema":2,"key":"sample","package":"example.test/sample","version":"0.1.0","core":"^0.8.0","title":"Sample","summary":"External test control."}`,
+		"module.json": `{"schema":2,"key":"sample","package":"example.test/sample","version":"0.1.0","core":"^0.9.0","title":"Sample","summary":"External test control."}`,
 		"sample.go":   "package sample\nfunc Value() int { return 42 }\n",
 		"sample_test.go": `package sample_test
 import (

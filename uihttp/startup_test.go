@@ -219,10 +219,10 @@ func TestUIConfigureCanPrecedeResolutionOfCapabilitySelection(t *testing.T) {
 	app := fakes.App(t)
 	var choices []module.Module
 	for _, name := range []string{"first", "second"} {
-		raw := fmt.Sprintf(`{"schema":2,"key":%q,"package":"example.test/%s","title":"Choice","summary":"Choice fixture","version":"1.0.0","core":"^0.8","provides":[{"capability":"sample.choice","version":"1.0"}]}`, name, name)
+		raw := fmt.Sprintf(`{"schema":2,"key":%q,"package":"example.test/%s","title":"Choice","summary":"Choice fixture","version":"1.0.0","core":"^0.9.0","provides":[{"capability":"sample.choice","version":"1.0"}]}`, name, name)
 		choices = append(choices, module.New([]byte(raw), uiFixtureChoice{}))
 	}
-	core := module.New([]byte(`{"schema":2,"key":"core","package":"github.com/gorazana/core","title":"Core","summary":"Core fixture","version":"0.8.0","core":"^0.8"}`))
+	core := module.New([]byte(`{"schema":2,"key":"core","package":"github.com/gorazana/core","title":"Core","summary":"Core fixture","version":"0.9.0","core":"^0.9.0"}`))
 	modules := module.NewRegistry(append([]module.Module{core}, choices...)...)
 	module.Bind(app, modules)
 	if !errs.Is(modules.Err(), "core.capability.ambiguous") {

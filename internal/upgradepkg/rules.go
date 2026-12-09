@@ -96,6 +96,10 @@ func (r Rule) validate() error {
 		if r.Package != "github.com/gorazana/core/http" || r.Symbol != "CorrelationID" || r.Replacement != "scope.From(ctx).Correlation" {
 			return fmt.Errorf("rule %q requires an unsupported call rewrite", r.ID)
 		}
+	case artisanRuleKind:
+		if r.Package != artisanPackage || r.Symbol != "Commands" || r.Change != "./console.Artisan: added" || r.Replacement != "console.Artisan(registry)" {
+			return fmt.Errorf("rule %q requires an unsupported Artisan rewrite", r.ID)
+		}
 	case "manual":
 		if module.CheckImportPath(r.Package) != nil || strings.Contains(r.Package, "...") {
 			return fmt.Errorf("rule %q must name one exact import path", r.ID)
@@ -123,6 +127,15 @@ func (r Rule) validate() error {
 	}
 	return nil
 }
+
+// artisanRuleKind rewrites the commands an application hands Goravel,
+// WithCommands(func() []Command { return console.Commands.All(r) }), to
+// console.Artisan(r), so every console.Commands command runs as System
+// (ADR-23 R59.10). Other Commands.All reads (introspection) stay.
+const (
+	artisanRuleKind = "artisan-rewrite"
+	artisanPackage  = "github.com/gorazana/core/console"
+)
 
 // These release-specific analysis shapes are historical migration data. They
 // identify source bindings even when a retry already depends on the final API;

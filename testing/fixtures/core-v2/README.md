@@ -2,7 +2,7 @@
 
 This nested module is used only by
 `cmd/gorazana.TestGeneratedPackageMigratesToSimulatedMajor`. It exposes the API
-used by the current plain `new-package` scaffold at a synthetic `/v2` import
+used by the current installation-realm `new-package --installation` scaffold at a synthetic `/v2` import
 path, backed by the actual Core implementation. The test installs explicit local
 replacements for both module paths, rewrites the generated package, and runs real
 build, vet and test commands against that source.

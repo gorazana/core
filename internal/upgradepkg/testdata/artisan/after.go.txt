@@ -1,0 +1,18 @@
+package bootstrap
+
+import (
+	contractsconsole "github.com/goravel/framework/contracts/console"
+	contractsfoundation "github.com/goravel/framework/contracts/foundation"
+
+	"github.com/gorazana/core/console"
+	"github.com/gorazana/core/module"
+)
+
+func Setup(builder contractsfoundation.ApplicationBuilder, registry *module.Registry) contractsfoundation.ApplicationBuilder {
+	return builder.
+		WithCommands(func() []contractsconsole.Command { return console.Artisan(registry) }).
+		WithCallback(func() {
+			// Introspection keeps reading the unwrapped commands.
+			_ = len(console.Commands.All(registry))
+		})
+}

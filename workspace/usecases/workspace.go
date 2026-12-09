@@ -10,11 +10,20 @@ import (
 	"time"
 
 	"github.com/gorazana/core/contracts"
+	"github.com/gorazana/core/kernel/errs"
 	"github.com/gorazana/core/workspace"
 	"github.com/gorazana/core/workspace/domain"
 )
 
 var ErrWorkspaceAppUnavailable = errors.New("workspace app is unavailable")
+
+// An actorID of 0 means "no personal state" (ADR-23 R59.9): the request's
+// actor is not a User (http.PersonalAccount), for example a support session.
+// Reads give the defaults without a store call, a visit is skipped and every
+// personal write is refused with errPersonalState.
+func errPersonalState() error {
+	return errs.New(errs.Forbidden, "core.workspace.personal_state_unavailable", "core.personal_state_unavailable")
+}
 
 // Authorizer answers whether the current actor holds a Gate ability. HTTP
 // adapters supply it; the use case never sees a request.
@@ -225,6 +234,14 @@ func (w *Workspace) Shell(ctx context.Context, actorID uint, allows Authorizer) 
 			shell.Primary = append(shell.Primary, app)
 		}
 	}
+	if actorID == 0 {
+		// No personal state: the default pins and no badges.
+		for _, key := range defaultPins(apps) {
+			shell.Pinned = append(shell.Pinned, byKey[key])
+			shell.pinned[key] = true
+		}
+		return shell, nil
+	}
 	keys, err := w.preferences.Pins(ctx, actorID)
 	if err != nil {
 		return shell, err
@@ -400,6 +417,9 @@ func keepSetupApps(ordered []contracts.WorkspaceApp, limit int) []contracts.Work
 
 // Settings reads the actor's preferences; storage failures fall back to defaults.
 func (w *Workspace) Settings(ctx context.Context, actorID uint) (domain.WorkspaceSettings, error) {
+	if actorID == 0 {
+		return domain.DefaultWorkspaceSettings(), nil
+	}
 	settings, err := w.preferences.Settings(ctx, actorID)
 	if err != nil {
 		return domain.DefaultWorkspaceSettings(), err
@@ -409,6 +429,9 @@ func (w *Workspace) Settings(ctx context.Context, actorID uint) (domain.Workspac
 
 // SaveSettings stores preferences. The saved launcher order is kept unless reset.
 func (w *Workspace) SaveSettings(ctx context.Context, actorID uint, settings domain.WorkspaceSettings, resetOrder bool) error {
+	if actorID == 0 {
+		return errPersonalState()
+	}
 	current, err := w.Settings(ctx, actorID)
 	if err != nil {
 		return err
@@ -426,6 +449,9 @@ func (w *Workspace) SaveSettings(ctx context.Context, actorID uint, settings dom
 // SetHomeVisible keeps the person's Home selection separate from the full app
 // catalogue. It refuses apps outside their current access rights.
 func (w *Workspace) SetHomeVisible(ctx context.Context, actorID uint, key string, show bool, allows Authorizer) error {
+	if actorID == 0 {
+		return errPersonalState()
+	}
 	var selected *contracts.WorkspaceApp
 	for _, app := range w.Visible(allows) {
 		if app.Key == key {
@@ -463,6 +489,9 @@ func withoutAppKey(keys []string, key string) []string {
 // Arrange saves a launcher order. Only apps the actor can open are kept; any
 // others keep their relative place after the arranged ones.
 func (w *Workspace) Arrange(ctx context.Context, actorID uint, order []string, allows Authorizer) error {
+	if actorID == 0 {
+		return errPersonalState()
+	}
 	settings, err := w.Settings(ctx, actorID)
 	if err != nil {
 		return err
@@ -489,6 +518,9 @@ func (w *Workspace) Arrange(ctx context.Context, actorID uint, order []string, a
 
 // Move shifts one launcher app one place earlier or later.
 func (w *Workspace) Move(ctx context.Context, actorID uint, key string, earlier bool, allows Authorizer) error {
+	if actorID == 0 {
+		return errPersonalState()
+	}
 	settings, err := w.Settings(ctx, actorID)
 	if err != nil {
 		return err
@@ -569,6 +601,9 @@ func Search(apps []contracts.WorkspaceApp, query string) []contracts.WorkspaceAp
 }
 
 func (w *Workspace) Pin(ctx context.Context, actorID uint, key string, allows Authorizer) error {
+	if actorID == 0 {
+		return errPersonalState()
+	}
 	if _, err := w.App(key, allows); err != nil {
 		return err
 	}
@@ -593,6 +628,9 @@ func (w *Workspace) Pin(ctx context.Context, actorID uint, key string, allows Au
 var ErrPinLimit = errors.New("pinned app limit reached")
 
 func (w *Workspace) Unpin(ctx context.Context, actorID uint, key string, allows ...Authorizer) error {
+	if actorID == 0 {
+		return errPersonalState()
+	}
 	if writer, supported := w.preferences.(contracts.WorkspacePinsUpdater); supported {
 		var defaults []string
 		if len(allows) > 0 && allows[0] != nil {
@@ -642,7 +680,7 @@ func pinUpdate(defaults []string, key string, pin bool) func([]string, bool) ([]
 
 // Visit records an opened app. Unknown keys are ignored rather than stored.
 func (w *Workspace) Visit(ctx context.Context, actorID uint, key string) error {
-	if _, ok := w.registry.App(key); !ok {
+	if _, ok := w.registry.App(key); !ok || actorID == 0 {
 		return nil
 	}
 	now := w.now()
@@ -772,6 +810,9 @@ func (w *Workspace) Home(ctx context.Context, actorID uint, visible []contracts.
 	byKey := make(map[string]contracts.WorkspaceApp, len(visible))
 	for _, app := range visible {
 		byKey[app.Key] = app
+	}
+	if actorID == 0 {
+		return home
 	}
 	visits, err := w.preferences.RecentVisits(ctx, actorID, RecentVisitLimit*2)
 	if err != nil {

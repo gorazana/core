@@ -1,14 +1,1 @@
-[
-  {
-    "rule": "D-2",
-    "path": "module/module.go",
-    "symbol": "current",
-    "detail": "package-level registry must be an application-owned extension point"
-  },
-  {
-    "rule": "D-2",
-    "path": "target/target.go",
-    "symbol": "available",
-    "detail": "package-level registry must be an application-owned extension point"
-  }
-]
+[]

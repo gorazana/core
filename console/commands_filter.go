@@ -33,7 +33,7 @@ var ProductionCatalogueCommands = []string{
 // still run in production because the data lives there. module:purge
 // refuses --apply there without --production, the typed confirmation and a
 // snapshot (owner decision P1); its dry run only reads.
-var ProductionDataCommands = []string{"module:purge", "modules:apply"}
+var ProductionDataCommands = []string{"module:purge", "modules:apply", "migrate:scoped"}
 
 // ProductionModuleCommands are module command namespaces kept in
 // production in addition to one "<module>:*" glob per installed module.

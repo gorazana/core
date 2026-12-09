@@ -36,13 +36,12 @@ export interface BrandView {
 }
 /**
  * HostTenantView names the tenant of a tenant host in the shared prop
- * "host_tenant": its name and, when stored, a same-origin logo URL.
+ * "host_tenant".
  * Signed-in tenant workspaces and declared branded public pages receive it;
  * landlord hosts and products without tenancy do not.
  */
 export interface HostTenantView {
   name: string;
-  logoUrl?: string;
 }
 
 //////////

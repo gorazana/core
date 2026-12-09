@@ -11,7 +11,7 @@ import (
 	"github.com/gorazana/core/module/manifest"
 )
 
-const declarationFixture = `{"schema":2,"key":"sample","package":"example.test/sample","version":"1.2.0","core":"^0.8","title":"Sample","summary":"Declared package","provides":[{"capability":"shared.reader","version":"1.2"}],"requires":[{"capability":"optional.reader","range":"^1","optional":true}],"storage":{"installation":["sample_state"],"scoped":["sample_items"]},"env":[{"name":"SAMPLE_ZERO","default":0},{"name":"SAMPLE_FALSE","default":false},{"name":"SAMPLE_NULL","default":null},{"name":"SAMPLE_EMPTY","default":""}],"ui":{"pages":true,"special":{"react":["Index"]}}}`
+const declarationFixture = `{"schema":2,"key":"sample","package":"example.test/sample","version":"1.2.0","core":"^0.9.0","title":"Sample","summary":"Declared package","provides":[{"capability":"shared.reader","version":"1.2"}],"requires":[{"capability":"optional.reader","range":"^1","optional":true}],"storage":{"installation":["sample_state"],"scoped":["sample_items"]},"env":[{"name":"SAMPLE_ZERO","default":0},{"name":"SAMPLE_FALSE","default":false},{"name":"SAMPLE_NULL","default":null},{"name":"SAMPLE_EMPTY","default":""}],"ui":{"pages":true,"special":{"react":["Index"]}}}`
 
 func TestDeclarationsReadActualSchemaTwoWithoutChangingBytes(t *testing.T) {
 	input := []byte("[\n" + declarationFixture + "\n]")

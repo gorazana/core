@@ -10,11 +10,13 @@ import (
 
 	"github.com/goravel/framework/contracts/foundation"
 	frameworkscheduler "github.com/goravel/framework/schedule"
-	corecontracts "github.com/gorazana/core/contracts"
+	"github.com/gorazana/core/contracts/security"
 	coredatabase "github.com/gorazana/core/database"
 	"github.com/gorazana/core/facades"
 	"github.com/gorazana/core/http/featuretest"
 	"github.com/gorazana/core/module"
+
+	"example.test/uiapp/bootstrap"
 )
 
 type observedRunner struct {
@@ -55,7 +57,7 @@ func TestRegistryRunnerProcess(t *testing.T) {
 		facades.Config().Add("app.disabled_runners", []string{"fixture:*", "goravel:schedule"})
 	}
 	checked := false
-	app := fixture(t, func(builder foundation.ApplicationBuilder) foundation.ApplicationBuilder {
+	app := featuretest.BrowserFixture(t, bootstrap.Setup, func(builder foundation.ApplicationBuilder) foundation.ApplicationBuilder {
 		return builder.WithRunners(func() []foundation.Runner {
 			return []foundation.Runner{observedRunner{checked: &checked, app: facades.App()}}
 		})
@@ -93,8 +95,8 @@ func TestDocumentationRemovalProcess(t *testing.T) {
 		t.Fatal("independent permission provider missing from the fixture")
 	}
 	if featuretest.ModuleInstalled(app, "access") {
-		if _, err := facades.Resolve[corecontracts.TenantPermissionInstaller](corecontracts.TenantPermissionsBinding); err != nil {
-			t.Fatalf("tenant permission capability disappeared with optional Documentation: %v", err)
+		if _, err := facades.Resolve[security.Catalogue](security.CatalogueBinding); err != nil {
+			t.Fatalf("permission catalogue disappeared with optional Documentation: %v", err)
 		}
 	}
 	for _, route := range app.MakeRoute().GetRoutes() {

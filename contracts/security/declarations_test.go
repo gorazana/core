@@ -2,6 +2,7 @@ package security_test
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/gorazana/core/contracts/security"
@@ -120,5 +121,33 @@ func TestDeclarationsLookUpPermissionsByExactName(t *testing.T) {
 	owned := security.Declarations.ByOwner(s, "beta")
 	if len(owned) != 1 || owned[0] != (security.Permission{Name: "beta.installation.manage", Label: "beta.permissions.manage", Available: security.InstallationOnly}) {
 		t.Fatalf("installation permission owner or declaration changed: %#v", owned)
+	}
+}
+
+func TestDeclarationsValidateNameAgainstContributingModule(t *testing.T) {
+	t.Parallel()
+	validate := security.Declarations.Descriptor().Validate
+	long := "alpha.records." + strings.Repeat("a", 100-len("alpha.records."))
+	for _, tc := range []struct {
+		owner, name string
+		valid       bool
+	}{
+		{"alpha", "alpha.records.view", true},
+		{"alpha", long, true},
+		{"alpha", long + "a", false},
+		{"alpha", "beta.records.view", false},
+		{"alpha", "alpha.records", false},
+		{"alpha", "alpha.records.view.all", false},
+		{"alpha", "Alpha.records.view", false},
+		{"alpha", "alpha.records-x.view", false},
+		{"Alpha", "Alpha.records.view", false},
+	} {
+		err := validate(tc.owner, security.Permission{Name: tc.name, Label: "alpha.permissions.view"})
+		if tc.valid != (err == nil) {
+			t.Errorf("%s/%s: err = %v, want valid %v", tc.owner, tc.name, err, tc.valid)
+		}
+		if !tc.valid && (!errs.Is(err, "core.permissions.invalid_name") || errs.KindOf(err) != errs.Invalid) {
+			t.Errorf("%s/%s: error not classified: %v", tc.owner, tc.name, err)
+		}
 	}
 }

@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/gorazana/core/contracts"
 	"github.com/gorazana/core/testbench/standins"
 )
 
@@ -41,14 +40,7 @@ func fixtureSelection(app string, packages map[string]localPackage) (localPackag
 	}
 	for _, real := range packages {
 		c.Packages = append(c.Packages, real.Key)
-		for _, required := range real.Requires {
-			if missing[required.Capability] && (required.Capability == contracts.TenantDatabaseProviderBinding || required.Capability == contracts.TenantOperationsBinding) {
-				c.TenantPackages = append(c.TenantPackages, real.Key)
-				break
-			}
-		}
 	}
-	slices.Sort(c.TenantPackages)
 	slices.Sort(c.Capabilities)
 	slices.Sort(c.Packages)
 	if err := c.Validate(); err != nil {
@@ -66,10 +58,9 @@ func fixtureConfig(ordered []localPackage) standins.Config {
 	}
 	return standins.Config{}
 }
-func reportFixtures(ordered []localPackage) bool {
+func reportFixtures(ordered []localPackage) {
 	c := fixtureConfig(ordered)
 	for _, binding := range c.Capabilities {
 		fmt.Printf("Test bench stand-in: %s (replaced when a real package provides it)\n", binding)
 	}
-	return c.OwnsDatabase()
 }

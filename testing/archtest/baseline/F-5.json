@@ -31,12 +31,6 @@
   },
   {
     "rule": "F-5",
-    "path": "blocks/payaccount/doc.go",
-    "symbol": "layer",
-    "detail": "package documentation must state its layer: Layer: L0"
-  },
-  {
-    "rule": "F-5",
     "path": "blocks/rules/doc.go",
     "symbol": "layer",
     "detail": "package documentation must state its layer: Layer: L0"
@@ -103,72 +97,6 @@
   },
   {
     "rule": "F-5",
-    "path": "contracts/facts/doc.go",
-    "symbol": "layer",
-    "detail": "package documentation must state its layer: Layer: L1"
-  },
-  {
-    "rule": "F-5",
-    "path": "contracts/finance/doc.go",
-    "symbol": "layer",
-    "detail": "package documentation must state its layer: Layer: L1"
-  },
-  {
-    "rule": "F-5",
-    "path": "contracts/finance/financetest/doc.go",
-    "symbol": "layer",
-    "detail": "package documentation must state its layer: Layer: L1"
-  },
-  {
-    "rule": "F-5",
-    "path": "contracts/hr/doc.go",
-    "symbol": "layer",
-    "detail": "package documentation must state its layer: Layer: L1"
-  },
-  {
-    "rule": "F-5",
-    "path": "contracts/hr/hrtest/doc.go",
-    "symbol": "layer",
-    "detail": "package documentation must state its layer: Layer: L1"
-  },
-  {
-    "rule": "F-5",
-    "path": "contracts/pipelines/doc.go",
-    "symbol": "layer",
-    "detail": "package documentation must state its layer: Layer: L1"
-  },
-  {
-    "rule": "F-5",
-    "path": "contracts/pipelines/pipelinestest/doc.go",
-    "symbol": "layer",
-    "detail": "package documentation must state its layer: Layer: L1"
-  },
-  {
-    "rule": "F-5",
-    "path": "contracts/services/doc.go",
-    "symbol": "layer",
-    "detail": "package documentation must state its layer: Layer: L1"
-  },
-  {
-    "rule": "F-5",
-    "path": "contracts/services/servicestest/doc.go",
-    "symbol": "layer",
-    "detail": "package documentation must state its layer: Layer: L1"
-  },
-  {
-    "rule": "F-5",
-    "path": "contracts/teaching/doc.go",
-    "symbol": "layer",
-    "detail": "package documentation must state its layer: Layer: L1"
-  },
-  {
-    "rule": "F-5",
-    "path": "contracts/teaching/teachingtest/doc.go",
-    "symbol": "layer",
-    "detail": "package documentation must state its layer: Layer: L1"
-  },
-  {
-    "rule": "F-5",
     "path": "database/doc.go",
     "symbol": "package",
     "detail": "package requires doc.go with its package sentence and layer"
@@ -181,12 +109,6 @@
   },
   {
     "rule": "F-5",
-    "path": "doc.go",
-    "symbol": "package",
-    "detail": "package requires doc.go with its package sentence and layer"
-  },
-  {
-    "rule": "F-5",
     "path": "domain/doc.go",
     "symbol": "package",
     "detail": "package requires doc.go with its package sentence and layer"
@@ -194,12 +116,6 @@
   {
     "rule": "F-5",
     "path": "facades/doc.go",
-    "symbol": "package",
-    "detail": "package requires doc.go with its package sentence and layer"
-  },
-  {
-    "rule": "F-5",
-    "path": "fieldstore/doc.go",
     "symbol": "package",
     "detail": "package requires doc.go with its package sentence and layer"
   },
@@ -218,12 +134,6 @@
   {
     "rule": "F-5",
     "path": "http/inertiatest/doc.go",
-    "symbol": "package",
-    "detail": "package requires doc.go with its package sentence and layer"
-  },
-  {
-    "rule": "F-5",
-    "path": "http/pipeline/doc.go",
     "symbol": "package",
     "detail": "package requires doc.go with its package sentence and layer"
   },
@@ -307,18 +217,6 @@
   },
   {
     "rule": "F-5",
-    "path": "module/doc.go",
-    "symbol": "package",
-    "detail": "package requires doc.go with its package sentence and layer"
-  },
-  {
-    "rule": "F-5",
-    "path": "module/internal/exportnames/doc.go",
-    "symbol": "package",
-    "detail": "package requires doc.go with its package sentence and layer"
-  },
-  {
-    "rule": "F-5",
     "path": "outbox/doc.go",
     "symbol": "package",
     "detail": "package requires doc.go with its package sentence and layer"
@@ -380,24 +278,6 @@
   {
     "rule": "F-5",
     "path": "support/media/doc.go",
-    "symbol": "package",
-    "detail": "package requires doc.go with its package sentence and layer"
-  },
-  {
-    "rule": "F-5",
-    "path": "support/qr/doc.go",
-    "symbol": "package",
-    "detail": "package requires doc.go with its package sentence and layer"
-  },
-  {
-    "rule": "F-5",
-    "path": "support/xlsx/doc.go",
-    "symbol": "package",
-    "detail": "package requires doc.go with its package sentence and layer"
-  },
-  {
-    "rule": "F-5",
-    "path": "target/doc.go",
     "symbol": "package",
     "detail": "package requires doc.go with its package sentence and layer"
   },

@@ -47,7 +47,7 @@ func TestSelectedCoreSourceUsesActualGoWithoutExecutingApplication(t *testing.T)
 			writeCoreDeclarationFile(t, root, "core/resources/lang/en.json", `{"app_name":"Copied resources"}`)
 			before := coreResolutionSnapshot(t, root, source)
 			got, err := readSelectedCoreManifest(t.Context(), root)
-			if err != nil || got.Key != "core" || got.Version != "0.8.0" || len(got.Provides) != 6 {
+			if err != nil || got.Key != "core" || got.Version != "0.9.0" || len(got.Provides) != 6 {
 				t.Fatalf("actual selected declaration = %#v, %v", got, err)
 			}
 			if after := coreResolutionSnapshot(t, root, source); !reflect.DeepEqual(before, after) {
@@ -207,7 +207,7 @@ func TestSelectedCoreSourceResolvesVersionedReplacementWithRealGo(t *testing.T) 
 	}
 	before := coreResolutionSnapshot(t, root, downloaded.Dir)
 	got, err := readSelectedCoreManifest(t.Context(), root)
-	if err != nil || got.Key != "core" || got.Version != "0.8.0" || len(got.Provides) != 6 {
+	if err != nil || got.Key != "core" || got.Version != "0.9.0" || len(got.Provides) != 6 {
 		t.Fatalf("versioned replacement declaration = %#v, %v", got, err)
 	}
 	if after := coreResolutionSnapshot(t, root, downloaded.Dir); !reflect.DeepEqual(before, after) {

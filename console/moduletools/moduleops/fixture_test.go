@@ -39,7 +39,7 @@ func manifestFor(t *testing.T, m fixtureModule) manifest.Manifest {
 	t.Helper()
 	declaration := manifest.Manifest{
 		Schema: 2, Key: m.key, Package: "example.test/packages/" + m.key,
-		Version: "1.0.0", Core: "^0.8", Title: strings.ToUpper(m.key[:1]) + m.key[1:],
+		Version: "1.0.0", Core: "^0.9.0", Title: strings.ToUpper(m.key[:1]) + m.key[1:],
 		Summary: "Fixture module.", Protected: m.key == "access",
 		Provides: []manifest.Capability{{Capability: m.key + ".service", Version: manifest.APIVersion{Major: 1}}},
 	}
@@ -100,7 +100,7 @@ func newProduct(t *testing.T, modulePath string, modules ...fixtureModule) strin
 	root := t.TempDir()
 	writeFile(t, root, "go.mod", fmt.Appendf(nil, "module %s\n\ngo 1.26.11\n\nrequire github.com/gorazana/core v0.8.0\nreplace github.com/gorazana/core => ./core\n", modulePath))
 	writeFile(t, root, "core/go.mod", []byte("module github.com/gorazana/core\n\ngo 1.26.11\n"))
-	writeFile(t, root, "core/providers/module.json", []byte(`{"schema":2,"key":"core","package":"github.com/gorazana/core","version":"0.8.0","core":"^0.8","title":"Core","summary":"Selected Core fixture"}`))
+	writeFile(t, root, "core/providers/module.json", []byte(`{"schema":2,"key":"core","package":"github.com/gorazana/core","version":"0.9.0","core":"^0.9.0","title":"Core","summary":"Selected Core fixture"}`))
 	writeFile(t, root, "package.json", []byte("{\"dependencies\": {}, \"devDependencies\": {}}\n"))
 	writeFile(t, root, "tsconfig.json", []byte("{}\n"))
 	writeFile(t, root, "tygo.yaml", []byte("packages: []\n"))

@@ -31,18 +31,6 @@
   },
   {
     "rule": "E-1",
-    "path": "facades/config.go",
-    "symbol": "ConfigFor",
-    "detail": "facade export is outside the approved core accessor list: ConfigFor"
-  },
-  {
-    "rule": "E-1",
-    "path": "facades/config_guard.go",
-    "symbol": "GuardConfigWrites",
-    "detail": "facade export is outside the approved core accessor list: GuardConfigWrites"
-  },
-  {
-    "rule": "E-1",
     "path": "facades/crypt.go",
     "symbol": "Crypt",
     "detail": "facade export is outside the approved core accessor list: Crypt"
@@ -160,12 +148,6 @@
     "path": "facades/storage.go",
     "symbol": "Storage",
     "detail": "facade export is outside the approved core accessor list: Storage"
-  },
-  {
-    "rule": "E-1",
-    "path": "facades/tenant.go",
-    "symbol": "TenantDB",
-    "detail": "facade export is outside the approved core accessor list: TenantDB"
   },
   {
     "rule": "E-1",

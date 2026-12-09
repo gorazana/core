@@ -1,6 +1,6 @@
 import { test, expect, visit, captureReview } from '../fixtures'
 
-test('N25: shared Home, Apps and personal Settings preserve their page contract', async ({ landlord }) => {
+test('N25: shared Home, Apps and personal Settings preserve their page contract @actor', async ({ landlord }) => {
   const home = await visit(landlord, '/dashboard')
   await expect(home.getByRole('heading', { level: 1 })).toHaveCount(1)
   await expect(home.locator('.ui-ws-home-head')).toBeVisible()

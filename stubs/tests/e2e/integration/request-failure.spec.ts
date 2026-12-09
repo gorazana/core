@@ -1,8 +1,9 @@
 import { test, expect, visit, expectFailedResource } from '../fixtures'
 
-test('an unavailable service and a timeout keep the current page with friendly feedback', async ({ landlord }) => {
+test('an unavailable service and a timeout keep the current page with friendly feedback @actor', async ({ landlord }) => {
   await visit(landlord, '/apps')
-  const link = landlord.locator('main a[href="/admin/tenants"]').first()
+  // Any app link of All apps: the destination is answered by the test route.
+  const link = landlord.locator('main a[href^="/"]:not([href^="//"])').first()
   const destination = new URL((await link.getAttribute('href'))!, landlord.url()).pathname
   const initial = landlord.url()
   expectFailedResource(landlord,new URL(destination, initial).href)

@@ -117,19 +117,35 @@ func WorkspaceService() (*usecases.Workspace, error) {
 // could not be resolved) when the store could not answer: a shell whose apps
 // were hidden by failed permission checks is never served (PERF-F2).
 func WorkspacePage(ctx contractshttp.Context, options WorkspacePageOptions) (*Frame, error) {
-	userID, err := UserID(ctx)
-	if err != nil {
+	if err := signedIn(ctx); err != nil {
 		return nil, err
 	}
-	actors, err := facades.Resolve[contracts.WorkspaceActors](contracts.WorkspaceActorsBinding)
-	if err != nil {
-		return nil, err
-	}
-	actor, err := actors.Find(ctx, userID)
-	if err != nil {
-		return nil, err
-	}
-	if actor == nil {
+	// Personal state (pins, visits, settings, inbox, badges, tenants) is
+	// read only for a User actor; a support session sees the defaults under
+	// its operator label (ADR-23 R59.9). userID is 0 for "no personal state".
+	userID, personal := PersonalAccount(ctx)
+	support := kernelscope.From(ctx).Actor.Kind == kernelscope.Support
+	var actor *contracts.WorkspaceActor
+	switch {
+	case personal:
+		actors, err := facades.Resolve[contracts.WorkspaceActors](contracts.WorkspaceActorsBinding)
+		if err != nil {
+			return nil, err
+		}
+		if actor, err = actors.Find(ctx, userID); err != nil {
+			return nil, err
+		}
+		if actor == nil {
+			return nil, ErrUnauthenticated
+		}
+	case support:
+		session, ok := CurrentSupport(ctx)
+		if !ok {
+			return nil, ErrUnauthenticated
+		}
+		actor = &contracts.WorkspaceActor{Name: session.OperatorLabel}
+	default:
+		// Service and System actors have no workspace: its pages are for people.
 		return nil, ErrUnauthenticated
 	}
 	service, err := WorkspaceService()
@@ -137,7 +153,7 @@ func WorkspacePage(ctx contractshttp.Context, options WorkspacePageOptions) (*Fr
 		return nil, err
 	}
 	allows := Authorize(ctx)
-	state, err := service.Shell(ctx, actor.ID, allows)
+	state, err := service.Shell(ctx, userID, allows)
 	if err != nil {
 		return nil, err
 	}
@@ -165,14 +181,14 @@ func WorkspacePage(ctx contractshttp.Context, options WorkspacePageOptions) (*Fr
 	if Unavailable(ctx) {
 		return nil, kernelerrs.New(kernelerrs.Unavailable, "core.service.unavailable", "core.errors.unavailable")
 	}
-	if inbox, err := facades.Resolve[contracts.Inbox](contracts.InboxBinding); err == nil {
-		unread, _ := inbox.Unread(ctx, actor.ID)
+	if inbox, err := facades.Resolve[contracts.Inbox](contracts.InboxBinding); err == nil && personal {
+		unread, _ := inbox.Unread(ctx, userID)
 		target := "/notifications"
 		if shell.Realm == RealmTenant {
 			// One inbox entry: the unified inbox counts messages too. The
 			// sidebar's Messages badge is the messages-only figure.
 			target = "/inbox"
-			unread += shellCounter(ctx, actor.ID, contracts.MessagesAppKey, service.Registry(), state, allows)
+			unread += shellCounter(ctx, userID, contracts.MessagesAppKey, service.Registry(), state, allows)
 		}
 		shell.Inbox = &ShellInbox{URL: target, Unread: unread}
 	}
@@ -183,14 +199,20 @@ func WorkspacePage(ctx contractshttp.Context, options WorkspacePageOptions) (*Fr
 		}
 		shell.Search = clientSearchRoutes(routes)
 	}
-	shell.Support = supportBanner(ctx, actor.ID)
-	if shell.Settings, err = service.Settings(ctx, actor.ID); err != nil {
+	if support {
+		// Only a support session shows the banner, never a member whose
+		// account id equals an operator's.
+		shell.Support = supportBanner(ctx)
+	}
+	if shell.Settings, err = service.Settings(ctx, userID); err != nil {
 		degraded(ctx, "Workspace settings", err)
 	}
-	shell.Tenants, shell.Tenant = tenants(ctx, actor.ID)
+	if personal {
+		shell.Tenants, shell.Tenant = tenants(ctx, userID)
+	}
 	shell.CanSwitch = len(shell.Tenants) > 1
-	if options.RecordVisit && options.Active != "" {
-		if err := service.Visit(ctx, actor.ID, options.Active); err != nil {
+	if personal && options.RecordVisit && options.Active != "" {
+		if err := service.Visit(ctx, userID, options.Active); err != nil {
 			degraded(ctx, "Workspace visit", err)
 		}
 	}

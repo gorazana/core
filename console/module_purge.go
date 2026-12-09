@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/gorazana/core/contracts/security"
 	"os"
 	"path/filepath"
 	"slices"
@@ -15,7 +16,6 @@ import (
 	"github.com/goravel/framework/contracts/foundation"
 	"github.com/goravel/framework/support/path"
 
-	"github.com/gorazana/core/authz"
 	"github.com/gorazana/core/console/moduletools/catalogue"
 	"github.com/gorazana/core/console/moduletools/purge"
 	corecontracts "github.com/gorazana/core/contracts"
@@ -77,27 +77,19 @@ func (c *ModulePurge) Handle(ctx console.Context) error {
 // and ports. An installed store owner must supply its purge capability; a
 // failed or mistyped binding never falls back to single-store deletion.
 func PurgeDependencies(app foundation.Application, root string) (purge.Dependencies, error) {
-	registry, lock, selection, err := readPurgeInputs(app, root)
+	registry, lock, err := readPurgeInputs(app, root)
 	if err != nil {
 		return purge.Dependencies{}, err
 	}
 	deps := purge.Dependencies{
 		Environment: app.MakeConfig().GetString("app.env"),
 		Target: func(key string) (purge.Target, bool, error) {
-			return purgeTarget(registry, lock, selection, key, false)
+			return purgeTarget(registry, lock, key, false)
 		},
 		Leftover: func(key string) (purge.Target, bool, error) {
-			return purgeTarget(registry, lock, selection, key, true)
+			return purgeTarget(registry, lock, key, true)
 		},
 		Landlord: landlordPurge{app: app}, Modules: registry.Modules(),
-		LandlordPermissions: purge.Permissions{
-			Prunable: func(ctx context.Context, m string) (corecontracts.PermissionPrune, error) {
-				return authz.PrunablePermissions(ctx, app, m)
-			},
-			Prune: func(ctx context.Context, m string) (corecontracts.PermissionPrune, error) {
-				return authz.PrunePermissions(ctx, app, m)
-			},
-		},
 		Retire: func(key string) (string, error) { return retirePurged(root, key) },
 	}
 	bound := slices.ContainsFunc(app.Bindings(), func(key any) bool { return key == tenancy.StorePurgesBinding })
@@ -116,13 +108,35 @@ func PurgeDependencies(app foundation.Application, root string) (purge.Dependenc
 		}
 		deps.Tenants = stores
 	}
-	if installer, err := purgePort[corecontracts.TenantPermissionInstaller](app, corecontracts.TenantPermissionsBinding); err == nil {
-		deps.TenantPermissions = &purge.Permissions{Prunable: installer.Prunable, Prune: installer.Prune}
+	if catalogue, err := purgePort[security.Catalogue](app, security.CatalogueBinding); err == nil {
+		deps.LandlordPermissions = purgePermissions(catalogue)
+		tenant := purgePermissions(catalogue)
+		deps.TenantPermissions = &tenant
+		if deps.Tenants == nil {
+			// Core's default stores purge no organisation: the tenant
+			// catalogues are walked through tenancy.tenants (ADR-23 R63.2).
+			if tenants, err := purgePort[tenancy.Tenants](app, tenancy.TenantsBinding); err == nil {
+				deps.Walk = tenants
+			}
+		}
 	}
 	if backups, err := purgePort[corecontracts.TenantBackups](app, corecontracts.TenantBackupsBinding); err == nil {
 		deps.Backups = backups
 	}
 	return deps, nil
+}
+
+// purgePermissions prunes every permission of the module, with its grants,
+// in the catalogue of the tenant in scope (tenant 0: installation).
+func purgePermissions(catalogue security.Catalogue) purge.Permissions {
+	return purge.Permissions{
+		Prunable: func(ctx context.Context, m string) (security.Pruned, error) {
+			return catalogue.Prune(ctx, m, nil, false)
+		},
+		Prune: func(ctx context.Context, m string) (security.Pruned, error) {
+			return catalogue.Prune(ctx, m, nil, true)
+		},
+	}
 }
 
 func purgePort[T any](app foundation.Application, key string) (T, error) {
@@ -140,21 +154,21 @@ func purgePort[T any](app foundation.Application, key string) (T, error) {
 
 // LeftoverTarget describes only a recorded earlier version of an installed module.
 func LeftoverTarget(app foundation.Application, key string) (purge.Target, bool, error) {
-	registry, lock, selection, err := readPurgeInputs(app, path.Base())
+	registry, lock, err := readPurgeInputs(app, path.Base())
 	if err != nil {
 		return purge.Target{}, false, err
 	}
-	return purgeTarget(registry, lock, selection, key, true)
+	return purgeTarget(registry, lock, key, true)
 }
 
 // PurgeTarget reads installed names from the finalized live registry and removed
 // names from the lock. Storage must agree with the booted retained-data input.
 func PurgeTarget(app foundation.Application, key string) (purge.Target, bool, error) {
-	registry, lock, selection, err := readPurgeInputs(app, path.Base())
+	registry, lock, err := readPurgeInputs(app, path.Base())
 	if err != nil {
 		return purge.Target{}, false, err
 	}
-	return purgeTarget(registry, lock, selection, key, false)
+	return purgeTarget(registry, lock, key, false)
 }
 
 // landlordPurge works on the central database through Goravel's schema and

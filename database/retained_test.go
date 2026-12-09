@@ -30,8 +30,8 @@ func TestRetainedDataKeepsCoreContributionsInTheirDeclaredOrder(t *testing.T) {
 }
 
 func TestRetainedDataRejectsOtherContributingOwners(t *testing.T) {
-	alpha := module.New([]byte(`{"schema":2,"key":"alpha","package":"example.test/alpha","version":"0.8.0","core":"^0.8","title":"Alpha","summary":"Retained point fixture"}`))
-	core := module.New([]byte(`{"schema":2,"key":"core","package":"github.com/gorazana/core","version":"0.8.0","core":"^0.8","title":"Core","summary":"Retained point fixture"}`))
+	alpha := module.New([]byte(`{"schema":2,"key":"alpha","package":"example.test/alpha","version":"0.9.0","core":"^0.9.0","title":"Alpha","summary":"Retained point fixture"}`))
+	core := module.New([]byte(`{"schema":2,"key":"core","package":"github.com/gorazana/core","version":"0.9.0","core":"^0.9.0","title":"Core","summary":"Retained point fixture"}`))
 	registry := module.NewRegistry(core, alpha)
 	legitimate := database.Retained{Module: "removed", Scoped: []string{"removed_rows"}}
 	database.RetainedData.Add(registry.Registrar("core"), legitimate)

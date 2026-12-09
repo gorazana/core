@@ -14,14 +14,14 @@ import (
 )
 
 func TestRenderedMigrationsPreserveExecutableSchema(t *testing.T) {
-	for _, storage := range []string{"plain", "tenant"} {
-		t.Run(storage, func(t *testing.T) {
-			files, err := RenderPackageStorage("inventory", "example.test/inventory", storage)
+	for _, installation := range []bool{false, true} {
+		t.Run(map[bool]string{false: "tenant", true: "installation"}[installation], func(t *testing.T) {
+			files, err := RenderPackage("inventory", "example.test/inventory", installation)
 			if err != nil {
 				t.Fatal(err)
 			}
-			path, name, body := "database/migrations/items.go", "migrations", plainMigrationAcceptance
-			if storage == "tenant" {
+			path, name, body := "database/migrations/items.go", "migrations", installationMigrationAcceptance
+			if !installation {
 				path, name, body = "database/migrations/tenant/items.go", "tenant", scopedMigrationAcceptance
 			}
 			dir := t.TempDir()
@@ -34,8 +34,8 @@ func TestRenderedMigrationsPreserveExecutableSchema(t *testing.T) {
 	}
 }
 
-func TestRenderedPlainPackageCompilesAndRegistersTypedContributions(t *testing.T) {
-	files, err := RenderPackageStorage("inventory", "example.test/inventory", "plain")
+func TestRenderedInstallationPackageCompilesAndRegistersTypedContributions(t *testing.T) {
+	files, err := RenderPackage("inventory", "example.test/inventory", true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -73,19 +73,8 @@ func TestRenderedPlainPackageCompilesAndRegistersTypedContributions(t *testing.T
 		t.Fatal(err)
 	}
 	writeRenderedTestFile(t, dir, "go.sum", raw)
-	writeRenderedTestFile(t, dir, "descriptor_acceptance_test.go", []byte(plainDescriptorAcceptance))
+	writeRenderedTestFile(t, dir, "descriptor_acceptance_test.go", []byte(installationDescriptorAcceptance))
 	runRenderedGo(t, dir, "test", "-count=1", "./...")
-}
-
-func TestRenderedTenantPermissionCommandKeepsExplicitGrantAndRelease(t *testing.T) {
-	files, err := RenderPackageStorage("inventory", "example.test/inventory", "tenant")
-	if err != nil {
-		t.Fatal(err)
-	}
-	dir := t.TempDir()
-	writeRenderedTestFile(t, dir, "permissions.go", files["console/permissions.go"])
-	writeRenderedTestFile(t, dir, "permissions_acceptance_test.go", []byte(permissionCommandAcceptance))
-	runRenderedGo(t, scaffoldCoreRoot(t), "test", "-count=1", filepath.Join(dir, "permissions.go"), filepath.Join(dir, "permissions_acceptance_test.go"))
 }
 
 func scaffoldCoreRoot(t *testing.T) string {
@@ -171,7 +160,7 @@ func TestGeneratedScopedMigration(t *testing.T) {
 }
 `
 
-const plainMigrationAcceptance = `
+const installationMigrationAcceptance = `
 import "github.com/goravel/framework/contracts/foundation"
 type migrationApp struct { foundation.Application; store schema.Schema; reads int }
 func (a *migrationApp) MakeSchema() schema.Schema {a.reads++;return a.store}
@@ -191,7 +180,7 @@ func TestGeneratedInstallationMigration(t *testing.T) {
 }
 `
 
-const plainDescriptorAcceptance = `package inventorymodule
+const installationDescriptorAcceptance = `package inventorymodule
 import (
  "bytes"
  "errors"
@@ -262,56 +251,5 @@ func TestActualDescriptorAndTypedContributions(t *testing.T) {
   callbacks[0](nil)
   if !called {t.Fatal("route callback used a different application's container")}
  }
-}
-`
-
-const permissionCommandAcceptance = `package console
-import (
- "context"
- "errors"
- "reflect"
- "testing"
- frameworkconsole "github.com/goravel/framework/contracts/console"
- "github.com/goravel/framework/contracts/foundation"
- "github.com/gorazana/core/contracts"
- "github.com/gorazana/core/contracts/security"
-)
-var _ frameworkconsole.Command = (*InstallPermissions)(nil)
-type commandContext struct { frameworkconsole.Context; tenant int; grant bool }
-func (c commandContext) OptionInt(string) int {return c.tenant}
-func (c commandContext) OptionBool(string) bool {return c.grant}
-type commandApp struct {foundation.Application; values map[any]any; reads int}
-func (a *commandApp) Make(key any)(any,error) {a.reads++; v,ok:=a.values[key];if !ok{return nil,errors.New("missing test binding")};return v,nil}
-type operationProbe struct {contracts.TenantOperations; tenant uint; released bool; scoped context.Context}
-func (p *operationProbe) EnterTenant(_ context.Context,tenant uint)(context.Context,func(),error) {
- p.tenant=tenant
- return p.scoped,func(){p.released=true},nil
-}
-type installerProbe struct {contracts.TenantPermissionInstaller; ctx context.Context; definitions []security.Permission; grant bool; failure error}
-func (p *installerProbe) Install(ctx context.Context,definitions []security.Permission,grant bool)(int,error) {
- p.ctx,p.definitions,p.grant=ctx,definitions,grant
- return len(definitions),p.failure
-}
-func TestGeneratedPermissionCommand(t *testing.T) {
- for _,grant:=range []bool{false,true} {
-  t.Run(map[bool]string{false:"install only",true:"explicit owner grant"}[grant],func(t *testing.T){
-   scoped,cancel:=context.WithCancel(context.Background());defer cancel()
-   operations:=&operationProbe{scoped:scoped}
-   installer:=&installerProbe{}
-   app:=&commandApp{values:map[any]any{contracts.TenantOperationsBinding:operations,contracts.TenantPermissionsBinding:installer}}
-   definitions:=[]security.Permission{{Name:"inventory.items.view",Label:"inventory.permissions.view"}}
-   command:=&InstallPermissions{App:app,Definitions:definitions}
-   if err:=command.Handle(commandContext{tenant:17,grant:grant});err!=nil{t.Fatal(err)}
-   if operations.tenant!=17 || !operations.released || installer.ctx!=scoped || !reflect.DeepEqual(installer.definitions,definitions) || installer.grant!=grant {t.Fatal("command changed its scope, catalogue, explicit grant or release")}
-   failure:=errors.New("synthetic installation failure")
-   installer.failure=failure;operations.released=false
-   if err:=command.Handle(commandContext{tenant:17,grant:grant});!errors.Is(err,failure) || !operations.released {t.Fatalf("installation failure/release lost: %v",err)}
-  })
- }
- for _,id:=range []int{0,-1} {
-  app:=&commandApp{}
-  if err:=(&InstallPermissions{App:app}).Handle(commandContext{tenant:id});err==nil || app.reads!=0 {t.Fatalf("invalid tenant reached container: id=%d err=%v reads=%d",id,err,app.reads)}
- }
- if err:=(&InstallPermissions{}).Handle(commandContext{tenant:1});err==nil {t.Fatal("missing owning application was accepted")}
 }
 `

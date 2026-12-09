@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "release": "v0.8.0",
+  "release": "v0.9.0",
   "capabilities": [
     {
       "name": "assessment.marks",
@@ -74,8 +74,8 @@
     },
     {
       "name": "files.restores",
-      "version": "1.0",
-      "previous_names": []
+      "removed": true,
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-tenancy-contracts"
     },
     {
       "name": "files.scanner",
@@ -133,29 +133,33 @@
       "previous_names": []
     },
     {
-      "name": "security.current_identity",
+      "name": "security.accounts",
       "version": "1.0",
-      "previous_names": []
+      "previous_names": [
+        "security.landlord_accounts",
+        "security.tenant_accounts"
+      ]
     },
     {
-      "name": "security.landlord_accounts",
+      "name": "security.catalogue",
       "version": "1.0",
-      "previous_names": []
+      "previous_names": [
+        "security.tenant_permissions"
+      ]
     },
     {
-      "name": "security.permission_checker",
+      "name": "security.identity",
       "version": "1.0",
-      "previous_names": []
+      "previous_names": [
+        "security.current_identity"
+      ]
     },
     {
-      "name": "security.tenant_accounts",
+      "name": "security.permissions",
       "version": "1.0",
-      "previous_names": []
-    },
-    {
-      "name": "security.tenant_permissions",
-      "version": "1.0",
-      "previous_names": []
+      "previous_names": [
+        "security.permission_checker"
+      ]
     },
     {
       "name": "settings.organisation_profile",
@@ -174,11 +178,6 @@
     },
     {
       "name": "target.device",
-      "version": "1.0",
-      "previous_names": []
-    },
-    {
-      "name": "tenancy.database",
       "version": "1.0",
       "previous_names": []
     },
@@ -203,11 +202,6 @@
       "previous_names": []
     },
     {
-      "name": "tenancy.operations",
-      "version": "1.0",
-      "previous_names": []
-    },
-    {
       "name": "tenancy.platform_site",
       "version": "1.0",
       "previous_names": []
@@ -223,7 +217,26 @@
       "previous_names": []
     },
     {
+      "name": "tenancy.stores",
+      "version": "1.0",
+      "previous_names": [
+        "tenancy.database"
+      ]
+    },
+    {
+      "name": "tenancy.tenants",
+      "version": "1.0",
+      "previous_names": [
+        "tenancy.operations"
+      ]
+    },
+    {
       "name": "tenancy.urls",
+      "version": "1.0",
+      "previous_names": []
+    },
+    {
+      "name": "units.directory",
       "version": "1.0",
       "previous_names": []
     },

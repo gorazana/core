@@ -31,6 +31,9 @@ func orderingManifest(t *testing.T, name, digest string) manifest.Manifest {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// The captures name the core of their release; the ordering they prove
+	// is evaluated against this core.
+	m.Core = "^" + module.CoreVersion
 	return m
 }
 

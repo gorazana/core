@@ -33,8 +33,8 @@ func (*WorkspaceProvider) Register(app foundation.Application) {
 	registerHelp(app)
 	registrar := module.For(app, "core")
 	pipeline.Routes.Add(registrar, func(router route.Router) { mustWorkspaceRoutes(app, router) })
-	coredatabase.Migrations.Add(registrar, &workspacemigrations.CreateWorkspacePreferencesTables{}, &workspacemigrations.CreateWorkspaceSettingsTable{}, &workspacemigrations.DetachWorkspaceAccounts{})
-	coredatabase.ScopedMigrations.Add(registrar, scopedmigrations.CreateTenantWorkspacePreferences(), scopedmigrations.CreateTenantWorkspaceSettings(), scopedmigrations.DetachTenantWorkspaceAccounts())
+	coredatabase.Migrations.Add(registrar, &workspacemigrations.CreateWorkspacePreferencesTables{}, &workspacemigrations.CreateWorkspaceSettingsTable{}, &workspacemigrations.DetachWorkspaceAccounts{}, &workspacemigrations.DeleteSyntheticWorkspaceRows{})
+	coredatabase.ScopedMigrations.Add(registrar, scopedmigrations.CreateTenantWorkspacePreferences(), scopedmigrations.CreateTenantWorkspaceSettings(), scopedmigrations.DetachTenantWorkspaceAccounts(), scopedmigrations.DeleteSyntheticMemberWorkspaceRows())
 
 	app.Singleton(contracts.WorkspacePreferencesBinding, func(foundation.Application) (any, error) { return repositories.NewWorkspacePreferences(), nil })
 	app.Singleton(contracts.WorkspaceServiceBinding, func(app foundation.Application) (any, error) {

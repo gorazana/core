@@ -21,6 +21,7 @@ import (
 
 	core "github.com/gorazana/core"
 	"github.com/gorazana/core/console/moduletools/catalogue"
+	"github.com/gorazana/core/internal/browserpackages"
 	"github.com/gorazana/core/internal/corecompat"
 	"github.com/gorazana/core/internal/corepublication"
 	"github.com/gorazana/core/module"
@@ -120,6 +121,11 @@ func Install(opts Options) error {
 		if err := os.WriteFile(dest, files[name], 0644); err != nil {
 			return err
 		}
+	}
+	// The browser package list is generated: written empty with the empty
+	// composition, then owned by gorazana add, remove and upgrade (ADR-23 R59.6).
+	if err := browserpackages.Write(root, nil); err != nil {
+		return err
 	}
 	lockPath := filepath.Join(root, "modules.lock.json")
 	if _, err := os.Stat(lockPath); os.IsNotExist(err) {

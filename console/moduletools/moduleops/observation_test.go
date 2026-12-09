@@ -47,7 +47,7 @@ func TestModuleUpdateMissingCaptureAndVerificationAreTransactional(t *testing.T)
 				t.Fatalf("captures used wrong sources: %v %v", versions, err)
 			}
 			got := readLock(t, product)
-			if !slices.Equal(got.Modules["ledger"].Observed.Names, []string{"foreign.new"}) || !slices.Equal(got.Retired["ledger"].Names, []string{"foreign.old"}) || !slices.Equal(report.Next, []string{"go run . artisan migrate", "go run . artisan modules:apply", "go run . artisan tenant:migrate --all"}) {
+			if !slices.Equal(got.Modules["ledger"].Observed.Names, []string{"foreign.new"}) || !slices.Equal(got.Retired["ledger"].Names, []string{"foreign.old"}) || !slices.Equal(report.Next, []string{"go run . artisan migrate", "go run . artisan modules:apply", "go run . artisan migrate:scoped"}) {
 				t.Fatalf("captured/remaining facts wrong: %+v %+v", got, report)
 			}
 		})

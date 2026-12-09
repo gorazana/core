@@ -35,7 +35,7 @@ func (WorkspaceSetting) TableName() string { return "workspace_settings" }
 // Times are UTC nanoseconds, as the tables have always held them.
 
 type MemberWorkspacePin struct {
-	database.TenantColumn
+	database.Owned
 	UserID   uint   `gorm:"column:user_id;primaryKey;autoIncrement:false"`
 	AppKey   string `gorm:"column:app_key;primaryKey"`
 	Position int64  `gorm:"column:position"`
@@ -44,7 +44,7 @@ type MemberWorkspacePin struct {
 func (MemberWorkspacePin) TableName() string { return "member_workspace_pins" }
 
 type MemberWorkspaceVisit struct {
-	database.TenantColumn
+	database.Owned
 	UserID    uint   `gorm:"column:user_id;primaryKey;autoIncrement:false"`
 	AppKey    string `gorm:"column:app_key;primaryKey"`
 	VisitedAt int64  `gorm:"column:visited_at"`
@@ -53,7 +53,7 @@ type MemberWorkspaceVisit struct {
 func (MemberWorkspaceVisit) TableName() string { return "member_workspace_visits" }
 
 type MemberWorkspaceSetting struct {
-	database.TenantColumn
+	database.Owned
 	UserID    uint   `gorm:"column:user_id;primaryKey;autoIncrement:false"`
 	Settings  string `gorm:"column:settings"`
 	UpdatedAt int64  `gorm:"column:updated_at;autoUpdateTime:false"`

@@ -16,6 +16,7 @@ import (
 	"time"
 
 	core "github.com/gorazana/core"
+	"github.com/gorazana/core/internal/browserpackages"
 	"github.com/gorazana/core/internal/corepublication"
 	"github.com/gorazana/core/module/manifest"
 )
@@ -126,6 +127,9 @@ func generatedApplicationForBootstrap(t *testing.T) (string, string) {
 	}
 	for name, data := range published {
 		writeHostTestFile(t, root, name, data)
+	}
+	if err := browserpackages.Write(root, nil); err != nil {
+		t.Fatal(err)
 	}
 	host, err := renderHost(root, applicationModule)
 	if err != nil {
@@ -255,7 +259,7 @@ func TestGeneratedHostFixtureMatchesKitCoreCompatibility(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, version := range []string{"0.7.0", "0.7.2", "0.8.0", "0.8.1", "0.9.0"} {
-		want := strings.HasPrefix(version, "0.8.")
+		want := strings.HasPrefix(version, "0.9.")
 		for name, constraint := range map[string]string{"kit": kit.Core, "described fixture": fixture.Core} {
 			if err := checkUIRange(name, constraint, version); (err == nil) != want {
 				t.Fatalf("%s declares %s for %s: %v", name, constraint, version, err)
@@ -427,7 +431,7 @@ func TestCompiledApplicationOutput(t *testing.T) {
 func TestPublishedReactFixture(t *testing.T) {
  manifest, err := ui.BuildManifest(contract.KitID, contract.BuildID, contract.Types())
  if err != nil { t.Fatal(err) }
- if manifest.ContractDigest != "7158036c07242d04e5dd8c9da827e8166dbe2792e6b35d25d3ec99709ccdc741" { t.Fatal("pinned kit contract changed") }
+ if manifest.ContractDigest != "39f4aa255e7edb2318e60af8ce3d6c50c930f6e313a029bed097ac8ce6b9139e" { t.Fatal("pinned kit contract changed") }
  descriptor := fixture.Module()
  app := fakes.App(t)
  coreDescriptor, err := os.ReadFile("testdata/selected-core.json")

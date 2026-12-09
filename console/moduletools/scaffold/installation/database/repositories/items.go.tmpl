@@ -1,0 +1,47 @@
+// Package repositories keeps the module's installation data on the default
+// connection through core database.Installation: entities in
+// database/entities, mapped to the domain by database/mappers. Nothing is
+// kept between calls.
+package repositories
+
+import (
+	"context"
+
+	contractsorm "github.com/goravel/framework/contracts/database/orm"
+	coredatabase "{{.CorePath}}/database"
+	modulecontracts "{{.Package}}/contracts"
+	"{{.Package}}/database/entities"
+	"{{.Package}}/database/mappers"
+	"{{.Package}}/domain"
+)
+
+type Items struct{}
+
+var _ modulecontracts.Repository = Items{}
+
+func (r Items) List(ctx context.Context) ([]domain.Item, error) {
+	var rows []entities.{{.Title}}Item
+	if err := coredatabase.Installation(ctx).Query().Model(&entities.{{.Title}}Item{}).Order("id").Find(&rows); err != nil {
+		return nil, err
+	}
+	items := make([]domain.Item, 0, len(rows))
+	for _, row := range rows {
+		items = append(items, mappers.ItemToDomain(row))
+	}
+	return items, nil
+}
+
+// Save creates the item or renames it.
+func (r Items) Save(ctx context.Context, item domain.Item) error {
+	if err := item.Validate(); err != nil {
+		return err
+	}
+	return coredatabase.Installation(ctx).Transaction(func(tx contractsorm.Query) error {
+		res, err := tx.Model(&entities.{{.Title}}Item{}).Where("id = ?", item.ID).Update("name", item.Name)
+		if err != nil || res.RowsAffected > 0 {
+			return err
+		}
+		row := mappers.ItemToEntity(item)
+		return tx.Create(&row)
+	})
+}

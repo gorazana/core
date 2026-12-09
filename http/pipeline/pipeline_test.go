@@ -60,10 +60,13 @@ func TestInstallOrder(t *testing.T) {
 		"core:protect-api-artifact",
 		"tenancy.domains",
 		"other.before_session",
+		"core.tenant",
 		"core.sanitize_session_cookie",
 		"goravel:start_session",
 		"core.session_unavailable",
 		"goravel:verify_csrf_token",
+		"core.identity",
+		"core.unit",
 		"core.request_scope",
 		"goravel-inertia:handle_inertia_requests",
 		"core.module_routes",
@@ -79,7 +82,7 @@ func TestInstallOrder(t *testing.T) {
 // Without module pre-session middleware the core order is unchanged.
 func TestInstallOrderWithoutModuleMiddleware(t *testing.T) {
 	got := installed(t, nil, nil)
-	if len(got) != 13 || got[4] != "core.sanitize_session_cookie" || got[8] != "core.request_scope" || got[12] != "core.asset_revalidation" {
+	if len(got) != 16 || got[4] != "core.tenant" || got[5] != "core.sanitize_session_cookie" || got[9] != "core.identity" || got[10] != "core.unit" || got[11] != "core.request_scope" || got[15] != "core.asset_revalidation" {
 		t.Fatalf("pipeline = %v", got)
 	}
 }
@@ -91,7 +94,7 @@ func TestInstallOrdersStagesStablyWithinTheirBoundaries(t *testing.T) {
 		{When: pipeline.BeforeSession, Handler: named("before.first"), Order: -10},
 		{When: pipeline.BeforeSession, Handler: named("before.same"), Order: -10},
 	}, nil)
-	if got[4] != "before.first" || got[5] != "before.same" || got[6] != "before.last" || got[len(got)-2] != "after.first" {
+	if got[4] != "before.first" || got[5] != "before.same" || got[6] != "before.last" || got[7] != "core.tenant" || got[len(got)-2] != "after.first" {
 		t.Fatalf("ordered pipeline = %v", got)
 	}
 }

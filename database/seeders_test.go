@@ -21,9 +21,9 @@ func (s *ordinarySeeder) Signature() string { return s.name }
 func (s *ordinarySeeder) Run() error        { s.runs++; return nil }
 
 func seederRegistry() *module.Registry {
-	core := module.New([]byte(`{"schema":2,"key":"core","package":"github.com/gorazana/core","version":"0.8.0","core":"^0.8","title":"Core","summary":"Seeder fixture"}`))
-	files := module.New([]byte(`{"schema":2,"key":"files","package":"example.test/files","version":"1.0.0","core":"^0.8","title":"Files","summary":"Seeder fixture"}`))
-	directory := module.New([]byte(`{"schema":2,"key":"directory","package":"example.test/directory","version":"1.0.0","core":"^0.8","title":"Directory","summary":"Seeder fixture"}`))
+	core := module.New([]byte(`{"schema":2,"key":"core","package":"github.com/gorazana/core","version":"0.9.0","core":"^0.9.0","title":"Core","summary":"Seeder fixture"}`))
+	files := module.New([]byte(`{"schema":2,"key":"files","package":"example.test/files","version":"1.0.0","core":"^0.9.0","title":"Files","summary":"Seeder fixture"}`))
+	directory := module.New([]byte(`{"schema":2,"key":"directory","package":"example.test/directory","version":"1.0.0","core":"^0.9.0","title":"Directory","summary":"Seeder fixture"}`))
 	return module.NewRegistry(core, files, directory)
 }
 

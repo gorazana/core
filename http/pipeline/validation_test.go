@@ -27,7 +27,7 @@ func validationApplication(t *testing.T) (foundation.Application, *module.Regist
 	app := fakes.App(t)
 	mods := []module.Module{module.New([]byte(`{"schema":2,"key":"core","package":"github.com/gorazana/core","version":"` + module.CoreVersion + `","core":"^` + module.CoreVersion + `","title":"Core","summary":"Core fixture"}`))}
 	for _, owner := range []string{"alpha", "beta"} {
-		mods = append(mods, module.New([]byte(fmt.Sprintf(`{"schema":2,"key":%q,"package":%q,"version":"1.0.0","core":"^0.8","title":%q,"summary":%q}`, owner, "example.test/"+owner, owner+".title", owner+".summary"))))
+		mods = append(mods, module.New([]byte(fmt.Sprintf(`{"schema":2,"key":%q,"package":%q,"version":"1.0.0","core":"^0.9.0","title":%q,"summary":%q}`, owner, "example.test/"+owner, owner+".title", owner+".summary"))))
 	}
 	r := module.NewRegistry(mods...)
 	module.Bind(app, r)

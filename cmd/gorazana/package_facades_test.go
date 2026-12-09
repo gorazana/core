@@ -9,7 +9,7 @@ import (
 
 func TestPackageFacadesKeepEmbeddedManifestAndDescriptorBytes(t *testing.T) {
 	descriptor := []byte("package inventorymodule\nimport (\"embed\";\"github.com/gorazana/core/module\")\nvar _ embed.FS\n//go:embed module.json\nvar declaration []byte\nfunc Module() module.Module { return module.New(declaration) }\n")
-	manifest := []byte(`{"schema":2,"key":"inventory","package":"example.test/inventory","version":"0.1.0","core":"^0.8","title":"Inventory","summary":"Application-owned items."}` + "\n")
+	manifest := []byte(`{"schema":2,"key":"inventory","package":"example.test/inventory","version":"0.1.0","core":"^0.9.0","title":"Inventory","summary":"Application-owned items."}` + "\n")
 	files := map[string][]byte{
 		"module.go":   bytes.Clone(descriptor),
 		"module.json": bytes.Clone(manifest),

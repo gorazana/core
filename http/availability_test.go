@@ -80,54 +80,6 @@ func TestReportFailureMarksLogsOnceAndIgnoresCancellation(t *testing.T) {
 	}
 }
 
-type fakeIdentity struct {
-	calls int
-	err   error
-}
-
-func (f *fakeIdentity) UserID(context.Context) (uint, error) {
-	f.calls++
-	if f.err != nil {
-		return 0, f.err
-	}
-	return 7, nil
-}
-
-func useIdentity(t *testing.T, identity corecontracts.CurrentIdentity) {
-	t.Helper()
-	previous := resolveIdentity
-	resolveIdentity = func() (corecontracts.CurrentIdentity, bool) { return identity, true }
-	t.Cleanup(func() { resolveIdentity = previous })
-}
-
-var errSignedOut = errors.New("user not found")
-
-func TestIdentityFailureIsUnavailableNotSignedOut(t *testing.T) {
-	captureWarnings(t)
-	fake := &fakeIdentity{err: coredatabase.Classify(&pgconn.PgError{Code: "57P03"})}
-	useIdentity(t, fake)
-	request, failures := coredatabase.WithRequestFailures(context.Background())
-	_, err := UserID(request)
-	if !errors.Is(err, ErrUnauthenticated) || kernelerrs.KindOf(err) != kernelerrs.Unavailable {
-		t.Fatalf("err = %v, want unauthenticated and unavailable", err)
-	}
-	if failures.Err() == nil {
-		t.Fatal("request not marked")
-	}
-	// A marked request is not resolved again.
-	if _, err := UserID(request); kernelerrs.KindOf(err) != kernelerrs.Unavailable || fake.calls != 1 {
-		t.Fatalf("second check: %v after %d calls", err, fake.calls)
-	}
-
-	// An ordinary sign-out stays a sign-out.
-	signedOut := &fakeIdentity{err: errSignedOut}
-	useIdentity(t, signedOut)
-	healthy, healthyFailures := coredatabase.WithRequestFailures(context.Background())
-	if _, err := UserID(healthy); !errors.Is(err, ErrUnauthenticated) || kernelerrs.KindOf(err) == kernelerrs.Unavailable || healthyFailures.Err() != nil {
-		t.Fatalf("sign-out: %v", err)
-	}
-}
-
 // failingRequest is a mocked JSON request whose failures state is marked
 // when marked is true. Any call the 503 path must not make (Redirect,
 // FlashForm's session writes, Errorf) is unexpected and fails the test.

@@ -3,7 +3,6 @@
 // Contract     Binding key         Implemented by  Used by
 // FileStore    FileStoreBinding    Files           owner modules (their own uploads)
 // FileSnapshots FileSnapshotsBinding Files          Backup
-// FileRestores  FileRestoresBinding  Files           Backup
 // FileScanner  FileScannerBinding  a product       Files (optional upload scanning)
 // Owner modules declare what they accept and who may read with
 // the files package; access to a file is the owner's decision.
@@ -140,20 +139,3 @@ type FileSnapshots interface {
 
 // ErrFileSnapshotDriver has a stable code for translated refusal at adapters.
 var ErrFileSnapshotDriver = errors.New("files.snapshot_driver_unsupported")
-
-const FileRestoresBinding = "files.restores"
-
-// FileRestores validates archive file metadata before any target mutation and
-// stages/publishes streams only inside a trusted, exclusively locked target.
-type FileRestores interface {
-	Check(context.Context) error
-	Validate(context.Context, uint, TenantRestoreSource, []FileSnapshot) error
-	Begin(context.Context, string) (FileRestoreSession, error)
-}
-type FileRestoreSession interface {
-	Stage(context.Context, FileSnapshot, io.Reader) error
-	RewriteRow(context.Context, TenantTableDefinition, []TenantSnapshotValue) error
-	Publish(context.Context) error
-	Verify(context.Context, []FileSnapshot) error
-	Remove(context.Context) error
-}

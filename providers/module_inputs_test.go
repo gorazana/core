@@ -16,8 +16,14 @@ func TestCoreModuleClonesInputsAndPreservesProviderIdentity(t *testing.T) {
 	}
 	descriptor := Module(in)
 	providers := descriptor.Providers()
-	if len(providers) != 2 {
+	if len(providers) != 4 {
 		t.Fatalf("Core's provider composition changed: %#v", providers)
+	}
+	if _, ok := providers[2].(*SingleStoresProvider); !ok {
+		t.Fatalf("Core's tenancy.stores default changed: %T", providers[2])
+	}
+	if _, ok := providers[3].(*SingleTenantsProvider); !ok {
+		t.Fatalf("Core's tenancy.tenants default changed: %T", providers[3])
 	}
 	core, ok := providers[0].(*CoreProvider)
 	if !ok {
@@ -39,7 +45,7 @@ func TestCoreModuleClonesInputsAndPreservesProviderIdentity(t *testing.T) {
 		t.Fatalf("caller changed Core's retained declarations: %#v", core.retained)
 	}
 	providers[0] = nil
-	if again := descriptor.Providers(); len(again) != 2 || again[0] != core || again[1] != workspace {
+	if again := descriptor.Providers(); len(again) != 4 || again[0] != core || again[1] != workspace {
 		t.Fatal("Module did not retain its provider instances or exposed its slice")
 	}
 	if _, ok := descriptor.(module.Purger); !ok {

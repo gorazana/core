@@ -34,7 +34,10 @@ type RemoveOptions struct {
 	// terminal and is refused without one.
 	Data string
 	// PurgeArgs are passed to module:purge with --purge-data (snapshot,
-	// actor, accepted stores, --no-interaction).
+	// actor, accepted stores, --no-interaction). With --purge-data the
+	// removal completes first, keeping the data as a retired record; then
+	// module:purge deletes the removed module's retained data (ADR-23
+	// R61.7.2: only a module that is no longer installed is purged).
 	PurgeArgs []string
 	// Confirm is the typed confirmation "purge <key>" for --purge-data
 	// (empty: asked here on a terminal). It covers every module removed;
@@ -204,7 +207,7 @@ func Remove(ctx context.Context, deps RemoveDeps, options RemoveOptions) (*Repor
 
 	// The confirmation is taken here, not by each module:purge child: the
 	// children run in their own process group, where reading the terminal
-	// would stop them (SIGTTIN).
+	// would stop them (SIGTTIN). It is taken before anything changes.
 	if data == DeleteData && options.Apply {
 		want := "purge " + options.Key
 		if options.Confirm == "" && deps.Ask != nil {
@@ -231,7 +234,7 @@ func Remove(ctx context.Context, deps RemoveDeps, options RemoveOptions) (*Repor
 		tables := len(item.entry.Manifest.Storage.Installation) + len(item.entry.Manifest.Storage.Scoped)
 		switch data {
 		case DeleteData:
-			report.step("%s: module:purge %s --apply --purge-files deletes its data (%d table(s), its permissions, settings and other rows; a snapshot first unless --no-snapshot)", key, key, tables)
+			report.step("%s: after the removal, module:purge %s --apply --purge-files deletes its retained data (%d table(s), its permissions, settings and other rows; a snapshot first unless --no-snapshot)", key, key, tables)
 		case KeepData:
 			report.step("%s: keep its %d table(s) and record them, its observed migrations and registered names in modules.lock.json \"retired\"", key, tables)
 		default:
@@ -276,16 +279,8 @@ func Remove(ctx context.Context, deps RemoveDeps, options RemoveOptions) (*Repor
 	lock := *inventory.Lock
 	composition := s.read("bootstrap/modules.go")
 	envExample = s.read(".env.example")
-	purged := false
 	fail := func(cause error) (*Report, error) {
-		if s.purging != "" {
-			cause = errors.Join(cause, fmt.Errorf("the purge of %s stopped part way: its data may be partly deleted; run module:purge %s --apply again, or restore it from the snapshot the purge took", s.purging, s.purging))
-		}
-		err := s.rollback(cause)
-		if purged {
-			err = errors.Join(err, errors.New("the purged data stays deleted; the module code was restored, so run migrate and tenant:migrate --all to recreate its empty tables, or run module:remove again"))
-		}
-		return report, err
+		return report, s.rollback(cause)
 	}
 	lock, err = captureMissing(ctx, deps.Tools, deps.Root, lock, report.Modules)
 	if err != nil {
@@ -296,48 +291,10 @@ func Remove(ctx context.Context, deps RemoveDeps, options RemoveOptions) (*Repor
 		if err := ctx.Err(); err != nil {
 			return fail(fmt.Errorf("%w: %w", ErrInterrupted, err))
 		}
-		if data == DeleteData {
-			args := append([]string{"module:purge", key, "--apply", "--purge-files"}, options.PurgeArgs...)
-			if !slices.Contains(args, "--no-interaction") {
-				args = append(args, "--no-interaction")
-			}
-			args = append(args, "--confirm=purge "+key)
-			s.purging = key
-			if err := s.save(); err != nil {
-				return fail(err)
-			}
-			if err := deps.Tools.Artisan(ctx, deps.Root, args...); err != nil {
-				return fail(fmt.Errorf("module:purge %s did not complete; nothing was removed after it: %w", key, err))
-			}
-			purged = true
-			s.purged, s.purging = append(s.purged, key), ""
-			if err := s.save(); err != nil {
-				return fail(err)
-			}
-			tenant := slices.Clone(item.entry.Manifest.Storage.Scoped)
-			if earlier, ok := lock.Retired[key]; ok {
-				// The purge of the installed module took its leftovers too.
-				tenant = append(tenant, earlier.Tables.Tenant...)
-				lock.Retired = cloneRetired(lock.Retired)
-				delete(lock.Retired, key)
-			}
-			if len(tenant) > 0 {
-				// Backups taken before the purge still list these tables.
-				if lock.Purged == nil {
-					lock.Purged = map[string]catalogue.PurgedModule{}
-				}
-				merged := slices.Clone(lock.Purged[key].Tables)
-				for _, table := range tenant {
-					if !slices.Contains(merged, table) {
-						merged = append(merged, table)
-					}
-				}
-				lock.Purged[key] = catalogue.PurgedModule{PurgedAt: options.Today, Tables: merged}
-			}
-		} else {
-			lock.Retired = cloneRetired(lock.Retired)
-			lock.Retired[key] = lock.Retired[key].WithRemoved(*item.entry.Manifest, *lock.Modules[key].Observed, options.Today)
-		}
+		// The data is kept as a retired record either way; --purge-data
+		// purges that record once the removal is complete.
+		lock.Retired = cloneRetired(lock.Retired)
+		lock.Retired[key] = lock.Retired[key].WithRemoved(*item.entry.Manifest, *lock.Modules[key].Observed, options.Today)
 		modules := cloneModules(lock.Modules)
 		delete(modules, key)
 		lock.Modules = modules
@@ -358,7 +315,6 @@ func Remove(ctx context.Context, deps RemoveDeps, options RemoveOptions) (*Repor
 		if item.entry.Manifest != nil {
 			envExample, _ = removeEnvKeys(envExample, envNames(*item.entry.Manifest))
 		}
-		// Each purge child compiles the tree: it must not see removed code.
 		if err := s.write("bootstrap/modules.go", composition); err != nil {
 			return fail(err)
 		}
@@ -412,10 +368,42 @@ func Remove(ctx context.Context, deps RemoveDeps, options RemoveOptions) (*Repor
 	report.Applied = true
 	if data == KeepData {
 		report.next("Rebuild and deploy. The tables stay; module:purge <key> --apply deletes them later, and module:add brings the module back onto them.")
-	} else {
-		report.next("Rebuild and deploy. Backups taken before the purge stay restorable; restore skips the purged tables.")
+		return report, nil
 	}
+	if err := purgeRemoved(ctx, deps, options, report); err != nil {
+		return report, err
+	}
+	report.next("Rebuild and deploy. Backups taken before the purge stay restorable; restore skips the purged tables.")
 	return report, nil
+}
+
+// purgeRemoved runs module:purge for each removed module, in removal order,
+// after the removal is complete: each child compiles the tree without the
+// module, so it purges the retired record (ADR-23 R61.7.2) and records the
+// tables as purged. A failure leaves the removal done and names the exact
+// commands that finish the purge.
+func purgeRemoved(ctx context.Context, deps RemoveDeps, options RemoveOptions, report *Report) error {
+	for i, key := range report.Modules {
+		args := append([]string{"module:purge", key, "--apply", "--purge-files"}, options.PurgeArgs...)
+		if !slices.Contains(args, "--no-interaction") {
+			args = append(args, "--no-interaction")
+		}
+		args = append(args, "--confirm=purge "+key)
+		err := ctx.Err()
+		if err == nil {
+			err = deps.Tools.Artisan(ctx, deps.Root, args...)
+		}
+		if err != nil {
+			var retry []string
+			for _, left := range report.Modules[i:] {
+				command := append([]string{"module:purge", left, "--apply", "--purge-files"}, slices.DeleteFunc(slices.Clone(options.PurgeArgs), func(arg string) bool { return arg == "--no-interaction" })...)
+				retry = append(retry, strings.Join(command, " "))
+			}
+			return fmt.Errorf("%s removed and its data kept as a retired record, but module:purge %s did not complete: %w; its data may be partly deleted: run %s to finish the purge", strings.Join(report.Modules, ", "), key, err, strings.Join(retry, ", then "))
+		}
+		report.step("%s: module:purge %s --apply --purge-files deleted its retained data", key, key)
+	}
+	return nil
 }
 
 func regexpKey(key string) bool { return manifest.CheckKey(key) == nil }

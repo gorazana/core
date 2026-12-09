@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/gorazana/core/contracts/security"
+	"github.com/gorazana/core/kernel/scope"
 	nethttp "net/http"
 	"strings"
 	"testing"
@@ -11,8 +13,6 @@ import (
 	contractfoundation "github.com/goravel/framework/contracts/foundation"
 	contractshttp "github.com/goravel/framework/contracts/http"
 	"github.com/goravel/framework/foundation"
-
-	"github.com/gorazana/core/contracts"
 )
 
 type publicRequest struct {
@@ -100,7 +100,7 @@ func (f publicPagesFunc) Serve(ctx contractshttp.Context) (contractshttp.Respons
 	return f(ctx)
 }
 
-func publicApp(t *testing.T, pages PublicPages, identity contracts.CurrentIdentity) contractfoundation.Application {
+func publicApp(t *testing.T, pages PublicPages, identity security.Identity) contractfoundation.Application {
 	t.Helper()
 	old := foundation.App
 	app := loginApplication(t, "/sign-in", "GET|HEAD", true, true)
@@ -110,14 +110,14 @@ func publicApp(t *testing.T, pages PublicPages, identity contracts.CurrentIdenti
 		app.Instance(PublicPagesBinding, pages)
 	}
 	if identity != nil {
-		app.Instance(contracts.CurrentIdentityBinding, identity)
+		app.Instance(security.IdentityBinding, identity)
 	}
 	return app
 }
 
 type publicIdentity struct{}
 
-func (publicIdentity) UserID(context.Context) (uint, error) {
+func (publicIdentity) Authenticate(context.Context, security.Request) (scope.Actor, error) {
 	panic("the public fallback must not authenticate a request")
 }
 

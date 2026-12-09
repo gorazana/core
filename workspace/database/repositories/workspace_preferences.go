@@ -7,6 +7,7 @@ import (
 	"slices"
 	"time"
 
+	kernelerrs "github.com/gorazana/core/kernel/errs"
 	kernelscope "github.com/gorazana/core/kernel/scope"
 
 	contractsorm "github.com/goravel/framework/contracts/database/orm"
@@ -27,7 +28,19 @@ var _ contracts.WorkspacePinsUpdater = (*WorkspacePreferences)(nil)
 
 func NewWorkspacePreferences() *WorkspacePreferences { return &WorkspacePreferences{} }
 
+// personalUser refuses user id 0: personal state belongs to a User account
+// (ADR-23 R59.9), and every caller resolves it with http.PersonalAccount.
+func personalUser(userID uint) error {
+	if userID == 0 {
+		return kernelerrs.New(kernelerrs.Invalid, "core.workspace.user_required", "core.errors.invalid")
+	}
+	return nil
+}
+
 func (*WorkspacePreferences) Pins(ctx context.Context, userID uint) ([]string, error) {
+	if err := personalUser(userID); err != nil {
+		return nil, err
+	}
 	if kernelscope.From(ctx).Tenant != 0 {
 		return tenantPins(ctx, userID)
 	}
@@ -43,6 +56,9 @@ func (*WorkspacePreferences) Pins(ctx context.Context, userID uint) ([]string, e
 }
 
 func (p *WorkspacePreferences) Pin(ctx context.Context, userID uint, appKey string) error {
+	if err := personalUser(userID); err != nil {
+		return err
+	}
 	tenant := kernelscope.From(ctx).Tenant != 0
 	return p.UpdatePins(ctx, userID, func(keys []string, _ bool) ([]string, error) {
 		if tenant {
@@ -55,12 +71,18 @@ func (p *WorkspacePreferences) Pin(ctx context.Context, userID uint, appKey stri
 }
 
 func (p *WorkspacePreferences) Unpin(ctx context.Context, userID uint, appKey string) error {
+	if err := personalUser(userID); err != nil {
+		return err
+	}
 	return p.UpdatePins(ctx, userID, func(keys []string, _ bool) ([]string, error) {
 		return slices.DeleteFunc(keys, func(key string) bool { return key == appKey }), nil
 	})
 }
 
 func (*WorkspacePreferences) RecordVisit(ctx context.Context, userID uint, appKey string, at time.Time) error {
+	if err := personalUser(userID); err != nil {
+		return err
+	}
 	if kernelscope.From(ctx).Tenant != 0 {
 		return tenantRecordVisit(ctx, userID, appKey, at)
 	}
@@ -81,6 +103,9 @@ func upsertSetting(query contractsorm.Query, setting entities.WorkspaceSetting) 
 }
 
 func (*WorkspacePreferences) RecentVisits(ctx context.Context, userID uint, limit int) ([]domain.WorkspaceVisit, error) {
+	if err := personalUser(userID); err != nil {
+		return nil, err
+	}
 	if kernelscope.From(ctx).Tenant != 0 {
 		return tenantVisits(ctx, userID, limit)
 	}
@@ -109,6 +134,9 @@ func decodeSettings(stored string) domain.WorkspaceSettings {
 // locale resolver reads it for every translated string. Each caller gets its
 // own copy; SaveSettings drops the memo.
 func (p *WorkspacePreferences) Settings(ctx context.Context, userID uint) (domain.WorkspaceSettings, error) {
+	if err := personalUser(userID); err != nil {
+		return domain.DefaultWorkspaceSettings(), err
+	}
 	settings, err := requestmemo.Load(ctx, requestmemo.KeyFor(ctx, "workspace.settings", userID, ""), func(ctx context.Context) (domain.WorkspaceSettings, error) {
 		return p.settings(ctx, userID)
 	})
@@ -148,7 +176,7 @@ func (*WorkspacePreferences) SettingsEach(ctx context.Context, ids []uint) (map[
 		return map[uint]domain.WorkspaceSettings{}, nil
 	}
 	if kernelscope.From(ctx).Tenant != 0 {
-		t, err := facades.TenantDB(ctx)
+		t, err := database.Scoped(ctx)
 		if err != nil {
 			return map[uint]domain.WorkspaceSettings{}, err
 		}
@@ -198,13 +226,16 @@ func landlordSettingsIn(query contractsorm.Query, ids []uint) (map[uint]domain.W
 }
 
 func (*WorkspacePreferences) SaveSettings(ctx context.Context, userID uint, settings domain.WorkspaceSettings) error {
+	if err := personalUser(userID); err != nil {
+		return err
+	}
 	defer requestmemo.Forget(ctx)
 	if kernelscope.From(ctx).Tenant != 0 {
-		tenant, err := facades.TenantDB(ctx)
+		tenant, err := database.Scoped(ctx)
 		if err != nil {
 			return err
 		}
-		return tenant.Transaction(func(tx database.TenantDB) error { return saveTenantDisplaySettings(tx, userID, settings) })
+		return tenant.Transaction(func(tx database.Tx) error { return saveTenantDisplaySettings(tx, userID, settings) })
 	}
 	return facades.Orm().WithContext(ctx).Transaction(func(tx contractsorm.Query) error {
 		return saveDisplaySettings(tx, userID, settings)

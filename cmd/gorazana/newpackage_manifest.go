@@ -6,6 +6,8 @@ import (
 	"slices"
 
 	corecontracts "github.com/gorazana/core/contracts"
+	"github.com/gorazana/core/contracts/security"
+	"github.com/gorazana/core/contracts/tenancy"
 	"github.com/gorazana/core/module"
 	"github.com/gorazana/core/module/manifest"
 	"golang.org/x/mod/modfile"
@@ -15,10 +17,8 @@ import (
 // packageManifest describes the standalone form of the shared Items scaffold.
 // Its own generated go.mod supplies the package identity. This writer does not
 // infer an installed package's identity from an application's destination.
-func packageManifest(key, importPath, storage string, files map[string][]byte) ([]byte, error) {
-	if storage != "plain" && storage != "tenant" {
-		return nil, fmt.Errorf("unknown storage mode %q: use plain or tenant", storage)
-	}
+// installation selects the installation realm (ADR-23 R64.1).
+func packageManifest(key, importPath string, installation bool, files map[string][]byte) ([]byte, error) {
 	packagePath, err := packageManifestSource(files["go.mod"], importPath)
 	if err != nil {
 		return nil, err
@@ -31,14 +31,14 @@ func packageManifest(key, importPath, storage string, files map[string][]byte) (
 	// Framework Route/Gate/Log/Orm/Schema remain provider Relationship
 	// dependencies; they are not capabilities supplied by selected modules.
 	capabilities := []string{
-		corecontracts.CurrentIdentityBinding,
-		corecontracts.PermissionCheckerBinding, corecontracts.WorkspaceRegistryBinding, corecontracts.WorkspaceActorsBinding,
+		security.IdentityBinding,
+		security.PermissionsBinding, corecontracts.WorkspaceRegistryBinding, corecontracts.WorkspaceActorsBinding,
 	}
 	summary := "Tenant-owned items."
-	if storage == "plain" {
-		summary = "Application-owned items."
+	if installation {
+		summary = "Installation-owned items."
 	} else {
-		capabilities = append(capabilities, corecontracts.TenantDatabaseProviderBinding, corecontracts.TenantOperationsBinding, corecontracts.TenantPermissionsBinding)
+		capabilities = append(capabilities, tenancy.StoresBinding, tenancy.TenantsBinding)
 	}
 	slices.Sort(capabilities)
 	m := manifest.Manifest{
@@ -49,7 +49,7 @@ func packageManifest(key, importPath, storage string, files map[string][]byte) (
 	for _, capability := range capabilities {
 		m.Requires = append(m.Requires, manifest.Requirement{Capability: capability, Range: "^1"})
 	}
-	if storage == "plain" {
+	if installation {
 		m.Storage.Installation = []string{key + "_items"}
 	} else {
 		m.Storage.Scoped = []string{key + "_items"}

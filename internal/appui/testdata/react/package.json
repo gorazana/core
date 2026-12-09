@@ -1,6 +1,6 @@
 {
   "name": "@gorazana/ui-react",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "description": "Gorazana's React component and layout kit, built on canonical tokens.",

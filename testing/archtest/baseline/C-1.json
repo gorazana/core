@@ -1,12 +1,6 @@
 [
   {
     "rule": "C-1",
-    "path": "contracts/access.go",
-    "symbol": "ExternalIdentities",
-    "detail": "port exceeds the maximum of 5 methods"
-  },
-  {
-    "rule": "C-1",
     "path": "contracts/data.go",
     "symbol": "DataRegistry",
     "detail": "port exceeds the maximum of 5 methods"
@@ -45,24 +39,6 @@
     "rule": "C-1",
     "path": "contracts/licensing.go",
     "symbol": "Entitlements",
-    "detail": "port exceeds the maximum of 5 methods"
-  },
-  {
-    "rule": "C-1",
-    "path": "contracts/teaching/cohorts.go",
-    "symbol": "CohortRosters",
-    "detail": "port exceeds the maximum of 5 methods"
-  },
-  {
-    "rule": "C-1",
-    "path": "contracts/tenancy.go",
-    "symbol": "TenantRestoreSession",
-    "detail": "port exceeds the maximum of 5 methods"
-  },
-  {
-    "rule": "C-1",
-    "path": "contracts/tenancy.go",
-    "symbol": "TenantRestores",
     "detail": "port exceeds the maximum of 5 methods"
   },
   {

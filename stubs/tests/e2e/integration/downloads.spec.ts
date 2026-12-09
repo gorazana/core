@@ -19,7 +19,7 @@ async function installed(page: Page, path: string) {
   return Boolean(response && response.status() < 400)
 }
 
-test('Tasks exports download their CSV files', async ({ tenant }) => {
+test('Tasks exports download their CSV files @actor', async ({ tenant }) => {
   test.skip(!(await installed(tenant, '/tasks/projects')), 'tasks is not installed')
   await visit(tenant, '/tasks/projects', /^Projects/)
   const main = tenant.locator('main').first()
@@ -39,7 +39,7 @@ test('Tasks exports download their CSV files', async ({ tenant }) => {
   if (await listExport.count()) await expectDownload(tenant, 'task list export', () => listExport.click())
 })
 
-test('Localisation export downloads its file', async ({ tenant }) => {
+test('Localisation export downloads its file @actor', async ({ tenant }) => {
   await visit(tenant, '/localisation/en')
   await expectDownload(tenant, 'translation export', () => tenant.locator('main').getByRole('link', { name: /export/i }).first().click())
 })

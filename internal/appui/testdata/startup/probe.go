@@ -24,7 +24,7 @@ type probe struct {
 	handler *logger.IOHandler
 }
 
-const manifestTemplate = `{"schema":2,"key":%q,"package":%q,"title":"Startup probe","summary":"Generated application lifecycle fixture","version":"1.0.0","core":"^0.8"%s}`
+const manifestTemplate = `{"schema":2,"key":%q,"package":%q,"title":"Startup probe","summary":"Generated application lifecycle fixture","version":"1.0.0","core":"^0.9"%s}`
 
 func descriptor(key, provides string, p foundation.ServiceProvider) module.Module {
 	return module.New([]byte(fmt.Sprintf(manifestTemplate, key, "example.test/uiapp/modules/"+key, provides)), p)

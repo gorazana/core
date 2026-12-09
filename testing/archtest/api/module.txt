@@ -1,5 +1,5 @@
 package github.com/gorazana/core/module
-const CoreVersion untyped string = "0.8.2"
+const CoreVersion untyped string = "0.9.0"
 const InstallationStore github.com/gorazana/core/module.StoreScope = 1
 const ScopedStore github.com/gorazana/core/module.StoreScope = 2
 field NamedRoute.Method string `json:"method"`
@@ -63,6 +63,7 @@ method *Registry.Modules() []github.com/gorazana/core/module.Module
 method *Registry.NamedRoute(string) (github.com/gorazana/core/module.NamedRoute, error)
 method *Registry.NamedRoutes() ([]github.com/gorazana/core/module.NamedRoute, error)
 method *Registry.Observe() ([]github.com/gorazana/core/module.Observation, error)
+method *Registry.ProviderOf(string) (string, bool)
 method *Registry.Providers(github.com/goravel/framework/contracts/config.Config) []github.com/goravel/framework/contracts/foundation.ServiceProvider
 method *Registry.Registrar(string) github.com/gorazana/core/kernel/extension.Registrar
 method *Registry.RouteOwner(string, string) (string, error)

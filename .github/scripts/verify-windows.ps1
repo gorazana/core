@@ -35,9 +35,11 @@ try {
     Invoke-Checked $cli @('-v','new','smokeapp','--core',$corePath,'--skip-frontend','--no-interaction')
     if (-not (Test-Path -LiteralPath 'smokeapp/.env' -PathType Leaf)) { throw 'New application is missing its .env' }
     if ($packagePaths.Count -eq 0) {
-        foreach ($mode in @('plain','tenant')) {
+        foreach ($mode in @('tenant','installation')) {
             $key = "fixture$mode"
-            Invoke-Checked $cli @('-v','new-package',$key,'--storage',$mode)
+            $flags = @()
+            if ($mode -eq 'installation') { $flags = @('--installation') }
+            Invoke-Checked $cli (@('-v','new-package',$key) + $flags)
             $packagePaths += (Resolve-Path -LiteralPath $key).Path
         }
     }

@@ -3,12 +3,8 @@ package contracts
 
 import core "github.com/gorazana/core/contracts"
 
-type CurrentIdentity = core.CurrentIdentity
-type PermissionChecker = core.PermissionChecker
 type WorkspaceApp = core.WorkspaceApp
 type WorkspaceRegistry = core.WorkspaceRegistry
 
-const CurrentIdentityBinding = core.CurrentIdentityBinding
-const PermissionCheckerBinding = core.PermissionCheckerBinding
 const WorkspaceRegistryBinding = core.WorkspaceRegistryBinding
 const WorkspaceActorsBinding = core.WorkspaceActorsBinding

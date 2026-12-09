@@ -28,15 +28,15 @@ func PurgePlatformApps(ctx context.Context, purge module.PurgeRequest) (int64, e
 
 // PurgeMemberApps counts or deletes the pins and visits of the organisation in ctx.
 func PurgeMemberApps(ctx context.Context, purge module.PurgeRequest) (int64, error) {
-	t, err := facades.TenantDB(ctx)
+	t, err := coredatabase.Scoped(ctx)
 	if err != nil {
 		return 0, err
 	}
 	condition, args := coredatabase.OwnedApp("app_key", purge)
-	pins, err := coredatabase.CountOrDelete(t.Model(&entities.MemberWorkspacePin{}).Where(condition, args...), &entities.MemberWorkspacePin{}, purge.Apply)
+	pins, err := coredatabase.CountOrDelete(t.Query().Model(&entities.MemberWorkspacePin{}).Where(condition, args...), &entities.MemberWorkspacePin{}, purge.Apply)
 	if err != nil {
 		return pins, err
 	}
-	visits, err := coredatabase.CountOrDelete(t.Model(&entities.MemberWorkspaceVisit{}).Where(condition, args...), &entities.MemberWorkspaceVisit{}, purge.Apply)
+	visits, err := coredatabase.CountOrDelete(t.Query().Model(&entities.MemberWorkspaceVisit{}).Where(condition, args...), &entities.MemberWorkspaceVisit{}, purge.Apply)
 	return pins + visits, err
 }

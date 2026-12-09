@@ -24,7 +24,7 @@ func retirementLock() catalogue.Lock {
 	}
 }
 func retirementManifest() manifest.Manifest {
-	m := manifest.Manifest{Schema: 2, Key: "inventory", Package: "example.test/inventory", Version: "1.0.0", Core: "^0.8.0", Title: "Inventory", Summary: "Synthetic retirement fixture"}
+	m := manifest.Manifest{Schema: 2, Key: "inventory", Package: "example.test/inventory", Version: "1.0.0", Core: "^0.9.0", Title: "Inventory", Summary: "Synthetic retirement fixture"}
 	m.Storage.Scoped = []string{"inventory_items"}
 	return m
 }

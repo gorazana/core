@@ -157,7 +157,7 @@ func TestPublishedCapabilityTableIsStageCorrect(t *testing.T) {
 	if err := json.Unmarshal(raw, &table); err != nil {
 		t.Fatal(err)
 	}
-	if table.Schema != 1 || table.Release != "v0.8.0" || len(table.Capabilities) != 48 {
+	if table.Schema != 1 || table.Release != "v0.9.0" || len(table.Capabilities) != 48 {
 		t.Fatalf("table = %#v", table)
 	}
 	live, removed := 0, 0
@@ -174,20 +174,26 @@ func TestPublishedCapabilityTableIsStageCorrect(t *testing.T) {
 			}
 		} else {
 			live++
-			if entry.Version != "1.0" || len(entry.Previous) != 0 {
+			// ADR-23 R53: the four security ports and the two tenancy ports
+			// rename the step-5 bindings.
+			renames := map[string]string{"security.identity": "security.current_identity", "security.permissions": "security.permission_checker",
+				"security.catalogue": "security.tenant_permissions", "security.accounts": "security.landlord_accounts,security.tenant_accounts",
+				"tenancy.stores": "tenancy.database", "tenancy.tenants": "tenancy.operations"}
+			if entry.Version != "1.0" || strings.Join(entry.Previous, ",") != renames[entry.Name] {
 				t.Fatalf("invented version/rename %#v", entry)
 			}
 		}
-		for _, future := range []string{"security.identity", "security.permissions", "security.catalogue", "security.accounts", "tenancy.stores", "tenancy.tenants", "tenancy.purges", "audit.recorder", "search.searcher", "files.attachments", "core.modules", "core.subjects"} {
+		for _, future := range []string{"tenancy.purges", "audit.recorder", "search.searcher", "files.attachments", "core.modules", "core.subjects"} {
 			if entry.Name == future {
 				t.Fatalf("future capability %q", future)
 			}
 		}
 	}
-	if live != 30 || removed != 18 {
+	if live != 29 || removed != 19 {
 		t.Fatalf("live/removed = %d/%d", live, removed)
 	}
 	opts := manifestTestOptions()
+	opts.Release = "v0.9.0"
 	opts.CoreTable.Data = raw
 	plan, err := PlanManifest(Source{File: "module.json", Data: []byte(historicalManifestFixture)}, opts)
 	if err != nil || len(plan.Edits) != 1 || len(plan.Diagnostics) != 0 {

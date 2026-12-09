@@ -28,6 +28,7 @@ func (a *audit) checkPackage() {
 	s := newPackageEvidence(m)
 	for _, f := range a.files {
 		a.packageImports(f)
+		a.packageSystemActor(f)
 		if !f.production {
 			continue
 		}
@@ -560,4 +561,24 @@ func stalePackageTableBaselines(current, baseline []finding) []finding {
 		stale = append(stale, item)
 	}
 	return stale
+}
+
+// packageSystemActor is P-11: a package never constructs the System actor
+// outside its testing/ folder and never calls console.Artisan; core puts
+// System into every command's context (ADR-23 R59.10).
+func (a *audit) packageSystemActor(f *sourceFile) {
+	if !f.production {
+		return
+	}
+	if f.path != "testing" && !strings.HasPrefix(f.path, "testing/") {
+		for _, node := range systemConstructions(f) {
+			a.add("P-11", f, node, "package constructs the System actor; core sets it for commands")
+		}
+	}
+	ast.Inspect(f.ast, func(n ast.Node) bool {
+		if call, ok := n.(*ast.CallExpr); ok && callName(f, call) == packageCorePath+"/console.Artisan" {
+			a.add("P-11", f, call, "only the application bootstrap passes console.Artisan to Goravel")
+		}
+		return true
+	})
 }

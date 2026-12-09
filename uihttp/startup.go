@@ -19,6 +19,7 @@ import (
 	corehttp "github.com/gorazana/core/http"
 	"github.com/gorazana/core/http/pipeline"
 	"github.com/gorazana/core/kernel/errs"
+	"github.com/gorazana/core/kernel/scope"
 	"github.com/gorazana/core/module"
 	"github.com/gorazana/core/ui"
 )
@@ -60,7 +61,7 @@ type Configuration struct {
 type runtimeAccess struct {
 	enabled  func(context.Context, string) bool
 	allows   func(contractshttp.Context, string) bool
-	identity func(context.Context) (uint, error)
+	identity func(context.Context) error
 }
 
 type compiledApplication struct {
@@ -117,7 +118,7 @@ func New(app foundation.Application, config Configuration) (*Adapter, error) {
 				}
 				return gate.WithContext(ctx).Allows(permission, nil)
 			},
-			identity: corehttp.UserID,
+			identity: signedIn,
 		},
 		inertia: func() inertiaRenderer { return inertiafacades.Inertia() },
 		page:    corehttp.Page,
@@ -329,3 +330,14 @@ func invalidConfiguration(cause error) *errs.Error {
 }
 
 var _ inertiaRenderer = (inertiacontracts.Inertia)(nil)
+
+// signedIn reports corehttp.ErrUnauthenticated for the anonymous actor the
+// core.identity stage set. It keys no store: personal state is keyed by
+// corehttp.PersonalAccount (ADR-23 R59.9).
+func signedIn(ctx context.Context) error {
+	actor := scope.From(ctx).Actor
+	if actor.Kind == scope.Anonymous || actor.ID == 0 {
+		return corehttp.ErrUnauthenticated
+	}
+	return nil
+}

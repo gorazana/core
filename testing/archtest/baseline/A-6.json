@@ -25,12 +25,6 @@
   },
   {
     "rule": "A-6",
-    "path": "console/moduletools/catalogue/manifest.go",
-    "symbol": "imports",
-    "detail": "runtime/tooling boundary crossed by import github.com/gorazana/core/internal/corecompat"
-  },
-  {
-    "rule": "A-6",
     "path": "console/moduletools/moduleops/merge.go",
     "symbol": "imports",
     "detail": "runtime/tooling boundary crossed by import github.com/gorazana/core/internal/filemerge"

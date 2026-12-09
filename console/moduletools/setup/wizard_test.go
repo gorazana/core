@@ -275,7 +275,7 @@ func TestWizardHappyPathSQLite(t *testing.T) {
 	if err != nil {
 		t.Fatal(err, c.out.String())
 	}
-	want := []string{"record", "rename", "cleanup", "env", "npm ci", "npm run types", "npm run build", "go run . artisan migrate", "go run . artisan modules:apply", "go run . artisan db:seed", "env", "go run . artisan tenant:migrate --all"}
+	want := []string{"record", "rename", "cleanup", "env", "npm ci", "npm run types", "npm run build", "go run . artisan migrate", "go run . artisan modules:apply", "go run . artisan db:seed", "env", "go run . artisan migrate:scoped"}
 	if strings.Join(host.calls, "|") != strings.Join(want, "|") {
 		t.Fatalf("calls = %q", host.calls)
 	}
@@ -473,7 +473,7 @@ func TestWizardCreatesEnvAndFirstTenant(t *testing.T) {
 		t.Fatal(err)
 	}
 	calls := strings.Join(host.calls, "|")
-	for _, want := range []string{"ensure-env", "test-redis", "test-mail", "go run . artisan tenant:create '--name=Grand Hotel' --slug=grand-hotel --domain=grand.localhost --owner-email=admin@example.test"} {
+	for _, want := range []string{"ensure-env", "test-redis", "test-mail", "go run . artisan tenant:create '--name=Grand Hotel' --slug=grand-hotel --domain=grand.localhost --operator-email=admin@example.test"} {
 		if !strings.Contains(calls, want) {
 			t.Errorf("calls lack %q: %s", want, calls)
 		}
@@ -503,7 +503,7 @@ func TestWizardDryRunChangesNothing(t *testing.T) {
 	out := c.out.String()
 	for _, want := range []string{"Would rewrite 3 tracked files (module starter → github.com/hotel-hub/hotel-hub):", "  go.mod",
 		"DB_PASSWORD ..... ••••", "AUTH_SEED_PASSWORD ..... ••••", "APP_NAME ..... Hotel Hub", "Install frontend dependencies ..... npm ci",
-		"Build the frontend ..... npm run build", "..... go run . artisan migrate", "..... go run . artisan db:seed", "..... go run . artisan tenant:migrate --all", "Remove the administrator password from .env ..... AUTH_SEED_EMAIL=, AUTH_SEED_PASSWORD=",
+		"Build the frontend ..... npm run build", "..... go run . artisan migrate", "..... go run . artisan db:seed", "..... go run . artisan migrate:scoped", "Remove the administrator password from .env ..... AUTH_SEED_EMAIL=, AUTH_SEED_PASSWORD=",
 		"Create the first hotel ..... go run . artisan tenant:create '--name=Grand Hotel'", text("dry.nothing"),
 		text("dry.cleanup", 2), "  docs/starter/", "  tools/loadtest/", text("dry.cleanup.edit", 1), "  README.md"} {
 		if !strings.Contains(out, want) {

@@ -51,7 +51,7 @@ func TestModuleDescribeJSONReportsOutputFailure(t *testing.T) {
 }
 
 func TestModuleDescribeObservedReadsFinalizedRegistry(t *testing.T) {
-	r := module.NewRegistry(module.New([]byte(`{"schema":2,"key":"core","package":"github.com/gorazana/core","version":"0.8.0","core":"^0.8","title":"Core","summary":"test"}`)))
+	r := module.NewRegistry(module.New([]byte(`{"schema":2,"key":"core","package":"github.com/gorazana/core","version":"0.9.0","core":"^0.9.0","title":"Core","summary":"test"}`)))
 	point := extension.Define("core.example", extension.Options[string]{Key: func(v string) string { return v }})
 	point.Add(r.Registrar("core"), "core.z", "core.a")
 	var out bytes.Buffer

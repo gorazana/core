@@ -139,8 +139,6 @@ type session struct {
 	renames []rename
 	created []string // directories this session created, in order
 	removed []string // empty directories this session removed, in order
-	purged  []string // modules whose data module:purge deleted in this run
-	purging string   // the module whose module:purge child is running
 	// written lists the hashes of every content this run wrote (or was about
 	// to write) to each owned file, so a recovery can tell its own writes
 	// from someone else's later edits.

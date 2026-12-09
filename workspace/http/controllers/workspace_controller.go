@@ -58,7 +58,9 @@ func (c *WorkspaceController) Home(ctx contractshttp.Context) contractshttp.Resp
 	if period, ok := c.workspace.SelectPeriod(ctx.Request().Query("period")); ok {
 		ctx.WithValue(contracts.WorkspacePeriodKey{}, period)
 	}
-	home := c.workspace.Home(ctx, shell.Actor.ID, shell.Apps, corehttp.Authorize(ctx))
+	// account is 0 without personal state: no recent visits (ADR-23 R59.9).
+	account, personal := corehttp.PersonalAccount(ctx)
+	home := c.workspace.Home(ctx, account, shell.Apps, corehttp.Authorize(ctx))
 	for _, warning := range home.Warnings {
 		corehttp.Log(ctx).Warningf("Workspace insight unavailable: %v", warning)
 	}
@@ -66,7 +68,11 @@ func (c *WorkspaceController) Home(ctx contractshttp.Context) contractshttp.Resp
 	home = corehttp.LocaliseHome(ctx, home)
 	homeProps := corehttp.ToWorkspaceHomeProps(arranging, tiles, more, home)
 	if settings.ShowUpdates {
-		homeProps.Updates = corehttp.MergeUpdates(c.inboxItems(ctx, shell.Actor.ID), home.Updates, corehttp.HomeUpdateLimit)
+		var inbox []contracts.InboxItem
+		if personal {
+			inbox = c.inboxItems(ctx, account)
+		}
+		homeProps.Updates = corehttp.MergeUpdates(inbox, home.Updates, corehttp.HomeUpdateLimit)
 	}
 	if shell.Inbox != nil {
 		inbox := *shell.Inbox
@@ -249,12 +255,16 @@ func (c *WorkspaceController) App(ctx contractshttp.Context) contractshttp.Respo
 
 // Pin adds or removes a sidebar/dock pin, then returns to the caller's page.
 func (c *WorkspaceController) Pin(ctx contractshttp.Context) contractshttp.Response {
-	userID, err := corehttp.UserID(ctx)
-	if err != nil {
+	if err := signedIn(ctx); err != nil {
 		return signInResponse(ctx)
 	}
 	key := ctx.Request().Input("app")
 	back := corehttp.LocalPath(ctx.Request().Input("return"), "/apps")
+	userID, personal := corehttp.PersonalAccount(ctx)
+	if !personal {
+		return personalStateUnavailable(ctx, back)
+	}
+	var err error
 	pin := ctx.Request().Input("action") != "unpin"
 	if pin {
 		err = c.workspace.Pin(ctx, userID, key, corehttp.Authorize(ctx))
@@ -280,11 +290,14 @@ func (c *WorkspaceController) Pin(ctx contractshttp.Context) contractshttp.Respo
 
 // Tenant switches the session's current tenant through the bound directory.
 func (c *WorkspaceController) Tenant(ctx contractshttp.Context) contractshttp.Response {
-	userID, err := corehttp.UserID(ctx)
-	if err != nil {
+	if err := signedIn(ctx); err != nil {
 		return signInResponse(ctx)
 	}
 	back := corehttp.LocalPath(ctx.Request().Input("return"), "/dashboard")
+	userID, personal := corehttp.PersonalAccount(ctx)
+	if !personal {
+		return personalStateUnavailable(ctx, back)
+	}
 	id, err := strconv.ParseUint(ctx.Request().Input("tenant"), 10, strconv.IntSize)
 	if err != nil || id == 0 {
 		return corehttp.ValidationResponse(ctx, corehttp.ResponseOptions{Redirect: back})
@@ -355,9 +368,12 @@ func (c *WorkspaceController) Settings(ctx contractshttp.Context) contractshttp.
 
 // SaveSettings stores the preferences form. Unchecked boxes mean "off".
 func (c *WorkspaceController) SaveSettings(ctx contractshttp.Context) contractshttp.Response {
-	userID, err := corehttp.UserID(ctx)
-	if err != nil {
+	if err := signedIn(ctx); err != nil {
 		return signInResponse(ctx)
+	}
+	userID, personal := corehttp.PersonalAccount(ctx)
+	if !personal {
+		return personalStateUnavailable(ctx, "/workspace/settings")
 	}
 	request := ctx.Request()
 	if request.Input("reset") == "all" {
@@ -389,11 +405,14 @@ func (c *WorkspaceController) SaveSettings(ctx contractshttp.Context) contractsh
 
 // Theme saves only the colour theme, from the account menu's quick switch.
 func (c *WorkspaceController) Theme(ctx contractshttp.Context) contractshttp.Response {
-	userID, err := corehttp.UserID(ctx)
-	if err != nil {
+	if err := signedIn(ctx); err != nil {
 		return signInResponse(ctx)
 	}
 	back := corehttp.LocalPath(ctx.Request().Input("return"), "/dashboard")
+	userID, personal := corehttp.PersonalAccount(ctx)
+	if !personal {
+		return personalStateUnavailable(ctx, back)
+	}
 	theme := ctx.Request().Input("theme")
 	if !domain.ValidTheme(theme) {
 		return corehttp.ValidationResponse(ctx, corehttp.ResponseOptions{Redirect: back})
@@ -412,10 +431,14 @@ func (c *WorkspaceController) Theme(ctx contractshttp.Context) contractshttp.Res
 // Arrange saves the launcher order: order[] from drag and drop, or one app
 // moved earlier/later by the no-script buttons.
 func (c *WorkspaceController) Arrange(ctx contractshttp.Context) contractshttp.Response {
-	userID, err := corehttp.UserID(ctx)
-	if err != nil {
+	if err := signedIn(ctx); err != nil {
 		return signInResponse(ctx)
 	}
+	userID, personal := corehttp.PersonalAccount(ctx)
+	if !personal {
+		return personalStateUnavailable(ctx, "/dashboard?arrange=1")
+	}
+	var err error
 	request := ctx.Request()
 	if action := request.Input("action"); action == "home-show" || action == "home-hide" {
 		return c.HomeApp(ctx)
@@ -443,12 +466,15 @@ func (c *WorkspaceController) Arrange(ctx contractshttp.Context) contractshttp.R
 
 // HomeApp changes the visible Home apps for only the signed-in account.
 func (c *WorkspaceController) HomeApp(ctx contractshttp.Context) contractshttp.Response {
-	actor, err := corehttp.UserID(ctx)
-	if err != nil {
+	if err := signedIn(ctx); err != nil {
 		return signInResponse(ctx)
 	}
 	key := strings.TrimSpace(ctx.Request().Input("app"))
 	back := corehttp.LocalPath(ctx.Request().Input("return"), "/apps")
+	actor, personal := corehttp.PersonalAccount(ctx)
+	if !personal {
+		return personalStateUnavailable(ctx, back)
+	}
 	action := ctx.Request().Input("action")
 	if action != "home-show" && action != "home-hide" {
 		return corehttp.ValidationResponse(ctx, corehttp.ResponseOptions{Redirect: back})
@@ -513,9 +539,12 @@ func settingsChanges(before, after domain.WorkspaceSettings) []contracts.AuditCh
 
 // TablePageSize stores a bounded preference for the authenticated account only.
 func (c *WorkspaceController) TablePageSize(ctx contractshttp.Context) contractshttp.Response {
-	id, err := corehttp.UserID(ctx)
-	if err != nil {
+	if err := signedIn(ctx); err != nil {
 		return corehttp.UnauthorizedResponse(ctx)
+	}
+	id, personal := corehttp.PersonalAccount(ctx)
+	if !personal {
+		return personalStateUnavailable(ctx, "")
 	}
 	key := ctx.Request().Input("table")
 	size, _ := strconv.Atoi(ctx.Request().Input("size"))
@@ -538,9 +567,12 @@ func (c *WorkspaceController) TablePageSize(ctx contractshttp.Context) contracts
 
 // TableColumns updates only the current account's saved column visibility.
 func (c *WorkspaceController) TableColumns(ctx contractshttp.Context) contractshttp.Response {
-	id, err := corehttp.UserID(ctx)
-	if err != nil {
+	if err := signedIn(ctx); err != nil {
 		return corehttp.UnauthorizedResponse(ctx)
+	}
+	id, personal := corehttp.PersonalAccount(ctx)
+	if !personal {
+		return personalStateUnavailable(ctx, "")
 	}
 	key := ctx.Request().Input("table")
 	var hidden []string

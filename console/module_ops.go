@@ -16,16 +16,15 @@ import (
 	"github.com/goravel/framework/contracts/console/command"
 	"github.com/goravel/framework/contracts/database/orm"
 	"github.com/goravel/framework/contracts/foundation"
-	frameworkfoundation "github.com/goravel/framework/foundation"
 	"github.com/goravel/framework/support/path"
 
 	"github.com/gorazana/core/authz"
 	"github.com/gorazana/core/console/moduletools/catalogue"
 	"github.com/gorazana/core/console/moduletools/moduleops"
-	"github.com/gorazana/core/contracts"
-	"github.com/gorazana/core/contracts/security"
+	"github.com/gorazana/core/contracts/tenancy"
 	"github.com/gorazana/core/database"
 	"github.com/gorazana/core/kernel/errs"
+	"github.com/gorazana/core/kernel/scope"
 	"github.com/gorazana/core/module"
 )
 
@@ -145,7 +144,7 @@ func (*ModuleRemove) Extend() command.Extend {
 	return command.Extend{Category: "starter", ArgsUsage: "<key>", Flags: append(commonOpsFlags(),
 		&command.BoolFlag{Name: "cascade", Usage: "Also remove the modules that require it, dependents first"},
 		&command.BoolFlag{Name: "keep-data", Usage: "Keep the module's tables and record them as retired"},
-		&command.BoolFlag{Name: "purge-data", Usage: "Delete the module's data with module:purge first"},
+		&command.BoolFlag{Name: "purge-data", Usage: "Delete the module's data with module:purge once it is removed"},
 		&command.BoolFlag{Name: "no-snapshot", Usage: "With --purge-data: passed to module:purge"},
 		&command.IntFlag{Name: "actor", Usage: "With --purge-data: platform operator the backups are taken for"},
 		&command.StringFlag{Name: "confirm", Usage: `With --purge-data: the typed confirmation "purge <key>" (with --cascade it covers every module removed)`},
@@ -234,7 +233,7 @@ func (*ModuleAdd) Extend() command.Extend {
 	return command.Extend{Category: "starter", ArgsUsage: "[key...]", Flags: append(commonOpsFlags(),
 		&command.StringFlag{Name: "from", Usage: "A module folder to copy, a starter checkout, or <git url>#<ref>; the catalogue otherwise (catalogue/ here, else the release modules.lock.json records)"},
 		&command.StringFlag{Name: "group", Usage: "Group folder for each added module; modules/<key> otherwise"},
-		&command.BoolFlag{Name: "migrate", Usage: "Then run migrate, tenant:migrate --all and its database seeder"},
+		&command.BoolFlag{Name: "migrate", Usage: "Then run migrate, migrate:scoped and its database seeder"},
 		&command.StringFlag{Name: "profile", Usage: "Add the modules an industry profile suggests, from the catalogue, after you confirm the ticked list"},
 		&command.StringFlag{Name: "variant", Usage: "With --profile: the profile variant (its default otherwise)"},
 		&command.BoolFlag{Name: "accept-profile", Usage: "With --profile and --no-interaction: accept the Required and Recommended modules as ticked"},
@@ -383,7 +382,19 @@ func (c *ModulesApply) Handle(ctx console.Context) error {
 	if err := pruneAppliedModuleVersions(ctx, modules, store); err != nil {
 		return err
 	}
-	if err := materializeInstallationCatalogue(c.App, registry, modules); err != nil {
+	// Scoped stores first: the catalogues and hooks below may write to them
+	// (ADR-23 R48).
+	migrated, err := migrateScopedStores(ctx, c.App)
+	for _, store := range migrated {
+		ctx.Info("Migrated store " + storeName(store))
+	}
+	if err != nil {
+		return err
+	}
+	if err := authz.SyncCatalogues(ctx, c.App); err != nil {
+		if failure := errs.From(err); failure.Code == "core.security.catalogue_tenants_skipped" {
+			ctx.Error("Permission catalogues not synced for tenant(s) " + failure.Params["tenants"] + " (not enterable); run modules:apply again once they can be entered")
+		}
 		return err
 	}
 	return applyModuleVersions(ctx, modules, selected, store)
@@ -399,31 +410,6 @@ func pruneAppliedModuleVersions(ctx context.Context, modules []module.Module, st
 	}
 	_, err := store.WithContext(ctx).Query().Exec("DELETE FROM core_module_versions WHERE module NOT IN ?", keys)
 	return err
-}
-
-func materializeInstallationCatalogue(app foundation.Application, registry *module.Registry, modules []module.Module) error {
-	value, err := app.Make(contracts.PermissionCheckerBinding)
-	if err != nil {
-		var missing *frameworkfoundation.BindingNotFoundError
-		if errors.As(err, &missing) && missing.Key == contracts.PermissionCheckerBinding {
-			return nil
-		}
-		return err
-	}
-	if _, ok := value.(contracts.PermissionChecker); !ok {
-		return errs.New(errs.Invalid, "core.authz.invalid_permission_registration", "core.errors.invalid")
-	}
-	for _, installed := range modules {
-		owner := installed.Manifest().Key
-		definitions := slices.DeleteFunc(security.Declarations.ByOwner(registry, owner), func(p security.Permission) bool { return p.Available == security.TenantOnly })
-		if len(definitions) == 0 {
-			continue
-		}
-		if err := authz.SeedPermissions(owner, definitions); err != nil {
-			return err
-		}
-	}
-	return nil
 }
 
 type appliedModuleVersion struct{ Version string }
@@ -494,4 +480,91 @@ func (c *ModuleRemove) forgetApplied(ctx context.Context, keys []string) error {
 	query := database.SafeOrm(c.App.MakeOrm()).WithContext(ctx).Query()
 	_, err := query.Exec("DELETE FROM core_module_versions WHERE module IN ?", keys)
 	return err
+}
+
+// MigrateScoped is migrate:scoped (ADR-23 R48, R60.8, R61.5): it walks every
+// tenant (Stores.After and Stores.Locate, without Tenants.Enter, so the
+// stores of suspended and archived tenants are migrated too), runs
+// database.MigrateScoped once per
+// distinct store (connection and prefix) and continues past a failing store.
+// A tenant that is moving or restoring is skipped; any skipped or failed
+// tenant or store fails the command. It is allowed in production.
+type MigrateScoped struct{ App foundation.Application }
+
+func (*MigrateScoped) Signature() string { return "migrate:scoped" }
+func (*MigrateScoped) Description() string {
+	return "Apply the scoped migrations to every tenant store"
+}
+func (*MigrateScoped) Extend() command.Extend { return command.Extend{Category: "migrate"} }
+
+func (c *MigrateScoped) Handle(ctx console.Context) error {
+	migrated, err := migrateScopedStores(ctx, c.App)
+	for _, store := range migrated {
+		ctx.Info("Migrated store " + storeName(store))
+	}
+	return err
+}
+
+// migrateScopedStores migrates every store a tenant uses, each once, and
+// returns those that succeeded. It walks Stores.After, never Tenants.After,
+// and never enters a tenant: Locate answers for every existing tenant,
+// archived ones included. A tenant deleted after After (NotFound) is ignored;
+// a busy tenant (Unavailable) is reported as
+// core.database.scoped_migration_skipped, any other Locate error as
+// core.database.store_unavailable. A store that fails does not stop the
+// others. The returned error joins every skip and failure, so a later run
+// completes the set.
+func migrateScopedStores(ctx context.Context, app foundation.Application) ([]tenancy.Store, error) {
+	stores, err := database.StoresOf(app)
+	if err != nil {
+		return nil, err
+	}
+	var problems []error
+	var distinct []tenancy.Store
+	seen := map[tenancy.Store]bool{}
+	for after := scope.TenantID(0); ; {
+		page, err := stores.After(ctx, after, 100)
+		if err != nil {
+			return nil, err
+		}
+		for _, id := range page {
+			store, err := stores.Locate(ctx, id)
+			switch kind := errs.KindOf(err); {
+			case err == nil:
+				if !seen[store] {
+					seen[store] = true
+					distinct = append(distinct, store)
+				}
+			case kind == errs.NotFound:
+			case kind == errs.Unavailable:
+				skipped := errs.Wrap(err, errs.Unavailable, "core.database.scoped_migration_skipped")
+				skipped.Params = map[string]string{"tenant": fmt.Sprint(id)}
+				problems = append(problems, fmt.Errorf("tenant %d busy; run again after the operation: %w", id, skipped))
+			default:
+				failure := errs.Wrap(err, kind, "core.database.store_unavailable")
+				failure.Params = map[string]string{"tenant": fmt.Sprint(id)}
+				problems = append(problems, fmt.Errorf("tenant %d: %w", id, failure))
+			}
+		}
+		if len(page) < 100 {
+			break
+		}
+		after = page[len(page)-1]
+	}
+	var migrated []tenancy.Store
+	for _, store := range distinct {
+		if err := database.MigrateScoped(ctx, app, store); err != nil {
+			problems = append(problems, fmt.Errorf("store %s: %w", storeName(store), err))
+			continue
+		}
+		migrated = append(migrated, store)
+	}
+	return migrated, errors.Join(problems...)
+}
+
+func storeName(store tenancy.Store) string {
+	if store.Prefix == "" {
+		return store.Connection
+	}
+	return store.Connection + " (prefix " + store.Prefix + ")"
 }

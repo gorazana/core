@@ -23,7 +23,7 @@ const fixtureModes = `[
 ]`
 
 func staticManifest(key, extra string) []byte {
-	return []byte(fmt.Sprintf(`{"schema":2,"key":%q,"package":%q,"version":"1.0.0","core":"^0.8","title":%q,"summary":%q%s}`, key, "example.test/"+key, key+".title", key+".summary", extra))
+	return []byte(fmt.Sprintf(`{"schema":2,"key":%q,"package":%q,"version":"1.0.0","core":"^0.9.0","title":%q,"summary":%q%s}`, key, "example.test/"+key, key+".title", key+".summary", extra))
 }
 
 func targetModule(key, modes string) module.Module {

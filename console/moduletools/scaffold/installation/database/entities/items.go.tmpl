@@ -1,0 +1,9 @@
+// Package entities declares tables as Goravel ORM records.
+package entities
+
+type {{.Title}}Item struct {
+	ID   string `gorm:"column:id;primaryKey"`
+	Name string `gorm:"column:name"`
+}
+
+func ({{.Title}}Item) TableName() string { return "{{.Name}}_items" }

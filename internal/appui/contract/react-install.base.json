@@ -2,13 +2,13 @@
   "schema": 1,
   "id": "react",
   "kitId": "gorazana.react",
-  "version": "0.2.0",
-  "buildId": "0.2.0",
+  "version": "0.3.0",
+  "buildId": "0.3.0",
   "package": "@gorazana/ui-react",
   "source": {
     "repository": "https://github.com/gorazana/ui-react.git"
   },
-  "core": "^0.8.0",
+  "core": "^0.9.0",
   "node": ">=22.12.0",
   "peerDependencies": {
     "@inertiajs/react": "^3.3.1",

@@ -5,19 +5,24 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/gorazana/core/contracts"
+	"github.com/gorazana/core/contracts/security"
+	"github.com/gorazana/core/kernel/scope"
 	"github.com/gorazana/core/testdata/fakeauth"
 )
 
 func TestWorkspaceProfilesStayActiveAndRealmScoped(t *testing.T) {
 	f := fakeauth.New()
 	const email = "shared@fakeauth.test"
-	f.PutLandlord(contracts.LandlordAccount{ID: 1, Name: "Landlord", Email: email, Status: "active"})
+	f.PutLandlord(security.Account{ID: 1, Name: "Landlord", Email: email, Active: true})
 	for _, tc := range []struct {
 		tenant uint
 		name   string
 	}{{7, "First tenant"}, {8, "Second tenant"}} {
-		if _, _, err := f.ProvisionOwner(scoped(tc.tenant), contracts.TenantOwnerInput{Name: tc.name, Email: email}); err != nil {
+		owner, err := f.Accounts().Invite(scoped(tc.tenant), security.Invitation{Name: tc.name, Email: email, Owner: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := f.Accept(scoped(tc.tenant), owner.Account); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -34,7 +39,7 @@ func TestWorkspaceProfilesStayActiveAndRealmScoped(t *testing.T) {
 		if err != nil || actor == nil || actor.Name != tc.name {
 			t.Fatalf("email lookup or projection alias: %+v %v", actor, err)
 		}
-		if allowed, err := f.Allows(tc.ctx, 1, "example.items.view"); err != nil || allowed {
+		if allowed, err := f.Allows(scope.WithActor(tc.ctx, scope.Actor{ID: 1, Kind: scope.User}), "example.items.view"); err != nil || allowed {
 			t.Fatalf("profile implicitly granted ability: %t %v", allowed, err)
 		}
 	}
@@ -44,7 +49,7 @@ func TestWorkspaceProfilesStayActiveAndRealmScoped(t *testing.T) {
 	if actor, err := f.FindByEmail(scoped(7), fakeauth.OperatorEmail); err != nil || actor != nil {
 		t.Fatalf("landlord email crossed into tenant: %+v %v", actor, err)
 	}
-	f.PutLandlord(contracts.LandlordAccount{ID: 1, Name: "Inactive", Email: email, Status: "inactive"})
+	f.PutLandlord(security.Account{ID: 1, Name: "Inactive", Email: email})
 	if actor, err := f.Find(context.Background(), 1); err != nil || actor != nil {
 		t.Fatalf("inactive profile exposed: %+v %v", actor, err)
 	}

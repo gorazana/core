@@ -9,6 +9,7 @@ import (
 	"slices"
 
 	"github.com/gorazana/core/console/moduletools/catalogue"
+	"github.com/gorazana/core/internal/browserpackages"
 	"github.com/gorazana/core/internal/packageownership"
 	"golang.org/x/mod/modfile"
 )
@@ -91,7 +92,7 @@ func (p *UpgradePublications) Apply(lock catalogue.Lock) (next catalogue.Lock, f
 			err = errors.Join(err, tx.Rollback(), tx.Close())
 		}
 	}()
-	for _, name := range append([]string{packageownership.Path}, generatedPackagePaths()...) {
+	for _, name := range append([]string{packageownership.Path, browserpackages.Path}, generatedPackagePaths()...) {
 		if err = tx.Watch(name); err != nil {
 			return lock, nil, err
 		}
@@ -130,6 +131,9 @@ func (p *UpgradePublications) Apply(lock catalogue.Lock) (next catalogue.Lock, f
 		return lock, nil, err
 	}
 	if err = writeJSON(p.root, packageownership.Path, current); err != nil {
+		return lock, nil, err
+	}
+	if err = p.writeBrowserPackages(current); err != nil {
 		return lock, nil, err
 	}
 	committed = true
@@ -215,4 +219,46 @@ func requireCopiedVersion(raw []byte, record packageownership.Record) error {
 		}
 	}
 	return fmt.Errorf("%s@%s is not the recorded installed Go requirement", record.ModulePath, record.Version)
+}
+
+// writeBrowserPackages refreshes tests/browser/packages_test.go from the
+// published packages: a release may add or drop testing/browsertest.
+func (p *UpgradePublications) writeBrowserPackages(state packageownership.State) error {
+	if len(state.Packages) == 0 {
+		return browserpackages.Write(p.root, nil)
+	}
+	composition, err := os.ReadFile(filepath.Join(p.root, "bootstrap", "modules.go"))
+	if err != nil {
+		return err
+	}
+	packages := map[string]Package{}
+	for key, record := range state.Packages {
+		pkg, err := readPackage(goModule{Path: record.ModulePath, Version: record.Version, Dir: filepath.Join(p.root, filepath.FromSlash(publication(record.Group, key)))})
+		if err != nil {
+			return err
+		}
+		packages[key] = pkg
+	}
+	return writeBrowserPackages(p.root, composition, packages)
+}
+
+// EnsureBrowserPackages writes tests/browser/packages_test.go from the
+// installed packages when the application has none yet (an application
+// published before ADR-23 R59.6). created reports that it wrote the file.
+func EnsureBrowserPackages(root string) (created bool, err error) {
+	path := filepath.Join(root, filepath.FromSlash(browserpackages.Path))
+	if _, err := os.Stat(path); err == nil || !os.IsNotExist(err) {
+		return false, err
+	}
+	if !browserpackages.Applies(root) {
+		return false, nil
+	}
+	state, err := packageownership.Read(root)
+	if err != nil {
+		return false, err
+	}
+	if err := (&UpgradePublications{root: root}).writeBrowserPackages(state); err != nil {
+		return false, err
+	}
+	return true, nil
 }

@@ -21,19 +21,19 @@ import (
 
 func TestRenderStagesDeclaredSchema2ManifestWithItsDescriptor(t *testing.T) {
 	for _, test := range []struct {
-		name, group, root, storage, wantPackage string
-		standalone                              bool
+		name, group, root, wantPackage string
+		installation, standalone       bool
 	}{
-		{"inventory", "stock", "example.test/app", "tenant", "example.test/app/modules/stock/inventory", false},
-		{"inventory", "", "example.test/app", "tenant", "example.test/app/modules/inventory", false},
-		{"inventory", "stock", "example.test/app/v3", "tenant", "example.test/app/v3/modules/stock/inventory", false},
-		{"inventory", "stock", "example.test/inventory", "plain", "example.test/inventory", true},
-		{"inventory", "stock", "example.test/inventory", "tenant", "example.test/inventory", true},
+		{"inventory", "stock", "example.test/app", "example.test/app/modules/stock/inventory", false, false},
+		{"inventory", "", "example.test/app", "example.test/app/modules/inventory", false, false},
+		{"inventory", "stock", "example.test/app/v3", "example.test/app/v3/modules/stock/inventory", false, false},
+		{"inventory", "stock", "example.test/inventory", "example.test/inventory", true, true},
+		{"inventory", "stock", "example.test/inventory", "example.test/inventory", false, true},
 	} {
-		t.Run(test.wantPackage+"/"+test.storage, func(t *testing.T) {
+		t.Run(test.wantPackage+"/"+strconv.FormatBool(test.installation), func(t *testing.T) {
 			render := func() (map[string][]byte, error) {
 				if test.standalone {
-					return RenderPackageStorage(test.name, test.root, test.storage)
+					return RenderPackage(test.name, test.root, test.installation)
 				}
 				return Render(test.name, test.group, test.root)
 			}
@@ -56,7 +56,7 @@ func TestRenderStagesDeclaredSchema2ManifestWithItsDescriptor(t *testing.T) {
 			if err != nil {
 				t.Fatalf("rendered manifest is not strict schema 2: %v", err)
 			}
-			if m.Package != test.wantPackage || m.Key != test.name || m.Schema != 2 || m.Version != "0.1.0" || m.Core != "^0.8.2" {
+			if m.Package != test.wantPackage || m.Key != test.name || m.Schema != 2 || m.Version != "0.1.0" || m.Core != "^0.9.0" {
 				t.Fatalf("declared source identity or version = %#v", m)
 			}
 			var catalogue map[string]string
@@ -69,12 +69,12 @@ func TestRenderStagesDeclaredSchema2ManifestWithItsDescriptor(t *testing.T) {
 			if !reflect.DeepEqual(m.Provides, []manifest.Capability{{Capability: "inventory.controller", Version: manifest.APIVersion{Major: 1}}}) {
 				t.Fatalf("owned controller capability = %#v", m.Provides)
 			}
-			wantRequirements := []string{"security.current_identity", "security.permission_checker", "workspace.registry"}
+			wantRequirements := []string{"security.identity", "security.permissions", "workspace.registry"}
 			if test.standalone {
 				wantRequirements = append(wantRequirements, "workspace.actors")
 			}
-			if test.storage == "tenant" {
-				wantRequirements = append(wantRequirements, "security.tenant_permissions", "tenancy.database", "tenancy.operations")
+			if !test.installation {
+				wantRequirements = append(wantRequirements, "tenancy.stores", "tenancy.tenants")
 			}
 			slices.Sort(wantRequirements)
 			var gotRequirements []string
@@ -89,11 +89,35 @@ func TestRenderStagesDeclaredSchema2ManifestWithItsDescriptor(t *testing.T) {
 			}
 			var wantInstallation, wantScoped []string
 			wantScoped = []string{"inventory_items"}
-			if test.storage == "plain" {
+			wantSummary := "Tenant-owned items."
+			if test.installation {
 				wantInstallation, wantScoped = []string{"inventory_items"}, nil
+				wantSummary = "Installation-owned items."
 			}
-			if !reflect.DeepEqual(m.Storage.Installation, wantInstallation) || !reflect.DeepEqual(m.Storage.Scoped, wantScoped) {
-				t.Fatalf("declared table ownership = %#v", m.Storage)
+			if !reflect.DeepEqual(m.Storage.Installation, wantInstallation) || !reflect.DeepEqual(m.Storage.Scoped, wantScoped) || m.Summary != wantSummary {
+				t.Fatalf("declared table ownership or summary = %#v %q", m.Storage, m.Summary)
+			}
+			// ADR-23 R64.1: the realm decides permissions, store and the
+			// controller's realm test.
+			permissions := string(files["permissions.go"])
+			if test.installation {
+				if strings.Count(permissions, "security.InstallationOnly") != 2 {
+					t.Fatalf("installation permissions:\n%s", permissions)
+				}
+				for name, content := range files {
+					if bytes.Contains(content, []byte("coredatabase.Scoped")) {
+						t.Fatalf("%s of an installation package uses coredatabase.Scoped", name)
+					}
+				}
+			} else {
+				if strings.Count(permissions, "security.TenantOnly") != 2 {
+					t.Fatalf("tenant permissions:\n%s", permissions)
+				}
+				for name, content := range files {
+					if bytes.Contains(content, []byte("Tenant != 0")) || bytes.Contains(content, []byte("Tenant!=0")) {
+						t.Fatalf("%s of a tenant package refuses tenants", name)
+					}
+				}
 			}
 			module := files["module.go"]
 			for _, retired := range []string{"module.Definition", "CatalogueMetadata", "PackageManifest"} {

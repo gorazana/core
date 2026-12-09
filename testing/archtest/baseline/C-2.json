@@ -1,48 +1,6 @@
 [
   {
     "rule": "C-2",
-    "path": "contracts/calendar.go",
-    "symbol": "CalendarAgendaSources",
-    "detail": "port operation must take context.Context first"
-  },
-  {
-    "rule": "C-2",
-    "path": "contracts/calendar.go",
-    "symbol": "CalendarAgendaSources",
-    "detail": "port operation must take context.Context first"
-  },
-  {
-    "rule": "C-2",
-    "path": "contracts/calendar.go",
-    "symbol": "CalendarOverlays",
-    "detail": "port operation must take context.Context first"
-  },
-  {
-    "rule": "C-2",
-    "path": "contracts/calendar.go",
-    "symbol": "CalendarOverlays",
-    "detail": "port operation must take context.Context first"
-  },
-  {
-    "rule": "C-2",
-    "path": "contracts/cms.go",
-    "symbol": "ContentBlocks",
-    "detail": "port operation must take context.Context first"
-  },
-  {
-    "rule": "C-2",
-    "path": "contracts/cms.go",
-    "symbol": "ContentBlocks",
-    "detail": "port operation must take context.Context first"
-  },
-  {
-    "rule": "C-2",
-    "path": "contracts/comments.go",
-    "symbol": "Discussions",
-    "detail": "port operation must take context.Context first"
-  },
-  {
-    "rule": "C-2",
     "path": "contracts/data.go",
     "symbol": "DataRegistry",
     "detail": "port operation must take context.Context first"
@@ -121,48 +79,6 @@
   },
   {
     "rule": "C-2",
-    "path": "contracts/help.go",
-    "symbol": "HelpReader",
-    "detail": "port operation must take context.Context first"
-  },
-  {
-    "rule": "C-2",
-    "path": "contracts/help.go",
-    "symbol": "HelpRegistry",
-    "detail": "port operation must take context.Context first"
-  },
-  {
-    "rule": "C-2",
-    "path": "contracts/help.go",
-    "symbol": "HelpRegistry",
-    "detail": "port operation must take context.Context first"
-  },
-  {
-    "rule": "C-2",
-    "path": "contracts/help.go",
-    "symbol": "HelpRegistry",
-    "detail": "port operation must take context.Context first"
-  },
-  {
-    "rule": "C-2",
-    "path": "contracts/hr/payroll_rules.go",
-    "symbol": "PayrollPacks",
-    "detail": "port operation must take context.Context first"
-  },
-  {
-    "rule": "C-2",
-    "path": "contracts/hr/payroll_rules.go",
-    "symbol": "PayrollPacks",
-    "detail": "port operation must take context.Context first"
-  },
-  {
-    "rule": "C-2",
-    "path": "contracts/hr/payroll_rules.go",
-    "symbol": "PayrollRules",
-    "detail": "port operation must take context.Context first"
-  },
-  {
-    "rule": "C-2",
     "path": "contracts/job_runner.go",
     "symbol": "ContextJobRunner",
     "detail": "embedded port operation must take context.Context first: Run"
@@ -211,18 +127,6 @@
   },
   {
     "rule": "C-2",
-    "path": "contracts/pipelines/targets.go",
-    "symbol": "ConversionTargets",
-    "detail": "port operation must take context.Context first"
-  },
-  {
-    "rule": "C-2",
-    "path": "contracts/pipelines/targets.go",
-    "symbol": "ConversionTargets",
-    "detail": "port operation must take context.Context first"
-  },
-  {
-    "rule": "C-2",
     "path": "contracts/privacy.go",
     "symbol": "PrivacyRegistry",
     "detail": "port operation must take context.Context first"
@@ -249,48 +153,6 @@
     "rule": "C-2",
     "path": "contracts/read_sources.go",
     "symbol": "ReadSourceRegistry",
-    "detail": "port operation must take context.Context first"
-  },
-  {
-    "rule": "C-2",
-    "path": "contracts/reports.go",
-    "symbol": "ReportRegistry",
-    "detail": "port operation must take context.Context first"
-  },
-  {
-    "rule": "C-2",
-    "path": "contracts/reports.go",
-    "symbol": "ReportRegistry",
-    "detail": "port operation must take context.Context first"
-  },
-  {
-    "rule": "C-2",
-    "path": "contracts/reports.go",
-    "symbol": "ReportRegistry",
-    "detail": "port operation must take context.Context first"
-  },
-  {
-    "rule": "C-2",
-    "path": "contracts/tenancy.go",
-    "symbol": "TenantRestoreSource",
-    "detail": "port operation must take context.Context first"
-  },
-  {
-    "rule": "C-2",
-    "path": "contracts/tenancy.go",
-    "symbol": "TenantSnapshotReader",
-    "detail": "port operation must take context.Context first"
-  },
-  {
-    "rule": "C-2",
-    "path": "contracts/workflow.go",
-    "symbol": "ActionAdapterRegistry",
-    "detail": "port operation must take context.Context first"
-  },
-  {
-    "rule": "C-2",
-    "path": "contracts/workflow.go",
-    "symbol": "WorkflowRegistry",
     "detail": "port operation must take context.Context first"
   },
   {

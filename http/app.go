@@ -7,7 +7,9 @@ import (
 	"github.com/goravel/framework/contracts/foundation"
 	"github.com/gorazana/core/brand"
 	"github.com/gorazana/core/contracts"
+	"github.com/gorazana/core/contracts/tenancy"
 	"github.com/gorazana/core/facades"
+	kernelscope "github.com/gorazana/core/kernel/scope"
 	coresettings "github.com/gorazana/core/settings"
 )
 
@@ -105,12 +107,11 @@ func CurrentBrandStylesheet(ctx context.Context) string {
 }
 
 // HostTenantView names the tenant of a tenant host in the shared prop
-// "host_tenant": its name and, when stored, a same-origin logo URL.
+// "host_tenant".
 // Signed-in tenant workspaces and declared branded public pages receive it;
 // landlord hosts and products without tenancy do not.
 type HostTenantView struct {
-	Name    string `json:"name"`
-	LogoURL string `json:"logoUrl,omitempty"`
+	Name string `json:"name"`
 }
 
 // hostTenantPolicy is published during provider registration. A repeated
@@ -205,15 +206,25 @@ func includesHostTenant(app foundation.Application, shell *ShellView, component 
 	return showsHostTenant(app, component)
 }
 
-// CurrentHostTenant reads the identity of the request host's tenant.
-func CurrentHostTenant(ctx context.Context) *HostTenantView {
-	identities, err := facades.Resolve[contracts.TenantIdentities](contracts.TenantIdentitiesBinding)
-	if err != nil || identities == nil {
+// hostTenant names the tenant the request entered (core.tenant), from
+// tenancy.tenants (ADR-23 R60.6): its name only. An installation request, an
+// application that runs one tenant only, a Single or Find error and an empty
+// name show none; none of them fails the page.
+func hostTenant(ctx context.Context) *HostTenantView {
+	tenant := kernelscope.From(ctx).Tenant
+	if tenant == 0 {
 		return nil
 	}
-	identity, ok := identities.Current(ctx)
-	if !ok || identity.Name == "" {
+	tenants, err := facades.Resolve[tenancy.Tenants](tenancy.TenantsBinding)
+	if err != nil || tenants == nil {
 		return nil
 	}
-	return &HostTenantView{Name: identity.Name, LogoURL: identity.LogoURL}
+	if _, single, err := tenants.Single(ctx); err != nil || single {
+		return nil
+	}
+	found, err := tenants.Find(ctx, tenant)
+	if err != nil || found[tenant].Name == "" {
+		return nil
+	}
+	return &HostTenantView{Name: found[tenant].Name}
 }

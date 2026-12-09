@@ -7,9 +7,11 @@ type Availability = core.Availability
 type Permission = core.Permission
 
 const (
-	TenantOnly       = core.TenantOnly
-	InstallationOnly = core.InstallationOnly
-	Everywhere       = core.Everywhere
+	IdentityBinding    = core.IdentityBinding
+	PermissionsBinding = core.PermissionsBinding
+	TenantOnly         = core.TenantOnly
+	InstallationOnly   = core.InstallationOnly
+	Everywhere         = core.Everywhere
 )
 
 var Declarations = core.Declarations

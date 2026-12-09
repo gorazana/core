@@ -1,12 +1,6 @@
 [
   {
     "rule": "C-5",
-    "path": "contracts/access.go",
-    "symbol": "AllowsEach",
-    "detail": "optional port behavior is discovered with a port-to-port assertion"
-  },
-  {
-    "rule": "C-5",
     "path": "contracts/directory.go",
     "symbol": "DirectoryScopeChoices",
     "detail": "optional port behavior is discovered with a port-to-port assertion"

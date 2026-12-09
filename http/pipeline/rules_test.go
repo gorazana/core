@@ -21,7 +21,7 @@ func (r *ruleRouter) GetRoutes() []contracthttp.Info { return r.routes }
 func TestRuleResolverUsesItsFinalizedApplicationAndHEADFallback(t *testing.T) {
 	app := fakes.App(t)
 	core := module.New([]byte(`{"schema":2,"key":"core","package":"github.com/gorazana/core","version":"` + module.CoreVersion + `","core":"^` + module.CoreVersion + `","title":"Core","summary":"Core fixture"}`))
-	r := module.NewRegistry(core, module.New([]byte(`{"schema":2,"key":"access","package":"example.test/access","version":"1.0.0","core":"^0.8","title":"access.title","summary":"access.summary"}`)))
+	r := module.NewRegistry(core, module.New([]byte(`{"schema":2,"key":"access","package":"example.test/access","version":"1.0.0","core":"^0.9.0","title":"access.title","summary":"access.summary"}`)))
 	module.Bind(app, r)
 	r.Providers(app.MakeConfig())
 	if err := r.Err(); err != nil {

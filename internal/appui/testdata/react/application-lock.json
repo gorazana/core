@@ -3,56 +3,56 @@
   "kit": {
     "id": "react",
     "kitId": "gorazana.react",
-    "buildId": "0.2.0",
-    "version": "0.2.0",
-    "clientContractDigest": "7158036c07242d04e5dd8c9da827e8166dbe2792e6b35d25d3ec99709ccdc741"
+    "buildId": "0.3.0",
+    "version": "0.3.0",
+    "clientContractDigest": "39f4aa255e7edb2318e60af8ce3d6c50c930f6e313a029bed097ac8ce6b9139e"
   },
   "packageManager": "npm",
   "npm": {
     "package": "@gorazana/ui-react",
     "repository": "https://github.com/gorazana/ui-react.git",
-    "commit": "1458b0386555aa820ef76649cd2d4c35fc2ca018"
+    "commit": "acefdff6838c9c26c676699be73ae50d5121ff8e"
   },
   "go": {
     "module": "github.com/gorazana/ui-react",
-    "version": "v0.2.1",
-    "commit": "1458b0386555aa820ef76649cd2d4c35fc2ca018"
+    "version": "v0.2.2-0.20261208201201-acefdff6838c",
+    "commit": "acefdff6838c9c26c676699be73ae50d5121ff8e"
   },
   "plugins": [
     {
       "id": "react.workspace.branding",
       "version": 1,
-      "contractDigest": "7158036c07242d04e5dd8c9da827e8166dbe2792e6b35d25d3ec99709ccdc741"
+      "contractDigest": "39f4aa255e7edb2318e60af8ce3d6c50c930f6e313a029bed097ac8ce6b9139e"
     },
     {
       "id": "react.workspace.cms",
       "version": 1,
-      "contractDigest": "7158036c07242d04e5dd8c9da827e8166dbe2792e6b35d25d3ec99709ccdc741"
+      "contractDigest": "39f4aa255e7edb2318e60af8ce3d6c50c930f6e313a029bed097ac8ce6b9139e"
     },
     {
       "id": "react.workspace.document",
       "version": 1,
-      "contractDigest": "7158036c07242d04e5dd8c9da827e8166dbe2792e6b35d25d3ec99709ccdc741"
+      "contractDigest": "39f4aa255e7edb2318e60af8ce3d6c50c930f6e313a029bed097ac8ce6b9139e"
     },
     {
       "id": "react.workspace.report",
       "version": 1,
-      "contractDigest": "7158036c07242d04e5dd8c9da827e8166dbe2792e6b35d25d3ec99709ccdc741"
+      "contractDigest": "39f4aa255e7edb2318e60af8ce3d6c50c930f6e313a029bed097ac8ce6b9139e"
     },
     {
       "id": "react.workspace.scheduling",
       "version": 1,
-      "contractDigest": "7158036c07242d04e5dd8c9da827e8166dbe2792e6b35d25d3ec99709ccdc741"
+      "contractDigest": "39f4aa255e7edb2318e60af8ce3d6c50c930f6e313a029bed097ac8ce6b9139e"
     },
     {
       "id": "react.workspace.task_board",
       "version": 1,
-      "contractDigest": "7158036c07242d04e5dd8c9da827e8166dbe2792e6b35d25d3ec99709ccdc741"
+      "contractDigest": "39f4aa255e7edb2318e60af8ce3d6c50c930f6e313a029bed097ac8ce6b9139e"
     },
     {
       "id": "react.workspace.timetable",
       "version": 1,
-      "contractDigest": "7158036c07242d04e5dd8c9da827e8166dbe2792e6b35d25d3ec99709ccdc741"
+      "contractDigest": "39f4aa255e7edb2318e60af8ce3d6c50c930f6e313a029bed097ac8ce6b9139e"
     }
   ],
   "managedFiles": {

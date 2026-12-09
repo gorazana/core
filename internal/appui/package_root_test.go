@@ -24,7 +24,7 @@ func TestInstalledPackageRootAcceptsContainedDependencies(t *testing.T) {
 			root := filepath.Join(base, "physical", "application")
 			packagePath := "node_modules/@gorazana/ui-react"
 			if test.linkedPackage {
-				packagePath = "node_modules/.pnpm/@gorazana+ui-react@0.2.0/node_modules/@gorazana/ui-react"
+				packagePath = "node_modules/.pnpm/@gorazana+ui-react@0.3.0/node_modules/@gorazana/ui-react"
 			}
 			writeFixture(t, root, packagePath+"/package.json", `{"name":"@gorazana/ui-react"}`)
 			target := filepath.Join(root, filepath.FromSlash(packagePath))

@@ -23,7 +23,7 @@ func TestSourceDeclarationsReadPublishedCoreAndPreserveExactFiles(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(got, want) || got.Package != "github.com/gorazana/core" || got.Version != "0.8.0" {
+	if !reflect.DeepEqual(got, want) || got.Package != "github.com/gorazana/core" || got.Version != "0.9.0" {
 		t.Fatalf("selected source declaration changed: %#v", got)
 	}
 	if len(got.Provides) != 6 {

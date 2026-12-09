@@ -37,16 +37,17 @@ func CountOrDelete(query contractsorm.Query, model any, apply bool) (int64, erro
 	return countOrDelete(query, model, apply)
 }
 
-// PurgeTenantTable is CountOrDelete for one of the handler owner's tenant
+// PurgeTenantTable is CountOrDelete for one of the handler owner's scoped
 // tables matched by OwnedBy(column), counting nothing when the owner's own
-// tables are gone (it was purged itself and is still installed).
-func PurgeTenantTable(t TenantDB, column string, model TenantOwned, purge module.PurgeRequest) (int64, error) {
-	present, err := t.HasTable(tableOf(model))
+// tables are gone (it was purged itself and is still installed). model
+// embeds Owned, whose global scope limits the rows to the tenant of tx.
+func PurgeTenantTable(tx Tx, column string, model any, purge module.PurgeRequest) (int64, error) {
+	present, err := tableOn(tx.Query(), tx.Name(tableOf(model)))
 	if err != nil || !present {
 		return 0, err
 	}
 	condition, args := OwnedBy(column, purge)
-	return countOrDelete(t.Model(model).Where(condition, args...), model, purge.Apply)
+	return countOrDelete(tx.Query().Model(model).Where(condition, args...), model, purge.Apply)
 }
 
 // PurgeLandlordTable is PurgeTenantTable for a central table.
@@ -68,13 +69,6 @@ func countOrDelete(query contractsorm.Query, model any, apply bool) (int64, erro
 		return 0, err
 	}
 	return result.RowsAffected, nil
-}
-
-// HasTable reports whether the tenant's connection holds a table. A purge
-// handler of an installed module whose own tables were purged before its
-// removal checks this, so purging another module is not blocked by it.
-func (t TenantDB) HasTable(table string) (bool, error) {
-	return tableOn(t.query, t.Name(table))
 }
 
 // HasLandlordTable is HasTable for a central query.

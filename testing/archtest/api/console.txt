@@ -21,6 +21,7 @@ field DevReadiness.Waiting func(message string)
 field DevSteps.Colour bool
 field DevSteps.Out io.Writer
 field MakeModule.PublicationDirectories map[string]string
+field MigrateScoped.App github.com/goravel/framework/contracts/foundation.Application
 field ModuleAdd.interruptible github.com/gorazana/core/console.interruptible embedded
 field ModuleDescribe.App github.com/goravel/framework/contracts/foundation.Application
 field ModuleMove.interruptible github.com/gorazana/core/console.interruptible embedded
@@ -45,6 +46,7 @@ field-order DevReadiness: Address, Dial, ViteURL, Every, SlowAfter, Now, Sleep, 
 field-order DevSteps: Out, Colour
 field-order Drain:
 field-order MakeModule: PublicationDirectories
+field-order MigrateScoped: App
 field-order ModuleAdd: interruptible
 field-order ModuleDescribe: App
 field-order ModuleDiff:
@@ -61,6 +63,7 @@ field-order RoutesGenerate: App, PublicationDirectories
 field-order StarterInit: Interactive, Host, Root, Env
 field-order interruptible:
 func Allowed([]string, string) bool
+func Artisan(github.com/gorazana/core/kernel/extension.Source) []github.com/goravel/framework/contracts/console.Command
 func CommandsFilter(string, []string) []string
 func DevAddresses(string, string) (string, string)
 func DevPreflight(string, string, string, string, bool) error
@@ -98,6 +101,10 @@ method *MakeModule.Description() string
 method *MakeModule.Extend() github.com/goravel/framework/contracts/console/command.Extend
 method *MakeModule.Handle(github.com/goravel/framework/contracts/console.Context) error
 method *MakeModule.Signature() string
+method *MigrateScoped.Description() string
+method *MigrateScoped.Extend() github.com/goravel/framework/contracts/console/command.Extend
+method *MigrateScoped.Handle(github.com/goravel/framework/contracts/console.Context) error
+method *MigrateScoped.Signature() string
 method *ModuleAdd.Description() string
 method *ModuleAdd.Extend() github.com/goravel/framework/contracts/console/command.Extend
 method *ModuleAdd.Handle(github.com/goravel/framework/contracts/console.Context) error
@@ -172,6 +179,7 @@ type DevReadiness struct
 type DevSteps struct
 type Drain struct
 type MakeModule struct
+type MigrateScoped struct
 type ModuleAdd struct
 type ModuleDescribe struct
 type ModuleDiff struct

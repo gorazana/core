@@ -10,6 +10,7 @@ import (
 	kernelscope "github.com/gorazana/core/kernel/scope"
 
 	contractsdatabase "github.com/goravel/framework/contracts/database"
+	contractsdb "github.com/goravel/framework/contracts/database/db"
 	contractsorm "github.com/goravel/framework/contracts/database/orm"
 	goravelgorm "github.com/goravel/framework/database/gorm"
 	"github.com/goravel/sqlite"
@@ -29,7 +30,7 @@ func (plainGrammar) CompileJsonColumnsUpdate(values map[string]any) (map[string]
 
 // preferencesDB opens one SQLite file through Goravel's ORM with the
 // landlord and tenant preference tables, without booting the application.
-func preferencesDB(t *testing.T) (*gormio.DB, contractsorm.Query, database.TenantDB) {
+func preferencesDB(t *testing.T) (*gormio.DB, contractsorm.Query, database.Tx) {
 	t.Helper()
 	orm, err := gormio.Open(sqlite.Open("file:"+filepath.ToSlash(filepath.Join(t.TempDir(), "prefs.sqlite"))+"?_pragma=busy_timeout(5000)"), &gormio.Config{Logger: logger.Discard})
 	if err != nil {
@@ -55,8 +56,31 @@ func preferencesDB(t *testing.T) (*gormio.DB, contractsorm.Query, database.Tenan
 	}
 	ctx := kernelscope.WithTenant(context.Background(), kernelscope.TenantID(3))
 	query := goravelgorm.NewQuery(ctx, nil, contractsdatabase.Config{Driver: "sqlite"}, orm, plainGrammar{sqlite.NewGrammar(nil, "")}, nil, nil, nil, nil)
-	tenant := database.NewTenantDB(3, "", query, func(fn func(contractsorm.Query) error) error { return fn(query) })
+	tenant := queryTx{tenant: 3, query: query}
 	return orm, query, tenant
+}
+
+// queryTx is a database.Tx of one tenant over a query, for repository tests
+// that run without an application.
+type queryTx struct {
+	tenant kernelscope.TenantID
+	query  contractsorm.Query
+}
+
+func (x queryTx) Tenant() kernelscope.TenantID { return x.tenant }
+func (x queryTx) Context() context.Context     { return x.query.Context() }
+func (x queryTx) Query() contractsorm.Query    { return x.query }
+func (x queryTx) Name(table string) string     { return table }
+func (x queryTx) Create(entity any) error      { return x.query.Create(entity) }
+func (x queryTx) Save(entity any) error        { return x.query.Save(entity) }
+func (x queryTx) Raw(sql string, values ...any) contractsorm.Query {
+	return x.query.Raw(sql, values...)
+}
+func (x queryTx) Table(name string) contractsorm.Query {
+	return x.query.Table(name).Where(name+".tenant_id = ?", x.tenant)
+}
+func (x queryTx) Exec(sql string, values ...any) (*contractsdb.Result, error) {
+	return x.query.Exec(sql, values...)
 }
 
 func count(t *testing.T, orm *gormio.DB, statement string) (n int64, value string) {
@@ -77,7 +101,7 @@ func TestPreferenceWritesAreUpserts(t *testing.T) {
 		if err := upsertSetting(landlord, entities.WorkspaceSetting{UserID: 5, Settings: settings, UpdatedAt: at}); err != nil {
 			t.Fatalf("landlord setting write %d: %v", i, err)
 		}
-		if err := upsertTenantSetting(tenant, entities.MemberWorkspaceSetting{TenantColumn: database.TenantColumn{TenantID: 3}, UserID: 5, Settings: settings, UpdatedAt: at.UnixMilli()}); err != nil {
+		if err := upsertTenantSetting(tenant, entities.MemberWorkspaceSetting{Owned: database.Owned{TenantID: 3}, UserID: 5, Settings: settings, UpdatedAt: at.UnixMilli()}); err != nil {
 			t.Fatalf("tenant setting write %d: %v", i, err)
 		}
 		if err := upsertVisit(landlord, entities.WorkspaceVisit{UserID: 5, AppKey: "files", VisitedAt: at.Add(time.Duration(i) * time.Minute)}); err != nil {

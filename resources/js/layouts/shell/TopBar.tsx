@@ -31,11 +31,10 @@ export function TopBar({ shell, csrf, crumbs, navOpen, onToggleNav, onSearch }: 
   const product = useApp()
   const host = useHostTenant()
   const organisation = shell.realm === 'tenant' ? host ?? shell.tenant : undefined
-  const logo = shell.realm === 'tenant' ? host?.logoUrl : undefined
   const home = shell.canViewHome ? routes.workspace.home.url() : getServerRoute('auth.account')?.url({})
   const brand = <>
     {organisation ? (
-      <Avatar name={organisation.name} src={logo} size="sm" shape="square" />
+      <Avatar name={organisation.name} size="sm" shape="square" />
     ) : (
       <img src="/brand/identity/mark.svg" width={28} height={28} alt="" />
     )}

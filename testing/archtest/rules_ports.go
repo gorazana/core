@@ -129,6 +129,7 @@ func (a *audit) portInterface(f *sourceFile, ts *ast.TypeSpec, iface *ast.Interf
 	if count > 5 {
 		a.add("C-1", f, ts, "port exceeds the maximum of 5 methods")
 	}
+	view := portViewInterface(f, ts, iface)
 	for _, field := range iface.Methods.List {
 		ft, ok := field.Type.(*ast.FuncType)
 		if !ok {
@@ -146,7 +147,7 @@ func (a *audit) portInterface(f *sourceFile, ts *ast.TypeSpec, iface *ast.Interf
 			}
 			continue
 		}
-		if !portContextFirst(f, ft) && !portValueAccessor(f, ft) {
+		if !portContextFirst(f, ft) && !portValueAccessor(f, ft) && !(portKeyedAccessor(f, ft) && view) {
 			a.add("C-2", f, field, "port operation must take context.Context first")
 		}
 		if ts.Name.IsExported() && (portFieldsAny(f, ft.Params) || portFieldsAny(f, ft.Results)) {
@@ -175,6 +176,8 @@ func portContextFirst(f *sourceFile, ft *ast.FuncType) bool {
 	return ft.Params != nil && len(ft.Params.List) > 0 && portTypeName(f, ft.Params.List[0].Type) == "context.Context"
 }
 
+// portValueAccessor reports a pure accessor: no parameter, one result of a
+// value type.
 func portValueAccessor(f *sourceFile, ft *ast.FuncType) bool {
 	if ft.Params != nil && ft.Params.NumFields() > 0 || ft.Results == nil || ft.Results.NumFields() != 1 {
 		return false
@@ -431,6 +434,11 @@ func (a *audit) portMigratedTables() map[string]bool {
 			continue
 		}
 		ast.Inspect(f.ast, func(n ast.Node) bool {
+			if loop, ok := n.(*ast.RangeStmt); ok {
+				for _, table := range portRangeCreates(loop) {
+					tables[table] = true
+				}
+			}
 			if call, ok := n.(*ast.CallExpr); ok {
 				if sel, ok := call.Fun.(*ast.SelectorExpr); ok && sel.Sel.Name == "Create" && len(call.Args) > 0 {
 					if table, ok := stringValue(call.Args[0]); ok {

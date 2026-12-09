@@ -1,45 +1,9 @@
 [
   {
     "rule": "B-3",
-    "path": "contracts/access.go",
-    "symbol": "AccountPersonLinksBinding",
-    "detail": "binding has no reserved owner prefix: directory.account_links"
-  },
-  {
-    "rule": "B-3",
-    "path": "contracts/access.go",
-    "symbol": "ExternalIdentitiesBinding",
-    "detail": "binding has no reserved owner prefix: access.external_identities"
-  },
-  {
-    "rule": "B-3",
-    "path": "contracts/access.go",
-    "symbol": "MemberAccountsBinding",
-    "detail": "binding has no reserved owner prefix: access.member_accounts"
-  },
-  {
-    "rule": "B-3",
-    "path": "contracts/access.go",
-    "symbol": "PermissionDirectoryBinding",
-    "detail": "binding has no reserved owner prefix: access.permission_directory"
-  },
-  {
-    "rule": "B-3",
-    "path": "contracts/access.go",
-    "symbol": "SignInOptionsBinding",
-    "detail": "binding has no reserved owner prefix: access.sign_in_options"
-  },
-  {
-    "rule": "B-3",
     "path": "contracts/api.go",
     "symbol": "APICredentialsBinding",
     "detail": "binding has no reserved owner prefix: api.credentials"
-  },
-  {
-    "rule": "B-3",
-    "path": "contracts/api.go",
-    "symbol": "APIPermissionCatalogueBinding",
-    "detail": "binding has no reserved owner prefix: access.api_permission_catalogue"
   },
   {
     "rule": "B-3",
@@ -52,42 +16,6 @@
     "path": "contracts/backup.go",
     "symbol": "TenantBackupsBinding",
     "detail": "binding has no reserved owner prefix: backup.tenant_backups"
-  },
-  {
-    "rule": "B-3",
-    "path": "contracts/calendar.go",
-    "symbol": "CalendarAgendaSourcesBinding",
-    "detail": "binding has no reserved owner prefix: calendar.agenda_sources"
-  },
-  {
-    "rule": "B-3",
-    "path": "contracts/calendar.go",
-    "symbol": "CalendarOverlaysBinding",
-    "detail": "binding has no reserved owner prefix: calendar.overlays"
-  },
-  {
-    "rule": "B-3",
-    "path": "contracts/cms.go",
-    "symbol": "ContentBlocksBinding",
-    "detail": "binding has no reserved owner prefix: cms.content_blocks"
-  },
-  {
-    "rule": "B-3",
-    "path": "contracts/cms.go",
-    "symbol": "ContentLinksBinding",
-    "detail": "binding has no reserved owner prefix: cms.content_links"
-  },
-  {
-    "rule": "B-3",
-    "path": "contracts/cms.go",
-    "symbol": "PublicSitesBinding",
-    "detail": "binding has no reserved owner prefix: cms.public_sites"
-  },
-  {
-    "rule": "B-3",
-    "path": "contracts/comments.go",
-    "symbol": "DiscussionsBinding",
-    "detail": "binding has no reserved owner prefix: comments.discussions"
   },
   {
     "rule": "B-3",
@@ -124,36 +52,6 @@
     "path": "contracts/documentation.go",
     "symbol": "DocumentRendererBinding",
     "detail": "binding has no reserved owner prefix: documentation.renderer"
-  },
-  {
-    "rule": "B-3",
-    "path": "contracts/finance/receivables.go",
-    "symbol": "ReceivablesPostingBinding",
-    "detail": "binding has no reserved owner prefix: receivables.posting"
-  },
-  {
-    "rule": "B-3",
-    "path": "contracts/help.go",
-    "symbol": "HelpReaderBinding",
-    "detail": "binding has no reserved owner prefix: help.reader"
-  },
-  {
-    "rule": "B-3",
-    "path": "contracts/help.go",
-    "symbol": "HelpRegistryBinding",
-    "detail": "binding has no reserved owner prefix: help.registry"
-  },
-  {
-    "rule": "B-3",
-    "path": "contracts/help.go",
-    "symbol": "HelpTenantOwnerStatusBinding",
-    "detail": "binding has no reserved owner prefix: help.tenant_owner_status"
-  },
-  {
-    "rule": "B-3",
-    "path": "contracts/hr/people.go",
-    "symbol": "WorkforceBinding",
-    "detail": "binding has no reserved owner prefix: people.workforce"
   },
   {
     "rule": "B-3",
@@ -223,12 +121,6 @@
   },
   {
     "rule": "B-3",
-    "path": "contracts/numbering.go",
-    "symbol": "NumberingBinding",
-    "detail": "binding has no reserved owner prefix: numbering.service"
-  },
-  {
-    "rule": "B-3",
     "path": "contracts/privacy.go",
     "symbol": "PrivacyConsentsBinding",
     "detail": "binding has no reserved owner prefix: privacy.consents"
@@ -247,87 +139,9 @@
   },
   {
     "rule": "B-3",
-    "path": "contracts/reference.go",
-    "symbol": "BusinessCalendarsBinding",
-    "detail": "binding has no reserved owner prefix: reference.calendars"
-  },
-  {
-    "rule": "B-3",
-    "path": "contracts/reference.go",
-    "symbol": "ReferenceDataBinding",
-    "detail": "binding has no reserved owner prefix: reference.data"
-  },
-  {
-    "rule": "B-3",
-    "path": "contracts/reports.go",
-    "symbol": "ReportRegistryBinding",
-    "detail": "binding has no reserved owner prefix: reports.registry"
-  },
-  {
-    "rule": "B-3",
-    "path": "contracts/services/fees.go",
-    "symbol": "FeeChargesBinding",
-    "detail": "binding has no reserved owner prefix: fees.charges"
-  },
-  {
-    "rule": "B-3",
-    "path": "contracts/services/fees.go",
-    "symbol": "FeeDepositsBinding",
-    "detail": "binding has no reserved owner prefix: fees.deposits"
-  },
-  {
-    "rule": "B-3",
-    "path": "contracts/services/participants.go",
-    "symbol": "ParticipantsBinding",
-    "detail": "binding has no reserved owner prefix: participants.records"
-  },
-  {
-    "rule": "B-3",
     "path": "contracts/support.go",
     "symbol": "SupportSessionsBinding",
     "detail": "binding has no reserved owner prefix: support.sessions"
-  },
-  {
-    "rule": "B-3",
-    "path": "contracts/teaching/cohorts.go",
-    "symbol": "CohortRostersBinding",
-    "detail": "binding has no reserved owner prefix: cohorts.roster"
-  },
-  {
-    "rule": "B-3",
-    "path": "contracts/teaching/curriculum.go",
-    "symbol": "CurriculumCatalogueBinding",
-    "detail": "binding has no reserved owner prefix: curriculum.catalogue"
-  },
-  {
-    "rule": "B-3",
-    "path": "contracts/teaching/marks.go",
-    "symbol": "MarkSinkBinding",
-    "detail": "binding has no reserved owner prefix: assessment.marks"
-  },
-  {
-    "rule": "B-3",
-    "path": "contracts/teaching/results.go",
-    "symbol": "LearnerResultsBinding",
-    "detail": "binding has no reserved owner prefix: assessment.results"
-  },
-  {
-    "rule": "B-3",
-    "path": "contracts/workflow.go",
-    "symbol": "ActionAdapterRegistryBinding",
-    "detail": "binding has no reserved owner prefix: workflow.actions"
-  },
-  {
-    "rule": "B-3",
-    "path": "contracts/workflow.go",
-    "symbol": "WorkflowRegistryBinding",
-    "detail": "binding has no reserved owner prefix: workflow.registry"
-  },
-  {
-    "rule": "B-3",
-    "path": "contracts/workflow.go",
-    "symbol": "WorkflowsBinding",
-    "detail": "binding has no reserved owner prefix: workflow.workflows"
   },
   {
     "rule": "B-3",

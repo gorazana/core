@@ -13,12 +13,6 @@
   },
   {
     "rule": "F-6",
-    "path": "fieldstore",
-    "symbol": "path",
-    "detail": "unapproved top-level directory: fieldstore"
-  },
-  {
-    "rule": "F-6",
     "path": "filesystem",
     "symbol": "path",
     "detail": "unapproved top-level directory: filesystem"

@@ -1,20 +1,14 @@
 package describedmodule
 
 import (
-	"context"
 	"embed"
 	"io/fs"
-	"reflect"
 
 	"github.com/goravel/framework/contracts/foundation"
 	"github.com/goravel/framework/contracts/route"
-	"github.com/gorazana/core/authz"
-	"github.com/gorazana/core/contracts"
 	"github.com/gorazana/core/contracts/security"
-	corehttp "github.com/gorazana/core/http"
 	"github.com/gorazana/core/http/pipeline"
 	"github.com/gorazana/core/i18n"
-	"github.com/gorazana/core/kernel/errs"
 	"github.com/gorazana/core/module"
 	"github.com/gorazana/core/ui"
 )
@@ -51,39 +45,8 @@ func (provider) Register(app foundation.Application) {
 	i18n.Catalogues.Add(registrar, i18n.Catalogue{Namespace: Key, Files: languages})
 }
 
-func (provider) Boot(app foundation.Application) {
-	MustRegisterPermissions(app)
-}
+func (provider) Boot(foundation.Application) {}
 
 func permissions() []security.Permission {
 	return []security.Permission{{Name: ViewPermission, Label: Key + ".permissions.records_view", Available: security.InstallationOnly}}
-}
-
-// MustRegisterPermissions refuses to boot the fixture without its real Gate ability.
-func MustRegisterPermissions(app foundation.Application) {
-	if err := authz.RegisterPermissions(app, app.MakeGate(), Key, permissions(), corehttp.UserID, permissionChecker{app: app}, app.MakeLog()); err != nil {
-		panic(err)
-	}
-}
-
-// The existing host identity and grants decide access to the fixture.
-type permissionChecker struct{ app foundation.Application }
-
-func (checker permissionChecker) Allows(ctx context.Context, userID uint, permission string) (bool, error) {
-	value, err := checker.app.Make(contracts.PermissionCheckerBinding)
-	if err != nil {
-		return false, errs.Wrap(err, errs.Unavailable, Key+".permissions.unavailable")
-	}
-	host, ok := value.(contracts.PermissionChecker)
-	if ok {
-		resolved := reflect.ValueOf(host)
-		switch resolved.Kind() {
-		case reflect.Chan, reflect.Func, reflect.Interface, reflect.Map, reflect.Pointer, reflect.Slice:
-			ok = !resolved.IsNil()
-		}
-	}
-	if !ok {
-		return false, errs.New(errs.Unavailable, Key+".permissions.unavailable", "core.errors.unavailable")
-	}
-	return host.Allows(ctx, userID, permission)
 }

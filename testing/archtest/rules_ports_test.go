@@ -41,6 +41,28 @@ func TestPortRulesRejectViolationsAndAcceptTypedPorts(t *testing.T) {
 	}
 }
 
+// ADR-23 R59.1: a keyed accessor is allowed only in a view interface.
+func TestPortKeyedAccessorsOnlyInViews(t *testing.T) {
+	for _, tc := range []struct {
+		body   string
+		report bool
+	}{
+		{"type Request interface { Host() string; Header(name string) string }", false},
+		{"type P interface { Find(ctx context.Context, id string) error; Header(name string) string }", true},
+		{"type V interface { Get(a, b string) string }", true},
+		{"type V interface { Get(n int) string }", true},
+		{"type V interface { Get(n string) []byte }", true},
+		{"type V interface { Get(n string) (string, bool) }", true},
+		{"type Port interface { Put(ctx context.Context, value string) error; Name() string }", false},
+	} {
+		t.Run(tc.body, func(t *testing.T) {
+			a := parseFixture(t, map[string]string{"contracts/example/port.go": "package example\nimport \"context\"\nvar _ context.Context\n" + tc.body}, true)
+			a.checkPorts()
+			assertRuleFinding(t, a, "C-2", tc.report)
+		})
+	}
+}
+
 func TestPortAnyRuleIncludesNamedAliasesAndInterfaceMethods(t *testing.T) {
 	a := parseFixture(t, map[string]string{"contracts/example/port.go": "package example\ntype Bag = map[string]any\ntype Port interface { Values() Bag }"}, true)
 	a.checkPorts()

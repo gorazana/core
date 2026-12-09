@@ -17,7 +17,7 @@ func benchApplicationFixture(t *testing.T, appModule string) string {
 	t.Helper()
 	app, core := t.TempDir(), t.TempDir()
 	put(t, core, "go.mod", "module github.com/gorazana/core\n\ngo 1.26.11\n")
-	put(t, core, "providers/module.json", `{"schema":2,"key":"core","package":"github.com/gorazana/core","version":"0.8.0","core":"=0.8.0","title":"Core","summary":"Selected test source"}`)
+	put(t, core, "providers/module.json", `{"schema":2,"key":"core","package":"github.com/gorazana/core","version":"0.9.0","core":"=0.9.0","title":"Core","summary":"Selected test source"}`)
 	put(t, app, "go.mod", "module "+appModule+"\n\ngo 1.26.11\n\nrequire github.com/gorazana/core v0.8.0\nreplace github.com/gorazana/core => "+fmt.Sprintf("%q", core)+"\n")
 	benchLinkedLockFixture(t, app)
 	put(t, app, "bootstrap/modules.go", bare)
@@ -30,7 +30,7 @@ func benchSourceFixture(t *testing.T, key string, provides []manifest.Capability
 	if err != nil {
 		t.Fatal(err)
 	}
-	declaration := manifest.Manifest{Schema: 2, Key: key, Package: "example.com/" + key, Version: "1.0.0", Core: "^0.8.0", Title: key, Summary: "Explicit test checkout", Provides: provides, Requires: requires}
+	declaration := manifest.Manifest{Schema: 2, Key: key, Package: "example.com/" + key, Version: "1.0.0", Core: "^0.9.0", Title: key, Summary: "Explicit test checkout", Provides: provides, Requires: requires}
 	raw, err := json.Marshal(declaration)
 	if err != nil {
 		t.Fatal(err)

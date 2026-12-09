@@ -6,7 +6,10 @@ Each breaking 0.x release adds `v0.MINOR.0.json` here. The JSON envelope has
 by G-2. Published tables remain available and keep their semantic records and
 order so an older third-party package can apply every intervening release.
 
-The CLI currently executes the exact `http.CorrelationID(ctx)` call rewrite.
+The CLI currently executes the exact `http.CorrelationID(ctx)` call rewrite and,
+from v0.9.0, the `artisan-rewrite` of
+`WithCommands(func() []Command { return console.Commands.All(r) })` to
+`console.Artisan(r)` (ADR-23 R59.10); other `Commands.All` reads stay.
 `remove` records identify references that need the linked manual migration.
 For a removed package, set `kind` to `remove`, `package` to the exact Go import
 path, `symbol` to `*`, and `change` to `package <import path>: removed`. The

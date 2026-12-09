@@ -87,7 +87,7 @@ func fixtureInto(t *testing.T, app foundation.Application, policy ui.Policy, wit
 	key := ui.Binding{Model: "access.members.record", Property: "member_key"}
 	page := ui.Page{ID: "access.members.index", Resource: "access.members", Kind: ui.ListKind, Title: ui.Message{Key: "access.members.title"}, Layout: ui.WorkspaceLayout, RecordKey: &key, List: &ui.ListPage{Rows: "access.members.record", Paging: ui.CursorPaging, PageSize: 50, Columns: []ui.Column{ui.NewColumn(column, ui.ColumnSpec{ID: "name", Label: ui.Message{Key: "access.members.name"}, Value: ui.Binding{Model: "access.members.record", Property: "name"}}, textOptions{Purpose: "plain"})}}}
 	core := module.New([]byte(`{"schema":2,"key":"core","package":"github.com/gorazana/core","version":"` + module.CoreVersion + `","core":"^` + module.CoreVersion + `","title":"Core","summary":"Core fixture"}`))
-	r := module.NewRegistry(core, module.New([]byte(`{"schema":2,"key":"access","package":"example.test/access","version":"0.1.0","core":"^0.8","title":"access.title","summary":"access.summary"}`)))
+	r := module.NewRegistry(core, module.New([]byte(`{"schema":2,"key":"access","package":"example.test/access","version":"0.1.0","core":"^0.9.0","title":"access.title","summary":"access.summary"}`)))
 	module.Bind(app, r)
 	r.Providers(app.MakeConfig())
 	if err := r.Err(); err != nil {
@@ -135,7 +135,7 @@ func fixtureAdapter(t *testing.T) *Adapter {
 	}
 	a.access.enabled = func(context.Context, string) bool { return true }
 	a.access.allows = func(contractshttp.Context, string) bool { return true }
-	a.access.identity = func(context.Context) (uint, error) { return 7, nil }
+	a.access.identity = func(context.Context) error { return nil }
 	return a
 }
 
@@ -398,7 +398,7 @@ func TestDeniedRecordActionsAreRemovedAndCannotSmuggleAnotherRecord(t *testing.T
 		t.Fatal(err)
 	}
 	a.access.enabled = func(context.Context, string) bool { return true }
-	a.access.identity = func(context.Context) (uint, error) { return 7, nil }
+	a.access.identity = func(context.Context) error { return nil }
 	a.access.allows = func(_ contractshttp.Context, permission string) bool { return permission == "access.members.read" }
 	page, err := a.Registry().Page("access.members.index")
 	if err != nil {
@@ -491,7 +491,7 @@ func TestPublicPolicyIsBoundToExactRegisteredEndpoint(t *testing.T) {
 		if ctx.response.recorder.Code != 200 || calls != 1 {
 			t.Fatalf("public policy was not evaluated: %d, calls %d", ctx.response.recorder.Code, calls)
 		}
-		a.access.identity = func(context.Context) (uint, error) { return 0, corehttp.ErrUnauthenticated }
+		a.access.identity = func(context.Context) error { return corehttp.ErrUnauthenticated }
 		for _, endpoint := range []struct{ name, method string }{{"access.other", "GET"}, {"access.members.index", "POST"}} {
 			wrong := request(t)
 			wrong.request.name = endpoint.name
@@ -529,9 +529,8 @@ func TestResponseScopeComesFromTrustedIdentityTenantAndSession(t *testing.T) {
 		next.base = kernelscope.WithTenant(next.base, kernelscope.TenantID(10))
 		switch change {
 		case "identity":
-			a.access.identity = func(context.Context) (uint, error) { return 8, nil }
+			next.base = kernelscope.WithActor(next.base, kernelscope.Actor{ID: 8, Kind: kernelscope.User})
 		case "tenant":
-			a.access.identity = func(context.Context) (uint, error) { return 7, nil }
 			next.base = kernelscope.WithTenant(next.base, kernelscope.TenantID(11))
 		case "session":
 			next.request.sess = testSession{id: "session-two", token: "csrf-two"}
@@ -547,8 +546,8 @@ func TestResponseScopeComesFromTrustedIdentityTenantAndSession(t *testing.T) {
 			t.Fatalf("%s change kept old response scope", change)
 		}
 	}
-	a.access.identity = func(context.Context) (uint, error) {
-		return 0, errors.Join(corehttp.ErrUnauthenticated, errs.New(errs.Unavailable, "fixture.store.unavailable", "core.errors.unavailable"))
+	a.access.identity = func(context.Context) error {
+		return errors.Join(corehttp.ErrUnauthenticated, errs.New(errs.Unavailable, "fixture.store.unavailable", "core.errors.unavailable"))
 	}
 	if _, err := a.Prepare(request(t), selection(), memberData{Rows: []member{}}, ui.Controls{}, nil); errs.KindOf(err) != errs.Unavailable {
 		t.Fatalf("unavailable identity became an anonymous response: %v", err)

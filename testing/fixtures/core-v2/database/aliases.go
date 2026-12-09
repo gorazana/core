@@ -5,3 +5,4 @@ import core "github.com/gorazana/core/database"
 
 var Migrations = core.Migrations
 var Seeders = core.Seeders
+var Installation = core.Installation

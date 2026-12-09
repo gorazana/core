@@ -8,13 +8,6 @@
   },
   {
     "rule": "H-6",
-    "path": "fieldstore/store.go",
-    "symbol": "Store.now",
-    "detail": "time.Now bypasses an injected clock",
-    "warning": true
-  },
-  {
-    "rule": "H-6",
     "path": "requestcontext/requestcontext.go",
     "symbol": "*detached.Err",
     "detail": "time.Now bypasses an injected clock",

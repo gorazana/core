@@ -92,8 +92,6 @@ func generatedStandinConfig(t *testing.T, app string) standins.Config {
 				result.Capabilities = values
 			case "Packages":
 				result.Packages = values
-			case "TenantPackages":
-				result.TenantPackages = values
 			}
 		}
 		return false
@@ -109,28 +107,29 @@ func generatedStandinConfig(t *testing.T, app string) standins.Config {
 
 func TestAutomaticFixturesAreReplacedByRealProviders(t *testing.T) {
 	app := fixtureBench(t)
-	consumer := benchSourceFixture(t, "invoices", nil, requiredCapabilities("security.current_identity", "security.permission_checker", "tenancy.operations", "tenancy.database"))
+	consumer := benchSourceFixture(t, "invoices", nil, requiredCapabilities("security.identity", "security.permissions", "workspace.actors", "workspace.tenants"))
 	calls := []string{}
 	run := benchExecutor(t, func(c *exec.Cmd) error { calls = append(calls, strings.Join(c.Args, " ")); return nil })
 	if err := addPackages(app, []string{consumer}, run); err != nil {
 		t.Fatal(err)
 	}
 	c := generatedStandinConfig(t, app)
-	if len(c.Capabilities) != 4 || !slices.Equal(c.Packages, []string{"invoices"}) || !slices.Equal(c.TenantPackages, []string{"invoices"}) {
+	if len(c.Capabilities) != 4 || !slices.Equal(c.Packages, []string{"invoices"}) {
 		t.Fatalf("fixtures %+v", c)
 	}
-	if !strings.Contains(strings.Join(calls, "\n"), "artisan testbench:migrate") {
-		t.Fatal("fixed tenant migrations were not run")
+	// Scoped stores are migrated by modules:apply (core's migrate:scoped).
+	if joined := strings.Join(calls, "\n"); strings.Contains(joined, "testbench:migrate") || !strings.Contains(joined, "artisan modules:apply") {
+		t.Fatalf("bench commands %s", joined)
 	}
-	real := benchSourceFixture(t, "zauth", providedCapabilities("security.current_identity", "security.permission_checker"), nil)
+	real := benchSourceFixture(t, "zauth", providedCapabilities("security.identity", "security.permissions"), nil)
 	if err := addPackages(app, []string{real}, run); err != nil {
 		t.Fatal(err)
 	}
 	c = generatedStandinConfig(t, app)
-	if !slices.Equal(c.Capabilities, []string{"tenancy.database", "tenancy.operations"}) || !slices.Equal(c.Packages, []string{"invoices", "zauth"}) {
+	if !slices.Equal(c.Capabilities, []string{"workspace.actors", "workspace.tenants"}) || !slices.Equal(c.Packages, []string{"invoices", "zauth"}) {
 		t.Fatalf("real identity did not replace stand-in: %+v", c)
 	}
-	tenant := benchSourceFixture(t, "organisations", providedCapabilities("tenancy.database", "tenancy.operations"), nil)
+	tenant := benchSourceFixture(t, "organisations", providedCapabilities("workspace.actors", "workspace.tenants"), nil)
 	if err := addPackages(app, []string{tenant}, run); err != nil {
 		t.Fatal(err)
 	}
@@ -150,7 +149,7 @@ func TestAutomaticFixturesAreReplacedByRealProviders(t *testing.T) {
 
 func TestFixturesNeverAddedToAnUnmarkedApp(t *testing.T) {
 	app := benchApplicationFixture(t, "example.com/bench")
-	consumer := benchSourceFixture(t, "invoices", nil, requiredCapabilities("security.current_identity"))
+	consumer := benchSourceFixture(t, "invoices", nil, requiredCapabilities("security.identity"))
 	if err := addPackages(app, []string{consumer}, benchExecutor(t, func(*exec.Cmd) error { t.Fatal("unexpected mutation process"); return nil })); err == nil {
 		t.Fatal("unmarked application got automatic identity")
 	}
@@ -159,17 +158,17 @@ func TestFixturesNeverAddedToAnUnmarkedApp(t *testing.T) {
 	}
 }
 
-func TestStandinProjectionWritesThreeSortedLiteralLists(t *testing.T) {
+func TestStandinProjectionWritesTwoSortedLiteralLists(t *testing.T) {
 	app := fixtureBench(t)
-	ordersRequires := append(requiredCapabilities("tenancy.operations", "tenancy.database", "security.current_identity"), manifest.Requirement{Capability: "workspace.actors", Range: "^1.0", Optional: true})
+	ordersRequires := append(requiredCapabilities("workspace.tenants", "security.identity"), manifest.Requirement{Capability: "workspace.actors", Range: "^1.0", Optional: true})
 	orders := benchSourceFixture(t, "orders", nil, ordersRequires)
-	invoices := benchSourceFixture(t, "invoices", providedCapabilities("security.current_identity"), requiredCapabilities("security.permission_checker", "tenancy.database"))
+	invoices := benchSourceFixture(t, "invoices", providedCapabilities("security.identity"), requiredCapabilities("security.permissions", "workspace.tenants"))
 	if err := addPackages(app, []string{orders, invoices}, benchExecutor(t, nil)); err != nil {
 		t.Fatal(err)
 	}
 	cfg := generatedStandinConfig(t, app)
-	if !slices.Equal(cfg.Capabilities, []string{"security.permission_checker", "tenancy.database", "tenancy.operations"}) ||
-		!slices.Equal(cfg.Packages, []string{"invoices", "orders"}) || !slices.Equal(cfg.TenantPackages, []string{"invoices", "orders"}) {
+	if !slices.Equal(cfg.Capabilities, []string{"security.permissions", "workspace.tenants"}) ||
+		!slices.Equal(cfg.Packages, []string{"invoices", "orders"}) {
 		t.Fatalf("schema-2 projection = %+v", cfg)
 	}
 }

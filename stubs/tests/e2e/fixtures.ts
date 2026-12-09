@@ -2,13 +2,17 @@ import { test as base, expect, type Browser, type BrowserContext, type Page, typ
 import { existsSync, mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { browserSessions } from '../../scripts/browser-sessions.mjs'
 
-// E2E-01 shared fixtures. The Go browser server (tests/browser) seeds a
-// synthetic landlord operator and one tenant (acme.example.test) with every
-// module catalogue granted to its owner, through the application's own
-// tenant API, onboarding form and <module>:permissions commands.
-export const PASSWORD = 'Browser-fixture-only-731!'
-export const LANDLORD = { email: 'browser@example.test', name: 'Browser Operator' }
+// E2E-01 shared fixtures, provider-neutral (ADR-23 R59.6). The Go browser
+// server (tests/browser) runs each installed package's browser seed; the
+// package that provides security.identity signs the fixture accounts in
+// through its own tests/e2e/sessions.setup.ts, which writes sessionFile(realm).
+// OWNER names the synthetic tenant owner; it carries no credential. With a
+// module that provides tenancy.tenants (tenancy) the setup signs the
+// installation operator in on LANDLORD_URL and OWNER on TENANT_URL; without
+// one (defender alone) both hosts reach the one tenant and OWNER is signed in
+// on each (ADR-23 R63.1).
 export const OWNER = { email: 'owner@example.test', name: 'Owner Example' }
 // STARTER_E2E_PORT moves the browser server (and every URL) off the default.
 export const PORT = Number(process.env.STARTER_E2E_PORT ?? 4173)
@@ -25,15 +29,36 @@ export function extraTenantHost(prefix: string): string {
   return `${prefix}.${suffix}`
 }
 
-type Realm = 'tenant' | 'landlord'
+export type Realm = 'tenant' | 'landlord'
 
 /** Collects console errors, CSP violations and uncaught page errors. */
 export type Problems = string[]
 
 // A stable per-run key so every project and a restarted worker reuse the
-// signed-in sessions instead of signing in again (sign-in is rate limited
-// per identity).
+// sessions the identity provider's setup wrote once per run.
 process.env.STARTER_E2E_RUN ??= String(Date.now())
+
+/** The storage state the identity provider's sessions setup writes for realm. */
+export function sessionFile(realm: Realm): string {
+  return join(tmpdir(), `starter-e2e-${process.env.STARTER_E2E_RUN}-${realm}.json`)
+}
+
+// The mode playwright.config.ts fixed when it loaded (open, provider or anonymous).
+const sessions = browserSessions()
+const mode = process.env.STARTER_E2E_SESSIONS ?? sessions.mode
+
+/**
+ * The storage state of realm's fixture account: none in open mode (every
+ * route admits the system actor), the provider's session file in provider
+ * mode. Specs that use it carry @actor in their title.
+ */
+export function storageFor(realm: Realm): string | undefined {
+  if (mode === 'open') return undefined
+  if (mode === 'anonymous') throw new Error(`no browser session provider for ${sessions.key}`)
+  const file = sessionFile(realm)
+  if (!existsSync(file)) throw new Error(`no browser session for ${realm}: ${sessions.key}/tests/e2e/sessions.setup.ts did not write it`)
+  return file
+}
 
 // Resource URLs a test expects to fail (for example a 404 it asserts).
 const expectedFailures = new WeakMap<Page, Set<string>>()
@@ -142,11 +167,6 @@ export async function csrfToken(page: Page): Promise<string> {
   })
 }
 
-// One sign-in may wait for the first response of a freshly built server
-// (cold assets, bcrypt, session start), well beyond Playwright's 5 s
-// assertion default.
-const SIGN_IN_TIMEOUT = 30_000
-
 /** Reset the shared account's theme through its session, then verify persistence. */
 async function resetSystemTheme(page: Page) {
   const token = await csrfToken(page)
@@ -165,39 +185,23 @@ async function resetSystemTheme(page: Page) {
   await expect(page.locator('html')).toHaveAttribute('data-ui-theme', 'system')
 }
 
-/** Signs in through the real form and lands on the dashboard. */
-export async function signIn(page: Page, realm: Realm) {
-  const origin = realm === 'tenant' ? TENANT_URL : LANDLORD_URL
-  const who = realm === 'tenant' ? OWNER : LANDLORD
-  await page.goto(`${origin}/login`)
-  await expectNoOverflow(page, `${realm} /login`)
-  await page.getByLabel('Email address', { exact: true }).fill(who.email)
-  await page.getByLabel('Password', { exact: true }).fill(PASSWORD)
-  // Wait for the sign-in request itself, then for the navigation it causes
-  // (event-based, not polling), so a slow first response cannot be mistaken
-  // for a failed sign-in, and a refused one (429: more than five sign-ins a
-  // minute for this identity) is reported as such.
-  const [answer] = await Promise.all([
-    page.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/login', { timeout: SIGN_IN_TIMEOUT }),
-    page.getByRole('button', { name: 'Sign in', exact: true }).click(),
-  ])
-  expect(answer.status(), `${realm} sign-in answer`).toBeLessThan(400)
-  await page.waitForURL(`${origin}/dashboard`, { timeout: SIGN_IN_TIMEOUT })
+/**
+ * Prepares a page the identity provider has just signed in, before its
+ * storage state is written: follow the browser colour scheme (each project
+ * emulates light or dark) and turn the Help welcome off when Help is
+ * installed, so it never covers the pages other specs drive.
+ */
+export async function afterSignIn(page: Page) {
   await expect(page.locator('main').first()).toBeVisible()
-  // Follow the browser colour scheme (each project emulates light or dark);
-  // other specs may have stored an explicit theme for the same account.
   await page.reload() // the document now carries the rotated session token
   await resetSystemTheme(page)
-  // Help is optional in the lean starter. Without its checklist API there
-  // is no welcome dialog to dismiss; do not treat that absent module as a
-  // failed sign-in. If Help is installed, still require its API to work.
+  // Help is optional. Without its checklist API there is no welcome dialog.
   const checklist = await fetchIn(page, '/api/help/checklist', {}, true)
   if (checklist.status === 404) return
   expect(checklist.status, 'help checklist available').toBeLessThan(400)
   const token = await csrfToken(page)
-  // HELP-UX-01: the shared fixture identities turn the signed-in welcome off
-  // through the real Help progress API, so it never covers the pages other
-  // specs drive. The Help spec exercises the welcome with its own new owner.
+  // HELP-UX-01: the shared fixture accounts turn the signed-in welcome off
+  // through the real Help progress API.
   const welcome = await fetchIn(page, '/api/help/progress', {
     method: 'POST',
     body: JSON.stringify({ kind: 'welcome', key: 'help.welcome', state: 'dismissed' }),
@@ -230,15 +234,11 @@ export async function fetchIn(
   )
 }
 
-type WorkerFixtures = {
-  sessions: Record<Realm, string>
-}
-
 type TestFixtures = {
   problems: Problems
-  /** Signed-in tenant owner page on acme.example.test. */
+  /** The tenant owner's page on acme.example.test (@actor specs only). */
   tenant: Page
-  /** Signed-in landlord operator page on the central host. */
+  /** The installation operator's page on the central host (@actor specs only). */
   landlord: Page
   /** A browser context without any cookie. */
   anonymous: BrowserContext
@@ -255,7 +255,7 @@ export function browserHostArgs(extraHosts: readonly string[] = []): string[] {
   return [`--host-resolver-rules=${resolverRule}`, `--unsafely-treat-insecure-origin-as-secure=${origins.join(',')}`, '--no-proxy-server']
 }
 
-export const test = base.extend<TestFixtures, WorkerFixtures>({
+export const test = base.extend<TestFixtures>({
   // Tenant hosts resolve to the local server without touching /etc/hosts.
   browser: [
     async ({ playwright, launchOptions }, provide) => {
@@ -272,58 +272,18 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
     },
     { scope: 'worker' },
   ],
-  sessions: [
-    async ({ browser }, provide, workerInfo) => {
-      const sessions = {} as Record<Realm, string>
-      const { viewport, colorScheme } = workerInfo.project.use
-      for (const realm of ['tenant', 'landlord'] as Realm[]) {
-        // One sign-in per realm and run, shared by every project: sign-in is
-        // limited to five a minute per identity, and the chromium specs sign
-        // the operator in too, so one sign-in per project and realm hit the
-        // limit in the second or third project (FIX-03). Projects that reuse
-        // the session still check the sign-in page at their own size.
-        const file = join(tmpdir(), `starter-e2e-${process.env.STARTER_E2E_RUN}-${realm}.json`)
-        const problems: Problems = []
-        const context = await contextWithGuards(browser, problems, { viewport, colorScheme })
-        const page = await context.newPage()
-        if (!existsSync(file)) {
-          await signIn(page, realm)
-          await context.storageState({ path: file })
-        } else {
-          await page.goto(`${realm === 'tenant' ? TENANT_URL : LANDLORD_URL}/login`)
-          await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible()
-          await expectNoOverflow(page, `${realm} /login`)
-          // Base shell can change this shared account after the auth file was
-          // written. Restore its session and reset the server preference once
-          // for this worker/project before handing its pages to any module.
-          const restored = await contextWithGuards(browser, problems, { storageState: file, viewport, colorScheme })
-          const signedIn = await restored.newPage()
-          await signedIn.goto(`${realm === 'tenant' ? TENANT_URL : LANDLORD_URL}/dashboard`)
-          await resetSystemTheme(signedIn)
-          await restored.close()
-        }
-        await context.close()
-        expect(problems, `${realm} sign-in problems`).toEqual([])
-        sessions[realm] = file
-      }
-      await provide(sessions)
-    },
-    // A worker fixture otherwise shares the 30 s test timeout: two sign-ins
-    // (tenant, then landlord) on a cold server can exceed it (FIX-03).
-    { scope: 'worker', timeout: 4 * SIGN_IN_TIMEOUT },
-  ],
   problems: async ({}, provide) => {
     const problems: Problems = []
     await provide(problems)
     expect(problems, 'console errors, CSP violations or page errors').toEqual([])
   },
-  tenant: async ({ browser, sessions, problems, viewport, colorScheme }, provide) => {
-    const context = await contextWithGuards(browser, problems, { storageState: sessions.tenant, viewport, colorScheme, baseURL: TENANT_URL })
+  tenant: async ({ browser, problems, viewport, colorScheme }, provide) => {
+    const context = await contextWithGuards(browser, problems, { storageState: storageFor('tenant'), viewport, colorScheme, baseURL: TENANT_URL })
     await provide(await context.newPage())
     await context.close()
   },
-  landlord: async ({ browser, sessions, problems, viewport, colorScheme }, provide) => {
-    const context = await contextWithGuards(browser, problems, { storageState: sessions.landlord, viewport, colorScheme, baseURL: LANDLORD_URL })
+  landlord: async ({ browser, problems, viewport, colorScheme }, provide) => {
+    const context = await contextWithGuards(browser, problems, { storageState: storageFor('landlord'), viewport, colorScheme, baseURL: LANDLORD_URL })
     await provide(await context.newPage())
     await context.close()
   },
@@ -339,51 +299,4 @@ export { expect }
 /** A short unique suffix so repeated runs and projects never collide. */
 export function unique(label: string) {
   return `${label} ${test.info().project.name} ${Date.now().toString(36)}`
-}
-
-/** PWD-01: the temporary password a JSON owner/user creation or reset returned. */
-export function temporaryPassword(body: string): string {
-  const value = (JSON.parse(body) as { temporary_password?: string }).temporary_password ?? ''
-  expect(value, 'a generated temporary password').toMatch(/^\S{16}$/)
-  return value
-}
-
-/** PWD-01: the one-time password shown on the page after a browser create or reset. */
-export async function revealedPassword(page: Page): Promise<string> {
-  const reveal = page.getByRole('region', { name: 'Temporary password — shown once' })
-  await expect(reveal).toBeVisible()
-  const value = (await reveal.locator('[data-one-time-secret]').textContent())?.trim() ?? ''
-  expect(value, 'a generated temporary password').toMatch(/^\S{16}$/)
-  return value
-}
-
-/**
- * PWD-01: signs in through the real form with a temporary password and
- * replaces it on the forced "Choose a new password" page, landing on the
- * workspace. `origin` is the realm's host (a tenant host for tenant accounts).
- */
-export async function signInWithTemporary(page: Page, origin: string, email: string, temporary: string, chosen = PASSWORD) {
-  await page.goto(`${origin}/login`)
-  await page.getByLabel('Email address', { exact: true }).fill(email)
-  await page.getByLabel('Password', { exact: true }).fill(temporary)
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
-  await page.waitForURL(`${origin}/password/change`, { timeout: SIGN_IN_TIMEOUT })
-  await expect(page.getByRole('heading', { name: 'Choose a new password', exact: true })).toBeVisible()
-  await expectNoOverflow(page, `${origin}/password/change`)
-  await page.getByLabel('New password', { exact: true }).fill(chosen)
-  await page.getByLabel('Confirm password', { exact: true }).fill(chosen)
-  await page.getByRole('button', { name: 'Save new password', exact: true }).click()
-  await page.waitForURL((url) => url.pathname !== '/password/change', { timeout: SIGN_IN_TIMEOUT })
-  await expect(page.locator('main').first()).toBeVisible()
-}
-
-/** PWD-01: the same forced change through the JSON session API (no page). */
-export async function chooseOwnPasswordJSON(page: Page, chosen = PASSWORD) {
-  const token = await csrfToken(page)
-  const changed = await fetchIn(page, '/password/change', {
-    method: 'POST',
-    headers: { Accept: 'application/json', 'X-CSRF-TOKEN': token, 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({ password: chosen, password_confirmation: chosen }).toString(),
-  })
-  expect(changed.status, `forced password change: ${changed.body.slice(0, 300)}`).toBe(200)
 }

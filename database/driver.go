@@ -17,8 +17,6 @@ import (
 	"github.com/jackc/pgx/v5/pgconn/ctxwatch"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/stdlib"
-	sqlite3 "github.com/ncruces/go-sqlite3"
-	sqlitedriver "github.com/ncruces/go-sqlite3/driver"
 	gormpostgres "gorm.io/driver/postgres"
 	"gorm.io/gorm"
 )
@@ -123,11 +121,11 @@ func (d *dialector) Initialize(db *gorm.DB) error {
 	}
 	// The native driver's default busy handler waits a minute, longer than
 	// the HTTP request budget. Bound the wait on every physical connection,
-	// not just the first one in the pool. Never replay a transaction.
+	// not just the first one in the pool. Never replay a transaction. A
+	// reused connection first reloads a schema another connection changed
+	// (sqlite_schema.go).
 	if sqlite, ok := inner.(*goravelsqlite.Dialector); ok && sqlite.Conn == nil {
-		pool, err := sqlitedriver.Open(sqlite.DSN, func(conn *sqlite3.Conn) error {
-			return conn.BusyTimeout(3 * time.Second)
-		})
+		pool, err := openSQLitePool(sqlite.DSN)
 		if err != nil {
 			return err
 		}

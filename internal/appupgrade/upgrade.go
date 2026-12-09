@@ -18,6 +18,7 @@ import (
 
 	"github.com/gorazana/core/console/moduletools/catalogue"
 	"github.com/gorazana/core/internal/apppackages"
+	"github.com/gorazana/core/internal/browserpackages"
 	"github.com/gorazana/core/internal/corepublication"
 	"github.com/gorazana/core/internal/packagemanager"
 	"github.com/gorazana/core/module"
@@ -223,6 +224,10 @@ func upgrade(ctx context.Context, o Options, s services) error {
 			}
 		}
 	}
+	old, incoming, err = rebaseCoreConfig(root, &base, old, incoming)
+	if err != nil {
+		return err
+	}
 	p, err := prepare(ctx, root, base, old, incoming, conflicts.Files, retained)
 	if err != nil {
 		return err
@@ -277,8 +282,17 @@ func upgrade(ctx context.Context, o Options, s services) error {
 	if err != nil {
 		return errors.Join(err, finishPackages(false))
 	}
+	// The browser stubs read the generated package list (ADR-23 R59.6).
+	createdBrowserList, err := apppackages.EnsureBrowserPackages(root)
+	if err != nil {
+		return errors.Join(err, undo(), finishPackages(false))
+	}
 	rollback := func(cause error) error {
-		return errors.Join(cause, undo(), write(root, "go.mod", gm), write(root, "go.sum", sum), write(root, "modules.lock.json", lockFile), finishPackages(false))
+		var removeList error
+		if createdBrowserList {
+			removeList = os.Remove(filepath.Join(root, filepath.FromSlash(browserpackages.Path)))
+		}
+		return errors.Join(cause, undo(), removeList, write(root, "go.mod", gm), write(root, "go.sum", sum), write(root, "modules.lock.json", lockFile), finishPackages(false))
 	}
 	acquire := []string{"go", "get", target.path + "@" + target.version, pins.frameworkPath + "@" + pins.frameworkVersion, "go@" + pins.goVersion}
 	acquire = append(acquire, packagePlan.goRequirements()...)

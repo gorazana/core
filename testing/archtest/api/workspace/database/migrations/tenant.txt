@@ -1,4 +1,5 @@
 package github.com/gorazana/core/workspace/database/migrations/tenant
 func CreateTenantWorkspacePreferences() github.com/gorazana/core/database.ScopedMigration
 func CreateTenantWorkspaceSettings() github.com/gorazana/core/database.ScopedMigration
+func DeleteSyntheticMemberWorkspaceRows() github.com/gorazana/core/database.ScopedMigration
 func DetachTenantWorkspaceAccounts() github.com/gorazana/core/database.ScopedMigration

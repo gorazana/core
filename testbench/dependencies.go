@@ -147,7 +147,7 @@ func registerPackages(source []byte, ordered []localPackage) ([]byte, error) {
 	for _, p := range ordered {
 		if p.fixture {
 			c := p.fixtureInputs
-			source, err = apppackages.RegisterStandins(source, c.Capabilities, c.Packages, c.TenantPackages)
+			source, err = apppackages.RegisterStandins(source, c.Capabilities, c.Packages)
 		} else {
 			source, err = apppackages.Register(source, p.mod, p.Key, p.name)
 		}

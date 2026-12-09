@@ -6,6 +6,10 @@ import (
 	contractsfoundation "github.com/goravel/framework/contracts/foundation"
 	"github.com/goravel/framework/foundation"
 
+	"github.com/gorazana/core/contracts/security"
+	"github.com/gorazana/core/contracts/tenancy"
+	"github.com/gorazana/core/contracts/units"
+	"github.com/gorazana/core/kernel/scope"
 	"github.com/gorazana/core/kernel/subject"
 	"github.com/gorazana/core/module"
 	"github.com/gorazana/core/subjects"
@@ -132,5 +136,61 @@ func TestAppSubjectsFollowExplicitModuleRebinding(t *testing.T) {
 	}
 	if err := replacement.Err(); err != nil {
 		t.Fatalf("replacement registry = %v", err)
+	}
+}
+
+func TestAppBindsTheSecurityFakeDenyingByDefault(t *testing.T) {
+	app := fakes.App(t)
+	store := fakes.Security(app)
+	if store == nil {
+		t.Fatal("no security store")
+	}
+	for _, key := range []string{security.IdentityBinding, security.PermissionsBinding, security.CatalogueBinding, security.AccountsBinding} {
+		if _, err := app.Make(key); err != nil {
+			t.Fatalf("%s is not bound: %v", key, err)
+		}
+	}
+	value, _ := app.Make(security.PermissionsBinding)
+	user := store.Account(1, "Ada", "ada@example.test")
+	ctx := scope.With(t.Context(), scope.Scope{Tenant: 1, Actor: user})
+	if ok, err := value.(security.Permissions).Allows(ctx, "core.home.view"); ok || err != nil {
+		t.Fatalf("fake allowed without a grant: %v, %v", ok, err)
+	}
+	store.Grant(1, user.ID, "core.home.view")
+	if ok, err := value.(security.Permissions).Allows(ctx, "core.home.view"); !ok || err != nil {
+		t.Fatalf("granted = %v, %v", ok, err)
+	}
+}
+
+func TestOpenAppBindsNoSecurityPort(t *testing.T) {
+	app := fakes.App(t, fakes.Open())
+	if fakes.Security(app) != nil {
+		t.Fatal("open application has a security store")
+	}
+	for _, key := range []string{security.IdentityBinding, security.PermissionsBinding, security.CatalogueBinding, security.AccountsBinding} {
+		if _, err := app.Make(key); err == nil {
+			t.Fatalf("%s is bound in open mode", key)
+		}
+	}
+}
+
+func TestAppBindsSingleStoreTenancyFakes(t *testing.T) {
+	app := fakes.App(t)
+	tenants, err := app.Make(tenancy.TenantsBinding)
+	if err != nil || tenants != fakes.Tenants(app) {
+		t.Fatalf("tenancy.tenants = %v, %v", tenants, err)
+	}
+	if id, single, err := fakes.Tenants(app).Single(t.Context()); id != 1 || !single || err != nil {
+		t.Fatalf("Single = (%d, %v, %v)", id, single, err)
+	}
+	stores, err := app.Make(tenancy.StoresBinding)
+	if err != nil || stores != fakes.Stores(app) {
+		t.Fatalf("tenancy.stores = %v, %v", stores, err)
+	}
+	if store, err := fakes.Stores(app).Locate(t.Context(), 1); err != nil || store.Connection != "default" {
+		t.Fatalf("Locate(1) = %+v, %v", store, err)
+	}
+	if _, err := app.Make(units.DirectoryBinding); err == nil {
+		t.Fatal("App bound units.directory")
 	}
 }

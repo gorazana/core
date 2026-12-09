@@ -85,7 +85,7 @@ func (*ModuleUpdate) Extend() command.Extend {
 		&command.StringFlag{Name: "base", Usage: "The source the module was installed from, when modules.lock.json's records cannot re-create it"},
 		&command.StringFlag{Name: "conflicts", Value: moduleops.ConflictsRefuse, Usage: "refuse (default: change nothing when a file conflicts) or markers (write conflict markers, resolve them, then --continue)"},
 		&command.BoolFlag{Name: "continue", Usage: "Finish an update stopped on conflicts once the markers are resolved"},
-		&command.BoolFlag{Name: "migrate", Usage: "Then run migrate, tenant:migrate --all and its database seeder"},
+		&command.BoolFlag{Name: "migrate", Usage: "Then run migrate, migrate:scoped and its database seeder"},
 	)}
 }
 func (c *ModuleUpdate) Handle(ctx console.Context) error {

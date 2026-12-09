@@ -12,13 +12,13 @@ func TestEducationProfilePins(t *testing.T) {
 	created := false
 	create := func(o appinit.Options) error {
 		created = true
-		if o.Version != "v0.8.2" || o.Dir != "school" {
+		if o.Version != "v0.9.0" || o.Dir != "school" {
 			t.Fatalf("profile options %+v", o)
 		}
 		return nil
 	}
 	add := func(o apppackages.Options, packages []string) error {
-		if !created || o.Dir != "school" || !reflect.DeepEqual(packages, []string{"github.com/gorazana/defender@v0.4.1-0.20261205213328-4f0530a0459f", "github.com/gorazana/tenancy@v0.4.1-0.20261205213338-223fde0a0320"}) {
+		if !created || o.Dir != "school" || !reflect.DeepEqual(packages, []string{"github.com/gorazana/defender@v0.5.1-0.20261209024137-19b73f7ad8c1", "github.com/gorazana/tenancy@v0.5.1-0.20261209025004-ab0e3b316a4b"}) {
 			t.Fatalf("profile installation: %v %v", o, packages)
 		}
 		return nil

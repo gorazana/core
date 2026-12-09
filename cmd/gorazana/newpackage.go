@@ -16,10 +16,12 @@ import (
 
 // newPackage writes a standalone Gorazana module package: the same layout
 // make:module creates inside an application, as its own Go module with a
-// manifest, README and CI that runs it on the test bench.
+// manifest, README and CI that runs it on the test bench. The package serves
+// the tenant realm; --installation generates a platform package for the
+// installation realm instead (ADR-23 R64.1).
 func newPackage(args []string) error {
 	fs := flag.NewFlagSet("new-package", flag.ContinueOnError)
-	storage := fs.String("storage", "plain", "storage mode: plain or tenant")
+	installation := fs.Bool("installation", false, "generate an installation-realm (platform) package instead of a tenant-realm one")
 	org := fs.String("org", "gorazana", "GitHub owner of the package repository")
 	dir := fs.String("dir", "", "target directory (default ./<key>)")
 	key := ""
@@ -33,7 +35,7 @@ func newPackage(args []string) error {
 		key = fs.Arg(0)
 	}
 	if key == "" {
-		return fmt.Errorf("usage: gorazana new-package <key> [--storage plain|tenant] [--org gorazana] [--dir ./<key>]")
+		return fmt.Errorf("usage: gorazana new-package <key> [--installation] [--org gorazana] [--dir ./<key>]")
 	}
 	target := *dir
 	if target == "" {
@@ -43,7 +45,7 @@ func newPackage(args []string) error {
 		return fmt.Errorf("%s already exists", target)
 	}
 	importPath := "github.com/" + *org + "/" + key
-	files, err := scaffold.RenderPackageStorage(key, importPath, *storage)
+	files, err := scaffold.RenderPackage(key, importPath, *installation)
 	if err != nil {
 		return err
 	}
@@ -64,7 +66,7 @@ func newPackage(args []string) error {
 		coreVersion = "v" + module.CoreVersion
 	}
 	setPackageCoreVersion(files, importPath, coreVersion)
-	files["module.json"], err = packageManifest(key, importPath, *storage, files)
+	files["module.json"], err = packageManifest(key, importPath, *installation, files)
 	if err != nil {
 		return err
 	}

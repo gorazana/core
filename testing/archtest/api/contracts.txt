@@ -1,8 +1,5 @@
 package github.com/gorazana/core/contracts
 const APICredentialsBinding untyped string = "api.credentials"
-const APIIdentityBase uint = 6917529027641081856
-const APIPermissionCatalogueBinding untyped string = "access.api_permission_catalogue"
-const AccountPersonLinksBinding untyped string = "directory.account_links"
 const AuditAnonymous untyped string = "anonymous"
 const AuditDenied untyped string = "denied"
 const AuditFailed untyped string = "failed"
@@ -17,13 +14,11 @@ const BackupStatisticsBinding untyped string = "backup.statistics"
 const BaseLocale untyped string = "en"
 const BetterDown untyped string = "down"
 const BetterUp untyped string = "up"
-const BusinessCalendarsBinding untyped string = "reference.calendars"
 const ChannelEmail untyped string = "email"
 const ChannelInApp untyped string = "in_app"
 const ChannelPush untyped string = "push"
 const ChannelSMS untyped string = "sms"
 const ChannelWhatsApp untyped string = "whatsapp"
-const CurrentIdentityBinding untyped string = "security.current_identity"
 const DataBooleanKind untyped string = "boolean"
 const DataCapabilityBinding untyped string = "binding.paths.v1"
 const DataCapabilityCollection untyped string = "data.collection.v1"
@@ -75,21 +70,14 @@ const ExchangeCheckbox untyped string = "checkbox"
 const ExchangeSelect untyped string = "select"
 const ExchangeText untyped string = "text"
 const ExchangeURL untyped string = "url"
-const ExternalIdentitiesBinding untyped string = "access.external_identities"
 const FeatureBoolean untyped string = "boolean"
 const FeatureQuantity untyped string = "quantity"
 const FileDeleted untyped string = "deleted"
 const FileQuarantined untyped string = "quarantined"
 const FileReady untyped string = "ready"
-const FileRestoresBinding untyped string = "files.restores"
 const FileScannerBinding untyped string = "files.scanner"
 const FileSnapshotsBinding untyped string = "files.snapshots"
 const FileStoreBinding untyped string = "files.store"
-const HumanIdentityMax uint = 4611686018427387904
-const IdentityHuman github.com/gorazana/core/contracts.IdentityKind = "human"
-const IdentityService github.com/gorazana/core/contracts.IdentityKind = "service"
-const IdentitySupport github.com/gorazana/core/contracts.IdentityKind = "support"
-const IdentityUnknown github.com/gorazana/core/contracts.IdentityKind = ""
 const ImportCreate untyped string = "create"
 const ImportError untyped string = "error"
 const ImportReject untyped string = "reject"
@@ -111,20 +99,8 @@ const JobRunning untyped string = "running"
 const JobStatisticsBinding untyped string = "jobs.statistics"
 const JobSucceeded untyped string = "succeeded"
 const LabelResolverBinding untyped string = "localisation.labels"
-const LandlordAccountsBinding untyped string = "security.landlord_accounts"
-const LicenceActive untyped string = "active"
-const LicenceExpired untyped string = "expired"
-const LicenceSuspended untyped string = "suspended"
-const LicenceTrial untyped string = "trial"
 const LocaleResolverBinding untyped string = "localisation.locale_resolver"
 const MailerBinding untyped string = "notify.mailer"
-const MaxIdentityID uint = 9223372036854775807
-const MemberAccountActive untyped string = "active"
-const MemberAccountInactive untyped string = "inactive"
-const MemberAccountInvited untyped string = "invited"
-const MemberAccountLinkPermission untyped string = "access.users.update"
-const MemberAccountsBinding untyped string = "access.member_accounts"
-const MemberAccountsPermission untyped string = "access.users.invite"
 const MessagesAppKey untyped string = "messages"
 const MessagesDraftsFolder untyped string = "drafts"
 const MessagesInboxBinding untyped string = "messages.inbox"
@@ -137,7 +113,6 @@ const NoticeService untyped string = "service"
 const NotificationChannelsBinding untyped string = "notifications.channels"
 const NotificationContentRulesBinding untyped string = "notifications.content_rules"
 const NotifierBinding untyped string = "notify.notifier"
-const NumberingBinding untyped string = "numbering.service"
 const OrganisationCountrySetting untyped string = "settings.organisation.country"
 const OrganisationCurrencySetting untyped string = "settings.organisation.currency"
 const OrganisationLanguagesSetting untyped string = "settings.organisation.languages"
@@ -145,9 +120,6 @@ const OrganisationProfileBinding untyped string = "settings.organisation_profile
 const OrganisationTimeZoneSetting untyped string = "settings.organisation.time_zone"
 const OutboxBinding untyped string = "jobs.outbox"
 const PeopleDirectoryBinding untyped string = "directory.people"
-const PermissionCheckerBinding untyped string = "security.permission_checker"
-const PermissionDirectoryBinding untyped string = "access.permission_directory"
-const PlatformSiteTenantsBinding untyped string = "tenancy.platform_site"
 const PrivacyAnonymise untyped string = "anonymise"
 const PrivacyConsentsBinding untyped string = "privacy.consents"
 const PrivacyDelete untyped string = "delete"
@@ -155,7 +127,6 @@ const PrivacyRegistryBinding untyped string = "privacy.registry"
 const PrivacySubjectAccount untyped string = "account"
 const QuantityUnlimited int64 = -1
 const ReadSourceRegistryBinding untyped string = "read_sources.registry"
-const ReferenceDataBinding untyped string = "reference.data"
 const SchedulePlatform untyped string = "platform"
 const ScheduleTenant untyped string = "tenant"
 const SearchAnyRealm untyped string = "any"
@@ -166,32 +137,13 @@ const SearchTenant untyped string = "tenant"
 const SecretProviderBinding untyped string = "settings.secrets"
 const SectionAction untyped string = "action"
 const SectionPage untyped string = "page"
-const SequenceGapless untyped string = "gapless"
-const SequenceGapsAllowed untyped string = "gaps_allowed"
-const SequenceResetMonthly untyped string = "monthly"
-const SequenceResetNone untyped string = "none"
-const SequenceResetYearly untyped string = "yearly"
-const SequenceScopeTenant untyped string = "tenant"
-const SequenceScopeUnit untyped string = "unit"
-const ServiceIdentityBase uint = 6917529027641081856
 const SettingPlatform untyped string = "platform"
 const SettingTenant untyped string = "tenant"
 const SettingUser untyped string = "user"
 const SettingsReaderBinding untyped string = "settings.reader"
-const SignInOptionsBinding untyped string = "access.sign_in_options"
-const SupportIdentityBase uint = 4611686018427387904
+const SupportSessionKey untyped string = "support.session"
 const SupportSessionsBinding untyped string = "support.sessions"
-const TenantAccountsBinding untyped string = "security.tenant_accounts"
 const TenantBackupsBinding untyped string = "backup.tenant_backups"
-const TenantDatabaseProviderBinding untyped string = "tenancy.database"
-const TenantDirectoryBinding untyped string = "tenancy.directory"
-const TenantIdentitiesBinding untyped string = "tenancy.identities"
-const TenantLicensingBinding untyped string = "tenancy.licensing"
-const TenantOperationsBinding untyped string = "tenancy.operations"
-const TenantPermissionsBinding untyped string = "security.tenant_permissions"
-const TenantRestoresBinding untyped string = "tenancy.restores"
-const TenantSnapshotsBinding untyped string = "tenancy.snapshots"
-const TenantURLsBinding untyped string = "tenancy.urls"
 const TranslatorBinding untyped string = "localisation.translator"
 const TrendDown untyped string = "down"
 const TrendFlat untyped string = "flat"
@@ -210,9 +162,6 @@ field APIActor.Prefix string
 field APIErrorResponse.Errors map[string]string `json:"errors,omitempty"`
 field APIErrorResponse.Message string `json:"message"`
 field APIErrorResponse.ReferenceID string `json:"reference_id,omitempty"`
-field AccountPersonLink.AccountID uint
-field AccountPersonLink.Actor uint
-field AccountPersonLink.PersonID string
 field AuditChange.After any `json:"after,omitempty"`
 field AuditChange.Before any `json:"before,omitempty"`
 field AuditChange.Field string `json:"field"`
@@ -252,28 +201,11 @@ field AuditQuery.SubjectID string
 field AuditQuery.SubjectKind string
 field AuditQuery.Types []string
 field AuditQuery.Until time.Time
-field AutoAccount.Actor uint
-field AutoAccount.Email string
-field AutoAccount.Kind string
-field AutoAccount.Locale string
-field AutoAccount.Module string
-field AutoAccount.Name string
-field AutoAccount.PersonID string
-field AutoAccountResult.Invitation github.com/gorazana/core/contracts.MemberInvitation
-field AutoAccountResult.Invited bool
-field AutoAccountResult.SkippedRoles []string
 field BackupSummary.AsOf time.Time
 field BackupSummary.MissingTenants int
 field BackupSummary.StaleDays int
 field BackupSummary.StaleTenants int
 field BackupSummary.Tenants []github.com/gorazana/core/contracts.TenantBackupStatistics
-field BusinessPeriod.EndDate string
-field BusinessPeriod.ID string
-field BusinessPeriod.Name string
-field BusinessPeriod.StartDate string
-field BusinessPeriod.Status string
-field CalendarInfo.ID string
-field CalendarInfo.Name string
 field ConsentState.CurrentVersion int
 field ConsentState.Given bool
 field ConsentState.NoticeVersion int
@@ -509,25 +441,6 @@ field ExportSchema.MaxRows int
 field ExportSchema.Notes map[string]string
 field ExportSchema.Owner string
 field ExportSchema.Version int
-field ExternalAccount.Email string
-field ExternalAccount.ID uint
-field ExternalAccount.Name string
-field ExternalLink.CreatedAt string
-field ExternalLink.ProviderID string
-field ExternalLink.ProviderLabel string
-field ExternalLink.Subject string
-field ExternalLink.UserID uint
-field ExternalProviderPolicy.AllowedDomains []string
-field ExternalProviderPolicy.CreateAccounts bool
-field ExternalProviderPolicy.DefaultRoleID uint
-field ExternalProviderPolicy.ProviderID string
-field ExternalProviderPolicy.ProviderLabel string
-field ExternalRole.ID uint
-field ExternalRole.Name string
-field ExternalSignIn.Created bool
-field ExternalSignIn.Linked bool
-field ExternalSignIn.PendingMFA bool
-field ExternalSignIn.UserID uint
 field FieldBinding.FieldID string `json:"field_id"`
 field FieldBinding.Fields []github.com/gorazana/core/contracts.FieldBinding `json:"fields,omitempty"`
 field FieldBinding.SourcePath []string `json:"source_path"`
@@ -608,46 +521,12 @@ field InboxItem.Href string
 field InboxItem.Meta string
 field InboxItem.Read bool
 field InboxItem.Title string
-field IssuedNumber.ID string
-field IssuedNumber.Number int64
-field IssuedNumber.Period string
-field IssuedNumber.Sequence string
-field IssuedNumber.Unit string
-field IssuedNumber.Value string
 field JobRequest.IdempotencyKey string
 field JobRequest.Payload any
 field JobRequest.RequestedBy uint
 field JobRequest.RunAfter time.Time
 field JobRequest.System bool
 field JobRequest.Type string
-field LandlordAccount.Email string
-field LandlordAccount.ID uint
-field LandlordAccount.Name string
-field LandlordAccount.Status string
-field LicenceChange.EndsAt *time.Time
-field LicenceChange.Licence string
-field LicenceChange.StartsAt *time.Time
-field LicenceChange.TierCode string
-field LicensingTier.Active bool
-field LicensingTier.Code string
-field LicensingTier.Name string
-field MemberAccount.Email string
-field MemberAccount.ID uint
-field MemberAccount.Name string
-field MemberAccount.Status string
-field MemberEmailTakenError.AccountID uint
-field MemberEmailTakenError.Email string
-field MemberInvitation.AccountID uint
-field MemberInvitation.Sent bool
-field MemberInvite.Actor uint
-field MemberInvite.Email string
-field MemberInvite.Locale string
-field MemberInvite.Name string
-field MemberInvite.PersonID string
-field MemberInvite.RoleKeys []string
-field MemberRole.Description string
-field MemberRole.Key string
-field MemberRole.Label string
 field Message.Body string
 field Message.Email string
 field Message.Link string
@@ -696,9 +575,6 @@ field NotificationEvidence.Revision int
 field NotificationProjection.DedupeKey string
 field NotificationProjection.Evidence github.com/gorazana/core/contracts.NotificationEvidence
 field NotificationProjection.Params map[string]string
-field NumberRequest.At time.Time
-field NumberRequest.Sequence string
-field NumberRequest.Unit string
 field OrganisationProfile.Country string
 field OrganisationProfile.Currency string
 field OrganisationProfile.Languages []string
@@ -708,9 +584,6 @@ field OrganisationProfile.TimeZone string
 field OutboxEvent.Payload any
 field OutboxEvent.Type string
 field OutboxEvent.Version int
-field PermissionPrune.Permissions int64
-field PermissionPrune.RoleGrants int64
-field PermissionPrune.UserGrants int64
 field PersonalDataFile.Data []byte
 field PersonalDataFile.MediaType string
 field PersonalDataFile.Name string
@@ -757,14 +630,6 @@ field ReadSourceSchema.Filters []github.com/gorazana/core/contracts.ReadFilter
 field ReadSourceSchema.MaxBatch int
 field ReadSourceSchema.Owner string
 field ReadSourceSchema.SourceID string
-field ReferenceItem.ActiveFrom string
-field ReferenceItem.ActiveTo string
-field ReferenceItem.Code string
-field ReferenceItem.Labels map[string]string
-field ReferenceItem.ParentCode string
-field ReferenceItem.Position int
-field ReferenceListInfo.Key string
-field ReferenceListInfo.Labels map[string]string
 field Regional.DateFormat string `json:"dateFormat"`
 field Regional.Locale string `json:"locale"`
 field Regional.NumberFormat string `json:"numberFormat"`
@@ -780,20 +645,6 @@ field RenderedDocument.TemplateID uint
 field RenderedDocument.VerifyCode string
 field RenderedDocument.VerifyURL string
 field RenderedDocument.Version int
-field RetainedTableRequest.Landlord []string
-field RetainedTableRequest.Tenant []string
-field RetainedTableRequest.TenantMigrations []string
-field RetainedTableResult.Connection string
-field RetainedTableResult.Err error
-field RetainedTableResult.Missing []string
-field RetainedTableResult.Placement string
-field RetainedTableResult.Present []string
-field RetainedTableResult.Recorded []string
-field RetainedTableResult.Scope string
-field RetainedTableResult.TenantID uint
-field RetainedTableResult.TenantStatus string
-field SSOPolicy.BreakGlassUserID uint
-field SSOPolicy.Required bool
 field SearchActor.Allows func(ability string) bool
 field SearchActor.Realm string
 field SearchActor.UserID uint
@@ -843,10 +694,7 @@ field SettingValue.Key string
 field SettingValue.Revision int
 field SettingValue.Source string
 field SettingValue.Value string
-field SignInOption.Label string `json:"label"`
-field SignInOption.URL string `json:"url"`
 field SupportActor.ExpiresAt time.Time
-field SupportActor.IdentityID uint
 field SupportActor.OperatorID uint
 field SupportActor.OperatorLabel string
 field SupportActor.Permissions []string
@@ -862,60 +710,6 @@ field SupportBanner.Tenant string
 field TenantBackupStatistics.LastBackup time.Time
 field TenantBackupStatistics.LastVerifiedRestore time.Time
 field TenantBackupStatistics.TenantID uint
-field TenantColumnType.Name string
-field TenantColumnType.NotNull bool
-field TenantColumnType.Type string
-field TenantDatabase.Connection string
-field TenantDatabase.DB *database/sql.DB
-field TenantDatabase.Driver string
-field TenantDatabase.Prefix string
-field TenantDatabase.Schema string
-field TenantDatabase.TenantID uint
-field TenantIdentity.LogoURL string
-field TenantIdentity.Name string
-field TenantLicence.EndsAt *time.Time
-field TenantLicence.Licence string
-field TenantLicence.Name string
-field TenantLicence.Slug string
-field TenantLicence.StartsAt *time.Time
-field TenantLicence.Status string
-field TenantLicence.TenantID uint
-field TenantLicence.TierCode string
-field TenantMigration.Signature string
-field TenantMigration.Tables []github.com/gorazana/core/contracts.TenantTableDefinition
-field TenantMigration.Up func(context.Context, github.com/goravel/framework/contracts/database/schema.Schema) error
-field TenantOwnerInput.Email string
-field TenantOwnerInput.Name string
-field TenantOwnerInput.Password string
-field TenantOwnerSummary.Email string
-field TenantOwnerSummary.ID uint
-field TenantOwnerSummary.Name string
-field TenantOwnerSummary.PasswordChangeRequired bool
-field TenantOwnerSummary.Status string
-field TenantRestoreMarker.OperationID string
-field TenantRestoreMarker.Table string
-field TenantRestoreRequest.ActorID uint
-field TenantRestoreRequest.ConfirmReplace bool
-field TenantRestoreRequest.OperationID string
-field TenantRestoreRequest.Recovery bool
-field TenantRestoreRequest.TenantID uint
-field TenantSnapshotValue.Data string `json:"data,omitempty"`
-field TenantSnapshotValue.Kind string `json:"kind"`
-field TenantSummary.Domains []string
-field TenantSummary.ID uint
-field TenantSummary.Name string
-field TenantSummary.Status string
-field TenantTableDefinition.ColumnTypes []github.com/gorazana/core/contracts.TenantColumnType
-field TenantTableDefinition.Columns []string
-field TenantTableDefinition.Engine string
-field TenantTableDefinition.Name string
-field TenantTableDefinition.PrimaryKey []string
-field TenantTableDefinition.Purged bool
-field TenantTableDefinition.Retired bool
-field VerifiedExternalIdentity.Email string
-field VerifiedExternalIdentity.EmailVerified bool
-field VerifiedExternalIdentity.Name string
-field VerifiedExternalIdentity.Subject string
 field WorkspaceActor.AvatarURL string
 field WorkspaceActor.Email string
 field WorkspaceActor.ID uint
@@ -978,16 +772,11 @@ field WorkspaceUpdate.Meta string
 field WorkspaceUpdate.Title string
 field-order APIActor: ID, OwnerID, Name, Prefix
 field-order APIErrorResponse: Errors, Message, ReferenceID
-field-order AccountPersonLink: PersonID, AccountID, Actor
 field-order AuditChange: Field, Before, After
 field-order AuditEvent: ID, Type, Version, Module, Action, Outcome, ActorID, ActorRealm, ActorLabel, SubjectKind, SubjectID, SubjectLabel, TenantID, Correlation, Request, Changes, Metadata, OnBehalfOf, OccurredAt, RecordedAt
 field-order AuditOnBehalfOf: ActorID, ActorRealm, ActorLabel, SupportSession
 field-order AuditQuery: Actor, Module, Action, Outcome, SubjectKind, SubjectID, Correlation, Types, From, Until, Before, Limit
-field-order AutoAccount: Module, Kind, PersonID, Email, Name, Locale, Actor
-field-order AutoAccountResult: Invited, Invitation, SkippedRoles
 field-order BackupSummary: Tenants, StaleDays, AsOf, StaleTenants, MissingTenants
-field-order BusinessPeriod: ID, Name, StartDate, EndDate, Status
-field-order CalendarInfo: ID, Name
 field-order ConsentState: Purpose, Recorded, Given, NoticeVersion, CurrentVersion, Source, RecordedAt
 field-order DataActor: UserID
 field-order DataBinding: Version, TargetSchemaID, TargetSchemaVersion, SourceID, SourceSchemaID, SourceSchemaVersion, Fields
@@ -1038,11 +827,6 @@ field-order ExportFilterOption: Value, Labels
 field-order ExportPage: Rows, Total
 field-order ExportQuery: Columns, Filters, Page, PerPage
 field-order ExportSchema: ID, Version, Owner, Labels, Notes, Columns, Filters, Ability, MaxRows
-field-order ExternalAccount: ID, Name, Email
-field-order ExternalLink: ProviderID, ProviderLabel, Subject, UserID, CreatedAt
-field-order ExternalProviderPolicy: ProviderID, ProviderLabel, AllowedDomains, CreateAccounts, DefaultRoleID
-field-order ExternalRole: ID, Name
-field-order ExternalSignIn: UserID, PendingMFA, Linked, Created
 field-order FieldBinding: FieldID, SourcePath, Fields
 field-order FileInfo: ID, Owner, OwnerRef, Name, MediaType, Size, SHA256, Status, ScanStatus, Version, LegalHold, CreatedBy, CreatedAt, UpdatedAt
 field-order FileSnapshot: FileID, Version, Size, SHA256
@@ -1058,16 +842,7 @@ field-order ImportResult: Created, Updated, Skipped, Rejected, Plan
 field-order ImportRow: Line, Values
 field-order ImportSchema: ID, Version, Owner, Labels, Notes, Fields, CreateAbility, UpdateAbility, MaxRows
 field-order InboxItem: Title, Meta, Href, At, Read
-field-order IssuedNumber: ID, Sequence, Period, Unit, Number, Value
 field-order JobRequest: Type, Payload, IdempotencyKey, RunAfter, RequestedBy, System
-field-order LandlordAccount: ID, Name, Email, Status
-field-order LicenceChange: TierCode, Licence, StartsAt, EndsAt
-field-order LicensingTier: Code, Name, Active
-field-order MemberAccount: ID, Name, Email, Status
-field-order MemberEmailTakenError: Email, AccountID
-field-order MemberInvitation: AccountID, Sent
-field-order MemberInvite: Email, Name, Locale, PersonID, RoleKeys, Actor
-field-order MemberRole: Key, Label, Description
 field-order Message: UserID, Email, Locale, Subject, Body, Link
 field-order MessageInboxCursor: At, ID
 field-order MessageInboxItem: ID, Folder, Sender, Subject, Preview, BodyText, URL, At, Read, CanMarkRead, CanArchive
@@ -1079,10 +854,8 @@ field-order Notice: Evidence, Type, Recipients, Params, DedupeKey, Source, SendA
 field-order NotificationChannelResult: UserID, Channel, Status, Reason
 field-order NotificationEvidence: Membership, Resource, Revision, Occurrence
 field-order NotificationProjection: Evidence, Params, DedupeKey
-field-order NumberRequest: Sequence, At, Unit
 field-order OrganisationProfile: Country, Currency, Languages, Locale, TimeZone, RegionalChosen
 field-order OutboxEvent: Type, Version, Payload
-field-order PermissionPrune: Permissions, RoleGrants, UserGrants
 field-order PersonalDataFile: Name, MediaType, Data
 field-order PersonalDataHold: Code, Count, Until
 field-order PersonalDataProvider: Key, Labels, Kinds, Order, Export, Erase, Holds
@@ -1096,13 +869,8 @@ field-order ReadPage: Records, Total
 field-order ReadQuery: Search, Filters, Page, PerPage, Fields
 field-order ReadRecord: Ref, Label, Values
 field-order ReadSourceSchema: DataSchema, SourceID, Owner, Filters, Ability, MaxBatch, Capabilities
-field-order ReferenceItem: Code, ParentCode, Labels, Position, ActiveFrom, ActiveTo
-field-order ReferenceListInfo: Key, Labels
 field-order Regional: Locale, TimeZone, DateFormat, NumberFormat, WeekStart
 field-order RenderedDocument: ArtifactID, FileName, ContentType, Content, VerifyCode, VerifyURL, TemplateID, Version, Pages, Checksum
-field-order RetainedTableRequest: Landlord, Tenant, TenantMigrations
-field-order RetainedTableResult: Scope, Connection, TenantID, TenantStatus, Placement, Present, Missing, Recorded, Err
-field-order SSOPolicy: Required, BreakGlassUserID
 field-order SearchActor: UserID, Realm, Allows
 field-order SearchDocument: Kind, ID, Title, Body, URL, Ability, UpdatedAt
 field-order SearchFacet: Key, Label, Options
@@ -1116,23 +884,9 @@ field-order SearchRequest: Text, Kinds, Facets, PerKind
 field-order SearchResult: ID, Kind, Title, Snippet, URL, UpdatedAt, Fields
 field-order SentMail: To, Subject, Text
 field-order SettingValue: Key, Value, Source, Revision
-field-order SignInOption: Label, URL
-field-order SupportActor: SessionID, TenantID, IdentityID, OperatorID, OperatorLabel, ReadOnly, Permissions, ExpiresAt
+field-order SupportActor: SessionID, TenantID, OperatorID, OperatorLabel, ReadOnly, Permissions, ExpiresAt
 field-order SupportBanner: SessionID, Tenant, Operator, ReadOnly, ExpiresAt, EndURL
 field-order TenantBackupStatistics: TenantID, LastBackup, LastVerifiedRestore
-field-order TenantColumnType: Name, Type, NotNull
-field-order TenantDatabase: DB, Driver, Prefix, Schema, TenantID, Connection
-field-order TenantIdentity: Name, LogoURL
-field-order TenantLicence: TenantID, Name, Slug, Status, TierCode, Licence, StartsAt, EndsAt
-field-order TenantMigration: Signature, Tables, Up
-field-order TenantOwnerInput: Name, Email, Password
-field-order TenantOwnerSummary: ID, Name, Email, Status, PasswordChangeRequired
-field-order TenantRestoreMarker: Table, OperationID
-field-order TenantRestoreRequest: OperationID, ActorID, TenantID, ConfirmReplace, Recovery
-field-order TenantSnapshotValue: Kind, Data
-field-order TenantSummary: ID, Name, Status, Domains
-field-order TenantTableDefinition: Name, Columns, PrimaryKey, Retired, Engine, ColumnTypes, Purged
-field-order VerifiedExternalIdentity: Subject, Email, Name, EmailVerified
 field-order WorkspaceActor: ID, Name, Email, Roles, AvatarURL
 field-order WorkspaceActorName: ID, Name, Email
 field-order WorkspaceApp: Key, Name, Description, Label, Icon, Href, Ability, Group, Tone, Order, Placeholder, Highlights, Within, Section, Setup, Primary, Sections
@@ -1148,32 +902,19 @@ field-order WorkspaceUpdate: Title, Meta, Icon, Href, At
 func AccountSubject(uint) github.com/gorazana/core/contracts.PrivacySubject
 func ActorNames(context.Context, github.com/gorazana/core/contracts.WorkspaceActors, []uint) (map[uint]github.com/gorazana/core/contracts.WorkspaceActorName, error)
 func ActorsByEmail(context.Context, github.com/gorazana/core/contracts.WorkspaceActors, []string) (map[string]github.com/gorazana/core/contracts.WorkspaceActorName, error)
-func AllowsEach(context.Context, github.com/gorazana/core/contracts.PermissionChecker, []uint, string) (map[uint]bool, error)
-func AutoAccountKeys(string, string) (string, string)
 func CancelEach(context.Context, github.com/gorazana/core/contracts.Notifier, []string) error
 func DataString(string) github.com/gorazana/core/contracts.DataValue
 func DirectoryRegisterExportColumns() []github.com/gorazana/core/contracts.ExportColumn
 func DirectoryScopeChoices(context.Context, github.com/gorazana/core/contracts.PeopleDirectory, uint, string) []github.com/gorazana/core/contracts.DirectoryScopeChoice
-func IdentityKindOf(uint) github.com/gorazana/core/contracts.IdentityKind
-func InviteAutomatically(context.Context, github.com/gorazana/core/contracts.SettingsReader, github.com/gorazana/core/contracts.MemberAccounts, github.com/gorazana/core/contracts.AutoAccount) (github.com/gorazana/core/contracts.AutoAccountResult, error)
-func IsAPIIdentity(uint) bool
 func IsJobPermanent(error) bool
-func IsNeutralBinding(string) bool
-func IsSecurityBinding(string) bool
-func IsServiceIdentity(uint) bool
-func IsSupportIdentity(uint) bool
 func JobPermanent(error) error
-func NormaliseRoleKeys(string) (string, error)
 func NotifyChannelsEach(context.Context, github.com/gorazana/core/contracts.NotificationChannels, []github.com/gorazana/core/contracts.Notice, []string) ([][]github.com/gorazana/core/contracts.NotificationChannelResult, []error)
 func NotifyEach(context.Context, github.com/gorazana/core/contracts.Notifier, []github.com/gorazana/core/contracts.Notice) []error
-func ParseRoleKeys(string) []string
 func SafeMethod(string) bool
 func WithWorkspacePeriod(context.Context, github.com/gorazana/core/contracts.WorkspacePeriod) context.Context
 func WorkspacePeriodFrom(context.Context) (github.com/gorazana/core/contracts.WorkspacePeriod, bool)
 method *DataValue.UnmarshalJSON([]byte) error
 method *ExchangeSettingsError.Error() string
-method *MemberEmailTakenError.Error() string
-method *MemberEmailTakenError.Is(error) bool
 method ConsentState.Valid() bool
 method DataValue.MarshalJSON() ([]byte, error)
 method ImportPlan.Blocking() bool
@@ -1188,9 +929,6 @@ method WorkspaceSection.SectionKind() string
 type APIActor struct
 type APICredentials interface{Allows(context.Context, string, uint, string) (bool, error); Authenticate(context.Context, string, string) (github.com/gorazana/core/contracts.APIActor, error); Current(context.Context, string) (github.com/gorazana/core/contracts.APIActor, error)}
 type APIErrorResponse struct
-type APIPermissionCatalogue interface{Available(context.Context, uint) ([]github.com/gorazana/core/contracts/security.Permission, error)}
-type AccountPersonLink struct
-type AccountPersonLinks interface{AccountOfPerson(ctx context.Context, personID string) (uint, error); LinkAccount(ctx context.Context, link github.com/gorazana/core/contracts.AccountPersonLink) error; PeopleOf(ctx context.Context, accountIDs []uint) (map[uint]string, error); PersonOf(ctx context.Context, accountID uint) (string, error); UnlinkAccount(ctx context.Context, accountID uint, actor uint) error}
 type ArtifactSource interface{AuthorizeArtifact(context.Context, github.com/gorazana/core/contracts.ReadActor, github.com/gorazana/core/contracts.ReadArtifactAccess) error; ResolveArtifact(context.Context, github.com/gorazana/core/contracts.ReadActor, []string, []string) ([]github.com/gorazana/core/contracts.ReadRecord, github.com/gorazana/core/contracts.ReadArtifactAccess, error)}
 type AuditChange struct
 type AuditEvent struct
@@ -1198,19 +936,11 @@ type AuditOnBehalfOf struct
 type AuditQuery struct
 type AuditReader interface{Find(ctx context.Context, query github.com/gorazana/core/contracts.AuditQuery) ([]github.com/gorazana/core/contracts.AuditEvent, error); Get(ctx context.Context, id string) (github.com/gorazana/core/contracts.AuditEvent, error)}
 type AuditWriter interface{Record(ctx context.Context, event github.com/gorazana/core/contracts.AuditEvent) error}
-type AutoAccount struct
-type AutoAccountResult struct
 type BackupStatistics interface{Summary(ctx context.Context, staleDays int) (github.com/gorazana/core/contracts.BackupSummary, error)}
 type BackupSummary struct
-type BusinessCalendarCatalogue interface{Calendars(ctx context.Context) ([]github.com/gorazana/core/contracts.CalendarInfo, error)}
-type BusinessCalendars interface{AddWorkingDays(ctx context.Context, calendarID string, date string, days float64) (string, error); ForUnit(ctx context.Context, unitID string) (string, error); IsWorkingDay(ctx context.Context, calendarID string, date string) (bool, error); PeriodAt(ctx context.Context, calendarID string, date string) (github.com/gorazana/core/contracts.BusinessPeriod, error); WorkingDaysBetween(ctx context.Context, calendarID string, start string, end string) (float64, error)}
-type BusinessPeriod struct
-type BusinessPeriodCatalogue interface{Periods(ctx context.Context, calendarID string) ([]github.com/gorazana/core/contracts.BusinessPeriod, error)}
-type CalendarInfo struct
 type Channel interface{Deliver(ctx context.Context, message github.com/gorazana/core/contracts.Message) (string, error); Key() string}
 type ConsentState struct
 type ContextJobRunner interface{RunContext(context.Context) error; github.com/gorazana/core/contracts.JobRunner}
-type CurrentIdentity interface{UserID(context.Context) (uint, error)}
 type DataActor struct
 type DataBinding struct
 type DataField struct
@@ -1285,16 +1015,8 @@ type ExportQuery struct
 type ExportRow map[string]string
 type ExportSchema struct
 type ExportSource interface{FilterOptions(ctx context.Context, actor github.com/gorazana/core/contracts.DataActor, filter string) ([]github.com/gorazana/core/contracts.ExportFilterOption, error); Rows(ctx context.Context, actor github.com/gorazana/core/contracts.DataActor, query github.com/gorazana/core/contracts.ExportQuery) (github.com/gorazana/core/contracts.ExportPage, error); Schema() github.com/gorazana/core/contracts.ExportSchema}
-type ExternalAccount struct
-type ExternalIdentities interface{BreakGlassAccounts(context.Context) ([]github.com/gorazana/core/contracts.ExternalAccount, error); CheckProviderDisable(context.Context, int) error; ConfigurePolicy(context.Context, github.com/gorazana/core/contracts.SSOPolicy, int) error; EraseLinks(context.Context, uint) error; ExportLinks(context.Context, uint) ([]github.com/gorazana/core/contracts.ExternalLink, error); Links(context.Context, uint) ([]github.com/gorazana/core/contracts.ExternalLink, error); Policy(context.Context) (github.com/gorazana/core/contracts.SSOPolicy, error); Roles(context.Context) ([]github.com/gorazana/core/contracts.ExternalRole, error); SignIn(context.Context, github.com/gorazana/core/contracts.VerifiedExternalIdentity, github.com/gorazana/core/contracts.ExternalProviderPolicy) (github.com/gorazana/core/contracts.ExternalSignIn, error); Unlink(context.Context, string, string) error; ValidateRole(context.Context, uint) error}
-type ExternalLink struct
-type ExternalProviderPolicy struct
-type ExternalRole struct
-type ExternalSignIn struct
 type FieldBinding struct
 type FileInfo struct
-type FileRestoreSession interface{Publish(context.Context) error; Remove(context.Context) error; RewriteRow(context.Context, github.com/gorazana/core/contracts.TenantTableDefinition, []github.com/gorazana/core/contracts.TenantSnapshotValue) error; Stage(context.Context, github.com/gorazana/core/contracts.FileSnapshot, io.Reader) error; Verify(context.Context, []github.com/gorazana/core/contracts.FileSnapshot) error}
-type FileRestores interface{Begin(context.Context, string) (github.com/gorazana/core/contracts.FileRestoreSession, error); Check(context.Context) error; Validate(context.Context, uint, github.com/gorazana/core/contracts.TenantRestoreSource, []github.com/gorazana/core/contracts.FileSnapshot) error}
 type FileScanner interface{Scan(ctx context.Context, name string, mediaType string, data []byte) (clean bool, reason string, err error)}
 type FileSnapshot struct
 type FileSnapshots interface{Check(ctx context.Context) error; Export(ctx context.Context, consume func(github.com/gorazana/core/contracts.FileSnapshot, io.Reader) error) error}
@@ -1304,7 +1026,6 @@ type FileStreamStore interface{PutStream(context.Context, github.com/gorazana/co
 type FileStreamUpload struct
 type FileUpload struct
 type FileVersion struct
-type IdentityKind string
 type ImportField struct
 type ImportIssue struct
 type ImportOptions struct
@@ -1317,29 +1038,16 @@ type ImportTarget interface{Apply(ctx context.Context, actor github.com/gorazana
 type Inbox interface{Unread(ctx context.Context, userID uint) (int, error)}
 type InboxItem struct
 type InboxPreview interface{Latest(ctx context.Context, userID uint, limit int) ([]github.com/gorazana/core/contracts.InboxItem, error)}
-type IssuedNumber struct
 type JobDispatcher interface{Dispatch(ctx context.Context, request github.com/gorazana/core/contracts.JobRequest) (string, error)}
 type JobRequest struct
 type JobRun interface{Attempt() int; Cancelled(ctx context.Context) bool; ID() string; Payload(into any) error; RequestedBy() uint; Stage(ctx context.Context, name string, facts map[string]string) error}
 type JobRunner interface{github.com/goravel/framework/contracts/foundation.Runner}
 type JobStatistics interface{Failed(ctx context.Context, since time.Time) (int, error)}
 type LabelResolver interface{Label(ctx context.Context, key string) github.com/gorazana/core/blocks/labels.Forms; Text(ctx context.Context, key string, label string, params map[string]any) string}
-type LandlordAccount struct
-type LandlordAccountDirectory interface{LandlordAccountsByID(context.Context, []uint) (map[uint]github.com/gorazana/core/contracts.LandlordAccount, error)}
-type LandlordAccounts interface{LandlordUserID(ctx context.Context, email string) (uint, error)}
-type LandlordPermissionCatalogue interface{LandlordPermissionNames(context.Context) (map[string]bool, error); PrunableLandlordPermissions(context.Context, string) (github.com/gorazana/core/contracts.PermissionPrune, error); PruneLandlordPermissions(context.Context, string) (github.com/gorazana/core/contracts.PermissionPrune, error); SeedLandlordPermissions(context.Context, string, []github.com/gorazana/core/contracts/security.Permission) error}
-type LicenceChange struct
-type LicensingTier struct
 type LocaleResolver interface{Locales(ctx context.Context) []string; Resolve(ctx context.Context) github.com/gorazana/core/contracts.Regional}
 type MailDeliveryStatus interface{DeliveryConfigured(context.Context) (bool, error)}
 type MailLog interface{Sent() []github.com/gorazana/core/contracts.SentMail}
 type Mailer interface{Send(ctx context.Context, to string, subject string, text string) error}
-type MemberAccount struct
-type MemberAccounts interface{AccountByEmail(ctx context.Context, email string) (account github.com/gorazana/core/contracts.MemberAccount, found bool, err error); AccountOf(ctx context.Context, accountID uint) (account github.com/gorazana/core/contracts.MemberAccount, found bool, err error); CanManageAccount(ctx context.Context, actor uint, accountID uint) (bool, error); GrantableRoles(ctx context.Context, actor uint) ([]github.com/gorazana/core/contracts.MemberRole, error); InviteMember(ctx context.Context, invite github.com/gorazana/core/contracts.MemberInvite) (github.com/gorazana/core/contracts.MemberInvitation, error)}
-type MemberEmailTakenError struct
-type MemberInvitation struct
-type MemberInvite struct
-type MemberRole struct
 type Message struct
 type MessageInboxCursor struct
 type MessageInboxItem struct
@@ -1359,8 +1067,6 @@ type NotificationGuard func(context.Context, github.com/gorazana/core/contracts.
 type NotificationProjection struct
 type NotificationProjector func(context.Context, github.com/gorazana/core/contracts.TenantTransaction, github.com/gorazana/core/contracts.NotificationEvidence, uint) (github.com/gorazana/core/contracts.NotificationProjection, error)
 type Notifier interface{Cancel(ctx context.Context, source string) error; Notify(ctx context.Context, notice github.com/gorazana/core/contracts.Notice) error}
-type NumberRequest struct
-type Numbering interface{Allocate(ctx context.Context, tx github.com/gorazana/core/contracts.TenantTransaction, request github.com/gorazana/core/contracts.NumberRequest) (github.com/gorazana/core/contracts.IssuedNumber, error); Confirm(ctx context.Context, id string) error; Next(ctx context.Context, sequence string, at time.Time) (string, error); Release(ctx context.Context, id string) error; Reserve(ctx context.Context, request github.com/gorazana/core/contracts.NumberRequest) (github.com/gorazana/core/contracts.IssuedNumber, error)}
 type OptionalTranslator interface{Lookup(ctx context.Context, key string, params map[string]any) (text string, ok bool)}
 type OrganisationDirectory interface{Organisations(context.Context, uint) ([]github.com/gorazana/core/contracts.DirectoryOrganisation, error); Sites(context.Context, uint) ([]github.com/gorazana/core/contracts.DirectorySite, error); UnitOrganisation(context.Context, uint, string, string) (github.com/gorazana/core/contracts.DirectoryUnitOrganisation, error); github.com/gorazana/core/contracts.PeopleDirectory}
 type OrganisationExists interface{OrganisationExists(ctx context.Context, organisationID string) (bool, error)}
@@ -1371,15 +1077,10 @@ type Outbox interface{Publish(ctx context.Context, tx github.com/gorazana/core/c
 type OutboxEvent struct
 type PendingOutbox interface{Unresolved(context.Context, github.com/gorazana/core/contracts.TenantTransaction, string, int) ([]github.com/gorazana/core/contracts.DeliveredEvent, error)}
 type PeopleDirectory interface{Resolve(ctx context.Context, viewer uint, ids []string) ([]github.com/gorazana/core/contracts.DirectoryPerson, error); Search(ctx context.Context, viewer uint, query string, limit int) ([]github.com/gorazana/core/contracts.DirectoryPerson, error); UnitAccounts(ctx context.Context, unitIDs []string) ([]uint, error); Units(ctx context.Context, viewer uint) ([]github.com/gorazana/core/contracts.DirectoryUnit, error)}
-type PermissionBatch interface{AllowsEach(ctx context.Context, users []uint, permission string) (map[uint]bool, error)}
-type PermissionChecker interface{Allows(ctx context.Context, userID uint, permission string) (bool, error)}
-type PermissionDirectory interface{Holders(ctx context.Context, permission string) ([]uint, error); Installed(ctx context.Context) ([]github.com/gorazana/core/contracts/security.Permission, error)}
-type PermissionPrune struct
 type PersonalDataFile struct
 type PersonalDataHold struct
 type PersonalDataProvider struct
 type PersonalDataReport struct
-type PlatformSiteTenants interface{EnsurePlatformSiteTenant(ctx context.Context, operatorID uint, name string) (uint, error); PlatformSiteTenant(ctx context.Context) (uint, error); SetUpPlatformSite(ctx context.Context, operatorID uint, name string, setUp func(scoped context.Context) error) (uint, error)}
 type PrivacyConsents interface{Current(ctx context.Context, accountID uint, purpose string) (github.com/gorazana/core/contracts.ConsentState, error); Restricted(ctx context.Context, accountID uint) (bool, error)}
 type PrivacyRegistry interface{PersonalData() []github.com/gorazana/core/contracts.PersonalDataProvider; RegisterPersonalData(provider github.com/gorazana/core/contracts.PersonalDataProvider) error}
 type PrivacySubject struct
@@ -1393,16 +1094,8 @@ type ReadRecord struct
 type ReadSource interface{Resolve(context.Context, github.com/gorazana/core/contracts.ReadActor, []string, []string) ([]github.com/gorazana/core/contracts.ReadRecord, error); Schema() github.com/gorazana/core/contracts.ReadSourceSchema; Search(context.Context, github.com/gorazana/core/contracts.ReadActor, github.com/gorazana/core/contracts.ReadQuery) (github.com/gorazana/core/contracts.ReadPage, error)}
 type ReadSourceRegistry interface{RegisterSource(github.com/gorazana/core/contracts.ReadSource) error; Source(string) (github.com/gorazana/core/contracts.ReadSource, bool); Sources() []github.com/gorazana/core/contracts.ReadSource}
 type ReadSourceSchema struct
-type ReferenceData interface{Items(context.Context, string, time.Time) ([]github.com/gorazana/core/contracts.ReferenceItem, error); Label(context.Context, string, string, string) (string, error); Valid(context.Context, string, string, time.Time) (bool, error)}
-type ReferenceItem struct
-type ReferenceListCatalogue interface{Lists(ctx context.Context) ([]github.com/gorazana/core/contracts.ReferenceListInfo, error)}
-type ReferenceListInfo struct
 type Regional struct
 type RenderedDocument struct
-type RetainedTableInspector interface{InspectRetainedTables(context.Context, github.com/gorazana/core/contracts.RetainedTableRequest) ([]github.com/gorazana/core/contracts.RetainedTableResult, error)}
-type RetainedTableRequest struct
-type RetainedTableResult struct
-type SSOPolicy struct
 type ScopedExportSource interface{SchemaFor(context.Context, github.com/gorazana/core/contracts.DataActor) (github.com/gorazana/core/contracts.ExportSchema, error)}
 type SearchActor struct
 type SearchDocument struct
@@ -1422,47 +1115,16 @@ type SentMail struct
 type SettingValue struct
 type SettingsBatchReader interface{EffectiveMany(ctx context.Context, keys []string) (map[string]github.com/gorazana/core/contracts.SettingValue, error)}
 type SettingsReader interface{Effective(ctx context.Context, key string) (github.com/gorazana/core/contracts.SettingValue, error)}
-type SignInOption struct
-type SignInOptions interface{Options(context.Context) ([]github.com/gorazana/core/contracts.SignInOption, error)}
 type SourceFilters interface{FilterOptions(context.Context, github.com/gorazana/core/contracts.ReadActor, string) ([]github.com/gorazana/core/contracts.ReadFilterOption, error)}
 type SourceMedia interface{OpenMedia(context.Context, github.com/gorazana/core/contracts.ReadActor, string) (io.ReadCloser, string, error)}
 type StaffingDirectory interface{PeopleIn(context.Context, uint, github.com/gorazana/core/contracts.DirectoryScope, string) ([]github.com/gorazana/core/contracts.DirectoryPerson, error); PositionHolders(context.Context, uint, github.com/gorazana/core/contracts.DirectoryScope, string, string, bool) ([]github.com/gorazana/core/contracts.DirectoryPerson, error); PositionsOf(context.Context, uint, string, string) ([]github.com/gorazana/core/contracts.DirectoryPosition, error); TeamMembers(context.Context, uint, string, string) ([]github.com/gorazana/core/contracts.DirectoryPerson, error); Teams(context.Context, uint, string) ([]github.com/gorazana/core/contracts.DirectoryTeam, error); UnitScope(context.Context, uint, string, string) (github.com/gorazana/core/contracts.DirectoryUnitScope, error); github.com/gorazana/core/contracts.OrganisationDirectory}
 type SupportActor struct
 type SupportBanner struct
-type SupportSessions interface{Banner(ctx context.Context, actorID uint) (*github.com/gorazana/core/contracts.SupportBanner, error); Current(ctx context.Context) (github.com/gorazana/core/contracts.SupportActor, bool)}
-type TenantAccounts interface{Owner(context.Context) (github.com/gorazana/core/contracts.TenantOwnerSummary, bool, error); ProvisionOwner(context.Context, github.com/gorazana/core/contracts.TenantOwnerInput) (id uint, temporaryPassword string, err error); ResetOwnerPassword(context.Context) (temporaryPassword string, err error)}
+type SupportSessions interface{Active(ctx context.Context, operator github.com/gorazana/core/kernel/scope.ActorID) (github.com/gorazana/core/contracts.SupportActor, bool); Banner(ctx context.Context, actorID uint) (*github.com/gorazana/core/contracts.SupportBanner, error); Current(ctx context.Context, id string) (github.com/gorazana/core/contracts.SupportActor, bool)}
 type TenantBackupStatistics struct
 type TenantBackups interface{Backup(ctx context.Context, operatorID uint, tenantID uint, operationID string) (archiveID string, err error)}
-type TenantColumnType struct
-type TenantDatabase struct
-type TenantDatabaseProvider interface{TenantDatabase(context.Context) (github.com/gorazana/core/contracts.TenantDatabase, error)}
-type TenantDirectory interface{Search(ctx context.Context, query string, limit int) ([]github.com/gorazana/core/contracts.TenantSummary, error); Tenant(ctx context.Context, id uint) (github.com/gorazana/core/contracts.TenantSummary, error); Tenants(ctx context.Context, ids []uint) (map[uint]github.com/gorazana/core/contracts.TenantSummary, error)}
-type TenantIdentities interface{Current(ctx context.Context) (github.com/gorazana/core/contracts.TenantIdentity, bool)}
-type TenantIdentity struct
-type TenantLicence struct
-type TenantLicensing interface{ApplyLicence(ctx context.Context, tenantID uint, change github.com/gorazana/core/contracts.LicenceChange) error; Licence(ctx context.Context, tenantID uint) (github.com/gorazana/core/contracts.TenantLicence, error); Licences(ctx context.Context, tenantIDs []uint) (map[uint]github.com/gorazana/core/contracts.TenantLicence, error); Tiers(ctx context.Context) ([]github.com/gorazana/core/contracts.LicensingTier, error)}
-type TenantMigration struct
-type TenantOperations interface{EnterTenant(ctx context.Context, tenantID uint) (scoped context.Context, release func(), err error); Tenants(ctx context.Context) ([]uint, error)}
-type TenantOwnerInput struct
-type TenantOwnerInvitations interface{InvitationsAvailable(context.Context) bool; InviteOwner(context.Context, github.com/gorazana/core/contracts.TenantOwnerInput) (uint, error)}
-type TenantOwnerSummary struct
-type TenantPages interface{TenantsAfter(ctx context.Context, after uint, limit int) ([]uint, error)}
-type TenantPermissionInstaller interface{Install(ctx context.Context, definitions []github.com/gorazana/core/contracts/security.Permission, grantOwner bool) (added int, err error); InstallRegistered(ctx context.Context, grantOwner bool) (added int, err error); Prunable(ctx context.Context, module string) (github.com/gorazana/core/contracts.PermissionPrune, error); Prune(ctx context.Context, module string) (github.com/gorazana/core/contracts.PermissionPrune, error)}
-type TenantRestoreMarker struct
-type TenantRestoreRequest struct
-type TenantRestoreSession interface{Activate(context.Context) error; HasReceipt(context.Context, github.com/gorazana/core/contracts.TenantRestoreMarker) (bool, error); Import(context.Context, uint, github.com/gorazana/core/contracts.TenantRestoreSource, github.com/gorazana/core/contracts.TenantRestoreMarker) error; IsSuspended() bool; Remove(context.Context) error; Snapshot(context.Context, func(github.com/gorazana/core/contracts.TenantSnapshotReader) error) error; TenantID() uint}
-type TenantRestoreSource interface{OpenTable(context.Context, string) (io.ReadCloser, error); RewriteRow(context.Context, github.com/gorazana/core/contracts.TenantTableDefinition, []github.com/gorazana/core/contracts.TenantSnapshotValue) error; Tables() []github.com/gorazana/core/contracts.TenantTableDefinition}
-type TenantRestores interface{ClaimedOperations(context.Context) ([]string, error); Disposable(context.Context, uint, string, func(context.Context, github.com/gorazana/core/contracts.TenantRestoreSession) error) error; RecoverDisposable(context.Context, uint, string, func(context.Context) error) error; Schemas(context.Context) ([]github.com/gorazana/core/contracts.TenantTableDefinition, error); WithOperation(context.Context, string, bool, func(context.Context) error) error; WithTarget(context.Context, github.com/gorazana/core/contracts.TenantRestoreRequest, func(context.Context, github.com/gorazana/core/contracts.TenantRestoreSession) error) error}
-type TenantSnapshotReader interface{Tables() []github.com/gorazana/core/contracts.TenantTableDefinition; WriteTable(ctx context.Context, table string, destination io.Writer) (int64, error)}
-type TenantSnapshotValue struct
-type TenantSnapshots interface{Capture(ctx context.Context, tenantID uint, consume func(context.Context, github.com/gorazana/core/contracts.TenantSnapshotReader) error) error}
-type TenantSummary struct
-type TenantTableDefinition struct
 type TenantTransaction interface{Create(entity any) error}
-type TenantTransactionPermissionChecker interface{AllowsInTenantTransaction(ctx context.Context, tx github.com/gorazana/core/contracts.TenantTransaction, userID uint, permissions ...string) (bool, error)}
-type TenantURLs interface{URL(ctx context.Context, path string) (string, error)}
 type Translator interface{Messages(ctx context.Context, namespaces ...string) map[string]string; Text(ctx context.Context, key string, params map[string]any) string}
-type VerifiedExternalIdentity struct
 type WorkspaceActor struct
 type WorkspaceActorName struct
 type WorkspaceActorNames interface{Names(ctx context.Context, ids []uint) (map[uint]github.com/gorazana/core/contracts.WorkspaceActorName, error)}
@@ -1498,7 +1160,6 @@ var ErrDirectoryRefConflict error
 var ErrDocumentApprovalRequired error
 var ErrDocumentNotRenderable error
 var ErrDocumentRefConflict error
-var ErrExternalIdentity error
 var ErrFeatureUnavailable error
 var ErrFileForbidden error
 var ErrFileHeld error
@@ -1506,21 +1167,9 @@ var ErrFileNotFound error
 var ErrFileQuota error
 var ErrFileRejected error
 var ErrFileSnapshotDriver error
-var ErrGaplessNeedsTransaction error
-var ErrInvalidTenantOwner error
 var ErrJobCancelled error
 var ErrJobUnknownType error
-var ErrLandlordAccountNotFound error
-var ErrLicensingInvalid error
 var ErrMailDeliveryUnavailable error
-var ErrMemberAccountLinked error
-var ErrMemberEmailTaken error
-var ErrMemberInviteConflict error
-var ErrMemberInviteForbidden error
-var ErrMemberInviteInvalid error
-var ErrMemberLinksUnavailable error
-var ErrMemberPersonLinked error
-var ErrMemberPersonMissing error
 var ErrMessagesInboxForbidden error
 var ErrMessagesInboxInvalid error
 var ErrMessagesInboxNotFound error
@@ -1529,23 +1178,10 @@ var ErrModuleDisabled error
 var ErrNotificationEvidenceUnproven error
 var ErrNotificationObsolete error
 var ErrNotificationOwnerUnavailable error
-var ErrPermissionOutsideCatalogue error
 var ErrPersonalDataUnsupported error
 var ErrQuotaExceeded error
 var ErrReadAccessDenied error
 var ErrReadMediaUnavailable error
 var ErrReadRecordNotFound error
 var ErrReadUnsupported error
-var ErrReferenceInvalid error
-var ErrReferenceNotFound error
-var ErrReservationState error
-var ErrRestoreBusy error
-var ErrRestoreTargetMissing error
-var ErrSSORequired error
-var ErrSequenceRequest error
-var ErrSequenceUnknown error
 var ErrSettingUnknown error
-var ErrTenantOwnerExists error
-var ErrTenantOwnerInvitationLimited error
-var ErrTenantOwnerMissing error
-var ErrTenantUnavailable error

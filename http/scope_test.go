@@ -2,7 +2,6 @@ package http
 
 import (
 	"context"
-	"errors"
 	"net/http/httptest"
 	"testing"
 
@@ -23,88 +22,25 @@ func scopeRequest(t *testing.T) contractshttp.Context {
 	return goravelgin.NewContext(engine)
 }
 
-func TestRequestScopePreservesTrustedScopeAndRequestSnapshot(t *testing.T) {
+func TestRequestScopeSetsRegionalValuesAndKeepsTheResolvedScope(t *testing.T) {
 	ctx := scopeRequest(t)
-	initial := scope.Scope{Tenant: 42, Correlation: "request-1234", Locale: "fr"}
+	initial := scope.Scope{Tenant: 42, Actor: scope.Actor{ID: 7, Kind: scope.User}, Correlation: "request-1234", Locale: "fr"}
 	ctx.WithContext(scope.With(ctx.Context(), initial))
-	identityCalls := 0
-	middleware := &requestScope{
-		identity: func(identityContext context.Context) (uint, error) {
-			identityCalls++
-			if got := scope.From(identityContext); got.Tenant != 42 || got.Correlation != "request-1234" {
-				t.Fatalf("identity did not receive resolved scope: %+v", got)
-			}
-			return 7, nil
-		},
-		regional: func(context.Context) contracts.Regional {
-			return contracts.Regional{Locale: "fr", TimeZone: "Africa/Lome"}
-		},
-		anonymous: func(contractshttp.Context) bool { return false },
-	}
+	middleware := &requestScope{regional: func(regionalContext context.Context) contracts.Regional {
+		if got := scope.From(regionalContext); got.Actor != initial.Actor {
+			t.Fatalf("regional values read before the identity stage: %+v", got)
+		}
+		return contracts.Regional{Locale: "fr", TimeZone: "Africa/Lome"}
+	}}
 	middleware.Handle(ctx)
 	want := scope.Scope{Tenant: 42, Actor: scope.Actor{ID: 7, Kind: scope.User}, Correlation: "request-1234", Locale: "fr", TimeZone: "Africa/Lome"}
 	if got := scope.From(ctx); got != want {
 		t.Fatalf("scope = %+v, want %+v", got, want)
 	}
-	if scope.From(ctx).Correlation != want.Correlation || identityCalls != 1 {
-		t.Fatalf("correlation or identity resolution changed: %q, %d", scope.From(ctx).Correlation, identityCalls)
-	}
 	snapshot := ctx.Context()
 	ctx.WithContext(scope.With(ctx.Context(), scope.Scope{Tenant: 99}))
 	if got := scope.From(snapshot); got != want {
 		t.Fatalf("request scope snapshot changed with the live request: %+v", got)
-	}
-}
-
-func TestRequestScopeAnonymousReadNeverResolvesIdentity(t *testing.T) {
-	ctx := scopeRequest(t)
-	middleware := &requestScope{
-		identity:  func(context.Context) (uint, error) { t.Fatal("anonymous request resolved identity"); return 0, nil },
-		regional:  func(context.Context) contracts.Regional { return contracts.Regional{Locale: "en", TimeZone: "UTC"} },
-		anonymous: func(contractshttp.Context) bool { return true },
-	}
-	middleware.Handle(ctx)
-	if got := scope.From(ctx); got.Actor != (scope.Actor{}) || got.Locale != "en" || got.TimeZone != "UTC" {
-		t.Fatalf("anonymous scope = %+v", got)
-	}
-}
-
-func TestRequestScopeCannotPromoteMissingOrFailedIdentity(t *testing.T) {
-	for _, tc := range []struct {
-		name string
-		id   uint
-		err  error
-	}{
-		{"missing", 0, nil},
-		{"failed", 7, errors.New("identity unavailable")},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			ctx := scopeRequest(t)
-			ctx.WithContext(scope.With(ctx.Context(), scope.Scope{Tenant: 99, Unit: "old.unit:1@99", Actor: scope.Actor{ID: 9, Kind: scope.System}}))
-			middleware := &requestScope{
-				identity:  func(context.Context) (uint, error) { return tc.id, tc.err },
-				regional:  func(context.Context) contracts.Regional { return contracts.Regional{Locale: "en", TimeZone: "UTC"} },
-				anonymous: func(contractshttp.Context) bool { return false },
-			}
-			middleware.Handle(ctx)
-			if got := scope.From(ctx); got.Tenant != 99 || got.Unit != "old.unit:1@99" || got.Actor != (scope.Actor{}) {
-				t.Fatalf("trusted tenant/unit changed or unvalidated actor survived: %+v", got)
-			}
-		})
-	}
-}
-
-func TestRequestScopeMarksValidatedBearerAsService(t *testing.T) {
-	ctx := scopeRequest(t)
-	ctx.WithValue(bearerKey{}, "synthetic-credential-prefix")
-	middleware := &requestScope{
-		identity:  func(context.Context) (uint, error) { return 7, nil },
-		regional:  func(context.Context) contracts.Regional { return contracts.Regional{Locale: "en", TimeZone: "UTC"} },
-		anonymous: func(contractshttp.Context) bool { return false },
-	}
-	middleware.Handle(ctx)
-	if got := scope.From(ctx).Actor; got.ID != 7 || got.Kind != scope.Service {
-		t.Fatalf("bearer actor = %+v", got)
 	}
 }
 
@@ -142,11 +78,8 @@ func TestRequestScopeRequestContextKeepsCancellation(t *testing.T) {
 	parent, cancel := context.WithCancel(ctx.Context())
 	defer cancel()
 	ctx.WithContext(parent)
-	middleware := &requestScope{
-		identity:  func(context.Context) (uint, error) { return 7, nil },
-		regional:  func(context.Context) contracts.Regional { return contracts.Regional{Locale: "en", TimeZone: "UTC"} },
-		anonymous: func(contractshttp.Context) bool { return false },
-	}
+	ctx.WithContext(scope.WithActor(ctx.Context(), scope.Actor{ID: 7, Kind: scope.User}))
+	middleware := &requestScope{regional: func(context.Context) contracts.Regional { return contracts.Regional{Locale: "en", TimeZone: "UTC"} }}
 	middleware.Handle(ctx)
 	detached := ctx.Context()
 	cancel()

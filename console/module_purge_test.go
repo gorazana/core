@@ -1,6 +1,10 @@
 package console
 
 import (
+	"encoding/json"
+	"github.com/gorazana/core/contracts/security"
+	securityfake "github.com/gorazana/core/contracts/security/fake"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -13,6 +17,7 @@ import (
 	goravelorm "github.com/goravel/framework/database/orm"
 	"github.com/goravel/framework/foundation"
 	mockschema "github.com/goravel/framework/mocks/database/schema"
+	"github.com/goravel/framework/support/path"
 	"github.com/goravel/sqlite"
 	"github.com/gorazana/core/console/moduletools/catalogue"
 	"github.com/gorazana/core/module"
@@ -42,8 +47,10 @@ func TestAcceptedStoresParsesTheOperatorsList(t *testing.T) {
 
 func purgeCommandApp(t *testing.T, environment string) (contractsfoundation.Application, *gormio.DB) {
 	t.Helper()
-	app := fakes.App(t)
+	app := fakes.App(t, fakes.Open())
 	app.MakeConfig().Add("app.env", environment)
+	// fakes.Stores places every tenant on "default"; register it (ADR-23 R60.7).
+	app.MakeConfig().Add("database.connections.default", map[string]any{"driver": "sqlite"})
 	notes := purgeManifest("notes")
 	notes.Storage.Installation = []string{"notes_rows"}
 	registry := purgeRegistry(t, catalogue.Lock{}, notes)
@@ -64,12 +71,6 @@ func purgeCommandApp(t *testing.T, environment string) (contractsfoundation.Appl
 	for _, sql := range []string{
 		"CREATE TABLE notes_rows (id INTEGER PRIMARY KEY)",
 		"INSERT INTO notes_rows VALUES (1)",
-		"CREATE TABLE permissions (id INTEGER PRIMARY KEY, name TEXT, module TEXT, description TEXT, created_at DATETIME, updated_at DATETIME)",
-		"CREATE TABLE permission_role (permission_id INTEGER, role_id INTEGER)",
-		"CREATE TABLE permission_user (permission_id INTEGER, user_id INTEGER)",
-		"INSERT INTO permissions (id, name, module) VALUES (1, 'notes.rows.view', 'notes'), (2, 'other.rows.view', 'other')",
-		"INSERT INTO permission_role VALUES (1, 2), (2, 2)",
-		"INSERT INTO permission_user VALUES (1, 3), (2, 3)",
 	} {
 		if err := db.Exec(sql).Error; err != nil {
 			t.Fatal(err)
@@ -81,10 +82,45 @@ func purgeCommandApp(t *testing.T, environment string) (contractsfoundation.Appl
 	return app, db
 }
 
+// retiredNotesApp is purgeCommandApp with notes removed: its retired record
+// is in the lock module:purge reads from the product root, which this test's
+// working directory places in its temporary directory. Only a retired module
+// is purged (ADR-23 R61.7.2).
+func retiredNotesApp(t *testing.T, environment string) (contractsfoundation.Application, *gormio.DB) {
+	t.Helper()
+	root := path.Base()
+	if !strings.HasPrefix(root, os.TempDir()) {
+		t.Fatalf("the product root %s is not a temporary directory", root)
+	}
+	lock := catalogue.Lock{Schema: 1, Source: catalogue.LockSource{URL: "https://example.test/starter.git", Ref: "main"}, ModulePath: "example.test/product",
+		Modules: map[string]catalogue.LockedModule{}, Retired: map[string]catalogue.RetiredModule{"notes": {RemovedAt: "2026-10-31",
+			Tables: catalogue.ScopedNames{Installation: []string{"notes_rows"}, Tenant: []string{}}, Migrations: catalogue.ScopedNames{Installation: []string{}, Tenant: []string{}}}}}
+	encoded, err := json.Marshal(lock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The product root module:purge reads the lock from and retires in.
+	for _, dir := range []string{"modules", "bootstrap"} {
+		if err := os.MkdirAll(filepath.Join(root, dir), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(root, "modules.lock.json"), encoded, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	app, db := purgeCommandApp(t, environment)
+	registry := purgeRegistry(t, lock)
+	module.Bind(app, registry)
+	if err := registry.Finalize(); err != nil {
+		t.Fatal(err)
+	}
+	return app, db
+}
+
 func TestModulePurgeUsesItsApplicationWhenFacadePointsElsewhere(t *testing.T) {
 	t.Chdir(t.TempDir())
-	first, firstDB := purgeCommandApp(t, "testing")
-	second, secondDB := purgeCommandApp(t, "production")
+	first, firstDB := retiredNotesApp(t, "testing")
+	second, secondDB := retiredNotesApp(t, "production")
 	previous := foundation.App
 	foundation.App = second
 	t.Cleanup(func() { foundation.App = previous })
@@ -95,6 +131,14 @@ func TestModulePurgeUsesItsApplicationWhenFacadePointsElsewhere(t *testing.T) {
 	schema.EXPECT().HasTable("migrations").Return(false)
 	schema.EXPECT().DropIfExists("notes_rows").RunAndReturn(func(table string) error { return firstDB.Exec("DROP TABLE notes_rows").Error }).Once()
 	first.Instance(binding.Schema, schema)
+
+	firstStore, secondStore := securityfake.NewStore(), securityfake.NewStore()
+	for app, store := range map[contractsfoundation.Application]*securityfake.Store{first: firstStore, second: secondStore} {
+		store.Claim(0, "notes.rows.view", "notes", "notes.rows")
+		store.Claim(0, "other.rows.view", "other", "other.rows")
+		store.Grant(0, 2, "notes.rows.view", "other.rows.view")
+		app.Instance(security.CatalogueBinding, securityfake.NewCatalogue(store))
+	}
 
 	cmd := &ModulePurge{App: first}
 	var out strings.Builder
@@ -111,20 +155,15 @@ func TestModulePurgeUsesItsApplicationWhenFacadePointsElsewhere(t *testing.T) {
 		if purgeTestTableExists(t, firstDB, "notes_rows") == apply || !purgeTestTableExists(t, secondDB, "notes_rows") {
 			t.Fatalf("apply=%t changed the wrong application's tables", apply)
 		}
-		wantFirst := int64(2)
+		wantFirst := 2
 		if apply {
 			wantFirst = 1
 		}
-		for _, table := range []string{"permissions", "permission_role", "permission_user"} {
-			for _, check := range []struct {
-				db   *gormio.DB
-				want int64
-			}{{firstDB, wantFirst}, {secondDB, 2}} {
-				var count int64
-				if err := check.db.Table(table).Count(&count).Error; err != nil || count != check.want {
-					t.Fatalf("apply=%t %s = %d, want %d: %v", apply, table, count, check.want, err)
-				}
-			}
+		if got := len(firstStore.Catalogue(0)); got != wantFirst || firstStore.Grants(0, "other.rows.view") != 1 {
+			t.Fatalf("apply=%t first catalogue = %v", apply, firstStore.Catalogue(0))
+		}
+		if len(secondStore.Catalogue(0)) != 2 || secondStore.Grants(0, "notes.rows.view") != 1 {
+			t.Fatalf("apply=%t pruned the wrong application's catalogue", apply)
 		}
 	}
 }

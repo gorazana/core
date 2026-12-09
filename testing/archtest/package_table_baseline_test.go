@@ -57,7 +57,7 @@ func TestPackageTableBaselines(t *testing.T) {
 			source.WriteString("return nil\n}\n")
 			dir := writeLoaderModule(t, t.TempDir(), map[string]string{
 				"go.mod":                        "module example.test/invoices\n\ngo 1.26.11\n",
-				"module.json":                   `{"schema":2,"key":"invoices","package":"example.test/invoices","version":"0.8.0","core":"^0.8.0","title":"Invoices","summary":"Historical table control.","storage":{"installation":` + string(tables) + `}}`,
+				"module.json":                   `{"schema":2,"key":"invoices","package":"example.test/invoices","version":"0.9.0","core":"^0.9.0","title":"Invoices","summary":"Historical table control.","storage":{"installation":` + string(tables) + `}}`,
 				"database/migrations/orders.go": source.String(),
 			})
 			selected := test.baselineDir
