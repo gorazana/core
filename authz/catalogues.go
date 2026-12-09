@@ -3,6 +3,7 @@ package authz
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strconv"
 
@@ -26,8 +27,12 @@ var tenantPage = 100
 // Tenants.Enter) with the declarations not InstallationOnly. With a tenant in
 // ctx it syncs only that tenant's catalogue. It never removes a permission or
 // a grant, and it is a no-op when security.catalogue is unbound. A refused
-// Sync stops it with the module named; a tenant that cannot be listed or
-// entered stops it with the tenant named.
+// Sync stops it with the module named; a failed tenant listing stops it. A
+// tenant that cannot be entered (suspended, say) is skipped: the walk goes on
+// with the other tenants and the returned error joins one error per skipped
+// tenant, each naming it (Params["tenant"]), so modules:apply fails rather
+// than succeeding silently (ADR-23 R61 migrate:scoped precedent). A tenant
+// deleted since it was listed (NotFound) is ignored.
 func SyncCatalogues(ctx context.Context, app foundation.Application) error {
 	if ctx == nil || missing(app) {
 		return errs.New(errs.Invalid, "core.authz.invalid_permission_registration", "core.errors.invalid")
@@ -54,25 +59,36 @@ func SyncCatalogues(ctx context.Context, app foundation.Application) error {
 		return err
 	}
 	var after kernelscope.TenantID
+	var skipped []error
 	for {
 		ids, err := tenants.After(ctx, after, tenantPage)
 		if err != nil {
-			return errs.Wrap(err, errs.KindOf(err), "core.security.catalogue_tenants")
+			return errors.Join(append(skipped, errs.Wrap(err, errs.KindOf(err), "core.security.catalogue_tenants"))...)
 		}
 		if len(ids) == 0 {
-			return nil
+			return errors.Join(skipped...)
 		}
 		for _, id := range ids {
-			if err := syncTenant(ctx, tenants, id, catalogue, registry); err != nil {
-				return err
+			scoped, release, err := enterTenant(ctx, tenants, id)
+			if errs.KindOf(err) == errs.NotFound {
+				continue // deleted since After, as migrate:scoped ignores it
+			}
+			if err != nil {
+				skipped = append(skipped, fmt.Errorf("tenant %d skipped; run again once it can be entered: %w", id, err))
+				continue
+			}
+			err = syncCatalogue(scoped, catalogue, registry, security.InstallationOnly)
+			release()
+			if err != nil {
+				return errors.Join(append(skipped, err)...)
 			}
 		}
 		after = ids[len(ids)-1]
 	}
 }
 
-// syncTenant enters tenant id and syncs its catalogue.
-func syncTenant(ctx context.Context, tenants tenancy.Tenants, id kernelscope.TenantID, catalogue security.Catalogue, registry *module.Registry) error {
+// enterTenant enters tenant id; a refusal is wrapped with the tenant named.
+func enterTenant(ctx context.Context, tenants tenancy.Tenants, id kernelscope.TenantID) (context.Context, func(), error) {
 	scoped, release, err := tenants.Enter(ctx, id)
 	if err != nil {
 		code := errs.CodeOf(err)
@@ -81,10 +97,9 @@ func syncTenant(ctx context.Context, tenants tenancy.Tenants, id kernelscope.Ten
 		}
 		failure := errs.Wrap(err, errs.KindOf(err), code)
 		failure.Params = map[string]string{"tenant": strconv.FormatUint(uint64(id), 10)}
-		return failure
+		return nil, nil, failure
 	}
-	defer release()
-	return syncCatalogue(scoped, catalogue, registry, security.InstallationOnly)
+	return scoped, release, nil
 }
 
 // syncCatalogue syncs the catalogue of the realm in ctx with every installed

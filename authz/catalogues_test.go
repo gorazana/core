@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"reflect"
+	"strings"
 	"sync"
 	"testing"
 
@@ -93,11 +94,30 @@ func TestSyncCataloguesWalksEveryTenantOncePerPage(t *testing.T) {
 			t.Fatalf("tenant %d catalogue = %v", id, got)
 		}
 	}
-	// A tenant that cannot be entered stops the sync with the tenant named.
+	// A tenant that cannot be entered is skipped and named; the walk goes on
+	// with the others and the sync still fails (ADR-23 R61 precedent).
+	tenants.Set(3, tenancyfake.Suspended)
 	tenants.Set(5, tenancyfake.Suspended)
+	counting.calls = map[scope.TenantID]map[string]int{}
 	err := SyncCatalogues(t.Context(), f.app)
-	if kernelerrs.KindOf(err) != kernelerrs.Forbidden || kernelerrs.From(err).Params["tenant"] != "5" {
-		t.Fatalf("suspended tenant = %v", err)
+	if err == nil {
+		t.Fatal("suspended tenants: SyncCatalogues succeeded")
+	}
+	skipped := map[string]bool{}
+	for _, joined := range err.(interface{ Unwrap() []error }).Unwrap() {
+		if kernelerrs.KindOf(joined) != kernelerrs.Forbidden {
+			t.Fatalf("skipped tenant error = %v", joined)
+		}
+		skipped[kernelerrs.From(joined).Params["tenant"]] = true
+	}
+	if !reflect.DeepEqual(skipped, map[string]bool{"3": true, "5": true}) {
+		t.Fatalf("skipped tenants = %v (%v)", skipped, err)
+	}
+	if !strings.Contains(err.Error(), "tenant 3 skipped") || !strings.Contains(err.Error(), "tenant 5 skipped") {
+		t.Fatalf("error %q does not name each skipped tenant", err)
+	}
+	if want := map[scope.TenantID]map[string]int{0: {"core": 1, "operators": 1}, 9: {"core": 1, "notes": 1}}; !reflect.DeepEqual(counting.calls, want) {
+		t.Fatalf("Sync calls past the skipped tenants = %v, want %v", counting.calls, want)
 	}
 }
 
