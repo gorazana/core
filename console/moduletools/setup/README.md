@@ -191,7 +191,7 @@ review.
    | Seed permissions, roles and the administrator | `go run . artisan db:seed` |
    | Remove the seed credentials | clears `AUTH_SEED_EMAIL` and `AUTH_SEED_PASSWORD` in `.env` |
    | Migrate tenant stores | `go run . artisan migrate:scoped` |
-   | Create the first tenant | `go run . artisan tenant:create --name=… --slug=… --domain=… --owner-email=<admin e-mail>` (if chosen) |
+   | Create the first tenant | `go run . artisan tenant:create --name=… --slug=… --domain=… --operator-email=<admin e-mail>` (if chosen; the owner is invited from the tenant's People tab, ADR-23 R64.3) |
 
    With `--demo` and a first organisation, the wizard runs
    `demo:seed --organisation=<domain> --size=small` against the resulting application. After a changed module step every artisan

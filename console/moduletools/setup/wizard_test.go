@@ -473,7 +473,7 @@ func TestWizardCreatesEnvAndFirstTenant(t *testing.T) {
 		t.Fatal(err)
 	}
 	calls := strings.Join(host.calls, "|")
-	for _, want := range []string{"ensure-env", "test-redis", "test-mail", "go run . artisan tenant:create '--name=Grand Hotel' --slug=grand-hotel --domain=grand.localhost --owner-email=admin@example.test"} {
+	for _, want := range []string{"ensure-env", "test-redis", "test-mail", "go run . artisan tenant:create '--name=Grand Hotel' --slug=grand-hotel --domain=grand.localhost --operator-email=admin@example.test"} {
 		if !strings.Contains(calls, want) {
 			t.Errorf("calls lack %q: %s", want, calls)
 		}

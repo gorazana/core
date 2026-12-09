@@ -509,7 +509,7 @@ func (w *Wizard) defaults() {
 		a.Mail.Driver = "smtp"
 	}
 	a.AdminName = get("AUTH_SEED_NAME", "Administrator")
-	a.AdminEmail = get("AUTH_SEED_EMAIL", v["TENANT_DEFAULT_OWNER_EMAIL"])
+	a.AdminEmail = get("AUTH_SEED_EMAIL", "")
 	a.Build = true
 }
 
@@ -1179,7 +1179,7 @@ func (w *Wizard) organisationDetails() error {
 			return nil
 		}}, false)
 	if err == nil && a.OrganisationMode == "single" {
-		for k, v := range map[string]string{"TENANT_DEFAULT_NAME": a.TenantName, "TENANT_DEFAULT_HOST": strings.ToLower(a.TenantDomain), "TENANT_DEFAULT_OWNER_EMAIL": a.AdminEmail} {
+		for k, v := range map[string]string{"TENANT_DEFAULT_NAME": a.TenantName, "TENANT_DEFAULT_HOST": strings.ToLower(a.TenantDomain)} {
 			if old := w.facts.Values[k]; old != "" && old != v {
 				//lint:ignore ST1005 Preserve the established CLI diagnostic text for compatible installation retries.
 				return errors.New("Default organisation configuration cannot be changed during an installation retry.")
@@ -1469,8 +1469,12 @@ func (w *Wizard) done() {
 	}
 	w.Console.NewLine()
 	w.Console.Say(Info, text("done.next"))
-	for _, key := range []string{"done.n1", "done.n2", "done.n3", "done.n4", "done.n5"} {
-		for i, line := range wrap(text(key), 72) {
+	steps := []string{text("done.n1"), text("done.n2"), text("done.n3"), text("done.n4"), text("done.n5")}
+	if a.Tenant {
+		steps = append([]string{text("app.owner.next", a.TenantName, a.AdminEmail)}, steps...)
+	}
+	for _, step := range steps {
+		for i, line := range wrap(step, 72) {
 			prefix := "  → "
 			if i > 0 {
 				prefix = "    "

@@ -43,7 +43,7 @@ func EnvValues(a Answers) []EnvValue {
 		v = append(v, EnvValue{Key: "TENANT_ORGANISATION_MODE", Value: a.OrganisationMode})
 	}
 	if a.OrganisationMode == "single" {
-		v = append(v, EnvValue{Key: "TENANT_DEFAULT_NAME", Value: a.TenantName}, EnvValue{Key: "TENANT_DEFAULT_HOST", Value: strings.ToLower(a.TenantDomain)}, EnvValue{Key: "TENANT_DEFAULT_OWNER_EMAIL", Value: a.AdminEmail})
+		v = append(v, EnvValue{Key: "TENANT_DEFAULT_NAME", Value: a.TenantName}, EnvValue{Key: "TENANT_DEFAULT_HOST", Value: strings.ToLower(a.TenantDomain)})
 	}
 	if u, err := url.Parse(a.URL); err == nil && u.Port() != "" {
 		v = append(v, EnvValue{Key: "APP_PORT", Value: u.Port()})
@@ -137,8 +137,11 @@ func BuildPlan(a Answers, f Facts) []Action {
 	}
 	command(text("app.tmigrate"), true, "migrate:scoped")
 	if a.Tenant {
+		// The administrator is the installation operator, never the tenant
+		// owner: the owner is invited from the tenant's People tab, so no
+		// link reaches the wizard's log (ADR-23 R64.3 §1).
 		command(text("app.tcreate", strings.ToLower(a.Identity.TenantLabel)), true, "tenant:create",
-			"--name="+a.TenantName, "--slug="+Slugify(a.TenantName), "--domain="+strings.ToLower(a.TenantDomain), "--owner-email="+a.AdminEmail)
+			"--name="+a.TenantName, "--slug="+Slugify(a.TenantName), "--domain="+strings.ToLower(a.TenantDomain), "--operator-email="+a.AdminEmail)
 	}
 	if a.OrganisationMode == "single" {
 		plan = append(plan, Action{Kind: ActionForgetSeed, Title: text("app.forget"), Env: forgetSeed, Rerun: wizard})
