@@ -41,9 +41,9 @@ class IndependentPackageGateTests(unittest.TestCase):
 
     def read_manifest(self, manifest, tenant=False):
         (self.root / "module.json").write_text(json.dumps(manifest), encoding="utf-8")
-        return gate.generated_manifest(self.root, "projects", "tenant" if tenant else "plain", "0.8.0")
+        return gate.generated_manifest(self.root, "projects", "tenant" if tenant else "installation", "0.8.0")
 
-    def test_plain_and_tenant_schema2_storage_and_neutral_requirements(self):
+    def test_installation_and_tenant_schema2_storage_and_neutral_requirements(self):
         for tenant in (False, True):
             with self.subTest(tenant=tenant):
                 manifest = declaration("projects", tenant)
@@ -170,7 +170,7 @@ class IndependentPackageGateTests(unittest.TestCase):
                 self.assertNotIn("--group", args)
                 package = work / args[2]
                 package.mkdir()
-                (package / "module.json").write_text(json.dumps(declaration(args[2], "tenant" in args)))
+                (package / "module.json").write_text(json.dumps(declaration(args[2], "--installation" not in args)))
             elif args[:3] == (cli, "testbench", "init"):
                 (cwd / ".testbench/app").mkdir(parents=True)
             elif args == (cli, "testbench", "add", companions["defender"], companions["tenancy"]):
