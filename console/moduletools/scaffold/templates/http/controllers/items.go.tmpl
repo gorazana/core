@@ -3,7 +3,7 @@ import ("errors";"{{.CorePath}}/kernel/scope";"{{.CorePath}}/facades";corehttp "
 type Controller struct{Items usecases.Items}
 func(c Controller)Index(ctx http.Context)http.Response{
  frame,err:=corehttp.WorkspacePage(ctx,corehttp.WorkspacePageOptions{Title:"{{.Title}}",Active:"{{.Name}}"});if err!=nil{return corehttp.WorkspaceFailure(ctx,err)}
- if scope.From(ctx).Tenant==0{return corehttp.NotFoundResponse(ctx,corehttp.ResponseOptions{})}
+ {{if .Installation}}if scope.From(ctx).Tenant!=0{return corehttp.NotFoundResponse(ctx,corehttp.ResponseOptions{})}{{else}}if scope.From(ctx).Tenant==0{return corehttp.NotFoundResponse(ctx,corehttp.ResponseOptions{})}{{end}}
  current:=scope.From(ctx);if current.Actor.Kind==scope.Anonymous{return corehttp.WorkspaceFailure(ctx,corehttp.ErrUnauthenticated)}
  actor:=usecases.Actor{UserID:uint(current.Actor.ID),Allows:func(ability string)bool{return facades.Gate(ctx).Allows(ability,nil)}}
  if !actor.Can("{{.Name}}.items.view"){return corehttp.ForbiddenResponse(ctx,corehttp.ResponseOptions{})}

@@ -5,6 +5,7 @@ import core "github.com/gorazana/core/http"
 
 var ErrorResponse = core.ErrorResponse
 var ForbiddenResponse = core.ForbiddenResponse
+var NotFoundResponse = core.NotFoundResponse
 var ErrUnauthenticated = core.ErrUnauthenticated
 var Page = core.Page
 var SecurityHeaders = core.SecurityHeaders

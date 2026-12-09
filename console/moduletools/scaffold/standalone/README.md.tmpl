@@ -1,7 +1,9 @@
 # {{.Title}}
 
-A standalone Gorazana package with **{{if .Plain}}plain{{else}}tenant{{end}} storage**. It uses Go 1.26.11 and the core version in `go.mod`; core uses Goravel v1.18.0.
-
+A standalone Gorazana package for the **{{if .Installation}}installation{{else}}tenant{{end}} realm**. It uses Go 1.26.11 and the core version in `go.mod`; core uses Goravel v1.18.0.
+{{if .Installation}}
+This is a platform-level package: its permissions are `InstallationOnly` and its rows live in installation tables. It serves only applications that serve an installation realm, that is, with a module other than core providing `tenancy.tenants` (ADR-23 R63.1). With core alone or with an identity provider alone, every host is a tenant host: its page answers 404 on every host and its permissions are never granted. That is safe, not an error. Generate a package without `--installation` for features meant for organisations.
+{{end}}
 ## Test this package alone
 
 Install the Gorazana CLI and tygo, configure private repository access, then run from this checkout:
@@ -13,7 +15,7 @@ gorazana testbench test .
 gorazana testbench serve
 ```
 
-The bench supplies missing neutral identity contracts automatically. Its one signed-in developer receives only the permissions contributed by the package through `security.Declarations`. {{if .Plain}}Records use ordinary ORM tables on the app's connection; no tenancy contract or package is required.{{else}}A tenant stand-in supplies one fixed organisation and runs this package's registered tenant migrations. No Defender or Tenancy package is required.{{end}} Each automatic stand-in is listed in command output. Adding a real provider replaces the stand-in for its contracts.
+The bench supplies missing neutral identity contracts automatically. Its one signed-in developer receives only the permissions contributed by the package through `security.Declarations`. {{if .Installation}}Records use installation tables on the app's default connection through core `database.Installation`; no tenancy package is required.{{else}}A tenant stand-in supplies one fixed organisation and runs this package's registered tenant migrations. No Defender or Tenancy package is required.{{end}} Each automatic stand-in is listed in command output. Adding a real provider replaces the stand-in for its contracts.
 
 The fixtures activate only in a marked test-bench app. To use real authentication and tenancy in the bench, add their checkouts explicitly. Tests that exercise the synthetic fixed user/organisation belong in the standalone bench; write provider-specific integration tests separately.
 
@@ -28,8 +30,8 @@ On Windows, Developer Mode enables directory symlinks without elevation. The CLI
 | `usecases/` | Application behavior and explicit permission checks |
 | `database/entities/` | ORM persistence records |
 | `database/mappers/` | Domain ↔ persistence conversion |
-| `database/repositories/` | Implements persistence ports {{if .Plain}}through the ordinary ORM{{else}}through core database.Scoped with a trusted scope{{end}} |
-| `database/migrations/{{if not .Plain}}tenant/{{end}}` | {{if .Plain}}Application table migrations{{else}}Scoped table migrations with explicit columns and primary keys{{end}} |
+| `database/repositories/` | Implements persistence ports {{if .Installation}}through core database.Installation{{else}}through core database.Scoped with a trusted scope{{end}} |
+| `database/migrations/{{if not .Installation}}tenant/{{end}}` | {{if .Installation}}Application table migrations{{else}}Scoped table migrations with explicit columns and primary keys{{end}} |
 | `http/controllers/`, `http/props/` | HTTP boundary and concrete page DTOs |
 | `providers/`, `module.go` | Container bindings, typed extension contributions and a passive embedded descriptor |
 | `routes/` | Package-owned routes |
@@ -38,7 +40,7 @@ On Windows, Developer Mode enables directory symlinks without elevation. The CLI
 | `module.json` | Schema-2 package identity, version/Core range, versioned capabilities, storage ownership and UI declarations |
 | `.github/workflows/ci.yml` | Linux/Windows package-alone bench verification |
 
-{{if .Plain}}Plain storage has no `tenant_id` and never resolves a tenancy service.{{else}}Tenant records include `tenant_id` and use core tenancy contracts, without importing a concrete provider. Never build a trusted scope from request input; obtain one through the neutral operations contract.{{end}}
+{{if .Installation}}Installation tables have no `tenant_id`; the page answers 404 on a tenant host.{{else}}Tenant records include `tenant_id` and use core tenancy contracts, without importing a concrete provider. Never build a trusted scope from request input; obtain one through the neutral operations contract.{{end}}
 
 Permissions use `<module>.<resource>.<action>`, for example `{{.Name}}.items.view` and `{{.Name}}.items.edit`. Keep framework and transport details outside the domain. Import core contracts when crossing package boundaries; another package's documented facades may expose its typed services.
 

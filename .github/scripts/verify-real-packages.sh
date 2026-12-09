@@ -154,7 +154,7 @@ current_phase="serve bare GET/HEAD and manifest requests"
 python3 "$core_dir/.github/scripts/verify-bare-http.py" "$app_dir" "$verification_root/myapp-server" "$logs_dir/bare-server.log"
 
 run_logged "$verification_root" "generate a standalone inventory package" new-package \
-  "$gorazana_bin" new-package inventory --storage tenant --org gorazana-ci --dir "$inventory_dir"
+  "$gorazana_bin" new-package inventory --org gorazana-ci --dir "$inventory_dir"
 # Snapshot the authoring checkout: publication and type generation must leave it
 # untouched. The application gets a separate writable publication.
 python3 - "$inventory_dir" "$verification_root/inventory-source.json" <<'PY'

@@ -3,6 +3,6 @@ package {{.Name}}module
 import "{{.CorePath}}/contracts/security"
 
 func Permissions() []security.Permission { return []security.Permission{
- {Name: "{{.Name}}.items.view", Label: "{{.Name}}.permissions.view", Available: security.{{if .Plain}}InstallationOnly{{else}}TenantOnly{{end}}},
- {Name: "{{.Name}}.items.edit", Label: "{{.Name}}.permissions.edit", Available: security.{{if .Plain}}InstallationOnly{{else}}TenantOnly{{end}}},
+ {Name: "{{.Name}}.items.view", Label: "{{.Name}}.permissions.view", Available: security.{{if .Installation}}InstallationOnly{{else}}TenantOnly{{end}}},
+ {Name: "{{.Name}}.items.edit", Label: "{{.Name}}.permissions.edit", Available: security.{{if .Installation}}InstallationOnly{{else}}TenantOnly{{end}}},
 } }

@@ -114,8 +114,9 @@ def generated(core, companions, work, cli, env):
     packages = {}
     manifests = {}
     core_manifest = json.loads((core / "providers/module.json").read_text())
-    for name, storage in (("invoices", "plain"), ("projects", "tenant")):
-        options = [] if storage == "plain" else ["--storage", storage]
+    # ADR-23 R64.1: the default is the tenant realm; --installation the only other shape.
+    for name, storage in (("invoices", "installation"), ("projects", "tenant")):
+        options = ["--installation"] if storage == "installation" else []
         run(cli, "new-package", name, *options, cwd=work, env=env)
         package = packages[storage] = work / name
         manifest = manifests[storage] = generated_manifest(package, name, storage, core_manifest["version"])
@@ -130,12 +131,12 @@ def generated(core, companions, work, cli, env):
               "standalone package selected a concrete provider")
         run(cli, "testbench", "test", ".", cwd=package, env=env)
 
-    plain, tenant = packages["plain"], packages["tenant"]
+    installation, tenant = packages["installation"], packages["tenant"]
     app = tenant / ".testbench/app"
-    run(cli, "testbench", "add", plain, cwd=tenant, env=env)
-    verify_standins(core, app, core_manifest, [manifests["plain"], manifests["tenant"]], env)
+    run(cli, "testbench", "add", installation, cwd=tenant, env=env)
+    verify_standins(core, app, core_manifest, [manifests["installation"], manifests["tenant"]], env)
     # Both real HTTP feature tests must boot the *same* mixed composition.
-    for package in (plain, tenant):
+    for package in (installation, tenant):
         run(cli, "testbench", "test", package, cwd=tenant, env=env)
     run(cli, "testbench", "add", companions["defender"], companions["tenancy"], cwd=tenant, env=env)
     check(not (app / ".gorazana-testbench-standins.json").exists(), "real providers left a fixture configuration")
@@ -143,8 +144,8 @@ def generated(core, companions, work, cli, env):
     check("core/testbench/standins" not in bootstrap, "real providers left the fixture active")
     for name in ("defender", "tenancy"):
         check("github.com/gorazana/" + name in bootstrap, f"{name} was not composed")
-    run(cli, "testbench", "test", plain, cwd=tenant, env=env)
-    print("Verified plain and tenant packages independently, both HTTP pages on one mixed bench, and complete real-provider replacement.")
+    run(cli, "testbench", "test", installation, cwd=tenant, env=env)
+    print("Verified installation and tenant packages independently, both HTTP pages on one mixed bench, and complete real-provider replacement.")
 
 
 def defender_signin(core, companions, work, cli, env):

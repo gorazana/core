@@ -129,7 +129,7 @@ func TestNewPackageRejectsRemovedGroupBeforeCreatingFiles(t *testing.T) {
 func TestPackageCoreVersionKeepsDependencyWorkflowAndREADMEAligned(t *testing.T) {
 	for _, version := range []string{"v0.4.0", "v0.2.1-0.20261130010203-abcdef012345"} {
 		t.Run(version, func(t *testing.T) {
-			files, err := scaffold.RenderPackage("inventory", "github.com/example/inventory")
+			files, err := scaffold.RenderPackage("inventory", "github.com/example/inventory", false)
 			if err != nil {
 				t.Fatal(err)
 			}

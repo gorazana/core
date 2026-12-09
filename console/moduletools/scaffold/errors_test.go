@@ -35,13 +35,17 @@ func TestCompositionRemovalClassifiesWithoutExposingSource(t *testing.T) {
 }
 
 func TestPackageRenderingClassifiesInputAndKeepsSuccessNil(t *testing.T) {
-	for _, tc := range []struct{ name, key, path, storage string }{
-		{"storage", "notes", "example.test/notes", "invalid"},
-		{"key", "bad key", "example.test/notes", "plain"},
-		{"path", "notes", "private-value bad", "plain"},
+	for _, tc := range []struct {
+		name, key, path string
+		installation    bool
+	}{
+		{"key", "bad key", "example.test/notes", false},
+		{"key installation", "bad key", "example.test/notes", true},
+		{"path", "notes", "private-value bad", false},
+		{"path installation", "notes", "private-value bad", true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			files, err := RenderPackageStorage(tc.key, tc.path, tc.storage)
+			files, err := RenderPackage(tc.key, tc.path, tc.installation)
 			typed, ok := err.(*errs.Error)
 			if !ok || typed.Kind != errs.Invalid || typed.Code != "core.module.scaffold_invalid" || files != nil {
 				t.Fatalf("invalid package input was not classified: %v", err)
@@ -51,8 +55,10 @@ func TestPackageRenderingClassifiesInputAndKeepsSuccessNil(t *testing.T) {
 			}
 		})
 	}
-	files, err := RenderPackageStorage("notes", "example.test/notes", "plain")
-	if err != nil || len(files["module.json"]) == 0 {
-		t.Fatalf("valid package rendering returned typed nil or no manifest: %v", err)
+	for _, installation := range []bool{false, true} {
+		files, err := RenderPackage("notes", "example.test/notes", installation)
+		if err != nil || len(files["module.json"]) == 0 {
+			t.Fatalf("valid package rendering returned typed nil or no manifest: %v", err)
+		}
 	}
 }

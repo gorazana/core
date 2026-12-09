@@ -1,11 +1,7 @@
 // Package entities declares tables as Goravel ORM records.
-{{if not .Plain}}// Owned constrains every model query to the trusted tenant scope.{{end}}
 package entities
 
-{{if not .Plain}}import coredatabase "{{.CorePath}}/database"{{end}}
-
 type {{.Title}}Item struct {
-	{{if not .Plain}}coredatabase.Owned{{end}}
 	ID   string `gorm:"column:id;primaryKey"`
 	Name string `gorm:"column:name"`
 }

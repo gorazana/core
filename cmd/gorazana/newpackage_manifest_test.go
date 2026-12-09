@@ -19,7 +19,7 @@ import (
 
 func TestStandalonePackageManifestDescribesItsDependenciesAndData(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "inventory")
-	if err := newPackage([]string{"inventory", "--storage", "tenant", "--org", "example", "--dir", dir}); err != nil {
+	if err := newPackage([]string{"inventory", "--org", "example", "--dir", dir}); err != nil {
 		t.Fatal(err)
 	}
 	raw, err := os.ReadFile(filepath.Join(dir, "module.json"))
@@ -56,9 +56,45 @@ func TestStandalonePackageManifestDescribesItsDependenciesAndData(t *testing.T) 
 	}
 }
 
+// ADR-23 R64.1: --installation selects the installation realm; --storage
+// is gone and writes nothing.
+func TestNewPackageRealmFlags(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "console")
+	if err := newPackage([]string{"console", "--installation", "--dir", dir}); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(filepath.Join(dir, "module.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	declaration, err := manifest.Decode(bytes.NewReader(raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(declaration.Storage.Installation, []string{"console_items"}) || len(declaration.Storage.Scoped) != 0 {
+		t.Fatalf("installation storage = %#v", declaration.Storage)
+	}
+	for _, requirement := range declaration.Requires {
+		if strings.HasPrefix(requirement.Capability, "tenancy.") {
+			t.Fatalf("installation package requires %s", requirement.Capability)
+		}
+	}
+	permissions, err := os.ReadFile(filepath.Join(dir, "permissions.go"))
+	if err != nil || strings.Count(string(permissions), "security.InstallationOnly") != 2 {
+		t.Fatalf("installation permissions: %s %v", permissions, err)
+	}
+	target := filepath.Join(t.TempDir(), "notes")
+	if err := newPackage([]string{"notes", "--storage", "tenant", "--dir", target}); err == nil || !strings.Contains(err.Error(), "storage") {
+		t.Fatalf("removed storage flag was accepted: %v", err)
+	}
+	if _, err := os.Lstat(target); !os.IsNotExist(err) {
+		t.Fatalf("a refused flag created package files: %v", err)
+	}
+}
+
 func TestGeneratedPackageAcceptsEitherSecurityProvider(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "inventory")
-	if err := newPackage([]string{"inventory", "--storage", "tenant", "--dir", dir}); err != nil {
+	if err := newPackage([]string{"inventory", "--dir", dir}); err != nil {
 		t.Fatal(err)
 	}
 	read := func(path string) manifest.Manifest {
