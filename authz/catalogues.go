@@ -4,22 +4,30 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strconv"
 
 	"github.com/goravel/framework/contracts/foundation"
 	frameworkfoundation "github.com/goravel/framework/foundation"
 
 	"github.com/gorazana/core/contracts/security"
+	"github.com/gorazana/core/contracts/tenancy"
 	"github.com/gorazana/core/kernel/errs"
 	kernelscope "github.com/gorazana/core/kernel/scope"
 	"github.com/gorazana/core/module"
 )
 
+// tenantPage is the page size of the tenant walk (ADR-23 R42 step 2).
+var tenantPage = 100
+
 // SyncCatalogues adds the declared permissions of every installed module, in
-// module order, to security.catalogue. With no tenant in ctx it syncs the
-// installation catalogue (declarations not TenantOnly); with a tenant in ctx
-// it syncs only that tenant's catalogue (declarations not InstallationOnly).
-// It never removes a permission or a grant, and it is a no-op when
-// security.catalogue is unbound. A refused Sync stops it with the module named.
+// module order, to security.catalogue (ADR-23 R42). With no tenant in ctx it
+// syncs the installation catalogue (declarations not TenantOnly), then every
+// tenant tenancy.tenants lists (Tenants.After pages of 100, each entered with
+// Tenants.Enter) with the declarations not InstallationOnly. With a tenant in
+// ctx it syncs only that tenant's catalogue. It never removes a permission or
+// a grant, and it is a no-op when security.catalogue is unbound. A refused
+// Sync stops it with the module named; a tenant that cannot be listed or
+// entered stops it with the tenant named.
 func SyncCatalogues(ctx context.Context, app foundation.Application) error {
 	if ctx == nil || missing(app) {
 		return errs.New(errs.Invalid, "core.authz.invalid_permission_registration", "core.errors.invalid")
@@ -35,10 +43,53 @@ func SyncCatalogues(ctx context.Context, app foundation.Application) error {
 	if err := registry.Err(); err != nil {
 		return errs.Wrap(err, errs.Unavailable, "core.modules.unavailable")
 	}
-	excluded := security.TenantOnly
 	if kernelscope.From(ctx).Tenant != 0 {
-		excluded = security.InstallationOnly
+		return syncCatalogue(ctx, catalogue, registry, security.InstallationOnly)
 	}
+	if err := syncCatalogue(ctx, catalogue, registry, security.TenantOnly); err != nil {
+		return err
+	}
+	tenants, err := tenantsOf(app)
+	if err != nil || tenants == nil {
+		return err
+	}
+	var after kernelscope.TenantID
+	for {
+		ids, err := tenants.After(ctx, after, tenantPage)
+		if err != nil {
+			return errs.Wrap(err, errs.KindOf(err), "core.security.catalogue_tenants")
+		}
+		if len(ids) == 0 {
+			return nil
+		}
+		for _, id := range ids {
+			if err := syncTenant(ctx, tenants, id, catalogue, registry); err != nil {
+				return err
+			}
+		}
+		after = ids[len(ids)-1]
+	}
+}
+
+// syncTenant enters tenant id and syncs its catalogue.
+func syncTenant(ctx context.Context, tenants tenancy.Tenants, id kernelscope.TenantID, catalogue security.Catalogue, registry *module.Registry) error {
+	scoped, release, err := tenants.Enter(ctx, id)
+	if err != nil {
+		code := errs.CodeOf(err)
+		if code == "" {
+			code = "core.security.catalogue_tenant"
+		}
+		failure := errs.Wrap(err, errs.KindOf(err), code)
+		failure.Params = map[string]string{"tenant": strconv.FormatUint(uint64(id), 10)}
+		return failure
+	}
+	defer release()
+	return syncCatalogue(scoped, catalogue, registry, security.InstallationOnly)
+}
+
+// syncCatalogue syncs the catalogue of the realm in ctx with every installed
+// module's declarations whose Available is not excluded.
+func syncCatalogue(ctx context.Context, catalogue security.Catalogue, registry *module.Registry, excluded security.Availability) error {
 	for _, installed := range registry.Modules() {
 		owner := installed.Manifest().Key
 		declared := slices.DeleteFunc(security.Declarations.ByOwner(registry, owner), func(p security.Permission) bool { return p.Available == excluded })
@@ -56,6 +107,23 @@ func SyncCatalogues(ctx context.Context, app foundation.Application) error {
 		}
 	}
 	return nil
+}
+
+// tenantsOf resolves tenancy.tenants; nil when it is unbound.
+func tenantsOf(app foundation.Application) (tenancy.Tenants, error) {
+	value, err := app.Make(tenancy.TenantsBinding)
+	if err != nil {
+		var unbound *frameworkfoundation.BindingNotFoundError
+		if errors.As(err, &unbound) && unbound.Key == tenancy.TenantsBinding {
+			return nil, nil
+		}
+		return nil, errs.Wrap(err, errs.Unavailable, "core.tenancy.unavailable")
+	}
+	tenants, ok := value.(tenancy.Tenants)
+	if !ok || missing(tenants) {
+		return nil, errs.New(errs.Unavailable, "core.tenancy.unavailable", "core.errors.unavailable")
+	}
+	return tenants, nil
 }
 
 // catalogueOf resolves security.catalogue; nil when it is unbound.

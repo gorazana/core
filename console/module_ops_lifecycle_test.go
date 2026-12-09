@@ -112,8 +112,18 @@ func TestModulesApplyResumeAndVersionAuthority(t *testing.T) {
 			t.Fatalf("tenant-only catalogue: %v", installation)
 		}
 	}
-	if len(store.Catalogue(1)) != 0 {
-		t.Fatalf("installation apply reached a tenant catalogue: %v", store.Catalogue(1))
+	// ADR-23 R42 step 2: every tenant's catalogue is synced too. fakes.App
+	// binds core's default tenancy shape (one tenant, id 1), as an
+	// application with defender alone runs: tenant 1's owner must find the
+	// tenant catalogue populated after modules:apply.
+	tenant := store.Catalogue(1)
+	for _, owner := range []string{"core", "first", "broken", "last"} {
+		if tenant[owner+".tenant.view"] == "" {
+			t.Fatalf("tenant 1 catalogue %s: %v", owner, tenant)
+		}
+		if _, installationOnly := tenant[owner+".rows.view"]; installationOnly {
+			t.Fatalf("installation-only name in tenant 1: %v", tenant)
+		}
 	}
 	writes := store.Writes()
 
