@@ -106,7 +106,7 @@ With Tenancy installed, prepare tenant stores and permission catalogues after se
 
 ```bash
 go run . artisan migrate:scoped
-go run . artisan tenant:permissions --all --grant-owner
+go run . artisan tenant:permissions --all
 ```
 
 [Defender guide](https://github.com/gorazana/defender#quick-start) · [Tenancy guide](https://github.com/gorazana/tenancy#quick-start)

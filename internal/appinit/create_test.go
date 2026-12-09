@@ -190,7 +190,7 @@ func assertGorazanaReadme(t *testing.T, app, manager string) {
 		"Go 1.26.11 or newer, Node.js 22 or newer with " + manager,
 		"go run . artisan migrate", "go run . artisan modules:apply", "go run . artisan db:seed",
 		"AUTH_SEED_EMAIL=", "AUTH_SEED_PASSWORD=",
-		"go run . artisan migrate:scoped", "go run . artisan tenant:permissions --all --grant-owner",
+		"go run . artisan migrate:scoped", "go run . artisan tenant:permissions --all",
 		"`gorazana dev`", "`gorazana add defender tenancy`", "`gorazana remove <key>`", "`gorazana upgrade --to <version> --dry-run`", "`gorazana doctor`",
 		"https://github.com/gorazana/core#readme", "https://github.com/gorazana/defender#readme", "https://github.com/gorazana/tenancy#readme",
 	} {
