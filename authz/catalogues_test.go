@@ -2,9 +2,9 @@ package authz
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"reflect"
-	"strings"
 	"sync"
 	"testing"
 
@@ -100,11 +100,12 @@ func TestSyncCataloguesWalksEveryTenantOncePerPage(t *testing.T) {
 	tenants.Set(5, tenancyfake.Suspended)
 	counting.calls = map[scope.TenantID]map[string]int{}
 	err := SyncCatalogues(t.Context(), f.app)
-	if err == nil {
-		t.Fatal("suspended tenants: SyncCatalogues succeeded")
+	failure := kernelerrs.From(err)
+	if err == nil || failure.Code != "core.security.catalogue_tenants_skipped" || failure.Kind != kernelerrs.Unavailable || failure.Params["tenants"] != "3, 5" {
+		t.Fatalf("suspended tenants = %v (%+v)", err, failure)
 	}
 	skipped := map[string]bool{}
-	for _, joined := range err.(interface{ Unwrap() []error }).Unwrap() {
+	for _, joined := range errors.Unwrap(err).(interface{ Unwrap() []error }).Unwrap() {
 		if kernelerrs.KindOf(joined) != kernelerrs.Forbidden {
 			t.Fatalf("skipped tenant error = %v", joined)
 		}
@@ -112,9 +113,6 @@ func TestSyncCataloguesWalksEveryTenantOncePerPage(t *testing.T) {
 	}
 	if !reflect.DeepEqual(skipped, map[string]bool{"3": true, "5": true}) {
 		t.Fatalf("skipped tenants = %v (%v)", skipped, err)
-	}
-	if !strings.Contains(err.Error(), "tenant 3 skipped") || !strings.Contains(err.Error(), "tenant 5 skipped") {
-		t.Fatalf("error %q does not name each skipped tenant", err)
 	}
 	if want := map[scope.TenantID]map[string]int{0: {"core": 1, "operators": 1}, 9: {"core": 1, "notes": 1}}; !reflect.DeepEqual(counting.calls, want) {
 		t.Fatalf("Sync calls past the skipped tenants = %v, want %v", counting.calls, want)

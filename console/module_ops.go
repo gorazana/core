@@ -392,6 +392,9 @@ func (c *ModulesApply) Handle(ctx console.Context) error {
 		return err
 	}
 	if err := authz.SyncCatalogues(ctx, c.App); err != nil {
+		if failure := errs.From(err); failure.Code == "core.security.catalogue_tenants_skipped" {
+			ctx.Error("Permission catalogues not synced for tenant(s) " + failure.Params["tenants"] + " (not enterable); run modules:apply again once they can be entered")
+		}
 		return err
 	}
 	return applyModuleVersions(ctx, modules, selected, store)

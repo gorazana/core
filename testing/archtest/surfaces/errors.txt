@@ -90,6 +90,7 @@ core.routes.unknown_name
 core.routes.unknown_owner
 core.scope.tenant_required
 core.security.catalogue_tenants
+core.security.catalogue_tenants_skipped
 core.security.incomplete
 core.security.invalid_open
 core.security.open_refused
