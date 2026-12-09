@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/gorazana/core/console/moduletools/catalogue"
+	"github.com/gorazana/core/console/moduletools/purge"
 	"github.com/gorazana/core/database"
 	"github.com/gorazana/core/kernel/errs"
 	"github.com/gorazana/core/kernel/extension"
@@ -18,9 +19,9 @@ import (
 )
 
 func TestReadPurgeInputsRejectsMissingApplication(t *testing.T) {
-	registry, _, selection, err := readPurgeInputs(nil, t.TempDir())
-	if registry != nil || selection != nil || !errs.Is(err, "core.modules.unavailable") || errs.KindOf(err) != errs.Unavailable {
-		t.Fatalf("purge without an application = %v, %v, %v", registry, selection, err)
+	registry, _, err := readPurgeInputs(nil, t.TempDir())
+	if registry != nil || !errs.Is(err, "core.modules.unavailable") || errs.KindOf(err) != errs.Unavailable {
+		t.Fatalf("purge without an application = %v, %v", registry, err)
 	}
 }
 
@@ -52,31 +53,24 @@ func purgeRegistry(t *testing.T, lock catalogue.Lock, declarations ...manifest.M
 	return r
 }
 
-func TestPurgeTargetUsesLiveObservationsAndDeclaredStorage(t *testing.T) {
+// ADR-23 R61.7.2: an installed module without --leftover is described only
+// by Key, Installed and Protected; its tables and migrations are not observed.
+func TestPurgeTargetDescribesAnInstalledModuleOnlyByItsState(t *testing.T) {
 	m := purgeManifest("notes")
+	m.Protected = true
 	m.Storage.Installation, m.Storage.Scoped = []string{"notes_parent", "notes_child"}, []string{"notes_rows"}
-	lock := catalogue.Lock{Modules: map[string]catalogue.LockedModule{"notes": {Observed: &catalogue.ObservedModule{Names: []string{"stale.name"}}}}}
-	r := purgeRegistry(t, lock, m)
-	names := extension.Define("core.purge_fixture", extension.Options[string]{Key: func(v string) string { return v }, Keys: extension.SharedKeys})
-	names.Add(r.Registrar("notes"), "shared.outside", "notes.current")
-	installation := extension.Define("core.migrations", extension.Options[string]{Key: func(v string) string { return v }, Keys: extension.SharedKeys})
-	installation.Add(r.Registrar("notes"), "create_parent", "create_child")
+	r := purgeRegistry(t, catalogue.Lock{}, m)
 	scoped := extension.Define("core.migrations.scoped", extension.Options[string]{Key: func(v string) string { return v }, Keys: extension.SharedKeys})
 	scoped.Add(r.Registrar("notes"), "create_rows")
-	if _, _, err := purgeTarget(r, lock, nil, "notes", false); !errs.Is(err, "core.modules.not_finalized") {
+	if _, _, err := purgeTarget(r, catalogue.Lock{}, "notes", false); !errs.Is(err, "core.modules.not_finalized") {
 		t.Fatalf("unfinalized observation: %v", err)
 	}
 	if err := r.Finalize(); err != nil {
 		t.Fatal(err)
 	}
-	target, found, err := purgeTarget(r, lock, nil, "notes", false)
-	if err != nil || !found || !target.Installed {
-		t.Fatalf("target: %+v, %v, %v", target, found, err)
-	}
-	if !slices.Equal(target.Names, []string{"notes.current", "shared.outside"}) ||
-		!slices.Equal(target.InstallationTables, m.Storage.Installation) || !slices.Equal(target.TenantTables, m.Storage.Scoped) ||
-		!slices.Equal(target.InstallationMigrations, []string{"create_parent", "create_child"}) || !slices.Equal(target.TenantMigrations, []string{"create_rows"}) {
-		t.Fatalf("declarations and observations were confused: %+v", target)
+	target, found, err := purgeTarget(r, catalogue.Lock{}, "notes", false)
+	if err != nil || !found || !reflect.DeepEqual(target, purge.Target{Key: "notes", Installed: true, Protected: true}) {
+		t.Fatalf("installed target: %+v, %v, %v", target, found, err)
 	}
 }
 
@@ -88,7 +82,7 @@ func TestPurgeTargetUsesRetiredNamesAndPreservesLeftoverAuthority(t *testing.T) 
 	if err := r.Finalize(); err != nil {
 		t.Fatal(err)
 	}
-	target, found, err := purgeTarget(r, lock, nil, "notes", false)
+	target, found, err := purgeTarget(r, lock, "notes", false)
 	if err != nil || !found || target.Installed || target.Leftover || !slices.Equal(target.Names, retired.Names) {
 		t.Fatalf("retired: %+v, %v", target, err)
 	}
@@ -106,13 +100,13 @@ func TestPurgeTargetUsesRetiredNamesAndPreservesLeftoverAuthority(t *testing.T) 
 	if err := r.Finalize(); err != nil {
 		t.Fatal(err)
 	}
-	left, found, err := purgeTarget(r, lock, nil, "notes", true)
+	left, found, err := purgeTarget(r, lock, "notes", true)
 	if err != nil || !found || !left.Leftover || !left.Protected || left.Installed || !slices.Equal(left.InstallationTables, retired.Tables.Installation) {
 		t.Fatalf("leftover: %+v, %v", left, err)
 	}
-	all, found, err := purgeTarget(r, lock, nil, "notes", false)
-	if err != nil || !found || !slices.Equal(all.InstallationTables, []string{"notes_live", "old_parent", "old_child"}) || !slices.Equal(all.Names, []string{"outside.old"}) {
-		t.Fatalf("full installed purge: %+v, %v", all, err)
+	installed, found, err := purgeTarget(r, lock, "notes", false)
+	if err != nil || !found || !reflect.DeepEqual(installed, purge.Target{Key: "notes", Installed: true, Protected: true}) {
+		t.Fatalf("installed with a leftover record: %+v, %v", installed, err)
 	}
 }
 
@@ -123,39 +117,11 @@ func TestPurgeTargetRefusesStaleRetainedStorage(t *testing.T) {
 		t.Fatal(err)
 	}
 	lock.Retired["notes"] = catalogue.RetiredModule{Tables: catalogue.ScopedNames{Tenant: []string{"different_table"}}}
-	if _, _, err := purgeTarget(r, lock, nil, "notes", false); err == nil || !strings.Contains(err.Error(), "retained storage differs") {
+	if _, _, err := purgeTarget(r, lock, "notes", false); err == nil || !strings.Contains(err.Error(), "retained storage differs") {
 		t.Fatalf("changed lock: %v", err)
 	}
-	if _, _, err := purgeTarget(r, catalogue.Lock{}, nil, "notes", false); err == nil || !strings.Contains(err.Error(), "retained storage differs") {
+	if _, _, err := purgeTarget(r, catalogue.Lock{}, "notes", false); err == nil || !strings.Contains(err.Error(), "retained storage differs") {
 		t.Fatalf("missing lock: %v", err)
-	}
-}
-
-func TestPurgeDependentsUsesSharedValidatorAndRuntimeSelection(t *testing.T) {
-	core, alpha, beta, consumer := purgeManifest("core"), purgeManifest("alpha"), purgeManifest("beta"), purgeManifest("consumer")
-	alpha.Provides = []manifest.Capability{{Capability: "shared.reader", Version: manifest.APIVersion{Major: 1}}}
-	beta.Provides = slices.Clone(alpha.Provides)
-	consumer.Requires = []manifest.Requirement{{Capability: "shared.reader", Range: "^1"}}
-	modules := func(ms ...manifest.Manifest) []module.Module {
-		var result []module.Module
-		for _, m := range ms {
-			result = append(result, purgeModule(t, m))
-		}
-		return result
-	}
-	got, err := purgeDependents(modules(core, alpha, consumer), nil, "alpha")
-	if err != nil || !slices.Equal(got, []string{"consumer"}) {
-		t.Fatalf("required provider: %v, %v", got, err)
-	}
-	selected := map[string]string{"shared.reader": "alpha"}
-	if _, err := purgeDependents(modules(core, alpha, beta, consumer), selected, "alpha"); !errs.Is(err, "core.capability.selection") {
-		t.Fatalf("selected owner was silently replaced: %v", err)
-	}
-	if got, err := purgeDependents(modules(core, alpha, beta, consumer), selected, "beta"); err != nil || len(got) != 0 {
-		t.Fatalf("selected-away provider: %v, %v", got, err)
-	}
-	if _, err := purgeDependents(modules(core, alpha, beta, consumer), nil, "beta"); !errs.Is(err, "core.capability.ambiguous") {
-		t.Fatalf("ambiguous current selection was guessed: %v", err)
 	}
 }
 
@@ -187,18 +153,5 @@ func TestReadPurgeLockIsStrictAndReadOnly(t *testing.T) {
 	}
 	if _, err := readPurgeLock(root); err == nil || !strings.Contains(err.Error(), "regular file") {
 		t.Fatalf("linked lock: %v", err)
-	}
-}
-
-func TestPurgeSelectionDoesNotCoerceConfiguration(t *testing.T) {
-	for _, input := range []any{map[string]string{"shared.reader": "alpha"}, map[string]any{"shared.reader": "alpha"}} {
-		if got, err := purgeSelection(input); err != nil || !reflect.DeepEqual(got, map[string]string{"shared.reader": "alpha"}) {
-			t.Fatalf("selection: %v, %v", got, err)
-		}
-	}
-	for _, input := range []any{nil, "alpha", map[string]any{"shared.reader": 1}} {
-		if _, err := purgeSelection(input); err == nil {
-			t.Fatalf("coerced %T: %v", input, input)
-		}
 	}
 }

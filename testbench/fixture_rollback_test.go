@@ -61,7 +61,7 @@ func TestAddRestoresSelectionBeforeAndAfterCompositionChange(t *testing.T) {
 	}
 }
 
-func TestRuntimeContractsAndTenantRouteOwnership(t *testing.T) {
+func TestRuntimeContractsOfAMixedSelection(t *testing.T) {
 	app := fixtureBench(t)
 	appModule, err := modulePath(app)
 	if err != nil {
@@ -72,13 +72,13 @@ func TestRuntimeContractsAndTenantRouteOwnership(t *testing.T) {
 		t.Fatal(err)
 	}
 	plain := benchSourceFixture(t, "invoices", nil, requiredCapabilities(security.IdentityBinding))
-	tenant := benchSourceFixture(t, "orders", nil, requiredCapabilities(contracts.TenantDatabaseProviderBinding))
+	tenant := benchSourceFixture(t, "orders", nil, requiredCapabilities(contracts.WorkspaceTenantsBinding))
 	_, ordered, err := selectPackages(app, []string{plain, tenant}, linkedLock.lock)
 	if err != nil {
 		t.Fatal(err)
 	}
 	cfg := fixtureConfig(ordered)
-	if !slices.Equal(cfg.TenantPackages, []string{"orders"}) || !slices.Equal(cfg.Packages, []string{"invoices", "orders"}) || !slices.Equal(cfg.Capabilities, []string{security.IdentityBinding, contracts.TenantDatabaseProviderBinding}) {
+	if !slices.Equal(cfg.Packages, []string{"invoices", "orders"}) || !slices.Equal(cfg.Capabilities, []string{security.IdentityBinding, contracts.WorkspaceTenantsBinding}) {
 		t.Fatalf("bad mixed selection: %+v", cfg)
 	}
 	real := benchSourceFixture(t, "zauth", providedCapabilities(security.IdentityBinding), nil)

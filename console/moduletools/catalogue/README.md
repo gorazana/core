@@ -296,23 +296,28 @@ partly done; recovery says so.
    lock's `retired` entry the module's exact tables and migration signatures
    per realm and every registry name it registered (`names`, whatever the
    namespace), from the running registry. Nothing is dropped; permission
-   rows stay. `--purge-data` first runs `module:purge <key> --apply
-   --purge-files` in a child that compiles the current tree, with the
-   terminal's output and `--no-snapshot`, `--actor` and
-   `--accept-uninspected-stores` passed through, so its backup and refusals
-   apply unchanged. The typed confirmation `purge <key>` is taken by
-   module:remove itself (asked on a terminal, or `--confirm`) and covers
-   every module removed; each module's purge runs with `--no-interaction`
-   and its own `--confirm "purge <module>"`, and never reads the terminal. Its tenant
-   tables are then recorded under `purged`, so backups taken before the
-   purge stay restorable. A purge that does not complete stops the removal
-   before any code changes; a purge cannot be rolled back.
+   rows stay. `--purge-data` records the same `retired` entry: the data is
+   purged only after the removal (step 8), because only a module that is
+   no longer installed is purged (ADR-23 R61.7.2). The typed confirmation
+   `purge <key>` is taken by module:remove itself (asked on a terminal, or
+   `--confirm`) before anything changes, and covers every module removed.
 6. Code: the folder, its two lines in `bootstrap/modules.go`, an emptied
    group folder, its input names in `.env.example` (a paragraph holding only
    them and comments goes whole; a warning names any still set in `.env`)
    and its lock `modules` entry. `bootstrap/retired.go` is regenerated.
 7. `npm run types`, then the verification; the code phase rolls back on
    failure.
+8. With `--purge-data`, once the removal is complete: `module:purge <key>
+   --apply --purge-files` for each removed module, in a child that compiles
+   the new tree, with the terminal's output and `--no-snapshot`, `--actor`
+   and `--accept-uninspected-stores` passed through, so its backup and
+   refusals apply unchanged. Each runs with `--no-interaction` and its own
+   `--confirm "purge <module>"`, and never reads the terminal. It purges
+   the retired record and records the tenant tables under `purged`, so
+   backups taken before the purge stay restorable. A purge that does not
+   complete leaves the removal done (the data is kept as a retired record,
+   possibly partly deleted) and the error names the exact `module:purge`
+   commands that finish it; a purge cannot be rolled back.
 
 Adding the key again adopts the retained tables.
 
@@ -374,7 +379,7 @@ catalogue move, Phase 6):
 5. `npm run types`, the file checks of the copied source (imports,
    catalogues, icons, vocabulary) and the verification; any failure rolls
    everything back.
-6. `--migrate` then runs `migrate`, `tenant:migrate --all` and the module's
+6. `--migrate` then runs `migrate`, `migrate:scoped` and the module's
    `*DatabaseSeeder`; otherwise it prints them.
 
 Retained tables are adopted by the module's own idempotent migrations. A
@@ -492,7 +497,7 @@ a rollback swaps the folder back, and the error names the copy. It adds new inpu
 records the new version, file hashes, source and date (`installedAt` is the
 date of the current baseline), regenerates `bootstrap/retired.go` and
 `docs/modules.md`, and prints (or with `--migrate` runs) `migrate`,
-`tenant:migrate --all` and the module's database seeder. New migrations are
+`migrate:scoped` and the module's database seeder. New migrations are
 additive. Tables, migrations and names the new version no longer registers
 are kept as a `leftover` retired record, as for `module:add` of such a
 version; `module:purge <key>` deletes them later. The new manifest goes
@@ -643,8 +648,12 @@ APP_ENV=production ./main artisan module:purge observability --apply --productio
 ```
 
 `module:purge <key>` is the only command that deletes a module's data. It
-works for a removed module (its retired record) and for an installed one
-before its removal (its live registrations). Unlike the read-only commands
+works for a removed module (its retired record), and with `--leftover` for
+what an earlier version of an installed module left (its leftover retired
+record). An installed module is refused before anything is counted, dry
+run included (ADR-23 R61.7.2): its tables would be recreated by the next
+`migrate:scoped` while its code runs on them. Remove it first with
+`gorazana remove <key>` (its data is kept), then run `module:purge <key>`. Unlike the read-only commands
 it needs the booted application and a reachable database. The logic is in
 `core/console/moduletools/purge`; the Artisan command only resolves its ports.
 
@@ -657,8 +666,8 @@ With `--apply`, nothing is deleted until every check has passed:
 
 - With `APP_ENV=production` (owner decision P1) `--apply` also needs
   `--production`, the typed confirmation and a snapshot: `--no-snapshot` is
-  refused there, as is a purge without the Backup module and the purge of
-  Backup itself. The command is on the production allowlist by its exact
+  refused there, as is a purge without the Backup module (so a removed
+  Backup module cannot be purged there). The command is on the production allowlist by its exact
   name; its dry run needs no flag and only reads. Outside production
   `--production` changes nothing.
 - A snapshot comes first. When Backup is installed, `--actor <id>` names
@@ -675,17 +684,11 @@ With `--apply`, nothing is deleted until every check has passed:
 - An archived organisation that holds data of the module is backed up like
   any other (owner decision P6): the snapshot reads it under its exclusive
   operation lock and leaves it archived.
-- The module that provides the backups (Backup itself) is not snapshotted
-  through itself, because its archive records are central tables that the
-  purge drops. It needs `--no-snapshot`, so it cannot be purged in
-  production.
 - The operator types `purge <key>`. Scripts pass `--confirm "purge <key>"`;
   with `--no-interaction` and no `--confirm` the command refuses.
 - Access, Tenancy and the other six base modules are refused,
   unconditionally (owner decision P2): base modules are always installed
   and are never removed, retired or purged.
-- An installed module that other installed modules require is refused
-  until they are purged or removed.
 
 The work then runs in this order:
 
@@ -755,7 +758,7 @@ again once the cause is resolved.
 
 After purging an installed module its tables are gone while its code still
 registers them: snapshots, restores and transfers of the affected stores
-refuse until the module is removed or `migrate` and `tenant:migrate --all`
+refuse until the module is removed or `migrate` and `migrate:scoped`
 recreate the empty tables.
 
 A deployed binary has no source tree. It purges the data and then says

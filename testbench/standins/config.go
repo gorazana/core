@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"slices"
 
 	"github.com/goravel/framework/contracts/config"
 	"github.com/goravel/framework/support/path"
@@ -15,38 +14,30 @@ import (
 )
 
 const (
-	Key                 = "testbench"
-	ImportPath          = "github.com/gorazana/core/testbench/standins"
-	EnableEnv           = "GORAZANA_TESTBENCH"
-	MarkerName          = ".gorazana-testbench"
-	MarkerValue         = "gorazana testbench v1\n"
-	UserID         uint = 1
-	OrganisationID uint = 1
-	Email               = "developer@testbench.test"
+	Key              = "testbench"
+	ImportPath       = "github.com/gorazana/core/testbench/standins"
+	EnableEnv        = "GORAZANA_TESTBENCH"
+	MarkerName       = ".gorazana-testbench"
+	MarkerValue      = "gorazana testbench v1\n"
+	UserID      uint = 1
+	TenantID    uint = 1
+	Email            = "developer@testbench.test"
 )
 
 type Config struct {
-	Capabilities   []string // Supported capabilities supplied at interface version 1.0.
-	Packages       []string // Real package keys whose finalized declarations grant permissions.
-	TenantPackages []string // Subset of Packages whose registered routes receive the fixed scope.
+	Capabilities []string // Supported capabilities supplied at interface version 1.0.
+	Packages     []string // Real package keys whose finalized declarations grant permissions.
 }
 
-// Supports uses an exact allowlist. Other contracts still need real packages.
+// Supports uses an exact allowlist. Other contracts still need real packages;
+// tenant storage is core's single-store default (ADR-23 R37, R38).
 func Supports(name string) bool {
 	switch name {
 	case security.IdentityBinding, security.PermissionsBinding, security.CatalogueBinding, security.AccountsBinding,
-		contracts.TenantDatabaseProviderBinding, contracts.TenantOperationsBinding, contracts.WorkspaceActorsBinding, contracts.WorkspaceTenantsBinding:
+		contracts.WorkspaceActorsBinding, contracts.WorkspaceTenantsBinding:
 		return true
 	}
 	return false
-}
-func (c Config) Tenant() bool {
-	return slices.Contains(c.Capabilities, contracts.TenantDatabaseProviderBinding) || slices.Contains(c.Capabilities, contracts.TenantOperationsBinding)
-}
-
-// OwnsDatabase limits fixture migrations to storage provided by this fixture.
-func (c Config) OwnsDatabase() bool {
-	return slices.Contains(c.Capabilities, contracts.TenantDatabaseProviderBinding)
 }
 func (c Config) Validate() error {
 	seen := map[string]bool{}
@@ -62,14 +53,6 @@ func (c Config) Validate() error {
 		}
 		if key == Key {
 			return fmt.Errorf("testbench packages must name real packages, not %q", key)
-		}
-	}
-	for _, key := range c.TenantPackages {
-		if err := manifest.CheckKey(key); err != nil {
-			return fmt.Errorf("invalid testbench tenant package: %w", err)
-		}
-		if !slices.Contains(c.Packages, key) {
-			return fmt.Errorf("testbench tenant package %q is not in Packages", key)
 		}
 	}
 	return nil

@@ -157,18 +157,6 @@
   },
   {
     "rule": "C-2",
-    "path": "contracts/tenancy.go",
-    "symbol": "TenantRestoreSource",
-    "detail": "port operation must take context.Context first"
-  },
-  {
-    "rule": "C-2",
-    "path": "contracts/tenancy.go",
-    "symbol": "TenantSnapshotReader",
-    "detail": "port operation must take context.Context first"
-  },
-  {
-    "rule": "C-2",
     "path": "contracts/workspace.go",
     "symbol": "WorkspaceRegistry",
     "detail": "port operation must take context.Context first"

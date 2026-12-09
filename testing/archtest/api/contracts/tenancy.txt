@@ -1,5 +1,7 @@
 package github.com/gorazana/core/contracts/tenancy
 const StorePurgesBinding untyped string = "tenancy.purges"
+const StoresBinding untyped string = "tenancy.stores"
+const TenantsBinding untyped string = "tenancy.tenants"
 field PurgedStore.Connection string
 field PurgedStore.Copies []string
 field PurgedStore.Dropped []string
@@ -14,6 +16,8 @@ field PurgedTenant.Rows map[string]int64
 field PurgedTenant.Shared bool
 field PurgedTenant.Status string
 field PurgedTenant.Tenant github.com/gorazana/core/kernel/scope.TenantID
+field Store.Connection string
+field Store.Prefix string
 field StorePurge.AcceptUninspected []string
 field StorePurge.Migrations []string
 field StorePurge.Module string
@@ -22,12 +26,21 @@ field StorePurgeReport.Complete bool
 field StorePurgeReport.Stores []github.com/gorazana/core/contracts/tenancy.PurgedStore
 field StorePurgeReport.Tenants []github.com/gorazana/core/contracts/tenancy.PurgedTenant
 field StorePurgeReport.Uninspected []string
+field Tenant.Active bool
+field Tenant.ID github.com/gorazana/core/kernel/scope.TenantID
+field Tenant.Name string
 field-order PurgedStore: Connection, Shared, Rows, Copies, Dropped, Failed
 field-order PurgedTenant: Tenant, Name, Status, Connection, Shared, Rows, Blocked, Failed
+field-order Store: Connection, Prefix
 field-order StorePurge: Module, Tables, Migrations, AcceptUninspected
 field-order StorePurgeReport: Tenants, Stores, Uninspected, Complete
+field-order Tenant: ID, Name, Active
 type PurgedStore struct
 type PurgedTenant struct
+type Store struct
 type StorePurge struct
 type StorePurgeReport struct
 type StorePurges interface{Inspect(ctx context.Context, p github.com/gorazana/core/contracts/tenancy.StorePurge, each func(scoped context.Context, tenant github.com/gorazana/core/kernel/scope.TenantID) error) (github.com/gorazana/core/contracts/tenancy.StorePurgeReport, error); Purge(ctx context.Context, p github.com/gorazana/core/contracts/tenancy.StorePurge, each func(scoped context.Context, tenant github.com/gorazana/core/kernel/scope.TenantID) error) (github.com/gorazana/core/contracts/tenancy.StorePurgeReport, error)}
+type Stores interface{After(ctx context.Context, after github.com/gorazana/core/kernel/scope.TenantID, limit int) ([]github.com/gorazana/core/kernel/scope.TenantID, error); Locate(ctx context.Context, id github.com/gorazana/core/kernel/scope.TenantID) (github.com/gorazana/core/contracts/tenancy.Store, error)}
+type Tenant struct
+type Tenants interface{After(ctx context.Context, after github.com/gorazana/core/kernel/scope.TenantID, limit int) ([]github.com/gorazana/core/kernel/scope.TenantID, error); Enter(ctx context.Context, id github.com/gorazana/core/kernel/scope.TenantID) (scoped context.Context, release func(), err error); EnterHost(ctx context.Context, req github.com/gorazana/core/contracts/security.Request) (scoped context.Context, release func(), err error); Find(ctx context.Context, ids ...github.com/gorazana/core/kernel/scope.TenantID) (map[github.com/gorazana/core/kernel/scope.TenantID]github.com/gorazana/core/contracts/tenancy.Tenant, error); Single(ctx context.Context) (id github.com/gorazana/core/kernel/scope.TenantID, single bool, err error)}

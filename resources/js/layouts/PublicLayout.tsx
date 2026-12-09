@@ -77,13 +77,7 @@ export default function PublicLayout({
       </a>
       <aside className="ui-auth-brand" aria-labelledby="auth-brand-title" data-tenant={b.tenant ? '' : undefined}>
         <a className="ui-auth-wordmark" href={home} aria-label={t('core.name_home', { name: identity })}>
-          {b.tenant?.logoUrl ? (
-            <span className="ui-auth-logo">
-              <img src={b.tenant.logoUrl} alt="" />
-            </span>
-          ) : (
-            <img className="ui-auth-mark" src="/brand/identity/mark.svg" width={40} height={40} alt="" />
-          )}
+          <img className="ui-auth-mark" src="/brand/identity/mark.svg" width={40} height={40} alt="" />
           <span>{identity}</span>
         </a>
         <div className="ui-auth-story">

@@ -9,8 +9,13 @@ const DefaultPoolMaxOpen untyped int = 20
 const FailureLogKeys untyped int = 512
 const FailureLogWindow time.Duration = 60000000000
 const LikeEscape untyped string = "ESCAPE '\\'"
+const ScopedMigrationsTable untyped string = "core_scoped_migrations"
 field DemoSeeder.Name string
 field DemoSeeder.Seed func(ctx context.Context, rows int) error
+field InUnit.Unit string `gorm:"column:unit;index"`
+field Owned.TenantID github.com/gorazana/core/kernel/scope.TenantID `gorm:"column:tenant_id;primaryKey;autoIncrement:false"`
+field Page.After string
+field Page.Limit int
 field PostgresIndex.Definition string
 field PostgresIndex.Name string
 field PostgresIndex.Table string
@@ -32,10 +37,12 @@ field Runtime.ConnectionWait time.Duration
 field Runtime.IdleInTransactionMS int
 field ScopedMigration.Signature string
 field ScopedMigration.Up func(context.Context, github.com/goravel/framework/contracts/database/schema.Schema) error
-field TenantColumn.TenantID uint `gorm:"column:tenant_id;primaryKey;autoIncrement:false"`
-field TenantDB.TenantID uint
+field SingleStore.App github.com/goravel/framework/contracts/foundation.Application
 field-order DemoSeeder: Name, Seed
+field-order InUnit: Unit
 field-order Limiter:
+field-order Owned: TenantID
+field-order Page: After, Limit
 field-order PostgresIndex: Name, Table, Definition, Trigram
 field-order QueryCounter:
 field-order QueryReport: Statements, Duplicates, Repeated, Top
@@ -44,8 +51,7 @@ field-order RequestFailures:
 field-order Retained: Module, Installation, Scoped, ScopedMigrations, Purged
 field-order Runtime: ConnectionWait, ConnectTimeoutS, IdleInTransactionMS, ClientCheckMS
 field-order ScopedMigration: Signature, Up
-field-order TenantColumn: TenantID
-field-order TenantDB: TenantID
+field-order SingleStore: App
 func Aborted(context.Context, error) bool
 func AddConnection(github.com/goravel/framework/contracts/config.Config, string, map[string]any) bool
 func Classify(error) error
@@ -58,7 +64,6 @@ func CountOrDelete(github.com/goravel/framework/contracts/database/orm.Query, an
 func CurrentRuntime() github.com/gorazana/core/database.Runtime
 func DefaultRuntime() github.com/gorazana/core/database.Runtime
 func DefaultSQLiteDatabase(func(key string) string) string
-func DetachAccountForeignKeys(github.com/goravel/framework/contracts/database/schema.Schema, string) error
 func DropIndexes(github.com/goravel/framework/contracts/database/schema.Schema, string, ...[]string) error
 func DropPostgresIndexes(github.com/goravel/framework/contracts/database/schema.Schema, ...github.com/gorazana/core/database.PostgresIndex) error
 func EnableQueryAudit(bool)
@@ -66,21 +71,23 @@ func EnsureIndexes(github.com/goravel/framework/contracts/database/schema.Schema
 func EnsurePostgresIndexes(github.com/goravel/framework/contracts/database/schema.Schema, ...github.com/gorazana/core/database.PostgresIndex) error
 func FailuresFrom(context.Context) *github.com/gorazana/core/database.RequestFailures
 func FailuresKey() any
+func ForgetScoped(context.Context, github.com/goravel/framework/contracts/foundation.Application, github.com/gorazana/core/contracts/tenancy.Store, ...string) error
 func HasConnection(github.com/goravel/framework/contracts/config.Config, string) bool
 func HasLandlordTable(github.com/goravel/framework/contracts/database/orm.Query, string) (bool, error)
 func IndexExists(github.com/goravel/framework/contracts/database/schema.Schema, string, string) (bool, error)
 func IndexName(github.com/goravel/framework/contracts/database/schema.Schema, string, ...string) string
+func Installation(context.Context) github.com/goravel/framework/contracts/database/orm.Orm
 func IsCanceled(error) bool
 func IsUnavailable(error) bool
 func IsUniqueViolation(error) bool
+func Keyset[T any](github.com/goravel/framework/contracts/database/orm.Query, []string, github.com/gorazana/core/database.Page, func(*T) string) iter.Seq2[T, error]
 func Kind(error) string
-func LandlordPool(func(key string, def any) any) map[string]any
 func LikePattern(string) string
 func LockConnections() func()
+func MigrateScoped(context.Context, github.com/goravel/framework/contracts/foundation.Application, github.com/gorazana/core/contracts/tenancy.Store, ...string) error
 func NewLimiter(time.Duration, int, func() time.Time) *github.com/gorazana/core/database.Limiter
 func NewQueryCounter() *github.com/gorazana/core/database.QueryCounter
 func NewRequestFailures() *github.com/gorazana/core/database.RequestFailures
-func NewTenantDB(uint, string, github.com/goravel/framework/contracts/database/orm.Query, func(fn func(github.com/goravel/framework/contracts/database/orm.Query) error) error) github.com/gorazana/core/database.TenantDB
 func NormalizeColumnType(string) string
 func OwnedApp(string, github.com/gorazana/core/module.PurgeRequest) (string, []any)
 func OwnedBy(string, github.com/gorazana/core/module.PurgeRequest) (string, []any)
@@ -90,18 +97,21 @@ func Postgres(string) (github.com/goravel/framework/contracts/database/driver.Dr
 func PostgresPlaceholders(string) string
 func PrepareSQLite(string, string, bool) (bool, error)
 func PurgeLandlordTable(func() github.com/goravel/framework/contracts/database/orm.Query, string, any, github.com/gorazana/core/module.PurgeRequest) (int64, error)
-func PurgeTenantTable(github.com/gorazana/core/database.TenantDB, string, github.com/gorazana/core/database.TenantOwned, github.com/gorazana/core/module.PurgeRequest) (int64, error)
+func PurgeTenantTable(github.com/gorazana/core/database.Tx, string, any, github.com/gorazana/core/module.PurgeRequest) (int64, error)
 func QueryAuditEnabled() bool
 func QueryCounterFrom(context.Context) (*github.com/gorazana/core/database.QueryCounter, bool)
 func QueryCounterKey() any
 func Resilient(github.com/goravel/framework/contracts/database/driver.Driver) github.com/goravel/framework/contracts/database/driver.Driver
 func RuntimeFrom(func(key string, def any) any) github.com/gorazana/core/database.Runtime
 func SafeOrm(github.com/goravel/framework/contracts/database/orm.Orm) github.com/goravel/framework/contracts/database/orm.Orm
+func Scoped(context.Context) (github.com/gorazana/core/database.DB, error)
 func SetFailureLog(github.com/gorazana/core/database.FailureLog)
 func SetRuntime(github.com/gorazana/core/database.Runtime)
 func Sqlite(string) (github.com/goravel/framework/contracts/database/driver.Driver, error)
 func StatementShape(string) string
+func StoresOf(github.com/goravel/framework/contracts/foundation.Application) (github.com/gorazana/core/contracts/tenancy.Stores, error)
 func TrigramIndex(string, string, string) github.com/gorazana/core/database.PostgresIndex
+func UnitFilter(context.Context, github.com/goravel/framework/contracts/database/orm.Query, string) (github.com/goravel/framework/contracts/database/orm.Query, error)
 func ValidColumnType(string) bool
 func WithQueryCounter(context.Context) (context.Context, *github.com/gorazana/core/database.QueryCounter)
 func WithRequestFailures(context.Context) (context.Context, *github.com/gorazana/core/database.RequestFailures)
@@ -116,22 +126,17 @@ method *RequestFailures.Err() error
 method *RequestFailures.LogOnce() bool
 method *RequestFailures.Mark(error)
 method *RequestFailures.Once(string) bool
-method TenantColumn.GlobalScopes() map[string]func(github.com/goravel/framework/contracts/database/orm.Query) github.com/goravel/framework/contracts/database/orm.Query
-method TenantColumn.OwnerTenant() uint
-method TenantDB.Context() context.Context
-method TenantDB.Create(any) error
-method TenantDB.Exec(string, ...any) (*github.com/goravel/framework/contracts/database/db.Result, error)
-method TenantDB.HasTable(string) (bool, error)
-method TenantDB.Model(github.com/gorazana/core/database.TenantOwned) github.com/goravel/framework/contracts/database/orm.Query
-method TenantDB.Name(string) string
-method TenantDB.Raw(string, ...any) github.com/goravel/framework/contracts/database/orm.Query
-method TenantDB.Save(any) error
-method TenantDB.Table(string) github.com/goravel/framework/contracts/database/orm.Query
-method TenantDB.Transaction(func(tx github.com/gorazana/core/database.TenantDB) error) error
-method TenantDB.WithContext(context.Context) (github.com/gorazana/core/database.TenantDB, error)
+method Owned.GlobalScopes() map[string]func(github.com/goravel/framework/contracts/database/orm.Query) github.com/goravel/framework/contracts/database/orm.Query
+method Owned.OwnerTenant() github.com/gorazana/core/kernel/scope.TenantID
+method SingleStore.After(context.Context, github.com/gorazana/core/kernel/scope.TenantID, int) ([]github.com/gorazana/core/kernel/scope.TenantID, error)
+method SingleStore.Locate(context.Context, github.com/gorazana/core/kernel/scope.TenantID) (github.com/gorazana/core/contracts/tenancy.Store, error)
+type DB interface{Transaction(fn func(tx github.com/gorazana/core/database.Tx) error) error; github.com/gorazana/core/database.Tx}
 type DemoSeeder struct
 type FailureLog interface{Warningf(ctx context.Context, format string, args ...any)}
+type InUnit struct
 type Limiter struct
+type Owned struct
+type Page struct
 type PostgresIndex struct
 type QueryCounter struct
 type QueryReport struct
@@ -140,13 +145,10 @@ type RequestFailures struct
 type Retained struct
 type Runtime struct
 type ScopedMigration struct
-type TenantColumn struct
-type TenantDB struct
-type TenantOwned interface{OwnerTenant() uint}
+type SingleStore struct
+type Tx interface{Context() context.Context; Create(entity any) error; Exec(sql string, values ...any) (*github.com/goravel/framework/contracts/database/db.Result, error); Name(table string) string; Query() github.com/goravel/framework/contracts/database/orm.Query; Raw(sql string, values ...any) github.com/goravel/framework/contracts/database/orm.Query; Save(entity any) error; Table(name string) github.com/goravel/framework/contracts/database/orm.Query; Tenant() github.com/gorazana/core/kernel/scope.TenantID}
 var DemoSeeders *github.com/gorazana/core/kernel/extension.Point[github.com/gorazana/core/database.DemoSeeder]
 var ErrConnectionWait error
-var ErrScopeChanged error
-var ErrTenantMismatch error
 var Migrations *github.com/gorazana/core/kernel/extension.Point[github.com/goravel/framework/contracts/database/schema.Migration]
 var RetainedData *github.com/gorazana/core/kernel/extension.Point[github.com/gorazana/core/database.Retained]
 var ScopedMigrations *github.com/gorazana/core/kernel/extension.Point[github.com/gorazana/core/database.ScopedMigration]

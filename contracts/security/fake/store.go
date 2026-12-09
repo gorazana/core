@@ -2,11 +2,13 @@ package fake
 
 import (
 	"context"
+	"crypto/sha256"
 	"maps"
 	"slices"
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/gorazana/core/contracts/security"
 	"github.com/gorazana/core/kernel/errs"
@@ -29,7 +31,21 @@ type Store struct {
 	nextID   scope.ActorID
 	failure  error
 	inviting bool
+	mailing  bool // SetMailReady: links issued now are reported mailed
 	writes   int
+	declared map[string]bool // names an installed module declares (R63.2)
+	now      func() time.Time
+}
+
+// link is one issued one-time link; only the hash of its secret is kept.
+type link struct {
+	hash     [sha256.Size]byte
+	account  scope.ActorID
+	purpose  security.LinkPurpose
+	issuedAt time.Time
+	expires  time.Time
+	used     bool
+	mailed   bool
 }
 
 type session struct {
@@ -45,20 +61,30 @@ type realm struct {
 	catalogue map[string]entry
 	grants    map[scope.ActorID]map[string]bool     // whole-tenant grants
 	units     map[scope.ActorID]map[string][]string // permission -> granted units
+	invited   map[scope.ActorID]bool                // invited, not yet accepted
+	links     []*link
+	issues    map[issueKey][]time.Time // issue times, for the issue limit
+}
+
+type issueKey struct {
+	account scope.ActorID
+	purpose security.LinkPurpose
 }
 
 // NewStore returns an empty store: no account, no grant, no catalogue.
 // Invitations are supported until DisableInvitations.
 func NewStore() *Store {
 	return &Store{realms: map[scope.TenantID]*realm{}, sessions: map[string]session{},
-		parents: map[string]string{}, places: map[subject.Ref]string{}, inviting: true}
+		parents: map[string]string{}, places: map[subject.Ref]string{}, inviting: true,
+		declared: map[string]bool{}, now: time.Now}
 }
 
 func (s *Store) realm(id scope.TenantID) *realm {
 	r := s.realms[id]
 	if r == nil {
 		r = &realm{accounts: map[scope.ActorID]security.Account{}, owners: map[scope.ActorID]bool{},
-			catalogue: map[string]entry{}, grants: map[scope.ActorID]map[string]bool{}, units: map[scope.ActorID]map[string][]string{}}
+			catalogue: map[string]entry{}, grants: map[scope.ActorID]map[string]bool{}, units: map[scope.ActorID]map[string][]string{},
+			invited: map[scope.ActorID]bool{}, issues: map[issueKey][]time.Time{}}
 		s.realms[id] = r
 	}
 	return r
@@ -91,6 +117,26 @@ func (s *Store) DisableInvitations() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.inviting = false
+}
+
+// SetMailReady makes every link Invite and Link issue from now on report
+// Mailed: true (ready) or false (the default), and records it with the link
+// for Pending (ADR-23 R64.3 §4). It changes no link already issued.
+func (s *Store) SetMailReady(ready bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.mailing = ready
+}
+
+// Declare records names as declared by a module installed in the
+// application: Catalogue.Prune refuses to remove them (ADR-23 R63.2).
+// testing/fakes.App feeds it security.Declarations.All(registry).
+func (s *Store) Declare(names ...string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, name := range names {
+		s.declared[name] = true
+	}
 }
 
 // Writes counts the calls that changed the store, for "writes nothing" checks.
@@ -133,6 +179,7 @@ func (s *Store) SignIn(tenant scope.TenantID, id scope.ActorID) *Request {
 	if account, ok := s.realm(tenant).accounts[id]; ok && !account.Active {
 		account.Active = true
 		s.realm(tenant).accounts[id] = account
+		delete(s.realm(tenant).invited, id)
 	}
 	token := "s" + strconv.Itoa(len(s.sessions)+1)
 	s.sessions[token] = session{tenant: tenant, actor: id}
@@ -148,6 +195,7 @@ func (s *Store) Accept(tenant scope.TenantID, id scope.ActorID) {
 	if account, ok := r.accounts[id]; ok && !account.Active {
 		account.Active = true
 		r.accounts[id] = account
+		delete(r.invited, id)
 		s.writes++
 	}
 }

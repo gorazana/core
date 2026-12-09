@@ -6,6 +6,7 @@ import (
 	"github.com/goravel/framework/contracts/database/schema"
 
 	"github.com/gorazana/core/database"
+	"github.com/gorazana/core/workspace/internal/accountkeys"
 )
 
 // DetachTenantWorkspaceAccounts upgrades each existing tenant store in place.
@@ -16,7 +17,7 @@ func DetachTenantWorkspaceAccounts() database.ScopedMigration {
 			if err := ctx.Err(); err != nil {
 				return err
 			}
-			if err := database.DetachAccountForeignKeys(s, table); err != nil {
+			if err := accountkeys.Detach(s, table); err != nil {
 				return err
 			}
 		}

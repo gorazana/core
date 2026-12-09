@@ -1,5 +1,5 @@
 import React from 'react'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { TopBar } from './TopBar'
 import type { HostTenantView, ShellView } from '../../types/generated'
@@ -36,15 +36,14 @@ const renderBar = (shell: ShellView) => render(<TopBar shell={shell} csrf="token
 
 describe('TopBar', () => {
   it('leads with the organisation profile and keeps the product in the account menu', () => {
-    hostTenant = { name: 'Northwind Example', logoUrl: '/brand/identity/organisation-logo' }
+    hostTenant = { name: 'Northwind Example' }
     try {
       const { container } = renderBar(shellWith())
       const brand = container.querySelector('.ui-ws-brand')!
       expect(brand).toHaveAccessibleName(/Northwind Example/)
-      expect(brand.querySelector('img')).toHaveAttribute('src', hostTenant.logoUrl)
+      expect(brand.querySelector('img')).toBeNull()
       expect(brand).not.toHaveTextContent('Starter')
       expect(container.querySelector('.ui-ws-user-card-product')).toHaveTextContent('Starter')
-      fireEvent.error(brand.querySelector('img')!)
       expect(brand.querySelector('.ui-avatar')).toHaveTextContent('NE')
     } finally {
       hostTenant = undefined
@@ -59,7 +58,7 @@ describe('TopBar', () => {
   })
 
   it('keeps the landlord product identity even if an organisation prop is present', () => {
-    hostTenant = { name: 'Northwind Example', logoUrl: '/brand/identity/organisation-logo' }
+    hostTenant = { name: 'Northwind Example' }
     try {
       const { container } = renderBar(shellWith({ realm: 'platform' }))
       const brand = container.querySelector('.ui-ws-brand')!

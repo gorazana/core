@@ -1,4 +1,67 @@
-package feature_test
+{{if .Installation}}package feature_test
+
+import (
+ "errors"
+ "net/http/httptest"
+ "path/filepath"
+ "testing"
+
+ "github.com/goravel/framework/database/driver"
+
+ "{{.ModulePath}}/bootstrap"
+ "{{.CorePath}}/authz"
+ "{{.CorePath}}/contracts/security"
+ "{{.CorePath}}/contracts/tenancy"
+ "{{.CorePath}}/facades"
+ "{{.CorePath}}/kernel/scope"
+ "{{.CorePath}}/module"
+ "{{.CorePath}}/testbench/standins"
+ "{{.Package}}/database/repositories"
+ "{{.Package}}/domain"
+ "{{.Package}}/usecases"
+)
+
+// Integration tests live in _testbench because the host owns bootstrap/config.
+// This installation-realm package serves only applications with an
+// installation realm (ADR-23 R63.1, R64.1); no Defender or Tenancy import is
+// needed.
+func TestItemsOnStandaloneBench(t *testing.T) {
+ cfg:=facades.Config()
+ cfg.Add("database.default","sqlite")
+ cfg.Add("database.connections.sqlite.database",filepath.Join(t.TempDir(),"app.sqlite"))
+ // Release SQLite and its WAL files before the temporary directory is removed.
+ t.Cleanup(driver.CloseConnections)
+ app:=bootstrap.Boot()
+ if err:=app.MakeArtisan().Call("migrate");err!=nil{t.Fatal(err)}
+ if err:=app.MakeArtisan().Call("migrate:scoped");err!=nil{t.Fatal(err)}
+ service:=usecases.Items{Repository:repositories.Items{}}
+ if _,err:=service.List(t.Context(),usecases.Actor{});!errors.Is(err,domain.ErrForbidden){t.Fatalf("anonymous list: %v",err)}
+ // Installation data: t.Context() carries no tenant.
+ actor:=usecases.Actor{UserID:1,Allows:func(ability string)bool{return ability=="{{.Name}}.items.view"||ability=="{{.Name}}.items.edit"}}
+ if err:=service.Save(t.Context(),actor,domain.Item{ID:"example",Name:"Initial"});err!=nil{t.Fatal(err)}
+ if err:=service.Save(t.Context(),actor,domain.Item{ID:"example",Name:"Updated"});err!=nil{t.Fatal(err)}
+ items,err:=service.List(t.Context(),actor);if err!=nil||len(items)!=1||items[0].Name!="Updated"{t.Fatalf("persisted records: %#v %v",items,err)}
+ identity,err:=facades.Resolve[security.Identity](security.IdentityBinding);if err!=nil{t.Fatal(err)}
+ if _,bench:=identity.(*standins.Bench);!bench{
+  t.Log("Boot, migrations and installation persistence verified. The realm checks run on the standalone fixture bench.")
+  return
+ }
+ tenantCtx:=scope.WithTenant(t.Context(),scope.TenantID(standins.TenantID))
+ signed,err:=identity.Authenticate(tenantCtx,nil);if err!=nil||signed.ID!=scope.ActorID(standins.UserID){t.Fatalf("test identity %+v: %v",signed,err)}
+ if ok,_:=authz.Allows(scope.WithActor(tenantCtx,signed),"{{.Name}}.items.view");ok{t.Fatal("an installation permission was granted inside a tenant")}
+ registry,err:=module.Of(app);if err!=nil{t.Fatal(err)}
+ if provider,_:=registry.ProviderOf(tenancy.TenantsBinding);provider!="core"{
+  t.Logf("tenancy.tenants is provided by %q: the bench has an installation host a fixture must sign in to (ADR-23 R63.1); page check skipped",provider)
+  return
+ }
+ // Core's default tenancy serves no installation realm: every host is a
+ // tenant host, so the installation page does not exist (ADR-23 R63.1).
+ request:=httptest.NewRequest("GET","http://localhost/{{.Name}}",nil)
+ request.Header.Set("Accept","text/html")
+ response:=httptest.NewRecorder();app.MakeRoute().ServeHTTP(response,request)
+ if response.Code!=404{t.Fatalf("package page status %d, want 404: %.1200s",response.Code,response.Body.String())}
+}
+{{else}}package feature_test
 
 import (
  "context"
@@ -12,9 +75,11 @@ import (
  "github.com/goravel/framework/database/driver"
 
  "{{.ModulePath}}/bootstrap"
- {{if not .Plain}}"{{.CorePath}}/contracts"
- {{end}}"{{.CorePath}}/contracts/security"
+ "{{.CorePath}}/authz"
+ "{{.CorePath}}/contracts/security"
+ "{{.CorePath}}/contracts/tenancy"
  "{{.CorePath}}/facades"
+ "{{.CorePath}}/kernel/errs"
  "{{.CorePath}}/kernel/scope"
  "{{.CorePath}}/testbench/standins"
  "{{.Package}}/database/repositories"
@@ -33,36 +98,33 @@ func TestItemsOnStandaloneBench(t *testing.T) {
  t.Cleanup(driver.CloseConnections)
  app:=bootstrap.Boot()
  if err:=app.MakeArtisan().Call("migrate");err!=nil{t.Fatal(err)}
+ // Core's single store is tenant core.tenant.id: every request is a tenant
+ // request, so the scoped tables need their store migrated (ADR-23 R48, R60.1).
+ if err:=app.MakeArtisan().Call("migrate:scoped");err!=nil{t.Fatal(err)}
  identity,err:=facades.Resolve[security.Identity](security.IdentityBinding);if err!=nil{t.Fatal(err)}
  checker,err:=facades.Resolve[security.Permissions](security.PermissionsBinding);if err!=nil{t.Fatal(err)}
+ tenants,err:=facades.Resolve[tenancy.Tenants](tenancy.TenantsBinding);if err!=nil{t.Fatal(err)}
  service:=usecases.Items{Repository:repositories.Items{}}
  if _,err:=service.List(t.Context(),usecases.Actor{});!errors.Is(err,domain.ErrForbidden){t.Fatalf("anonymous list: %v",err)}
- _,testIdentity:=identity.(*standins.Bench)
- testGrants:=testIdentity
- {{if not .Plain}}
- ops,err:=facades.Resolve[contracts.TenantOperations](contracts.TenantOperationsBinding);if err!=nil{t.Fatal(err)}
- db,err:=facades.Resolve[contracts.TenantDatabaseProvider](contracts.TenantDatabaseProviderBinding);if err!=nil{t.Fatal(err)}
- _,testDB:=db.(standins.Tenant)
- _,testOps:=ops.(standins.Tenant)
- if testDB{if err:=standins.Migrate(t.Context());err!=nil{t.Fatal(err)}}
- {{end}}
- if !testIdentity || !testGrants {{if not .Plain}}|| !testDB || !testOps{{end}}{
+ id,single,err:=tenants.Single(t.Context());if err!=nil{t.Fatal(err)}
+ if _,bench:=identity.(*standins.Bench);!bench||!single{
   t.Log("Boot, required providers, migrations and permission boundary verified. The fixed-user CRUD scenario runs on the standalone fixture bench.")
   return
  }
  var ctx context.Context=t.Context()
- {{if not .Plain}}
- ctx,release,err:=ops.EnterTenant(ctx,standins.OrganisationID);if err!=nil{t.Fatal(err)};defer release()
- if _,_,err:=ops.EnterTenant(t.Context(),standins.OrganisationID+1);err==nil{t.Fatal("unknown organisation accepted")}
- {{end}}
+ ctx,release,err:=tenants.Enter(ctx,id);if err!=nil{t.Fatal(err)};defer release()
+ if _,_,err:=tenants.Enter(t.Context(),id+1);err==nil{t.Fatal("unknown tenant accepted")}
  signed,err:=identity.Authenticate(ctx,nil);if err!=nil||signed.ID!=scope.ActorID(standins.UserID){t.Fatalf("test identity %+v: %v",signed,err)}
  ctx=scope.WithActor(ctx,signed)
  actor:=usecases.Actor{UserID:standins.UserID,Allows:func(permission string)bool{ok,err:=checker.Allows(ctx,permission);if err!=nil{t.Error(err)};return ok}}
- {{if not .Plain}}if _,err:=service.List(t.Context(),actor);err==nil{t.Fatal("unscoped persistence accepted")}{{end}}
+ // No tenant in scope: the tenant store refuses (ADR-23 R47).
+ if _,err:=service.List(t.Context(),actor);errs.KindOf(err)!=errs.Forbidden{t.Fatalf("unscoped persistence: %v",err)}
  if err:=service.Save(ctx,actor,domain.Item{ID:"example",Name:"Initial"});err!=nil{t.Fatal(err)}
  if err:=service.Save(ctx,actor,domain.Item{ID:"example",Name:"Updated"});err!=nil{t.Fatal(err)}
  items,err:=service.List(ctx,actor);if err!=nil||len(items)!=1||items[0].Name!="Updated"{t.Fatalf("persisted records: %#v %v",items,err)}
  if ok,_:=checker.Allows(ctx,"other.records.delete");ok{t.Fatal("stand-in granted an undeclared permission")}
+ // A tenant permission is never granted in installation scope (ADR-23 R59.8.3).
+ if ok,_:=authz.Allows(scope.WithTenant(ctx,0),"{{.Name}}.items.view");ok{t.Fatal("a tenant permission was granted in installation scope")}
  request:=httptest.NewRequest("GET","http://localhost/{{.Name}}",nil)
  request.Header.Set("Accept","text/html")
  response:=httptest.NewRecorder();app.MakeRoute().ServeHTTP(response,request)
@@ -73,3 +135,4 @@ func TestItemsOnStandaloneBench(t *testing.T) {
  if err:=json.Unmarshal([]byte(match[1]),&page);err!=nil{t.Fatal(err)}
  if page.Component!="{{.Name}}/Index"||len(page.Props.Items)!=1||page.Props.Items[0].Name!="Updated"{t.Fatalf("page projection: %+v",page)}
 }
+{{end}}

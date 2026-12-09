@@ -56,7 +56,7 @@ def generated_manifest(package, key, storage, core_version):
     expected = {"security.identity", "security.permissions",
                 "workspace.registry", "workspace.actors"}
     if storage == "tenant":
-        expected.update({"tenancy.database", "tenancy.operations"})
+        expected.update({"tenancy.stores", "tenancy.tenants"})
     requirements = manifest.get("requires")
     check(isinstance(requirements, list)
           and all(isinstance(item, dict) and isinstance(item.get("capability"), str)
@@ -77,13 +77,9 @@ def standin_expectations(core_manifest, manifests):
     missing = {item["capability"] for declaration in manifests
                for item in declaration["requires"]
                if not item.get("optional", False) and item["capability"] not in supplied}
-    tenant_ports = missing & {"tenancy.database", "tenancy.operations"}
     return {
         "Capabilities": sorted(missing),
         "Packages": sorted(declaration["key"] for declaration in manifests),
-        "TenantPackages": sorted(declaration["key"] for declaration in manifests
-                                 if any(item["capability"] in tenant_ports
-                                        for item in declaration["requires"])),
     }
 
 
@@ -118,8 +114,9 @@ def generated(core, companions, work, cli, env):
     packages = {}
     manifests = {}
     core_manifest = json.loads((core / "providers/module.json").read_text())
-    for name, storage in (("invoices", "plain"), ("projects", "tenant")):
-        options = [] if storage == "plain" else ["--storage", storage]
+    # ADR-23 R64.1: the default is the tenant realm; --installation the only other shape.
+    for name, storage in (("invoices", "installation"), ("projects", "tenant")):
+        options = ["--installation"] if storage == "installation" else []
         run(cli, "new-package", name, *options, cwd=work, env=env)
         package = packages[storage] = work / name
         manifest = manifests[storage] = generated_manifest(package, name, storage, core_manifest["version"])
@@ -134,12 +131,12 @@ def generated(core, companions, work, cli, env):
               "standalone package selected a concrete provider")
         run(cli, "testbench", "test", ".", cwd=package, env=env)
 
-    plain, tenant = packages["plain"], packages["tenant"]
+    installation, tenant = packages["installation"], packages["tenant"]
     app = tenant / ".testbench/app"
-    run(cli, "testbench", "add", plain, cwd=tenant, env=env)
-    verify_standins(core, app, core_manifest, [manifests["plain"], manifests["tenant"]], env)
+    run(cli, "testbench", "add", installation, cwd=tenant, env=env)
+    verify_standins(core, app, core_manifest, [manifests["installation"], manifests["tenant"]], env)
     # Both real HTTP feature tests must boot the *same* mixed composition.
-    for package in (plain, tenant):
+    for package in (installation, tenant):
         run(cli, "testbench", "test", package, cwd=tenant, env=env)
     run(cli, "testbench", "add", companions["defender"], companions["tenancy"], cwd=tenant, env=env)
     check(not (app / ".gorazana-testbench-standins.json").exists(), "real providers left a fixture configuration")
@@ -147,8 +144,8 @@ def generated(core, companions, work, cli, env):
     check("core/testbench/standins" not in bootstrap, "real providers left the fixture active")
     for name in ("defender", "tenancy"):
         check("github.com/gorazana/" + name in bootstrap, f"{name} was not composed")
-    run(cli, "testbench", "test", plain, cwd=tenant, env=env)
-    print("Verified plain and tenant packages independently, both HTTP pages on one mixed bench, and complete real-provider replacement.")
+    run(cli, "testbench", "test", installation, cwd=tenant, env=env)
+    print("Verified installation and tenant packages independently, both HTTP pages on one mixed bench, and complete real-provider replacement.")
 
 
 def defender_signin(core, companions, work, cli, env):
@@ -166,29 +163,40 @@ def defender_signin(core, companions, work, cli, env):
     run("go", "run", ".", "artisan", "db:seed", cwd=app,
         env={**env, "AUTH_SEED_EMAIL": email, "AUTH_SEED_PASSWORD": password})
     # Read the real isolated generated database, rather than assuming a
-    # successful seed command installed or granted the permission.
+    # successful seed command installed or granted the permission. Without a
+    # tenancy provider the application serves no installation realm: the
+    # seeded account is the owner of core's one tenant, in defender's member
+    # tables, and nothing is written to the installation tables (ADR-23 R63.1).
     ungranted_email = "ungranted@example.test"
     with sqlite3.connect(app / "storage/database.sqlite") as db:
-        row = db.execute("SELECT id FROM permissions WHERE name = ? AND module = ?",
-                         ("core.home.view", "core")).fetchall()
-        check(len(row) == 1, "Core Home catalogue row missing or duplicated")
+        owners = db.execute("SELECT tenant_id, id FROM member_users WHERE email = ? AND status = 'active'",
+                            (email,)).fetchall()
+        check(len(owners) == 1, "seeded account is not one active account of the one tenant")
+        tenant, owner = owners[0]
+        installation_accounts = db.execute("SELECT count(*) FROM users WHERE email = ?", (email,)).fetchone()[0]
+        check(installation_accounts == 0, "seeding created an installation operator without a tenancy provider")
+        row = db.execute("SELECT id FROM member_permissions WHERE tenant_id = ? AND name = ? AND module = ?",
+                         (tenant, "core.home.view", "core")).fetchall()
+        check(len(row) == 1, "Core Home tenant catalogue row missing or duplicated")
         permission = row[0][0]
-        admin_grants = db.execute("""SELECT count(*) FROM permission_role pr
-            JOIN roles r ON r.id = pr.role_id
-            WHERE pr.permission_id = ? AND r.name = 'administrator'""", (permission,)).fetchone()[0]
-        seeded_grants = db.execute("""SELECT count(*) FROM permission_role pr
-            JOIN role_user ru ON ru.role_id = pr.role_id
-            JOIN users u ON u.id = ru.user_id
-            WHERE pr.permission_id = ? AND u.email = ?""", (permission, email)).fetchone()[0]
-        print(json.dumps({"homeCatalogueRows": len(row), "administratorRoleGrants": admin_grants,
+        owner_role_grants = db.execute("""SELECT count(*) FROM member_permission_role pr
+            JOIN member_roles r ON r.tenant_id = pr.tenant_id AND r.id = pr.role_id
+            WHERE pr.tenant_id = ? AND pr.permission_id = ? AND r.name = 'owner'""", (tenant, permission)).fetchone()[0]
+        seeded_grants = db.execute("""SELECT count(*) FROM member_permission_role pr
+            JOIN member_role_user ru ON ru.tenant_id = pr.tenant_id AND ru.role_id = pr.role_id
+            WHERE pr.tenant_id = ? AND pr.permission_id = ? AND ru.user_id = ?""", (tenant, permission, owner)).fetchone()[0]
+        print(json.dumps({"tenant": tenant, "homeCatalogueRows": len(row), "ownerRoleGrants": owner_role_grants,
                           "seededUserRoleGrants": seeded_grants}), flush=True)
-        check(admin_grants == seeded_grants == 1, "seeded administrator lacks the explicit Home role grant")
+        check(owner_role_grants == seeded_grants == 1, "seeded tenant owner lacks the explicit Home role grant")
         # The probe lives only in this generated test application. Give the
-        # second account valid credentials but no roles or direct grants.
-        db.execute("""INSERT INTO users(name,email,password,status,created_at,updated_at)
-            SELECT 'Ungranted', ?, password, 'active', created_at, updated_at
-            FROM users WHERE email = ?""", (ungranted_email, email))
-        check(db.execute("SELECT count(*) FROM users WHERE email = ?", (ungranted_email,)).fetchone()[0] == 1,
+        # second account of the same tenant valid credentials but no roles or
+        # direct grants.
+        db.execute("""INSERT INTO member_users(tenant_id,id,name,email,password,status,created_at,updated_at)
+            SELECT tenant_id, (SELECT max(id) + 1 FROM member_users WHERE tenant_id = ?), 'Ungranted', ?,
+                password, 'active', created_at, updated_at
+            FROM member_users WHERE tenant_id = ? AND id = ?""", (tenant, ungranted_email, tenant, owner))
+        check(db.execute("SELECT count(*) FROM member_users WHERE tenant_id = ? AND email = ?",
+                         (tenant, ungranted_email)).fetchone()[0] == 1,
               "could not create the ungranted test account")
     if env.get("TESTBENCH_CHROMIUM_EXECUTABLE"):
         browser = Path(env["TESTBENCH_CHROMIUM_EXECUTABLE"])

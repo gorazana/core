@@ -47,8 +47,8 @@ After `gorazana add defender tenancy`, run these extra steps after `db:seed`
 and whenever a package adds tenant tables or permissions:
 
 ```bash
-go run . artisan tenant:migrate --all
-go run . artisan tenant:permissions --all --grant-owner
+go run . artisan migrate:scoped
+go run . artisan tenant:permissions --all
 ```
 
 Create the first organisation with `go run . artisan tenant:create` (see the

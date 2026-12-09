@@ -16,13 +16,14 @@ import (
 
 	corecontracts "github.com/gorazana/core/contracts"
 	"github.com/gorazana/core/contracts/security"
+	"github.com/gorazana/core/contracts/tenancy"
 	"github.com/gorazana/core/kernel/errs"
 	"github.com/gorazana/core/module"
 	"github.com/gorazana/core/module/manifest"
 	gomodule "golang.org/x/mod/module"
 )
 
-//go:embed templates plain standalone
+//go:embed templates installation standalone
 var templates embed.FS
 
 // Data is the template input. Package is the generated module's Go import
@@ -30,7 +31,9 @@ var templates embed.FS
 // Group is set. Standalone packages have no installation placement.
 type Data struct {
 	Name, Title, ModulePath, CorePath, Group, Package string
-	Plain                                             bool
+	// Installation renders an installation-realm package (ADR-23 R64.1):
+	// InstallationOnly permissions and installation tables.
+	Installation bool
 }
 
 func validate(name string) error {
@@ -125,24 +128,17 @@ func Render(name, group, modulePath string) (map[string][]byte, error) {
 
 // RenderPackage renders a module as a standalone package whose own import
 // path is importPath (for example github.com/gorazana/defender): the
-// package repository root is the module root.
-func RenderPackage(name, importPath string) (map[string][]byte, error) {
-	return RenderPackageStorage(name, importPath, "tenant")
-}
-
-// RenderPackageStorage selects the standalone package storage contract.
-func RenderPackageStorage(name, importPath, storage string) (map[string][]byte, error) {
-	if storage != "plain" && storage != "tenant" {
-		return nil, errs.New(errs.Invalid, "core.module.scaffold_invalid", fmt.Sprintf("unknown storage mode %q: use plain or tenant", storage))
-	}
-	files, err := render(name, "", importPath, importPath, storage == "plain", true)
+// package repository root is the module root. The package serves the tenant
+// realm unless installation is set (ADR-23 R64.1).
+func RenderPackage(name, importPath string, installation bool) (map[string][]byte, error) {
+	files, err := render(name, "", importPath, importPath, installation, true)
 	if err != nil {
 		return nil, scaffoldFailure(errs.Wrap(err, errs.Internal, "core.module.scaffold_failed"), "render standalone package")
 	}
 	return files, nil
 }
 
-func render(name, group, modulePath, pkg string, plain, standalone bool) (map[string][]byte, error) {
+func render(name, group, modulePath, pkg string, installation, standalone bool) (map[string][]byte, error) {
 	if err := validate(name); err != nil {
 		return nil, scaffoldFailure(errs.Wrap(err, errs.Invalid, "core.module.scaffold_invalid"), "invalid module key")
 	}
@@ -164,9 +160,9 @@ func render(name, group, modulePath, pkg string, plain, standalone bool) (map[st
 			title += strings.ToUpper(part[:1]) + part[1:]
 		}
 	}
-	data := Data{Name: name, Title: title, ModulePath: modulePath, CorePath: manifest.CorePackage, Group: group, Package: pkg, Plain: plain}
+	data := Data{Name: name, Title: title, ModulePath: modulePath, CorePath: manifest.CorePackage, Group: group, Package: pkg, Installation: installation}
 	out := map[string][]byte{}
-	// Render shared/tenant templates first, then replace only the plain variants.
+	// Render shared/tenant templates first, then replace only the installation variants.
 	renderDir := func(root string) error {
 		return fs.WalkDir(templates, root, func(path string, entry fs.DirEntry, err error) error {
 			if err != nil {
@@ -175,14 +171,11 @@ func render(name, group, modulePath, pkg string, plain, standalone bool) (map[st
 			if entry.IsDir() {
 				return nil
 			}
-			if plain && (strings.HasPrefix(path, "templates/database/migrations/tenant/")) {
+			if installation && (strings.HasPrefix(path, "templates/database/migrations/tenant/")) {
 				return nil
 			}
-			if !plain && path == "templates/database/migrations/items.go.tmpl" {
-				return nil
-			}
-			if plain && root == "templates" {
-				if _, err := templates.ReadFile("plain/" + strings.TrimPrefix(path, "templates/")); err == nil {
+			if installation && root == "templates" {
+				if _, err := templates.ReadFile("installation/" + strings.TrimPrefix(path, "templates/")); err == nil {
 					return nil
 				}
 			}
@@ -212,8 +205,8 @@ func render(name, group, modulePath, pkg string, plain, standalone bool) (map[st
 		})
 	}
 	err := renderDir("templates")
-	if err == nil && plain {
-		err = renderDir("plain")
+	if err == nil && installation {
+		err = renderDir("installation")
 	}
 	if err == nil && standalone {
 		err = renderDir("standalone")
@@ -242,10 +235,10 @@ func renderManifest(data Data, files map[string][]byte, standalone bool) ([]byte
 	if standalone {
 		capabilities = append(capabilities, corecontracts.WorkspaceActorsBinding)
 	}
-	summary := "Application-owned items."
-	if !data.Plain {
+	summary := "Installation-owned items."
+	if !data.Installation {
 		summary = "Tenant-owned items."
-		capabilities = append(capabilities, corecontracts.TenantDatabaseProviderBinding, corecontracts.TenantOperationsBinding)
+		capabilities = append(capabilities, tenancy.StoresBinding, tenancy.TenantsBinding)
 	}
 	slices.Sort(capabilities)
 	m := manifest.Manifest{
@@ -256,7 +249,7 @@ func renderManifest(data Data, files map[string][]byte, standalone bool) ([]byte
 	for _, capability := range capabilities {
 		m.Requires = append(m.Requires, manifest.Requirement{Capability: capability, Range: "^1"})
 	}
-	if data.Plain {
+	if data.Installation {
 		m.Storage.Installation = []string{data.Name + "_items"}
 	} else {
 		m.Storage.Scoped = []string{data.Name + "_items"}

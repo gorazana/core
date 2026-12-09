@@ -1,6 +1,15 @@
 package archtest
 
-import "testing"
+import (
+	"go/parser"
+	"go/token"
+	"path/filepath"
+	"reflect"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+)
 
 func assertABFRule(t *testing.T, a *audit, rule string, want bool) {
 	t.Helper()
@@ -176,5 +185,113 @@ func TestR31CycleAttribution(t *testing.T) {
 		a.checkLayers()
 		assertABFRule(t, a, "A-6", true)
 		assertABFRule(t, a, "A-5", false)
+	})
+}
+
+func TestPortPeersAreApprovedOnlyByLayers(t *testing.T) {
+	files := map[string]string{"contracts/tenancy/tenants.go": "package tenancy\nimport _ \"github.com/gorazana/core/contracts/security\"\n"}
+	a := parseFixture(t, files, true)
+	a.layers.Peers = map[string][]string{}
+	a.checkLayers()
+	assertABFRule(t, a, "A-1", true)
+	assertABFRule(t, a, "A-3", true)
+	a.findings = nil
+	a.layers.Peers["contracts/tenancy"] = []string{"contracts/security"}
+	a.checkLayers()
+	assertABFRule(t, a, "A-1", false)
+	assertABFRule(t, a, "A-3", false)
+}
+
+// corePolicy reads core's own layers.yaml and allow.yaml.
+func corePolicy(t *testing.T) (*audit, string) {
+	t.Helper()
+	root, err := moduleRoot("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := &audit{root: root, modulePath: "github.com/gorazana/core", core: true}
+	if err := a.readPolicy(); err != nil {
+		t.Fatal(err)
+	}
+	return a, root
+}
+
+// ADR-23 R60.3: the L1 peers are exactly the two ruled pairs, and no other
+// pair is accepted even when layers.yaml lists it.
+func TestL1PeersAreTheRuledPairs(t *testing.T) {
+	a, _ := corePolicy(t)
+	got := map[string][]string{}
+	for source, destinations := range a.layers.Peers {
+		if a.layer(source) == 1 && len(destinations) > 0 {
+			got[source] = slices.Sorted(slices.Values(destinations))
+		}
+	}
+	if !reflect.DeepEqual(got, ruledL1Peers) {
+		t.Fatalf("layers.yaml L1 peers = %v; ADR-23 R60.3 rules exactly %v", got, ruledL1Peers)
+	}
+	for _, destinations := range ruledL1Peers {
+		for _, destination := range destinations {
+			if _, isSource := ruledL1Peers[destination]; isSource {
+				t.Fatalf("ruled L1 peer %s imports another L1 peer; an imported peer imports only L0", destination)
+			}
+		}
+	}
+	t.Run("an unruled pair listed in layers.yaml", func(t *testing.T) {
+		f := parseFixture(t, map[string]string{"contracts/units/directory.go": "package units\nimport _ \"github.com/gorazana/core/contracts/tenancy\"\n"}, true)
+		f.layers.Peers["contracts/units"] = []string{"contracts/security", "contracts/tenancy"}
+		f.checkLayers()
+		assertABFRule(t, f, "A-3", true)
+	})
+	t.Run("the imported peer imports another L1 package", func(t *testing.T) {
+		f := parseFixture(t, map[string]string{"contracts/security/request.go": "package security\nimport _ \"github.com/gorazana/core/contracts/units\"\n"}, true)
+		f.layers.Peers["contracts/units"] = []string{"contracts/security"}
+		f.checkLayers()
+		assertABFRule(t, f, "A-3", true)
+	})
+}
+
+// ADR-23 R60.5: database's two L3 peers stay leaves above L0.
+func TestDatabasePeersImportNothingElseAboveL0(t *testing.T) {
+	a, root := corePolicy(t)
+	if got := a.layers.Peers["database"]; !reflect.DeepEqual(got, []string{"requestcontext", "requestmemo"}) {
+		t.Fatalf("layers.yaml database peers = %v; want [requestcontext requestmemo]", got)
+	}
+	allowed := map[string]func(string) bool{
+		"requestcontext": func(name string) bool { return name == "github.com/goravel/framework/contracts/http" },
+		"requestmemo":    func(name string) bool { return abfPrefix(name, "github.com/gorazana/core/kernel") },
+	}
+	for pkg, ok := range allowed {
+		files, err := filepath.Glob(filepath.Join(root, pkg, "*.go"))
+		if err != nil || len(files) == 0 {
+			t.Fatalf("%s: no files (%v)", pkg, err)
+		}
+		for _, file := range files {
+			if strings.HasSuffix(file, "_test.go") {
+				continue
+			}
+			tree, err := parser.ParseFile(token.NewFileSet(), file, nil, parser.ImportsOnly)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, imp := range tree.Imports {
+				name, _ := strconv.Unquote(imp.Path.Value)
+				if !abfStandardImport(name) && !ok(name) {
+					t.Errorf("%s imports %s; ADR-23 R60.5 allows only the standard library and its listed dependency", filepath.Base(file), name)
+				}
+			}
+		}
+	}
+	// A production import is A-1; R31.5 attributes the cycle of a classified
+	// production import to A-1 alone, so the test import shows A-5.
+	t.Run("requestmemo importing database", func(t *testing.T) {
+		f := parseFixture(t, map[string]string{
+			"requestmemo/memo.go":      "package requestmemo\nimport _ \"github.com/gorazana/core/database\"\n",
+			"requestmemo/memo_test.go": "package requestmemo\nimport _ \"github.com/gorazana/core/database\"\n",
+			"database/scoped.go":       "package database\nimport _ \"github.com/gorazana/core/requestmemo\"\n",
+		}, true)
+		f.layers.Peers["database"] = []string{"requestcontext", "requestmemo"}
+		f.checkLayers()
+		assertABFRule(t, f, "A-1", true)
+		assertABFRule(t, f, "A-5", true)
 	})
 }

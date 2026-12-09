@@ -13,6 +13,8 @@ import (
 	mockschema "github.com/goravel/framework/mocks/database/schema"
 	"github.com/gorazana/core/contracts/security"
 	securityfake "github.com/gorazana/core/contracts/security/fake"
+	"github.com/gorazana/core/contracts/tenancy"
+	tenancyfake "github.com/gorazana/core/contracts/tenancy/fake"
 	"github.com/gorazana/core/kernel/errs"
 	"github.com/gorazana/core/module"
 	"gorm.io/gorm"
@@ -77,6 +79,8 @@ func TestModulesApplyResumeAndVersionAuthority(t *testing.T) {
 	if err := db.Exec("CREATE TABLE core_module_versions (module VARCHAR(32) PRIMARY KEY, version VARCHAR(64) NOT NULL, applied_at TIMESTAMP NOT NULL)").Error; err != nil {
 		t.Fatal(err)
 	}
+	// No tenant: modules:apply has no scoped store to migrate (ADR-23 R48).
+	app.Instance(tenancy.StoresBinding, tenancyfake.NewStores(tenancy.Store{Connection: "default"}))
 	var events []string
 	previous := foundation.App
 	foundation.App = app
@@ -108,8 +112,18 @@ func TestModulesApplyResumeAndVersionAuthority(t *testing.T) {
 			t.Fatalf("tenant-only catalogue: %v", installation)
 		}
 	}
-	if len(store.Catalogue(1)) != 0 {
-		t.Fatalf("installation apply reached a tenant catalogue: %v", store.Catalogue(1))
+	// ADR-23 R42 step 2: every tenant's catalogue is synced too. fakes.App
+	// binds core's default tenancy shape (one tenant, id 1), as an
+	// application with defender alone runs: tenant 1's owner must find the
+	// tenant catalogue populated after modules:apply.
+	tenant := store.Catalogue(1)
+	for _, owner := range []string{"core", "first", "broken", "last"} {
+		if tenant[owner+".tenant.view"] == "" {
+			t.Fatalf("tenant 1 catalogue %s: %v", owner, tenant)
+		}
+		if _, installationOnly := tenant[owner+".rows.view"]; installationOnly {
+			t.Fatalf("installation-only name in tenant 1: %v", tenant)
+		}
 	}
 	writes := store.Writes()
 
@@ -207,11 +221,16 @@ func TestModulesApplyBareSkipsOnlyMissingCatalogue(t *testing.T) {
 	if err := db.Exec("CREATE TABLE core_module_versions (module VARCHAR(32) PRIMARY KEY, version VARCHAR(64) NOT NULL, applied_at TIMESTAMP NOT NULL)").Error; err != nil {
 		t.Fatal(err)
 	}
+	app.Instance(binding.Schema, storeSchema{stores: map[string]*gorm.DB{"default": db}})
 	lifecycleRegistry(t, app, lifecycleDescriptor("core", "0.9.0"))
 	cmd := &ModulesApply{App: app}
 	ctx := &demoCommandContext{ctx: t.Context()}
 	if err := cmd.Handle(ctx); err != nil {
 		t.Fatal(err)
+	}
+	var recorded int64
+	if err := db.Raw("SELECT COUNT(*) FROM sqlite_master WHERE name = 'core_scoped_migrations'").Scan(&recorded).Error; err != nil || recorded != 1 {
+		t.Fatalf("modules:apply did not migrate the scoped store: %d, %v", recorded, err)
 	}
 	if !reflect.DeepEqual(lifecycleRows(t, db), map[string]string{"core": "0.9.0"}) {
 		t.Fatalf("bare records: %v", lifecycleRows(t, db))

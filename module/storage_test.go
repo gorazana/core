@@ -110,3 +110,35 @@ func assertStorageDuplicate(t *testing.T, err error, table, modules string) {
 		t.Fatalf("ownership fields = %#v, want %#v", typed.Fields, wantFields)
 	}
 }
+
+// ADR-23 R61.2: core_scoped_migrations is store metadata; no manifest, core's
+// included, may list it in either storage list.
+func TestCheckManifestsRefusesTheReservedScopedMigrationsTable(t *testing.T) {
+	const code = "core.manifest.reserved_table"
+	for _, scope := range []string{"scoped", "installation"} {
+		for _, owner := range []string{"alpha", "core"} {
+			t.Run(scope+"/"+owner, func(t *testing.T) {
+				core := checkedCore(CoreVersion)
+				metadata := []manifest.Manifest{core}
+				if owner == "core" {
+					if scope == "scoped" {
+						core.Storage.Scoped = []string{"core_scoped_migrations"}
+					} else {
+						core.Storage.Installation = []string{"core_scoped_migrations"}
+					}
+					metadata = []manifest.Manifest{core}
+				} else {
+					metadata = append(metadata, checkedManifest(t, "alpha", `,"storage":{"`+scope+`":["core_scoped_migrations"]}`))
+				}
+				err := CheckManifests(metadata, nil)
+				var typed *errs.Error
+				if !errors.As(err, &typed) || typed.Code != code || typed.Kind != errs.Invalid {
+					t.Fatalf("CheckManifests = %v; want Invalid %s", err, code)
+				}
+				if want := map[string]string{"table": "core_scoped_migrations", "module": owner}; !reflect.DeepEqual(typed.Params, want) {
+					t.Fatalf("params = %#v; want %#v", typed.Params, want)
+				}
+			})
+		}
+	}
+}

@@ -26,7 +26,6 @@ func Seeder() github.com/goravel/framework/contracts/database/seeder.Facade
 func Session() github.com/goravel/framework/contracts/session.Manager
 func Storage() github.com/goravel/framework/contracts/filesystem.Storage
 func Subjects() (github.com/gorazana/core/kernel/subject.Registry, error)
-func TenantDB(context.Context) (github.com/gorazana/core/database.TenantDB, error)
 func Testing() github.com/goravel/framework/contracts/testing.Testing
 func Validation() github.com/goravel/framework/contracts/validation.Validation
 func View() github.com/goravel/framework/contracts/view.View

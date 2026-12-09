@@ -10,6 +10,8 @@ packages:
   contracts/tenancy/fake: -3
   contracts/security/contracttest: -3
   contracts/security/fake: -3
+  contracts/units/contracttest: -3
+  contracts/units/fake: -3
   module: 2
   subjects: 3
   database: 3
@@ -60,17 +62,24 @@ packages:
 # in the baseline until their owning step removes them.
 peers:
   kernel/scope: [kernel/errs]
+  # ADR-23 R45, R55: the tenant and unit ports read security.Request.
+  contracts/tenancy: [contracts/security]
+  contracts/units: [contracts/security]
   kernel/extension: []
   kernel/subject: [kernel/errs, kernel/scope, kernel/extension]
   blocks/fields: [blocks/rules]
   module: [module/manifest]
   console/moduletools/catalogue: [module, module/manifest]
+  # ADR-23 R47: Scoped detaches the request context and memoises the store per request.
+  database: [requestcontext, requestmemo]
   database/inspection: [database]   # shared synchronised profile reader; never the reverse (ADR-22 R31.4)
   console: [console/moduletools/purge, http/pipeline]
   uihttp: [http/pipeline]
   # until step 20 (workspace is deleted):
   providers: [workspace/providers]
-  workspace/database/migrations/tenant: [database]
+  # ADR-23 R60.4: core's private account-key detach for its two workspace migrations.
+  workspace/database/migrations: [workspace/internal/accountkeys]
+  workspace/database/migrations/tenant: [database, workspace/internal/accountkeys]
   workspace/http/controllers: [http, http/pipeline]
 top_level:
   - .github

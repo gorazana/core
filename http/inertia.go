@@ -450,7 +450,7 @@ func Page(ctx contractshttp.Context, component string, props any, frame *Frame, 
 	if includeHost {
 		// The signed-in tenant shell and declared branded public pages share
 		// the host's profile; landlord and unrelated public pages skip it.
-		if host := CurrentHostTenant(ctx); host != nil {
+		if host := hostTenant(ctx); host != nil {
 			merged["host_tenant"] = host
 		}
 	}

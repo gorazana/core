@@ -29,7 +29,10 @@ type StorePurges interface {
 	Inspect(ctx context.Context, p StorePurge, each func(scoped context.Context, tenant scope.TenantID) error) (StorePurgeReport, error)
 	// Purge holds each tenant's exclusive operation lock, invokes each, then
 	// deletes that tenant's rows in child-before-parent order. It drops empty
-	// module tables and their migration records only in unprotected stores.
+	// module tables and their migration records only in unprotected stores:
+	// once the tables are found empty it forgets the signatures with
+	// database.ForgetScoped, then drops the tables; it never writes
+	// core_scoped_migrations itself (ADR-23 R61.3).
 	// A blocked or failed tenant keeps its rows and protects its stores from
 	// dropping; other tenants continue so an interrupted purge can be retried.
 	Purge(ctx context.Context, p StorePurge, each func(scoped context.Context, tenant scope.TenantID) error) (StorePurgeReport, error)

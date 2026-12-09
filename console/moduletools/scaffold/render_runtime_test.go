@@ -14,14 +14,14 @@ import (
 )
 
 func TestRenderedMigrationsPreserveExecutableSchema(t *testing.T) {
-	for _, storage := range []string{"plain", "tenant"} {
-		t.Run(storage, func(t *testing.T) {
-			files, err := RenderPackageStorage("inventory", "example.test/inventory", storage)
+	for _, installation := range []bool{false, true} {
+		t.Run(map[bool]string{false: "tenant", true: "installation"}[installation], func(t *testing.T) {
+			files, err := RenderPackage("inventory", "example.test/inventory", installation)
 			if err != nil {
 				t.Fatal(err)
 			}
-			path, name, body := "database/migrations/items.go", "migrations", plainMigrationAcceptance
-			if storage == "tenant" {
+			path, name, body := "database/migrations/items.go", "migrations", installationMigrationAcceptance
+			if !installation {
 				path, name, body = "database/migrations/tenant/items.go", "tenant", scopedMigrationAcceptance
 			}
 			dir := t.TempDir()
@@ -34,8 +34,8 @@ func TestRenderedMigrationsPreserveExecutableSchema(t *testing.T) {
 	}
 }
 
-func TestRenderedPlainPackageCompilesAndRegistersTypedContributions(t *testing.T) {
-	files, err := RenderPackageStorage("inventory", "example.test/inventory", "plain")
+func TestRenderedInstallationPackageCompilesAndRegistersTypedContributions(t *testing.T) {
+	files, err := RenderPackage("inventory", "example.test/inventory", true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -73,7 +73,7 @@ func TestRenderedPlainPackageCompilesAndRegistersTypedContributions(t *testing.T
 		t.Fatal(err)
 	}
 	writeRenderedTestFile(t, dir, "go.sum", raw)
-	writeRenderedTestFile(t, dir, "descriptor_acceptance_test.go", []byte(plainDescriptorAcceptance))
+	writeRenderedTestFile(t, dir, "descriptor_acceptance_test.go", []byte(installationDescriptorAcceptance))
 	runRenderedGo(t, dir, "test", "-count=1", "./...")
 }
 
@@ -160,7 +160,7 @@ func TestGeneratedScopedMigration(t *testing.T) {
 }
 `
 
-const plainMigrationAcceptance = `
+const installationMigrationAcceptance = `
 import "github.com/goravel/framework/contracts/foundation"
 type migrationApp struct { foundation.Application; store schema.Schema; reads int }
 func (a *migrationApp) MakeSchema() schema.Schema {a.reads++;return a.store}
@@ -180,7 +180,7 @@ func TestGeneratedInstallationMigration(t *testing.T) {
 }
 `
 
-const plainDescriptorAcceptance = `package inventorymodule
+const installationDescriptorAcceptance = `package inventorymodule
 import (
  "bytes"
  "errors"

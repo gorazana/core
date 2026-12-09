@@ -73,7 +73,7 @@ func (*StarterInit) Extend() command.Extend {
 		option("organisation-mode", "single or multi (default multi)"),
 		option("organisation-name", "name of the default organisation (single mode)"),
 		option("organisation-domain", "exact default organisation host (single mode)"),
-		option("organisation-owner-email", "first owner email (single mode)"),
+		option("organisation-operator-email", "email of the first administrator, the installation operator (single mode)"),
 		option("profile", "industry profile that preselects modules, labels and content packs (module:list --profile <name>)"),
 		option("variant", "variant of the profile (its default otherwise)"),
 		option("modules", "modules to tick (x or +x) or untick (-x) after the default and the profile, e.g. health,tasks,-cms"),
@@ -152,10 +152,12 @@ func (c *StarterInit) fromOptions(ctx console.Context) error {
 		mode = "multi"
 	}
 	var single []setup.EnvValue
+	var tenantName, operatorEmail string
 	if mode == "single" {
-		name, host, owner := ctx.Option("organisation-name"), ctx.Option("organisation-domain"), ctx.Option("organisation-owner-email")
-		if name == "" || host == "" || owner == "" {
-			return errors.New("single mode requires --organisation-name, --organisation-domain and --organisation-owner-email")
+		name, host, operator := ctx.Option("organisation-name"), ctx.Option("organisation-domain"), ctx.Option("organisation-operator-email")
+		tenantName, operatorEmail = name, operator
+		if name == "" || host == "" || operator == "" {
+			return errors.New("single mode requires --organisation-name, --organisation-domain and --organisation-operator-email")
 		}
 		if err := setup.ValidName(name); err != nil {
 			return err
@@ -163,10 +165,13 @@ func (c *StarterInit) fromOptions(ctx console.Context) error {
 		if err := setup.ValidHost(host); err != nil {
 			return err
 		}
-		if err := setup.ValidEmail(owner); err != nil {
+		if err := setup.ValidEmail(operator); err != nil {
 			return err
 		}
-		single = []setup.EnvValue{{Key: "TENANT_ORGANISATION_MODE", Value: "single"}, {Key: "TENANT_DEFAULT_NAME", Value: name}, {Key: "TENANT_DEFAULT_HOST", Value: strings.ToLower(host)}, {Key: "TENANT_DEFAULT_OWNER_EMAIL", Value: owner}, {Key: "AUTH_SEED_EMAIL", Value: owner}}
+		// The operator is the first administrator (AUTH_SEED_*), an
+		// installation account; the tenant owner is invited from the
+		// tenant's People tab (ADR-23 R64.3 §1).
+		single = []setup.EnvValue{{Key: "TENANT_ORGANISATION_MODE", Value: "single"}, {Key: "TENANT_DEFAULT_NAME", Value: name}, {Key: "TENANT_DEFAULT_HOST", Value: strings.ToLower(host)}, {Key: "AUTH_SEED_EMAIL", Value: operator}}
 	}
 	keep := ctx.OptionBool("keep-starter-files")
 	var host setup.Host = setup.System{Root: c.root()}
@@ -189,7 +194,7 @@ func (c *StarterInit) fromOptions(ctx console.Context) error {
 			return err
 		}
 		// Reject a missing installation credential before any rename or migration.
-		if v["TENANT_DEFAULT_OWNER_EMAIL"] == "" && v["AUTH_SEED_PASSWORD"] == "" {
+		if v["TENANT_DEFAULT_NAME"] == "" && v["AUTH_SEED_PASSWORD"] == "" {
 			//lint:ignore ST1005 Preserve the established CLI diagnostic text for missing installation credentials.
 			return errors.New("Configure AUTH_SEED_PASSWORD before installing one organisation")
 		}
@@ -221,7 +226,7 @@ func (c *StarterInit) fromOptions(ctx console.Context) error {
 		}
 		// A completed install has already cleared its seed credentials. Do not
 		// reintroduce only the email on a retry without a password.
-		if facts.Values["TENANT_DEFAULT_OWNER_EMAIL"] != "" && facts.Values["AUTH_SEED_PASSWORD"] == "" {
+		if facts.Values["TENANT_DEFAULT_NAME"] != "" && facts.Values["AUTH_SEED_PASSWORD"] == "" {
 			single = single[:len(single)-1]
 		}
 	}
@@ -376,7 +381,7 @@ func (c *StarterInit) fromOptions(ctx console.Context) error {
 		if err := host.WriteEnv(ctx, single); err != nil {
 			return err
 		}
-		for _, args := range [][]string{{"migrate"}, {"modules:apply"}, {"db:seed"}, {"tenant:migrate", "--all"}, {"tenant:create", "--name=" + ctx.Option("organisation-name"), "--slug=" + setup.Slugify(ctx.Option("organisation-name")), "--domain=" + strings.ToLower(ctx.Option("organisation-domain")), "--owner-email=" + ctx.Option("organisation-owner-email")}} {
+		for _, args := range [][]string{{"migrate"}, {"modules:apply"}, {"db:seed"}, {"migrate:scoped"}, {"tenant:create", "--name=" + ctx.Option("organisation-name"), "--slug=" + setup.Slugify(ctx.Option("organisation-name")), "--domain=" + strings.ToLower(ctx.Option("organisation-domain")), "--operator-email=" + ctx.Option("organisation-operator-email")}} {
 			command := setup.Command{Artisan: true, Args: args, Rebuild: true}
 			if err := host.Run(ctx, command); err != nil {
 				return fmt.Errorf("%s: %w", command.String(), err)
@@ -396,6 +401,9 @@ func (c *StarterInit) fromOptions(ctx console.Context) error {
 		}
 	}
 	ctx.Info("Next steps:")
+	if mode == "single" {
+		ctx.Line("  - " + setup.Text("app.owner.next", tenantName, operatorEmail))
+	}
 	for _, step := range setup.NextSteps() {
 		ctx.Line("  - " + step)
 	}

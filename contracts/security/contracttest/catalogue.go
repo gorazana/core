@@ -2,7 +2,9 @@ package contracttest
 
 import (
 	"context"
+	"errors"
 	"maps"
+	"slices"
 	"testing"
 
 	"github.com/gorazana/core/contracts/security"
@@ -24,6 +26,10 @@ type CatalogueFixture interface {
 	Foreign(t *testing.T, tenant scope.TenantID, name, owner string)
 	// Writes counts the provider's storage changes so far.
 	Writes(t *testing.T) int
+	// Declare makes names declared by an installed module of the provider's
+	// application (ADR-23 R63.2). The suite calls it first on a fresh
+	// fixture, before any other method.
+	Declare(t *testing.T, names ...string)
 }
 
 const (
@@ -122,6 +128,35 @@ func Catalogue(t *testing.T, newFixture func(t *testing.T) CatalogueFixture) {
 		}
 		if names := f.Names(t, TenantA); len(names) != 1 || names[View] == "" || f.Grants(t, TenantA, View) != 1 {
 			t.Fatalf("kept permission or grant removed: %v", names)
+		}
+	})
+	t.Run("prune never removes a declared permission", func(t *testing.T) {
+		f := newFixture(t)
+		f.Declare(t, View)
+		for _, tenant := range []scope.TenantID{0, TenantA} {
+			ctx := scope.WithTenant(t.Context(), tenant)
+			mustSync(t, f, ctx, declared())
+			f.Grant(t, tenant, View)
+			f.Grant(t, tenant, Edit)
+			before := f.Writes(t)
+			for _, apply := range []bool{false, true} {
+				_, err := f.Catalogue().Prune(ctx, suiteModule, nil, apply)
+				wantKind(t, err, errs.Conflict)
+				var e *errs.Error
+				if !errors.As(err, &e) || !slices.ContainsFunc(e.Fields, func(field errs.Field) bool { return field.Path == "permission" && field.Message == View }) {
+					t.Fatalf("realm %d: Prune(apply=%v) = %v; want the field permission naming %s", tenant, apply, err, View)
+				}
+			}
+			if f.Writes(t) != before || len(f.Names(t, tenant)) != 2 || f.Grants(t, tenant, View) != 1 || f.Grants(t, tenant, Edit) != 1 {
+				t.Fatalf("realm %d: a refused Prune wrote: %v", tenant, f.Names(t, tenant))
+			}
+			done, err := f.Catalogue().Prune(ctx, suiteModule, []string{View}, true)
+			if err != nil || done != (security.Pruned{Permissions: 1, Grants: 1}) {
+				t.Fatalf("realm %d: Prune keeping the declared name = %+v, %v", tenant, done, err)
+			}
+			if names := f.Names(t, tenant); len(names) != 1 || names[View] == "" || f.Grants(t, tenant, View) != 1 {
+				t.Fatalf("realm %d: the declared permission or its grant went: %v", tenant, names)
+			}
 		}
 	})
 	t.Run("a permission outside the realm in scope is invalid", func(t *testing.T) {

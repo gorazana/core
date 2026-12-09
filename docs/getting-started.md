@@ -23,13 +23,13 @@ Open **http://127.0.0.1:3000/**. The bare homepage shows that the host boots bef
 
 ```bash
 cd "$WORK"
-gorazana new-package invoices --group finance --org "$ORG"
+gorazana new-package invoices --org "$ORG"
 cd invoices
 go mod tidy
 go test ./...
 ```
 
-Open `go.mod` and check the module path is `github.com/<your-owner>/invoices`. Open `module.json`: the key is `invoices`, the group is `finance`, and the package declares its compatible core range, permissions and service bindings. `--storage plain` is the default, so its migration creates the ordinary `invoices_items` table. Plain storage still checks identity and permissions on reads and writes.
+Open `go.mod` and check the module path is `github.com/<your-owner>/invoices`. Open `module.json`: the key is `invoices`, and the package declares its compatible core range, permissions and service bindings. The package serves the tenant realm, the default: its permissions are `TenantOnly`, its scoped migration creates the `invoices_items` table in each organisation's store, and its repository reads and writes through `database.Scoped`, so every query is limited to the organisation in scope. It works unchanged with core alone, with an identity provider alone, and with a tenancy provider; on an installation host its page answers 404.
 
 Trace one request through `routes/web.go`, the HTTP controller, `usecases/items.go` and `database/repositories/items.go`. The list use case requires `invoices.items.view`; saving requires `invoices.items.edit`. Change the domain and use-case tests when replacing the sample item fields with your invoice rules. Ordinary `go test ./...` skips directories starting with an underscore, including the app-dependent feature tests.
 
@@ -103,19 +103,19 @@ gorazana serve -v
 
 Visit **http://127.0.0.1:3000/login**, sign in, and open **/invoices**. If your account lacks access, grant its role `invoices.items.view` using the installed identity provider. Declarative package permissions make grants available to the host; installing a package does not grant them to every user. The completed app uses the tagged package from Go modules and its own SQLite database. The bench account and its data are separate.
 
-## Try the tenant variant
+## Try the installation variant
 
-To build a different package whose records belong to an organisation, stop the app and run the following from the same workspace. The package's repository uses the scoped tenant database. The standalone bench supplies one fixed organisation for the missing tenant contracts; a real app selects a tenant provider and a compatible identity provider.
+A platform-level package, such as an operator console, serves the installation realm instead. Stop the app and run the following from the same workspace. Its permissions are `InstallationOnly` and its rows live in installation tables (`database.Installation`). It serves only applications whose tenancy provider gives them an installation host; with core alone or an identity provider alone its page answers 404 on every host, which is safe.
 
 ```bash
 cd "$WORK"
-gorazana new-package projects --group operations --org "$ORG" --storage tenant
-cd projects
+gorazana new-package console --org "$ORG" --installation
+cd console
 gorazana testbench init --version v0.6.0
 gorazana testbench add .
 gorazana testbench test .
 ```
 
-To exercise real providers on the bench, add their local checkouts alongside the package in one call. For example, from `projects/` with sibling Defender and Tenancy repositories, run `gorazana testbench add ../defender ../tenancy .`. The bench reports which contracts are now provided by real packages.
+To exercise real providers on the bench, add their local checkouts alongside the package in one call. For example, from `invoices/` with sibling Defender and Tenancy repositories, run `gorazana testbench add ../defender ../tenancy .`. The bench reports which contracts are now provided by real packages.
 
 For future maintenance, start an app update with `gorazana upgrade --to <released-version> --dry-run`. A core-major migration in a package uses `gorazana upgrade-package --to v2` once the target major exists. [Upgrade behavior and release policy](../README.md#upgrade-an-app)

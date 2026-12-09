@@ -1,4 +1,8 @@
 package github.com/gorazana/core/contracts/security/fake
+const InviteLifetime time.Duration = 604800000000000
+const IssueLimit untyped int = 3
+const IssueWindow time.Duration = 900000000000
+const ResetLifetime time.Duration = 86400000000000
 const SessionKey untyped string = "fake.session"
 field Request.Cookies map[string]string
 field Request.Headers map[string]string
@@ -17,7 +21,9 @@ func NewPermissions(*github.com/gorazana/core/contracts/security/fake.Store) *gi
 func NewStore() *github.com/gorazana/core/contracts/security/fake.Store
 method *Accounts.ByEmail(context.Context, string) (github.com/gorazana/core/contracts/security.Account, bool, error)
 method *Accounts.Find(context.Context, ...github.com/gorazana/core/kernel/scope.ActorID) (map[github.com/gorazana/core/kernel/scope.ActorID]github.com/gorazana/core/contracts/security.Account, error)
-method *Accounts.Invite(context.Context, github.com/gorazana/core/contracts/security.Invitation) (github.com/gorazana/core/kernel/scope.ActorID, error)
+method *Accounts.Invite(context.Context, github.com/gorazana/core/contracts/security.Invitation) (github.com/gorazana/core/contracts/security.Link, error)
+method *Accounts.Link(context.Context, github.com/gorazana/core/contracts/security.LinkRequest) (github.com/gorazana/core/contracts/security.Link, error)
+method *Accounts.Pending(context.Context, github.com/gorazana/core/contracts/security.LinkPurpose) ([]github.com/gorazana/core/contracts/security.PendingLink, error)
 method *Catalogue.Prune(context.Context, string, []string, bool) (github.com/gorazana/core/contracts/security.Pruned, error)
 method *Catalogue.Sync(context.Context, string, []github.com/gorazana/core/contracts/security.Permission) (int, error)
 method *Identity.Authenticate(context.Context, github.com/gorazana/core/contracts/security.Request) (github.com/gorazana/core/kernel/scope.Actor, error)
@@ -33,6 +39,7 @@ method *Store.Account(github.com/gorazana/core/kernel/scope.TenantID, string, st
 method *Store.Catalogue(github.com/gorazana/core/kernel/scope.TenantID) map[string]string
 method *Store.Claim(github.com/gorazana/core/kernel/scope.TenantID, string, string, string)
 method *Store.Deactivate(github.com/gorazana/core/kernel/scope.TenantID, github.com/gorazana/core/kernel/scope.ActorID)
+method *Store.Declare(...string)
 method *Store.DisableInvitations()
 method *Store.Fail(error)
 method *Store.Grant(github.com/gorazana/core/kernel/scope.TenantID, github.com/gorazana/core/kernel/scope.ActorID, ...string)
@@ -41,6 +48,8 @@ method *Store.Grants(github.com/gorazana/core/kernel/scope.TenantID, string) int
 method *Store.Nest(string, string)
 method *Store.Place(github.com/gorazana/core/kernel/subject.Ref, string)
 method *Store.Put(github.com/gorazana/core/kernel/scope.TenantID, github.com/gorazana/core/contracts/security.Account)
+method *Store.Redeem(github.com/gorazana/core/kernel/scope.TenantID, string, string) error
+method *Store.SetMailReady(bool)
 method *Store.SignIn(github.com/gorazana/core/kernel/scope.TenantID, github.com/gorazana/core/kernel/scope.ActorID) *github.com/gorazana/core/contracts/security/fake.Request
 method *Store.Writes() int
 type Accounts struct

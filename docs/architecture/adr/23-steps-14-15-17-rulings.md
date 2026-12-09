@@ -31,6 +31,9 @@ Lanes: **core** (core repository, all `contracts/*`, `authz`, `database`, `http`
 | R57 | Facades: one place per owner, Goravel paths, no `app/` folder in the generated application | 21 | core, tooling |
 | R58 | API console: core's built-in developer page; the no-kit behaviour (amends R56) | 18 | core, tooling, defender, tenancy |
 | R59 | Step-14 clarifications from #179: C-2 view accessors, invitations, no-subject `Allows`, test sign-in, `config/core.go`, browser sign-in; R59.7 defender questions (invited accounts, support actor, System actor, invite availability); R59.8 tenancy questions (optional security requirements, System-created seed tenant, realm in `authz`, no actor substitution in read sources); R59.9 personal state only for `User` actors, none for support sessions; R59.10 core puts System in every Artisan command's context, modules never construct System | 14 | core, tooling, defender, tenancy |
+| R60 | Step-15 clarifications from #185: `Single(ctx)`, `Stores.Locate`, closed L1 peers, `DetachAccountForeignKeys`, `database` peers, tenant logo, store check, `migrate:scoped` without `Enter`, `WorkspaceTenants`, bench `TenantPackages`, `TENANT_*` files | 15 | core, tooling, tenancy, native, ui-react |
+| R62 | Owner invitation at tenant creation (host required, one create use case, invite under the tenant lock) and admin account recovery by one-time links (`Accounts.Pending`/`Link`, no generated or displayed passwords, one reset mechanism for self-service and admins, audit without secrets); deletes temporary passwords and forced password change | 14, 15 | core, defender, tenancy |
+| R63 | Installation realm without tenancy (defender-only accounts live in the one tenant; first administrator is its owner; `module.Registry.ProviderOf`) and prune refusals (`Catalogue.Prune` never removes a declared permission, `Conflict` `<key>.catalogue.declared`; `module:purge` prunes the core default's tenant catalogue) | 14, 15 | core, defender |
 
 ---
 
@@ -163,19 +166,19 @@ Contract suites (`contracts/security/contracttest`), each a required test in def
 
 1. correlation, body limits, security headers, artifact protection (unchanged);
 2. module `BeforeSession` middleware;
-3. **`core.tenant`** (step 15): `id, err := Tenants.Resolve(ctx, req)`; `id == 0` → installation request, continue; otherwise `scoped, release, err := Tenants.Enter(ctx, id)`, set the request context to `scoped`, `defer release()` until the response is written;
+3. **`core.tenant`** (step 15): `scoped, release, err := Tenants.EnterHost(ctx, req)` (R61.1; resolving and entering are one call), set the request context to `scoped`, `defer release()` until the response is written; `scope.From(scoped).Tenant == 0` → installation request;
 4. session start, session-unavailable, CSRF (unchanged);
 5. **`core.identity`** (step 14): when `security.identity` is bound, `Authenticate(ctx, req)` once; success sets `Scope.Actor`; `Unauthenticated` leaves `Actor{}`; `Unavailable` marks the request (today's `Unavailable(ctx)`) so protected routes answer 503; open mode (R41) sets `Actor{Kind: System}` instead;
 6. **`core.unit`** (step 15): when `units.directory` is bound and the actor is not anonymous, `Scope.Unit = Directory.Resolve(ctx, req)`; error → `Unit = ""` and the error is logged;
 7. `core.request_scope` keeps only locale and time zone; the rest of the pipeline is unchanged.
 
-Error mapping of stage 3, by kind (replaces tenancy's `Domains` middleware and `ResolutionFailure`): `NotFound` → 404; `Forbidden` → 403; `Unavailable` and `Timeout` → 503 with `Retry-After: 5` (`corehttp.RetryAfterSeconds`); any other → 503. Client abort → 503, nothing logged (today's `Aborted`). An invalid `Host` → 400. Tenancy records refusals itself inside `Resolve`/`Enter` (today it records only `Forbidden`, as `auditable` says; that stays).
+Error mapping of stage 3, by kind (replaces tenancy's `Domains` middleware and `ResolutionFailure`): `NotFound` → 404; `Forbidden` → 403; `Unavailable` and `Timeout` → 503 with `Retry-After: 5` (`corehttp.RetryAfterSeconds`); any other → 503. Client abort → 503, nothing logged (today's `Aborted`). An invalid `Host` → 400. Tenancy records refusals itself inside `EnterHost`/`Enter` (today it records only `Forbidden`, as `auditable` says; that stays).
 
 - `http.UserID`, `http.LandlordUserID`, `currentIdentity`, `resolveIdentity`, `CurrentHostTenant` and the `TenantIdentities` reader are deleted. Readers use `scope.From(ctx).Actor`; "installation request only" is `scope.From(ctx).Tenant == 0`.
 - `http/bearer.go` keeps setting `Kind: Service` for bearer requests until step 21 moves it.
 - Tenancy's `http/middleware/domains.go` (`Domains`, `DomainsFor`) is deleted; its `single.go` management guard stays in tenancy.
 
-Tests (core, `http/pipeline` with fakes): installation host → `Tenant 0`, `Enter` not called; tenant host → `Enter` called once, `release` called once after the handler, also when the handler panics; each error kind → its status and `Retry-After`; identity error `Unavailable` → protected route 503, no session cleared; tenant-B session cookie on tenant-A host → anonymous; `Unit` set only with a bound directory and a signed-in actor. Tenancy keeps its host-resolution assertions, expressed through `Resolve`/`Enter` on its `contracttest` fixture.
+Tests (core, `http/pipeline` with fakes): installation host → `Tenant 0`; tenant host → `EnterHost` called once (R61.1), `release` called once after the handler, also when the handler panics; each error kind → its status and `Retry-After`; identity error `Unavailable` → protected route 503, no session cleared; tenant-B session cookie on tenant-A host → anonymous; `Unit` set only with a bound directory and a signed-in actor. Tenancy keeps its host-resolution assertions, expressed through `EnterHost`/`Enter` on its `contracttest` fixture.
 
 ## R41 — `authz` final shape, Gate abilities, open mode (step 14)
 
@@ -238,7 +241,7 @@ The realm is the tenant in scope: `security.accounts` in installation scope serv
 | `TenantAccounts.ResetOwnerPassword`, `Owner` | removed from the port. Owner recovery is defender's own password-reset flow; tenancy's tenant page no longer shows or resets the owner password (Breaking entry) |
 | `MemberAccounts`, `AccountPersonLinks`, `ExternalIdentities`, `SignInOptions`, `PermissionDirectory`, `APIPermissionCatalogue`, auto accounts | defender's own `contracts` package (R49) |
 
-**Owner semantics.** `Owner: true` gives the account the provider's owner standing **in the tenant in scope**: it holds every permission of that tenant's catalogue now and every permission `Sync` adds later. It is never valid in installation scope (`errs.Invalid`); the first installation operator is created by defender's own command. This replaces `grantOwner` of the old tenant permission installer.
+**Owner semantics.** `Owner: true` gives the account the provider's owner standing **in the tenant in scope**: it holds every permission of that tenant's catalogue now and every permission `Sync` adds later. It is never valid in installation scope (`errs.Invalid`); defender's own command creates the first administrator: an installation operator when the application serves an installation realm, otherwise the owner of the one tenant (R63.1). This replaces `grantOwner` of the old tenant permission installer.
 
 Tests: defender runs the `Accounts` suite. Tenancy: creating a tenant invites the owner with `Owner: true` in the new tenant's entered scope; `Unsupported` → the tenant is created and the response says no invitation was sent; `Conflict` → the tenant is still created and the existing account is not changed (today's `ErrTenantOwnerExists` behaviour).
 
@@ -264,7 +267,8 @@ type Store struct {
 }
 
 type Stores interface {
-	Store(ctx context.Context, id scope.TenantID) (Store, error)
+	Locate(ctx context.Context, id scope.TenantID) (Store, error) // R60.2, R60.8
+	After(ctx context.Context, after scope.TenantID, limit int) ([]scope.TenantID, error) // R61.5: archived included
 }
 
 type Tenant struct {
@@ -274,10 +278,10 @@ type Tenant struct {
 }
 
 type Tenants interface {
-	Single() (scope.TenantID, bool)
+	Single(ctx context.Context) (id scope.TenantID, single bool, err error) // R60.1
 	Find(ctx context.Context, ids ...scope.TenantID) (map[scope.TenantID]Tenant, error)
-	After(ctx context.Context, after scope.TenantID, limit int) ([]scope.TenantID, error)
-	Resolve(ctx context.Context, req security.Request) (scope.TenantID, error)
+	After(ctx context.Context, after scope.TenantID, limit int) ([]scope.TenantID, error) // R61.5: archived excluded
+	EnterHost(ctx context.Context, req security.Request) (scoped context.Context, release func(), err error) // R61.1, replaces Resolve
 	// Enter checks the tenant may be used now, takes its shared operation lock
 	// and returns ctx with scope.Tenant set. release is idempotent.
 	Enter(ctx context.Context, id scope.TenantID) (scoped context.Context, release func(), err error)
@@ -285,8 +289,8 @@ type Tenants interface {
 ```
 
 - `Enter` is added to target §4.2 because the operation lock that today's `TenantOperations.EnterTenant` takes (moves, restores and purges take it exclusively) must be held by every unit of tenant work, and the pipeline, console commands and later jobs need one way to get it. It is the only way core puts a non-zero tenant into scope outside tests (`scope.WithTenant` stays for providers and fakes). `contracts/tenancy` imports `contracts/security` for `security.Request`: new approved L1 peer `contracts/tenancy → contracts/security` (and `contracts/units → contracts/security`) in `layers.yaml`.
-- Contract: `Resolve` returns 0 for an installation host, a tenant id for a tenant host, `NotFound` for an unknown host; `Enter(0)` → `Invalid`; unknown → `NotFound`; suspended or outside its licence → `Forbidden`; moving or restoring → `Unavailable`; `Store` for a tenant not entered may return `Unavailable`. `After(0, n)` starts the walk; ids ascend; no gaps or repeats; `limit` 1…1000 else `Invalid`. `Single()` is stable for the process.
-- **Core default** (R38): `Single()` = (`core.tenant.id` from config, default 1, true); `Find` returns that one tenant (`Name` = `app.name`, `Active` true); `After` walks that one id; `Resolve` returns it for every host; `Enter` checks the id and sets scope (no lock: one process, one store); `Store` = the default connection, no prefix.
+- Contract: `EnterHost` as R61.1 (installation host → scope unchanged, tenant host → that tenant entered, `NotFound` for an unknown host); `Enter(0)` → `Invalid`; unknown → `NotFound`; suspended or outside its licence → `Forbidden`; moving or restoring → `Unavailable`; `Locate` answers outside `Enter` as R60.8 rules. `After(0, n)` starts the walk; ids ascend; no gaps or repeats; `limit` 1…1000 else `Invalid`. `Single` as R60.1.
+- **Core default** (R38): `Single` = (`core.tenant.id` from config, default 1, true, nil); `Find` returns that one tenant (`Name` = `app.name`, `Active` true); `After` and `Stores.After` walk that one id; `EnterHost` enters it for every host (R61.1); `Enter` checks the id and sets scope (no lock: one process, one store); `Locate` = the default connection, no prefix.
 - Deleted (moved to tenancy or removed): `TenantDatabaseProvider` and binding `tenancy.database`, `TenantDatabase`, `TenantOperations` and `tenancy.operations`, `TenantPages`, `TenantDirectory`, `TenantIdentities`, `TenantLicensing`, `TenantURLs`, `PlatformSiteTenants`, `TenantSnapshots`, `TenantRestores` and their value types, `TenantTableDefinition`, `TenantColumnType`, `TenantMigration`, `RetainedTableInspector` and its request/result types, `ErrTenantUnavailable` (→ `errs` kinds above), `ErrRestoreBusy`, `ErrRestoreTargetMissing`. `WorkspaceTenants` stays until step 20 (R49).
 
 Suites (`contracts/tenancy/contracttest`): `Stores` (two tenants → different stores or the same store with isolation proved by a write in one and a read in the other through `database.Scoped`); `Tenants` (every case above, plus: a tenant moved while entered blocks the move until `release`). Tenancy and the core default both run them; the default runs a reduced fixture with one tenant.
@@ -338,22 +342,22 @@ type Page struct{ After string; Limit int }
 func Keyset[T any](q orm.Query, order []string, p Page, scan func(*T) string) iter.Seq2[T, error]
 ```
 
-- `Scoped` = today's `facades.TenantDB` body: detached context, request memo key `core.scoped_db`, store from `tenancy.stores` (the default when unbound), connection check. No tenant in scope → `errs.Forbidden` `core.scope.tenant_required`. Store tenant mismatch → `errs.Internal` `core.database.store_mismatch`. `Scoped` takes no lock: callers are inside `Tenants.Enter` (pipeline, console, providers' own work).
+- `Scoped` = today's `facades.TenantDB` body: detached context, request memo key `core.scoped_db`, store from `tenancy.stores` (the default when unbound), store check (R60.7). No tenant in scope → `errs.Forbidden` `core.scope.tenant_required`. An invalid store → `errs.Internal` `core.database.store_mismatch` (exact check: R60.7). `Scoped` takes no lock: callers are inside `Tenants.Enter` (pipeline, console, providers' own work).
 - `Transaction` drops the `ctx` parameter of target §6.1: the handle already holds its context, and a second one could disagree.
 - `Create`/`Save` of another tenant's row → `errs.Forbidden` `core.database.tenant_mismatch` (replaces `ErrTenantMismatch`).
 - `Tx` satisfies the old `contracts.TenantTransaction` (`Create(entity any) error`) structurally, so `contracts/jobs.go` and `contracts/numbering.go` keep compiling until steps 8/9 delete that interface. No adapter.
 - `UnitFilter`: `Where` → `all` → `q` unchanged; units → `q.Where("unit IN ?", units)`; no unit and not all → `q.Where("1 = 0")`. Unqualified column; a join uses `Permissions.Where` itself. Open mode → unchanged.
 - `Keyset`: strict `>` on the order columns, `Limit` 1…1000 (default 100), stops at the first error.
 
-Deleted: `facades.TenantDB`, `database.TenantDB`, `NewTenantDB`, `TenantColumn`, `TenantOwned`, `ErrTenantMismatch`, `LandlordPool`, `DetachAccountForeignKeys` (to tenancy), the `tenantProvider`/`namedOrm` seams. Tests: today's `facades/tenant_test.go` and `database` owned-row tests keep their assertions on the new names; plus `Scoped` with the core default and with the tenancy fake; `UnitFilter` three cases; `Keyset` no gaps or repeats over 2 501 rows with `Limit` 1000.
+Deleted: `facades.TenantDB`, `database.TenantDB`, `NewTenantDB`, `TenantColumn`, `TenantOwned`, `ErrTenantMismatch`, `LandlordPool`, `DetachAccountForeignKeys` (tenancy keeps its own copy; core an internal one until step 20, R60.4), the `tenantProvider`/`namedOrm` seams. Tests: today's `facades/tenant_test.go` and `database` owned-row tests keep their assertions on the new names; plus `Scoped` with the core default and with the tenancy fake; `UnitFilter` three cases; `Keyset` no gaps or repeats over 2 501 rows with `Limit` 1000.
 
 ## R48 — Scoped migrations: core owns the runner (step 15)
 
-- Core command `migrate:scoped` (in `console.Commands`, allowed in production) and function `database.MigrateScoped(ctx context.Context, app foundation.Application, store tenancy.Store) error`.
-- The runner applies `database.ScopedMigrations` in module order to one store, recording each signature in that store's table **`core_scoped_migrations`** (`signature varchar(255) primary key`, `applied_at timestamp`), created by the runner if absent. `migrate:scoped` walks every tenant (`After` + `Store`), de-duplicates stores by `(Connection, Prefix)`, and runs each store once; with the core default that is the default connection.
+- Core command `migrate:scoped` (in `console.Commands`, allowed in production) and function `database.MigrateScoped(ctx context.Context, app foundation.Application, store tenancy.Store, reapply ...string) error` (`reapply` added by R61.7.3).
+- The runner applies `database.ScopedMigrations` in module order to one store, recording each signature in that store's table **`core_scoped_migrations`** (`signature varchar(255) primary key`, `applied_at timestamp`), created by the runner if absent. `migrate:scoped` walks every tenant (`Stores.After` + `Locate`, without `Enter`, R60.8, R61.5), de-duplicates stores by `(Connection, Prefix)`, and runs each store once; with the core default that is the default connection.
 - `modules:apply` runs it after installation migrations. Tenancy calls `MigrateScoped` for a new store before using it (creation, transfer target, restore target).
 - **Existing stores.** No copy from tenancy's `tenant_migrations`: a `ScopedMigration.Up` must be re-runnable (its documented contract), so the first run records every signature. Tenancy drops `tenant_migrations` in a scoped migration of its own, ordered last, and reads `core_scoped_migrations` for retained signatures (one `SELECT`, allowed by C-6 for a package reading a core table).
-- `core_scoped_migrations` is listed in core's manifest `storage.scoped`; tenancy's transfer, snapshot and restore carry it like any scoped table.
+- `core_scoped_migrations` is store metadata without `tenant_id`, in no storage list, never copied by transfer, snapshot or restore; only core writes it (`database.ForgetScoped` for purges); migrations see only their store's PostgreSQL schema (R61.2–R61.4).
 - Deleted from tenancy: `Manager.Migrate` (calls `database.MigrateScoped`).
 
 Tests (core): two stores, three tenants (two share a store) → each store migrated once; second run applies nothing; a failing `Up` stops that store, records nothing for it, other stores continue, command exits non-zero naming the store; a store with `tenant_migrations` present and all tables created → first run re-runs every `Up` without changing schema or rows (fixture asserts row counts).
@@ -366,7 +370,7 @@ Tests (core): two stores, three tenants (two share a store) → each store migra
 | `support/qr` | defender | 14 |
 | `http/featuretest` sign-in helpers | defender `testing` | 14 |
 | `PermissionBatch`, `contracts.AllowsEach(users…)`, `TenantTransactionPermissionChecker` | deleted; a consumer that needs many accounts per call declares its own port (rule 4, "consumer owns the interface") | 14 |
-| Licensing tiers, platform site, snapshots, restores, URLs, directory, identities, module purges, retained tables, `LandlordPool`, `DetachAccountForeignKeys`, `TENANT_*` env, tenant e2e specs, `featuretest` tenant flows | tenancy | 15 |
+| Licensing tiers, platform site, snapshots, restores, URLs, directory, identities, module purges, retained tables, `LandlordPool`, `DetachAccountForeignKeys` (R60.4), `TENANT_*` env and tenant browser fixtures (exact files: R60.11), tenant e2e specs, `featuretest` tenant flows | tenancy | 15 |
 | `WorkspaceActors` (`workspace.actors`), `WorkspaceTenants` (`workspace.tenants`) | **stay** until step 20; they are shell contracts, not security ports. `IsNeutralBinding` is deleted in 14 | 20 |
 | `contracts.TenantTransaction`, `Outbox` | stay until step 8 (R47) | 8 |
 | `contracts.Entitlements` read by `authz.Allows` | stays until step 17 (R51) | 17 |
@@ -505,7 +509,7 @@ Rule (every step): a companion whose `core` range changes to a new core minor is
 | v0.9.0 (14, 15) | core | v0.9.0 | R37–R49, R53 |
 | | defender | v0.6.0 | four providers (R49); catalogue SQL (R42); accounts and owner (R43); whole-tenant `Permissions` (R44); takes the access contracts, `support/qr`, sign-in test helpers; repositories use `database.Scoped`/`Owned`; removes its `gates` ability registration and legacy aliases; runs the four security suites |
 | | tenancy | v0.6.0 | `tenancy.stores`, `tenancy.tenants` (R45) and its suites; deletes `Domains` middleware (R40); owner invitation (R43); takes the tenancy contracts (R49); scoped migrations through core (R48); calls `authz.SyncCatalogues` for each new tenant (R42) |
-| | native | v0.5.0 | single-tenant mode from `Tenants.Single()`; `syncproof` uses `security.Permissions` and `database.Scoped` |
+| | native | v0.5.0 | single-tenant mode from `Tenants.Single(ctx)` (R60.1); `syncproof` uses `security.Permissions` and `database.Scoped` |
 | | ui-react | v0.3.0 | Go fixtures use the security fake and `security.Permissions`; `core` range `^0.9.0` |
 | v0.10.0 (17) | core | v0.10.0 | R50–R52, R53 |
 | | defender | v0.7.0 | `audit.Recorder`, `notify.Notifier`, Goravel mail, `settings.*(ctx, facades.Settings(), key)`; search provider unchanged |
@@ -889,7 +893,7 @@ func SeedBrowser(t *testing.T, app foundation.Application, packages []BrowserPac
 - `testing/browsertest` (Go, test support, never imported by defender's non-test code, checked by defender's A-7 rule as `accounttest` is):
   - `Configure` installs the test mail capture that `accounttest` reads (R59.4).
   - `Seed` runs three steps:
-    1. It creates the installation operator `LANDLORD` through defender's own first-operator command (R43). The password `browsertest.Password` is set through defender's own accept or reset route, with the link taken from captured mail.
+    1. When the application serves an installation realm (R63.1), it creates the installation operator `LANDLORD` through defender's own first-operator command (R43); otherwise it creates no `LANDLORD` and makes `OWNER` the owner of the one tenant (R63.1 point 3). The password `browsertest.Password` is set through defender's own accept or reset route, with the link taken from captured mail.
     2. If tenancy created `acme.example.test`, it accepts that tenant's pending owner invitation for `featuretest.BrowserOwnerEmail` through `accounttest.Accept`.
     3. It signs neither account in. The browser does that.
 - `testing/accounttest` gains `Accept(t *testing.T, app foundation.Application, host, email, password string) *featuretest.Client`, which accepts the pending invitation for `email` found in captured mail through defender's accept route. `Owner` (R59.4) becomes invite plus `Accept`.
@@ -913,7 +917,7 @@ This replaces R59.4's "the browser stub … calls tenancy's routes".
 |---|---|---|
 | no identity (open mode) | empty `browserPackages` (or tenancy only) | mode `open`: all core specs, `@actor` included, run against open mode |
 | `testing/fixtures/fakeauth` (testbench) | fakeauth ships no `browsertest`, so it seeds nothing | mode `anonymous`: untagged core specs only |
-| defender (with or without tenancy) | tenancy seed, then defender seed | mode `provider`: `sessions` setup, then core specs plus defender's specs |
+| defender (with or without tenancy; split by R63.1) | tenancy seed, then defender seed | mode `provider`: `sessions` setup, then core specs plus defender's specs |
 
 Core's own Go feature tests keep `featuretest.SignIn` on the security fake (R59.4 case 1). Nothing here adds a production route, binding, config key or environment variable for tests.
 
@@ -1267,3 +1271,839 @@ Tests:
 - core `http`: open mode still yields `{Kind: System}` (R41 tests unchanged, now through `system.Actor()`).
 - archtest: D-11 and P-11 fixtures — a `scope.Actor{Kind: scope.System}` literal, `scope.WithActor(ctx, scope.Actor{Kind: scope.System})` and `k := scope.System` in non-test code → reported; the same under `testing/`, in `_test.go`, and `a.Kind == scope.System` / `case scope.System:` → pass; a module file calling `console.Artisan` → reported. Core itself and tenancy, defender, native are green.
 - tenancy: `tenant:create` run through Artisan in the R59.8.1 fixture app (core plus tenancy, open mode) and with fakeauth bound (deny by default, no grant held by anyone), **without** `--owner-email` → exit 0, tenant and domain created, no membership row, owner invitation as R59.8.2 (recorded with fakeauth; "no invitation sent" with accounts unbound); with `--owner-email` and accounts unbound → non-zero, `tenancy.accounts.unbound`, no tenant row; the create use case and repository with a context that has no System actor and `OwnerID 0` → `ErrInvalid` (the marker is gone); `grep` for `WithCommand`/`SystemWork` in tenancy finds nothing.
+
+## R60 — step 15 clarifications (from #185)
+
+Questions raised by the step-15 implementation (gorazana/core#185). Each sub-ruling is narrow; everything not named here stays as R37–R49, R53–R55 and R59 say. Owner rules applied: no legacy names or aliases, the old shape deleted in the same step, final names now. Numbering: this R60 is ADR-23's; ADR-24's R60 (release grouping) is unrelated. Other documents cite these rulings as "ADR-23 R60.n".
+
+### R60.1 `Tenants.Single` takes a context and can fail (amends R45, R54, target §4.2, ADR-24 R82; C-2 unchanged)
+
+**Problem.** R45's `Single() (scope.TenantID, bool)` takes no `context.Context` and has two results, so C-2 reports it (a pure accessor has one result). Tenancy's single-mode answer is not data already in hand: it is the deployment mode plus the persisted selection of the one organisation (a storage file written when that tenant is provisioned). It is I/O, it can be absent (a server started before `tenant:create`), and it can fail.
+
+**Decision.** The shape changes; C-2 does not. A two-result pure accessor is rejected for the reason of R59.1 (it would let an I/O method skip its context and its error), and R59.1's view rule does not apply because `Tenants` has context-taking methods.
+
+```go
+type Tenants interface {
+	// Single reports whether the application runs exactly one tenant and,
+	// when it does, which one. single is fixed for the process; id is 0
+	// whenever single is false or err is not nil.
+	Single(ctx context.Context) (id scope.TenantID, single bool, err error)
+	Find(ctx context.Context, ids ...scope.TenantID) (map[scope.TenantID]Tenant, error)
+	After(ctx context.Context, after scope.TenantID, limit int) ([]scope.TenantID, error)
+	Resolve(ctx context.Context, req security.Request) (scope.TenantID, error)
+	Enter(ctx context.Context, id scope.TenantID) (scoped context.Context, release func(), err error)
+}
+```
+
+| Situation | Result |
+|---|---|
+| several tenants possible (tenancy multi mode) | `(0, false, nil)` |
+| one tenant, provisioned | `(id, true, nil)`, `id != 0`; `Find(ctx, id)` contains it; `After(ctx, 0, 1000)` is `[id]` |
+| one tenant, not provisioned yet, or its selection cannot be read | `(0, true, err)`, kind `Unavailable` (tenancy's code `tenancy.single.unavailable`) |
+
+- `single` never changes within a process. Once a call returned `(id, true, nil)`, every later call in that process returns exactly that. No error kind other than `Unavailable`. `Single` needs no tenant in scope and takes no lock.
+- **Core default** (R45): `(core.tenant.id, true, nil)`, always.
+- **Callers.** `http` `host_tenant` (R60.6): an error or `single == true` → no prop. ADR-24 R82: `--tenant` may be omitted only when `Single` returns `(id, true, nil)`; the command then enters `id`; an error fails the command with that error. Native: single-tenant mode when `single` is true; an error fails the operation that asked; it is never read as "multi".
+
+Tests: `contracts/tenancy/contracttest.Tenants` case "Single is stable": three calls return equal triples with `err == nil`; reduced fixture → `(ids[0], true, nil)`; full fixture (tenancy in multi mode) → `(0, false, nil)`. Tenancy's own tests: single mode before provisioning → `Unavailable`; after provisioning → the id, then stable. Archtest `TestCore`: no C-2 finding on `tenancy.Tenants`; the C-2 rule and its fixtures do not change; no `allow.yaml` entry.
+
+### R60.2 `Stores.Store` is renamed `Stores.Locate` (amends R45, R47, R48; E-2 unchanged)
+
+**Decision.** Rename. E-2 compares method names on purpose (its own fixture reports a one-method `Get()`), and a one-method port whose only method shares a name with Goravel's `filesystem.File.Store` is what a reader confuses. The final shape:
+
+```go
+type Stores interface {
+	// Locate returns where the scoped rows of tenant id live (R60.7, R60.8).
+	Locate(ctx context.Context, id scope.TenantID) (Store, error)
+}
+```
+
+- `Locate` is a method of none of the nine facility contracts E-2 loads from Goravel v1.18.0. The value type `tenancy.Store`, its fields and the binding `tenancy.stores` keep their names.
+- Renamed with it, in the same step: `database.SingleStore.Store` → `Locate`, the fake, `contracttest` (`StoresFixture` keeps its methods), every caller (`database.Scoped`, `migrate:scoped`). The v0.9.0 manual diagnostic for `TenantDatabaseProvider` names `tenancy.Stores.Locate`.
+
+Tests: `TestCore` reports no E-2 finding on `tenancy.Stores`; the E-2 rule and its tests do not change; no `allow.yaml` entry.
+
+### R60.3 A-3 accepts exactly the two ruled L1 peers (confirms a011f00 with a closed list; amends `architecture-tests.md` A-3)
+
+**Decision.** Confirmed: an L1 package may import another L1 package only along a peer listed in `layers.yaml`; A-3 then reports nothing for that import (a011f00's `abfPeerAllowed` check). Two restrictions:
+
+1. The L1 peer list is **closed**: exactly `contracts/tenancy → contracts/security` and `contracts/units → contracts/security` (R45). Another L1 peer needs a D3 ruling that changes this list and the test below.
+2. An imported L1 peer itself imports only L0 and the standard library (one level, no chain). `contracts/security` satisfies this.
+
+`contracts/api.go`'s import of `contracts/security` stays the expiring `allow.yaml` exception until step 21; the root `contracts` package gets no peer entry. The `contracts/access.go` exception expired in step 14.
+
+A-3 reads: "L1 imports only L0 and the standard library, plus two permanent L1 peers listed in `layers.yaml`: `contracts/tenancy → contracts/security` and `contracts/units → contracts/security` (ADR-23 R45, R60.3); an imported L1 peer imports only L0. No Goravel type in a port signature. One expiring `allow.yaml` exception: `contracts/api.go` (step 21) imports `contracts/security` for `security.Permission` (ADR-22 R31.2)."
+
+Tests (`testing/archtest`): `TestPortPeersAreApprovedOnlyByLayers` stays; new `TestL1PeersAreTheRuledPairs`: the `layers.yaml` peers whose source is L1 equal exactly the two pairs; fixture `contracts/units` importing `contracts/tenancy` with a `layers.yaml` entry added → A-3 reported (not in the closed list); fixture `contracts/security` importing `contracts/units` → A-3 reported.
+
+### R60.4 `DetachAccountForeignKeys` leaves core's API in step 15; core keeps an internal copy until step 20 (amends R47, R49, migration-plan row 15)
+
+**Decision.**
+
+1. `database.DetachAccountForeignKeys` is deleted from core's public API in step 15 (G-1 snapshot; v0.9.0 manual diagnostic "moved: a package keeps its own copy").
+2. Core's two remaining callers use an unexported copy: package `github.com/gorazana/core/workspace/internal/accountkeys`, `func Detach(s schema.Schema, table string) error`, the same body. Its callers are the installation migration `20261130000100_detach_workspace_accounts` and the scoped migration `20261130000200_detach_member_workspace_accounts` (which R48's first run executes again on every store, so it must keep working). `database/account_foreign_keys_test.go` and `account_foreign_keys_postgres_test.go` move with it. The package is deleted with `workspace/` in step 20.
+3. Tenancy (v0.6.0 companion) keeps its own copy for `20261130000000_detach_landlord_accounts` in an internal package of its own, with the SQLite and Postgres tests. Defender has no caller and adds none.
+4. Archtest baselines: the 36 records of `database/account_foreign_keys.go` (C-6 9, D-4 2, H-4 25) are re-keyed to the new path in the same commit, same rule, same count, removal step 20. Re-keying a moved record is not adding one; the PR body lists each with its old and new path. No other baseline record changes.
+5. No `layers.yaml` change: the `workspace` prefix is L3 and the package imports only the standard library and Goravel's schema contract.
+
+Rejected: keeping it public in `database` until step 20 (a shape R47 deletes would stay public for three releases, and tenancy would import it and break again in step 20).
+
+Tests: the moved tests pass at the new path; the `database` API snapshot has no `DetachAccountForeignKeys`; no core non-test file outside `workspace/` imports `accountkeys`; tenancy runs its copy's tests.
+
+### R60.5 `database → requestcontext, requestmemo` (confirmed; amends the A-1 peer list)
+
+**Decision.** Confirmed as the only L3 peers step 15 adds for `database` (R47: `Scoped` detaches the context and memoises the store per request). Conditions, checked by archtest: `requestcontext` imports only the standard library and Goravel's `contracts/http`; `requestmemo` imports only the standard library and `kernel/*`; neither imports `database` or any other L3–L5 package. Rejected: moving them to L0 (`requestcontext` needs a Goravel type, A-2); a second detach in `database` (two RACE-01 implementations).
+
+Tests: `TestCore` has no A-1 finding for `database → requestcontext|requestmemo`; fixture `requestmemo` importing `database` → A-1 and A-5 reported.
+
+### R60.6 The tenant logo: not in `Tenants`; it returns with step 20's brand settings
+
+**Decision.**
+
+- `tenancy.Tenant` stays `{ID, Name, Active}`. No tenancy port carries a logo or any branding reference: how a host looks is presentation, not tenancy.
+- **v0.9.0 and v0.10.0.** `http.HostTenantView` is ``struct{ Name string `json:"name"` }``; `LogoURL` and JSON `logoUrl` are deleted (G-2 Breaking entry; the generated TypeScript type follows). `hostTenant(ctx)`: tenant 0 → none; `Single(ctx)` error or `single == true` → none; `Find` error or empty name → none; else `{Name}`. ui-react v0.3.0 deletes `logoUrl` from its type, `TopBar` and their tests.
+- **Step 17 adds nothing for logos.** A core-declared setting written by tenancy would need tenancy's actor to hold a core permission (R50 `Set` checks), and core cannot read a `tenancy.*` key (B-2).
+- **Step 20.** The logo becomes part of the brand settings `ui.brand.*` (target §8, `ui.theme`) that the shells read; step 20's ruling names the key and the one-time copy of tenancy's stored logo reference. Until then tenancy keeps its logo upload, storage, `/tenant-logo` route and profile page unchanged, so no stored logo is lost.
+- CHANGELOG (Breaking) and `docs/guide/upgrade-v0.9.0.md`: "Tenant logos are not shown in the shell top bar and on branded public pages until the shell release (step 20). Stored logos are kept."
+
+Tests (core `http`, tenancy fake): a tenant host with `single == false` → `host_tenant` is `{"name": …}` with no other key; `single == true` → no prop; `Single` error → no prop and the page answers 200; installation host → no prop.
+
+### R60.7 Store validity: what "store mismatch" means
+
+**Decision.** One unexported check in `database`, `checkStore(app foundation.Application, s tenancy.Store) error`, used by `Scoped` (after `Locate`) and by `MigrateScoped` (before it opens anything). In this order, each failure is a mismatch:
+
+1. `s.Connection == ""`;
+2. the configuration value `database.connections.<Connection>` is not a map (the connection is not registered; R45 says it is registered when returned). This is read from configuration; an unregistered connection is never opened;
+3. the configured prefix of that connection (`database.connections.<Connection>.prefix`, `""` when absent) differs from `s.Prefix`, compared exactly (case-sensitive, no trimming).
+
+Error: `errs.New(errs.Internal, "core.database.store_mismatch", "core.errors.internal")` with `Params` `connection` and `prefix` (the returned values) and, in `Scoped`, `tenant` (decimal id). The same kind in both callers: #185's `Invalid` in `MigrateScoped` becomes `Internal`, because one code has one kind and the cause is always the store owner's answer. No DSN or credential is ever in the error. An error from `Locate` itself is returned unchanged, with its own kind.
+
+Tests (core `database`): empty connection; unregistered name, and the open seam is not called; prefix `"t_"` returned for a connection configured without prefix; equal values → no error; `MigrateScoped` with each bad store → same code and kind, no table created; `Locate` returning `Unavailable` → `Scoped` returns `Unavailable`.
+
+### R60.8 `migrate:scoped` locates stores without entering tenants (amends R45's contract and R48)
+
+**Decision.** Allowed, and required: the walk must **not** call `Enter`. `Enter`'s shared lock guards a tenant's data work; a scoped migration is store work. Entering would refuse suspended tenants (`Forbidden`), so their stores would miss migrations and break on reactivation, and it would hold one lock per tenant of a store for the whole migration of that store.
+
+R45's sentence "`Store` for a tenant not entered may return `Unavailable`" is replaced by:
+
+- `Locate` answers outside `Enter`, for every existing tenant (active, suspended or outside its licence), with its current store. Unknown tenant → `NotFound`.
+- While the tenant is moving or restoring (its exclusive operation lock is held or it is marked busy) → `Unavailable`; `Locate` never returns a source or target store in the middle of such an operation. A store that cannot be reached → `Unavailable`.
+
+`migrate:scoped` (and the same step of `modules:apply`), in installation scope as System (R59.10):
+
+1. For each id from `After` in pages of 100: `Locate(ctx, id)`. Success → group by `(Connection, Prefix)`. `NotFound` → ignored (deleted after `After`). `Unavailable` → the tenant is recorded as skipped. Any other error → recorded as failed.
+2. Each distinct store is migrated once (R48), after `checkStore` (R60.7).
+3. Exit 0 only when nothing was skipped or failed. Otherwise non-zero; skipped tenants are listed with `core.database.scoped_migration_skipped` ("busy; run again after the operation"), failures as R48.
+
+Skipping is safe because tenancy migrates the target store of a transfer or restore itself before using it (R48); a later run completes the set.
+
+Tests: `contracts/tenancy/contracttest.Stores` new case "Locate does not need Enter": for each fixture tenant, `Locate` with an installation-scope context equals the answer inside `Enter`. A full fixture gains `Suspend(t, id)` and `Busy(t, id) (done func())` (as `TenantsFixture`): suspended → the same store; busy → `Unavailable`, after `done` → the store again. The reduced fixture runs the first case only. Core: a stores fake where tenants 1 and 3 share a store and tenant 2 is `Unavailable` → that store migrated once, exit non-zero naming tenant 2 with the skipped code; a tenant `NotFound` between `After` and `Locate` → ignored, exit 0.
+
+### R60.9 `WorkspaceTenants` stays until step 20 (fixes migration-plan row 15)
+
+R45 and R49 are right; migration-plan row 15 was not updated. Row 15 no longer lists `WorkspaceTenants`; row 20's deletion of `contracts/workspace.go` names `WorkspaceActors` and `WorkspaceTenants` (same PR as this ruling). #185 keeps it: no code change. The bench stand-in `standins.WorkspaceTenants` added in #185 is accepted and is deleted with the contract in step 20.
+
+### R60.10 The bench's `TenantPackages` is deleted (withdraws that field of ADR-22 R29.1)
+
+**Decision.** Confirmed; it is not restored and nothing replaces it. R29.1 made `TenantPackages` select the routes that receive the tenant stand-in's fixed scope. R37 deletes that stand-in, and with core's defaults (R38, R45) the `core.tenant` stage enters `core.tenant.id` (default 1, equal to `standins.TenantID`) for every host, so every route of every package already runs in tenant scope; there is nothing to select.
+
+- `standins.Config` is `{Capabilities []string; Packages []string}`; generated call `standins.Module(standins.Config{Capabilities: []string{…}, Packages: []string{…}})` with sorted literals; `RegisterStandins(source, capabilities, packages)`; `Validate` as R29.1 without the subset check; `testbench:migrate` is deleted (`modules:apply` runs `migrate:scoped`, R48). The rest of R29.1 (grants from `Packages`, no file read) stands.
+- An existing bench's three-field descriptor is refused by `internal/apppackages` with "bootstrap/modules.go testbench descriptor uses the removed TenantPackages field (ADR-23 R60.10); recreate the bench", and nothing is written. Benches are disposable marked fixtures: no upgrade rule.
+- The bench never sets `core.tenant.id`.
+
+Tests: R29.1's tests minus the `TenantPackages` cases (deleted); a route of every bench package is in tenant scope `standins.TenantID` on any host; the old descriptor → that error, the application byte-for-byte unchanged; no file under `.github/scripts` or `internal/apppackages` names `TenantPackages`.
+
+### R60.11 `TENANT_*` settings and tenant browser fixtures: what leaves in step 15, what waits
+
+**Decision, by file** (core repository, non-test files).
+
+Leave core in step 15:
+
+| File | Change |
+|---|---|
+| `stubs/.env.example` | tenancy block deleted (done in #185); tenancy's README documents its variables |
+| `http/featuretest/browser.go` | `TENANT_LOCK_DIRECTORY`, `TENANT_DATABASE_DIRECTORY`, `TENANT_SHARED_CONNECTION`, `TENANT_LANDLORD_DOMAINS` deleted (done); tenancy's `testing/browsertest.Configure` sets what tenancy needs |
+| `stubs/scripts/smoke-container.sh` | `-e TENANT_LANDLORD_DOMAINS=…` deleted: the smoke runs a generated application without tenancy, where core resolves every host |
+| `stubs/config/filesystems.go.stub` | `TENANT_LOGO_DISK` removed from the comment's list of disk variables |
+| `database/pool.go` | comment "`TENANT_DB_*`" reworded to "tenancy's pool settings"; `PoolSetting` stays (shared helper) |
+
+Stay until the step that deletes the whole file (no move, no new entry added):
+
+| File | Until | Why |
+|---|---|---|
+| `console/starter_init.go`; `console/moduletools/setup/wizard.go`, `plan.go`, `init.go`, `README.md` (single-mode `TENANT_ORGANISATION_MODE`, `TENANT_LANDLORD_DOMAINS`, `TENANT_DEFAULT_*`) | step 23 | deleted with `starter:init` and `setup` (migration-plan row 23); moving them now needs a setup extension point that step 23's engine replaces, a second shape |
+| `stubs/bootstrap/module_description.go.stub` (the four `TENANT_*` isolation variables) | step 23 | they keep `module:describe` off real tenant storage; deleting them before the engine replaces the description child removes that safety |
+| `stubs/tests/e2e/fixtures.ts` (`TENANT_HOST`, `TENANT_URL`), `stubs/tests/e2e/audit/crawl.spec.ts` (`TENANT_URL`) | step 18 | realm hosts of the provider-neutral harness (R59.6 §2), not tenancy configuration; no core stub spec drives a tenancy page; the front-end stubs leave core in step 18 (R56) |
+
+Not tenancy configuration, unchanged: `APP_TENANT_LABEL`, `APP_TENANT_LABEL_PLURAL` (defaults of core's tenant-label settings) and `internal/apppackages/testdata/manifests/tenancy.json` (test data).
+
+**Correction to #185.** `featuretest.BrowserTenantHost` (`"acme.example.test"`) and `featuretest.BrowserOwnerEmail` (`"owner@example.test"`) are restored unchanged in `http/featuretest`. R59.6 §3–4 and R59.8.2 name them: they identify the synthetic tenant that tenancy's seed creates and defender's seed accepts, without either companion importing the other's test support. They hold no credential (R59.4 holds). Tenancy's `browsertest.Configure` owns tenancy's values; a tenancy browser test asserts that a run writes nothing outside the fixture's temporary root.
+
+Tests (core): new archtest `TestTenancyEnvironmentNamesOnlyInListedFiles`: `\bTENANT_[A-Z0-9_]+` in non-test files outside `docs/` and `testdata/` matches only in the files of the "stay" table (each step that deletes a file deletes its entry); `http/featuretest`: `BrowserTenantHost` equals the default of `TENANT_HOST` in `stubs/tests/e2e/fixtures.ts` (the test reads the file; deleted in step 18).
+
+## R61 — step 15 tenancy clarifications (from #185 and gorazana/tenancy#5)
+
+Six points found while reviewing the step-15 drafts (gorazana/core#185, gorazana/tenancy#5), and R61.7, three points from tenancy's implementation of them. Each is narrow; everything not named here stays as R40, R45, R47, R48 and R60 say. Owner rules applied: no legacy names or aliases, the old shape deleted in the same step. Numbering: this R61 is ADR-23's; ADR-24's R61 (mechanisms are not ports) is unrelated. Other documents cite these rulings as "ADR-23 R61.n".
+
+### R61.1 `Tenants.EnterHost` replaces `Resolve`: the host is checked under the tenant's lock (amends R40 stage 3, R45, target §4.2)
+
+**Problem.** R40 stage 3 calls `Resolve(ctx, req)` and then `Enter(ctx, id)`. `Resolve` takes no lock. Between the two calls the domain can be removed from tenant A and added to tenant B (tenancy's `RemoveDomain` takes A's exclusive operation lock, but only for its own duration). `Enter(A)` then succeeds, and the request for a host that now belongs to B runs in A's scope and A's store, with A's session realm. One request is enough for a cross-tenant read or write.
+
+**Decision.** Resolving a host and entering its tenant become one port call. `Resolve` is deleted from `Tenants` (no alias); `Enter(ctx, id)` stays for callers that already hold an id (console `--tenant`, jobs, tests).
+
+```go
+type Tenants interface {
+	Single(ctx context.Context) (id scope.TenantID, single bool, err error) // R60.1
+	Find(ctx context.Context, ids ...scope.TenantID) (map[scope.TenantID]Tenant, error)
+	After(ctx context.Context, after scope.TenantID, limit int) ([]scope.TenantID, error) // R61.5
+	// EnterHost maps the request's host and, for a tenant host, enters that
+	// tenant as Enter does. The host's binding is read again while the
+	// tenant's shared operation lock is held, and it stays valid until
+	// release: a host never leaves a tenant while a request entered through
+	// it runs. An installation host returns ctx unchanged (scope.Tenant 0)
+	// and a release that does nothing. release is idempotent.
+	EnterHost(ctx context.Context, req security.Request) (scoped context.Context, release func(), err error)
+	Enter(ctx context.Context, id scope.TenantID) (scoped context.Context, release func(), err error)
+}
+```
+
+Behaviour (the provider's contract):
+
+1. Normalise `req.Host()`; invalid → `Invalid` (`tenancy.host.invalid`). An installation host → `(ctx, noop, nil)`; no lock, no tenant lookup.
+2. Look the host up → tenant A (no owner → `NotFound`, as `Resolve` did; single mode, a host of another tenant → `NotFound`; single mode not provisioned → `Unavailable` as R60.1).
+3. Enter A exactly as `Enter(A)` does (state checks, shared lock; same errors and recorded refusals).
+4. **Under the lock**, read the host's owner again, without any cache. Still A → return. Otherwise release A's lock, never return A's scope, and repeat steps 2–4 **once** with the new owner (or answer `NotFound`/installation as step 1–2 say). A second mismatch → `Unavailable`, code `tenancy.host.changing` (the pipeline answers 503 with `Retry-After`).
+5. **Writers.** Every path that takes a host away from tenant T (remove, reassign, tenant delete or archive that frees its domains, platform-site moves) holds T's **exclusive** operation lock while it changes the binding, as `RemoveDomain` already does through `writable`. Adding a host to a tenant needs no lock of that tenant (its entered requests do not depend on the new host). This is what makes step 4 sufficient: a binding read under T's shared lock cannot change until `release`.
+6. The negative-host cache (PERF-F15d) may answer step 2 only; step 4 reads the store. `ForgetHost` on add stays.
+
+**Pipeline (R40 stage 3, replaced).** `if !validHost(...) → 400`; `scoped, release, err := Tenants.EnterHost(ctx, req)`; error → R40's mapping plus `Invalid` → 400; success → request context `scoped`, `defer release()` until the response is written (also on panic). `scope.From(scoped).Tenant == 0` is an installation request. The pipeline never calls `Enter` or does its own host lookup.
+
+**Core default (R38).** `EnterHost` = `Enter(ctx, core.tenant.id)` for every host (what `Resolve`+`Enter` did); no lock.
+
+Rejected: keeping `Resolve` and having `Enter` take an optional expected host (two calls a caller can still use apart; an id-only `Enter` would stay racy for the one caller that matters); re-checking in core after `Enter` (core cannot read the binding, and the check must be under the provider's lock).
+
+Tests:
+- `contracts/tenancy/contracttest.Tenants` (fixture gains `Reassign(t, host string, to scope.TenantID) error`, which returns only when the move has committed): installation host → `Tenant 0`, release no-op; tenant host → that tenant, store as `Locate`; unknown host → `NotFound`; invalid host → `Invalid`. Case "a host does not leave an entered tenant": `EnterHost(hostA)` succeeds; `Reassign(hostA, B)` started in a goroutine does not complete before `release` (assert with a 200 ms wait that it is still blocked), completes after; a new `EnterHost(hostA)` then enters B. The reduced fixture (core default) runs the first two cases only.
+- Tenancy (seam between step 2 and step 3): the host is moved from A to B inside the seam → the call returns B's scope and A's lock is released (lock table empty for A); moved again inside the second seam call → `Unavailable` `tenancy.host.changing`, no lock held; the host removed inside the seam → `NotFound`, no lock held; the step-4 read bypasses the miss cache (seam adds the host after a cached miss → entered). Each path that takes a host away (`RemoveDomain`, reassignment, archive, delete) is asserted to hold the tenant's exclusive lock (lock fake records mode).
+- Core `http` (tenants fake): `Enter` is never called by the stage; installation host → no tenant, release called once; tenant host → release called once after the handler and once when it panics; `Invalid` → 400; `tenancy.host.changing` (`Unavailable`) → 503 with `Retry-After: 5`; the other kinds as R40.
+- Archtest/API: `contracts/tenancy` snapshot has `EnterHost`, no `Resolve`; v0.9.0 manual diagnostic "`Tenants.Resolve` removed: implement `EnterHost` (ADR-23 R61.1)".
+
+### R61.2 `core_scoped_migrations` is store metadata: no `tenant_id`, not a scoped table (amends R48)
+
+**Decision.** The table describes a store, not a tenant: one row per signature per store, shared by every tenant in it. It has no `tenant_id` and gets none (a per-tenant copy would let two tenants of one store disagree about the same schema).
+
+- R47/R48's "scoped tables carry `tenant_id`" applies to tables listed in `storage.scoped`. `core_scoped_migrations` is **removed from core's `storage.scoped`** and listed in no storage list. Core exports its name: `database.ScopedMigrationsTable = "core_scoped_migrations"`; tenancy uses the constant instead of its literal.
+- No module may list that name in `storage.scoped` or `storage.installation`: manifest validation refuses it with `core.manifest.reserved_table` (tenancy's own `reserved` map keeps the name too; its `manifest.Key == "core"` skip is deleted with the entry).
+- R48's sentence "tenancy's transfer, snapshot and restore carry it like any scoped table" is withdrawn. They **never copy** its rows. A target store (transfer, restore, backup verification) is migrated by `database.MigrateScoped` before tenant rows are copied in (R48), which writes the target's own rows. A snapshot does not include it.
+
+Tests: core `module`: a manifest listing `core_scoped_migrations` in either list → `core.manifest.reserved_table`; core's own manifest has no such entry. Tenancy: transfer of a tenant to an empty store → the target's `core_scoped_migrations` equals what `MigrateScoped` wrote (not a copy of the source's: a source-only signature of a removed module is absent); a snapshot archive contains no `core_scoped_migrations` member.
+
+### R61.3 Only core writes `core_scoped_migrations`: `database.ForgetScoped` for purges (amends R48, C-6)
+
+**Decision.** Tenancy may `SELECT` the table (R48) and nothing else. The module purge forgets signatures through a new core function:
+
+```go
+// ForgetScoped deletes the given signatures from the store's
+// core_scoped_migrations table, so that a later MigrateScoped applies them
+// again. A signature not recorded is ignored; a missing table is not an error.
+// It refuses a signature that a registered module still contributes.
+func ForgetScoped(ctx context.Context, app foundation.Application, store tenancy.Store, signatures ...string) error
+```
+
+- `checkStore` first (R60.7; same code and kind). Empty `signatures` → `nil`, nothing opened.
+- A signature present in `database.ScopedMigrations.All(registry)` → `errs.Invalid` `core.database.scoped_migration_registered` with `Params` `signature`; nothing deleted (all or none).
+- One `DELETE … WHERE signature IN (…)` on the store's connection, through the schema-qualified handle of R61.4; errors → `errs.Unavailable` `core.database.unavailable` with the cause.
+- **Order in tenancy's purge** (`DropModuleTables`; the transactions are replaced by R61.7.1, the order is kept): under its migration lock and inside its transaction, check the tables are empty (and lock them on PostgreSQL) as today; if any row remains, return the counts and forget nothing; otherwise call `ForgetScoped`, then drop the tables and commit. A failure after `ForgetScoped` leaves tables whose signatures are forgotten, which is safe (`Up` is re-runnable, R48); the reverse order could leave a recorded signature with no table, which `MigrateScoped` would never repair. The `DELETE FROM core_scoped_migrations` statement is deleted from tenancy.
+- Tenancy reaches it through `storage.ScopedMigrator`'s sibling seam `ScopedForgetter func(ctx, coretenancy.Store, ...string) error`, installed by the provider like the migrator.
+
+Tests (core `database`): recorded signatures deleted, others kept; unknown signature ignored; missing table → `nil`; registered signature → that error and no row deleted; bad store → `store_mismatch`, nothing opened. Tenancy: purge with rows remaining → `ForgetScoped` not called; empty tables → called once with the module's signatures before the drop; a drop failure after it → tables kept, next `MigrateScoped` re-runs the `Up`s without error; tenancy's non-test files contain no `DELETE`/`INSERT`/`UPDATE` naming `core_scoped_migrations` (archtest in tenancy's repository).
+
+### R61.4 Scoped migrations see only their store's PostgreSQL schema (amends R48, R60.7)
+
+**Problem.** Goravel v1.18's PostgreSQL `HasTable`, `GetColumns` and `GetIndexes` list tables of every schema the database user can see, and a cached named connection's `Orm().Config()` reports the parent connection's settings. A store in a named schema (tenancy's shared store, disposable verification stores) runs an idempotent `Up` (`if !s.HasTable("x") { create }`) that sees another schema's `x` and skips creating its own; a migration that reads `Orm().Config().Schema` would change the other schema. Statements themselves go to the right schema (the connection's `search_path` comes from its `schema` setting). Tenancy's `schemaScoped` wrapper fixes this for its own reads, but `MigrateScoped` (R48) passes Goravel's bare schema.
+
+**Decision.** Core owns the wrapper; stores keep one database with several schemas allowed (requiring a database per store is rejected: it is a deployment rule core cannot enforce, and tenancy's shared and verification stores use schemas today). `tenancy.Store` does **not** gain a schema field: the schema is read from the configuration of the registered connection, like the prefix in R60.7 (one source; a second one could disagree).
+
+- New unexported `storeSchema` in `database`, built by the `scopedSchema` seam for a checked store: it embeds Goravel's `schema.Schema` for the connection and, when the connection's driver is PostgreSQL, qualifies every unqualified table argument of the read methods `HasTable`, `HasColumn`, `HasColumns`, `HasIndex`, `GetColumns`, `GetColumnListing`, `GetIndexes`, `GetIndexListing`, `GetForeignKeys` as `<schema>.<table>`, where `<schema>` is `database.connections.<Connection>.schema` (`"public"` when absent). A name already containing `.` is left alone. Its `Orm()` reports the store connection's own `Config()` (connection, prefix, schema). Other drivers: no change.
+- `MigrateScoped` (its own `core_scoped_migrations` check included), `ForgetScoped` (R61.3) and every `ScopedMigration.Up` receive only this wrapper. `database.Scoped` needs no change (queries already run under the connection's `search_path`).
+- Tenancy deletes `schemaScoped`/`configuredOrm` from the scoped-migration path; it may keep a private copy only for its own metadata reads outside migrations, and it does not wrap what it passes to core.
+
+Tests (core `database`, PostgreSQL, gated on `GORAZANA_TEST_POSTGRES_DSN`, which CI sets): one database, schemas `r61_a` and `r61_b`, connections `store_a`/`store_b` with those `schema` settings and no prefix; a registered scoped migration whose `Up` is `if !s.HasTable("r61_items") { create }` and that records `s.Orm().Config().Schema`. `MigrateScoped(store_a)` then `MigrateScoped(store_b)` → `r61_items` and `core_scoped_migrations` exist in both schemas (asserted through `information_schema.tables`), each with one row per signature, and the recorded schemas are `r61_a`, `r61_b`; `GetColumns("r61_items")` on `store_b` after dropping a column in `r61_a` still lists it. SQLite: wrapper is a pass-through (same assertions minus schemas). Tenancy's PostgreSQL shared-store test runs through core's runner and passes unchanged.
+
+### R61.5 `migrate:scoped` walks `Stores.After`, which includes archived tenants; `Tenants.After` stays the work walk (amends R45, R48, R60.8)
+
+**Decision.** Two walks with two meanings, both ids ascending, paged, no gaps or repeats, `limit` 1…1000 else `Invalid`:
+
+```go
+type Stores interface {
+	Locate(ctx context.Context, id scope.TenantID) (Store, error) // R60.2, R60.8
+	// After lists every existing tenant Locate answers for (active,
+	// suspended, outside its licence, archived), ascending after after.
+	After(ctx context.Context, after scope.TenantID, limit int) ([]scope.TenantID, error)
+}
+```
+
+- `Tenants.After` is documented as "tenants work may run for": every existing tenant **except archived ones** (suspended included, as ADR-24 R68 expects; `Enter` refuses them). Tenancy's current behaviour is therefore correct for `Tenants.After`; ADR-24 R68 (`EachTenant`) and R84 (relay) keep using it, so archived tenants get no per-tick jobs or refusal records.
+- `migrate:scoped` and the same step of `modules:apply` replace `Tenants.After` with `Stores.After`; the rest of R60.8 is unchanged (`Locate` without `Enter`, `NotFound` ignored, `Unavailable` skipped). An archived tenant's store, including one no other tenant uses, is migrated on every run, so unarchiving or restoring it never meets an old schema. `migrate:scoped` no longer needs `tenancy.tenants`.
+- `Locate` already answers archived tenants (tenancy's draft does). Unarchive and restore call `MigrateScoped` on the tenant's store before the tenant can be entered again (R48's "before using it").
+- **Core default.** `SingleStore.After` walks the one id `core.tenant.id`.
+
+Tests: `contracts/tenancy/contracttest.Stores` (full fixture gains `Archive(t, id)`): an archived tenant is in `Stores.After` and not in `Tenants.After`; `Locate` answers it; both walks pass the paging cases; reduced fixture → `[id]` for both. Core: stores fake where tenant 2 is archived and alone on its store, `Tenants.After` omits it → `migrate:scoped` migrates that store (the command does not call `Tenants.After`). Tenancy: unarchive of a tenant whose store missed a signature → the signature is applied before the first `Enter` succeeds.
+
+### R61.6 Bug, recorded: the database config stub still calls the deleted `LandlordPool`
+
+Not a question; #185 must fix it. `stubs/config/database.go.stub` calls `coredatabase.LandlordPool`, which R47 deleted and R49/R60.11 move to tenancy (`tenancy/config.LandlordPool`); the generated application does not compile. Core's stub cannot import tenancy (an application without tenancy must build). The correct stub builds the block inline from core's remaining exports, the same values tenancy's helper produces:
+
+```go
+		// Pool configuration (PERF-F1). Goravel applies it to every connection
+		// it builds, per process. DB_MAX_OPEN_CONNS (default 20, at least 1, so
+		// never unlimited), DB_MAX_IDLE_CONNS (5), DB_CONN_MAX_IDLE_TIME
+		// (3600 s) and DB_CONN_MAX_LIFETIME (1800 s, PERF-F2); invalid values
+		// fall back to the defaults (core/database.PoolSetting). A tenancy
+		// installation may replace this block with tenancy's config.LandlordPool.
+		"pool": map[string]any{
+			"max_idle_conns":    coredatabase.PoolSetting(config.Env("DB_MAX_IDLE_CONNS", coredatabase.DefaultPoolMaxIdle), coredatabase.DefaultPoolMaxIdle, 0),
+			"max_open_conns":    coredatabase.PoolSetting(config.Env("DB_MAX_OPEN_CONNS", coredatabase.DefaultPoolMaxOpen), coredatabase.DefaultPoolMaxOpen, 1),
+			"conn_max_idletime": coredatabase.PoolSetting(config.Env("DB_CONN_MAX_IDLE_TIME", coredatabase.DefaultPoolIdleTime), coredatabase.DefaultPoolIdleTime, 0),
+			"conn_max_lifetime": coredatabase.PoolSetting(config.Env("DB_CONN_MAX_LIFETIME", coredatabase.DefaultPoolMaxLifetime), coredatabase.DefaultPoolMaxLifetime, 0),
+		},
+```
+
+The comment names no landlord, tenant connection or tenancy README section. Tests: the generated-application compile test (`starter`/`internal/apppackages` stub build) passes; a stub test asserts no file under `stubs/` names `LandlordPool`; the four keys and defaults equal tenancy's `LandlordPool` output for an empty environment (asserted in tenancy, which imports both).
+
+### R61.7 Purge and adoption, from tenancy's R61 implementation (gorazana/tenancy#5)
+
+Three points raised while tenancy applied R61.3 and R61.4. The three answers fit together: a purge forgets only signatures of modules that are no longer installed (R61.7.2), so no `MigrateScoped` can record them again while the purge runs, which is what makes the transaction-free order of R61.7.1 safe; and no scoped `Up` runs outside core's runner (R61.7.3).
+
+#### R61.7.1 The purge calls `ForgetScoped` outside any tenancy transaction, on every driver (amends R61.3)
+
+**Problem.** On SQLite, `ForgetScoped` writes through core's own connection while tenancy's purge transaction holds the database file; the call fails with "database is locked". Tenancy's draft closes its transaction on SQLite only, re-checks, and keeps the R61.3 order inside the locked transaction on PostgreSQL: two sequences for one operation.
+
+**Decision.** No transaction-taking variant (`ForgetScopedTx` is rejected). One sequence for every driver, all of it under the store's migration lock as today:
+
+1. **Check.** Open the serializable transaction, find the present tables and count their rows (`emptyModuleTables` unchanged, PostgreSQL lock included), then **roll it back**. Any row → return the counts; `ForgetScoped` is not called.
+2. **Forget.** With no tenancy transaction open, call the `ScopedForgetter` with the module's signatures (skipped when there are none). Its error → returned unchanged; nothing is dropped.
+3. **Check again and drop.** Open a new serializable transaction: present tables, `LOCK TABLE … IN ACCESS EXCLUSIVE MODE` on PostgreSQL, row counts. Any row → roll back and return the counts with a `nil` error (the tables stay, their signatures stay forgotten). Otherwise drop the tables children first, delete their data-only copy records, commit.
+
+Why this is safe: every interruption or interleaving ends in "tables present, signatures forgotten" or "tables dropped, signatures forgotten", never "signature recorded, table gone" (R61.3). A row written between steps 1 and 3 only keeps the tables; because the module is no longer installed (R61.7.2), no `MigrateScoped` re-records the forgotten signatures in between, and re-adding the module later re-runs its re-runnable `Up`s (R48). A repeated purge forgets nothing new (an unrecorded signature is ignored) and drops once the rows are gone.
+
+Rejected: `ForgetScopedTx(ctx, tx, store, sigs...)`. Core writes `core_scoped_migrations` through Goravel on the store's connection with the R61.4 wrapper; taking a provider's `*sql.Tx` would add a second write path that bypasses both, and one transaction adds no safety over the ordered sequence. Keeping a PostgreSQL-only branch is rejected as two code paths for one rule.
+
+Tests (tenancy, SQLite and PostgreSQL where the fixture runs both): empty tables → forgetter called once, after step 1's transaction ended (the fake forgetter opens its own write on the same store and succeeds: no "database is locked"), before any `DROP`; rows at step 1 → forgetter not called, counts returned; a row inserted by a seam between steps 2 and 3 → counts returned, `nil` error, tables and row kept, signature absent from `core_scoped_migrations`, and a second purge after deleting the row drops the tables; forgetter error → tables kept, error returned. The `c.config.Driver != "PostgreSQL"` branch around the forget is deleted.
+
+#### R61.7.2 `module:purge` purges only modules that are no longer installed (amends R61.3; withdraws `module:purge` of an installed module)
+
+**Decision.** Confirmed: core's `ForgetScoped` refusing a registered signature is right, and the purge of a module that is still installed is removed rather than worked around. An installed module's tables would be recreated by the next `migrate:scoped` while its code runs on them; the safe order is remove, then purge.
+
+- **Core, `console/moduletools/purge.Run`**: right after the `Protected` check, a target with `Installed` set is refused before anything is counted (dry run included), error text exactly: `"<key> is installed: remove it first with gorazana remove <key> (its data is kept), then run module:purge <key>; to purge only what an earlier version left behind, use --leftover; nothing was changed"`. `--leftover` (a retired record of an earlier version, `Installed` false) is unchanged.
+- Deleted with the case, no alias: `Target.Dependents`, `purgeDependents`, the dependents check and notes, the "still installed … recreated empty by the next migrate and migrate:scoped" notes in the plan and after apply; `purgeTarget` for an installed module without `--leftover` returns only `Key`, `Installed`, `Protected` (no observation of its tables or migrations).
+- **Tenancy**: `purgeTables` accepts only retired tables (`m.retiredSet`); a registered table → `table %q belongs to an installed module and cannot be purged`, for `ModuleRows`, `PurgeModuleRows` and `DropModuleTables` alike, before any store is opened. Core's refusal in `ForgetScoped` stays as the second guard.
+
+Tests: core `purge`: installed target → that error, no port called (`log` empty), with and without `--apply`; `TestInstalledModuleKeepsNoRetiredRecordAndIsToldWhatFollows` and `TestInstalledModuleWithDependentsIsRefused` are deleted; `--leftover` of an installed module still purges its retired tables. Tenancy: `TestPurgeOfRegisteredTablesIsRefusedByCore` becomes `TestPurgeOfRegisteredTablesIsRefused`: a registered table → the three calls fail with that error, no row counted or deleted, forgetter not called, table and signature kept.
+
+#### R61.7.3 Adoption re-runs `Up` only through `MigrateScoped`: new `reapply` signatures (amends R48, R61.4)
+
+**Problem.** `Prepare` adopts a re-added module's data-only copies by setting them aside and running the module's `Up`s again even when the store records their signatures; it calls `Up` itself with tenancy's `connectionSchema` because `MigrateScoped` skips recorded signatures. That is a second runner with a second schema wrapper, and R61.4 rules that every `ScopedMigration.Up` receives only core's wrapper. `ForgetScoped` cannot help: the re-added module's signatures are registered.
+
+**Decision.** One path. `MigrateScoped` gains a variadic parameter:
+
+```go
+// reapply names registered signatures whose Up runs again even when the
+// store records them (adoption of data-only copies). Each must be
+// registered, else errs.Invalid core.database.scoped_migration_unknown
+// (Params signature) before anything runs. They run in module order with
+// the others; a recorded one keeps its row, an unrecorded one is recorded.
+func MigrateScoped(ctx context.Context, app foundation.Application, store tenancy.Store, reapply ...string) error
+```
+
+- `migrate:scoped`, `modules:apply` and every other caller pass none (behaviour unchanged).
+- Tenancy: `ScopedMigrator` becomes `func(ctx context.Context, store coretenancy.Store, reapply ...string) error`. `Prepare` keeps its order (restore asides, `prepareAdoption`, runner, `finishAdoption`, `verifyRegistry`) and passes the signatures of the adopted tables' owners to the one runner call; the loop calling `migration.Up(ctx, m.connectionSchema(name))` is deleted, and `connectionSchema`/`schemaScoped` remain only for tenancy's own metadata reads (R61.4). A failing reapplied `Up` leaves the aside copy; the next `Prepare` resumes the adoption (`prepareAdoption` finds the aside copy) and reapplies again.
+
+Tests: core `database`: a recorded signature in `reapply` → its `Up` runs again, one row remains; an unrecorded one → runs and is recorded; an unknown one → `scoped_migration_unknown`, no `Up` runs; order is module order whatever the argument order; PostgreSQL (R61.4 fixture): a reapplied `Up` on `store_b` creates `r61_items` in `r61_b` although `r61_a` has it. Tenancy: adoption → the migrator is called once with exactly the adopted module's signatures and no `Up` is called by tenancy; the PostgreSQL shared-store adoption test passes; archtest: tenancy's non-test files call no `ScopedMigration.Up`.
+
+## R62 — Owner invitation at tenant creation and admin account recovery (owner decisions 2026-12-08; amends R39, R43, R59.2, R59.6, R59.7.5, R59.8.1, R59.8.2, R59.10)
+
+Owner decisions, recorded in `owner-decisions.md` (2026-12-08). The owner's goal is that an administrator can always get a person into their account, even when no mail is delivered. The owner accepted this design for it: **no password is ever generated for, chosen by, stored readable for, or shown to anyone other than its owner.** Administrators work only with **one-time links**. Lands in **v0.9.0** (steps 14 and 15), in the same lockstep PRs as R39–R61: core (#179/#185 line), defender, tenancy. Everything not named here stays as R39–R61 say.
+
+Summary of what an administrator sees and can do:
+
+- A tenant is created **with its web address**. If an owner is named, the owner is invited at once. The creator sees the invitation link once and can copy it. The link is also emailed when mail is delivered.
+- While an invitation is pending, an administrator with the right permission sees it in the people list: name, email, expiry, and whether it was emailed. They can **issue a new link** (shown once; every earlier link stops working) or **withdraw** the invitation. Once the invitation is accepted, no invitation link exists or is shown.
+- An administrator can **send a reset link** to an account they may manage. The link is shown once to that administrator and is emailed when mail is delivered. The person chooses their own password, and every session of the account ends when they do. The administrator never sees or chooses a password.
+- Every issued, renewed, withdrawn and redeemed link is audited: who did it, for whom, and the purpose. No token or URL is audited or logged.
+- Temporary passwords, forced password change and every password reveal are deleted.
+
+### R62.1 Links: one mechanism, hash-only storage, shown once
+
+**Decision.** An invitation or reset link is a random secret of at least 256 bits. The provider stores **only its SHA-256 hash**. Defender's `AccountToken` already works this way, and nothing changes in how it is stored. Because the provider cannot read a link back, a link is shown exactly once: in the result of the call that issued it. "Visible and copyable until accepted or expired" is implemented as **regenerate on demand**. The pending list shows the invitation without its link. The action **New link** issues a fresh link, returns it once and invalidates every earlier unused link of that account and purpose.
+
+Rejected:
+- Storing the token encrypted or in plain text so it can be shown again. This is readable storage of a secret: anyone with database access or the application key could take over every pending account.
+- A GET that reveals or renews a link. A GET must not change state, and a prefetch or log could capture it.
+
+Rules, the same for both purposes:
+
+| | Invitation link | Reset link |
+|---|---|---|
+| For | an account with status invited (not yet accepted) | an active account |
+| Lifetime | 7 days (`InviteLifetime`, unchanged) | 24 hours (`ResetLifetime`; it was 1 hour). One lifetime applies to both entry points of R62.4. It is long enough for a link handed over in person, and it stays single use and is invalidated by any newer link |
+| Use | single use: `Redeem` in one transaction (PERF-F13), as now | single use, as now |
+| Issuing a new one | invalidates every earlier unused link of the same account and purpose (`AccountTokens.Issue`, unchanged) | same. A self-service request and an admin issue invalidate each other's links |
+| Issue limit | 3 per account and purpose per 15 minutes, for every issuer (`IssueLimit`, `IssueWindow`, unchanged) | same. Self-service gets the silent answer of R62.4; an administrator or a port caller gets `errs.RateLimited` (`access.link.rate_limited`) |
+| Redeeming | sets the person's own password, activates the account, marks the address verified | sets the person's own password and marks the address verified. Ends every session and remember-me cookie of the account (credential-stamp rotation, as `Redeem` does now). API tokens and two-step enrolment are not changed (`access.users.reset_mfa` stays separate) |
+| After | none is shown or listed once the account is active | none is listed after use or expiry |
+
+- Two-step verification is never bypassed: after a reset the person signs in with their new password **and** their second factor.
+- **Where the secret may exist.** The secret may exist only in:
+  - the result of the issuing call;
+  - the email body, when mail is sent;
+  - for a browser administrator, one `corehttp.FlashSecret` value, realm-checked and pulled by the next page of that realm. This is the mechanism the temporary password used, now carrying a link.
+
+  It never appears in audit records, logs, errors, old input, notices, the pending list, a GET response, or job or event payloads. A JSON client gets it in the issuing response body only.
+- **Who receives a link.** A link is returned only to an actor of `Kind` `User` or `Support` (a person). A link is also printed by an Artisan command (System, R59.10) under the rules of R62.3. For a `Service` actor (bearer API credential), every issue is refused with `errs.Forbidden` `access.link.people_only`, except an invitation created through tenancy's API. There the invitation is still created and emailed when mail is delivered, but the response carries no link (R62.3). An API credential must not be able to obtain a takeover link.
+
+### R62.2 `contracts/security` changes (amends R39, R43, R59.2, R59.7.5)
+
+```go
+package security // contracts/security
+
+type Account struct {
+	ID     scope.ActorID
+	Name   string
+	Email  string
+	Active bool
+	Owner  bool // owner standing in the tenant in scope (R43); always false in installation scope
+}
+
+type LinkPurpose string
+
+const (
+	LinkInvitation LinkPurpose = "invitation"
+	LinkReset      LinkPurpose = "reset"
+)
+
+// Link is a one-time account link just issued. URL carries the secret: the
+// caller shows it once to the person who asked and never stores, logs,
+// audits or forwards it (ADR-23 R62.1).
+type Link struct {
+	Account scope.ActorID
+	Purpose LinkPurpose
+	URL     string    // absolute, on the realm's own host; "" after a revoke
+	Expires time.Time // zero after a revoke
+	Mailed  bool      // the provider handed it to a delivering mailer
+}
+
+// PendingLink is an unused, unexpired link, without its secret.
+type PendingLink struct {
+	Account  scope.ActorID
+	Name     string
+	Email    string
+	Owner    bool
+	Purpose  LinkPurpose
+	IssuedAt time.Time
+	Expires  time.Time
+}
+
+// LinkRequest names one account's link of one purpose in the realm in scope.
+// Revoke false issues a new link (every earlier unused one of that account
+// and purpose stops working); Revoke true withdraws them: for an invitation
+// the invited account is deleted with its grants and owner standing, for a
+// reset only the links go.
+type LinkRequest struct {
+	Account scope.ActorID
+	Purpose LinkPurpose
+	Revoke  bool
+}
+
+type Accounts interface {
+	Find(ctx context.Context, ids ...scope.ActorID) (map[scope.ActorID]Account, error)
+	ByEmail(ctx context.Context, email string) (Account, bool, error)
+	// Invite creates the invited account and issues its first invitation
+	// link (R59.2 semantics unchanged).
+	Invite(ctx context.Context, inv Invitation) (Link, error)
+	// Pending lists the realm's pending links of purpose, oldest first.
+	Pending(ctx context.Context, purpose LinkPurpose) ([]PendingLink, error)
+	// Link issues or revokes one account's link (LinkRequest).
+	Link(ctx context.Context, req LinkRequest) (Link, error)
+}
+```
+
+The interface has five methods, so C-1 holds, and each takes `ctx` first (C-2). `Invite` now returns a `Link`; the ID it used to return is `Link.Account`. No alias of the old signature is kept.
+
+Rejected: a sixth method for revocation (C-1); a separate `security.links` binding (a fifth port for one feature of `Accounts`); revocation by issuing a link and discarding it (a withdrawn invitation must not stay acceptable).
+
+**Contract (provider).**
+
+- **The port does not authorise.** As with `Invite`, the caller has checked `authz` (R62.3, R62.4). The port acts in the realm in scope and never reads the actor's grants. It records the actor in its audit (R62.5).
+- **The link address is resolved before anything is written.** The link is on the realm's own host: the request host in installation scope; in a tenant scope, the tenant's canonical host. Defender resolves it through tenancy's `tenancy.urls`, as `inviteCompose` does now.
+  - When no address can be resolved (a tenant without a host, or `tenancy.urls` unavailable for a tenant in scope), `Invite` and `Link` answer `errs.Unavailable` `access.link.no_address` and write nothing.
+  - This replaces the current order, in which the invited account was created first and the compose step failed afterwards.
+- **Mail (amends R59.7.5).** `InvitationsReady` is renamed `MailReady`, keeps the same table, and decides **only** whether the provider sends the link by mail (`Link.Mailed`). It no longer makes `Invite` answer `errs.Unsupported`.
+  - With mail not ready, `Invite` still creates the invited account and returns its link with `Mailed: false`.
+  - No link is ever written to a mail log in production. That is the R59.7.5 "MailLog in production" row: it is not sent and not kept.
+  - `errs.Unsupported` remains only for a provider or configuration that cannot hold invited accounts at all (for example OIDC without provisioning). R59.2's "one answer per realm, before validation, nothing written" stays for it, and the same answer applies to `Pending` (empty list, `nil`) and to `Link` (`Unsupported`).
+- **`Link` errors.**
+  - Unknown account → `errs.NotFound`.
+  - `LinkInvitation` for an account that is not invited, or `LinkReset` for an account that is not active → `errs.Conflict` (`access.link.wrong_state`), nothing written.
+  - An unknown purpose → `errs.Invalid` (field `purpose`).
+  - The limit of R62.1 → `errs.RateLimited`.
+  - A revoke with nothing pending → success, nothing written.
+- **`Pending`.** It lists only the realm in scope (realm isolation as `ByEmail`), at most 1000 entries. A link that was redeemed, expired or replaced is not listed, and an invitation whose account was accepted is not listed.
+- **`Account.Owner`** reports owner standing (R43) in a tenant scope. `Find` and `ByEmail` fill it.
+
+**Contract tests (`contracts/security/contracttest.Accounts`, amends R59.2 and R59.7.1).** The fixture gains `Redeem(t, link Link, password string)`, which completes the link through the provider's own accept or reset flow. It replaces the R59.7.1 fixture `Accept(t, tenant, id)`; the cases that called `Accept` call `Redeem` with the link `Invite` returned.
+
+- `Invite` returns `Link{Purpose: LinkInvitation}` with a non-empty URL, a future `Expires` of at most 7 days, and `Account` found by `ByEmail` (`Active false`, `Owner` as invited). `Pending(LinkInvitation)` lists it with no field containing the URL's secret: the test asserts that no string field of `PendingLink` contains the URL's last path segment.
+- Renewing the invitation (`Link`, `Revoke false`) gives a different URL. Redeeming the old URL fails; redeeming the new one activates the account. Afterwards `Pending(LinkInvitation)` is empty and `Link(LinkInvitation)` gives `Conflict`.
+- A revoked invitation (`Revoke true`): `ByEmail` finds nothing, the old URL fails, and `Pending` is empty.
+- A reset link for an active account: redeeming it sets the password, and a session opened before (`Identity` fixture) is `Unauthenticated` after. A second reset link invalidates the first. A revoked reset link fails. `LinkReset` for an invited account gives `Conflict`.
+- A fourth issue for one account and purpose within 15 minutes gives `RateLimited`.
+- Realm isolation: a link issued in tenant A is neither listed nor redeemable in tenant B or in installation scope.
+- `Owner: true` invitation → `Find(id).Owner == true` after redeeming; installation accounts → `Owner false`.
+- With `Invites() == false`, the single case of R59.2 extends to `Pending` → empty and `Link` → `Unsupported`.
+- The security fake and `testing/fixtures/fakeauth` implement all of it (fakeauth's `Redeem` uses its own recorded links; its "mail" is the record) and run the suite.
+
+### R62.3 Tenant creation asks for the web address and the owner (tenancy; amends R43, R59.6 §4, R59.8.1, R59.8.2, R59.10)
+
+**One create use case.** `Administration.Create` is the only tenant-creation use case. `Manage.Create` is deleted. The API's `Controller.Create`, the landlord form, `tenant:create` (multi and single mode), the platform site and `browsertest.Seed` all call `Administration.Create`. `contracts.TenantInput` gains `Host string`. `OwnerName` and `OwnerEmail` stay and now mean the **tenant owner to invite** in every caller.
+
+**Fields and validation (no write before all pass).**
+
+| Field | Ordinary tenant | Platform site (`Purpose` set) |
+|---|---|---|
+| `Host` | **always required**; `domain.NormalizeHost`; not a landlord host; not bound to any tenant → otherwise `Invalid` (field `host`) or `Conflict` `tenancy.host.taken` | must be empty (served on landlord hosts) |
+| `OwnerEmail` | optional; when given, a valid address of at most 254 characters | must be empty |
+| `OwnerName` | required (1–200 characters after `CleanName`) when `OwnerEmail` is given; must be empty when it is not | must be empty |
+
+The host is required always, not only when an owner is named:
+- an ordinary tenant without a host cannot be entered over HTTP (R61.1 `EnterHost`), and an invitation link cannot name its address;
+- `tenant:create` already requires `--domain`;
+- "with host" and "without host" would be two creation shapes, and the later "add the first domain" step is exactly what left invitations without an address.
+
+`tenancy.domains.create` is not needed for the first host: it is part of creation (`tenancy.tenants.create`). Later domains keep needing it.
+
+**Permission.** A new tenancy permission, `tenancy.owners.manage` (`InstallationOnly`, label "Invite tenant owners and send them access links"), is required:
+- to send owner fields at creation: the HTTP request is refused with 403 and nothing is created when the actor lacks it while owner fields are present;
+- for the people tab's owner invitation and link actions.
+
+`tenancy.tenants.update` no longer governs owner invitations. System (commands, the seed) passes through core's `authz` (R59.7.4).
+
+**Order (one call, `Administration.Create`).**
+
+1. Validate everything above, including the licence and tier as now. Nothing is written yet.
+2. Under the `tenancy:tier-catalogue` lock (as now), run the creator check (R59.8.2) and prepare storage. Then the repository's `CreateTenant` inserts **the tenant row and its primary domain in one transaction**. A host taken meanwhile (unique index) → `Conflict` `tenancy.host.taken`, nothing kept. After the commit, `ForgetHost(host)` (PERF-F15d).
+3. Take the new tenant's **exclusive** operation lock (`lockKey(id)`) before releasing the catalogue lock. The lock order is catalogue, then tenant, as `Update` already does. Under it:
+   - (a) catalogue sync (`installPermissions`);
+   - (b) when `OwnerEmail` is given, the owner invitation: `Accounts.Invite(tenantScope, Invitation{Name, Email, Owner: true})`. `OwnerInvitation` gains an unexported `inviteLocked` that the create path calls under the lock it already holds; the public `Invite` keeps taking the lock itself.
+
+   `EnterHost` takes the shared lock (R61.1), so no request reaches the new tenant before step 3 has finished.
+4. Release the locks and write the audit (R62.5).
+
+**Outcomes.** The tenant always stays once step 2 has committed. `Create` returns `(tenant, OwnerOutcome, error)`:
+
+```go
+type OwnerOutcome struct {
+	Status string            // "none" (no owner named), "mailed", "link" (not mailed), "not_sent"
+	Link   *security.Link    // set for "mailed" and "link"; never stored, logged or audited
+	Reason string            // for "not_sent": the error code (tenancy.accounts.unbound, the provider's Unsupported/Conflict/Invalid/Unavailable code)
+}
+```
+
+`ErrOwnerNotInvited` as a joined error is deleted. `ErrPermissionsNotInstalled` stays as now.
+
+| Invite answer | Status | Web response (redirect to the people tab) | API response (`201`) | `tenant:create` |
+|---|---|---|---|---|
+| success, `Mailed` | `mailed` | notice "Invitation emailed to …"; link shown once (copy button) | `owner_invitation: {status, email, expires_at, link}` for a person; without `link` for `Service` | prints "Invitation emailed to …" (no link) |
+| success, not mailed | `link` | warning "No invitation email was sent. Copy this link and give it to the owner"; link shown once | same with `status: "link"` | prints the link once on its own line with that warning |
+| `security.accounts` unbound, `Unsupported` | `not_sent` | warning "No invitation was sent: the identity provider cannot invite" | `status: "not_sent", reason` | warning, exit 0 |
+| `Conflict`, `Invalid`, `Unavailable` | `not_sent` | warning with the reason; the people tab invites again | same | warning, exit 0 |
+
+- For `link` and `mailed`, the pending invitation is then visible on the people tab (R62.4). With `security.accounts` unbound or `Unsupported`, nothing is pending and the people tab offers no invite action (R59.8.1 table unchanged).
+- R59.8.1's "`--owner-email` given while accounts unbound → non-zero, nothing created" now applies to the renamed `--operator-email` only (below). An owner named while accounts are unbound creates the tenant with `not_sent`, because the owner invitation is optional by R43.
+
+**API.**
+- `requests.Create` becomes `{name, slug, host, owner_name, owner_email, operator_id}`. `owner_id` is renamed `operator_id` (the installation account given membership, SEC-012 rule unchanged), so that "owner" means only the tenant owner.
+- `host` is required (`422` field `host` when missing).
+
+**Web form.**
+- The create drawer gains a required "Web address" field (`host`), with the installation's tenant-domain hint.
+- The optional owner name and email are shown only to holders of `tenancy.owners.manage`, and only while `security.accounts` is bound.
+- `Can.ProvisionOwner` is renamed `Can.ManageOwners` (`tenancy.owners.manage`, not archived, not platform site).
+
+**`tenant:create` (amends R59.8.1, R59.8.2 point 3, R59.10).**
+- Flags: `--name`, `--slug`, `--domain` (required, as now); `--owner-name`, `--owner-email` (optional, the tenant owner to invite, both or neither); `--operator-email` (optional, the active installation account given membership; this is today's `--owner-email` meaning, renamed, with R59.8.1's unbound rule).
+- Multi and single mode both invite the owner when it is named. In single mode, `--owner-email` must equal `tenancy.default_owner_email` when that is set (the existing check, moved to this flag), and `--owner-name` defaults to `tenancy.install_owner_name`.
+- A rerun on a tenant that already has the host repairs the catalogue as now. When `--owner-email` is given, it invites only if `ByEmail` in the tenant finds no account; otherwise it prints that the owner exists and changes nothing.
+- The separate `manage.AddDomain` step and `inviteSingleOwner` are deleted.
+
+**Browser seed (amends R59.6 §4, R59.8.2 point 2).** `browsertest.Seed` makes one call: `admin.Create(ctx, TenantInput{Name, Slug, Host: featuretest.BrowserTenantHost, OwnerName, OwnerEmail: featuretest.BrowserOwnerEmail})`. Its `manage.AddDomain` and `admin.InviteOwner` calls are deleted. `Administration.InviteOwner` stays only as the people tab's use case, renamed `Administration.Owners` (R62.4). The R59.6 seed order is unchanged (tenancy first, the identity provider last). Defender's step 2 accepts the invitation from captured mail as now: `app.env=testing` with a `MailLog` gives `Mailed: true`.
+
+### R62.4 Who sees and manages links
+
+**Tenancy people tab (installation operators, tenant owners only).** This needs `tenancy.owners.manage` plus `tenancy.tenants.view`. It is not offered for archived or platform-site tenants, nor while `security.accounts` is unbound or `Unsupported`. Each action calls `Accounts` in the tenant's entered scope under the tenant's exclusive lock (`OwnerInvitation`), after `authz`:
+
+| Shown | Action | Port call |
+|---|---|---|
+| Pending owner invitations: `Pending(LinkInvitation)` filtered on `Owner`; name, email, expiry, issued at | Invite owner (name, email) | `Invite(Owner: true)`; link shown once |
+| | New link | `Link{id, LinkInvitation, false}`; shown once |
+| | Withdraw | `Link{id, LinkInvitation, true}` |
+| Pending owner reset links: `Pending(LinkReset)` filtered on `Owner` | Send reset link (email of an owner) | `ByEmail` must give `Active && Owner`, else `422` "not an active owner of this {tenant}"; then `Link{id, LinkReset, false}`; shown once |
+| | Cancel reset link | `Link{id, LinkReset, true}` |
+
+An operator recovers **owners** only. Every other tenant account is recovered by that tenant's own administrators (owners included) on defender's users page. This keeps installation staff out of tenant member management (R59.7.3) while making sure a lone owner is never locked out.
+
+**Defender users page (each realm's own administrators).**
+
+| Action | Permission (realm in scope) | Target rule |
+|---|---|---|
+| Create an account. **Every** new account is invited; the link is shown once to the creator and emailed when `MailReady` | `access.users.create` (grants and roles as now) | as now |
+| See pending invitations (status "Invited", expiry, emailed or not); **New link**; **Withdraw** (deletes the invited account) | `access.users.invite` (relabelled "See, renew and withdraw invitation links") | within the actor's authority (`authorizeTarget`: the actor covers the target's effective permissions; an owner-standing target only by an owner) |
+| **Send reset link** (shown once, emailed when `MailReady`); see and cancel a pending reset link | **new** `access.users.reset_password` (`Everywhere`, label "Send another person a password reset link") | active target within authority; never oneself (the account page and "Forgot password?" serve oneself) → `403` `access.link.self` |
+
+- `access.users.update` no longer covers resets. A defender data migration in v0.9.0 (installation and scoped tenant) grants `access.users.reset_password` to every role and account that holds `access.users.update`, so no administrator loses the ability. It is listed in the changelog.
+- **Support sessions (R59.7.2, R59.7.3, R59.9).** A `{Support, operator, 0}` actor may use these actions on the tenant host only when the session's grants include the permission. Its authority is the session's grants, never an account's: `loadAuthority` is not called with the operator id. It therefore cannot act on owner-standing accounts. Its `created_by` and `updated_by` are `actor.Account()` (none, so NULL). The link is shown to the support operator as to any person.
+- **Service actors** are refused (R62.1). **System** is not offered these pages.
+
+**One recovery flow, two entry points (owner addition 2026-12-08).** The login page's **Forgot password?** stays. It and the administrator's **Send reset link** are the **same mechanism**: defender's `Recovery`, purpose `reset`, the same `AccountTokens.Issue`/`Find`/`Redeem`, the same reset page `/reset-password/{token}`, and the same rules of R62.1 (single use, the 24-hour expiry, newer link invalidates older, sessions end on completion, audit without tokens, issue limit). They differ only in how the link is delivered and in what the response says:
+
+| Entry point | Who starts it | Delivery | Response |
+|---|---|---|---|
+| Self-service ("Forgot password?") | anyone, anonymous, on the realm's host | **email only**, and only when `MailReady`; never shown | always the same neutral answer, whether the address has an account, the account is inactive, mail is not ready or the limit was reached (no account-existence leak); timing hidden by the background send (as now) |
+| Administrator (users page, tenancy people tab, `Accounts.Link`) | a person with the permission above | **shown once** to that person, and emailed when `MailReady` | names the account and says whether it was emailed; errors are visible (`Conflict`, `RateLimited`) because the administrator already knows the account |
+
+The use case is one method, `Recovery.IssueReset(ctx, user, deliver Delivery) (Link, error)`. `Delivery` is `MailOnly` (self-service) or `ShowAndMail` (administrator). `RequestReset` becomes a thin wrapper that calls it with `MailOnly` and hides every outcome. Neither entry point has its own token table, lifetime or page.
+
+### R62.5 Audit (no secrets)
+
+**Decision.** Each event is written in the realm of the **account** concerned (tenant audit for tenant accounts, installation audit for installation accounts). Its fields:
+- actor (`"<kind>:<id>"` and realm, R59.7.2; a support session's operator as `OnBehalfOf`);
+- subject `user` with the account id and name;
+- metadata `purpose`, `expires_at`, `mailed`, and `entry` (`self` or `admin`, for resets).
+
+**Never** the token, its hash, the URL or any password. A redemption failure (expired, used, invalid) is not audited per attempt (it is throttled, as now).
+
+| Event (defender) | When |
+|---|---|
+| `access.link.issued` | `Invite` (purpose `invitation`), New link, Send reset link, self-service reset request that issued a link (`entry: self`, `mailed: true`) |
+| `access.link.revoked` | Withdraw (with `access.user.deleted` for the invited account), Cancel reset link |
+| `access.link.redeemed` | invitation accepted (with the existing activation event), password reset completed (`sessions_ended: true`) |
+
+Defender writes them inside its port implementation, so a link issued through `Accounts` from tenancy is in the tenant's audit too. In addition, tenancy records its own operator action in the installation audit: `tenancy.owner.invited`, `tenancy.owner.link_issued`, `tenancy.owner.link_revoked`, `tenancy.owner.reset_link_issued`, with subject the tenant and metadata `account`, `purpose` and `mailed`. These replace `tenancy.owner.invitation_requested`, and the declared `tenancy.owner.password_reset` is deleted. Tenancy's `ownerNotInvited` log line keeps the error code only.
+
+Tests: in defender, tenancy and the core fake, for every action above the audit row (and, in the core `testing` log capture, the logs of the request) contain neither the URL's secret segment nor `/invitation/` or `/reset-password/` followed by it. This is asserted by searching the serialised records for the secret.
+
+### R62.6 What is deleted (no legacy)
+
+**Defender** (in its v0.9.0 companion; no alias and no "keep the old flow"):
+
+- `domain.GenerateTemporaryPassword`, `TemporaryPasswordLength`, `TemporaryPasswordAlphabet` and their helper constants, and the temporary-password cases in `domain/password_test.go`.
+- In `ManageUsers`:
+  - `Random` and `random()`;
+  - the non-invite branch of `Create` and `UserInput.Invite` (every account is invited);
+  - `ResetPassword` (replaced by `ManageUsers.ResetLink`, which calls `Recovery.IssueReset` with `ShowAndMail`).
+- `http/controllers/temporary_password.go` in full (`temporaryPasswordFlash`, `temporaryPassword`, `revealedPassword`, `revealed`, `pullTemporaryPassword`). It is replaced by `link_reveal.go`, which uses the same FlashSecret mechanism for a `props.LinkReveal{Name, Email, Purpose, URL, ExpiresAt, Mailed}`.
+- `props.OneTimeReveal`, the JSON field `temporary_password`, and the generated TypeScript types for them.
+- **Forced password change (PWD-01):**
+  - `accessmiddleware.PasswordChangePath` and its two routes;
+  - `RequiredPasswordPage` and `ChooseRequiredPassword` (`http/controllers/password_change.go`);
+  - `http/middleware/password_change.go`, `security/password_change.go`;
+  - `UserDirectory.PasswordChangeRequired` and its two repository implementations;
+  - the `PasswordChangeRequired` field of `domain.User`, of the entities and of the mapper;
+  - the `changeRequired` parameter of `UpdatePassword` and the column write in `account_store.Redeem`;
+  - `resources/js/pages/auth/RequiredPassword.tsx`;
+  - the `UserDrawer` temporary-password texts and the "reset password" button that produced one. It is replaced by "Send reset link";
+  - their lang keys in `en.json` and `fr.json`.
+- `tests/e2e/signin.ts`'s `temporary_password` reading, and every testbench test that reads `temporary_password` (for example `twofactor_test.go`). They take the link from the response or from captured mail instead.
+- `InvitationsReady` is renamed `MailReady` (R62.2); `CanInvite` becomes `CanManageInvitations` (`access.users.invite`).
+- **Data.** New migrations `20261208000000_drop_access_password_change_required` (installation) and scoped `20261208000100_drop_member_password_change_required` (tenant). For each account with `password_change_required = true`, the migration first replaces the password hash with the hash of a discarded random secret and rotates the credential stamp, so the password an administrator once saw stops working and its sessions end. It then drops the column.
+  - The released `20261125000000_*` migrations stay as applied history; they are not a feature.
+  - The changelog's Breaking section says that those accounts need a reset link.
+
+**Tenancy:**
+- the declared audit event `tenancy.owner.password_reset` and lang key `event_owner_password_reset` (fr and en), and the `PWD-01` comment in `usecases/audit.go`;
+- `ErrOwnerNotInvited`, `Manage.Create`, `inviteSingleOwner`, `--owner-email`'s operator meaning (now `--operator-email`), and `requests.Create.OwnerID` (now `OperatorID`);
+- `TenantOwner.tsx`'s "the owner chooses their own password … reset from the sign-in page" copy is replaced by the link texts.
+
+Tenancy never generated or showed a password after R43, and nothing else goes.
+
+**Core:** nothing displays a password today. `featuretest` and stubs keep R59.4's "no `(?i)password` in `http/featuretest` non-test files". The `Accounts` fake loses nothing and gains `Pending` and `Link`.
+
+Architecture rules (each repository's archtest, v0.9.0):
+- defender's non-test files contain no `TemporaryPassword`, `temporary_password`, `PasswordChangeRequired` or `password_change_required` outside `database/migrations`;
+- no non-test file of defender or tenancy passes a `security.Link` or its `URL` to a logger, `corehttp.Audit`, `errs.With`, old input or a flash other than `FlashSecret` (a grep rule over those call sites).
+
+### R62.7 Required tests per repository
+
+**Core**
+- `contracts/security/contracttest.Accounts`: the cases of R62.2. Run by the fake (inviting, and after `DisableInvitations`) and by fakeauth.
+- `contracts/security` API snapshot: `Account.Owner`, `Link`, `LinkPurpose`, `PendingLink`, `LinkRequest`, `Invite` returning `Link`, `Pending`, `Link`.
+- The v0.9.0 `upgrade-package` manual diagnostic: "`Accounts.Invite` returns `security.Link`; implement `Pending` and `Link` (ADR-23 R62.2)".
+- archtest C-1 green (five methods).
+
+**Defender**
+- The `Accounts` suite green.
+- `MailReady` table (R59.7.5's seven cases, renamed). With `MailLog` in production: `Invite` succeeds with `Mailed: false`, no mail is kept, and the users page shows the link once.
+- Users page:
+  - create → link shown once (flash pulled once; a second page view has no link), emailed iff `MailReady`;
+  - New link → the old link fails at `/invitation/{token}` and the new one works;
+  - Withdraw → the account is gone and the link fails;
+  - after acceptance → no invitation row or action.
+- Send reset link:
+  - requires `access.users.reset_password`; refused for oneself (`403`), for an invited or inactive target (`409`), for a target outside the actor's authority (`403`), and for a `Service` bearer (`403`);
+  - completing the reset ends the target's other sessions and keeps two-step verification required.
+- Self-service and administrator entry points share one mechanism:
+  - an admin link invalidates a pending self-service link and the reverse;
+  - both have the same `ExpiresAt` lifetime;
+  - the self-service response is byte-identical for an unknown address, an inactive account, mail not ready and the rate limit.
+- Support session:
+  - with `access.users.reset_password` in its grants → link issued, `created_by` NULL, audit actor `support:<operator>`;
+  - without it → `403`; on an owner-standing target → `403`.
+- Migration: an account flagged `password_change_required` can no longer sign in with its old password, and its sessions are gone; the column is absent; the grant migration gives `access.users.reset_password` to holders of `access.users.update`.
+- Audit and log secret search (R62.5).
+- The R62.6 archtest.
+- Browser specs (moved under R59.6): `admin-invite-link.spec.ts` (create, copy link, accept in a fresh context, link gone) and `admin-reset-link.spec.ts` (send reset link, old session signed out after reset).
+
+**Tenancy**
+- `Administration.Create`:
+  - missing or invalid host → `Invalid`, nothing written;
+  - host of another tenant → `Conflict` `tenancy.host.taken`, nothing written;
+  - owner email without name, or name without email → `Invalid`;
+  - platform site with a host or an owner → `Invalid`;
+  - success → the tenant and domain committed together (a seam failing the domain insert leaves no tenant row);
+  - the invite runs under the new tenant's exclusive lock (the lock fake records mode and key), after the domain commit and the catalogue sync;
+  - an `EnterHost` on the new host started during the invitation seam waits until `Create` returns.
+- Outcomes:
+  - fakeauth inviting → `mailed`/`link` with the link returned;
+  - accounts unbound → `not_sent`, `tenancy.accounts.unbound`, tenant kept;
+  - `Unsupported`, `Conflict` and `Unavailable` (`access.link.no_address` is impossible here; the case is asserted with a fake `tenancy.urls` failure) → tenant kept, `not_sent` with the code.
+- HTTP and command callers:
+  - the web form shows the link once;
+  - the API returns `owner_invitation` with `link` for a `User` actor and without it for `Service`;
+  - `tenant:create` prints the link only when not mailed;
+  - owner fields without `tenancy.owners.manage` → `403`, no tenant row;
+  - the API with `operator_id` and without `tenancy.members.create` → `403` (SEC-012 unchanged).
+- `tenant:create`:
+  - `--owner-name`/`--owner-email` in multi and single mode invite;
+  - `--operator-email` with accounts unbound → non-zero, `tenancy.accounts.unbound`, no tenant row;
+  - a rerun with an existing owner changes nothing;
+  - `Manage.Create`, `inviteSingleOwner` and `ErrOwnerNotInvited` are gone (grep).
+- People tab:
+  - pending owner invitations listed without any URL in the props;
+  - New link, Withdraw, Send reset link (to a non-owner email → `422`), Cancel; each needs `tenancy.owners.manage` and is audited (`tenancy.owner.*`, no secret);
+  - hidden for archived and platform-site tenants and with accounts unbound.
+- `browsertest.Seed` green in the three compositions of R59.6 §5 with the single `Create` call.
+- The declared events no longer include `tenancy.owner.password_reset`.
+
+## R63 — Installation realm without tenancy; prune refusals (from gorazana/defender#5 and #185; amends R42, R43, R59.6)
+
+Two questions found while defender's step-14 companion (gorazana/defender#5) ran against the step-15 candidate (#185). Both land in **v0.9.0**, in the same lockstep PRs as R39–R61: core (#185 line), defender. Tenancy changes nothing. Everything not named here stays as R38–R61 say. Lanes: core (`module`, `contracts/security` with its fake and `contracttest`, `console/moduletools/purge`), defender.
+
+### R63.1 Without a tenancy provider, accounts live in the one tenant; there is no installation operator (amends R43, R59.6 §3 and §5)
+
+**Problem.** Core's default `tenancy.tenants` (R38, R45) enters `core.tenant.id` (default 1) for **every** host (R61.1). No host reaches tenant 0, so in an application with defender and without tenancy the installation realm has no sign-in host. Defender's first-account command (`AccessUserSeeder`, `AUTH_SEED_*`) and `browsertest.Seed` step 1 still create an installation operator: that account can never sign in. The defender-only login smoke and the defender-only browser run (R59.6 §5, "defender with or without tenancy") therefore fail.
+
+**Decision: (a).** A defender-only application is one organisation with one administrator. Its accounts all live in the one tenant. The administrator is that tenant's owner (owner standing, R43), not an installation operator. Option (b) is rejected: a reserved installation host would give one organisation two account realms. Its operator would sign in on a host whose scope is tenant 0, and would see none of the organisation's scoped data, which lives in tenant 1. That needs a config key and a second login for no product gain. Option (c), the default entering tenant 0, is rejected: it contradicts R45, under which scoped rows carry `tenant_id` and are never written in tenant 0.
+
+The rule, used everywhere below:
+
+> An application **serves an installation realm** if and only if the provider bound for `tenancy.tenants` is a module other than `core`. When it does not (core's `SingleTenantsProvider`, R38), tenant 0 still exists for commands, System work and the installation catalogue (R42, R59.10). But no host reaches it, and no account is created in it.
+
+**1. Core: one registry accessor (core lane).**
+
+```go
+package module
+
+// ProviderOf returns the key of the module whose provider binds capability in
+// this application, after provider selection (ADR-21 R11.3, ADR-23 R38). It
+// answers only after Registry.Providers has run; before that, and for a
+// capability no installed module provides, it returns ("", false).
+func (r *Registry) ProviderOf(capability string) (owner string, ok bool)
+```
+
+- `ProviderOf` is the only new core API. It reads the provider plan that `Providers` already computes. It does no probing and no I/O. No port changes: `Tenants` keeps its five methods (C-1), and `Single` is not used for this decision. Tenancy's single mode also answers `single == true`, and it does serve an installation realm.
+- The core default does not change: `EnterHost` still enters `core.tenant.id` for every host (R61.1). Core adds no config key.
+
+**2. Defender (defender lane).**
+
+- One unexported helper: `installationServed(app foundation.Application) (bool, error)`. It calls `owner, ok := registry.ProviderOf(coretenancy.TenantsBinding)`. If `ok` is false, it returns `errs.Unavailable` `access.realm.unknown`, which can happen only before providers. Otherwise it returns `owner != "core"`. Nothing else in defender compares a provider key.
+- **First-account command** (`AccessUserSeeder`, reads `AUTH_SEED_EMAIL`, `AUTH_SEED_NAME` and `AUTH_SEED_PASSWORD` as now):
+  - It serves an installation realm: no change. It creates the installation operator with the `administrator` role.
+  - It does not serve one: the command takes `id, _, err := Tenants.Single(ctx)` and `scoped, release, err := Tenants.Enter(ctx, id)`, then creates the account **in that tenant**. The account is active, uses the given password (the operator chooses it; nothing is generated or shown, R62 if merged) and has **owner standing**: the same owner-role membership that `Invite(Owner: true)` plus acceptance gives. It does this in one transaction in the tenant's member tables and writes nothing to the installation tables. If an account with that email already exists in the tenant, the command changes nothing: no new password, no new role. This is the same `FirstOrCreate` behaviour as today, plus an owner-standing check. Then it calls `release`.
+  - Both branches log one line that names the realm (`installation` or `organisation #<id>`) and the email, never the password.
+- The installation-realm pages and use cases (`Tenant == 0` branches in `admin_users`, `admin_people`, `external`, `member_accounts`) are not changed. In a defender-only application no request reaches them. No route is added or removed.
+
+**3. Browser seed and sessions (amends R59.6 §3).** `browsertest.Seed`:
+
+1. **Installation realm served** (defender with tenancy): no change. It creates `LANDLORD` through the first-account command and sets `Password` through the reset route. It accepts the tenant owner invitation for `featuretest.BrowserOwnerEmail` (R59.6, R62.3).
+2. **Not served** (defender alone): it creates no `LANDLORD`. It enters the single tenant as the command does. It calls `Accounts.Invite(scoped, Invitation{Name: "Owner", Email: featuretest.BrowserOwnerEmail, Owner: true})`, then releases. Next it calls `accounttest.Accept(t, app, LandlordHost, featuretest.BrowserOwnerEmail, Password)`; host `127.0.0.1` reaches the same tenant. It does not call `ModuleInstalled(app, "tenancy")`; it uses `installationServed`.
+
+`tests/e2e/sessions.setup.ts` fixes the realms when it loads. A module "serves the installation realm" when its `module.json` lists `tenancy.tenants` in `provides`. This mirrors the Go rule; a selection entry naming `core` while such a module is installed is outside the browser suite.
+
+| Installed | Sessions written |
+|---|---|
+| a module providing `tenancy.tenants` | as R59.6: `LANDLORD` on `LANDLORD_URL` → `sessionFile('landlord')`; `OWNER` on `TENANT_URL` → `sessionFile('tenant')` |
+| none | `OWNER` on `LANDLORD_URL` → `sessionFile('landlord')` and `OWNER` on `TENANT_URL` → `sessionFile('tenant')`: one account, two hosts of the same tenant, two sign-ins per run (below the five-per-minute limit) |
+
+`signIn(page, realm)` takes the account to sign in from the setup rather than from the realm. `identities.ts` keeps `LANDLORD` and `PASSWORD`; `OWNER` stays core's.
+
+**4. Login smoke (defender CI).** The steps do not change. `db:seed` with `AUTH_SEED_*` now creates the tenant-1 owner in the defender-only testbench, and the smoke signs in with it on `127.0.0.1`. The dead tenancy setting `TENANT_LANDLORD_DOMAINS` is removed from the smoke step.
+
+**5. Text that changes.**
+- R43, owner semantics: "the first installation operator is created by defender's own command" now reads: "defender's own command creates the first administrator: an installation operator when the application serves an installation realm, otherwise the owner of the one tenant (R63.1)". `Owner: true` in installation scope stays `errs.Invalid`.
+- R59.6 §3 `Seed` step 1 is conditional as in point 3 above. R59.6 §5's row "defender (with or without tenancy)" becomes two rows:
+
+| Application | Go server | Playwright |
+|---|---|---|
+| defender and tenancy | tenancy seed, then defender seed (`LANDLORD` in the installation realm, owner invitation accepted) | mode `provider`: `sessions` signs in `LANDLORD` and `OWNER` |
+| defender alone | defender seed only (`OWNER` with owner standing in tenant `core.tenant.id`; no `LANDLORD`) | mode `provider`: `sessions` signs in `OWNER` on both hosts |
+
+- In a defender-only application, no account holds an `InstallationOnly` permission (the realm step of R59.8.3). This is correct: only a module that serves an installation realm (tenancy) declares landlord permissions. Every permission that core and defender declare is `Everywhere`.
+
+Tests:
+- **Core `module`** (real `NewRegistry` + `testing/fakes.App`):
+  - core alone: `ProviderOf("tenancy.tenants")` → `("core", true)`;
+  - core + a fixture module providing it: → that module;
+  - `{tenancy.tenants: "core"}` selection: → `"core"`;
+  - before `Providers`, and for `security.identity` with no provider: `("", false)`.
+- **Defender:**
+  - First-account command with core alone:
+    - the account exists in tenant 1 with owner standing;
+    - signing in on `127.0.0.1` gives 200 on Home and `Allows` true for `access.users.invite` and for a permission synced after the command;
+    - the installation `users` table is empty;
+    - a second run changes nothing.
+  - With a fixture `tenancy.tenants` provider: an installation operator exactly as today.
+  - `browsertest.Seed` in the defender-only composition: `OWNER` signs in on both hosts with `Password`, and no account with `LandlordEmail` exists.
+  - The defender-only generated application runs the full browser suite green, and `sessions` writes both files.
+  - The login smoke is green.
+- **Tenancy:** nothing new.
+
+### R63.2 `Catalogue.Prune` never removes a declared permission; the tenant catalogue of the core default is pruned too (amends R39, R42)
+
+**Q: must `Prune` refuse the kernel owners `core`, `access`, `tenancy`, as the old installer's `prunableModule` did?** **No list of owners.** A contract must not hard-code companion keys. A protected module's own `Upgrader` must be able to prune a permission it dropped (R42: `keep` = its current names). The protection is by **declaration**: `Prune` refuses to remove any permission that a module installed in the running application declares now.
+
+1. **Rule (provider contract, every realm).** Before counting or writing, `Prune(ctx, module, keep, apply)` computes the names it would remove: the module's rows in the catalogue of the realm in scope that are not in `keep`. If any of them is in `security.Declarations.All(registry)` of the application, whatever its `Available`, it returns `errs.Conflict` with the provider's code `<key>.catalogue.declared` (defender: `access.catalogue.declared`) and one `errs.Field{Path: "permission", Code: <that code>, Message: <the first such name in name order>}`. Nothing is written. `apply == false` returns the same error: a plan never promises what apply would refuse. This covers every kernel case:
+   - `core`, `access` (defender) and `tenancy` are protected modules, so they cannot be removed and every name they declare stays protected;
+   - only their leftover names (no longer declared) can be pruned, and only by an explicit `keep`.
+   - The error is `Conflict`, not `Invalid`, because the call is well formed and only the application's current state forbids it, as in `Sync`'s foreign-owner case (R39).
+2. **Core's callers do not change.** `module:purge` already refuses protected and installed targets before any port is called (R61.7.2). `--leftover` does not prune permissions, because the installed module still owns them. So rule 1 never fires from core. It is the second guard, like `ForgetScoped`'s registered-signature refusal (R61.3). It also catches an `Upgrader` whose `keep` forgets a name it still declares.
+3. **Tenant 0 is correct.** An unscoped `Prune` (`scope.Tenant == 0`) prunes **only the installation catalogue**, which holds every name with `Available != TenantOnly` (R42 step 1). It never touches a tenant's catalogue. `module:purge` prunes the installation catalogue last, after the organisations (as `apply` already orders it).
+4. **Gap fixed: the core default's tenant catalogue.** `purge.Run` prunes tenant catalogues only through `StorePurges` (`deps.Tenants`). With core's default stores (no tenancy), that is `nil`, so tenant `core.tenant.id`'s catalogue (and, by R63.1, a defender-only application's only grants) is never pruned. A new field `purge.Dependencies.Walk tenancy.Tenants` is filled from `tenancy.tenants` by `console.PurgeDependencies` and used **only when `Tenants == nil` and `TenantPermissions != nil`**. Plan and apply page `Walk.After(ctx, 0, 100)` and continue from the last id. Each id is entered with `Walk.Enter` and `TenantPermissions.Prunable`/`Prune` is called (count/apply). They print under "Organisations" as `#<id> <name>` (from `Walk.Find`) with the `permissions` line, then `release`. In apply this happens before the installation catalogue. An `Enter` error stops the run with `ErrIncomplete` before the installation catalogue is pruned. With `StorePurges` bound, `Walk` is not called.
+
+Tests:
+- **`contracts/security/contracttest.Catalogue`**:
+  - `CatalogueFixture` gains `Declare(t *testing.T, names ...string)`. It makes `names` declared by an installed module of the provider's application. The suite calls it first on a fresh fixture, before any other method, so a provider may build its application there.
+  - New case "prune never removes a declared permission". For tenant `0` and for `TenantA`: `Declare(View)`, `Sync` `declared()`, then grant `View` and `Edit` once each.
+    - `Prune(ctx, suiteModule, nil, false)` and `Prune(..., nil, true)` → `errs.KindOf == Conflict`, with a field whose `Path` is `permission` and `Message` is `View`.
+    - `Writes` is unchanged, both names are kept, and each grant count is `1`.
+    - Then `Prune(ctx, suiteModule, []string{View}, true)` → `Pruned{1, 1}`, with `View` and its grant kept.
+  - The existing cases declare nothing and are unchanged.
+  - The fake, fakeauth and defender run the case. The fake's `Store` gains `Declare(names ...string)`. `testing/fakes.App` also feeds it `security.Declarations.All(registry)`.
+- **Core `purge`**, with core's default tenants and the catalogue fake:
+  - module `gone`, retired, has permissions and grants in tenant 0 and tenant 1;
+  - the plan shows organisation #1 and the installation counts and writes nothing;
+  - apply empties both, calling tenant 1 (entered once, released once) before tenant 0;
+  - with `StorePurges` bound, `Walk` is never called;
+  - an `Enter` error → `ErrIncomplete`, and the installation catalogue is untouched.
+- **Defender:**
+  - `Prune` of `access` with `keep == nil` → `access.catalogue.declared`; nothing is deleted.
+  - The `prunableModule` refusal is not restored.

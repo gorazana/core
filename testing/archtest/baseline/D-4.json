@@ -997,14 +997,14 @@
   },
   {
     "rule": "D-4",
-    "path": "database/account_foreign_keys.go",
-    "symbol": "DetachAccountForeignKeys",
+    "path": "workspace/internal/accountkeys/accountkeys.go",
+    "symbol": "Detach",
     "detail": "exported operation returns an error without kernel/errs wrapping"
   },
   {
     "rule": "D-4",
-    "path": "database/account_foreign_keys.go",
-    "symbol": "DetachAccountForeignKeys",
+    "path": "workspace/internal/accountkeys/accountkeys.go",
+    "symbol": "Detach",
     "detail": "exported operation returns an error without kernel/errs wrapping"
   },
   {
@@ -1021,26 +1021,8 @@
   },
   {
     "rule": "D-4",
-    "path": "database/tenant.go",
-    "symbol": "TenantDB.WithContext",
-    "detail": "exported operation returns an error without kernel/errs wrapping"
-  },
-  {
-    "rule": "D-4",
-    "path": "database/tenant.go",
-    "symbol": "TenantDB.WithContext",
-    "detail": "exported operation returns an error without kernel/errs wrapping"
-  },
-  {
-    "rule": "D-4",
     "path": "facades/resolve.go",
     "symbol": "Resolve",
-    "detail": "exported operation returns an error without kernel/errs wrapping"
-  },
-  {
-    "rule": "D-4",
-    "path": "facades/tenant.go",
-    "symbol": "TenantDB",
     "detail": "exported operation returns an error without kernel/errs wrapping"
   },
   {

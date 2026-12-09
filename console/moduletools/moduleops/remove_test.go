@@ -153,29 +153,77 @@ func TestRemoveRollsBackWhenVerificationFails(t *testing.T) {
 	sameTree(t, before, snapshotTree(t, root))
 }
 
-func TestRemovePurgeDataRunsModulePurgeFirst(t *testing.T) {
+// purgeChild stands in for the module:purge child: like the real command on
+// a removed module, it finds the module's retired record (it is no longer
+// installed, ADR-23 R61.7.2), deletes the data and moves the record to
+// "purged".
+func purgeChild(t *testing.T, root string) func([]string) error {
+	return func(args []string) error {
+		key := args[1]
+		lock := readLock(t, root)
+		if _, installed := lock.Modules[key]; installed {
+			return errors.New(key + " is installed: remove it first")
+		}
+		if _, retired := lock.Retired[key]; !retired {
+			return errors.New(key + " has no retired record")
+		}
+		if _, err := os.Lstat(filepath.Join(root, "modules/records", key)); !os.IsNotExist(err) {
+			return errors.New(key + " code is still in the tree")
+		}
+		_, err := catalogue.RemoveRetired(root, key, "2027-02-01")
+		return err
+	}
+}
+
+// --purge-data on an installed module: the removal completes first, then
+// module:purge purges the now-retired record, in one command, leaving the
+// tables recorded as purged and no retired record.
+func TestRemovePurgeDataRemovesThenPurges(t *testing.T) {
 	root := newProduct(t, productPath, fixtureModules...)
 	tools := &fakeTools{}
-	_, err := Remove(context.Background(), removeDeps(root, tools), RemoveOptions{Key: "journal", Data: DeleteData, Apply: true, Today: "2027-02-01", PurgeArgs: []string{"--no-snapshot"}, Confirm: "purge journal"})
+	tools.artisan = purgeChild(t, root)
+	report, err := Remove(context.Background(), removeDeps(root, tools), RemoveOptions{Key: "journal", Data: DeleteData, Apply: true, Today: "2027-02-01", PurgeArgs: []string{"--no-snapshot"}, Confirm: "purge journal"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if tools.calls[0] != "artisan module:purge journal --apply --purge-files --no-snapshot --no-interaction --confirm=purge journal" {
-		t.Fatalf("calls = %v", tools.calls)
+	if !slices.Equal(tools.calls, []string{"types", "verify ", "artisan module:purge journal --apply --purge-files --no-snapshot --no-interaction --confirm=purge journal"}) {
+		t.Fatalf("calls = %v; want the purge after the removal", tools.calls)
 	}
 	lock := readLock(t, root)
+	if _, installed := lock.Modules["journal"]; installed {
+		t.Fatal("journal is still installed")
+	}
 	if _, retired := lock.Retired["journal"]; retired || !slices.Equal(lock.Purged["journal"].Tables, []string{"journal_pages"}) {
 		t.Fatalf("lock after purge-data = %+v %+v", lock.Retired, lock.Purged)
 	}
-
-	// A purge that does not complete stops the removal before any code change.
-	root = newProduct(t, productPath, fixtureModules...)
-	before := snapshotTree(t, root)
-	tools = &fakeTools{artisan: func([]string) error { return errors.New("exit status 1") }}
-	if _, err := Remove(context.Background(), removeDeps(root, tools), RemoveOptions{Key: "journal", Data: DeleteData, Apply: true, Today: "2027-02-01", Confirm: "purge journal"}); err == nil || !strings.Contains(err.Error(), "did not complete") {
-		t.Fatalf("failed purge not reported: %v", err)
+	if !report.Applied || !strings.Contains(strings.Join(report.Steps, "\n"), "deleted its retained data") {
+		t.Fatalf("report = %+v", report)
 	}
-	sameTree(t, before, snapshotTree(t, root))
+}
+
+// A purge that does not complete leaves the removal done and names the
+// exact command that finishes it.
+func TestRemovePurgeDataFailureKeepsTheRemovalAndNamesTheRetry(t *testing.T) {
+	root := newProduct(t, productPath, fixtureModules...)
+	tools := &fakeTools{artisan: func([]string) error { return errors.New("exit status 1") }}
+	report, err := Remove(context.Background(), removeDeps(root, tools), RemoveOptions{Key: "journal", Data: DeleteData, Apply: true, Today: "2027-02-01", PurgeArgs: []string{"--no-snapshot", "--no-interaction"}, Confirm: "purge journal"})
+	if err == nil || !strings.Contains(err.Error(), "journal removed and its data kept as a retired record, but module:purge journal did not complete: exit status 1") ||
+		!strings.Contains(err.Error(), "run module:purge journal --apply --purge-files --no-snapshot to finish the purge") {
+		t.Fatalf("failed purge not reported with its retry: %v", err)
+	}
+	if !report.Applied {
+		t.Fatal("the removal was not reported as done")
+	}
+	lock := readLock(t, root)
+	if _, installed := lock.Modules["journal"]; installed {
+		t.Fatal("the removal was rolled back")
+	}
+	if _, retired := lock.Retired["journal"]; !retired {
+		t.Fatal("the retired record the retry purges is missing")
+	}
+	if _, err := os.Lstat(filepath.Join(root, "modules/records/journal")); !os.IsNotExist(err) {
+		t.Fatal("the module code came back")
+	}
 }
 
 func TestRemoveRefusesWhileOtherFilesNameTheModule(t *testing.T) {
@@ -205,10 +253,11 @@ func TestRemoveCascadePurgeConfirmsEveryModule(t *testing.T) {
 	}
 	sameTree(t, before, snapshotTree(t, root))
 	options.Confirm = "purge ledger"
+	tools.artisan = purgeChild(t, root)
 	if _, err := Remove(context.Background(), removeDeps(root, tools), options); err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(tools.calls[:2], []string{
+	if !slices.Equal(tools.calls[2:], []string{
 		"artisan module:purge journal --apply --purge-files --no-snapshot --no-interaction --confirm=purge journal",
 		"artisan module:purge ledger --apply --purge-files --no-snapshot --no-interaction --confirm=purge ledger",
 	}) {
@@ -321,7 +370,7 @@ func TestRemovePurgeDataAsksInTheParent(t *testing.T) {
 	if _, err := Remove(context.Background(), deps, RemoveOptions{Key: "journal", Data: DeleteData, Apply: true, Today: "2027-02-01"}); err != nil {
 		t.Fatal(err)
 	}
-	if len(asked) != 1 || tools.calls[0] != "artisan module:purge journal --apply --purge-files --no-interaction --confirm=purge journal" {
+	if len(asked) != 1 || tools.calls[len(tools.calls)-1] != "artisan module:purge journal --apply --purge-files --no-interaction --confirm=purge journal" {
 		t.Fatalf("asked %v, calls %v", asked, tools.calls)
 	}
 }

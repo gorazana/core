@@ -6,9 +6,19 @@ field Inputs.Retained []github.com/gorazana/core/database.Retained
 field Inputs.Sources map[string]string
 field-order CoreProvider: SourceDirectories, PublicationDirectories
 field-order Inputs: Sources, Publications, Retained
+field-order SingleStoresProvider:
+field-order SingleTenantsProvider:
 func Module(github.com/gorazana/core/providers.Inputs) github.com/gorazana/core/module.Module
 method *CoreProvider.Boot(github.com/goravel/framework/contracts/foundation.Application)
 method *CoreProvider.Register(github.com/goravel/framework/contracts/foundation.Application)
 method *CoreProvider.Relationship() github.com/goravel/framework/contracts/binding.Relationship
+method *SingleStoresProvider.Boot(github.com/goravel/framework/contracts/foundation.Application)
+method *SingleStoresProvider.Register(github.com/goravel/framework/contracts/foundation.Application)
+method *SingleStoresProvider.Relationship() github.com/goravel/framework/contracts/binding.Relationship
+method *SingleTenantsProvider.Boot(github.com/goravel/framework/contracts/foundation.Application)
+method *SingleTenantsProvider.Register(github.com/goravel/framework/contracts/foundation.Application)
+method *SingleTenantsProvider.Relationship() github.com/goravel/framework/contracts/binding.Relationship
 type CoreProvider struct
 type Inputs struct
+type SingleStoresProvider struct
+type SingleTenantsProvider struct

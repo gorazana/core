@@ -1382,6 +1382,16 @@
       "step": 14
     },
     {
+      "id": "v0.9.0-step14-contracts-security-accounts-invite",
+      "kind": "manual",
+      "package": "github.com/gorazana/core/contracts/security",
+      "symbol": "Accounts.Invite",
+      "change": "./contracts/security.Accounts.Invite: changed from func(context.Context, Invitation) (github.com/gorazana/core/kernel/scope.ActorID, error) to func(context.Context, Invitation) (Link, error)",
+      "replacement": "Accounts.Invite returns security.Link; implement Pending and Link (ADR-23 R62.2).",
+      "guide": "docs/guide/upgrade-v0.9.0.md#security-ports",
+      "step": 14
+    },
+    {
       "id": "v0.9.0-step14-contracts-supportsessions-active",
       "kind": "manual",
       "package": "github.com/gorazana/core/contracts",
@@ -1420,6 +1430,796 @@
       "replacement": "console.Artisan(registry)",
       "guide": "docs/guide/upgrade-v0.9.0.md#artisan-commands-run-as-system",
       "step": 14
+    },
+    {
+      "id": "v0.9.0-step15-console-moduletools-purge-target-dependents",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/console/moduletools/purge",
+      "symbol": "Target.Dependents",
+      "change": "./console/moduletools/purge.Target.Dependents: removed",
+      "replacement": "Deleted: module:purge refuses an installed module before counting anything (ADR-23 R61.7.2), so no installed dependents are checked. Remove the module first, then purge its retired record.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#purging-a-module",
+      "step": 15
+    },
+    {
+      "id": "v0.9.0-step15-console-moduletools-purge-target-provides-backups",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/console/moduletools/purge",
+      "symbol": "Target.ProvidesBackups",
+      "change": "./console/moduletools/purge.Target.ProvidesBackups: removed",
+      "replacement": "Deleted: only an installed module provides the backups, and module:purge refuses installed modules (ADR-23 R61.7.2); a removed Backup module's purge follows the rules for a purge without Backup.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#purging-a-module",
+      "step": 15
+    },
+    {
+      "id": "v0.9.0-step15-console-moduletools-scaffold-data-plain",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/console/moduletools/scaffold",
+      "symbol": "Data.Plain",
+      "change": "./console/moduletools/scaffold.Data.Plain: removed",
+      "replacement": "Use Data.Installation: true renders the installation-realm package (ADR-23 R64.1).",
+      "guide": "docs/guide/upgrade-v0.9.0.md#scaffolded-packages-and-the-setup-wizard",
+      "step": 15
+    },
+    {
+      "id": "v0.9.0-step15-console-moduletools-scaffold-render-package",
+      "kind": "manual",
+      "package": "github.com/gorazana/core/console/moduletools/scaffold",
+      "symbol": "RenderPackage",
+      "change": "./console/moduletools/scaffold.RenderPackage: changed from func(string, string) (map[string][]byte, error) to func(string, string, bool) (map[string][]byte, error)",
+      "replacement": "Pass installation: false for the tenant realm (the default) or true for an installation-realm package (ADR-23 R64.1).",
+      "guide": "docs/guide/upgrade-v0.9.0.md#scaffolded-packages-and-the-setup-wizard",
+      "step": 15
+    },
+    {
+      "id": "v0.9.0-step15-console-moduletools-scaffold-render-package-storage",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/console/moduletools/scaffold",
+      "symbol": "RenderPackageStorage",
+      "change": "./console/moduletools/scaffold.RenderPackageStorage: removed",
+      "replacement": "Use RenderPackage(name, importPath, installation): \"tenant\" is false, \"plain\" is true.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#scaffolded-packages-and-the-setup-wizard",
+      "step": 15
+    },
+    {
+      "id": "v0.9.0-step15-contracts-tenancy-tenants-resolve",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts/tenancy",
+      "symbol": "Tenants.Resolve",
+      "change": "./contracts/tenancy.Tenants.Resolve: removed",
+      "replacement": "`Tenants.Resolve` removed: implement `EnterHost` (ADR-23 R61.1)",
+      "guide": "docs/guide/upgrade-v0.9.0.md#tenant-stores-and-tenants",
+      "step": 15
+    },
+    {
+      "id": "v0.9.0-step15-contracts-err-licensing-invalid",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "ErrLicensingInvalid",
+      "change": "./contracts.ErrLicensingInvalid: removed",
+      "replacement": "Moved to github.com/gorazana/tenancy/contracts (tenancy-only contract, ADR-23 R49).",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-tenancy-contracts",
+      "step": 15
+    },
+    {
+      "id": "v0.9.0-step15-contracts-err-restore-busy",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "ErrRestoreBusy",
+      "change": "./contracts.ErrRestoreBusy: removed",
+      "replacement": "Moved to github.com/gorazana/tenancy/contracts (tenancy-only contract, ADR-23 R49).",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-tenancy-contracts",
+      "step": 15
+    },
+    {
+      "id": "v0.9.0-step15-contracts-err-restore-target-missing",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "ErrRestoreTargetMissing",
+      "change": "./contracts.ErrRestoreTargetMissing: removed",
+      "replacement": "Moved to github.com/gorazana/tenancy/contracts (tenancy-only contract, ADR-23 R49).",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-tenancy-contracts",
+      "step": 15
+    },
+    {
+      "id": "v0.9.0-step15-contracts-err-tenant-unavailable",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "ErrTenantUnavailable",
+      "change": "./contracts.ErrTenantUnavailable: removed",
+      "replacement": "Tenants.Enter answers by errs kind: NotFound, Forbidden (suspended, outside its licence) or Unavailable (moving, restoring).",
+      "guide": "docs/guide/upgrade-v0.9.0.md#tenant-stores-and-tenants",
+      "step": 15
+    },
+    {
+      "id": "v0.9.0-step15-contracts-file-restore-session",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "FileRestoreSession",
+      "change": "./contracts.FileRestoreSession: removed",
+      "replacement": "Deleted with the tenancy restore types it named; the staged copy is docs/contracts-staging/files.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-tenancy-contracts",
+      "step": 15
+    },
+    {
+      "id": "v0.9.0-step15-contracts-file-restores",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "FileRestores",
+      "change": "./contracts.FileRestores: removed",
+      "replacement": "Deleted with the tenancy restore types it named; the staged copy is docs/contracts-staging/files.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-tenancy-contracts",
+      "step": 15
+    },
+    {
+      "id": "v0.9.0-step15-contracts-file-restores-binding",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "FileRestoresBinding",
+      "change": "./contracts.FileRestoresBinding: removed",
+      "replacement": "Deleted with the tenancy restore types it named; the staged copy is docs/contracts-staging/files.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-tenancy-contracts",
+      "step": 15
+    },
+    {
+      "id": "v0.9.0-step15-contracts-licence-active",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "LicenceActive",
+      "change": "./contracts.LicenceActive: removed",
+      "replacement": "Moved to github.com/gorazana/tenancy/contracts (tenancy-only contract, ADR-23 R49).",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-tenancy-contracts",
+      "step": 15
+    },
+    {
+      "id": "v0.9.0-step15-contracts-licence-change",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "LicenceChange",
+      "change": "./contracts.LicenceChange: removed",
+      "replacement": "Moved to github.com/gorazana/tenancy/contracts (tenancy-only contract, ADR-23 R49).",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-tenancy-contracts",
+      "step": 15
+    },
+    {
+      "id": "v0.9.0-step15-contracts-licence-expired",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "LicenceExpired",
+      "change": "./contracts.LicenceExpired: removed",
+      "replacement": "Moved to github.com/gorazana/tenancy/contracts (tenancy-only contract, ADR-23 R49).",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-tenancy-contracts",
+      "step": 15
+    },
+    {
+      "id": "v0.9.0-step15-contracts-licence-suspended",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "LicenceSuspended",
+      "change": "./contracts.LicenceSuspended: removed",
+      "replacement": "Moved to github.com/gorazana/tenancy/contracts (tenancy-only contract, ADR-23 R49).",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-tenancy-contracts",
+      "step": 15
+    },
+    {
+      "id": "v0.9.0-step15-contracts-licence-trial",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "LicenceTrial",
+      "change": "./contracts.LicenceTrial: removed",
+      "replacement": "Moved to github.com/gorazana/tenancy/contracts (tenancy-only contract, ADR-23 R49).",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-tenancy-contracts",
+      "step": 15
+    },
+    {
+      "id": "v0.9.0-step15-contracts-licensing-tier",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "LicensingTier",
+      "change": "./contracts.LicensingTier: removed",
+      "replacement": "Moved to github.com/gorazana/tenancy/contracts (tenancy-only contract, ADR-23 R49).",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-tenancy-contracts",
+      "step": 15
+    },
+    {
+      "id": "v0.9.0-step15-contracts-platform-site-tenants",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "PlatformSiteTenants",
+      "change": "./contracts.PlatformSiteTenants: removed",
+      "replacement": "Moved to github.com/gorazana/tenancy/contracts (tenancy-only contract, ADR-23 R49).",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-tenancy-contracts",
+      "step": 15
+    },
+    {
+      "id": "v0.9.0-step15-contracts-platform-site-tenants-binding",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "PlatformSiteTenantsBinding",
+      "change": "./contracts.PlatformSiteTenantsBinding: removed",
+      "replacement": "Moved to github.com/gorazana/tenancy/contracts (tenancy-only contract, ADR-23 R49).",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-tenancy-contracts",
+      "step": 15
+    },
+    {
+      "id": "v0.9.0-step15-contracts-retained-table-inspector",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "RetainedTableInspector",
+      "change": "./contracts.RetainedTableInspector: removed",
+      "replacement": "Moved to github.com/gorazana/tenancy/contracts (tenancy-only contract, ADR-23 R49).",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-tenancy-contracts",
+      "step": 15
+    },
+    {
+      "id": "v0.9.0-step15-contracts-retained-table-request",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "RetainedTableRequest",
+      "change": "./contracts.RetainedTableRequest: removed",
+      "replacement": "Moved to github.com/gorazana/tenancy/contracts (tenancy-only contract, ADR-23 R49).",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-tenancy-contracts",
+      "step": 15
+    },
+    {
+      "id": "v0.9.0-step15-contracts-retained-table-result",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "RetainedTableResult",
+      "change": "./contracts.RetainedTableResult: removed",
+      "replacement": "Moved to github.com/gorazana/tenancy/contracts (tenancy-only contract, ADR-23 R49).",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-tenancy-contracts",
+      "step": 15
+    },
+    {
+      "id": "v0.9.0-step15-contracts-tenant-column-type",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "TenantColumnType",
+      "change": "./contracts.TenantColumnType: removed",
+      "replacement": "Moved to github.com/gorazana/tenancy/contracts (tenancy-only contract, ADR-23 R49).",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-tenancy-contracts",
+      "step": 15
+    },
+    {
+      "id": "v0.9.0-step15-contracts-tenant-database",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "TenantDatabase",
+      "change": "./contracts.TenantDatabase: removed",
+      "replacement": "Use database.Scoped(ctx) (a database.DB on the store tenancy.stores gives the tenant in scope).",
+      "guide": "docs/guide/upgrade-v0.9.0.md#scoped-persistence",
+      "step": 15
+    },
+    {
+      "id": "v0.9.0-step15-contracts-tenant-database-provider",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "TenantDatabaseProvider",
+      "change": "./contracts.TenantDatabaseProvider: removed",
+      "replacement": "Use tenancy.Stores.Locate from github.com/gorazana/core/contracts/tenancy and database.Scoped(ctx); core binds a single-store default.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#tenant-stores-and-tenants",
+      "step": 15
+    },
+    {
+      "id": "v0.9.0-step15-contracts-tenant-database-provider-binding",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "TenantDatabaseProviderBinding",
+      "change": "./contracts.TenantDatabaseProviderBinding: removed",
+      "replacement": "Use tenancy.StoresBinding (tenancy.stores); rename the manifest capability the same way (range ^1).",
+      "guide": "docs/guide/upgrade-v0.9.0.md#tenant-stores-and-tenants",
+      "step": 15
+    },
+    {
+      "id": "v0.9.0-step15-contracts-tenant-directory",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "TenantDirectory",
+      "change": "./contracts.TenantDirectory: removed",
+      "replacement": "Moved to github.com/gorazana/tenancy/contracts (tenancy-only contract, ADR-23 R49).",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-tenancy-contracts",
+      "step": 15
+    },
+    {
+      "id": "v0.9.0-step15-contracts-tenant-directory-binding",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "TenantDirectoryBinding",
+      "change": "./contracts.TenantDirectoryBinding: removed",
+      "replacement": "Moved to github.com/gorazana/tenancy/contracts (tenancy-only contract, ADR-23 R49).",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-tenancy-contracts",
+      "step": 15
+    },
+    {
+      "id": "v0.9.0-step15-contracts-tenant-identities",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "TenantIdentities",
+      "change": "./contracts.TenantIdentities: removed",
+      "replacement": "Moved to github.com/gorazana/tenancy/contracts (tenancy-only contract, ADR-23 R49).",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-tenancy-contracts",
+      "step": 15
+    },
+    {
+      "id": "v0.9.0-step15-contracts-tenant-identities-binding",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "TenantIdentitiesBinding",
+      "change": "./contracts.TenantIdentitiesBinding: removed",
+      "replacement": "Moved to github.com/gorazana/tenancy/contracts (tenancy-only contract, ADR-23 R49).",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-tenancy-contracts",
+      "step": 15
+    },
+    {
+      "id": "v0.9.0-step15-contracts-tenant-identity",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "TenantIdentity",
+      "change": "./contracts.TenantIdentity: removed",
+      "replacement": "Moved to github.com/gorazana/tenancy/contracts (tenancy-only contract, ADR-23 R49).",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-tenancy-contracts",
+      "step": 15
+    },
+    {
+      "id": "v0.9.0-step15-contracts-tenant-licence",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "TenantLicence",
+      "change": "./contracts.TenantLicence: removed",
+      "replacement": "Moved to github.com/gorazana/tenancy/contracts (tenancy-only contract, ADR-23 R49).",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-tenancy-contracts",
+      "step": 15
+    },
+    {
+      "id": "v0.9.0-step15-contracts-tenant-licensing",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "TenantLicensing",
+      "change": "./contracts.TenantLicensing: removed",
+      "replacement": "Moved to github.com/gorazana/tenancy/contracts (tenancy-only contract, ADR-23 R49).",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-tenancy-contracts",
+      "step": 15
+    },
+    {
+      "id": "v0.9.0-step15-contracts-tenant-licensing-binding",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "TenantLicensingBinding",
+      "change": "./contracts.TenantLicensingBinding: removed",
+      "replacement": "Moved to github.com/gorazana/tenancy/contracts (tenancy-only contract, ADR-23 R49).",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-tenancy-contracts",
+      "step": 15
+    },
+    {
+      "id": "v0.9.0-step15-contracts-tenant-migration",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "TenantMigration",
+      "change": "./contracts.TenantMigration: removed",
+      "replacement": "Moved to github.com/gorazana/tenancy/contracts (tenancy-only contract, ADR-23 R49).",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-tenancy-contracts",
+      "step": 15
+    },
+    {
+      "id": "v0.9.0-step15-contracts-tenant-operations",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "TenantOperations",
+      "change": "./contracts.TenantOperations: removed",
+      "replacement": "Use tenancy.Tenants: EnterTenant(ctx, id) becomes Enter(ctx, scope.TenantID(id)); Tenants(ctx) becomes the paged After(ctx, after, limit).",
+      "guide": "docs/guide/upgrade-v0.9.0.md#tenant-stores-and-tenants",
+      "step": 15
+    },
+    {
+      "id": "v0.9.0-step15-contracts-tenant-operations-binding",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "TenantOperationsBinding",
+      "change": "./contracts.TenantOperationsBinding: removed",
+      "replacement": "Use tenancy.TenantsBinding (tenancy.tenants); rename the manifest capability the same way (range ^1).",
+      "guide": "docs/guide/upgrade-v0.9.0.md#tenant-stores-and-tenants",
+      "step": 15
+    },
+    {
+      "id": "v0.9.0-step15-contracts-tenant-pages",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "TenantPages",
+      "change": "./contracts.TenantPages: removed",
+      "replacement": "Use tenancy.Tenants.After(ctx, after, limit).",
+      "guide": "docs/guide/upgrade-v0.9.0.md#tenant-stores-and-tenants",
+      "step": 15
+    },
+    {
+      "id": "v0.9.0-step15-contracts-tenant-restore-marker",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "TenantRestoreMarker",
+      "change": "./contracts.TenantRestoreMarker: removed",
+      "replacement": "Moved to github.com/gorazana/tenancy/contracts (tenancy-only contract, ADR-23 R49).",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-tenancy-contracts",
+      "step": 15
+    },
+    {
+      "id": "v0.9.0-step15-contracts-tenant-restore-request",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "TenantRestoreRequest",
+      "change": "./contracts.TenantRestoreRequest: removed",
+      "replacement": "Moved to github.com/gorazana/tenancy/contracts (tenancy-only contract, ADR-23 R49).",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-tenancy-contracts",
+      "step": 15
+    },
+    {
+      "id": "v0.9.0-step15-contracts-tenant-restore-session",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "TenantRestoreSession",
+      "change": "./contracts.TenantRestoreSession: removed",
+      "replacement": "Moved to github.com/gorazana/tenancy/contracts (tenancy-only contract, ADR-23 R49).",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-tenancy-contracts",
+      "step": 15
+    },
+    {
+      "id": "v0.9.0-step15-contracts-tenant-restore-source",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "TenantRestoreSource",
+      "change": "./contracts.TenantRestoreSource: removed",
+      "replacement": "Moved to github.com/gorazana/tenancy/contracts (tenancy-only contract, ADR-23 R49).",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-tenancy-contracts",
+      "step": 15
+    },
+    {
+      "id": "v0.9.0-step15-contracts-tenant-restores",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "TenantRestores",
+      "change": "./contracts.TenantRestores: removed",
+      "replacement": "Moved to github.com/gorazana/tenancy/contracts (tenancy-only contract, ADR-23 R49).",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-tenancy-contracts",
+      "step": 15
+    },
+    {
+      "id": "v0.9.0-step15-contracts-tenant-restores-binding",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "TenantRestoresBinding",
+      "change": "./contracts.TenantRestoresBinding: removed",
+      "replacement": "Moved to github.com/gorazana/tenancy/contracts (tenancy-only contract, ADR-23 R49).",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-tenancy-contracts",
+      "step": 15
+    },
+    {
+      "id": "v0.9.0-step15-contracts-tenant-snapshot-reader",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "TenantSnapshotReader",
+      "change": "./contracts.TenantSnapshotReader: removed",
+      "replacement": "Moved to github.com/gorazana/tenancy/contracts (tenancy-only contract, ADR-23 R49).",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-tenancy-contracts",
+      "step": 15
+    },
+    {
+      "id": "v0.9.0-step15-contracts-tenant-snapshot-value",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "TenantSnapshotValue",
+      "change": "./contracts.TenantSnapshotValue: removed",
+      "replacement": "Moved to github.com/gorazana/tenancy/contracts (tenancy-only contract, ADR-23 R49).",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-tenancy-contracts",
+      "step": 15
+    },
+    {
+      "id": "v0.9.0-step15-contracts-tenant-snapshots",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "TenantSnapshots",
+      "change": "./contracts.TenantSnapshots: removed",
+      "replacement": "Moved to github.com/gorazana/tenancy/contracts (tenancy-only contract, ADR-23 R49).",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-tenancy-contracts",
+      "step": 15
+    },
+    {
+      "id": "v0.9.0-step15-contracts-tenant-snapshots-binding",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "TenantSnapshotsBinding",
+      "change": "./contracts.TenantSnapshotsBinding: removed",
+      "replacement": "Moved to github.com/gorazana/tenancy/contracts (tenancy-only contract, ADR-23 R49).",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-tenancy-contracts",
+      "step": 15
+    },
+    {
+      "id": "v0.9.0-step15-contracts-tenant-summary",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "TenantSummary",
+      "change": "./contracts.TenantSummary: removed",
+      "replacement": "Moved to github.com/gorazana/tenancy/contracts (tenancy-only contract, ADR-23 R49).",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-tenancy-contracts",
+      "step": 15
+    },
+    {
+      "id": "v0.9.0-step15-contracts-tenant-table-definition",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "TenantTableDefinition",
+      "change": "./contracts.TenantTableDefinition: removed",
+      "replacement": "Moved to github.com/gorazana/tenancy/contracts (tenancy-only contract, ADR-23 R49).",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-tenancy-contracts",
+      "step": 15
+    },
+    {
+      "id": "v0.9.0-step15-contracts-tenant-u-r-ls",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "TenantURLs",
+      "change": "./contracts.TenantURLs: removed",
+      "replacement": "Moved to github.com/gorazana/tenancy/contracts (tenancy-only contract, ADR-23 R49).",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-tenancy-contracts",
+      "step": 15
+    },
+    {
+      "id": "v0.9.0-step15-contracts-tenant-u-r-ls-binding",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/contracts",
+      "symbol": "TenantURLsBinding",
+      "change": "./contracts.TenantURLsBinding: removed",
+      "replacement": "Moved to github.com/gorazana/tenancy/contracts (tenancy-only contract, ADR-23 R49).",
+      "guide": "docs/guide/upgrade-v0.9.0.md#moved-tenancy-contracts",
+      "step": 15
+    },
+    {
+      "id": "v0.9.0-step15-database-detach-account-foreign-keys",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/database",
+      "symbol": "DetachAccountForeignKeys",
+      "change": "./database.DetachAccountForeignKeys: removed",
+      "replacement": "Moved: a package keeps its own copy (Tenancy keeps one for its landlord tables; ADR-23 R60.4).",
+      "guide": "docs/guide/upgrade-v0.9.0.md#scoped-persistence",
+      "step": 15
+    },
+    {
+      "id": "v0.9.0-step15-database-err-scope-changed",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/database",
+      "symbol": "ErrScopeChanged",
+      "change": "./database.ErrScopeChanged: removed",
+      "replacement": "Deleted with TenantDB.WithContext; the handle keeps the context Scoped was given.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#scoped-persistence",
+      "step": 15
+    },
+    {
+      "id": "v0.9.0-step15-database-err-tenant-mismatch",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/database",
+      "symbol": "ErrTenantMismatch",
+      "change": "./database.ErrTenantMismatch: removed",
+      "replacement": "Create and Save answer errs.Forbidden core.database.tenant_mismatch.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#scoped-persistence",
+      "step": 15
+    },
+    {
+      "id": "v0.9.0-step15-database-landlord-pool",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/database",
+      "symbol": "LandlordPool",
+      "change": "./database.LandlordPool: removed",
+      "replacement": "Moved to tenancy; an application builds its own database.pool block with database.PoolSetting.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#scoped-persistence",
+      "step": 15
+    },
+    {
+      "id": "v0.9.0-step15-database-new-tenant-d-b",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/database",
+      "symbol": "NewTenantDB",
+      "change": "./database.NewTenantDB: removed",
+      "replacement": "Deleted; database.Scoped(ctx) opens the handle. Tests implement database.Tx over a query.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#scoped-persistence",
+      "step": 15
+    },
+    {
+      "id": "v0.9.0-step15-database-purge-tenant-table",
+      "kind": "manual",
+      "package": "github.com/gorazana/core/database",
+      "symbol": "PurgeTenantTable",
+      "change": "./database.PurgeTenantTable: changed from func(TenantDB, string, TenantOwned, github.com/gorazana/core/module.PurgeRequest) (int64, error) to func(Tx, string, any, github.com/gorazana/core/module.PurgeRequest) (int64, error)",
+      "replacement": "Pass the database.Tx of the purge (from database.Scoped) and the model embedding database.Owned.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#scoped-persistence",
+      "step": 15
+    },
+    {
+      "id": "v0.9.0-step15-database-tenant-column-owner-tenant",
+      "kind": "manual",
+      "package": "github.com/gorazana/core/database",
+      "symbol": "TenantColumn.OwnerTenant",
+      "change": "./database.TenantColumn.OwnerTenant: changed from func() uint to func() github.com/gorazana/core/kernel/scope.TenantID",
+      "replacement": "database.Owned.OwnerTenant returns scope.TenantID.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#scoped-persistence",
+      "step": 15
+    },
+    {
+      "id": "v0.9.0-step15-database-tenant-column",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/database",
+      "symbol": "TenantColumn",
+      "change": "./database.TenantColumn: removed",
+      "replacement": "Embed database.Owned (TenantID is scope.TenantID).",
+      "guide": "docs/guide/upgrade-v0.9.0.md#scoped-persistence",
+      "step": 15
+    },
+    {
+      "id": "v0.9.0-step15-database-tenant-d-b",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/database",
+      "symbol": "TenantDB",
+      "change": "./database.TenantDB: removed",
+      "replacement": "Use database.DB and database.Tx from database.Scoped(ctx).",
+      "guide": "docs/guide/upgrade-v0.9.0.md#scoped-persistence",
+      "step": 15
+    },
+    {
+      "id": "v0.9.0-step15-database-tenant-owned",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/database",
+      "symbol": "TenantOwned",
+      "change": "./database.TenantOwned: removed",
+      "replacement": "Deleted; embed database.Owned.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#scoped-persistence",
+      "step": 15
+    },
+    {
+      "id": "v0.9.0-step15-facades-tenant-d-b",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/facades",
+      "symbol": "TenantDB",
+      "change": "./facades.TenantDB: removed",
+      "replacement": "Use database.Scoped(ctx) from github.com/gorazana/core/database.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#scoped-persistence",
+      "step": 15
+    },
+    {
+      "id": "v0.9.0-step15-http-current-host-tenant",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/http",
+      "symbol": "CurrentHostTenant",
+      "change": "./http.CurrentHostTenant: removed",
+      "replacement": "Deleted; read scope.From(ctx).Tenant and tenancy.Tenants.Find. The host_tenant prop is built by core.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#tenant-and-unit-in-the-request",
+      "step": 15
+    },
+    {
+      "id": "v0.9.0-step15-http-host-tenant-view-logo-u-r-l",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/http",
+      "symbol": "HostTenantView.LogoURL",
+      "change": "./http.HostTenantView.LogoURL: removed",
+      "replacement": "Deleted; host_tenant carries the tenant name only.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#tenant-and-unit-in-the-request",
+      "step": 15
+    },
+    {
+      "id": "v0.9.0-step15-testbench-standins-config-owns-database",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/testbench/standins",
+      "symbol": "Config.OwnsDatabase",
+      "change": "./testbench/standins.Config.OwnsDatabase: removed",
+      "replacement": "Deleted; core migrates scoped stores (migrate:scoped, run by modules:apply).",
+      "guide": "docs/guide/upgrade-v0.9.0.md#tests-and-benches",
+      "step": 15
+    },
+    {
+      "id": "v0.9.0-step15-testbench-standins-config-tenant",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/testbench/standins",
+      "symbol": "Config.Tenant",
+      "change": "./testbench/standins.Config.Tenant: removed",
+      "replacement": "Deleted; core.tenant enters core's single tenant.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#tests-and-benches",
+      "step": 15
+    },
+    {
+      "id": "v0.9.0-step15-testbench-standins-config-tenant-packages",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/testbench/standins",
+      "symbol": "Config.TenantPackages",
+      "change": "./testbench/standins.Config.TenantPackages: removed",
+      "replacement": "Delete the field from the bench descriptor; recreate disposable benches.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#tests-and-benches",
+      "step": 15
+    },
+    {
+      "id": "v0.9.0-step15-testbench-standins-migrate",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/testbench/standins",
+      "symbol": "Migrate",
+      "change": "./testbench/standins.Migrate: removed",
+      "replacement": "Run migrate:scoped (modules:apply runs it).",
+      "guide": "docs/guide/upgrade-v0.9.0.md#tests-and-benches",
+      "step": 15
+    },
+    {
+      "id": "v0.9.0-step15-testbench-standins-organisation-i-d",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/testbench/standins",
+      "symbol": "OrganisationID",
+      "change": "./testbench/standins.OrganisationID: removed",
+      "replacement": "Use standins.TenantID.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#tests-and-benches",
+      "step": 15
+    },
+    {
+      "id": "v0.9.0-step15-testbench-standins-tenant",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/testbench/standins",
+      "symbol": "Tenant",
+      "change": "./testbench/standins.Tenant: removed",
+      "replacement": "Deleted; core's single-store default serves the bench; standins.WorkspaceTenants lists its tenant.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#tests-and-benches",
+      "step": 15
+    },
+    {
+      "id": "v0.9.0-step15-workspace-database-entities-member-workspace-pin-tenant-column",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/workspace/database/entities",
+      "symbol": "MemberWorkspacePin.TenantColumn",
+      "change": "./workspace/database/entities.MemberWorkspacePin.TenantColumn: removed",
+      "replacement": "Workspace entities embed database.Owned; TenantID is scope.TenantID.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#scoped-persistence",
+      "step": 15
+    },
+    {
+      "id": "v0.9.0-step15-workspace-database-entities-member-workspace-pin-tenant-i-d",
+      "kind": "manual",
+      "package": "github.com/gorazana/core/workspace/database/entities",
+      "symbol": "MemberWorkspacePin.TenantID",
+      "change": "./workspace/database/entities.MemberWorkspacePin.TenantID: changed from uint to github.com/gorazana/core/kernel/scope.TenantID",
+      "replacement": "Workspace entities embed database.Owned; TenantID is scope.TenantID.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#scoped-persistence",
+      "step": 15
+    },
+    {
+      "id": "v0.9.0-step15-workspace-database-entities-member-workspace-setting-tenant-column",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/workspace/database/entities",
+      "symbol": "MemberWorkspaceSetting.TenantColumn",
+      "change": "./workspace/database/entities.MemberWorkspaceSetting.TenantColumn: removed",
+      "replacement": "Workspace entities embed database.Owned; TenantID is scope.TenantID.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#scoped-persistence",
+      "step": 15
+    },
+    {
+      "id": "v0.9.0-step15-workspace-database-entities-member-workspace-setting-tenant-i-d",
+      "kind": "manual",
+      "package": "github.com/gorazana/core/workspace/database/entities",
+      "symbol": "MemberWorkspaceSetting.TenantID",
+      "change": "./workspace/database/entities.MemberWorkspaceSetting.TenantID: changed from uint to github.com/gorazana/core/kernel/scope.TenantID",
+      "replacement": "Workspace entities embed database.Owned; TenantID is scope.TenantID.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#scoped-persistence",
+      "step": 15
+    },
+    {
+      "id": "v0.9.0-step15-workspace-database-entities-member-workspace-visit-tenant-column",
+      "kind": "remove",
+      "package": "github.com/gorazana/core/workspace/database/entities",
+      "symbol": "MemberWorkspaceVisit.TenantColumn",
+      "change": "./workspace/database/entities.MemberWorkspaceVisit.TenantColumn: removed",
+      "replacement": "Workspace entities embed database.Owned; TenantID is scope.TenantID.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#scoped-persistence",
+      "step": 15
+    },
+    {
+      "id": "v0.9.0-step15-workspace-database-entities-member-workspace-visit-tenant-i-d",
+      "kind": "manual",
+      "package": "github.com/gorazana/core/workspace/database/entities",
+      "symbol": "MemberWorkspaceVisit.TenantID",
+      "change": "./workspace/database/entities.MemberWorkspaceVisit.TenantID: changed from uint to github.com/gorazana/core/kernel/scope.TenantID",
+      "replacement": "Workspace entities embed database.Owned; TenantID is scope.TenantID.",
+      "guide": "docs/guide/upgrade-v0.9.0.md#scoped-persistence",
+      "step": 15
     }
   ]
 }

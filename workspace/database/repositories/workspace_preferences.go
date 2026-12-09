@@ -176,7 +176,7 @@ func (*WorkspacePreferences) SettingsEach(ctx context.Context, ids []uint) (map[
 		return map[uint]domain.WorkspaceSettings{}, nil
 	}
 	if kernelscope.From(ctx).Tenant != 0 {
-		t, err := facades.TenantDB(ctx)
+		t, err := database.Scoped(ctx)
 		if err != nil {
 			return map[uint]domain.WorkspaceSettings{}, err
 		}
@@ -231,11 +231,11 @@ func (*WorkspacePreferences) SaveSettings(ctx context.Context, userID uint, sett
 	}
 	defer requestmemo.Forget(ctx)
 	if kernelscope.From(ctx).Tenant != 0 {
-		tenant, err := facades.TenantDB(ctx)
+		tenant, err := database.Scoped(ctx)
 		if err != nil {
 			return err
 		}
-		return tenant.Transaction(func(tx database.TenantDB) error { return saveTenantDisplaySettings(tx, userID, settings) })
+		return tenant.Transaction(func(tx database.Tx) error { return saveTenantDisplaySettings(tx, userID, settings) })
 	}
 	return facades.Orm().WithContext(ctx).Transaction(func(tx contractsorm.Query) error {
 		return saveDisplaySettings(tx, userID, settings)

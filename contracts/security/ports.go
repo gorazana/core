@@ -2,6 +2,7 @@ package security
 
 import (
 	"context"
+	"time"
 
 	"github.com/gorazana/core/kernel/scope"
 	"github.com/gorazana/core/kernel/subject"
@@ -63,7 +64,12 @@ type Catalogue interface {
 	// nothing of the call is written.
 	Sync(ctx context.Context, module string, declared []Permission) (added int, err error)
 	// Prune removes module's permissions not named in keep, with their grants.
-	// keep == nil removes all of them. apply == false only counts.
+	// keep == nil removes all of them. apply == false only counts. A name it
+	// would remove that a module installed in the application declares now
+	// (security.Declarations, whatever its Available) is errs.Conflict with the
+	// provider's code <key>.catalogue.declared and one errs.Field{Path:
+	// "permission"} naming the first such name in name order; nothing is
+	// written and apply == false answers the same (ADR-23 R63.2).
 	Prune(ctx context.Context, module string, keep []string, apply bool) (Pruned, error)
 }
 
@@ -79,6 +85,51 @@ type Account struct {
 	Name   string
 	Email  string
 	Active bool
+	Owner  bool // owner standing in the tenant in scope (R43); always false in installation scope
+}
+
+// LinkPurpose is what a one-time account link completes.
+type LinkPurpose string
+
+const (
+	LinkInvitation LinkPurpose = "invitation"
+	LinkReset      LinkPurpose = "reset"
+)
+
+// Link is a one-time account link just issued. URL carries the secret: the
+// caller shows it once to the person who asked and never stores, logs,
+// audits or forwards it (ADR-23 R62.1).
+type Link struct {
+	Account scope.ActorID
+	Purpose LinkPurpose
+	URL     string    // absolute, on the realm's own host; "" after a revoke
+	Expires time.Time // zero after a revoke
+	Mailed  bool      // the provider handed it to a delivering mailer
+}
+
+// PendingLink is an unused, unexpired link, without its secret. Mailed is
+// the Link.Mailed its issuing call returned, recorded at issue and never
+// changed afterwards (ADR-23 R64.3 §4).
+type PendingLink struct {
+	Account  scope.ActorID
+	Name     string
+	Email    string
+	Owner    bool
+	Purpose  LinkPurpose
+	IssuedAt time.Time
+	Expires  time.Time
+	Mailed   bool // the issuing call handed this link to a delivering mailer
+}
+
+// LinkRequest names one account's link of one purpose in the realm in scope.
+// Revoke false issues a new link (every earlier unused one of that account
+// and purpose stops working); Revoke true withdraws them: for an invitation
+// the invited account is deleted with its grants and owner standing, for a
+// reset only the links go.
+type LinkRequest struct {
+	Account scope.ActorID
+	Purpose LinkPurpose
+	Revoke  bool
 }
 
 // Invitation asks the provider for a new account in the realm in scope. The
@@ -100,16 +151,32 @@ type Invitation struct {
 }
 
 // Accounts reads and invites the accounts of the realm in scope (tenant 0 =
-// installation accounts). An invited account is reported with Active false
-// until it accepts; its grants and owner standing are stored at Invite and
-// take effect then. Invite of an email already in the realm is
-// errs.Conflict and an invalid name or email errs.Invalid. A provider that
-// cannot invite answers errs.Unsupported to every Invitation of the realm,
-// before validating it and without writing anything.
+// installation accounts) and issues their one-time links (ADR-23 R62). An
+// invited account is reported with Active false until it accepts; its grants
+// and owner standing are stored at Invite and take effect then. Invite of an
+// email already in the realm is errs.Conflict and an invalid name or email
+// errs.Invalid. A provider that cannot hold invited accounts answers
+// errs.Unsupported to every Invitation and Link of the realm, before
+// validating it and without writing anything, and an empty Pending.
+//
+// The port does not authorise: the caller has checked authz. A link is on
+// the realm's own host; when none can be resolved Invite and Link answer
+// errs.Unavailable and write nothing. Link answers errs.NotFound for an
+// unknown account, errs.Conflict for an invitation of an account that is
+// not invited or a reset of one that is not active, errs.Invalid (field
+// purpose) for an unknown purpose and errs.RateLimited beyond three issues
+// per account and purpose in 15 minutes; a revoke with nothing pending
+// succeeds and writes nothing.
 type Accounts interface {
 	// Find omits unknown ids.
 	Find(ctx context.Context, ids ...scope.ActorID) (map[scope.ActorID]Account, error)
 	// ByEmail compares case-insensitively within the realm.
 	ByEmail(ctx context.Context, email string) (Account, bool, error)
-	Invite(ctx context.Context, inv Invitation) (scope.ActorID, error)
+	// Invite creates the invited account and issues its first invitation
+	// link (R59.2 semantics unchanged).
+	Invite(ctx context.Context, inv Invitation) (Link, error)
+	// Pending lists the realm's pending links of purpose, oldest first.
+	Pending(ctx context.Context, purpose LinkPurpose) ([]PendingLink, error)
+	// Link issues or revokes one account's link (LinkRequest).
+	Link(ctx context.Context, req LinkRequest) (Link, error)
 }

@@ -712,6 +712,13 @@ func (w *workspace) writeMetadata() error {
 	return writeJSON(w.root, packageownership.Path, w.state)
 }
 
+// WriteBrowserPackages rewrites root's tests/browser/packages_test.go for
+// packages (keyed by module key) in composition order. The test bench calls
+// it for its linked checkouts, whose Dir is the live checkout.
+func WriteBrowserPackages(root string, composition []byte, packages map[string]Package) error {
+	return writeBrowserPackages(root, composition, packages)
+}
+
 // writeBrowserPackages rewrites tests/browser/packages_test.go from the
 // composition order (ADR-23 R59.6): every package whose source has
 // testing/browsertest, the security.identity provider last.

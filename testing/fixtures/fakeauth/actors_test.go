@@ -22,7 +22,7 @@ func TestWorkspaceProfilesStayActiveAndRealmScoped(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := f.Accept(scoped(tc.tenant), owner); err != nil {
+		if err := f.Accept(scoped(tc.tenant), owner.Account); err != nil {
 			t.Fatal(err)
 		}
 	}

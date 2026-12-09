@@ -1,0 +1,9 @@
+package github.com/gorazana/core/contracts/units
+const DirectoryBinding untyped string = "units.directory"
+field Unit.Kind string
+field Unit.Label string
+field Unit.Parent string
+field Unit.Ref string
+field-order Unit: Ref, Kind, Label, Parent
+type Directory interface{Covered(ctx context.Context, unit string) ([]string, error); Find(ctx context.Context, refs ...string) (map[string]github.com/gorazana/core/contracts/units.Unit, error); MemberOf(ctx context.Context, actor github.com/gorazana/core/kernel/scope.ActorID) ([]string, error); Resolve(ctx context.Context, req github.com/gorazana/core/contracts/security.Request) (string, error); Within(ctx context.Context, unit string, inner string) (bool, error)}
+type Unit struct

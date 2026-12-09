@@ -38,8 +38,7 @@ func TestIndependentBenchComposition(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !slices.Equal(actual.Capabilities, expected.Config.Capabilities) ||
-		!slices.Equal(actual.Packages, expected.Config.Packages) ||
-		!slices.Equal(actual.TenantPackages, expected.Config.TenantPackages) {
+		!slices.Equal(actual.Packages, expected.Config.Packages) {
 		t.Fatalf("explicit stand-in inputs = %+v; want %+v", actual, expected.Config)
 	}
 	cfg := facades.Config()
@@ -168,7 +167,7 @@ func independentInputs(t *testing.T, filename string) standins.Config {
 					t.Fatal("stand-in Config fields must be named")
 				}
 				key, ok := field.Key.(*ast.Ident)
-				if !ok || !slices.Contains([]string{"Capabilities", "Packages", "TenantPackages"}, key.Name) {
+				if !ok || !slices.Contains([]string{"Capabilities", "Packages"}, key.Name) {
 					t.Fatal("unexpected stand-in Config field")
 				}
 				if _, duplicate := fields[key.Name]; duplicate {
@@ -203,8 +202,8 @@ func independentInputs(t *testing.T, filename string) standins.Config {
 			return false
 		})
 	}
-	if calls != 1 || len(fields) != 3 {
-		t.Fatal("expected one stand-in Module with all three explicit inputs")
+	if calls != 1 || len(fields) != 2 {
+		t.Fatal("expected one stand-in Module with both explicit inputs")
 	}
-	return standins.Config{Capabilities: fields["Capabilities"], Packages: fields["Packages"], TenantPackages: fields["TenantPackages"]}
+	return standins.Config{Capabilities: fields["Capabilities"], Packages: fields["Packages"]}
 }

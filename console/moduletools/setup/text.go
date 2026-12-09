@@ -197,6 +197,7 @@ var catalogue = map[string]string{
 	"app.forget":       "Remove the administrator password from .env",
 	"app.tmigrate":     "Migrate tenant stores",
 	"app.tcreate":      "Create the first %s",
+	"app.owner.next":   "Invite the owner of %s from its People tab, signed in as %s.",
 	"app.failed":       "Stopped: %s failed.",
 	"app.error":        "What the command said (last lines):",
 	"app.log":          "Full output: %s",

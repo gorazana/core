@@ -1,8 +1,10 @@
 package console
 
 import (
+	"encoding/json"
 	"github.com/gorazana/core/contracts/security"
 	securityfake "github.com/gorazana/core/contracts/security/fake"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -15,6 +17,7 @@ import (
 	goravelorm "github.com/goravel/framework/database/orm"
 	"github.com/goravel/framework/foundation"
 	mockschema "github.com/goravel/framework/mocks/database/schema"
+	"github.com/goravel/framework/support/path"
 	"github.com/goravel/sqlite"
 	"github.com/gorazana/core/console/moduletools/catalogue"
 	"github.com/gorazana/core/module"
@@ -46,6 +49,8 @@ func purgeCommandApp(t *testing.T, environment string) (contractsfoundation.Appl
 	t.Helper()
 	app := fakes.App(t, fakes.Open())
 	app.MakeConfig().Add("app.env", environment)
+	// fakes.Stores places every tenant on "default"; register it (ADR-23 R60.7).
+	app.MakeConfig().Add("database.connections.default", map[string]any{"driver": "sqlite"})
 	notes := purgeManifest("notes")
 	notes.Storage.Installation = []string{"notes_rows"}
 	registry := purgeRegistry(t, catalogue.Lock{}, notes)
@@ -77,10 +82,45 @@ func purgeCommandApp(t *testing.T, environment string) (contractsfoundation.Appl
 	return app, db
 }
 
+// retiredNotesApp is purgeCommandApp with notes removed: its retired record
+// is in the lock module:purge reads from the product root, which this test's
+// working directory places in its temporary directory. Only a retired module
+// is purged (ADR-23 R61.7.2).
+func retiredNotesApp(t *testing.T, environment string) (contractsfoundation.Application, *gormio.DB) {
+	t.Helper()
+	root := path.Base()
+	if !strings.HasPrefix(root, os.TempDir()) {
+		t.Fatalf("the product root %s is not a temporary directory", root)
+	}
+	lock := catalogue.Lock{Schema: 1, Source: catalogue.LockSource{URL: "https://example.test/starter.git", Ref: "main"}, ModulePath: "example.test/product",
+		Modules: map[string]catalogue.LockedModule{}, Retired: map[string]catalogue.RetiredModule{"notes": {RemovedAt: "2026-10-31",
+			Tables: catalogue.ScopedNames{Installation: []string{"notes_rows"}, Tenant: []string{}}, Migrations: catalogue.ScopedNames{Installation: []string{}, Tenant: []string{}}}}}
+	encoded, err := json.Marshal(lock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The product root module:purge reads the lock from and retires in.
+	for _, dir := range []string{"modules", "bootstrap"} {
+		if err := os.MkdirAll(filepath.Join(root, dir), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(root, "modules.lock.json"), encoded, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	app, db := purgeCommandApp(t, environment)
+	registry := purgeRegistry(t, lock)
+	module.Bind(app, registry)
+	if err := registry.Finalize(); err != nil {
+		t.Fatal(err)
+	}
+	return app, db
+}
+
 func TestModulePurgeUsesItsApplicationWhenFacadePointsElsewhere(t *testing.T) {
 	t.Chdir(t.TempDir())
-	first, firstDB := purgeCommandApp(t, "testing")
-	second, secondDB := purgeCommandApp(t, "production")
+	first, firstDB := retiredNotesApp(t, "testing")
+	second, secondDB := retiredNotesApp(t, "production")
 	previous := foundation.App
 	foundation.App = second
 	t.Cleanup(func() { foundation.App = previous })

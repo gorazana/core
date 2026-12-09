@@ -422,20 +422,6 @@ func TestProductionPurgeNeedsTheFlagAndASnapshot(t *testing.T) {
 	if err != nil || len(w.log) != 0 || w.backupsTaken != 0 || !strings.Contains(out, "again with --apply --production") {
 		t.Fatalf("production dry run: %v %v\n%s", err, w.log, out)
 	}
-	// The backup provider cannot snapshot itself, so production refuses it.
-	w = newWorld()
-	_, err = run(t, w, func(d *Dependencies) {
-		production(d)
-		target := d.Target
-		d.Target = func(key string) (Target, bool, error) {
-			item, found, err := target(key)
-			item.ProvidesBackups = true
-			return item, found, err
-		}
-	}, Options{Apply: true, Production: true, Confirm: "purge old", Actor: 7})
-	if err == nil || !strings.Contains(err.Error(), "provides the backups itself") || len(w.log) != 0 {
-		t.Fatalf("the backup provider was purged in production: %v %v", err, w.log)
-	}
 	// With --production, the typed confirmation and a snapshot it proceeds.
 	w = newWorld()
 	out, err = run(t, w, production, Options{Apply: true, Production: true, Confirm: "purge old", Actor: 7})
@@ -554,31 +540,6 @@ func TestArchivedOrganisationWithDataIsBackedUpFirst(t *testing.T) {
 	}
 }
 
-// The module that provides the backups cannot snapshot its own purge: the
-// archive records are its central tables and would be dropped with it.
-func TestBackupProviderIsNotSnapshottedThroughItself(t *testing.T) {
-	w := newWorld()
-	w.retired = false
-	provider := func(d *Dependencies) {
-		target := d.Target
-		d.Target = func(key string) (Target, bool, error) {
-			found, ok, err := target(key)
-			found.ProvidesBackups = true
-			return found, ok, err
-		}
-	}
-	out, err := run(t, w, provider, Options{Apply: true, Actor: 7, Confirm: "purge old"})
-	if err == nil || !strings.Contains(err.Error(), "cannot snapshot its own purge") || !strings.Contains(err.Error(), "--no-snapshot") {
-		t.Fatalf("error = %v", err)
-	}
-	if w.backupsTaken != 0 || len(w.log) != 0 || !strings.Contains(out, "provides the backups itself") {
-		t.Fatalf("a snapshot was taken through the purged module: %v\n%s", w.log, out)
-	}
-	if _, err := run(t, w, provider, Options{Apply: true, NoSnapshot: true, Confirm: "purge old"}); err != nil || w.backupsTaken != 0 {
-		t.Fatalf("--no-snapshot: %v", err)
-	}
-}
-
 func TestFailedBackupDeletesNothing(t *testing.T) {
 	w := newWorld()
 	w.failBackup = errors.New("backup storage is unavailable")
@@ -643,19 +604,56 @@ func TestIncompletePurgeKeepsARecoverableState(t *testing.T) {
 	}
 }
 
-func TestInstalledModuleKeepsNoRetiredRecordAndIsToldWhatFollows(t *testing.T) {
+// ADR-23 R61.7.2: an installed module is refused before anything is
+// counted, dry run included; the operator is told to remove it first.
+func TestInstalledModuleIsRefusedBeforeAnythingIsCounted(t *testing.T) {
+	want := "old is installed: remove it first with gorazana remove old (its data is kept), then run module:purge old; to purge only what an earlier version left behind, use --leftover; nothing was changed"
+	for _, options := range []Options{{}, {Apply: true, NoSnapshot: true, Confirm: "purge old"}} {
+		w := newWorld()
+		w.retired = false
+		out, err := run(t, w, func(d *Dependencies) {
+			d.Landlord = refusingLandlord{t}
+		}, options)
+		if err == nil || err.Error() != want {
+			t.Fatalf("apply=%v: error = %v; want %q", options.Apply, err, want)
+		}
+		if len(w.log) != 0 || out != "" {
+			t.Fatalf("apply=%v: something was counted or changed: %v\n%s", options.Apply, w.log, out)
+		}
+	}
+}
+
+// --leftover of an installed module still purges its retired tables.
+func TestLeftoverOfAnInstalledModuleStillPurgesItsRetiredTables(t *testing.T) {
 	w := newWorld()
 	w.retired = false
-	out, err := run(t, w, nil, Options{Apply: true, NoSnapshot: true, Confirm: "purge old"})
+	out, err := run(t, w, func(d *Dependencies) {
+		d.Leftover = func(key string) (Target, bool, error) {
+			return Target{Key: key, Leftover: true, InstallationTables: []string{"old_rollups"}, TenantTables: []string{"old_lists", "old_items"}}, true, nil
+		}
+	}, Options{Leftover: true, Apply: true, NoSnapshot: true, Confirm: "purge old"})
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("%v\n%s", err, out)
 	}
-	if slices.Contains(w.log, "retire old") {
-		t.Fatal("an installed module has no retired record to remove")
+	if !strings.Contains(out, "central database: dropped old_rollups") || !strings.Contains(out, "The data of old is purged.") {
+		t.Fatalf("the leftover tables were not purged:\n%s", out)
 	}
-	if !strings.Contains(out, "module:purge old (installed)") || !strings.Contains(out, "still installed") || !strings.Contains(out, "tenant:migrate --all") {
-		t.Fatalf("the operator was not told what follows:\n%s", out)
-	}
+}
+
+// refusingLandlord fails the test when the central database is consulted.
+type refusingLandlord struct{ t *testing.T }
+
+func (l refusingLandlord) Rows(context.Context, []string) (map[string]int64, error) {
+	l.t.Fatal("an installed module's tables were counted")
+	return nil, nil
+}
+func (l refusingLandlord) Migrations(context.Context, []string) (int64, error) {
+	l.t.Fatal("an installed module's migrations were counted")
+	return 0, nil
+}
+func (l refusingLandlord) Drop(context.Context, []string, []string) ([]string, error) {
+	l.t.Fatal("an installed module's tables were dropped")
+	return nil, nil
 }
 
 func TestRetireFailureIsReportedAfterTheDataIsGone(t *testing.T) {
@@ -665,26 +663,6 @@ func TestRetireFailureIsReportedAfterTheDataIsGone(t *testing.T) {
 	}, Options{Apply: true, NoSnapshot: true, Confirm: "purge old"})
 	if err == nil || !strings.Contains(err.Error(), "the data is purged, but the retired record could not be removed") {
 		t.Fatalf("error = %v", err)
-	}
-}
-
-// An installed module that others require is not purged under them.
-func TestInstalledModuleWithDependentsIsRefused(t *testing.T) {
-	w := newWorld()
-	w.retired = false
-	out, err := run(t, w, func(d *Dependencies) {
-		target := d.Target
-		d.Target = func(key string) (Target, bool, error) {
-			found, ok, err := target(key)
-			found.Dependents = []string{"tasks", "scheduling"}
-			return found, ok, err
-		}
-	}, Options{Apply: true, NoSnapshot: true, Confirm: "purge old"})
-	if err == nil || !strings.Contains(err.Error(), "required by the installed module(s) tasks, scheduling") || !strings.Contains(err.Error(), "nothing was changed") {
-		t.Fatalf("error = %v", err)
-	}
-	if len(w.log) != 0 || !strings.Contains(out, "--apply is refused until they are purged or removed") {
-		t.Fatalf("log = %v\n%s", w.log, out)
 	}
 }
 

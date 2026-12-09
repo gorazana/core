@@ -31,7 +31,6 @@ import (
 	"github.com/goravel/framework/contracts/translation"
 	"github.com/goravel/framework/contracts/validation"
 	"github.com/goravel/framework/contracts/view"
-	"github.com/gorazana/core/database"
 	corefacades "github.com/gorazana/core/facades"
 	"github.com/gorazana/core/kernel/subject"
 	"github.com/gorazana/core/module"
@@ -143,10 +142,6 @@ func Storage() filesystem.Storage {
 
 func Subjects() (subject.Registry, error) {
 	return corefacades.Subjects()
-}
-
-func TenantDB(ctx context.Context) (database.TenantDB, error) {
-	return corefacades.TenantDB(ctx)
 }
 
 func Testing() testing.Testing {

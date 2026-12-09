@@ -132,17 +132,17 @@ jobs:
       matrix:
         include:
           - package: defender
-            sha: bfd82f81753405f22d63dd6dc2642785d18f24e9
-            version: v0.5.1-0.20261207075210-bfd82f817534
+            sha: 19b73f7ad8c196c4585f6c13a7fef2a0b6cf991c
+            version: v0.5.1-0.20261209024137-19b73f7ad8c1
           - package: tenancy
-            sha: 8c21583814c2e4a4b975c3aca433211517743d9e
-            version: v0.5.1-0.20261207074746-8c21583814c2
+            sha: ab0e3b316a4b4b931f28185a38d3c735908a5b22
+            version: v0.5.1-0.20261209025004-ab0e3b316a4b
           - package: native
-            sha: d6648d3338c600523cb8af2a6eda04d950503d56
-            version: v0.4.1-0.20261207074849-d6648d3338c6
+            sha: 59f1199ef189ee01effbc4964166a8b0bcd6ec16
+            version: v0.4.1-0.20261209025006-59f1199ef189
           - package: ui-react
-            sha: d45370263ce1ef21410b87f2e995e2e7fa8e1494
-            version: v0.2.2-0.20261207075022-d45370263ce1
+            sha: 828c909bc7da83d261d0684e1bdb721c2c1859b1
+            version: v0.2.2-0.20261209022946-828c909bc7da
     env:
       # All Step-5 companion repositories are public; use the standard Go
       # module proxy for canonical revision resolution, with direct fallback.
@@ -230,18 +230,20 @@ jobs:
           go test -race -count=1 -v ./database/inspection -run '^(TestSingleStorePostgresAcceptance|TestConnectionProfileWritesAreSerialisedWithInspection)$' | tee "$RUNNER_TEMP/inspection.log"
           grep -q '^--- PASS: TestSingleStorePostgresAcceptance ' "$RUNNER_TEMP/inspection.log"
           grep -q '^--- PASS: TestConnectionProfileWritesAreSerialisedWithInspection ' "$RUNNER_TEMP/inspection.log"
-      - name: Core real PostgreSQL account foreign keys
+      - name: Core real PostgreSQL account foreign keys and scoped migrations
         if: always() && !cancelled()
         run: |
           set -o pipefail
-          go test -race -count=1 -v ./database -run '^TestDetachAccountForeignKeysPostgresSchemaIsolation$' | tee "$RUNNER_TEMP/postgres-core.log"
+          go test -race -count=1 -v ./workspace/internal/accountkeys -run '^TestDetachAccountForeignKeysPostgresSchemaIsolation$' | tee "$RUNNER_TEMP/postgres-core.log"
           grep -q '^--- PASS: TestDetachAccountForeignKeysPostgresSchemaIsolation ' "$RUNNER_TEMP/postgres-core.log"
+          go test -race -count=1 -v ./database -run '^TestScopedMigrationsSeeOnlyTheirPostgresSchema$' | tee "$RUNNER_TEMP/postgres-scoped.log"
+          grep -q '^--- PASS: TestScopedMigrationsSeeOnlyTheirPostgresSchema ' "$RUNNER_TEMP/postgres-scoped.log"
       - name: Check out exact Tenancy
         if: always() && !cancelled()
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: gorazana/tenancy
-          ref: 8c21583814c2e4a4b975c3aca433211517743d9e
+          ref: ab0e3b316a4b4b931f28185a38d3c735908a5b22
           token: ${{ env.GH_TOKEN || github.token }}
           path: .proof-sources/tenancy
           persist-credentials: false
@@ -250,7 +252,7 @@ jobs:
         working-directory: .proof-sources/tenancy
         run: |
           set -o pipefail
-          test "$(git rev-parse HEAD)" = 8c21583814c2e4a4b975c3aca433211517743d9e
+          test "$(git rev-parse HEAD)" = ab0e3b316a4b4b931f28185a38d3c735908a5b22
           cp go.mod "$RUNNER_TEMP/tenancy-cohort.mod"
           cp go.sum "$RUNNER_TEMP/tenancy-cohort.sum"
           go mod edit -modfile="$RUNNER_TEMP/tenancy-cohort.mod" -replace="github.com/gorazana/core=$GITHUB_WORKSPACE"
@@ -265,6 +267,7 @@ jobs:
           path: |
             ${{ runner.temp }}/inspection.log
             ${{ runner.temp }}/postgres-core.log
+            ${{ runner.temp }}/postgres-scoped.log
             ${{ runner.temp }}/postgres-tenancy.log
           retention-days: 7
 
@@ -374,7 +377,7 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: gorazana/defender
-          ref: bfd82f81753405f22d63dd6dc2642785d18f24e9
+          ref: 19b73f7ad8c196c4585f6c13a7fef2a0b6cf991c
           token: ${{ env.GH_TOKEN || github.token }}
           path: .proof-sources/defender
           persist-credentials: false
@@ -383,7 +386,7 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: gorazana/tenancy
-          ref: 8c21583814c2e4a4b975c3aca433211517743d9e
+          ref: ab0e3b316a4b4b931f28185a38d3c735908a5b22
           token: ${{ env.GH_TOKEN || github.token }}
           path: .proof-sources/tenancy
           persist-credentials: false

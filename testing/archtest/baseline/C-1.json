@@ -43,18 +43,6 @@
   },
   {
     "rule": "C-1",
-    "path": "contracts/tenancy.go",
-    "symbol": "TenantRestoreSession",
-    "detail": "port exceeds the maximum of 5 methods"
-  },
-  {
-    "rule": "C-1",
-    "path": "contracts/tenancy.go",
-    "symbol": "TenantRestores",
-    "detail": "port exceeds the maximum of 5 methods"
-  },
-  {
-    "rule": "C-1",
     "path": "contracts/workspace.go",
     "symbol": "WorkspacePreferences",
     "detail": "port exceeds the maximum of 5 methods"

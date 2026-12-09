@@ -398,7 +398,8 @@ type Store struct {
 }
 
 type Stores interface {
-	Store(ctx context.Context, id scope.TenantID) (Store, error)
+	Locate(ctx context.Context, id scope.TenantID) (Store, error) // ADR-23 R60.2
+	After(ctx context.Context, after scope.TenantID, limit int) ([]scope.TenantID, error) // every tenant, archived included (ADR-23 R61.5)
 }
 
 type Tenant struct {
@@ -408,14 +409,15 @@ type Tenant struct {
 }
 
 type Tenants interface {
-	Single() (scope.TenantID, bool)                                  // true when the app runs with exactly one
+	Single(ctx context.Context) (id scope.TenantID, single bool, err error) // ADR-23 R60.1
 	Find(ctx context.Context, ids ...scope.TenantID) (map[scope.TenantID]Tenant, error)
-	After(ctx context.Context, after scope.TenantID, limit int) ([]scope.TenantID, error) // paged walk
-	Resolve(ctx context.Context, req security.Request) (scope.TenantID, error)                  // host, header, session
+	After(ctx context.Context, after scope.TenantID, limit int) ([]scope.TenantID, error) // paged work walk, archived excluded (ADR-23 R61.5)
+	EnterHost(ctx context.Context, req security.Request) (scoped context.Context, release func(), err error) // host checked under the lock (ADR-23 R61.1)
+	Enter(ctx context.Context, id scope.TenantID) (scoped context.Context, release func(), err error)
 }
 ```
 
-Core's default (`database.SingleStore`, bound when nothing else is): `Single()` returns `(config "core.tenant.id", default 1, true)`; `Store` returns the default connection. A package written against scoped data therefore runs unchanged in a single-user SQLite app and in a multi-database group.
+Core's default (`database.SingleStore`, bound when nothing else is): `Single(ctx)` returns `(config "core.tenant.id", default 1, true, nil)`; `Locate` returns the default connection. A package written against scoped data therefore runs unchanged in a single-user SQLite app and in a multi-database group.
 
 Moved to tenancy: licensing tiers, platform site, snapshots, restores, URLs, module purges, retained-table inspection.
 

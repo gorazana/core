@@ -53,7 +53,7 @@ img[src^="/brand/icons/"] { filter: var(--ui-icon-image-filter); }
 .ui-badge[data-tone="success"] { border-color: color-mix(in oklab, var(--ui-success) 25%, transparent); }
 .ui-badge[data-tone="warning"] { border-color: color-mix(in oklab, var(--ui-warning) 25%, transparent); }
 .ui-badge[data-tone="info"] { border-color: color-mix(in oklab, var(--ui-info) 20%, transparent); }
-/* PWD-01: a generated credential shown once, selectable, beside its copy button. */
+/* A one-time secret (an account link) shown once, selectable, beside its copy button. */
 .ui-one-time-value { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ui-space-2) var(--ui-space-3); margin-block: var(--ui-space-2); }
 .ui-one-time-value .ui-secret { padding: var(--ui-space-1) var(--ui-space-2); border: var(--ui-border-width) solid var(--ui-line); border-radius: var(--ui-radius-control); background: var(--ui-surface); color: var(--ui-ink); font-size: var(--ui-text-body); user-select: all; }
 .ui-flash { display: flex; align-items: center; gap: var(--ui-space-3); margin: 0 0 var(--ui-space-5); padding: var(--ui-space-3) var(--ui-space-4); border: 1px solid color-mix(in oklab, var(--ui-success) 30%, transparent); border-radius: var(--ui-radius-panel); background: var(--ui-success-soft); color: var(--ui-success); box-shadow: var(--ui-shadow-control); }

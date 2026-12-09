@@ -1,13 +1,13 @@
 // Package entities are the module's tenant tables as Goravel ORM records.
 // Each declares its table with TableName (Goravel convention); tenant
-// entities embed TenantColumn, whose global scope constrains every model
+// entities embed Owned, whose global scope constrains every model
 // query to the tenant in the query's context.
 package entities
 
 import coredatabase "{{.CorePath}}/database"
 
 type {{.Title}}Item struct {
-	coredatabase.TenantColumn
+	coredatabase.Owned
 	ID   string `gorm:"column:id;primaryKey"`
 	Name string `gorm:"column:name"`
 }

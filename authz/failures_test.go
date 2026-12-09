@@ -384,42 +384,6 @@ func TestGateDoneOrMarkedRequestMakesNoEntitlementLookups(t *testing.T) {
 	}
 }
 
-func TestSyncCataloguesFiltersByScopeAndSkipsAnUnboundCatalogue(t *testing.T) {
-	f := newFixture(t, false, "notes")
-	if err := SyncCatalogues(t.Context(), f.app); err != nil {
-		t.Fatalf("unbound catalogue = %v", err)
-	}
-	f.app.Instance(security.CatalogueBinding, securityfake.NewCatalogue(f.store))
-	if err := SyncCatalogues(t.Context(), f.app); err != nil {
-		t.Fatal(err)
-	}
-	if got := f.store.Catalogue(0); len(got) != 1 || got["core.home.view"] == "" {
-		t.Fatalf("installation catalogue = %v; TenantOnly declarations must stay out", got)
-	}
-	if got := f.store.Catalogue(1); len(got) != 0 {
-		t.Fatalf("an installation sync reached tenant 1: %v", got)
-	}
-	if err := SyncCatalogues(scope.WithTenant(t.Context(), 1), f.app); err != nil {
-		t.Fatal(err)
-	}
-	if got := f.store.Catalogue(1); len(got) != 2 || got["notes.records.view"] == "" || got["core.home.view"] == "" {
-		t.Fatalf("tenant catalogue = %v", got)
-	}
-	if got := f.store.Catalogue(2); len(got) != 0 {
-		t.Fatalf("a tenant sync reached tenant 2: %v", got)
-	}
-}
-
-func TestSyncCataloguesStopsAtAConflictNamingTheModule(t *testing.T) {
-	f := newFixture(t, false, "notes")
-	f.app.Instance(security.CatalogueBinding, securityfake.NewCatalogue(f.store))
-	f.store.Claim(1, "notes.records.view", "other", "other.label")
-	err := SyncCatalogues(scope.WithTenant(t.Context(), 1), f.app)
-	if kernelerrs.KindOf(err) != kernelerrs.Conflict || kernelerrs.From(err).Params["module"] != "notes" {
-		t.Fatalf("conflict = %v", err)
-	}
-}
-
 func requireRequest(t *testing.T, actor scope.Actor) (contractshttp.Context, *httptest.ResponseRecorder) {
 	t.Helper()
 	recorder := httptest.NewRecorder()

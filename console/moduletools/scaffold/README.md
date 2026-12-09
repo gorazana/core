@@ -17,7 +17,7 @@ go run . artisan make:module inventory --group records
 npm run types                                   # props, route helpers, frontend metadata
 go test ./modules/records/inventory/...         # domain, use cases, two-tenant feature test
 npm test -- inventory/resources/js              # page rendering and axe
-go run . artisan tenant:migrate --all           # create inventory_items in every tenant
+go run . artisan migrate:scoped           # create inventory_items in every tenant
 ```
 
 The generated module's own `README.md` explains how to enable, use and grow it.
@@ -75,7 +75,7 @@ The output is a neutral tenant Items example:
 - `domain/` and `usecases/` with unit tests, including use-case authorization.
 - The starter's single persistence pattern, as in the Directory module: an
   entity with `TableName()` in `database/entities`, a mapper in
-  `database/mappers` and a repository on `facades.TenantDB(ctx)`.
+  `database/mappers` and a repository on `database.Scoped(ctx)`.
 - A complete, idempotent tenant migration in `database/migrations/tenant`.
 - Provider and workspace wiring and `permissions.go` (core registers the
   Gate abilities of every declared permission).

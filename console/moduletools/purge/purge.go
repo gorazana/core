@@ -1,6 +1,7 @@
 // Package purge is module:purge: the only tool that deletes a module's data.
-// It works on a removed (retired) module, or on an installed one before its
-// removal. Run decides and reports; every deletion goes through a port:
+// It works on a removed (retired) module, or with --leftover on what an
+// earlier version of an installed module left; an installed module is
+// refused (ADR-23 R61.7.2). Run decides and reports; every deletion goes through a port:
 // Tenancy for organisation tables, the owning modules' purge handlers for
 // rows they keep about the module, core/authz and Access for permissions.
 package purge
@@ -18,13 +19,16 @@ import (
 
 	corecontracts "github.com/gorazana/core/contracts"
 	"github.com/gorazana/core/contracts/tenancy"
+	"github.com/gorazana/core/kernel/errs"
 	"github.com/gorazana/core/kernel/scope"
 	"github.com/gorazana/core/module"
 	"github.com/gorazana/core/module/manifest"
 )
 
-// Target is what a module owns, from the live registry (installed) or from
-// the retired record (removed).
+// Target is what a module owns, from the retired record (removed, or the
+// leftover record of an installed module). An installed module without
+// --leftover is described only by Key, Installed and Protected: it is
+// refused before anything is counted.
 type Target struct {
 	Key       string
 	Installed bool
@@ -37,16 +41,8 @@ type Target struct {
 	// never the installed module's "<key>." namespace or its permissions.
 	Leftover bool
 	// Names are every registry name the module registered, whatever its
-	// namespace: from the live registry when installed, from the retired
-	// record (recorded by module:remove) when removed.
+	// namespace, from the retired record (recorded by module:remove).
 	Names []string
-	// Dependents are the installed modules that require this one. Their
-	// data may reference its tables, so they are purged or removed first.
-	Dependents []string
-	// ProvidesBackups marks the module that binds TenantBackups. Its archive
-	// records are central tables of its own: a snapshot taken through it
-	// would be dropped by the same purge.
-	ProvidesBackups bool
 }
 
 // Options are the operator's choices.
@@ -99,6 +95,10 @@ type Dependencies struct {
 	Leftover func(key string) (Target, bool, error)
 	Landlord LandlordStore
 	Tenants  tenancy.StorePurges
+	// Walk is tenancy.tenants. It is used only when Tenants is nil and
+	// TenantPermissions is set: each tenant it lists is entered and its
+	// catalogue pruned, before the installation catalogue (ADR-23 R63.2).
+	Walk tenancy.Tenants
 	// Modules retains the installed lifecycle implementations in dependency order.
 	Modules []module.Module
 	// LandlordPermissions and TenantPermissions prune security.catalogue,
@@ -245,6 +245,11 @@ func Run(ctx context.Context, deps Dependencies, options Options) error {
 	if target.Protected {
 		return fmt.Errorf("%s is protected and cannot be purged", target.Key)
 	}
+	if target.Installed {
+		// ADR-23 R61.7.2: the next migrate:scoped would recreate its tables
+		// while its code runs on them; remove it first.
+		return errs.New(errs.Conflict, "", fmt.Sprintf("%[1]s is installed: remove it first with gorazana remove %[1]s (its data is kept), then run module:purge %[1]s; to purge only what an earlier version left behind, use --leftover; nothing was changed", target.Key))
+	}
 	if deps.Tenants == nil {
 		// With no store owner both declarations name the default connection
 		// and its configured migration history (ADR-20 R3, ADR-22 R23).
@@ -261,10 +266,6 @@ func Run(ctx context.Context, deps Dependencies, options Options) error {
 		r.printf("%s is installed: only what an earlier version left behind is purged (its retired tables and exact recorded names).\n", target.Key)
 	}
 
-	if target.ProvidesBackups {
-		// Its own archive records would be dropped with it (see Target).
-		r.Backups = nil
-	}
 	if r.plan, err = r.count(ctx); err != nil {
 		return err
 	}
@@ -293,11 +294,7 @@ func (r *runner) count(ctx context.Context) (planned, error) {
 }
 
 func (r *runner) printPlan(ctx context.Context, plan *planned) error {
-	state := "retired"
-	if r.target.Installed {
-		state = "installed"
-	}
-	r.printf("module:purge %s (%s)\n", r.target.Key, state)
+	r.printf("module:purge %s (retired)\n", r.target.Key)
 
 	r.printf("\nCentral database\n")
 	rows, err := r.Landlord.Rows(ctx, r.target.InstallationTables)
@@ -335,7 +332,7 @@ func (r *runner) printPlan(ctx context.Context, plan *planned) error {
 	}
 
 	if r.Tenants == nil {
-		return nil
+		return r.printWalkPlan(ctx, plan)
 	}
 	perTenant := map[scope.TenantID]tenantCounts{}
 	report, err := r.Tenants.Inspect(ctx, r.storeRequest(), func(scoped context.Context, id scope.TenantID) error {
@@ -423,17 +420,8 @@ func (r *runner) printPlan(ctx context.Context, plan *planned) error {
 	if !r.options.PurgeFiles {
 		r.printf("Kept: stored files of the module's file policies (pass --purge-files to delete them). While any remain, a removed module's retired record is kept so they can still be purged.\n")
 	}
-	if r.target.ProvidesBackups {
-		r.printf("%s provides the backups itself: its archive records are deleted with it, so no snapshot is taken. Secure the data yourself and pass --no-snapshot.\n", r.target.Key)
-	}
 	if len(r.target.InstallationTables) > 0 {
 		r.printf("Organisation backups do not contain the central database: back it up yourself before --apply.\n")
-	}
-	if r.target.Installed {
-		r.printf("%s is still installed: its tables are recreated empty by the next migrate and tenant:migrate --all.\n", r.target.Key)
-	}
-	if len(r.target.Dependents) > 0 {
-		r.printf("%s is required by the installed module(s) %s: --apply is refused until they are purged or removed.\n", r.target.Key, strings.Join(r.target.Dependents, ", "))
 	}
 	return nil
 }
@@ -447,6 +435,95 @@ func (r *runner) keptFiles() string {
 
 func describePermissions(p security.Pruned) string {
 	return fmt.Sprintf("%d (%d grant(s))", p.Permissions, p.Grants)
+}
+
+// walks reports whether the tenant catalogues are reached through Walk: no
+// store owner purges organisations, and a catalogue is bound (ADR-23 R63.2).
+func (r *runner) walks() bool {
+	return r.Tenants == nil && r.Walk != nil && r.TenantPermissions != nil
+}
+
+// walk enters each tenant Walk lists, in id order, and calls fn in its scope.
+// An Enter error stops the walk.
+func (r *runner) walk(ctx context.Context, fn func(scoped context.Context, id scope.TenantID, name string) error) error {
+	var after scope.TenantID
+	for {
+		ids, err := r.Walk.After(ctx, after, 100)
+		if err != nil {
+			return err
+		}
+		if len(ids) == 0 {
+			return nil
+		}
+		found, err := r.Walk.Find(ctx, ids...)
+		if err != nil {
+			return err
+		}
+		for _, id := range ids {
+			scoped, release, err := r.Walk.Enter(ctx, id)
+			if err != nil {
+				return fmt.Errorf("tenant #%d: %w", id, err)
+			}
+			err = fn(scoped, id, found[id].Name)
+			release()
+			if err != nil {
+				return fmt.Errorf("tenant #%d: %w", id, err)
+			}
+		}
+		after = ids[len(ids)-1]
+	}
+}
+
+// printWalkPlan counts each tenant's catalogue when there is no store owner.
+func (r *runner) printWalkPlan(ctx context.Context, plan *planned) error {
+	if !r.walks() {
+		return nil
+	}
+	r.printf("\nOrganisations\n")
+	listed := false
+	err := r.walk(ctx, func(scoped context.Context, id scope.TenantID, name string) error {
+		listed = true
+		permissions, err := r.TenantPermissions.Prunable(scoped, r.target.Key)
+		if err != nil {
+			return fmt.Errorf("permissions: %w", err)
+		}
+		r.printf("  #%d %s\n", id, name)
+		r.printf("    %-44s %s\n", "permissions", describePermissions(permissions))
+		plan.cleared[id] = true
+		if permissions != (security.Pruned{}) {
+			plan.holding = append(plan.holding, id)
+		}
+		return nil
+	})
+	if err != nil {
+		return fmt.Errorf("%w: %w", ErrIncomplete, err)
+	}
+	if !listed {
+		r.printf("  none\n")
+	}
+	return nil
+}
+
+// applyWalk prunes each tenant's catalogue when there is no store owner.
+func (r *runner) applyWalk(ctx context.Context) error {
+	if !r.walks() {
+		return nil
+	}
+	err := r.walk(ctx, func(scoped context.Context, id scope.TenantID, name string) error {
+		if !r.options.NoSnapshot && !r.plan.cleared[id] {
+			return errors.New("it was not counted and backed up in this run; run the command again")
+		}
+		permissions, err := r.TenantPermissions.Prune(scoped, r.target.Key)
+		if err != nil {
+			return fmt.Errorf("permissions: %w", err)
+		}
+		r.printf("  tenant #%d %s: permissions deleted: %s\n", id, name, describePermissions(permissions))
+		return nil
+	})
+	if err != nil {
+		return r.incomplete([]string{err.Error()}, "The central database was not touched yet.", err)
+	}
+	return nil
 }
 
 // tenantWork counts or deletes the other modules' rows for the organisation
@@ -479,20 +556,11 @@ func (r *runner) preconditions() error {
 		if r.options.NoSnapshot {
 			return errors.New("--no-snapshot is refused with APP_ENV=production: a snapshot of each organisation is mandatory there; nothing was changed")
 		}
-		if r.target.ProvidesBackups {
-			return fmt.Errorf("%s cannot be purged with APP_ENV=production: it provides the backups itself, so no snapshot can be taken first; nothing was changed", r.target.Key)
-		}
 		if r.Backups == nil {
 			return errors.New("the Backup module is not installed, so no snapshot can be taken first, and a snapshot is mandatory with APP_ENV=production; nothing was changed")
 		}
 	}
-	if len(r.target.Dependents) > 0 {
-		return fmt.Errorf("%s is required by the installed module(s) %s: purge or remove them first; nothing was changed", r.target.Key, strings.Join(r.target.Dependents, ", "))
-	}
 	if !r.options.NoSnapshot {
-		if r.target.ProvidesBackups {
-			return fmt.Errorf("%s cannot snapshot its own purge: its archive records are deleted with it. Secure the data yourself and pass --no-snapshot; nothing was changed", r.target.Key)
-		}
 		if r.Backups == nil {
 			return errors.New("the Backup module is not installed, so no snapshot can be taken first: secure the data yourself and pass --no-snapshot to continue; nothing was changed")
 		}
@@ -636,6 +704,10 @@ func (r *runner) apply(ctx context.Context) error {
 		}
 	}
 
+	if err := r.applyWalk(ctx); err != nil {
+		return err
+	}
+
 	var left []string
 	var causes []error
 	counts, err := r.moduleWork(ctx, 0, true)
@@ -673,10 +745,6 @@ func (r *runner) apply(ctx context.Context) error {
 		return r.incomplete([]string{fmt.Sprintf("central tables failed: %v", err)}, "", err)
 	}
 
-	if r.target.Installed {
-		r.printf("\nThe data of %s is purged. The module is still installed: remove it, or run migrate, modules:apply, tenant:migrate --all and db:seed to recreate its empty tables and permissions.\n", r.target.Key)
-		return nil
-	}
 	r.printf("\nThe data of %s is purged.\n", r.target.Key)
 	if filesKept > 0 {
 		// Without its record the module's files could never be purged.
@@ -701,9 +769,7 @@ func (r *runner) incomplete(left []string, note string, causes ...error) error {
 	if note != "" {
 		r.printf("%s\n", note)
 	}
-	if !r.target.Installed {
-		r.printf("The retired record of %s is kept. ", r.target.Key)
-	}
+	r.printf("The retired record of %s is kept. ", r.target.Key)
 	r.printf("Resolve the points above and run the same command again.\n")
 	return errors.Join(append([]error{ErrIncomplete}, causes...)...)
 }

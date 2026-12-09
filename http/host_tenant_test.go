@@ -1,11 +1,17 @@
 package http
 
 import (
+	"encoding/json"
 	"errors"
 	"testing"
 
-	"github.com/goravel/framework/contracts/foundation"
+	contractsfoundation "github.com/goravel/framework/contracts/foundation"
+	"github.com/goravel/framework/foundation"
+
+	"github.com/gorazana/core/contracts/tenancy"
+	tenancyfake "github.com/gorazana/core/contracts/tenancy/fake"
 	"github.com/gorazana/core/kernel/errs"
+	"github.com/gorazana/core/kernel/scope"
 	"github.com/gorazana/core/testing/fakes"
 )
 
@@ -67,7 +73,7 @@ func TestHostTenantComponentPolicyIsApplicationLocal(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, tc := range []struct {
-		app       foundation.Application
+		app       contractsfoundation.Application
 		component string
 		want      bool
 	}{
@@ -90,7 +96,7 @@ func TestHostTenantComponentPolicyIsApplicationLocal(t *testing.T) {
 }
 
 type failingHostPolicyApp struct {
-	foundation.Application
+	contractsfoundation.Application
 	cause error
 }
 
@@ -105,7 +111,7 @@ func TestHostTenantComponentPolicyFailsClosedForInvalidBindings(t *testing.T) {
 	}
 	cause := errors.New("fixture policy resolver failed")
 	for _, failure := range []bool{false, true} {
-		var app foundation.Application = fakes.App(t)
+		var app contractsfoundation.Application = fakes.App(t)
 		app.Instance("core.http.host_tenant_pages", "wrong")
 		if failure {
 			app = failingHostPolicyApp{Application: app, cause: cause}
@@ -121,4 +127,48 @@ func TestHostTenantComponentPolicyFailsClosedForInvalidBindings(t *testing.T) {
 			t.Fatalf("invalid state silently replaced: %v", err)
 		}
 	}
+}
+
+// ADR-23 R60.6: host_tenant carries the tenant's name only, and only on a
+// tenant host of an application that runs several tenants. hostTenant has no
+// error result, so none of these cases can fail the page.
+func TestHostTenantCarriesTheNameOnly(t *testing.T) {
+	newTenants := func() *tenancyfake.Tenants {
+		tenants := tenancyfake.NewTenants()
+		tenants.Add(tenancy.Tenant{ID: 7, Name: "Northwind", Active: true}, "northwind.example.test")
+		return tenants
+	}
+	run := func(t *testing.T, tenants tenancy.Tenants, tenant scope.TenantID) *HostTenantView {
+		t.Helper()
+		app := fakes.App(t)
+		app.Instance(tenancy.TenantsBinding, tenants)
+		original := foundation.App
+		foundation.App = app
+		t.Cleanup(func() { foundation.App = original })
+		return hostTenant(scope.WithTenant(t.Context(), tenant))
+	}
+	t.Run("tenant host, several tenants", func(t *testing.T) {
+		view := run(t, newTenants(), 7)
+		raw, err := json.Marshal(view)
+		if err != nil || string(raw) != `{"name":"Northwind"}` {
+			t.Fatalf("host_tenant = %s, %v; want {\"name\":\"Northwind\"}", raw, err)
+		}
+	})
+	t.Run("single tenant", func(t *testing.T) {
+		if view := run(t, tenancyfake.NewSingleTenants(7, "Northwind"), 7); view != nil {
+			t.Fatalf("host_tenant = %+v; want none", view)
+		}
+	})
+	t.Run("Single fails", func(t *testing.T) {
+		tenants := newTenants()
+		tenants.FailSingle(errs.New(errs.Unavailable, "fake.tenancy.single.unavailable", ""))
+		if view := run(t, tenants, 7); view != nil {
+			t.Fatalf("host_tenant = %+v; want none", view)
+		}
+	})
+	t.Run("installation host", func(t *testing.T) {
+		if view := run(t, newTenants(), 0); view != nil {
+			t.Fatalf("host_tenant = %+v; want none", view)
+		}
+	})
 }

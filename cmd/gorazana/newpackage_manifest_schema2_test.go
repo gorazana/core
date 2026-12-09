@@ -22,10 +22,10 @@ func standaloneManifestFiles(packagePath string) map[string][]byte {
 }
 
 func TestPackageManifestSchema2(t *testing.T) {
-	for _, storage := range []string{"plain", "tenant"} {
-		t.Run(storage, func(t *testing.T) {
+	for _, installation := range []bool{false, true} {
+		t.Run(map[bool]string{false: "tenant", true: "installation"}[installation], func(t *testing.T) {
 			files := standaloneManifestFiles("github.com/example/inventory")
-			raw, err := packageManifest("inventory", "github.com/example/inventory", storage, files)
+			raw, err := packageManifest("inventory", "github.com/example/inventory", installation, files)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -41,9 +41,9 @@ func TestPackageManifestSchema2(t *testing.T) {
 				t.Fatalf("provided controller capability = %#v, want %#v", m.Provides, wantProvides)
 			}
 			wantRequirements := []string{"security.identity", "security.permissions", "workspace.actors", "workspace.registry"}
-			wantSummary := "Application-owned items."
-			if storage == "tenant" {
-				wantRequirements = append(wantRequirements, "tenancy.database", "tenancy.operations")
+			wantSummary := "Installation-owned items."
+			if !installation {
+				wantRequirements = append(wantRequirements, "tenancy.stores", "tenancy.tenants")
 				wantSummary = "Tenant-owned items."
 			}
 			slices.Sort(wantRequirements)
@@ -60,7 +60,7 @@ func TestPackageManifestSchema2(t *testing.T) {
 			if m.Summary != wantSummary || !m.UI.Pages || len(m.UI.Special) != 0 {
 				t.Fatalf("generated description and standard pages = %#v", m)
 			}
-			if storage == "plain" {
+			if installation {
 				if !reflect.DeepEqual(m.Storage.Installation, []string{"inventory_items"}) || len(m.Storage.Scoped) != 0 {
 					t.Fatalf("installation data ownership = %#v", m.Storage)
 				}
@@ -100,7 +100,7 @@ func TestPackageManifestSourceIdentity(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			files := standaloneManifestFiles(tt.packagePath)
 			files["go.mod"] = []byte(tt.source)
-			raw, err := packageManifest(tt.key, tt.packagePath, "plain", files)
+			raw, err := packageManifest(tt.key, tt.packagePath, true, files)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -138,7 +138,7 @@ func TestPackageManifestRejectsSourceIdentity(t *testing.T) {
 			} else {
 				files["go.mod"] = []byte(tt.source)
 			}
-			raw, err := packageManifest("inventory", tt.packagePath, "plain", files)
+			raw, err := packageManifest("inventory", tt.packagePath, true, files)
 			if err == nil || !strings.Contains(err.Error(), tt.problem) || len(raw) != 0 {
 				t.Fatalf("got bytes=%q error=%v; want no bytes and %q error", raw, err, tt.problem)
 			}
@@ -148,19 +148,18 @@ func TestPackageManifestRejectsSourceIdentity(t *testing.T) {
 
 func TestPackageManifestRejectsInvalidInputs(t *testing.T) {
 	for _, tt := range []struct {
-		name, key, storage, catalogue, problem string
+		name, key, catalogue, problem string
+		installation                  bool
 	}{
-		{"empty storage", "inventory", "", `{"app_name":"Inventory"}`, "storage"},
-		{"unknown storage", "inventory", "shared", `{"app_name":"Inventory"}`, "storage"},
-		{"invalid catalogue", "inventory", "plain", `{`, "catalogue"},
-		{"missing title", "inventory", "plain", `{}`, "title"},
-		{"blank title", "inventory", "plain", `{"app_name":" "}`, "title"},
-		{"invalid key", "Inventory", "plain", `{"app_name":"Inventory"}`, "key"},
+		{"invalid catalogue", "inventory", `{`, "catalogue", false},
+		{"missing title", "inventory", `{}`, "title", true},
+		{"blank title", "inventory", `{"app_name":" "}`, "title", false},
+		{"invalid key", "Inventory", `{"app_name":"Inventory"}`, "key", true},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			files := standaloneManifestFiles("example.org/inventory")
 			files["resources/lang/en.json"] = []byte(tt.catalogue)
-			raw, err := packageManifest(tt.key, "example.org/inventory", tt.storage, files)
+			raw, err := packageManifest(tt.key, "example.org/inventory", tt.installation, files)
 			if err == nil || !strings.Contains(err.Error(), tt.problem) || len(raw) != 0 {
 				t.Fatalf("got bytes=%q error=%v; want no bytes and %q error", raw, err, tt.problem)
 			}
@@ -174,11 +173,11 @@ func TestPackageManifestPreservesSourcesAndDeterminism(t *testing.T) {
 	for name, data := range files {
 		before[name] = bytes.Clone(data)
 	}
-	first, err := packageManifest("inventory", "github.com/example/inventory", "tenant", files)
+	first, err := packageManifest("inventory", "github.com/example/inventory", false, files)
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, err := packageManifest("inventory", "github.com/example/inventory", "tenant", files)
+	second, err := packageManifest("inventory", "github.com/example/inventory", false, files)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -197,7 +196,7 @@ func TestPackageManifestPreservesSourcesAndDeterminism(t *testing.T) {
 func TestPackageManifestUsesSourceVersionIndependentOfDependencyProvenance(t *testing.T) {
 	files := standaloneManifestFiles("example.org/inventory")
 	files["go.mod"] = bytes.ReplaceAll(files["go.mod"], []byte("v0.8.0"), []byte("v0.7.1-0.20261201010203-abcdef012345"))
-	raw, err := packageManifest("inventory", "example.org/inventory", "plain", files)
+	raw, err := packageManifest("inventory", "example.org/inventory", true, files)
 	if err != nil {
 		t.Fatal(err)
 	}

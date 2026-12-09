@@ -14,7 +14,7 @@
 // Detach is a pure function: it stores nothing and keeps no reference to the
 // wrapper. Call it on the goroutine that owns ctx (the request goroutine for
 // a wrapper) before handing the context to the ORM or to another goroutine.
-// Core adapters call it (facades.Orm().WithContext, facades.TenantDB);
+// Core adapters call it (facades.Orm().WithContext, database.Scoped);
 // controllers and use cases that spawn goroutines or derive a timeout call
 // it first, on the wrapper itself, never on a context derived from it.
 package requestcontext

@@ -29,7 +29,7 @@ func TestGeneratedPackageMigratesToSimulatedMajor(t *testing.T) {
 		t.Fatal(err)
 	}
 	dir := filepath.Join(t.TempDir(), "inventory")
-	if err := newPackage([]string{"inventory", "--dir", dir}); err != nil {
+	if err := newPackage([]string{"inventory", "--installation", "--dir", dir}); err != nil {
 		t.Fatal(err)
 	}
 	// Both core APIs resolve locally. The v2 fixture forwards its API to the
