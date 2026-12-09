@@ -13,7 +13,9 @@
 # tenancy/console/migrate.go, tenancy/usecases/migrate.go
 # tenancy/database/storage/manager.go
 #
-# migrate:scoped includes the shared store before any tenant is created.
+# migrate:scoped migrates the store of every tenant (ADR-23 R48, R60.8), so the
+# gate first creates one tenant on tenancy's shared store; core records each
+# applied scoped migration in that store's core_scoped_migrations table.
 # The Items scaffold declares inventory_items(tenant_id, id, name), a composite
 # (tenant_id, id) primary key, and 00000000000000_create_inventory_items.
 set -Eeuo pipefail
@@ -275,6 +277,8 @@ PY
 check_selection
 run_logged "$app_dir" "lint the installed frontend" installed-lint npm run lint
 run_logged "$app_dir" "build the installed frontend" installed-build npm run build
+run_logged "$app_dir" "create one tenant on the shared store" tenant-create \
+  go run . artisan tenant:create --name "Retention probe" --slug retention --domain retention.localhost
 run_logged "$app_dir" "apply the real shared-store tenant migrations" tenant-migrate \
   go run . artisan migrate:scoped
 
@@ -287,7 +291,7 @@ with sqlite3.connect(database.as_uri() + "?mode=rw", uri=True) as db:
     assert [column[1] for column in columns] == ["tenant_id", "id", "name"], columns
     assert [(column[1], column[5]) for column in columns if column[5]] == [("tenant_id", 1), ("id", 2)]
     signature = "00000000000000_create_inventory_items"
-    assert db.execute("SELECT COUNT(*) FROM tenant_migrations WHERE signature = ?", (signature,)).fetchone()[0] == 1
+    assert db.execute("SELECT COUNT(*) FROM core_scoped_migrations WHERE signature = ?", (signature,)).fetchone()[0] == 1
     # This is an isolated synthetic store; no tenant account is needed to test
     # retention of a row in the scaffold's tenant-scoped composite primary key.
     db.execute("INSERT INTO inventory_items (tenant_id, id, name) VALUES (?, ?, ?)",
@@ -295,7 +299,7 @@ with sqlite3.connect(database.as_uri() + "?mode=rw", uri=True) as db:
     snapshot.write_text(json.dumps({
         "schema": db.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='inventory_items'").fetchone()[0],
         "rows": db.execute("SELECT tenant_id, id, name FROM inventory_items ORDER BY tenant_id, id").fetchall(),
-        "migrations": db.execute("SELECT signature FROM tenant_migrations ORDER BY signature").fetchall(),
+        "migrations": db.execute("SELECT signature FROM core_scoped_migrations ORDER BY signature").fetchall(),
     }, sort_keys=True))
 print("Inserted a sentinel inventory row and captured its schema and migration history.")
 PY
@@ -312,7 +316,7 @@ with sqlite3.connect(database.as_uri() + "?mode=ro", uri=True) as db:
     observed = {
         "schema": row[0],
         "rows": [list(row) for row in db.execute("SELECT tenant_id, id, name FROM inventory_items ORDER BY tenant_id, id")],
-        "migrations": [list(row) for row in db.execute("SELECT signature FROM tenant_migrations ORDER BY signature")],
+        "migrations": [list(row) for row in db.execute("SELECT signature FROM core_scoped_migrations ORDER BY signature")],
     }
     assert observed == expected, "inventory schema, rows, or tenant migration history changed"
 print("Inventory schema, sentinel row, and tenant migration history remain unchanged.")
