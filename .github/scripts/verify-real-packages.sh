@@ -277,10 +277,6 @@ PY
 check_selection
 run_logged "$app_dir" "lint the installed frontend" installed-lint npm run lint
 run_logged "$app_dir" "build the installed frontend" installed-build npm run build
-# gorazana build runs the module check (catalogues, vocabulary) as a generated
-# application does, where Core's reviewed vocabulary policy must still apply.
-run_logged "$app_dir" "gorazana build with Defender and tenancy installed" installed-gorazana-build \
-  "$gorazana_bin" build -n
 run_logged "$app_dir" "create one tenant on the shared store" tenant-create \
   go run . artisan tenant:create --name "Retention probe" --slug retention --domain retention.localhost
 run_logged "$app_dir" "apply the real shared-store tenant migrations" tenant-migrate \
@@ -350,6 +346,12 @@ run_logged "$app_dir" "migrate with inventory retired" retired-tenant-migrate \
   go run . artisan migrate:scoped
 check_retained_data
 run_logged "$app_dir" "lint after inventory removal" removed-lint npm run lint
+# gorazana build runs the module check (catalogues, vocabulary) in a generated
+# application, where Core's reviewed vocabulary policy must still apply. It runs
+# while inventory is absent: the fixture's replacement points at its authoring
+# checkout, not its publication, which the activation check rightly refuses.
+run_logged "$app_dir" "gorazana build with Defender and tenancy installed" removed-gorazana-build \
+  "$gorazana_bin" build -n
 
 # Remove intentionally drops the fixture replacement. Restore only that local
 # mapping so re-add exercises the same generated package, not a network stub.
