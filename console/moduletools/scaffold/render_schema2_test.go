@@ -56,7 +56,7 @@ func TestRenderStagesDeclaredSchema2ManifestWithItsDescriptor(t *testing.T) {
 			if err != nil {
 				t.Fatalf("rendered manifest is not strict schema 2: %v", err)
 			}
-			if m.Package != test.wantPackage || m.Key != test.name || m.Schema != 2 || m.Version != "0.1.0" || m.Core != "^0.9.0" {
+			if m.Package != test.wantPackage || m.Key != test.name || m.Schema != 2 || m.Version != "0.1.0" || m.Core != "^0.9.1" {
 				t.Fatalf("declared source identity or version = %#v", m)
 			}
 			var catalogue map[string]string

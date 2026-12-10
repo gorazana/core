@@ -1,5 +1,33 @@
 # Changelog
 
+## v0.9.1 (unreleased)
+
+### Fixed
+
+- `gorazana build` (and every other module check) failed in a generated
+  application with Tenancy v0.6.0 installed:
+  `vocabulary.developer.tenant` for Tenancy's `artisan_tenant_migrate` and
+  `permissions_not_installed` messages, then
+  `core.module.check_failed: catalogue command failed: module check did not pass`.
+  The reviewed vocabulary exceptions were read from
+  `core/console/moduletools/catalogue/vocabulary-policy.json` under the
+  application's inventory root, a path only a Core checkout has, so a
+  generated application applied none of them. The policy is now embedded in
+  the catalogue package and applies wherever Core runs; Core's own checks
+  compile the same file. Exceptions stay exact and source-hash-bound, and
+  stale or unused ones are still reported.
+- The two Tenancy `permissions_not_installed` exceptions are re-bound to the
+  Tenancy v0.6.0 text (`323456e8`), which now asks to invite the owner again
+  instead of creating the owner account; it still names the
+  `tenant:permissions` command. No exception is added or widened, and the
+  vocabulary rules are unchanged.
+- The Linux real-package lifecycle gate now runs `gorazana build` on its
+  generated application with Defender and Tenancy installed, so a module
+  check that only fails in a generated application cannot pass CI.
+
+The source descriptor, generated-package requirements and shipped profile now
+identify Core v0.9.1.
+
 ## v0.9.0 (unreleased)
 
 Steps 14 and 15 ship together as core v0.9.0 (ADR-23). Step 14 makes the four

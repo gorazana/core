@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/gorazana/core/module/manifest"
 )
 
 func TestVocabularyChecksConfiguredAndDeveloperWordsInValuesOnly(t *testing.T) {
@@ -49,10 +51,7 @@ func TestVocabularyExceptionIsExactReviewedAndInvalidatedByTextChanges(t *testin
 		"sha256": fmt.Sprintf("%x", sha256.Sum256([]byte(text))), "reason": "This synthetic field refers to separate partner directory records, not the organisation being managed.",
 	}}}
 	raw, _ := json.Marshal(policy)
-	file := filepath.Join(root, "core/console/moduletools/catalogue/vocabulary-policy.json")
-	if err := os.WriteFile(file, raw, 0644); err != nil {
-		t.Fatal(err)
-	}
+	setVocabularyPolicy(t, raw)
 	if diagnostics, _ := CheckVocabulary(root, []InventoryEntry{entry}); len(diagnostics) != 0 {
 		t.Fatal(diagnostics)
 	}
@@ -131,9 +130,7 @@ func TestVocabularyReportsObsoleteOtherModuleIndustryException(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(root, "core/console/moduletools/catalogue/vocabulary-policy.json"), raw, 0o644); err != nil {
-		t.Fatal(err)
-	}
+	setVocabularyPolicy(t, raw)
 	diagnostics, _ := CheckVocabulary(root, []InventoryEntry{entry})
 	if len(diagnostics) != 1 || diagnostics[0].Code != "vocabulary.exception_unused" || !strings.Contains(diagnostics[0].Message, "industry.guest") {
 		t.Fatalf("obsolete industry exception was not reported unused: %v", diagnostics)
@@ -192,9 +189,7 @@ func TestVocabularyChecksHelpArticleProseButNotLinksOrCode(t *testing.T) {
 		"sha256": fmt.Sprintf("%x", sha256.Sum256([]byte(raw))), "reason": "Synthetic reviewed exception for a fixture article.",
 	}}}
 	encoded, _ := json.Marshal(policy)
-	if err := os.WriteFile(filepath.Join(root, "core/console/moduletools/catalogue/vocabulary-policy.json"), encoded, 0644); err != nil {
-		t.Fatal(err)
-	}
+	setVocabularyPolicy(t, encoded)
 	diagnostics, _ = CheckVocabulary(root, []InventoryEntry{entry})
 	if slices.ContainsFunc(diagnostics, func(d Diagnostic) bool { return d.Path == base+"branding/en.md" }) {
 		t.Fatalf("exact reviewed article exception was not applied: %v", diagnostics)
@@ -296,13 +291,85 @@ func TestVocabularyLabelExceptionMayGoUnusedUnderAnotherLabel(t *testing.T) {
 			"reason": "This synthetic field refers to separate partner directory records, not the organisation being managed.",
 		}}}
 		raw, _ := json.Marshal(policy)
-		if err := os.WriteFile(filepath.Join(root, "core/console/moduletools/catalogue/vocabulary-policy.json"), raw, 0644); err != nil {
-			t.Fatal(err)
-		}
+		setVocabularyPolicy(t, raw)
 		diagnostics, _ := CheckVocabulary(root, []InventoryEntry{entry})
 		unused := slices.ContainsFunc(diagnostics, func(d Diagnostic) bool { return d.Code == "vocabulary.exception_unused" })
 		if unused != wantUnused {
 			t.Fatalf("%s: unused reported %v, want %v: %v", rule, unused, wantUnused, diagnostics)
 		}
+	}
+}
+
+// setVocabularyPolicy replaces the embedded reviewed policy for one test.
+func setVocabularyPolicy(t *testing.T, raw []byte) {
+	t.Helper()
+	previous := vocabularyPolicy
+	vocabularyPolicy = raw
+	t.Cleanup(func() { vocabularyPolicy = previous })
+}
+
+// A generated application has no Core checkout under its inventory root, so
+// the reviewed policy must come from the Core module itself. Tenancy v0.6.0
+// (323456e800813f5278eaea162d8538b4c44f9e9a) keeps two developer command
+// names; its reviewed exceptions apply without a core/ directory.
+func TestVocabularyPolicyAppliesInGeneratedApplication(t *testing.T) {
+	root := t.TempDir()
+	m, err := manifest.Decode(strings.NewReader(`{"schema":2,"key":"tenancy","package":"github.com/gorazana/tenancy","version":"0.6.0","core":"^0.9.0","title":"Tenancy","summary":"Organisations.","kind":"module"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	catalogues := map[string]map[string]string{
+		"en": {
+			"artisan_tenant_migrate":    "artisan tenant:migrate",
+			"permissions_not_installed": "It was created, but the apps’ permissions could not be installed for this {tenantLabel} yet. Try inviting the owner again later or run tenant:permissions.",
+		},
+		"fr": {
+			"artisan_tenant_migrate":    "artisan tenant:migrate",
+			"permissions_not_installed": "La création a réussi, mais les permissions des applications n’ont pas encore pu être installées pour votre {tenantLabel}. Réessayez d’inviter le responsable plus tard ou lancez tenant:permissions.",
+		},
+	}
+	files := map[string]string{
+		"go.mod":        "module example.test/product\n\ngo 1.26.11\n",
+		"config/app.go": "package config\nfunc defaults(){config.Env(\"APP_NAME\", \"Starter\");config.Env(\"APP_TENANT_LABEL\", \"Organisation\");config.Env(\"APP_TENANT_LABEL_PLURAL\", \"Organisations\")}\n",
+	}
+	for language, values := range catalogues {
+		raw, err := json.Marshal(values)
+		if err != nil {
+			t.Fatal(err)
+		}
+		files["modules/tenancy/resources/lang/"+language+".json"] = string(raw)
+	}
+	for file, contents := range files {
+		filename := filepath.Join(root, filepath.FromSlash(file))
+		if err := os.MkdirAll(filepath.Dir(filename), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filename, []byte(contents), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(root, "core")); !os.IsNotExist(err) {
+		t.Fatalf("generated application layout must not contain a Core checkout: %v", err)
+	}
+	entry := InventoryEntry{Key: "tenancy", Path: "modules/tenancy", Manifest: &m}
+	diagnostics, coverage := checkVocabulary(root, []InventoryEntry{entry}, false)
+	if len(diagnostics) != 0 {
+		t.Fatalf("reviewed tenancy exceptions did not apply in a generated application: %v", diagnostics)
+	}
+	if len(coverage) == 0 || !strings.Contains(coverage[0], "; 4 exact source-hash-bound exceptions applied.") {
+		t.Fatalf("coverage = %v, want the four reviewed tenancy exceptions applied", coverage)
+	}
+	// The exceptions stay exact: changed copy is reported, not inherited.
+	catalogues["en"]["permissions_not_installed"] += " Then switch tenants."
+	raw, err := json.Marshal(catalogues["en"])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "modules/tenancy/resources/lang/en.json"), raw, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	diagnostics, _ = checkVocabulary(root, []InventoryEntry{entry}, false)
+	if !slices.ContainsFunc(diagnostics, func(d Diagnostic) bool { return d.Code == "vocabulary.exception_stale" }) || !slices.ContainsFunc(diagnostics, func(d Diagnostic) bool { return d.Code == "vocabulary.developer.tenant" }) {
+		t.Fatalf("changed tenancy copy kept its exception: %v", diagnostics)
 	}
 }

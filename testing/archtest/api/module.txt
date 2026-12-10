@@ -1,5 +1,5 @@
 package github.com/gorazana/core/module
-const CoreVersion untyped string = "0.9.0"
+const CoreVersion untyped string = "0.9.1"
 const InstallationStore github.com/gorazana/core/module.StoreScope = 1
 const ScopedStore github.com/gorazana/core/module.StoreScope = 2
 field NamedRoute.Method string `json:"method"`

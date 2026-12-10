@@ -34,7 +34,6 @@ func presentationFixture(t *testing.T) (string, []manifest.Manifest) {
 		"modules/hr/payroll/resources/lang/fr.json": `{"app_name":"Paie"}`,
 		"package.json":                              `{"dependencies":{},"devDependencies":{}}`,
 		"config/app.go":                             "package config\nfunc defaults(){config.Env(\"APP_NAME\", \"Starter\");config.Env(\"APP_TENANT_LABEL\", \"Organisation\");config.Env(\"APP_TENANT_LABEL_PLURAL\", \"Organisations\")}\n",
-		"core/console/moduletools/catalogue/vocabulary-policy.json": `{"schema":1,"exceptions":[]}`,
 	} {
 		filename := filepath.Join(root, filepath.FromSlash(file))
 		if err := os.MkdirAll(filepath.Dir(filename), 0o755); err != nil {
@@ -44,6 +43,8 @@ func presentationFixture(t *testing.T) (string, []manifest.Manifest) {
 			t.Fatal(err)
 		}
 	}
+	// Fixtures review no exceptions; tests that need one set their own.
+	setVocabularyPolicy(t, []byte(`{"schema":1,"exceptions":[]}`))
 	return root, []manifest.Manifest{m}
 }
 

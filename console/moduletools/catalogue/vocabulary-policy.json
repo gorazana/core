@@ -318,7 +318,7 @@
       "language": "en",
       "key": "permissions_not_installed",
       "rule": "developer.tenant",
-      "sha256": "13418c02eebc9939bd200750d53128887857eee058e224d7a8319405a2a3fb80",
+      "sha256": "7bfd2956a4f3eae69c5e9a6df5010fdffc0b4092eaf5706ded7c381cc1a240a7",
       "reason": "The message describes retrying owner permissions setup and retains the exact executable developer command tenant:permissions. The surrounding user-facing organisation reference uses {tenantLabel}."
     },
     {
@@ -334,7 +334,7 @@
       "language": "fr",
       "key": "permissions_not_installed",
       "rule": "developer.tenant",
-      "sha256": "c6a9dbd29523d441a4cf874ecef34922d76fc4a6323674c72929d0f1e76f3e4c",
+      "sha256": "448812d135bda13601853f1a4f4ef1a931511ae99908adb06ebb3e31334e24a1",
       "reason": "The message describes retrying owner permissions setup and retains the exact executable developer command tenant:permissions. The surrounding user-facing organisation reference uses {tenantLabel}."
     },
     {

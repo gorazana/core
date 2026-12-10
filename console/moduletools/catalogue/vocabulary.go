@@ -3,6 +3,7 @@ package catalogue
 import (
 	"bytes"
 	"crypto/sha256"
+	_ "embed"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -31,6 +32,17 @@ type vocabularyRule struct {
 	words    map[string][]string
 	industry bool
 }
+
+// vocabularyPolicy holds the reviewed exceptions from vocabulary-policy.json,
+// embedded so the policy travels with the Core module: a generated
+// application's inventory has no Core checkout to read it from, and Core's own
+// checks compile the same file, so there is one source of truth.
+//
+//go:embed vocabulary-policy.json
+var vocabularyPolicy []byte
+
+// vocabularyPolicyPath names the embedded policy in diagnostics.
+const vocabularyPolicyPath = "github.com/gorazana/core/console/moduletools/catalogue/vocabulary-policy.json"
 
 type vocabularyException struct {
 	Module   string `json:"module"`
@@ -84,9 +96,9 @@ func checkVocabulary(root string, entries []InventoryEntry, deployment bool) ([]
 		}
 		rules = append(rules, vocabularyRule{name: label.name, words: map[string][]string{"en": words, "fr": words}})
 	}
-	exceptions, err := readVocabularyExceptions(root, rules)
+	exceptions, err := readVocabularyExceptions(vocabularyPolicy, rules)
 	if err != nil {
-		diagnostics = append(diagnostics, inventoryIODiagnostic(root, "vocabulary.policy", "", "core/console/moduletools/catalogue/vocabulary-policy.json", err))
+		diagnostics = append(diagnostics, Diagnostic{Code: "vocabulary.policy", Path: vocabularyPolicyPath, Message: err.Error()})
 		exceptions = nil // Invalid policy cannot authorize an exception.
 	}
 	owners := append([]InventoryEntry{}, entries...)
@@ -330,14 +342,7 @@ func sourceProductDefaults(root string) (map[string]string, []Diagnostic) {
 	return values, diagnostics
 }
 
-func readVocabularyExceptions(root string, rules []vocabularyRule) ([]vocabularyException, error) {
-	raw, err := readInventoryFile(root, "core/console/moduletools/catalogue/vocabulary-policy.json")
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
+func readVocabularyExceptions(raw []byte, rules []vocabularyRule) ([]vocabularyException, error) {
 	type policy struct {
 		Schema     int                   `json:"schema"`
 		Exceptions []vocabularyException `json:"exceptions"`
