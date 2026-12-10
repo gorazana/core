@@ -352,6 +352,9 @@ run_logged "$app_dir" "lint after inventory removal" removed-lint npm run lint
 # checkout, not its publication, which the activation check rightly refuses.
 run_logged "$app_dir" "gorazana build with Defender and tenancy installed" removed-gorazana-build \
   "$gorazana_bin" build -n
+# The generated eslint config does not ignore dist/, so drop these build
+# artifacts before the later source lint.
+rm -rf "$app_dir/dist"
 
 # Remove intentionally drops the fixture replacement. Restore only that local
 # mapping so re-add exercises the same generated package, not a network stub.
